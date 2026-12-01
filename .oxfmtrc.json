@@ -18,5 +18,5 @@
       "unknown"
     ]
   },
-  "ignorePatterns": ["legacy/**", "**/dist", "**/.wrangler", "pnpm-lock.yaml"]
+  "ignorePatterns": ["legacy/**", "**/dist", "**/.wrangler", "pnpm-lock.yaml", "**/routeTree.gen.ts"]
 }
