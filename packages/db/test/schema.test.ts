@@ -1,0 +1,155 @@
+import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/d1';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { normalizeMoney } from '../src/money';
+import * as schema from '../src/schema';
+
+const db = drizzle(env.DB, { schema });
+
+beforeEach(async () => {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM balances'),
+    env.DB.prepare('DELETE FROM transactions'),
+    env.DB.prepare('DELETE FROM accounts'),
+    env.DB.prepare('DELETE FROM categories'),
+    env.DB.prepare('DELETE FROM exchange_rates'),
+    env.DB.prepare('DELETE FROM currencies'),
+  ]);
+  await db.insert(schema.currencies).values([
+    { code: 'USD', name: 'US Dollar' },
+    { code: 'PLN', name: 'Polish Zloty' },
+  ]);
+});
+
+async function createAccount(overrides: Partial<typeof schema.accounts.$inferInsert> = {}) {
+  const [account] = await db
+    .insert(schema.accounts)
+    .values({ userId: 'u1', name: 'Wallet', currencyCode: 'USD', ...overrides })
+    .returning();
+  return account!;
+}
+
+describe('normalizeMoney', () => {
+  it('canonicalizes decimals', () => {
+    expect(normalizeMoney('1.50')).toBe('1.5');
+    expect(normalizeMoney('-0')).toBe('0');
+    expect(normalizeMoney('000012')).toBe('12');
+  });
+
+  it('accepts the DECIMAL(36,18) extremes', () => {
+    expect(normalizeMoney('999999999999999999.999999999999999999')).toBe('999999999999999999.999999999999999999');
+    expect(normalizeMoney('0.000000000000000001')).toBe('0.000000000000000001');
+  });
+
+  it.each(['', 'abc', '1e5', '1,5', '.5', '1.', '1000000000000000000', '0.1234567890123456789', ' 1'])(
+    'rejects %j',
+    (value) => {
+      expect(() => normalizeMoney(value)).toThrow(RangeError);
+    },
+  );
+});
+
+describe('accounts', () => {
+  it('applies defaults and generates an id', async () => {
+    const account = await createAccount();
+    expect(account.id).toMatch(/^[0-9a-f]{32}$/);
+    expect(account).toMatchObject({
+      category: 'general',
+      status: 'active',
+      currentBalance: '0',
+      initialBalance: '0',
+      version: 0,
+      excludeFromStats: false,
+    });
+    expect(account.createdAt).toBeInstanceOf(Date);
+  });
+
+  it('round-trips 18-digit money exactly', async () => {
+    const account = await createAccount({ currentBalance: '123456789012345678.000000000000000001' });
+    const [row] = await db.select().from(schema.accounts).where(eq(schema.accounts.id, account.id));
+    expect(row!.currentBalance).toBe('123456789012345678.000000000000000001');
+  });
+
+  it('rejects an invalid money value before it reaches the database', async () => {
+    await expect(createAccount({ currentBalance: '1e5' })).rejects.toThrow();
+  });
+
+  it('rejects an unknown currency (foreign key)', async () => {
+    await expect(createAccount({ currencyCode: 'XXX' })).rejects.toThrow();
+  });
+
+  it('rejects a negative version (check constraint)', async () => {
+    await expect(createAccount({ version: -1 })).rejects.toThrow();
+  });
+});
+
+describe('transactions and balances', () => {
+  const tx = (accountId: string) => ({
+    userId: 'u1',
+    accountId,
+    currencyCode: 'USD',
+    amount: '10.5',
+    refAmount: '10.5',
+    type: 'expense' as const,
+    time: new Date('2026-01-02T03:04:05.678Z'),
+  });
+
+  it('stores a transaction with defaults and keeps millisecond time', async () => {
+    const account = await createAccount();
+    const [row] = await db.insert(schema.transactions).values(tx(account.id)).returning();
+    expect(row).toMatchObject({
+      isPlanned: false,
+      deletedAt: null,
+      transferNature: 'not_transfer',
+      paymentType: 'creditCard',
+    });
+    expect(row!.time.toISOString()).toBe('2026-01-02T03:04:05.678Z');
+  });
+
+  it('rejects a transaction for a missing account', async () => {
+    await expect(db.insert(schema.transactions).values(tx('missing'))).rejects.toThrow();
+  });
+
+  it('deletes transactions and balances together with their account', async () => {
+    const account = await createAccount();
+    await db.insert(schema.transactions).values(tx(account.id));
+    await db.insert(schema.balances).values({ accountId: account.id, date: '2026-01-02', amount: '5' });
+    await db.delete(schema.accounts).where(eq(schema.accounts.id, account.id));
+    expect(await db.select().from(schema.transactions)).toHaveLength(0);
+    expect(await db.select().from(schema.balances)).toHaveLength(0);
+  });
+
+  it('allows one balance row per account per day', async () => {
+    const account = await createAccount();
+    await db.insert(schema.balances).values({ accountId: account.id, date: '2026-01-02', amount: '5' });
+    await expect(
+      db.insert(schema.balances).values({ accountId: account.id, date: '2026-01-02', amount: '6' }),
+    ).rejects.toThrow();
+  });
+});
+
+describe('categories and exchange rates', () => {
+  it('nulls the parent when the parent category is deleted', async () => {
+    const [parent] = await db
+      .insert(schema.categories)
+      .values({ userId: 'u1', name: 'Food', color: '#fff' })
+      .returning();
+    const [child] = await db
+      .insert(schema.categories)
+      .values({ userId: 'u1', name: 'Coffee', color: '#000', parentId: parent!.id })
+      .returning();
+    await db.delete(schema.categories).where(eq(schema.categories.id, parent!.id));
+    const [row] = await db.select().from(schema.categories).where(eq(schema.categories.id, child!.id));
+    expect(row!.parentId).toBeNull();
+  });
+
+  it('keeps one rate per pair per day', async () => {
+    const rate = { baseCode: 'USD', quoteCode: 'PLN', date: '2026-01-02', rate: '3.912345678901234567' };
+    await db.insert(schema.exchangeRates).values(rate);
+    await expect(db.insert(schema.exchangeRates).values({ ...rate, rate: '4' })).rejects.toThrow();
+    const [row] = await db.select().from(schema.exchangeRates);
+    expect(row!.rate).toBe('3.912345678901234567');
+  });
+});

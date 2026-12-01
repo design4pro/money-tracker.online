@@ -17,7 +17,7 @@ Based on [MoneyMatter](https://github.com/letehaha/moneymatter) (AGPL-3.0). See 
 | `docs/cloudflare-port` | Port plan                                                 |
 
 Planned: `apps/web` (TanStack Start + shadcn), `apps/site` (Astro + EmDash), `apps/mobile` (Expo),
-`packages/db` (Drizzle + D1), `packages/domain`, `packages/auth`.
+`packages/domain`, `packages/auth`.
 
 ## Development
 
