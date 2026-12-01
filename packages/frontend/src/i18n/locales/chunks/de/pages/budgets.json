@@ -1,0 +1,383 @@
+{
+  "budgets": {
+    "title": "Tracker",
+    "description": "Verfolge Ausgaben und überwache Finanzereignisse",
+    "notFound": "Tracker nicht gefunden",
+    "notFoundDescription": "Wir konnten diesen Tracker nicht finden. Er wurde möglicherweise gelöscht oder du hast keinen Zugriff darauf.",
+    "backToList": "Zurück zu Tracker",
+    "newBudget": "Neuer Tracker",
+    "createBudget": "Tracker erstellen",
+    "creation": {
+      "success": "Tracker erstellt",
+      "error": "Unerwarteter Fehler!",
+      "nameLabel": "Tracker-Name",
+      "namePlaceholder": "Name eingeben",
+      "fromDateLabel": "Startdatum",
+      "toDateLabel": "Enddatum",
+      "limitPlaceholder": "Limit eingeben",
+      "submitButton": "Tracker hinzufügen"
+    },
+    "limitKind": {
+      "label": "Limittyp",
+      "whatToChoose": "Was auswählen?",
+      "guideTitle": "Welches Limit passt?",
+      "goalNote": "Du sparst auf etwas hin? Nimm stattdessen {goalLink}: Ziele verfolgen, was du gespart hast, Tracker verfolgen, was ein- oder ausgeht.",
+      "goalLink": "Ziel erstellen",
+      "kinds": {
+        "spending": {
+          "label": "Ausgaben",
+          "hint": "Gib höchstens diesen Betrag aus. Färbt sich orange über 70% des Limits oder über dem Anteil der vergangenen Zeit, falls dieser höher ist, und rot über 90% oder 10 Punkte über der vergangenen Zeit sowie immer über 100%.",
+          "guide": "Für eine Sache oder ein Ereignis: eine Reise, eine Renovierung, ein Jahr Lebensmittel. Warnt, wenn du schneller Geld ausgibst, als Zeit vergeht.",
+          "amountLabel": "Limit"
+        },
+        "income_target": {
+          "label": "Einnahmenziel",
+          "hint": "Nimm mindestens so viel ein. Grün, solange du im Zeitplan bist, und eine Überschreitung ist ein Erfolg.",
+          "guide": "Für Geld, das du einnehmen möchtest: Jahresgehalt, Freiberufler-Umsatz, Mieteinnahmen. Grün, solange du im Zeitplan bist; eine Überschreitung ist ein Erfolg.",
+          "amountLabel": "Zielbetrag"
+        },
+        "income_cap": {
+          "label": "Einnahmenobergrenze",
+          "hint": "Bleibe unter diesem Einkommen, z.B. einer Steuer- oder Leistungsgrenze. Warnt, wenn du dich näherst.",
+          "guide": "Für Einkommen, unter dem du bleiben musst: eine Kleinunternehmer-Steuerfreigrenze, eine Einkommensgrenze für Leistungen oder Studienbeihilfe. Warnt, wenn du dich näherst.",
+          "amountLabel": "Obergrenze"
+        }
+      }
+    },
+    "list": {
+      "loadError": "Tracker konnten nicht geladen werden.",
+      "edit": "Bearbeiten",
+      "delete": "Löschen",
+      "deleteSuccess": "Tracker erfolgreich gelöscht!",
+      "deleteError": "Unerwarteter Fehler!",
+      "updateSuccess": "Tracker erfolgreich aktualisiert!",
+      "updateError": "Tracker konnte nicht aktualisiert werden",
+      "unlinkTransactionsSuccess": "Verknüpfung der Transaktionen erfolgreich aufgehoben!",
+      "deleteDialog": {
+        "title": "Möchtest du diesen Tracker löschen?",
+        "description": "Wenn du auf \"Löschen\" klickst, wird die Verknüpfung aller zugehörigen Transaktionen mit dem Tracker aufgehoben, sie bleiben aber im System erhalten."
+      },
+      "limitLabel": "Limit: {amount}",
+      "transactionsCount": "{count} Transaktionen",
+      "categoriesCount": "{count} Kategorien",
+      "noTransactions": "Noch keine Transaktionen",
+      "noTimePeriod": "Kein Zeitraum",
+      "status": {
+        "ended": "Beendet",
+        "lastDay": "Letzter Tag",
+        "oneDayLeft": "Noch 1 Tag",
+        "daysLeft": "Noch {count} Tage",
+        "startsToday": "Startet heute",
+        "startsTomorrow": "Startet morgen",
+        "startsInDays": "Startet in {count} Tagen"
+      },
+      "income": "Einnahmen",
+      "expenses": "Ausgaben",
+      "net": "Netto",
+      "used": "Genutzt",
+      "earned": "Eingenommen",
+      "archive": "Archivieren",
+      "unarchive": "Wiederherstellen",
+      "archivedLabel": "Archiviert",
+      "archiveError": "Archivstatus konnte nicht aktualisiert werden",
+      "showArchived": "Archivierte anzeigen",
+      "hideArchived": "Archivierte ausblenden",
+      "emptyState": {
+        "title": "Noch keine Tracker",
+        "description": "Erstelle einen Tracker, um deine Ausgaben zu verfolgen oder bestimmte Ereignisse zu überwachen."
+      },
+      "searchPlaceholder": "Tracker durchsuchen",
+      "filters": {
+        "all": "Alle",
+        "autoAdd": "Automatisches Hinzufügen an",
+        "handPicked": "Manuell ausgewählt",
+        "archived": "Archiviert"
+      },
+      "groups": {
+        "active": "Jetzt aktiv",
+        "upcoming": "Bevorstehend",
+        "noDates": "Ohne Datum",
+        "ended": "Beendet",
+        "archived": "Archiviert",
+        "show": "anzeigen",
+        "hide": "ausblenden"
+      },
+      "showMoreEnded": "Weitere {count} beendete anzeigen",
+      "row": {
+        "auto": "auto",
+        "transactions": "{count} Transaktion | {count} Transaktionen",
+        "moreCategories": "+{count} weitere",
+        "noLimit": "kein Limit",
+        "archiveSuggestion": "Archivieren?"
+      },
+      "menu": {
+        "moreActions": "Weitere Aktionen",
+        "open": "Öffnen",
+        "duplicate": "Duplizieren"
+      },
+      "duplicateSuccess": "Tracker dupliziert",
+      "duplicateError": "Duplizieren des Trackers fehlgeschlagen",
+      "archiveSuccess": "Tracker archiviert",
+      "unarchiveSuccess": "Tracker reaktiviert",
+      "noMatch": {
+        "title": "Keine Treffer für \"{query}\"",
+        "titleNoQuery": "Keine Tracker entsprechen diesen Filtern",
+        "description": "Versuche einen anderen Namen oder schließe archivierte Tracker ein.",
+        "includeArchived": "Archivierte einschließen"
+      },
+      "archivePrompt": {
+        "title": "\"{name}\" archivieren?",
+        "endedDaysAgo": "Vor {count} Tag | Vor {count} Tagen",
+        "endedMonthsAgo": "Vor {count} Monat | Vor {count} Monaten",
+        "description": "Er wurde {ago} beendet. Archivierte Tracker werden in die Gruppe \"Archiviert\" verschoben und behalten ihre Transaktionen und Statistiken. Du kannst sie jederzeit reaktivieren.",
+        "dontAsk": "Für diesen Tracker nicht mehr fragen",
+        "notNow": "Jetzt nicht",
+        "dismissError": "Aktualisierung des Trackers fehlgeschlagen",
+        "dismissSuccess": "Alles klar. Wir werden die Archivierung dieses Trackers nicht mehr vorschlagen."
+      }
+    },
+    "settings": {
+      "nameLabel": "Tracker-Name",
+      "namePlaceholder": "Tracker-Name eingeben",
+      "limitPlaceholder": "Limitbetrag eingeben (optional)",
+      "startDateLabel": "Startdatum",
+      "endDateLabel": "Enddatum",
+      "notSet": "Nicht festgelegt"
+    },
+    "addTransactionsDialog": {
+      "title": "Transaktionen zum Tracker hinzufügen",
+      "addSelected": "Ausgewählte hinzufügen",
+      "clearSelection": "Auswahl aufheben"
+    },
+    "manualBudget": {
+      "edit": "Bearbeiten",
+      "editTitle": "Tracker bearbeiten"
+    },
+    "share": {
+      "sharedByBadge": "Geteilt von {handle}"
+    },
+    "details": {
+      "statsLoadError": "Gesamtsummen dieses Trackers konnten nicht geladen werden.",
+      "transactionsCount": "{count} Transaktion | {count} Transaktionen",
+      "tagsCount": "{count} Tag | {count} Tags",
+      "strip": {
+        "limit": "Limit",
+        "spent": "Ausgegeben",
+        "left": "Verbleibend",
+        "overBy": "Überzogen um",
+        "earned": "Verdient",
+        "toGo": "Verbleibend",
+        "headroom": "Spielraum",
+        "aboveTargetBy": "Über dem Ziel um",
+        "income": "Einnahmen",
+        "expenses": "Ausgaben",
+        "net": "Netto",
+        "transactions": "Transaktionen",
+        "perDay": "{amount} / Tag"
+      },
+      "tabs": {
+        "limits": "Limits"
+      },
+      "autoAdds": "Automatische Hinzufügungen",
+      "membersLabel": "Mitglieder: {count}",
+      "actions": {
+        "share": "Teilen",
+        "setLimits": "Limits festlegen",
+        "removeLimits": "Limits entfernen",
+        "duplicate": "Duplizieren",
+        "openInTransactions": "In Transaktionen öffnen",
+        "more": "Weitere Aktionen"
+      },
+      "shareDialog": {
+        "title": "\"{name}\" teilen"
+      },
+      "removeLimitsDialog": {
+        "title": "Alle Limits entfernen?",
+        "description": "Die Zeile und ihr Limit werden entfernt. Verknüpfte Transaktionen verbleiben im Tracker. | Alle {count} Zeilen und ihre Limits werden entfernt. Verknüpfte Transaktionen verbleiben im Tracker."
+      },
+      "edit": {
+        "limitHint": "Leeren, um ohne Limit zu erfassen.",
+        "datesHint": "Manuell hinzugefügte Transaktionen bleiben erhalten, wenn du das Datum änderst. Wenn \"Passende Transaktionen automatisch hinzufügen\" aktiviert ist, werden Treffer im neuen Zeitraum hinzugefügt, und wenn \"Transaktionen entfernen, die nicht mehr passen\" aktiviert ist, werden automatisch hinzugefügte Einträge außerhalb des Zeitraums entfernt."
+      }
+    },
+    "lines": {
+      "addLine": "Zeile hinzufügen",
+      "empty": {
+        "title": "Ausgaben auf Zeilen aufteilen",
+        "titleWithLimit": "Die {amount} auf Zeilen aufteilen",
+        "description": "Eine Zeile ist eine Gruppe von Kategorien mit einem eigenen Limit. Ausgaben, die in keine Zeile passen, werden als \"Sonstiges\" angezeigt."
+      },
+      "columns": {
+        "line": "Zeile",
+        "limit": "Limit",
+        "spent": "Ausgegeben",
+        "left": "Verbleibend"
+      },
+      "usage": "{percent}% · {spent} von {limit}",
+      "overUsage": "Überzogen um {amount} · {spent} von {limit}",
+      "spentOnly": "{amount} ausgegeben",
+      "categoriesCount": "{count} Kategorie | {count} Kategorien",
+      "ofLimit": "von {limit}",
+      "editLimitAria": "Limit für {name} bearbeiten",
+      "noLimitPlaceholder": "Kein Limit",
+      "other": {
+        "title": "Sonstige Ausgaben",
+        "hint": "in keiner Zeile"
+      },
+      "total": {
+        "title": "Gesamt · {count} Zeile | Gesamt · {count} Zeilen",
+        "limitOfOverall": "{sum} von {limit}"
+      },
+      "menu": {
+        "ariaLabel": "Zeilenaktionen",
+        "edit": "Zeile bearbeiten",
+        "delete": "Zeile löschen"
+      },
+      "delete": {
+        "title": "Zeile löschen?",
+        "description": "\"{name}\" wird entfernt und die zugehörigen Ausgaben werden unter Sonstiges angezeigt. Transaktionen sind nicht betroffen."
+      },
+      "dialog": {
+        "addTitle": "Zeile hinzufügen",
+        "editTitle": "Zeile bearbeiten",
+        "nameLabel": "Name",
+        "namePlaceholder": "z.B. Hotels",
+        "nameRequired": "Gib einen Namen ein",
+        "categoriesLabel": "Kategorien",
+        "categoriesPlaceholder": "Kategorien auswählen",
+        "categoriesRequired": "Wähle mindestens eine Kategorie aus",
+        "limitLabel": "Limit (optional)",
+        "limitPlaceholder": "Kein Limit",
+        "limitHint": "Leer lassen, um Ausgaben ohne Limit zu gruppieren."
+      },
+      "notifications": {
+        "limitsRemoved": "Limits entfernt",
+        "created": "Zeile hinzugefügt",
+        "updated": "Zeile aktualisiert",
+        "deleted": "Zeile gelöscht",
+        "createError": "Die Zeile konnte nicht hinzugefügt werden",
+        "updateError": "Die Zeile konnte nicht aktualisiert werden",
+        "deleteError": "Die Zeile konnte nicht gelöscht werden"
+      }
+    },
+    "rules": {
+      "heading": "Automatisch hinzufügen",
+      "switchLabel": "Passende Transaktionen automatisch hinzufügen",
+      "switchHintOn": "Deine Transaktionen im Zeitraum mit einer dieser Kategorien oder Tags werden hinzugefügt.",
+      "switchHintOff": "Nur Transaktionen, die du von Hand hinzufügst, zählen.",
+      "switchHintTurnedOff": "Das Deaktivieren behält jede bereits hinzugefügte Transaktion bei.",
+      "categoriesLabel": "Kategorien",
+      "categoriesPlaceholder": "Kategorien auswählen",
+      "tagsLabel": "Tags",
+      "tagsPlaceholder": "Tags auswählen",
+      "needsCategoryOrTag": "Wähle mindestens eine Kategorie oder ein Tag aus",
+      "cleanupLabel": "Transaktionen entfernen, die nicht mehr passen",
+      "cleanupHint": "Alle 6 Stunden geprüft. Manuell hinzugefügte Transaktionen werden nie entfernt.",
+      "checkedAt": "Geprüft {when}",
+      "unlinked": "{count} Transaktion entfernt. Sie wird nicht erneut automatisch hinzugefügt. | {count} Transaktionen entfernt. Sie werden nicht erneut automatisch hinzugefügt.",
+      "confirm": {
+        "title": "Neue Zuordnungsregeln speichern?",
+        "description": "Nach dem Speichern werden alle deine Transaktionen anhand der neuen Regeln geprüft und passende hinzugefügt.",
+        "descriptionWithCleanup": "Nach dem Speichern werden alle deine Transaktionen anhand der neuen Regeln geprüft. Passende werden hinzugefügt und solche, die durch Regeln hinzugefügt wurden und nicht mehr passen, werden entfernt. Manuell hinzugefügte Transaktionen bleiben erhalten.",
+        "saveAndCheck": "Speichern und prüfen"
+      },
+      "rejected": {
+        "title": "Nicht erneut hinzugefügt",
+        "description": "Du hast diese entfernt oder als KI-Vorschläge abgelehnt, daher werden sie übersprungen. Gib eine frei und sie wird wieder hinzugefügt, falls sie weiterhin passt.",
+        "summary": "{count} Transaktion wird nicht erneut hinzugefügt | {count} Transaktionen werden nicht erneut hinzugefügt",
+        "review": "Überprüfen",
+        "aiBadge": "KI-Vorschlag",
+        "allowAgain": "Erneut zulassen",
+        "allowed": "Erneut zugelassen",
+        "allowError": "Die Transaktion konnte nicht erneut zugelassen werden"
+      }
+    },
+    "smartTracking": {
+      "fields": {
+        "heading": "Intelligente Erfassung",
+        "switchLabel": "Passende Transaktionen für mich finden",
+        "switchHint": "Überprüft jede Nacht neue und bearbeitete Transaktionen. Sichere Treffer werden für dich hinzugefügt, der Rest wartet auf deine Überprüfung.",
+        "needsStartDate": "Lege zuerst ein Startdatum fest, die KI sucht ab dort.",
+        "noAi": "Richte ein KI-Modell unter {link} ein, um dies zu nutzen.",
+        "noAiLink": "Einstellungen → KI",
+        "allowanceUsed": "KI-Guthaben aufgebraucht. {link}, um es weiter auszuführen.",
+        "running": "Zuordnung läuft. Du kannst dies ändern, sobald sie abgeschlossen ist.",
+        "descriptionLabel": "Was gehört in diesen Tracker?",
+        "descriptionPlaceholder": "z.B. Zwei Wochen in Griechenland: Flüge, Fähren, Mietwagen, Hotels auf den Inseln",
+        "descriptionRequired": "Beschreibe, was hierher gehört, damit die KI weiß, wonach sie suchen soll.",
+        "preWindowLabel": "Auch vor dem Startdatum suchen",
+        "preWindowPlaceholder": "Wähle, wie weit zurück gesucht werden soll",
+        "preWindowHint": "Erfasst im Voraus gebuchte Flüge und Hotels.",
+        "preWindowOptions": {
+          "none": "Nicht früher suchen",
+          "twoWeeks": "2 Wochen",
+          "oneMonth": "1 Monat",
+          "twoMonths": "2 Monate",
+          "threeMonths": "3 Monate",
+          "sixMonths": "6 Monate"
+        },
+        "costNote": "Der erste Scan prüft jede Transaktion vom Rückschau-Zeitraum bis zum Enddatum. Große Zeiträume können dein monatliches KI-Guthaben aufbrauchen oder direkte Kosten verursachen, wenn du deinen eigenen Schlüssel nutzt.",
+        "usesIncluded": "Verwendet die enthaltene KI. Zählt zu deinem monatlichen KI-Guthaben.",
+        "usesOwnModel": "Verwendet dein eigenes Modell · {model}"
+      },
+      "pausedUntil": "Pausiert bis {date}",
+      "connectOwnModel": "Eigenes Modell verbinden",
+      "plan": {
+        "locked": "Intelligente Erfassung ist Teil von Plus. Führe ein Upgrade durch oder verbinde deinen eigenen KI-Schlüssel, um sie weiterhin zu nutzen.",
+        "connectOwnKey": "Eigenen Schlüssel verbinden",
+        "upgrade": "Upgrade",
+        "startTrial": "Kostenlose Testphase starten",
+        "trialDaysLeft": "Kostenlose Testphase: {n} Tag verbleibend | Kostenlose Testphase: {n} Tage verbleibend",
+        "trialHint": "Enthält eine kostenlose Testphase von {days} Tagen. Sie beginnt, wenn du die intelligente Erfassung aktivierst."
+      },
+      "turnedOn": "Intelligente Erfassung ist aktiv. Erste Ergebnisse in ein bis zwei Minuten.",
+      "undo": "Rückgängig",
+      "unlinked": "Verknüpfung aufgehoben. KI wird sie nicht erneut hinzufügen. | Verknüpfung von {count} Transaktionen aufgehoben. KI wird sie nicht erneut hinzufügen.",
+      "relinkError": "Die Transaktionen konnten nicht wieder hinzugefügt werden. Versuche es erneut.",
+      "strip": {
+        "tip": "KI passende Transaktionen für diesen Tracker finden lassen",
+        "turnOn": "Aktivieren",
+        "hide": "Ausblenden",
+        "scanning": "Suche nach passenden Transaktionen...",
+        "startedAt": "Gestartet {time}",
+        "toReview": "{count} zu überprüfen",
+        "checkedAt": "überprüft {when}",
+        "review": "Überprüfen",
+        "idle": "Intelligente Erfassung ist aktiv · nichts Neues zu überprüfen",
+        "settings": "Einstellungen",
+        "paused": "Pausiert",
+        "allowanceUsed": "KI-Guthaben aufgebraucht",
+        "unavailable": "KI-Verbindung funktioniert nicht mehr",
+        "fixInSettings": "In den Einstellungen beheben",
+        "ended": "Intelligente Erfassung gestoppt · der Tracker endete vor mehr als 14 Tagen",
+        "noStartDate": "Lege ein Startdatum fest, um die intelligente Erfassung zu nutzen"
+      },
+      "hideTip": {
+        "title": "Diesen Tipp ausblenden?",
+        "description": "Du kannst die intelligente Erfassung weiterhin in den Einstellungen des Trackers aktivieren.",
+        "neverShow": "Nie wieder anzeigen",
+        "neverShowHint": "Blendet ihn bei jedem Tracker aus, nicht nur bei diesem.",
+        "confirm": "Ausblenden"
+      },
+      "review": {
+        "sectionTitle": "Zu überprüfen ({count})",
+        "confidence": {
+          "likely": "Wahrscheinlich",
+          "possible": "Möglich"
+        },
+        "add": "Hinzufügen",
+        "skip": "Überspringen",
+        "addAria": "{name} zu {tracker} hinzufügen",
+        "skipAria": "{name} überspringen",
+        "addAll": "Alle {count} hinzufügen",
+        "addAllShort": "Alle hinzufügen",
+        "skipAll": "Alle überspringen",
+        "added": "{count} Transaktion zu {name} hinzugefügt | {count} Transaktionen zu {name} hinzugefügt",
+        "skipped": "Übersprungen. KI wird es nicht erneut vorschlagen. | {count} Transaktionen übersprungen. KI wird sie nicht erneut vorschlagen.",
+        "acceptError": "Vorgeschlagene Transaktionen konnten nicht hinzugefügt werden. Versuche es erneut.",
+        "rejectError": "Vorgeschlagene Transaktionen konnten nicht übersprungen werden. Versuche es erneut.",
+        "restoreError": "Das Überspringen konnte nicht rückgängig gemacht werden. Versuche es erneut."
+      }
+    }
+  }
+}

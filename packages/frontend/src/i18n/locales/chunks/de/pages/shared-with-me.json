@@ -1,0 +1,35 @@
+{
+  "pages": {
+    "sharedWithMe": {
+      "title": "Mit mir geteilt",
+      "loadError": "Freigegebene Ressourcen konnten nicht geladen werden.",
+      "empty": {
+        "title": "Noch nichts für dich freigegeben",
+        "description": "Wenn jemand ein Konto mit dir teilt, wird es hier angezeigt."
+      },
+      "sections": {
+        "account": "Konten",
+        "household": "Haushalte",
+        "budget": "Mit dir geteilte Tracker"
+      },
+      "sharedBy": "Geteilt von {handle}",
+      "viaHousehold": "Über {handle} Haushalt",
+      "unnamedResource": "Ohne Titel",
+      "permissions": {
+        "read": "Nur anzeigen",
+        "write": "Kann bearbeiten",
+        "manage": "Kann verwalten"
+      },
+      "leave": "Verlassen",
+      "leaveTitle": "Freigabe verlassen?",
+      "leaveDescription": "Du verlierst den Zugriff auf {resource} von {owner}. Wir informieren die Eigentümerin bzw. den Eigentümer in der App und per E-Mail.",
+      "leaveConfirm": "Verlassen",
+      "leaveSuccess": "Du hast die Freigabe verlassen.",
+      "leaveError": "Freigabe konnte nicht verlassen werden.",
+      "pending": {
+        "heading": "Ausstehende Einladungen",
+        "review": "Überprüfen"
+      }
+    }
+  }
+}

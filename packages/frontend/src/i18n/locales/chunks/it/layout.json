@@ -1,0 +1,352 @@
+{
+  "navigation": {
+    "dashboard": "Bacheca",
+    "accounts": "Conti",
+    "accountsList": "Tutti i conti",
+    "investments": "Investimenti",
+    "loans": "Prestiti & Finanziamenti",
+    "allTransactions": "Tutte le transazioni",
+    "transactions": "Transazioni",
+    "transactionGroups": "Gruppi",
+    "trash": "Cestino",
+    "analytics": "Dati analitici",
+    "optimizations": "Ottimizzazioni",
+    "automations": "Automazioni",
+    "accountDetails": "Dettagli account",
+    "helpAndDocs": "Guida & Documentazione",
+    "community": "Community",
+    "logout": "Disconnessione",
+    "appVersion": "Versione app {version}",
+    "updateAvailable": "Aggiornamento disponibile",
+    "updateToVersion": "Aggiornamento · {version}",
+    "settings": "Impostazioni",
+    "planned": {
+      "planned": "Transazioni PianIficate",
+      "subscriptions": "Pagamenti ricorrenti",
+      "budgets": "Tracker",
+      "goals": "Obiettivi"
+    },
+    "venture": "Venture capital",
+    "budget": "Budget"
+  },
+  "sidebar": {
+    "collapse": "Nascondi barra laterale",
+    "expand": "Mostra barra laterale",
+    "hideAmounts": "Nascondi importi",
+    "resize": "Ridimensionare la barra laterale",
+    "settings": {
+      "title": "Impostazioni",
+      "sections": {
+        "label": "Sezioni della barra laterale",
+        "description": "Seleziona quali sezioni appaiono nella barra laterale.",
+        "alwaysVisibleTooltip": "Questa sezione è sempre visibile."
+      },
+      "hideZeroBalances": {
+        "label": "Nascondi saldi a zero",
+        "description": "Nascondi conti e gruppi con un saldo a zero"
+      },
+      "includeSharedInTotal": {
+        "label": "Includi i conti condivisi nel totale",
+        "description": "Conteggiare nel totale dei Conti bancari i conti condivisi da altri utenti"
+      }
+    },
+    "accountsView": {
+      "title": "Conti",
+      "bankAccounts": "Conti bancari",
+      "newAccount": "Nuovo conto",
+      "newAccountsGroup": "Nuovo gruppo di conti",
+      "portfolios": "Portafoglio",
+      "newPortfolio": "Nuovo portafoglio",
+      "noPortfolios": "Ancora nessun portafoglio",
+      "ventures": "Venture capital",
+      "cars": "Veicoli",
+      "loans": "Prestiti & Finanziamenti",
+      "collapseNavigation": "Nascondi barra di navigazione",
+      "viaHousehold": "Condiviso tramite la famiglia di {handle}",
+      "sharedBy": "Condiviso da {handle}",
+      "needsReauthTooltip": "Connessione scaduta. Riconnettersi per riprendere la sincronizzazione."
+    }
+  },
+  "header": {
+    "add": "Aggiungi",
+    "importData": "Importazione dati",
+    "moreActions": "Altri modi per aggiungere dati",
+    "importDataHint": "File CSV o estratto conto bancario",
+    "attachInvoice": "Allega ricevuta/fattura",
+    "attachInvoiceHint": "Transazione corrispondente trovata",
+    "language": "Lingua",
+    "newTransaction": "Aggiungi transazione",
+    "settings": "Impostazioni",
+    "feedback": "Invia feedback",
+    "support": "Supporto",
+    "sync": {
+      "syncing": "Sincronizzazione",
+      "synchronizing": "Sincronizzazione in corso...",
+      "syncedTime": "Sincronizzato in {time}",
+      "connectBank": "Collega banca",
+      "syncingAccounts": "Sincronizzazione del conto {count}",
+      "stuck": "Sincronizzazione bloccata",
+      "failed": "Sincronizzazione non riuscita: alcuni conti richiedono attenzione"
+    },
+    "categorization": {
+      "title": "Classificazione IA",
+      "categorizing": "Classificazione in corso...",
+      "completed": "L'IA ha classificato {count} transazione | L'IA ha classificato {count} transazioni",
+      "completedShort": "Classificazione completata",
+      "completedWithSkipped": "Classificata {count} transazione ({skipped} saltate) | Classificate {count} transazioni ({skipped} saltate)",
+      "failed": "Classificazione non riuscita",
+      "failedShort": "Non riuscita",
+      "allSkipped": "L'IA non è riuscita a classificare con sicurezza la transazione | L'IA non è riuscita a classificare con sicurezza nessuna delle {count} transazioni",
+      "queued": "Attendi...",
+      "transactions": "transazioni"
+    }
+  },
+  "themeSelector": {
+    "light": "Chiaro",
+    "dark": "Scuro",
+    "system": "Sistema"
+  },
+  "feedback": {
+    "dialog": {
+      "title": "Lascia un feedback",
+      "description": "Indicare cosa funziona e cosa no.",
+      "typeLabel": "Tipologia",
+      "typePlaceholder": "Scegliere una tipologia",
+      "types": {
+        "bug": "Qualcosa è andato storto",
+        "featureRequest": "Richiesta di funzionalità",
+        "other": "Altro"
+      },
+      "docsHint": "Dubbi sul funzionamento? Consultare prima la {link}.",
+      "docsHintLink": "documentazione",
+      "messageLabel": "Commento",
+      "messagePlaceholder": "Descrivere cosa è successo o cosa si vorrebbe vedere",
+      "messageRequired": "Scrivere un messaggio.",
+      "submit": "Invia",
+      "thanks": "Grazie, leggiamo ogni messaggio.",
+      "unavailable": "L'invio non è disponibile in questo momento. Usare il link qui sotto.",
+      "or": "oppure",
+      "reddit": {
+        "title": "Chiedi alla community su Reddit",
+        "description": "Ricevere aiuto da altri utenti, condividere le proprie configurazioni e seguire gli aggiornamenti."
+      },
+      "board": {
+        "title": "Posta sul Forum",
+        "description": "Votare le idee degli altri, vedere quelle già pianificate e ricevere risposta alle proprie."
+      }
+    }
+  },
+  "syncStatusTooltip": {
+    "title": "Stato della sincronizzazione con le banche",
+    "syncedSuccessfully": "Sincronizzazione completata",
+    "syncCompletedWithErrors": "Alcuni conti non sono stati sincronizzati",
+    "syncStuckTitle": "La sincronizzazione sembra bloccata",
+    "syncStuckDescription": "Alcune connessioni bancarie non hanno risposto in tempo. Riprovare o ricollegarle dalla pagina delle integrazioni.",
+    "progress": "{current} di {total} sincronizzato",
+    "progressPercentage": "{percentage}%",
+    "statuses": {
+      "syncing": "Sincronizzazione",
+      "queued": "In coda",
+      "synced": "Sincronizzato",
+      "failed": "Non riuscito",
+      "idle": "In attesa"
+    },
+    "lastSynced": "Ultima sincronizzazione:",
+    "neverSynced": "Mai sincronizzato",
+    "syncNowButton": "Sincronizza ora",
+    "noBankAccounts": "Nessun conto bancario collegato",
+    "connectButton": "Connetti",
+    "retrySyncButton": "Riprova la sincronizzazione",
+    "manageConnectionsButton": "Gestisci le connessioni",
+    "needsReauthTitle": "Riconnettere le connessioni bancarie",
+    "needsReauthDescription": "Le connessioni bancarie sono scadute. Riconnettersi per riprendere la sincronizzazione.",
+    "reconnectButton": "Riconnetti",
+    "affectedAccounts": "1 conto | {count} conti",
+    "timeAgo": {
+      "justNow": "Adesso",
+      "secondsAgo": "{count} secondo fa | {count} secondi fa",
+      "minutesAgo": "{count} minuto fa | {count} minuti fa",
+      "hoursAgo": "{count} ora fa | {count} ore fa",
+      "daysAgo": "{count} giorno fa | {count} giorni fa",
+      "weeksAgo": "{count} settimana fa | {count} settimane fa",
+      "monthsAgo": "{count} mese fa | {count} mesi fa",
+      "yearsAgo": "{count} anno fa | {count} anni fa"
+    }
+  },
+  "banners": {
+    "recoveryMethod": {
+      "title": "Aggiungere un metodo di accesso di riserva",
+      "description": "Proteggere il profilo aggiungendo l'accesso con Google o una passkey, così da poter sempre accedere.",
+      "actionButton": "Vai alle impostazioni di sicurezza"
+    }
+  },
+  "relinkWarning": {
+    "buttonLabel": "{count} conto richiede attenzione | {count} conti richiedono attenzione",
+    "title": "Enable Banking: azione richiesta",
+    "description": "Questi conti Enable Banking devono essere aggiornati a causa di un cambio nello schema dei dati. Questa è una operazione una tantum per migliorare l'affidabilità della sincronizzazione.",
+    "step1Full": "Per risparmiare tempo, provare a riconnettere tutte le connessioni bancarie. Il pulsante {reconnect} si trova nella sezione {connectionValidity} di ogni pagina di connessione:",
+    "reconnectButton": "Riconnetti",
+    "connectionValiditySection": "Validità della connessione",
+    "connectionLabel": "Connessione #{id}",
+    "step2Full": "Se qualche conto rimane in questa lista dopo la riconnessione, {unlink} e {link} ogni conto manualmente.",
+    "unlinkAction": "Scollega",
+    "linkAction": "Collega"
+  },
+  "pages": {
+    "integrations": {
+      "providers": {
+        "monobank": {
+          "name": "Monobank"
+        },
+        "enableBanking": {
+          "name": "Enable Banking"
+        },
+        "lunchflow": {
+          "name": "Lunch Flow"
+        }
+      }
+    }
+  },
+  "dashboard": {
+    "onboarding": {
+      "title": "Benvenuto in MoneyMatter",
+      "subtitle": "Per iniziare, configurare il primo conto",
+      "createManualAccount": {
+        "title": "Crea un conto manuale",
+        "description": "Monitorare manualmente contanti, risparmi o qualsiasi altro conto"
+      },
+      "connectBank": {
+        "title": "Collegare la banca",
+        "description": "Sincronizzare automaticamente le transazioni dalla banca"
+      },
+      "divider": "oppure importare dati esistenti",
+      "importFile": {
+        "title": "Importa da file",
+        "description": "Importare transazioni da estratti conto bancari (PDF) o file CSV"
+      },
+      "quickStart": {
+        "categories": {
+          "getting-started": {
+            "title": "Per iniziare"
+          },
+          "advanced-transactions": {
+            "title": "Transazioni avanzate"
+          },
+          "organization": {
+            "title": "Organizzare le finanze"
+          },
+          "bank-import": {
+            "title": "Collegare e importare"
+          },
+          "analytics": {
+            "title": "Esplorare le statistiche"
+          },
+          "ai-settings": {
+            "title": "Funzionalità IA"
+          },
+          "sharing": {
+            "title": "Condivisione & Nucleo Familiare"
+          }
+        },
+        "tasks": {
+          "create-account": {
+            "title": "Creare il primo conto",
+            "description": "Aggiungere un conto bancario o un portafoglio da monitorare"
+          },
+          "add-transaction": {
+            "title": "Aggiungere la prima transazione",
+            "description": "Registrare un'entrata o un'uscita"
+          },
+          "create-transfer": {
+            "title": "Creare un trasferimento di denaro",
+            "description": "Spostare denaro tra i propri conti"
+          },
+          "link-refund": {
+            "title": "Collegare un rimborso",
+            "description": "Collegare i rimborsi agli acquisti originali"
+          },
+          "link-transactions": {
+            "title": "Collegare transazioni esistenti",
+            "description": "Collegare tra loro le transazioni correlate"
+          },
+          "split-transaction": {
+            "title": "Dividere una transazione",
+            "description": "Suddividere le uscite tra più categorie"
+          },
+          "mark-transfer-out": {
+            "title": "Segnare un trasferimento come \"fuori dai conti\"",
+            "description": "Monitorare il denaro che esce dai propri conti"
+          },
+          "create-category": {
+            "title": "Creare una categoria personalizzata",
+            "description": "Organizzare le transazioni per tipologia"
+          },
+          "create-tag": {
+            "title": "Creare un'etichetta",
+            "description": "Aggiungere un'etichetta per raggruppare transazioni correlate"
+          },
+          "create-budget": {
+            "title": "Configura un tracker",
+            "description": "Creare limiti di spesa per ogni categoria"
+          },
+          "create-subscription": {
+            "title": "Creare un abbonamento",
+            "description": "Impostare i pagamenti ricorrenti per tenere traccia degli abbonamenti"
+          },
+          "create-account-group": {
+            "title": "Creare un gruppo di conti",
+            "description": "Organizzare i conti per tipologia o scopo"
+          },
+          "setup-tag-reminder": {
+            "title": "Impostare un'etichetta di promemoria",
+            "description": "Ricevere notifiche sulle spese ricorrenti"
+          },
+          "connect-bank": {
+            "title": "Collegare un conto bancario",
+            "description": "Sincronizzare automaticamente le transazioni"
+          },
+          "import-csv": {
+            "title": "Importare dati da qualsiasi fonte testuale",
+            "description": "Importare da CSV, PDF o estratto conto"
+          },
+          "view-annual-overview": {
+            "title": "Consultare la panoramica annuale",
+            "description": "Visualizzare tendenze e andamenti annuali"
+          },
+          "view-cash-flow": {
+            "title": "Visualizzare le statistiche del flusso di cassa",
+            "description": "Analizzare entrate e uscite"
+          },
+          "review-ai-features": {
+            "title": "Esaminare le funzionalità IA",
+            "description": "Esplorare le funzionalità IA disponibili"
+          },
+          "configure-ai": {
+            "title": "Impostare la chiave API",
+            "description": "Collegare OpenAI, Claude, Gemini o un modello locale."
+          },
+          "invite-household-member": {
+            "title": "Invitare un membro del nucleo familiare",
+            "description": "Condividere la gestione finanziaria con un'altra persona, che otterrà l'accesso a tutti i conti attuali e a quelli aggiunti in futuro."
+          },
+          "share-account": {
+            "title": "Condividere un conto",
+            "description": "Aprire un conto qualsiasi e usare l'azione Condividi per concedere a un singolo utente l'accesso in visualizzazione o in modifica."
+          }
+        },
+        "ui": {
+          "title": "Guida rapida",
+          "subtitle": "La Guida rapida mostra tutto ciò che MoneyMatter può fare.",
+          "dismissButton": "Non mostrare più",
+          "dismissConfirmTitle": "Nascondere la guida rapida?",
+          "dismissConfirmDescription": "La guida rapida può essere riaperta in qualsiasi momento dalle impostazioni.",
+          "dismissConfirmButton": "Nascondi",
+          "triggerTooltip": "Guida rapida - {count} attività rimanenti",
+          "srDescription": "Completare queste attività per iniziare a usare l'app",
+          "progressText": "{completed} di {total} completate",
+          "categoryProgress": "{completed} di {total} completate"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "pages": {
+    "budgets": {
+      "transactionsList": {
+        "loadError": "Impossible de charger les opérations.",
+        "selectionModeWarning": "Mode sélection — choisissez les opérations à dissocier",
+        "selectAll": "Tout sélectionner",
+        "selected": "{count} sélectionnée(s)",
+        "unlink": "Dissocier",
+        "cancel": "Annuler",
+        "unlinkSelected": "Dissocier la sélection",
+        "noMatchingTransactions": "Aucune opération correspondante",
+        "noTransactionsLinked": "Aucune opération associée",
+        "filterAdjustmentHint": "Ajustez vos filtres pour afficher plus d'opérations.",
+        "addTransactionsHint": "Ajoutez des opérations à ce suivi pour suivre vos dépenses.",
+        "resetFilters": "Réinitialiser les filtres",
+        "addTransactions": "Ajouter des opérations",
+        "add": "Ajouter",
+        "loadingMore": "Chargement...",
+        "unlinkError": "Échec de la dissociation des opérations",
+        "addError": "Échec de l'ajout des opérations"
+      }
+    },
+    "budgetDetails": {
+      "notSet": "Non défini",
+      "saving": "Enregistrement...",
+      "saveChanges": "Enregistrer les modifications",
+      "loading": "Chargement...",
+      "uncategorized": "Sans catégorie",
+      "stats": {
+        "income": "Revenus",
+        "expenses": "Dépenses",
+        "netBalance": "Solde net"
+      },
+      "utilization": {
+        "title": "Utilisation du suivi",
+        "summary": "{spent} sur un plafond de {limit}",
+        "na": "N/D"
+      },
+      "noTransactionsYet": "Aucune opération pour le moment",
+      "transactions": "Opérations",
+      "transactionsLinked": "{count} opération associée à ce suivi | {count} opérations associées à ce suivi",
+      "tabs": {
+        "statistics": "Statistiques",
+        "transactions": "Opérations"
+      },
+      "statistics": {
+        "errorTitle": "Échec du chargement des statistiques",
+        "errorDescription": "Une erreur s'est produite lors du chargement des données. Veuillez réessayer plus tard.",
+        "noDataTitle": "Aucune donnée de dépense",
+        "noDataDescription": "Aucune donnée de dépense n'est disponible pour ce suivi pour le moment.",
+        "noCategoryData": "Aucune donnée de dépense par catégorie.",
+        "noTimelineData": "Aucune donnée chronologique.",
+        "total": "Total",
+        "income": "Revenus",
+        "expenses": "Dépenses",
+        "incomeLabel": "Revenus :",
+        "expensesLabel": "Dépenses :",
+        "kpi": {
+          "dailyPace": "Rythme quotidien",
+          "perDay": "/ jour",
+          "allowedPerDay": "autorisé {amount} / jour · {elapsed} sur {total} jours",
+          "neededPerDay": "needed {amount} / day · {elapsed} of {total} days",
+          "daysElapsed": "{elapsed} sur {total} jours",
+          "projectedTotal": "Total prévisionnel",
+          "projectedLimit": "à ce rythme · plafond {amount}",
+          "averagePerDay": "Moyenne par jour",
+          "firstTransaction": "Première opération",
+          "lastTransaction": "Dernière opération",
+          "transactions": "Opérations",
+          "avgAmount": "moy. {amount}",
+          "biggestDay": "Jour le plus dépensier",
+          "shareOfTotal": "{percent} % du total"
+        },
+        "byCategory": "Par catégorie",
+        "categoriesCount": "{count} catégorie | {count} catégories",
+        "byCurrency": "Par devise",
+        "asPaid": "selon paiement",
+        "timeline": "Chronologie",
+        "todayMarker": "aujourd'hui {date}",
+        "timelineAria": "Dépenses cumulées dans le temps avec barres périodiques",
+        "limitLabel": "Plafond de {amount}",
+        "cumulativeLabel": "Cumulé",
+        "legend": {
+          "cumulative": "Dépenses cumulées",
+          "earnedCumulative": "Earned, cumulative",
+          "evenPace": "Rythme régulier vers le plafond",
+          "projection": "Projection",
+          "daily": "Par jour",
+          "weekly": "Par semaine",
+          "monthly": "Par mois"
+        },
+        "topPayees": "Principaux tiers",
+        "bySpend": "par montant",
+        "noPayee": "Aucun tiers",
+        "txCount": "{count} op."
+      },
+      "sharing": {
+        "inviteAnother": "Inviter quelqu'un",
+        "membersHeading": "Membres",
+        "pendingHeading": "Invitations en attente",
+        "loadError": "Impossible de charger les membres.",
+        "permissions": {
+          "read": "Lecture seule",
+          "write": "Associer ses opérations",
+          "manage": "Gérer"
+        },
+        "member": {
+          "you": "vous",
+          "roleOwner": "Propriétaire",
+          "roleRecipient": "Membre",
+          "ownerHint": "Contrôle total sur ce suivi",
+          "updateSuccess": "Autorisation mise à jour.",
+          "updateError": "Impossible de mettre à jour l'autorisation.",
+          "revoke": "Révoquer l'accès",
+          "revokeConfirm": "Révoquer",
+          "revokeTitle": "Révoquer l'accès ?",
+          "revokeDescription": "{user} n'aura plus accès à {budget}.",
+          "revokeSuccess": "Accès révoqué.",
+          "revokeError": "Impossible de révoquer l'accès."
+        },
+        "pending": {
+          "empty": "Aucune invitation en attente.",
+          "resend": "Renvoyer",
+          "resendSuccess": "Invitation renvoyée.",
+          "resendError": "Impossible de renvoyer l'invitation.",
+          "resendDeliveryFailed": "Renvoyée, mais l'e-mail n'a pas pu être distribué.",
+          "cancel": "Annuler",
+          "cancelConfirm": "Annuler l'invitation",
+          "cancelTitle": "Annuler l'invitation ?",
+          "cancelDescription": "L'invitation envoyée à {email} sera annulée.",
+          "cancelSuccess": "Invitation annulée.",
+          "cancelError": "Impossible d'annuler l'invitation."
+        }
+      }
+    }
+  }
+}

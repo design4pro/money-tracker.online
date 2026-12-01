@@ -1,0 +1,138 @@
+{
+  "pages": {
+    "budgets": {
+      "transactionsList": {
+        "loadError": "Transaktionen konnten nicht geladen werden.",
+        "selectionModeWarning": "Auswahlmodus – wähle Transaktionen zum Aufheben der Verknüpfung",
+        "selectAll": "Alle auswählen",
+        "selected": "{count} ausgewählt",
+        "unlink": "Verknüpfung aufheben",
+        "cancel": "Abbrechen",
+        "unlinkSelected": "Ausgewählte Verknüpfung aufheben",
+        "noMatchingTransactions": "Keine passenden Transaktionen",
+        "noTransactionsLinked": "Keine Transaktionen verknüpft",
+        "filterAdjustmentHint": "Versuche, deine Filter anzupassen, um mehr Transaktionen zu sehen.",
+        "addTransactionsHint": "Füge diesem Tracker Transaktionen hinzu, um deine Ausgaben zu verfolgen.",
+        "resetFilters": "Filter zurücksetzen",
+        "addTransactions": "Transaktionen hinzufügen",
+        "add": "Hinzufügen",
+        "loadingMore": "Mehr laden...",
+        "unlinkError": "Verknüpfung der Transaktionen konnte nicht aufgehoben werden",
+        "addError": "Hinzufügen der Transaktionen fehlgeschlagen"
+      }
+    },
+    "budgetDetails": {
+      "notSet": "Nicht festgelegt",
+      "saving": "Speichern...",
+      "saveChanges": "Speichern",
+      "loading": "Laden...",
+      "uncategorized": "Unkategorisiert",
+      "stats": {
+        "income": "Einnahmen",
+        "expenses": "Ausgaben",
+        "netBalance": "Nettosaldo"
+      },
+      "utilization": {
+        "title": "Tracker-Auslastung",
+        "summary": "{spent} von {limit} Limit",
+        "na": "N/A"
+      },
+      "noTransactionsYet": "Noch keine Transaktionen",
+      "transactions": "Transaktionen",
+      "transactionsLinked": "{count} Transaktion mit diesem Tracker verknüpft | {count} Transaktionen mit diesem Tracker verknüpft",
+      "tabs": {
+        "statistics": "Statistiken",
+        "transactions": "Transaktionen"
+      },
+      "statistics": {
+        "errorTitle": "Statistiken konnten nicht geladen werden",
+        "errorDescription": "Beim Laden der Daten ist etwas schiefgelaufen. Bitte versuche es später erneut.",
+        "noDataTitle": "Keine Ausgabendaten",
+        "noDataDescription": "Für diesen Tracker sind noch keine Ausgabendaten verfügbar.",
+        "noCategoryData": "Keine Kategoriendaten für Ausgaben.",
+        "noTimelineData": "Keine Verlaufsdaten.",
+        "total": "Gesamt",
+        "income": "Einnahmen",
+        "expenses": "Ausgaben",
+        "incomeLabel": "Einnahmen:",
+        "expensesLabel": "Ausgaben:",
+        "kpi": {
+          "dailyPace": "Tägliches Tempo",
+          "perDay": "/ Tag",
+          "allowedPerDay": "erlaubt {amount} / Tag · {elapsed} von {total} Tagen",
+          "neededPerDay": "benötigt {amount} / Tag · {elapsed} von {total} Tagen",
+          "daysElapsed": "{elapsed} von {total} Tagen",
+          "projectedTotal": "Voraussichtliche Gesamtsumme",
+          "projectedLimit": "bei diesem Tempo · Limit {amount}",
+          "averagePerDay": "Durchschnitt pro Tag",
+          "firstTransaction": "Erste Transaktion",
+          "lastTransaction": "Letzte Transaktion",
+          "transactions": "Transaktionen",
+          "avgAmount": "Ø {amount}",
+          "biggestDay": "Umsatzstärkster Tag",
+          "shareOfTotal": "{percent}% der Gesamtsumme"
+        },
+        "byCategory": "Nach Kategorie",
+        "categoriesCount": "{count} Kategorie | {count} Kategorien",
+        "byCurrency": "Nach Währung",
+        "asPaid": "als bezahlt",
+        "timeline": "Zeitstrahl",
+        "todayMarker": "heute {date}",
+        "timelineAria": "Kumulierte Ausgaben im Zeitverlauf mit Balken pro Zeitraum",
+        "limitLabel": "{amount} Limit",
+        "cumulativeLabel": "Kumuliert",
+        "legend": {
+          "cumulative": "Ausgegeben, kumuliert",
+          "earnedCumulative": "Eingenommen, kumuliert",
+          "evenPace": "Gleichmäßiges Tempo bis zum Limit",
+          "projection": "Projektion",
+          "daily": "Pro Tag",
+          "weekly": "Pro Woche",
+          "monthly": "Pro Monat"
+        },
+        "topPayees": "Top-Zahlungsempfänger",
+        "bySpend": "nach Ausgaben",
+        "noPayee": "Kein Zahlungsempfänger",
+        "txCount": "{count} Tx"
+      },
+      "sharing": {
+        "inviteAnother": "Jemanden einladen",
+        "membersHeading": "Mitglieder",
+        "pendingHeading": "Ausstehende Einladungen",
+        "loadError": "Mitglieder konnten nicht geladen werden.",
+        "permissions": {
+          "read": "Nur anzeigen",
+          "write": "Eigene Transaktionen anhängen",
+          "manage": "Verwalten"
+        },
+        "member": {
+          "you": "Du",
+          "roleOwner": "Eigentümer",
+          "roleRecipient": "Mitglied",
+          "ownerHint": "Volle Kontrolle über diesen Tracker",
+          "updateSuccess": "Berechtigung aktualisiert.",
+          "updateError": "Berechtigung konnte nicht aktualisiert werden.",
+          "revoke": "Zugriff entziehen",
+          "revokeConfirm": "Entziehen",
+          "revokeTitle": "Zugriff entziehen?",
+          "revokeDescription": "{user} verliert den Zugriff auf {budget}.",
+          "revokeSuccess": "Zugriff entzogen.",
+          "revokeError": "Zugriff konnte nicht entzogen werden."
+        },
+        "pending": {
+          "empty": "Keine ausstehenden Einladungen.",
+          "resend": "Erneut senden",
+          "resendSuccess": "Einladung erneut gesendet.",
+          "resendError": "Einladung konnte nicht erneut gesendet werden.",
+          "resendDeliveryFailed": "Erneut gesendet, aber die E-Mail konnte nicht zugestellt werden.",
+          "cancel": "Abbrechen",
+          "cancelConfirm": "Einladung stornieren",
+          "cancelTitle": "Einladung stornieren?",
+          "cancelDescription": "Die Einladung an {email} wird storniert.",
+          "cancelSuccess": "Einladung storniert.",
+          "cancelError": "Einladung konnte nicht storniert werden."
+        }
+      }
+    }
+  }
+}

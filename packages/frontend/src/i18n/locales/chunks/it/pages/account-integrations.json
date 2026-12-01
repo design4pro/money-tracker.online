@@ -1,0 +1,529 @@
+{
+  "pages": {
+    "integrations": {
+      "addDialog": {
+        "titleSelect": "Aggiungi integrazione",
+        "titleConnect": "Connetti {provider}",
+        "selectProviderHint": "In quale paese si trova la banca? Scegliere una regione per vedere le soluzioni disponibili.",
+        "betaBadge": "Beta"
+      },
+      "providers": {
+        "monobank": {
+          "name": "Monobank",
+          "description": "Banca digitale ucraina"
+        },
+        "enableBanking": {
+          "name": "Enable Banking",
+          "description": "Accedi a più di 6000 banche europee tramite open banking PSD2"
+        },
+        "lunchflow": {
+          "name": "Lunch Flow",
+          "description": "Sincronizza da 20.000+ banche nel mondo tramite LunchFlow"
+        },
+        "simplefin": {
+          "name": "SimpleFIN",
+          "description": "Sincronizza transazioni di banche americane e canadesi tramite SimpleFIN"
+        },
+        "walutomat": {
+          "name": "Walutomat",
+          "description": "Piattaforma di cambio valute polacca con 23 valute"
+        },
+        "akahu": {
+          "name": "Akahu",
+          "description": "Sincronizzare gratuitamente le transazioni delle banche neozelandesi tramite un'app personale Akahu"
+        },
+        "plaid": {
+          "name": "Plaid",
+          "description": "Collegare le banche supportate tramite Plaid Link"
+        }
+      },
+      "monobank": {
+        "apiTokenLabel": "API token",
+        "connectionNameLabel": "Nome connessione (opzionale)",
+        "tokenPlaceholder": "Inserire il token API di Monobank",
+        "accountNamePlaceholder": "ad esempio, conto personale",
+        "help": {
+          "trigger": "Come ottenere un token API?",
+          "title": "Ottenere il token API di Monobank",
+          "step1": "Visitare {link} e seguire le istruzioni per generare un token personale.",
+          "step2": "Copiare il token e incollarlo nel campo.",
+          "note": "Il token API è in sola lettura."
+        },
+        "backButton": "Indietro",
+        "connectingButton": "Connessione...",
+        "connectButton": "Connetti",
+        "loadingAccounts": "Caricamento conti...",
+        "selectAccountsHint": "Selezionare i conti da sincronizzare con MoneyMatter",
+        "syncingButton": "Sincronizzazione in corso...",
+        "syncButton": "Conti sincronizzati: {count}",
+        "syncSuccess": "Conti collegati: {count}. Le transazioni vengono sincronizzate in background.",
+        "errors": {
+          "connectFailed": "Impossibile connettersi al provider",
+          "syncFailed": "Sincronizzazione conti non riuscita"
+        }
+      },
+      "enableBankingConnector": {
+        "beta": {
+          "title": "Funzionalità Beta - Per sviluppatori",
+          "description": "Questa integrazione richiede conoscenze tecniche per la configurazione. Sarà necessario registrare un'applicazione Enable Banking e fornire le credenziali API. La procedura di configurazione e le API potrebbero cambiare con aggiornamenti futuri."
+        },
+        "credentials": {
+          "appIdLabel": "ID applicazione",
+          "appIdHint": "Da ottenere dal portale Enable Banking dopo aver caricato il certificato",
+          "privateKeyLabel": "Chiave privata",
+          "privateKeyHint": "Chiave privata RSA codificata in PEM (salvata in forma cifrata)",
+          "bicLabel": "BIC:"
+        },
+        "steps": {
+          "loadingCountries": "Caricamento paesi...",
+          "selectCountryHint": "Selezionare il paese della banca",
+          "countryLabel": "Paese",
+          "loadingBanks": "Caricamento banche...",
+          "selectBankHint": "Selezionare la banca in {country}",
+          "bankLabel": "Banca",
+          "connectingToBank": "Connessione a {bank} in corso...",
+          "authDescription": "Premere il pulsante qui sotto per autorizzare l'accesso al conto {bank}.",
+          "authWarning": "Si verrà reindirizzati al sito di {bank} per accedere e approvare la connessione.",
+          "authorizeButton": "Autorizza con {bank}",
+          "loadingAccounts": "Caricamento conti...",
+          "selectAccountsHint": "Selezionare i conti da sincronizzare con MoneyMatter"
+        },
+        "buttons": {
+          "back": "Indietro",
+          "loading": "Caricamento in corso...",
+          "next": "Avanti",
+          "syncing": "Sincronizzazione in corso...",
+          "sync": "Sincronizza {count} conto | Sincronizza {count} conti"
+        },
+        "errors": {
+          "loadCountriesFailed": "Caricamento dei paesi non riuscito. Verificare le credenziali.",
+          "loadAccountsFailed": "Caricamento dei conti non riuscito",
+          "syncFailed": "Sincronizzazione conti non riuscita"
+        },
+        "syncSuccess": "Conti collegati: {count}. Le transazioni vengono sincronizzate in background."
+      },
+      "instructionsDialog": {
+        "title": "Come ottenere le credenziali Enable Banking",
+        "overview": {
+          "title": "Panoramica",
+          "text": "Enable Banking richiede di registrare un'applicazione e generare credenziali di sicurezza per accedere ai dati bancari. Seguire questi passaggi per ottenere l'Application ID e la chiave privata."
+        },
+        "step1": {
+          "title": "Registrazione e creazione dell'applicazione",
+          "intro": "Visitare {link} e creare un profilo, se non se ne possiede già uno.",
+          "createApp": "Quindi creare un'applicazione:",
+          "steps": {
+            "login": "Accedere al portale Enable Banking",
+            "navigate": "Andare su {link}",
+            "lookForm": "Individuare il modulo \"Create Application\"",
+            "selectEnv": "Selezionare l'ambiente {strong}",
+            "selectEnvStrong": "\"Production\"",
+            "generateKey": "Selezionare la casella {strong}. Una volta creata l'applicazione, la chiave .pem verrà salvata automaticamente sul computer come file. {warning} per qualsiasi motivo, sarà necessario ricreare l'applicazione",
+            "generateKeyStrong": "\"Generate private RSA key in the browser\"",
+            "generateKeyWarning": "Se il file non è stato salvato",
+            "fillForm": "Compilare il modulo con i seguenti valori:",
+            "appName": "Nome dell'applicazione:",
+            "redirectUrls": "URL di reindirizzamento consentiti:",
+            "httpsRequired": "Enable Banking accetta solo URL di reindirizzamento https. Servire questa istanza tramite HTTPS, impostare {envVar} sul relativo URL di callback pubblico (es. {example}), ricreare il container del backend e inserire lo stesso URL in questo campo. {link}",
+            "httpsRequiredLink": "Come configurarlo",
+            "appDescription": "Descrizione dell'applicazione:",
+            "emailProtection": "Email per le questioni relative alla protezione dei dati:",
+            "privacyUrl": "URL dell'informativa sulla privacy:",
+            "termsUrl": "URL dei termini di servizio:",
+            "clickRegister": "Fare clic su \"Register\"",
+            "downloadKey": "Verrà proposto di scaricare un file. È la chiave RSA, da conservare in un luogo sicuro perché fa parte delle credenziali"
+          }
+        },
+        "step2": {
+          "title": "Collegamento dei conti bancari",
+          "intro": "Prima di usare l'applicazione con MoneyMatter, è necessario collegare i conti bancari tramite il portale Enable Banking. Cercare il pulsante \"Link accounts\" nel riquadro dell'applicazione creata e seguire tutti i passaggi richiesti.",
+          "breakdown": "Ecco il dettaglio dei passaggi:",
+          "steps": {
+            "clickLink": "Fare clic su \"Link accounts\" e attendere il termine del caricamento",
+            "newFields": "Nella stessa posizione appariranno nuovi campi: \"Country\", \"ASPSP\", \"Usage type\"",
+            "country": "Paese:",
+            "countryValue": "Il paese della banca",
+            "aspsp": "ASPSP:",
+            "aspspValue": "Il nome della banca",
+            "usageType": "Tipo di utilizzo:",
+            "usageTypeValue": "Private",
+            "clickSave": "Fare clic su \"Save\"",
+            "redirect": "Si verrà reindirizzati alla pagina di autenticazione della banca. Accedere e selezionare tutti i conti da collegare",
+            "finishAuth": "Al termine dell'autenticazione, si verrà reindirizzati di nuovo a Enable Banking",
+            "waitAccounts": "Attendere che i conti selezionati compaiano nella scheda dell'applicazione, nel campo \"Linked accounts\""
+          },
+          "warningNotLinked": "Può capitare che alcuni conti selezionati non risultino collegati. Si tratta di un problema lato banca, non risolvibile dall'utente: occorre attendere qualche ora o qualche giorno. Se il problema persiste, l'unica soluzione è segnalarlo a EnableBanking.",
+          "infoAddMore": "Per collegare altri conti in futuro, sarà necessario ripetere la procedura di collegamento. {strong} che, quando si aggiungono NUOVI conti, occorre selezionare anche quelli VECCHI: in pratica vanno selezionati TUTTI i conti da collegare.",
+          "infoAddMoreStrong": "Tenere presente"
+        },
+        "step3": {
+          "title": "Ottenimento delle credenziali",
+          "intro": "Dal portale Enable Banking:",
+          "appId": "{strong} Copiare il {code} dai dettagli dell'applicazione",
+          "appIdStrong": "Application ID:",
+          "appIdCode": "app_id",
+          "appIdExample": "Esempio:",
+          "privateKey": "{strong} Aprire il file {code} salvato con un editor di testo (TextEdit su macOS o Blocco note su Windows) e copiarne l'intero contenuto (comprese le righe BEGIN ed END)",
+          "privateKeyStrong": "Chiave privata:",
+          "privateKeyCode": "private.pem"
+        },
+        "securityNote": {
+          "title": "Nota sulla sicurezza",
+          "text": "La chiave privata è conservata crittografata nel nostro database ed è usata solo per autenticarsi con Enable Banking per conto dell'utente. Il token è limitato ai dati in sola lettura. In ogni caso, non condividere mai la chiave privata con nessuno."
+        },
+        "gotItButton": "Ho capito"
+      },
+      "enableBanking": {
+        "instructions": {},
+        "placeholders": {
+          "appId": "Inserire l'app_id di Enable Banking",
+          "privateKey": "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----",
+          "searchCountries": "Cerca paesi...",
+          "searchBanks": "Cerca banche..."
+        },
+        "errors": {
+          "noAuthUrl": "Nessun URL di autorizzazione ricevuto dal server",
+          "failedToLoadBanks": "Caricamento delle banche non riuscito",
+          "failedToConnectProvider": "Impossibile connettersi al provider"
+        },
+        "help": {
+          "trigger": "Dove si ottengono le credenziali Enable Banking?"
+        }
+      },
+      "lunchflow": {
+        "apiKeyLabel": "Chiave API",
+        "apiKeyPlaceholder": "Inserire la chiave API di LunchFlow",
+        "help": {
+          "trigger": "Dove si trova la chiave API?",
+          "title": "Ottenere la chiave API di Lunch Flow",
+          "step1": "Aprire {link}.",
+          "step2": "Andare in Settings → API Destinations.",
+          "step3": "Copiare la chiave API e incollarla nel campo."
+        },
+        "backButton": "Indietro",
+        "connectingButton": "Connessione...",
+        "connectButton": "Connetti",
+        "loadingAccounts": "Caricamento conti...",
+        "accountsPreviewHint": "Trovati {count} conti. Verranno importati tutti.",
+        "importingButton": "Importazione...",
+        "importButton": "Importa {count} conti",
+        "importSuccess": "Conti collegati: {count}. Le transazioni vengono sincronizzate in background.",
+        "skipButton": "Salta",
+        "skipTooltip": "Saltare l'importazione per collegare in seguito solo conti specifici o per ricollegare conti esistenti dalle relative impostazioni.",
+        "errors": {
+          "connectFailed": "Connessione a LunchFlow non riuscita",
+          "importFailed": "Importazione dei conti non riuscita"
+        }
+      },
+      "common": {
+        "selectAll": "Seleziona tutto",
+        "availableLabel": "Disponibile",
+        "clearAll": "Cancella tutto",
+        "noCurrencyBadge": "Nessuna valuta",
+        "currencyPicker": {
+          "placeholder": "Scegliere la valuta",
+          "missingCount": "{count} conto selezionato richiede ancora una valuta, che non potrà essere modificata dopo l'importazione. | {count} conti selezionati richiedono ancora una valuta, che non potrà essere modificata dopo l'importazione."
+        }
+      },
+      "help": {
+        "openSite": "Apri {site}"
+      },
+      "simplefin": {
+        "setupTokenLabel": "Token di configurazione",
+        "setupTokenPlaceholder": "Incollare il token di configurazione SimpleFIN",
+        "help": {
+          "trigger": "Dove si ottiene un token di configurazione?",
+          "title": "Ottenere il token di configurazione SimpleFIN",
+          "step1": "Creare un profilo SimpleFIN Bridge su {link} e collegare la banca.",
+          "step2": "Generare un nuovo token di configurazione nella dashboard di Bridge.",
+          "step3": "Incollare il token nel campo."
+        },
+        "brokerageNotice": {
+          "trigger": "Sono supportati solo i conti bancari, non i conti di intermediazione",
+          "title": "Cosa può importare SimpleFIN",
+          "supported": "I conti bancari (correnti, di risparmio, carte di credito) sono pienamente supportati. Saldi e transazioni vengono sincronizzati automaticamente.",
+          "unsupported": "I conti di intermediazione e previdenziali (azioni, ETF, crypto, 401k, IRA) non sono supportati. Nemmeno SimpleFIN li supporta davvero: non indica quale conto sia di intermediazione e le posizioni arrivano in un formato non ufficiale che può cambiare in qualsiasi momento.",
+          "tryAnyway": "È comunque possibile provare a collegarli: verranno importati come conti normali con il saldo e le transazioni in contanti forniti da SimpleFIN, ma le posizioni non verranno mostrate. Il corretto funzionamento non è garantito."
+        },
+        "connectButton": "Connetti",
+        "connectingButton": "Connessione…",
+        "backButton": "Indietro",
+        "loadingAccounts": "Caricamento conti…",
+        "backfillNote": "Ora verranno caricati gli ultimi 6 mesi di transazioni. Lo storico precedente può essere caricato in qualsiasi momento dalla pagina del conto con il selettore di intervallo date.",
+        "importButton": "Seleziona conti | Importa 1 conto | Importa {count} conti",
+        "importingButton": "Importazione…",
+        "errors": {
+          "connectFailed": "Connessione a SimpleFIN non riuscita. Verificare il token di configurazione e riprovare.",
+          "importFailed": "Importazione dei conti non riuscita. Riprovare."
+        }
+      },
+      "walutomat": {
+        "help": {
+          "trigger": "Come si configura l'accesso API di Walutomat?"
+        },
+        "apiKeyLabel": "Chiave API",
+        "apiKeyPlaceholder": "Inserire la chiave API di Walutomat",
+        "apiKeyHint": "Si trova nella dashboard di Walutomat in Impostazioni → API",
+        "privateKeyLabel": "Chiave privata (PEM)",
+        "privateKeyPlaceholder": "-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----",
+        "privateKeyHint": "Incollare il contenuto del file private.key (formato PEM RSA a 4096 bit)",
+        "backButton": "Indietro",
+        "connectButton": "Connetti",
+        "connectingButton": "Connessione...",
+        "loadingWallets": "Caricamento portafogli...",
+        "selectWalletsHint": "Selezionare i portafogli valutari da sincronizzare ({count} disponibili)",
+        "selectAll": "Seleziona tutto",
+        "importButton": "Importa {count} portafogli",
+        "importingButton": "Importazione...",
+        "importSuccess": "Conti collegati: {count}. Le transazioni vengono sincronizzate in background.",
+        "errors": {
+          "connectFailed": "Connessione a Walutomat non riuscita. Verificare le credenziali.",
+          "importFailed": "Importazione dei portafogli non riuscita."
+        },
+        "instructions": {
+          "title": "Istruzioni di configurazione dell'API Walutomat",
+          "overviewTitle": "Panoramica",
+          "overviewText": "Per collegare Walutomat servono una chiave API e una chiave privata RSA. La chiave API autentica il profilo, mentre la chiave privata firma ogni richiesta per sicurezza.",
+          "step1Title": "Generare la coppia di chiavi RSA",
+          "step1Intro": "Aprire un terminale ed eseguire questi comandi:",
+          "step1FilesCreated": "Vengono creati due file: {privateKey} (da tenere segreto!) e {publicKey} (da caricare su Walutomat).",
+          "step2Title": "Caricare la chiave pubblica su Walutomat",
+          "step2Login": "1. Accedere a",
+          "step2GoToSettings": "2. Andare in {settings} → {api}",
+          "step2Upload": "3. Caricare il file {publicKey}",
+          "step2ApiKeyGenerated": "4. Walutomat genererà una chiave API",
+          "step3Title": "Inserire qui le credenziali",
+          "step3Intro": "Servono due elementi:",
+          "step3ApiKeyDesc": "{apiKey}: copiarla dalla pagina delle impostazioni API di Walutomat",
+          "step3PrivateKeyDesc": "{privateKey}: aprire {filename} in un editor di testo e copiarne l'intero contenuto (comprese le righe BEGIN/END)",
+          "securityNoteTitle": "Nota sulla sicurezza",
+          "securityNoteText": "La chiave privata viene crittografata prima dell'archiviazione ed è usata solo per firmare le richieste API. Non viene mai esposta né trasmessa a nessuno al di fuori di Walutomat.",
+          "closeButton": "Ho capito"
+        }
+      },
+      "akahu": {
+        "userTokenLabel": "User Access Token",
+        "userTokenPlaceholder": "Inserire lo User Access Token di Akahu",
+        "userTokenHint": "Mostrato nella pagina dell'app personale su my.akahu.nz",
+        "appTokenLabel": "App ID Token",
+        "appTokenPlaceholder": "Inserire l'App ID Token di Akahu",
+        "appTokenHint": "Mostrato nella stessa pagina",
+        "help": {
+          "trigger": "Dove si trovano i token Akahu?",
+          "title": "Ottenere i token dell'app personale Akahu",
+          "step1": "Aprire {link} dopo aver effettuato l'accesso ad Akahu.",
+          "step2": "Creare un'app personale (o aprirne una esistente), dopo aver collegato i conti bancari in Akahu.",
+          "step3": "Copiare lo User Access Token e l'App ID Token e incollarli entrambi nei campi qui sopra."
+        },
+        "backButton": "Indietro",
+        "connectingButton": "Connessione...",
+        "connectButton": "Connetti",
+        "loadingAccounts": "Caricamento conti...",
+        "accountsPreviewHint": "Trovati {count} conti. Verranno importati tutti.",
+        "importingButton": "Importazione...",
+        "importButton": "Importa {count} conti",
+        "importSuccess": "Conti collegati: {count}. Le transazioni vengono sincronizzate in background.",
+        "skipButton": "Salta",
+        "skipTooltip": "Saltare l'importazione per collegare in seguito solo conti specifici o per ricollegare conti esistenti dalle relative impostazioni.",
+        "errors": {
+          "connectFailed": "Connessione ad Akahu non riuscita",
+          "importFailed": "Importazione dei conti non riuscita"
+        }
+      },
+      "plaid": {
+        "connectDescription": "Accedere alla propria banca tramite Plaid. Poi scegliere quali conti MoneyMatter deve sincronizzare.",
+        "continueButton": "Continua con Plaid",
+        "flowFailed": "Impossibile completare la connessione con Plaid. Riprovare.",
+        "restoredDescription": "Questa connessione richiede una nuova autorizzazione Plaid. Disconnetterla senza eliminare i conti locali, quindi creare una nuova connessione Plaid senza importare conti duplicati. Nelle impostazioni Connessione dati di ciascun conto esistente, collegare il nuovo conto bancario corrispondente. Quando si ricollega un nuovo Item Plaid nello stesso giorno di transazioni già importate, Plaid potrebbe assegnare nuovi ID alle transazioni. Verificare la presenza di duplicati tra le registrazioni dello stesso giorno.",
+        "resuming": "Ripresa di Plaid Link in corso",
+        "resumeUnavailable": "Nessuna sessione Plaid da riprendere in questa scheda. Tornare a Conti e ricominciare."
+      },
+      "notifications": {
+        "disconnectSuccess": "Integrazione disconnessa con successo",
+        "disconnectFailed": "Disconnessione dell'integrazione non riuscita",
+        "connectAccountsSuccess": "Conti collegati. Le transazioni vengono sincronizzate in background.",
+        "connectAccountsFailed": "Collegamento dei conti non riuscito",
+        "updateNameSuccess": "Connessione aggiornata con successo",
+        "updateNameFailed": "Aggiornamento della connessione non riuscito",
+        "connectionEstablished": "Connessione bancaria stabilita con successo!"
+      },
+      "details": {
+        "error": {
+          "notFoundTitle": "Integrazione non trovata",
+          "notFoundDescription": "Questa integrazione potrebbe essere stata rimossa oppure il link non è corretto. Controllare l'elenco delle integrazioni.",
+          "unexpectedTitle": "Si è verificato un problema",
+          "unexpectedDescription": "Impossibile caricare questa connessione. Riprovare più tardi.",
+          "backButton": "Torna alle integrazioni"
+        },
+        "connectionDetails": {
+          "statusActive": "Attiva",
+          "statusInactive": "Inattiva",
+          "autoSync": "Sincronizzazione automatica"
+        },
+        "connectionValidity": {
+          "statusExpired": "Scaduta",
+          "statusActive": "Attiva",
+          "daysCount": "{count} giorno | {count} giorni",
+          "notAvailable": "N/D",
+          "reconnectButton": "Ricollega ora"
+        },
+        "connectedAccounts": {
+          "title": "Conti collegati",
+          "empty": "Ancora nessun conto collegato.",
+          "connectButton": "Collega conti",
+          "currencyFallback": "La banca non ha indicato una valuta per questo conto: al momento del collegamento è stata assegnata {currency}, che non può essere modificata.",
+          "columnAccount": "Conto",
+          "columnExternalId": "ID esterno",
+          "columnBalance": "Saldo",
+          "currencyFallbackChip": "Valuta: {currency}",
+          "syncNow": "Sincronizza ora",
+          "connectRemainingWithCount": "Collega i conti rimanenti ({count})",
+          "needsAttention": "{count} richiede attenzione | {count} richiedono attenzione",
+          "totalLabel": "{amount} in totale",
+          "syncStarted": "Sincronizzazione avviata",
+          "syncFailed": "Avvio della sincronizzazione non riuscito"
+        },
+        "actions": {
+          "openExternalUrl": "Apri link esterno",
+          "renameButton": "Modifica connessione",
+          "disconnectButton": "Disconnetti integrazione",
+          "manage": "Gestisci"
+        },
+        "fetchAccountsDialog": {
+          "title": "Collega i conti rimanenti",
+          "description": "Selezionare i conti disponibili di {providerName} non ancora collegati.",
+          "missingAccountsQuestion": "Non si vedono i propri conti?",
+          "missingAccountsHint": "Se alcuni conti non sono visibili, provare a ricollegare la connessione bancaria dalla sezione {section} facendo clic su {button}.",
+          "missingAccountsSectionName": "Validità della connessione",
+          "missingAccountsButtonName": "Ricollega ora",
+          "missingAccountsPersist": "Se il problema persiste, segnalarlo per ulteriori verifiche.",
+          "sessionExpired": "La sessione è scaduta. Ricollegare la connessione bancaria per continuare.",
+          "loadFailed": "Caricamento dei conti disponibili non riuscito. Riprovare.",
+          "noAdditionalAccounts": "Nessun altro conto disponibile da collegare.",
+          "connectSelectedButton": "Collega i conti selezionati ({count})",
+          "selectAccountsButton": "Seleziona conti",
+          "alreadyConnected": "Già collegato",
+          "creditLimitMeta": "Limite {amount}"
+        },
+        "meta": {
+          "connectedSince": "Collegato il {date}"
+        },
+        "summary": {
+          "totalBalance": "Saldo totale",
+          "accounts": "Conti",
+          "accountsCount": "nessun conto | {count} conto | {count} conti",
+          "lastSync": "Ultima sincronizzazione",
+          "consent": "Consenso",
+          "autoSyncOff": "Disattivata",
+          "connectedOf": "{connected} di {total}",
+          "connectedSub": "collegati",
+          "accountsFailed": "{count} conto non riuscito | {count} conti non riusciti"
+        },
+        "consentStrip": {
+          "expiring": "Il consenso scade tra {days} giorno · {date} | Il consenso scade tra {days} giorni · {date}",
+          "expired": "Il consenso è scaduto. Ricollegare per riprendere la sincronizzazione."
+        },
+        "relativeTime": {
+          "never": "mai"
+        },
+        "errors": {
+          "reauthorizationFailed": "Avvio della riautorizzazione non riuscito"
+        }
+      },
+      "dialogs": {
+        "disconnect": {
+          "title": "Disconnetti integrazione",
+          "description": "Disconnettere davvero questa integrazione? Questa azione non può essere annullata.",
+          "removeAccounts": "Rimuovi anche i conti associati",
+          "removeAccountsHint": "Tutti i conti collegati a questa integrazione verranno eliminati definitivamente",
+          "disconnecting": "Disconnessione...",
+          "disconnect": "Disconnetti"
+        },
+        "editName": {
+          "title": "Modifica connessione",
+          "description": "Aggiornare il nome visualizzato o il link al portale dell'istituto per questa connessione.",
+          "label": "Nome della connessione",
+          "externalUrlLabel": "URL esterno (facoltativo)",
+          "externalUrlPlaceholder": "https://bridge.example.com",
+          "saving": "Salvataggio...",
+          "save": "Salva"
+        },
+        "reconnect": {
+          "title": "Ricollega integrazione",
+          "description": "Avviando la procedura di ricollegamento, {warning}. Occorre completare la procedura per riattivare la connessione.",
+          "warning": "la connessione attuale diventerà subito non valida",
+          "preparing": "Preparazione...",
+          "continue": "Continua"
+        }
+      },
+      "authFailure": {
+        "description": "Questa connessione deve essere ricollegata prima di poter sincronizzare di nuovo.",
+        "updateButton": "Aggiorna credenziali"
+      },
+      "updateCredentials": {
+        "title": "Aggiorna credenziali",
+        "apiKeyLabel": "Chiave API",
+        "apiKeyPlaceholder": "Inserire la chiave API",
+        "updatingButton": "Aggiornamento...",
+        "updateButton": "Aggiorna",
+        "success": "Credenziali aggiornate con successo",
+        "failed": "Aggiornamento delle credenziali non riuscito"
+      },
+      "labels": {
+        "free": "Gratuito",
+        "paid": "A pagamento",
+        "easySetup": "Configurazione semplice",
+        "mediumSetup": "Configurazione media",
+        "veryDifficultSetup": "Configurazione molto difficile"
+      },
+      "regions": {
+        "ukraine": "Ucraina",
+        "eu": "UE",
+        "uk": "Regno Unito",
+        "usa": "USA",
+        "poland": "Polonia",
+        "canada": "Canada",
+        "australia": "Australia",
+        "newZealand": "Nuova Zelanda"
+      },
+      "filters": {
+        "all": "Tutti",
+        "usCanada": "USA e Canada",
+        "euUk": "UE e Regno Unito"
+      },
+      "tooltips": {
+        "monobank": "Richiede di copiare manualmente un token API dall'app mobile Monobank",
+        "enableBanking": "Poiché un'integrazione diretta costerebbe diverse migliaia di dollari al mese, l'unico modo per collegarsi è creare un proprio account sviluppatore EnableBanking e configurare un'applicazione \"test\" con una connessione reale alle proprie banche, salvando certificati e chiavi e caricandoli qui. Richiede discrete competenze tecniche.",
+        "lunchflow": "Basta collegare le banche su LunchFlow, poi creare e incollare la chiave API di LunchFlow",
+        "simplefin": "SimpleFIN Bridge è un servizio a pagamento. Si crea un profilo bridge, si collega la banca e si incolla un token di configurazione: non serve alcuna configurazione da sviluppatore.",
+        "walutomat": "Richiede di generare una coppia di chiavi RSA e caricare la chiave pubblica nella dashboard di Walutomat",
+        "akahu": "Gratuito per i propri conti: creare un'app personale Akahu su my.akahu.nz, collegare lì le banche neozelandesi, poi incollare i due token",
+        "plaid": "Non serve alcuna chiave API né token di configurazione."
+      }
+    },
+    "connectionName": {
+      "placeholder": "es. Conto personale"
+    },
+    "bankCallback": {
+      "processing": {
+        "title": "Completamento dell'autorizzazione...",
+        "description": "Attendere la verifica della connessione bancaria"
+      },
+      "error": {
+        "title": "Autorizzazione non riuscita",
+        "backToIntegrations": "Torna alle integrazioni"
+      },
+      "success": {
+        "title": "Connessione riuscita!",
+        "description": "Il conto bancario è stato collegato con successo.",
+        "viewAccounts": "Visualizza conti"
+      },
+      "errors": {
+        "authorizationDenied": "Autorizzazione negata o non riuscita",
+        "missingParameters": "Parametri obbligatori mancanti (code o state)",
+        "connectionIdNotFound": "ID connessione non trovato. Avviare di nuovo la procedura di connessione.",
+        "failedToComplete": "Completamento dell'autorizzazione non riuscito"
+      }
+    }
+  }
+}

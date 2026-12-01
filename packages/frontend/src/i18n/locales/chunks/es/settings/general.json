@@ -1,0 +1,170 @@
+{
+  "settings": {
+    "general": {
+      "title": "Estadísticas",
+      "description": "Controle cómo se calculan y muestran sus datos financieros en la aplicación.",
+      "creditLimit": {
+        "label": "Incluir límites de crédito en el saldo",
+        "description": "Cuando está habilitado, los límites de crédito se restan de los saldos de las cuentas en las estadísticas y en el gráfico de tendencia del saldo. Esto muestra su posición financiera real en lugar del crédito disponible.",
+        "successNotification": "Ajuste actualizado correctamente",
+        "errorNotification": "Error al actualizar el ajuste"
+      },
+      "payday": {
+        "label": "El ciclo de pago comienza el",
+        "description": "Día del mes que comienza tu ciclo de pago. El período predeterminado del tablero de control se extiende de este día al día anterior al mes próximo.",
+        "placeholder": "Seleccionar día",
+        "successNotification": "Inicio del ciclo de pago actualizado"
+      },
+      "unrealizedLossAlert": {
+        "label": "Alertas de pérdida no realizadas",
+        "description": "Obtenga una notificación cuando la pérdida de una posición cruce cualquiera de los umbrales. Verificada diariamente después de la actualización de los precios del mercado; no se repetirá hasta que la tenencia se recupere.",
+        "percentLabel": "Porcentaje de pérdida",
+        "percentDescription": "Recibir una alerta cuando una posición haya bajado al menos esta cantidad respecto a su costo.",
+        "amountLabel": "Cantidad perdida",
+        "amountDescription": "O cuando la pérdida alcanza esta cantidad en su moneda base, sea cual sea el porcentaje.",
+        "successNotification": "Configuración de alerta de pérdida guardada"
+      },
+      "manualTransferMatching": {
+        "label": "Asociar transferencias con cuentas manuales",
+        "description": "Permite que las transferencias detectadas automáticamente vinculen una transacción bancaria sincronizada con una que usted creó manualmente.",
+        "successNotification": "Ajuste de asociación de transferencias actualizado",
+        "errorNotification": "Error al actualizar el ajuste de asociación de transferencias"
+      },
+      "pendingBankTransactions": {
+        "label": "Importar transacciones bancarias pendientes",
+        "description": "Almacenar Enable Banking transacciones antes de que el banco las reserve. Están marcadas como pendientes, nunca cambiar el saldo de la cuenta, y a menudo carecen de datos de comerciante hasta reservar. Otros proveedores no se ven afectados: SimpleFIN y LunchFlow siempre importan transacciones reservadas únicamente, y Monobank importa cada transacción como una regular.",
+        "descriptionSelfHost": "Almacenar Enable Banking transacciones antes de que el banco las reserve. Están marcadas como pendientes, nunca cambiar el saldo de la cuenta, y a menudo carecen de datos de comerciante hasta reservar. Otros proveedores no se ven afectados: SimpleFIN y LunchFlow siempre importan transacciones reservadas únicamente, y Monobank importa cada transacción como una regular.",
+        "successNotification": "Configuración de transacciones pendientes actualizada",
+        "errorNotification": "Error al actualizar la configuración de transacciones pendientes"
+      },
+      "bankSyncSchedule": {
+        "label": "Programación de sincronización bancaria",
+        "description": "Las cuentas bancarias conectadas se sincronizan automáticamente en estos momentos, mostradas en tu hora local. Elige la misma hora dos veces para sincronizar una vez al día.",
+        "placeholder": "Seleccionar hora",
+        "successNotification": "Programa de sincronización bancaria actualizada",
+        "errorNotification": "Error al actualizar el programa de sincronización bancaria"
+      },
+      "quickStart": {
+        "label": "Guía de Inicio Rápido",
+        "description": "Mostrar la lista de verificación de incorporación en el tablero. Desactívala para ocultar la guía; vuelve a encenderla para traerla de vuelta en cualquier momento."
+      },
+      "savingsCategories": {
+        "label": "Contar categorías como ahorro",
+        "description": "El gasto en estas categorías (y sus subcategorías) se excluye de los gastos en el análisis de flujo de caja, por lo que cuenta para el ahorro mensual y la tasa de ahorro.",
+        "successNotification": "Categorías de ahorro actualizadas",
+        "errorNotification": "Error al actualizar las categorías de ahorro"
+      },
+      "taxCategories": {
+        "label": "Categorías de impuestos",
+        "description": "El gasto en estas categorías se muestra como impuestos en el gráfico de flujo de dinero en lugar de como un gasto. Las subcategorías están incluidas.",
+        "successNotification": "Categorías de impuestos actualizadas",
+        "errorNotification": "Error al actualizar las categorías de impuestos"
+      },
+      "filterCategoriesByType": {
+        "label": "Coincidir categorías a tipo de transacción",
+        "description": "El formulario de transacción muestra solo las categorías de ingresos para los ingresos y todas las demás categorías para los gastos. Busca todavía todas las categorías.",
+        "successNotification": "Configuración de la lista de categorías actualizada",
+        "errorNotification": "Error al actualizar la configuración de la lista de categorías"
+      },
+      "incomeCategories": {
+        "label": "Categorías de ingresos",
+        "description": "Categorías que cuentan como ingresos. Las subcategorías están incluidas.",
+        "successNotification": "Categorías de ingresos actualizadas",
+        "errorNotification": "Error al actualizar las categorías de ingresos"
+      },
+      "accountDropdowns": {
+        "defaultAccount": {
+          "label": "Cuenta predeterminada",
+          "description": "Se preselecciona al crear una transacción.",
+          "placeholder": "Sin predeterminada — primera cuenta"
+        },
+        "showArchived": {
+          "label": "Mostrar cuentas archivadas",
+          "description": "Cuando está desactivado, las cuentas archivadas se ocultan de los selectores de cuenta."
+        },
+        "successNotification": "Ajustes del selector de cuentas actualizados",
+        "errorNotification": "Error al actualizar los ajustes del selector de cuentas"
+      },
+      "iosAddExpense": {
+        "label": "Añadir Gasto en iPhone",
+        "description": "Configuración del atajo Añadir Gastos en iPhone (Siri, Spotlight y el botón de Acción).",
+        "showBankAccounts": {
+          "label": "Mostrar cuentas conectadas al banco",
+          "description": "De forma predeterminada: las transacciones en cuentas conectadas con el banco llegan a través de sincronizaciones."
+        },
+        "hiddenCategories": {
+          "label": "Categorías ocultas",
+          "description": "Las categorías marcadas, con sus subcategorías, se ocultan de la lista de categorías del atajo directo.",
+          "placeholder": "Nada"
+        },
+        "successNotification": "Configuración de Añadir Gastos de iPhone actualizada",
+        "errorNotification": "Error al actualizar los ajustes de Añadir Gastos de iPhone"
+      },
+      "showUpcomingTransactions": {
+        "label": "Mostrar transacciones próximas",
+        "description": "Fija en la parte superior de la lista de transacciones una sección con los pagos programados vencidos y los que vencen en los próximos 3 días.",
+        "successNotification": "Ajuste de transacciones próximas actualizado",
+        "errorNotification": "Error al actualizar el ajuste de transacciones próximas"
+      },
+      "transactionFields": {
+        "label": "Campos de transacción opcionales",
+        "description": "Campos adicionales mostrados en el formulario de transacción. Un campo que ya tiene un valor siempre se muestra.",
+        "successNotification": "Campos de transacción actualizados",
+        "errorNotification": "Ocurrió un error inesperado. Configuración no guardada",
+        "fields": {
+          "externalUrl": {
+            "label": "URL externa",
+            "description": "Enlace la transacción a una página de pedido, reserva de confirmación o recibo."
+          },
+          "externalReference": {
+            "label": "Referencia externa",
+            "description": "Mantenga un número de pedido, número de factura o referencia de reserva con la transacción."
+          },
+          "originalAmount": {
+            "label": "Importe original",
+            "description": "La cantidad realmente cobrada en otra moneda, cuando difiere de la divisa de la cuenta."
+          },
+          "location": {
+            "label": "Ubicación",
+            "description": "Coordenadas GPS dónde ocurrió la compra. Rellena desde la ubicación de tu dispositivo o escríbelas"
+          }
+        },
+        "mapPicker": {
+          "label": "Selector de mapa",
+          "description": "Escoja las ubicaciones de las transacciones en un mapa y las direcciones de búsqueda. Los cuadros de mapa y la búsqueda provienen de OpenStreetMap, que recibe su dirección IP cuando el mapa se abre."
+        }
+      },
+      "defaultPaymentType": {
+        "label": "Tipo de pago por defecto",
+        "description": "Preseleccionado al agregar una nueva transacción.",
+        "placeholder": "Seleccione tipo de pago",
+        "successNotification": "Tipo de pago por defecto actualizado",
+        "errorNotification": "Error al actualizar el tipo de pago predeterminado"
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Choose which alerts reach you, and where.",
+      "successNotification": "Notification settings saved",
+      "channels": {
+        "inApp": "In-app",
+        "push": "Push (iOS app)",
+        "email": "Email"
+      },
+      "categories": {
+        "watchlistAlerts": {
+          "label": "Watchlist alerts",
+          "description": "Price alerts on securities in your portfolio watchlists. Each alert can also turn its own channels off."
+        },
+        "subscriptionReminders": {
+          "label": "Payment reminders",
+          "description": "Reminders before a recurring payment is due. Email also needs the email option on the payment itself."
+        },
+        "invitations": {
+          "label": "Invitations",
+          "description": "When someone shares an account, tracker or household with you."
+        }
+      }
+    }
+  }
+}

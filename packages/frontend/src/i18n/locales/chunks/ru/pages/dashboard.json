@@ -1,0 +1,543 @@
+{
+  "dashboard": {
+    "editMode": {
+      "customize": "Настроить",
+      "addWidgets": "Добавить виджеты",
+      "emptyState": "Нажмите «Настроить», чтобы добавить виджеты",
+      "removeWidget": "Удалить виджет"
+    },
+    "widgets": {
+      "common": {
+        "includePlanned": "Учитывать запланированные транзакции",
+        "includePlannedTooltip": "Учитывать ожидающие запланированные транзакции в показателях этого виджета.",
+        "includePlannedSaveError": "Не удалось сохранить настройку запланированных транзакций. Попробуйте снова."
+      },
+      "balanceTrend": {
+        "title": "Динамика баланса",
+        "balanceTypes": {
+          "total": "Итого",
+          "accounts": "Счета",
+          "portfolios": "Портфели",
+          "ventures": "Венчурные инвестиции",
+          "vehicles": "Транспорт",
+          "loans": "Кредиты"
+        },
+        "tooltip": {
+          "accounts": "Счета:",
+          "portfolios": "Портфели:",
+          "total": "Итого:",
+          "ventures": "Венчурные инвестиции:",
+          "vehicles": "Транспорт:",
+          "loans": "Кредиты:"
+        },
+        "today": "Сегодня",
+        "vsPreviousPeriod": "по сравнению с предыдущим периодом",
+        "spikePanel": {
+          "accounts": "Счета",
+          "portfolios": "Портфели",
+          "priceDrivenChange": "Изменение из-за цены — сведения о транзакциях появятся позже",
+          "noSignificantTransactions": "На эту дату нет значимых транзакций.",
+          "seeAllTransactions": "Показать все транзакции"
+        },
+        "spikeSettings": {
+          "showMarkers": "Показывать маркеры скачков",
+          "showMarkersTooltip": "Показывать на графике цветные маркеры значительных изменений баланса.",
+          "percentThreshold": "Мин. изменение %",
+          "percentThresholdTooltip": "Минимальное процентное изменение баланса между двумя соседними днями для отметки как скачка. Должен быть превышен этот или абсолютный порог. Низкие значения показывают больше маркеров.",
+          "absoluteThreshold": "Мин. изменение {symbol}",
+          "absoluteThresholdTooltip": "Минимальное абсолютное изменение баланса в базовой валюте для отметки как скачка. Должен быть превышен этот или процентный порог.",
+          "maxMarkers": "Макс. маркеров",
+          "maxMarkersTooltip": "Максимальное число маркеров скачков на графике. Если их больше лимита, отображаются только наиболее значимые.",
+          "resetDefaults": "Сбросить по умолчанию",
+          "accept": "Принять",
+          "validation": {
+            "outOfRange": "Значение вне допустимого диапазона",
+            "integer": "Требуется целое число"
+          }
+        },
+        "settings": {
+          "title": "Настройки",
+          "spikeMarkers": "Маркеры скачков",
+          "fitToLatestData": "По последним данным",
+          "fitToLatestDataTooltip": "Если включено, график заканчивается на последней точке данных. Если отключено, ось X охватывает весь выбранный период, оставляя место для будущих дат.",
+          "fitToLatestDataLockedTooltip": "Чтобы изменить это, отключите запланированные транзакции — их прогноз всегда продлевает график до конца периода.",
+          "on": "Вкл.",
+          "off": "Выкл.",
+          "includeInTotal": "Учитывать в итоге",
+          "includePlannedTooltip": "Показывать пунктирный прогноз ожидающих запланированных транзакций поверх тренда."
+        },
+        "componentsSettings": {
+          "description": "Выберите компоненты, учитываемые в линии общего баланса.",
+          "vehicles": "Транспорт",
+          "ventures": "Венчурные инвестиции",
+          "loans": "Кредиты",
+          "loansTooltip": "Если включено, непогашенные кредиты вычитаются из общего баланса (реальный чистый капитал). Если отключено, кредиты игнорируются и итог показывает только активы.",
+          "allIncluded": "Все компоненты",
+          "excluding": "Исключено: {items}"
+        },
+        "projection": {
+          "summary": "Прогноз {amount} · {count} запланированная запись до {date} | Прогноз {amount} · {count} запланированные записи до {date} | Прогноз {amount} · {count} запланированных записей до {date}"
+        }
+      },
+      "expensesStructure": {
+        "title": "Диаграмма расходов",
+        "incomeTitle": "Диаграмма доходов",
+        "today": "Сегодня",
+        "vsPreviousPeriod": "по сравнению с предыдущим периодом",
+        "viewButton": "Просмотреть",
+        "back": "Назад",
+        "openInAnalytics": "Open in Analytics",
+        "metric": {
+          "expenses": "Expenses",
+          "income": "Income"
+        },
+        "seeTransactions": "Показать транзакции"
+      },
+      "latestTransactions": {
+        "title": "Последние транзакции",
+        "showAll": "Показать все"
+      },
+      "subscriptions": {
+        "titleSubscriptions": "Подписки",
+        "titleBills": "Счета",
+        "titleAll": "Регулярные платежи",
+        "titleInstallments": "Рассрочки",
+        "configTypeAll": "Все",
+        "configTypeSubscriptions": "Подписки",
+        "configTypeBills": "Счета",
+        "configTypeInstallments": "Рассрочки",
+        "activeSummary": "Активных: {count}",
+        "perYear": " в год",
+        "incomeSummary": "Активных: {count} · доход {amount}/мес.",
+        "percentOfIncome": "{percent}% от среднего дохода",
+        "settings": {
+          "title": "Настройки",
+          "show": "Показывать",
+          "incomeWindow": "Период дохода",
+          "incomeWindowTooltip": "Мы усредняем входящие транзакции за этот период для расчёта доли дохода, которая тратится на регулярные платежи.",
+          "lookbackOption": {
+            "1": "Последний месяц",
+            "3": "Последние 3 месяца",
+            "6": "Последние 6 месяцев",
+            "12": "Последние 12 месяцев"
+          },
+          "showStrip": "Show 30-day chart"
+        }
+      },
+      "categoryTracker": {
+        "title": "Отслеживаемые категории",
+        "addCategory": "Добавить категорию",
+        "selectCategories": "Выберите категории",
+        "showTrend": "Показать 6-месячный тренд",
+        "sort": {
+          "title": "Сортировка",
+          "custom": "Пользовательский порядок",
+          "spendDesc": "Сначала наибольшие расходы",
+          "spendAsc": "Сначала наименьшие расходы"
+        }
+      },
+      "cashFlow": {
+        "title": "Денежный поток",
+        "description": "Показывает чистые сбережения: доходы минус расходы за выбранный период, а также тренд предыдущих периодов",
+        "vsPrevious": "по сравнению с предыдущим",
+        "notAvailable": "N/A",
+        "income": "Доходы",
+        "expenses": "Расходы",
+        "saved": "Сбережено",
+        "previousPeriodsTrend": "Тренд предыдущих периодов",
+        "viewDetails": "Подробнее",
+        "savingsRateLine": "Show savings rate line",
+        "savingsRate": "Savings rate",
+        "noIncome": "no income"
+      },
+      "netWorth": {
+        "title": "Чистый капитал",
+        "description": "Как изменился ваш чистый капитал за выбранный период. Учитываются все изменения баланса: счета, инвестиции, кредиты и стоимость активов.",
+        "vsPrevious": "по сравнению с предыдущим",
+        "start": "Начало",
+        "end": "Конец",
+        "growth": "Рост",
+        "changeInPeriod": "Change in {period}",
+        "previousPeriodsTrend": "Тренд предыдущих периодов",
+        "excludedTooltip": "Не учитывается в чистом капитале: {components}",
+        "viewHistory": "История",
+        "loadFailed": "Не удалось загрузить данные чистого капитала.",
+        "components": {
+          "ventures": "Венчурные инвестиции",
+          "vehicles": "Транспорт",
+          "loans": "Кредиты"
+        },
+        "settings": {
+          "title": "Учитывать в чистом капитале",
+          "loans": "Кредиты",
+          "vehicles": "Транспорт",
+          "ventures": "Венчурные инвестиции"
+        },
+        "trendTooltip": {
+          "change": "Изменение",
+          "netWorth": "Чистый капитал",
+          "noData": "Нет данных за этот период"
+        }
+      },
+      "creditUtilization": {
+        "title": "Использование кредитного лимита",
+        "description": "Показывает, какая часть кредитных лимитов сейчас используется по всем счетам",
+        "utilized": "использовано",
+        "noAccounts": "Нет счетов с кредитными лимитами"
+      },
+      "cashAccounts": {
+        "vsLastMonth": "vs last month",
+        "runwayUnit": "mo",
+        "runwayLabel": "of expenses",
+        "loadFailed": "Не удалось загрузить счета",
+        "runwayHint": {
+          "description": "It's generally recommended to keep an emergency fund that covers 3–6 months of your expenses.",
+          "critical": "Under 1 month: very little buffer",
+          "low": "1–3 months: below recommended",
+          "good": "3+ months: recommended range"
+        }
+      },
+      "assetsLiabilities": {
+        "netWorth": "Net worth",
+        "owesShare": "You owe {percent} of what you own",
+        "noDebt": "No debt",
+        "assets": "Assets",
+        "liabilities": "Liabilities",
+        "loadFailed": "Couldn't load your assets and liabilities",
+        "buckets": {
+          "cash": "Cash",
+          "investments": "Investments",
+          "ventures": "Ventures",
+          "vehicles": "Транспорт",
+          "loans": "Кредиты",
+          "creditAndOverdrafts": "Кредиты и овердрафты"
+        }
+      },
+      "spendingPace": {
+        "tabs": {
+          "lastMonth": "в сравнении с прошлым месяцем",
+          "average": "в сравнении с посл. 3 месяцами"
+        },
+        "spentIn": "Израсходовано за {month}",
+        "onTrackFor": "On track for {amount}",
+        "vsComparison": "{percent} vs {name}",
+        "comparison": {
+          "average": "В среднем за {n} мес"
+        },
+        "stats": {
+          "byToday": "{name} by today",
+          "total": "{name} total",
+          "daysLeft": "Days left"
+        },
+        "chart": {
+          "today": "Сегодня",
+          "ariaLabel": "Spending this month"
+        },
+        "tooltip": {
+          "spent": "Израсходовано",
+          "forecast": "Прогноз",
+          "spikeFrom": "Spent on {date}"
+        },
+        "legend": {
+          "thisMonth": "Этот месяц",
+          "forecast": "Прогноз",
+          "averageMonth": "В среднем"
+        },
+        "hints": {
+          "noHistory": "The comparison appears after your first full month.",
+          "plannedFailed": "Couldn't load planned transactions. The forecast may not include them.",
+          "fewMonths": "Average of the {n} full month you have so far. | Average of the {n} full months you have so far."
+        },
+        "loadFailed": "Couldn't load your spending.",
+        "settings": {
+          "spikes": {
+            "title": "Spike marks",
+            "summary": "Days with ≥{percent}% of the month's spending",
+            "inputLabel": "Отметить день, когда достигнет",
+            "hint": "Доля от общих расходов за прошлый месяц (1–100%). Отображается в режиме \"по сравнению с прошлым месяцем\"."
+          },
+          "saved": "Setting updated"
+        }
+      },
+      "plannedOverview": {
+        "title": "Запланированные",
+        "projectedBy": "Projected by {date}",
+        "upcoming": "Upcoming · {count}",
+        "loadFailed": "Не удалось загрузить запланированные транзакции"
+      },
+      "taxes": {
+        "title": "Average tax rate",
+        "description": "Spending in your tax categories as a share of income, averaged over the period chosen in the widget settings. Bars show the last 12 months.",
+        "ofIncome": "of income",
+        "vsTrailingRate": "{delta} pp vs 12-month rate {rate}",
+        "average": "avg {amount}",
+        "amount": "Налоги",
+        "shareOfIncome": "Share of income",
+        "shareOfTaxes": "Share of taxes",
+        "other": "Other",
+        "moreCategories": "{count} more",
+        "viewDetails": "View cash flow",
+        "loadFailed": "Couldn't load tax data.",
+        "noCategories": {
+          "title": "No tax categories yet",
+          "description": "Choose which categories count as taxes to see your tax rate.",
+          "action": "Choose categories"
+        },
+        "config": {
+          "months": {
+            "label": "Averaging period",
+            "saveError": "Could not save the averaging period. Try again.",
+            "m3": "3 mo",
+            "m6": "6 mo",
+            "m12": "12 mo"
+          }
+        },
+        "lastMonths": {
+          "m3": "Last 3 months",
+          "m6": "Last 6 months",
+          "m12": "Last 12 months"
+        }
+      },
+      "budget": {
+        "spent": "spent",
+        "ringLabel": "{percent}% of the budget is spent",
+        "leftOf": "left of {total}",
+        "overOf": "over the {total} budget",
+        "headerLeft": "{amount} left",
+        "headerOver": "{amount} over",
+        "daysLeft": "{count} day left | {count} days left",
+        "lastDay": "Last day of the period",
+        "empty": "No budget yet",
+        "create": "Set up a budget",
+        "sort": {
+          "overspent": "Most overspent first"
+        }
+      },
+      "trackers": {
+        "spentOfLimit": "{spent} of {limit}",
+        "inOut": "{income} in, {expense} out",
+        "net": "Net",
+        "noLimit": "No limit",
+        "empty": "No trackers yet",
+        "ended": "Ended",
+        "create": "Create a tracker"
+      },
+      "tagAnalysis": {
+        "title": "Tag analysis",
+        "noTagsTitle": "No tags selected",
+        "noTagsDescription": "Pick the tags to compare in the widget settings.",
+        "ofIncome": "of income",
+        "remaining": "Unallocated",
+        "targetTooltip": "Target: {value}%",
+        "settings": {
+          "tagsLabel": "Tags",
+          "tagsPlaceholder": "Select tags",
+          "targetsLabel": "Targets, %",
+          "targetsNoneSet": "None set",
+          "targetsSetCount": "{set} of {total} set",
+          "targetsEmpty": "Add tags first to set their targets",
+          "targetPlaceholder": "None",
+          "percentBaseLabel": "Percent of",
+          "percentBaseTags": "Selected tags",
+          "percentBaseIncome": "Income",
+          "includeTransfersLabel": "Include transfers",
+          "includeTransfersDescription": "Count transfers to your own accounts and portfolios as spending"
+        }
+      },
+      "emptyState": "За выбранный период данных нет.",
+      "registry": {
+        "balanceTrend": {
+          "name": "Динамика баланса",
+          "description": "Отслеживайте баланс во времени"
+        },
+        "categoryTracker": {
+          "name": "Отслеживаемые категории",
+          "description": "Следите за расходами и доходами выбранных категорий"
+        },
+        "spendingCategories": {
+          "name": "Расходы по категориям",
+          "description": "Посмотрите, куда уходят деньги"
+        },
+        "latestRecords": {
+          "name": "Последние записи",
+          "description": "Ваши последние транзакции"
+        },
+        "subscriptions": {
+          "name": "Подписки и счета",
+          "description": "Обзор регулярных платежей"
+        },
+        "cashFlow": {
+          "name": "Денежный поток",
+          "description": "Доходы и расходы с нормой сбережений"
+        },
+        "netWorth": {
+          "name": "Чистый капитал",
+          "description": "Как меняется ваш общий чистый капитал с учётом инвестиций, кредитов и активов."
+        },
+        "creditUtilization": {
+          "name": "Использование кредитного лимита",
+          "description": "Использование кредитных лимитов по счетам"
+        },
+        "cashAccounts": {
+          "name": "Cash & accounts",
+          "description": "Total cash across your accounts, its change since last month, and how many months of expenses it covers"
+        },
+        "assetsLiabilities": {
+          "name": "Assets & liabilities",
+          "description": "What you own, what you owe, and the net worth between them"
+        },
+        "spendingPace": {
+          "name": "Spending pace",
+          "description": "Month-to-date spending with a forecast for the rest of the month, compared with last month or your 3-month average."
+        },
+        "plannedOverview": {
+          "name": "Обзор запланированных",
+          "description": "Ожидающие запланированные транзакции и прогнозируемый баланс"
+        },
+        "fireProgress": {
+          "name": "FIRE progress",
+          "description": "How close you are to financial independence"
+        },
+        "taxes": {
+          "name": "Average tax rate",
+          "description": "Share of income paid in taxes, with a 12-month trend"
+        },
+        "budget": {
+          "name": "Budget",
+          "description": "What is left in the current budget period, line by line"
+        },
+        "trackers": {
+          "name": "Трекеры",
+          "description": "Each active tracker with how much of its limit is used and its net"
+        },
+        "goals": {
+          "name": "Цели",
+          "description": "Progress toward your savings goals",
+          "savedOfTarget": "{saved} of {target}",
+          "empty": {
+            "title": "Нет активных целей",
+            "description": "Set a goal and see how close you are.",
+            "action": "Создать цель"
+          },
+          "locked": {
+            "title": "Goals are locked",
+            "description": "Save toward what matters and see if you're on pace. Available on paid plans.",
+            "action": "Узнать больше"
+          },
+          "settings": {
+            "showReached": "Show reached goals"
+          },
+          "reachedSection": "Reached"
+        },
+        "tagAnalysis": {
+          "name": "Tag analysis",
+          "description": "See how your spending splits across chosen tags, like needs, wants and savings"
+        }
+      }
+    },
+    "periodSelector": {
+      "presets": {
+        "currentMonth": "Текущий месяц",
+        "last3Months": "Последние 3 месяца",
+        "last6Months": "Последние 6 месяцев",
+        "lastYear": "Последние 12 месяцев",
+        "thisYear": "Этот год",
+        "previousYear": "Предыдущий год"
+      }
+    }
+  },
+  "widgets": {
+    "subscriptionsOverview": {
+      "payAction": "Отметить оплаченным",
+      "listTitle": "Upcoming",
+      "dueCount": "{count} due",
+      "daysLate": "{count}d late",
+      "overdueCount": "{count} overdue",
+      "nothingDue": "Nothing due in 3 days",
+      "overdueHint": "Overdue since {date}",
+      "dueSoonHint": "Due in the next 3 days",
+      "strip": {
+        "title": "Next 30 days",
+        "goingOut": "{amount} going out",
+        "today": "Today"
+      },
+      "loadFailed": "Couldn't load recurring payments"
+    },
+    "latestRecords": {
+      "settings": {
+        "excludeTitle": "Исключить транзакции",
+        "excludeTransfersDescription": "Скрывать переводы между собственными счетами",
+        "excludeOutOfWalletDescription": "Скрывать переводы на счета и со счетов, которые вы не отслеживаете",
+        "balanceAdjustmentsTitle": "Корректировки баланса",
+        "excludeBalanceAdjustmentsDescription": "Скрывать транзакции корректировки баланса",
+        "plannedTitle": "Запланированные транзакции",
+        "excludePlannedDescription": "Скрывать ожидающие запланированные транзакции из списка",
+        "scheduledTitle": "Scheduled payments",
+        "excludeScheduledDescription": "Hide upcoming and overdue subscription payments from the list",
+        "scheduledSaveError": "Failed to update scheduled payments setting",
+        "nothingExcluded": "Ничего не исключено",
+        "tagsStyleTitle": "Tags",
+        "tagsStyleNames": "Names",
+        "tagsStyleBars": "Bars",
+        "tagsStyleSaveError": "Couldn't save the tag style. Please try again.",
+        "showAccountTitle": "Account",
+        "showAccountDescription": "Show the account logo on each transaction",
+        "showAccountSaveError": "Couldn't save the account setting. Please try again."
+      },
+      "overdueBadge": "Просрочено",
+      "scheduledBadge": "Запланировано",
+      "payAction": "Отметить оплаченным"
+    },
+    "fireProgress": {
+      "title": "FIRE progress",
+      "config": {
+        "style": {
+          "label": "Style",
+          "ring": "Ring",
+          "numbers": "Numbers"
+        }
+      },
+      "openPlan": "Open FIRE plan",
+      "loadFailed": "Couldn't load FIRE progress.",
+      "toType": "to {type}",
+      "ringLabelFor": "{pct}% of {type} target reached, {duration} left",
+      "ringLabelReachedFor": "{type} target reached",
+      "ringLabelUnreachableFor": "{pct}% of {type} target reached, not reachable at your current pace",
+      "timeTo": "Time to {type}",
+      "unitYears": "{n} yrs | {n} yr | {n} yrs",
+      "unitMonths": "{n} mos | {n} mo | {n} mos",
+      "atAge": "at age {age}",
+      "nextMilestone": "Next milestone",
+      "saved": "Saved",
+      "progress": "Прогресс",
+      "coastFire": "Coast FIRE",
+      "reached": "Reached",
+      "milestoneIn": "{pct}% in {duration}",
+      "typeNumber": "{type} number",
+      "atRate": "at {rate}%",
+      "milestonesReached": "{n} of {total} milestones",
+      "balanceOfTarget": "{balance} of {target}",
+      "reachedType": "{type} reached",
+      "supports": "Supports {amount}/mo",
+      "pctOfSpending": "{pct}% of spending",
+      "unreachable": "Not reachable at current savings",
+      "needs": "Needs about {amount}/mo to get there in {duration}",
+      "chart": {
+        "today": "Today",
+        "typeTarget": "{type} · {amount}",
+        "ariaLabel": "Net worth path: actual history up to today, projected toward your FIRE number"
+      },
+      "setup": {
+        "title": "Plan your path to FIRE",
+        "description": "Uses your accounts and spending. Two numbers if you have no data yet.",
+        "action": "Set up"
+      },
+      "locked": {
+        "title": "Plan your path to FIRE",
+        "description": "Plus feature",
+        "action": "Unlock"
+      },
+      "paceVs": "vs {month}"
+    }
+  }
+}

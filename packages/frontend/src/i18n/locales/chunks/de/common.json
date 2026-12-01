@@ -1,0 +1,648 @@
+{
+  "common": {
+    "loading": "Laden...",
+    "new": "Neu",
+    "actions": {
+      "loading": "Laden...",
+      "signUp": "Registrieren",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "back": "Zurück",
+      "accept": "Annehmen",
+      "delete": "Löschen",
+      "edit": "Bearbeiten",
+      "addSubcategory": "Unterkategorie hinzufügen",
+      "settings": "Einstellungen",
+      "confirm": "Bestätigen",
+      "viewTransactions": "Transaktionen anzeigen",
+      "viewAnalytics": "Analysen anzeigen",
+      "saving": "Speichern...",
+      "saveChanges": "Speichern",
+      "done": "Fertig",
+      "failed": "Fehlgeschlagen",
+      "viewAll": "Alle anzeigen",
+      "scan": "Scannen",
+      "link": "Verknüpfen",
+      "clear": "Zurücksetzen",
+      "apply": "Anwenden",
+      "retry": "Erneut versuchen",
+      "copyInviteLink": "Einladungslink kopieren",
+      "moveTo": "Verschieben nach…",
+      "learnMore": "Mehr erfahren",
+      "undo": "Rückgängig",
+      "more": "Mehr"
+    },
+    "ui": {
+      "close": "Schließen",
+      "actions": "Aktionen",
+      "chooseAction": "Aktion auswählen",
+      "other": "Sonstiges",
+      "refund": "Rückerstattung",
+      "split": "Aufteilen",
+      "deletedBadge": "Gelöscht"
+    },
+    "components": {
+      "statusIndicator": {
+        "autoMatched": "Automatisch zugeordnet",
+        "suggested": "Vorgeschlagen",
+        "willCreate": "Wird erstellt",
+        "needsAttention": "Erfordert Aufmerksamkeit",
+        "invalid": "Ungültig",
+        "optional": "Optional",
+        "skipped": "Übersprungen"
+      },
+      "selectField": {
+        "clearSelection": "Auswahl aufheben"
+      }
+    },
+    "errors": {
+      "copyToClipboardFailed": "Kopieren in die Zwischenablage fehlgeschlagen",
+      "settingsSaveFailed": "Deine Einstellungen konnten nicht gespeichert werden. Bitte versuche es erneut."
+    },
+    "notifications": {
+      "subscriptionCurrencyNotConnected": "Die Abo-Übersicht kann {currencies} nicht in deine Basiswährung umrechnen. Verbinde die Währung unter Einstellungen → Währungen.",
+      "backgroundJobFailed": "Ein Hintergrundjob ist fehlgeschlagen, während du abwesend warst: {error}",
+      "inviteLinkCopied": "Einladungslink in die Zwischenablage kopiert"
+    },
+    "sharing": {
+      "emailNotSent": "E-Mail-Versand nicht konfiguriert — Teile den Einladungslink manuell"
+    },
+    "labels": {
+      "email": "E-Mail",
+      "password": "Passwort",
+      "system": "System",
+      "unknown": "Unbekannt",
+      "total": "Gesamt"
+    },
+    "placeholders": {
+      "email": "deine{'@'}email.com",
+      "password": "Dein Passwort"
+    },
+    "dialogs": {
+      "createAccount": "Konto erstellen",
+      "createVehicle": "Fahrzeug hinzufügen",
+      "editVehicle": "Fahrzeug bearbeiten"
+    },
+    "accountCategories": {
+      "general": "Allgemein",
+      "cash": "Bargeld",
+      "currentAccount": "Girokonto",
+      "creditCard": "Kreditkarte",
+      "saving": "Sparkonto",
+      "bonus": "Bonus",
+      "insurance": "Versicherung",
+      "investment": "Investment",
+      "loan": "Kredit",
+      "mortgage": "Immobilienkredit",
+      "overdraft": "Dispokredit",
+      "crypto": "Krypto",
+      "vehicle": "Fahrzeug"
+    },
+    "paymentTypes": {
+      "creditCard": "Kreditkarte",
+      "bankTransfer": "Banküberweisung",
+      "cash": "Bargeld",
+      "debitCard": "Debitkarte",
+      "mobilePayment": "Mobiles Bezahlen",
+      "voucher": "Gutschein",
+      "webPayment": "Web-Zahlung",
+      "none": "Keine"
+    },
+    "vehicleClasses": {
+      "sedan": "Limousine",
+      "suv": "SUV",
+      "truck": "LKW / Pickup",
+      "luxury": "Luxusklasse",
+      "ev": "Elektrofahrzeug",
+      "motorcycle": "Motorrad",
+      "other": "Sonstiges"
+    },
+    "depreciationPresets": {
+      "classDefault": "Klassenstandard",
+      "slow": "Langsam",
+      "average": "Durchschnittlich",
+      "fast": "Schnell",
+      "custom": "Benutzerdefinierte Rate"
+    },
+    "aiFeatures": {
+      "categorization": {
+        "name": "Transaktionskategorisierung",
+        "description": "Transaktionen automatisch basierend auf Beschreibung und Händler kategorisieren"
+      },
+      "statementParsing": {
+        "name": "Kontoauszug-Parser",
+        "description": "Extrahiere Transaktionen aus Kontoauszügen (PDF, CSV, TXT), Belegen und Screenshots mithilfe von KI"
+      },
+      "investmentTransactionsParsing": {
+        "name": "Import von Investment-Transaktionen",
+        "description": "KI-extrahierte Kauf-/Verkaufstransaktionen aus Börsen-Exports, Broker-Auszügen oder eingefügtem Text."
+      },
+      "receiptParsing": {
+        "name": "Rechnungsabgleich",
+        "description": "Liest eine hochgeladene Rechnung oder einen Beleg und findet die dazugehörige Transaktion."
+      },
+      "trackerMatching": {
+        "name": "Tracker-Erkennung",
+        "description": "Scannt neue Transaktionen und schlägt diejenigen vor, die zu einem Smart-Tracker gehören."
+      },
+      "transferMatching": {
+        "name": "Umbuchungserkennung",
+        "description": "Überprüft Ergebnisse des Umbuchungs-Scans und behält die Paare bei, die wie echte Umbuchungen aussehen"
+      }
+    },
+    "transactions": {
+      "delete": {
+        "success": "In den Papierkorb verschoben",
+        "undoSuccess": "Wiederhergestellt",
+        "undoError": "Rückgängig machen fehlgeschlagen. Du kannst es weiterhin aus dem Papierkorb wiederherstellen.",
+        "error": "Fehler beim Löschen der Transaktion!"
+      },
+      "submit": {
+        "unexpectedError": "Unerwarteter Fehler!"
+      },
+      "unlink": {
+        "error": "Fehler beim Aufheben der Transaktionsverknüpfung!"
+      },
+      "record": {
+        "addedByTooltip": "Diese Transaktion wurde dem Tracker von {handle} hinzugefügt",
+        "addedByRule": "Durch die Regeln des Trackers hinzugefügt",
+        "matchedByAi": "Durch KI zugeordnet",
+        "externalLinkTooltip": "Externen Link öffnen",
+        "locationTooltip": "Standort auf Karte öffnen",
+        "attachmentsTooltip": "Enthält Anhänge",
+        "hiddenAccount": "Ausgeblendetes Konto",
+        "selectRow": "Transaktion auswählen",
+        "unselectableReasons": {
+          "sharedAccount": "Kann nicht ausgewählt werden: Diese Transaktion befindet sich auf einem mit dir geteilten Konto, und nur dessen Eigentümer kann sie bearbeiten."
+        },
+        "payment": {
+          "paidFrom": "Von {count} Konten bezahlt",
+          "receivedInto": "Auf {count} Konten eingegangen",
+          "partOf": "Teil einer {total}-Zahlung",
+          "thisAccount": "(dieses Konto)",
+          "loadError": "Diese Transaktion konnte nicht geöffnet werden. Versuche es noch einmal."
+        }
+      }
+    },
+    "outOfWallet": "Extern",
+    "dateSelector": {
+      "dialogTitle": "Datumsbereich",
+      "dueDate": "Fälligkeitsdatum",
+      "quickSelect": "Schnellauswahl",
+      "apply": "Anwenden",
+      "periodTypes": {
+        "day": "Tag",
+        "month": "Monat",
+        "quarter": "Quartal",
+        "halfYear": "Halbjahr",
+        "year": "Jahr"
+      },
+      "filterModes": {
+        "is": "ist",
+        "before": "vor",
+        "after": "nach",
+        "between": "zwischen"
+      },
+      "currentMonth": "Aktueller Monat",
+      "placeholders": {
+        "day": "Versuche: 2025-03-15, 15.03.2025",
+        "month": "Versuche: Jan 2025, 03/2025",
+        "quarter": "Versuche: Q1, Q4 2025",
+        "halfYear": "Versuche: H1, H2 2025",
+        "year": "Versuche: 2025, 2024",
+        "default": "Versuche: 2025, Q4, Jan 2025"
+      }
+    },
+    "appUpdate": {
+      "title": "Update verfügbar",
+      "description": "Eine neue Version ist verfügbar. Lade die Seite neu, um die neuesten Verbesserungen zu erhalten.",
+      "reload": "Neu laden"
+    },
+    "resourceLease": {
+      "activeLabel": "Sitzung aktiv",
+      "expiredLabel": "Sitzung abgelaufen",
+      "defaultResourceLabel": "Diese Ressource",
+      "activeTooltip": "{resource} wird auf dem Server aufrechterhalten, und etwa {duration} Inaktivität ist erlaubt. Arbeite weiter, damit sie verfügbar bleibt.",
+      "countingDownTooltip": "{resource} wird in {time} freigegeben, da du inaktiv bist. Interagiere mit der Seite, um sie zu behalten.",
+      "cappedTooltip": "{resource} wird in {time} freigegeben. Die maximale Sitzungsdauer wurde erreicht, sodass sie nicht weiter verlängert werden kann.",
+      "expiredTooltip": "{resource} wurde vom Server freigegeben. Starte erneut, um fortzufahren.",
+      "status": {
+        "active": "{resource} wird verfügbar gehalten.",
+        "countingDown": "{resource} wird bald freigegeben.",
+        "expired": "{resource} wurde freigegeben."
+      },
+      "duration": {
+        "seconds": "{count} Sekunde | {count} Sekunden",
+        "minutes": "{count} Minute | {count} Minuten",
+        "hours": "{count} Stunde | {count} Stunden"
+      }
+    },
+    "logo": {
+      "tabs": {
+        "brand": "Marke",
+        "letters": "Buchstaben",
+        "icon": "Symbol",
+        "custom": "Bild"
+      },
+      "searchPlaceholder": "Markenname oder Domain",
+      "searchHint": "Gib einen Markennamen oder eine Domain wie amazon.com ein",
+      "noResults": "Keine passenden Marken gefunden.",
+      "noResultsLettersHint": "Stattdessen Buchstaben verwenden",
+      "useDomainDirectly": "{domain} verwenden",
+      "autoLabel": "Automatisch (aus Name)",
+      "domainHint": "Um die genaue Marke zu finden, gib die Website-Domain des Unternehmens ein (z. B. amazon.com) – das entspricht immer dem richtigen Logo.",
+      "searchError": "Logos konnten nicht geladen werden – versuche es erneut",
+      "brandNotConfigured": "Markenlogos sind auf dieser Instanz nicht konfiguriert. Bitte den Administrator, VITE_LOGO_DEV_TOKEN festzulegen, oder verwende stattdessen Buchstaben.",
+      "editAriaLabel": "Logo bearbeiten",
+      "dialogTitle": "Logo ändern",
+      "resetToAuto": "Auf automatisch zurücksetzen",
+      "remove": "Logo entfernen",
+      "pickerDescription": "Wähle ein Markenlogo oder verwende stattdessen Buchstaben.",
+      "updatedToast": "Logo aktualisiert",
+      "resetToast": "Logo entfernt",
+      "updateError": "Logo konnte nicht aktualisiert werden. Bitte versuche es erneut.",
+      "lettersLabel": "Buchstaben (1–2)",
+      "lettersPlaceholder": "AB",
+      "colorLabel": "Farbe",
+      "colorSwatchAriaLabel": "Farbe {color} verwenden",
+      "customColorAriaLabel": "Benutzerdefinierte Farbe wählen",
+      "lettersSelectedLabel": "Buchstaben \"{letters}\"",
+      "lettersHint": "1–2 Buchstaben oder ein Emoji",
+      "chooseImage": "Bild auswählen",
+      "replaceImage": "Bild ersetzen",
+      "imageHint": "Wird auf deinem Gerät quadratisch zugeschnitten und auf 200×200 skaliert.",
+      "imageTooLarge": "Das Bild ist nach der Skalierung immer noch über 50 KB groß. Versuche es mit einem einfacheren Bild.",
+      "imageUnreadable": "Diese Datei konnte nicht als Bild gelesen werden."
+    },
+    "iconPicker": {
+      "searchPlaceholder": "Symbol suchen...",
+      "clear": "Symbol entfernen"
+    },
+    "importBatchDeleteOverlay": {
+      "title": "Importierte Transaktionen werden gelöscht",
+      "description": "Ein großer Import-Stapel wird entfernt. Kontostände werden nach Abschluss neu berechnet, daher ist die App bis dahin gesperrt.",
+      "deleting": "Transaktionen werden gelöscht",
+      "preparing": "Vorbereitung",
+      "finishing": "Wird abgeschlossen",
+      "takingLong": "Dies dauert länger als gewöhnlich — große Stapel können mehrere Minuten dauern. Lass diese Seite geöffnet.",
+      "unreachableTitle": "Server nicht erreichbar",
+      "unreachableDescription": "Das Löschen läuft möglicherweise noch. Schließe diesen Hinweis, um die App weiter zu nutzen, und lade sie später neu, um das Ergebnis zu sehen.",
+      "failedTitle": "Löschen fehlgeschlagen",
+      "dismiss": "Schließen"
+    },
+    "duration": {
+      "years": "{n} J. | {n} J.",
+      "months": "{n} Mon. | {n} Mon."
+    },
+    "fire": {
+      "targets": {
+        "lean": "Lean FIRE",
+        "regular": "FIRE",
+        "fat": "Fat FIRE"
+      },
+      "pace": {
+        "ahead": "{duration} voraus",
+        "behind": "{duration} im Rückstand",
+        "onPace": "Im Tempo",
+        "backInReach": "Wieder in Reichweite",
+        "offTrack": "Vom Kurs abgekommen"
+      }
+    },
+    "pasteImage": {
+      "button": "Bild einfügen",
+      "shortcutHint": "oder drücke {shortcut}",
+      "noImage": "Kein Bild in der Zwischenablage gefunden.",
+      "readFailed": "Die Zwischenablage konnte nicht gelesen werden. Erlaube den Zugriff auf die Zwischenablage oder füge es mit der Tastenkombination ein."
+    }
+  },
+  "accountGroups": {
+    "create": {
+      "error": "Erstellen der Gruppe fehlgeschlagen"
+    },
+    "update": {
+      "success": "Gruppe aktualisiert",
+      "error": "Aktualisieren der Gruppe fehlgeschlagen"
+    },
+    "delete": {
+      "success": "Gruppe wurde gelöscht",
+      "error": "Löschen der Gruppe fehlgeschlagen"
+    },
+    "link": {
+      "success": "Konto wurde zur Gruppe hinzugefügt",
+      "error": "Konto konnte nicht zur Gruppe hinzugefügt werden"
+    },
+    "linkMany": {
+      "success": "Konten zur Gruppe hinzugefügt",
+      "error": "Konten konnten nicht zur Gruppe hinzugefügt werden"
+    },
+    "unlink": {
+      "success": "Konto wurde aus der Gruppe entfernt",
+      "error": "Konto konnte nicht aus der Gruppe entfernt werden"
+    }
+  },
+  "validation": {
+    "required": "Dieses Feld ist erforderlich",
+    "minLength": "Mindestlänge beträgt {length}.",
+    "emailInvalid": "Bitte gib eine gültige E-Mail-Adresse ein.",
+    "passwordsNoMatch": "Passwörter stimmen nicht überein"
+  },
+  "notifications": {
+    "title": "Benachrichtigungen",
+    "markAllAsRead": "Alle als gelesen markieren",
+    "empty": "Noch keine Benachrichtigungen",
+    "containerAriaLabel": "Benachrichtigungen",
+    "closeToast": "Benachrichtigung schließen",
+    "dismiss": "Benachrichtigung verwerfen",
+    "viewOnGitHub": "Auf GitHub ansehen",
+    "newVersion": "Neue Version {version}",
+    "newRelease": "Neues Release",
+    "trackerAiMatches": {
+      "title": "{name}: {summary}",
+      "added": "{count} Transaktion hinzugefügt | {count} Transaktionen hinzugefügt",
+      "toReview": "{count} Transaktion zu überprüfen | {count} Transaktionen zu überprüfen",
+      "toReviewShort": "{count} zu überprüfen",
+      "both": "{added}, {toReview}"
+    },
+    "tagReminder": {
+      "thresholdMessage": "{amount} ausgegeben (Schwellenwert: {threshold})",
+      "existenceMessage": "{count} Transaktion | {count} Transaktionen"
+    },
+    "share": {
+      "sendFailedHint": "Öffne das Freigabe-Panel, um erneut zu senden."
+    },
+    "goalReached": {
+      "title": "Ziel erreicht: {name}",
+      "message": "Du hast {amount} gespart."
+    },
+    "plannedConfirmed": {
+      "title": "{count} geplanter Eintrag bestätigt | {count} geplante Einträge bestätigt"
+    },
+    "unrealizedLossAlert": {
+      "title": "{count} Position hat deinen Verlust-Warnschwellenwert überschritten | {count} Positionen haben deinen Verlust-Warnschwellenwert überschritten"
+    }
+  },
+  "currencyNames": {
+    "UAH": "Ukrainische Hrywnja",
+    "USD": "US-Dollar",
+    "EUR": "Euro",
+    "GBP": "Britisches Pfund",
+    "JPY": "Japanischer Yen",
+    "CHF": "Schweizer Franken",
+    "CAD": "Kanadischer Dollar",
+    "AUD": "Australischer Dollar",
+    "NZD": "Neuseeland-Dollar",
+    "CNY": "Chinesischer Yuan",
+    "HKD": "Hongkong-Dollar",
+    "SGD": "Singapur-Dollar",
+    "SEK": "Schwedische Krone",
+    "NOK": "Norwegische Krone",
+    "DKK": "Dänische Krone",
+    "PLN": "Polnischer Zloty",
+    "CZK": "Tschechische Krone",
+    "HUF": "Ungarischer Forint",
+    "RON": "Rumänischer Leu",
+    "BGN": "Bulgarischer Lew",
+    "HRK": "Kroatische Kuna",
+    "RSD": "Serbischer Dinar",
+    "TRY": "Türkische Lira",
+    "RUB": "Russischer Rubel",
+    "BYN": "Weißrussischer Rubel",
+    "KZT": "Kasachischer Tenge",
+    "INR": "Indische Rupie",
+    "IDR": "Indonesische Rupiah",
+    "MYR": "Malaysischer Ringgit",
+    "PHP": "Philippinischer Peso",
+    "THB": "Thailändischer Baht",
+    "VND": "Vietnamesischer Dong",
+    "KRW": "Südkoreanischer Won",
+    "TWD": "Neuer Taiwan-Dollar",
+    "BRL": "Brasilianischer Real",
+    "MXN": "Mexikanischer Peso",
+    "ARS": "Argentinischer Peso",
+    "CLP": "Chilenischer Peso",
+    "COP": "Kolumbianischer Peso",
+    "PEN": "Peruanischer Sol",
+    "ZAR": "Südafrikanischer Rand",
+    "EGP": "Ägyptisches Pfund",
+    "AED": "VAE-Dirham",
+    "SAR": "Saudi-Riyal",
+    "ILS": "Israelischer Neuer Schekel",
+    "QAR": "Katar-Riyal",
+    "KWD": "Kuwait-Dinar",
+    "BHD": "Bahrain-Dinar",
+    "OMR": "Omanischer Rial",
+    "JOD": "Jordanischer Dinar",
+    "MAD": "Marokkanischer Dirham",
+    "NGN": "Nigerianischer Naira",
+    "KES": "Kenia-Schilling",
+    "GHS": "Ghanaischer Cedi",
+    "XOF": "CFA-Franc BCEAO",
+    "XAF": "CFA-Franc BEAC",
+    "BTC": "Bitcoin",
+    "ETH": "Ethereum"
+  },
+  "fileDropzone": {
+    "clickOrDrag": "Klicke oder ziehe eine Datei hierher",
+    "clickOrDragMultiple": "Klicke oder ziehe CSV-Dateien hierher",
+    "dropHere": "Datei zum Hochladen hier ablegen",
+    "dropHereMultiple": "Dateien hier ablegen",
+    "removeFile": "Datei entfernen",
+    "fileTooLarge": "Datei ist zu groß. Maximale Größe ist {max}.",
+    "fileTooLargeNamed": "{name} ist größer als {max}",
+    "filesSelected": "{count} Datei ausgewählt | {count} Dateien ausgewählt",
+    "clearAll": "Alle entfernen",
+    "onlyFirstFileTaken": "Mehrere Dateien abgelegt – nur die erste wurde verwendet."
+  },
+  "demo": {
+    "featureNotAvailable": "Diese Funktion ist im Demo-Modus nicht verfügbar",
+    "passwordChangeRestricted": "Passwortänderungen sind im Demo-Modus nicht verfügbar",
+    "investmentsRestricted": {
+      "title": "Investments im Demo-Modus nicht verfügbar",
+      "description": "Die Investment-Funktion ist im Demo-Modus nicht verfügbar. Bitte registriere dich für ein vollständiges Konto, um auf das Investment-Tracking zuzugreifen."
+    },
+    "banner": {
+      "message": "Du erkundest eine Demo mit Beispieldaten {time}. {signUpLink}, um dein eigenes Konto zu erstellen.",
+      "resets": "wird in {time} zurückgesetzt",
+      "signUp": "Registrieren",
+      "timeFormat": {
+        "hoursMinutes": "{hours} Std. {minutes} Min.",
+        "minutes": "{minutes} Min."
+      }
+    },
+    "sessionExpiredNotice": "Deine Demo-Sitzung ist abgelaufen. Erstelle ein kostenloses Konto, um fortzufahren, oder melde dich unten an, falls du bereits eines hast."
+  },
+  "billing": {
+    "seePlans": "Tarife ansehen",
+    "trialStartFailed": "Kostenloser Testzeitraum konnte nicht gestartet werden. Versuche es erneut.",
+    "updatePaymentMethod": "Zahlungsmethode aktualisieren",
+    "planRequired": {
+      "essential": "Enthalten im Essential-Tarif",
+      "plus": "Enthalten im Plus-Tarif",
+      "hint": "Dein aktueller Tarif enthält diese Funktion nicht. Führe ein Upgrade durch, um sie freizuschalten."
+    },
+    "featureTrialGate": {
+      "title": "{days} Tage kostenlos testen",
+      "startTrial": "Kostenlosen {days}-Tage-Testzeitraum starten",
+      "trialEnded": "Dein kostenloser Testzeitraum ist beendet. Führe ein Upgrade auf Plus durch, um die Funktion weiter zu nutzen.",
+      "daysLeft": "Dein kostenloser Testzeitraum endet in {n} Tag | Dein kostenloser Testzeitraum endet in {n} Tagen"
+    },
+    "banner": {
+      "trial": "Noch {count} Tag in deinem Testzeitraum · {link} | Noch {count} Tage in deinem Testzeitraum · {link}",
+      "readOnly": "Dein Testzeitraum ist abgelaufen. Du kannst deine Daten ansehen und exportieren; abonniere, um sie weiterhin zu bearbeiten. {link}",
+      "subscriptionEnded": "Dein Abonnement ist abgelaufen. {link}, um deine Daten weiterhin zu bearbeiten.",
+      "pastDue": "Deine letzte Zahlung ist fehlgeschlagen. {link}, um deinen Tarif zu behalten."
+    }
+  },
+  "settings": {
+    "currencies": {
+      "setBase": {
+        "overlay": {
+          "title": "Basiswährung wird geändert",
+          "description": "Wir berechnen jeden Betrag in deine neue Basiswährung um. Dies kann einige Minuten dauern — bitte lass diesen Tab geöffnet.",
+          "takingLong": "Dies dauert länger als gewöhnlich. Deine Daten sind sicher — wir arbeiten weiterhin daran.",
+          "failedTitle": "Änderung der Basiswährung fehlgeschlagen",
+          "unreachableTitle": "Status der Änderung konnte nicht überprüft werden",
+          "unreachableDescription": "Der Server antwortet nicht. Du kannst diesen Bildschirm schließen — falls die Änderung noch läuft, wird die App bei deiner nächsten Aktion erneut gesperrt.",
+          "dismiss": "Schließen",
+          "preparing": "Vorbereitung…",
+          "finishing": "Wird abgeschlossen…",
+          "steps": {
+            "transactions": "Transaktionen werden aktualisiert",
+            "accounts": "Konten werden aktualisiert",
+            "loanDetails": "Kredite werden aktualisiert",
+            "balances": "Kontostand-Verlauf wird neu aufgebaut",
+            "investmentTransactions": "Investment-Transaktionen werden aktualisiert",
+            "portfolioTransfers": "Portfolio-Umbuchungen werden aktualisiert",
+            "holdings": "Positionen werden aktualisiert",
+            "portfolioBalances": "Portfolio-Bestände werden neu aufgebaut"
+          }
+        }
+      }
+    }
+  },
+  "ai": {
+    "estimatedCost": {
+      "yourApiKey": "(dein API-Schlüssel)",
+      "setByEndpoint": "Bepreist durch deinen Anbieter"
+    }
+  },
+  "aiUsage": {
+    "title": "Enthaltene KI-Nutzung",
+    "used": "genutzt",
+    "percentUsed": "{percent}% genutzt",
+    "resetsOn": "Wird am {date} zurückgesetzt",
+    "connectOwnModel": "Eigenes Modell verbinden",
+    "gotIt": "Verstanden",
+    "badge": {
+      "used": "{percent}% KI genutzt",
+      "reached": "KI-Limit erreicht"
+    },
+    "dialog": {
+      "description": "Kontoauszug-Analyse, Kategorisierung, Belege und Budget-Vorschläge teilen sich dieses Kontingent.",
+      "status": {
+        "plusWarning": "Du hast den Großteil der in diesem Monat enthaltenen KI genutzt. Wenn sie aufgebraucht ist, pausieren die KI-Funktionen bis zum {date}.",
+        "plusReached": "Du hast die in diesem Monat enthaltene KI aufgebraucht. KI-Funktionen sind bis zum {date} pausiert.",
+        "trialWarning": "Du hast den Großteil der in deinem Tarif enthaltenen KI diesen Monat genutzt. Wenn sie aufgebraucht ist, pausieren die KI-Funktionen.",
+        "trialReached": "Du hast die in deinem Tarif enthaltene KI diesen Monat aufgebraucht. Abonniere Plus oder verbinde dein eigenes Modell, um KI-Funktionen weiterhin zu nutzen."
+      }
+    },
+    "options": {
+      "connectDescription": "Nutze dein eigenes Anthropic-, OpenAI-, Gemini- oder lokales Modell. Es wird nie auf dieses Limit angerechnet.",
+      "subscribeTitle": "Plus abonnieren",
+      "subscribeDescription": "Erhalte jeden Monat mehr enthaltene KI.",
+      "waitTitle": "Auf Zurücksetzung warten",
+      "waitDescription": "Enthaltene KI steht ab dem {date} wieder zur Verfügung."
+    },
+    "meter": {
+      "ok": "Wird am {date} zurückgesetzt. Deine eigenen verbundenen Modelle werden nie angerechnet.",
+      "warning": "Wenn sie aufgebraucht ist, pausieren die KI-Funktionen bis zum {date}, außer du verbindest dein eigenes Modell.",
+      "reached": "Aufgebraucht bis zum {date}. KI-Funktionen sind pausiert."
+    }
+  },
+  "transactionGroups": {
+    "groupDialog": {
+      "editTitle": "Gruppe bearbeiten",
+      "nameLabel": "Name",
+      "noteLabel": "Notiz (optional)",
+      "notePlaceholder": "Optionale Notiz...",
+      "loadingText": "Laden...",
+      "savingAction": "Speichern",
+      "cancelButton": "Abbrechen",
+      "editAction": "Bearbeiten",
+      "deleteAction": "Gruppe löschen",
+      "transactionsLabel": "Transaktionen",
+      "deleteGroupTitle": "Gruppe löschen",
+      "deleteGroupDescription": "Bist du sicher, dass du \"{groupName}\" löschen möchtest? Die Transaktionen werden nicht gelöscht.",
+      "removeTransactionTitle": "Transaktion aus Gruppe entfernen",
+      "removeTransactionDescription": "Dadurch verbleiben weniger als 2 Transaktionen in der Gruppe, weshalb die Gruppe gelöscht wird. Fortfahren?",
+      "removeTransactionDescriptionNormal": "Bist du sicher, dass du diese Transaktion aus der Gruppe entfernen möchtest?",
+      "removeButtonText": "Entfernen",
+      "removeAndDeleteButtonText": "Entfernen & Gruppe löschen",
+      "removeFromGroup": "Aus Gruppe entfernen",
+      "saveError": "Gruppe konnte nicht gespeichert werden",
+      "removeError": "Transaktion konnte nicht aus der Gruppe entfernt werden",
+      "manageTransactions": "Verwalten",
+      "showMoreNote": "Mehr anzeigen",
+      "showLessNote": "Weniger anzeigen",
+      "summary": {
+        "transactions": "Transaktionen",
+        "net": "Netto",
+        "moneyIn": "Einnahmen",
+        "moneyOut": "Ausgaben"
+      }
+    },
+    "transactionGroupRecord": {
+      "transactionCountLabel": "Transaktionen"
+    }
+  },
+  "mcpToolsets": {
+    "core": {
+      "label": "Kern",
+      "description": "Konten, Transaktionen, Kategorien, Tags, Zahlungsempfänger und Berichte"
+    },
+    "subscriptions": {
+      "label": "Wiederkehrende Zahlungen",
+      "description": "Wiederkehrende Zahlungen, ihre Zeiträume und geplanten Transaktionen"
+    },
+    "budgetPlans": {
+      "label": "Budgetpläne",
+      "description": "Pläne, Linien, Zeilenziele und Sparziele"
+    },
+    "trackers": {
+      "label": "Tracker",
+      "description": "Ausgaben-Tracker und deren Vorschläge"
+    },
+    "automations": {
+      "label": "Automatisierungen",
+      "description": "Regeln, Zahlungsempfänger-Aliase, ignorierte Zahlungsempfängernamen und Tag-Erinnerungen"
+    },
+    "review": {
+      "label": "Überprüfung und Bereinigung",
+      "description": "Umbuchungs- und Rückerstattungsabgleiche, Duplikate und hängende ausstehende Transaktionen"
+    },
+    "groupsTemplates": {
+      "label": "Gruppen und Vorlagen",
+      "description": "Transaktionsgruppen und Transaktionsvorlagen"
+    },
+    "investments": {
+      "label": "Investments",
+      "description": "Portfolios, Positionen, Wertpapiere und Investitionstransaktionen"
+    },
+    "ventures": {
+      "label": "Beteiligungen",
+      "description": "Beteiligungsplattformen, Deals und Events"
+    },
+    "loansVehicles": {
+      "label": "Kredite und Fahrzeuge",
+      "description": "Kredite mit ihren Kreditrückzahlungen und Fahrzeuge"
+    },
+    "currencies": {
+      "label": "Währungen",
+      "description": "Deine Währungen und Wechselkurse"
+    },
+    "imports": {
+      "label": "Importe und Freigaben",
+      "description": "Importstapel (Liste, rückgängig machen) und Bankverbindungen (Status, Konto verknüpfen aufheben); Freigabe ist schreibgeschützt."
+    }
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "settings": {
+    "aiIntegrations": {
+      "mcpServer": {
+        "title": "Сервер MCP",
+        "description": "Використовуйте цю URL-адресу для підключення AI-помічників до свого облікового запису MoneyMatter. Підключаючи помічника, ви самі обираєте, що він зможе робити: читати ваші дані, вносити зміни та, якщо ви дозволите, видаляти їх. Доступ можна відкликати будь-коли.",
+        "copyTooltip": "Скопіювати URL",
+        "copiedNotification": "URL сервера MCP скопійовано до буфера обміну"
+      },
+      "quickConnect": {
+        "title": "Швидке підключення",
+        "description": "Виберіть AI-помічника нижче. Натисніть кнопку, щоб відкрити його налаштування, потім виконайте кроки.",
+        "openSettings": "Відкрити налаштування",
+        "claude": {
+          "steps": {
+            "createConnector": "Натисніть значок {icon} поруч із «Connectors», щоб створити новий конектор",
+            "selectCustom": "Виберіть {action}",
+            "enterName": "Для поля «Name» введіть {value}",
+            "pasteUrl": "Для поля «Remote MCP server URL» вставте {value}",
+            "finish": "Залиште розділ «Advanced settings» порожнім і натисніть {action}",
+            "authorize": "Вас буде перенаправлено в MoneyMatter для авторизації доступу"
+          }
+        },
+        "chatgpt": {
+          "steps": {
+            "addConnector": "Натисніть {action}",
+            "pasteUrl": "Для поля «URL» вставте {value}",
+            "clickAdd": "Натисніть {action}",
+            "authorize": "Вас буде перенаправлено в MoneyMatter для авторизації доступу"
+          }
+        }
+      },
+      "actions": {
+        "addCustomConnector": "«Add custom connector»",
+        "addConnector": "«Add connector»",
+        "add": "«Add»"
+      },
+      "connectedApps": {
+        "title": "Активні конектори",
+        "description": "Застосунки, які мають доступ до ваших фінансових даних. Ви можете відкликати доступ у будь-який час.",
+        "emptyTitle": "Поки що немає підключених застосунків.",
+        "emptyDescription": "Використовуйте кнопки вище, щоб підключити AI-помічника.",
+        "connectedAt": "Підключено: {date}",
+        "lastUsed": "Останнє використання: {time}",
+        "scope": "Область доступу: {scopes}",
+        "revoke": "Відкликати"
+      },
+      "revokeDialog": {
+        "title": "Відкликати доступ?",
+        "description": "Це негайно відключить застосунок і зробить недійсними всі його токени. Ви можете перепідключитися пізніше.",
+        "confirm": "Відкликати доступ",
+        "successNotification": "Доступ до застосунку успішно відкликано",
+        "errorNotification": "Не вдалося відкликати доступ до застосунку"
+      },
+      "scopes": {
+        "financeRead": "Читання фінансових даних",
+        "financeWrite": "Редагування фінансових даних",
+        "financeDelete": "Видалення фінансових даних",
+        "profileRead": "Читання профілю",
+        "offlineAccess": "Доступ у фоновому режимі",
+        "toolset": "Інструменти: {name}"
+      }
+    }
+  }
+}

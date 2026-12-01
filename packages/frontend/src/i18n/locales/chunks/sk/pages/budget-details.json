@@ -1,0 +1,138 @@
+{
+  "pages": {
+    "budgets": {
+      "transactionsList": {
+        "loadError": "Transakcie sa nepodarilo načítať.",
+        "selectionModeWarning": "Režim výberu — vyberte transakcie na odpojenie",
+        "selectAll": "Vybrať všetko",
+        "selected": "Vybraných: {count}",
+        "unlink": "Odpojiť",
+        "cancel": "Zrušiť",
+        "unlinkSelected": "Odpojiť vybrané",
+        "noMatchingTransactions": "Žiadne zodpovedajúce transakcie",
+        "noTransactionsLinked": "Žiadne prepojené transakcie",
+        "filterAdjustmentHint": "Skúste upraviť filtre a zobrazí sa vám viac transakcií.",
+        "addTransactionsHint": "Pridajte sledovače do tohto rozpočtu a začnite sledovať svoje výdavky.",
+        "resetFilters": "Vynulovať filtre",
+        "addTransactions": "Pridať transakcie",
+        "add": "Pridať",
+        "loadingMore": "Načítavanie ďalších...",
+        "unlinkError": "Režim výberu — vyberte transakcie na odpojenie",
+        "addError": "Transakcie sa nepodarilo pridať do skupiny"
+      }
+    },
+    "budgetDetails": {
+      "notSet": "Nenastavené",
+      "saving": "Ukladanie...",
+      "saveChanges": "Uložiť zmeny",
+      "loading": "Načítavanie...",
+      "uncategorized": "Nezaradené",
+      "stats": {
+        "income": "Príjmy",
+        "expenses": "Výdavky",
+        "netBalance": "Čistý zostatok"
+      },
+      "utilization": {
+        "title": "Čerpanie sledovača",
+        "summary": "{spent} z limitu {limit}",
+        "na": "Nedostupné"
+      },
+      "noTransactionsYet": "Zatiaľ žiadne transakcie",
+      "transactions": "Transakcie",
+      "transactionsLinked": "S týmto sledovačom je prepojená {count} transakcia | S týmto sledovačom sú prepojené {count} transakcie | S týmto sledovačom je prepojených {count} transakcií",
+      "tabs": {
+        "statistics": "Štatistiky",
+        "transactions": "Transakcie"
+      },
+      "statistics": {
+        "errorTitle": "Štatistiky sa nepodarilo načítať",
+        "errorDescription": "Pri načítavaní údajov sa niečo pokazilo. Skúste to znova neskôr, prosím.",
+        "noDataTitle": "Žiadne údaje o výdavkoch",
+        "noDataDescription": "Pre tento sledovač zatiaľ nie sú dostupné žiadne údaje o výdavkoch.",
+        "noCategoryData": "Žiadne údaje o výdavkoch podľa kategórií.",
+        "noTimelineData": "Žiadne údaje pre časovú os.",
+        "total": "Spolu",
+        "income": "Príjmy",
+        "expenses": "Výdavky",
+        "incomeLabel": "Príjmy:",
+        "expensesLabel": "Výdavky:",
+        "kpi": {
+          "dailyPace": "Denné tempo",
+          "perDay": "/ deň",
+          "allowedPerDay": "povolené {amount} / deň · {elapsed} z {total} dní",
+          "neededPerDay": "potrebné {amount} / deň · {elapsed} z {total} dní",
+          "daysElapsed": "{elapsed} z {total} dní",
+          "projectedTotal": "Predpokladané celkom",
+          "projectedLimit": "pri tomto tempe · limit {amount}",
+          "averagePerDay": "Priemerne za deň",
+          "firstTransaction": "Prvá transakcia",
+          "lastTransaction": "Posledná transakcia",
+          "transactions": "Transakcie",
+          "avgAmount": "priem. {amount}",
+          "biggestDay": "Deň s najväčšími výdavkami",
+          "shareOfTotal": "{percent} % z celku"
+        },
+        "byCategory": "Podľa kategórií",
+        "categoriesCount": "{count} kategória | {count} kategórie | {count} kategórií",
+        "byCurrency": "Podľa meny",
+        "asPaid": "v zaplatenej mene",
+        "timeline": "Časová os",
+        "todayMarker": "dnes {date}",
+        "timelineAria": "Kumulatívne výdavky v čase so stĺpcami za jednotlivé obdobia",
+        "limitLabel": "limit {amount}",
+        "cumulativeLabel": "Kumulatívne",
+        "legend": {
+          "cumulative": "Vyčerpané, kumulatívne",
+          "earnedCumulative": "Zarobené, kumulatívne",
+          "evenPace": "Rovnomerné tempo k limitu",
+          "projection": "Predpoveď",
+          "daily": "Za deň",
+          "weekly": "Za týždeň",
+          "monthly": "Za mesiac"
+        },
+        "topPayees": "Najčastejšie protistrany",
+        "bySpend": "podľa výdavkov",
+        "noPayee": "Bez protistrany",
+        "txCount": "{count} tr."
+      },
+      "sharing": {
+        "inviteAnother": "Pozvite niekoho",
+        "membersHeading": "Členovia",
+        "pendingHeading": "Čakajúce pozvánky",
+        "loadError": "Členov sa nepodarilo načítať.",
+        "permissions": {
+          "read": "Len zobrazenie",
+          "write": "Priraďovať vlastné transakcie",
+          "manage": "Spravovať"
+        },
+        "member": {
+          "you": "vy",
+          "roleOwner": "Vlastník",
+          "roleRecipient": "Člen",
+          "ownerHint": "Plná kontrola nad týmto sledovačom",
+          "updateSuccess": "Oprávnenie aktualizované.",
+          "updateError": "Oprávnenie sa nepodarilo aktualizovať.",
+          "revoke": "Odobrať prístup",
+          "revokeConfirm": "Odobrať",
+          "revokeTitle": "Odobrať prístup?",
+          "revokeDescription": "{user} stratí prístup k rozpočtu {budget}.",
+          "revokeSuccess": "Prístup odobratý.",
+          "revokeError": "Prístup sa nepodarilo odobrať."
+        },
+        "pending": {
+          "empty": "Žiadne čakajúce pozvánky.",
+          "resend": "Odoslať znova",
+          "resendSuccess": "Pozvánka bola opätovne odoslaná.",
+          "resendError": "Pozvánku sa nepodarilo odoslať znova.",
+          "resendDeliveryFailed": "Odoslané znova, email sa však nepodarilo doručiť.",
+          "cancel": "Zrušiť",
+          "cancelConfirm": "Zrušiť pozvánku",
+          "cancelTitle": "Zrušiť pozvánku?",
+          "cancelDescription": "Pozvánka pre {email} bude zrušená.",
+          "cancelSuccess": "Pozvánka zrušená.",
+          "cancelError": "Pozvánku sa nepodarilo zrušiť."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "settings": {
+    "general": {
+      "title": "Všeobecné",
+      "description": "Nastavte, ako sa vaše finančné údaje počítajú a zobrazujú v celej aplikácii.",
+      "creditLimit": {
+        "label": "Zahrnúť úverové limity do zostatku",
+        "description": "Keď je zapnuté, úverové limity sa v štatistikách a v grafe vývoja zostatku odpočítajú od zostatkov na účtoch. Zobrazí sa tak vaša skutočná finančná pozícia namiesto dostupného úveru.",
+        "successNotification": "Nastavenie bolo úspešne aktualizované",
+        "errorNotification": "Nastavenie sa nepodarilo aktualizovať"
+      },
+      "payday": {
+        "label": "Výplatné obdobie začína",
+        "description": "Deň v mesiaci, ktorým začína vaše výplatné obdobie. Predvolené obdobie na nástenke trvá od tohto dňa do dňa pred ním v nasledujúcom mesiaci.",
+        "placeholder": "Vyberte deň",
+        "successNotification": "Začiatok výplatného obdobia aktualizovaný"
+      },
+      "unrealizedLossAlert": {
+        "label": "Upozornenia na nerealizovanú stratu",
+        "description": "Dostanete jedno upozornenie, keď strata pozície prekročí niektorý z limitov. Kontroluje sa denne po aktualizácii trhových cien; neopakuje sa, kým sa pozícia nezotaví.",
+        "percentLabel": "Percento straty",
+        "percentDescription": "Upozorniť, keď je pozícia pod nákupnou cenou aspoň o toľko.",
+        "amountLabel": "Suma straty",
+        "amountDescription": "Alebo keď strata dosiahne túto sumu vo vašej základnej mene, bez ohľadu na percento.",
+        "successNotification": "Nastavenia upozornení na stratu uložené"
+      },
+      "manualTransferMatching": {
+        "label": "Priraďovať prevody k manuálnym účtom",
+        "description": "Umožnite automaticky rozpoznaným prevodom prepojiť synchronizovanú bankovú transakciu s transakciou, ktorú ste vytvorili ručne.",
+        "successNotification": "Nastavenie priraďovania prevodov aktualizované",
+        "errorNotification": "Nastavenie priraďovania prevodov sa nepodarilo aktualizovať"
+      },
+      "pendingBankTransactions": {
+        "label": "Importovať čakajúce bankové transakcie",
+        "description": "Ukladá transakcie z Enable Banking ešte pred ich zaúčtovaním bankou. Sú označené ako čakajúce, nikdy nezmenia zostatok účtu a do zaúčtovania im často chýbajú údaje o obchodníkovi. Ostatných poskytovateľov sa to netýka: SimpleFIN a LunchFlow vždy importujú len zaúčtované transakcie a Monobank importuje každú transakciu ako bežnú.",
+        "descriptionSelfHost": "Ukladá transakcie z Enable Banking ešte pred ich zaúčtovaním bankou. Sú označené ako čakajúce, nikdy nezmenia zostatok účtu a do zaúčtovania im často chýbajú údaje o obchodníkovi. Ostatných poskytovateľov sa to netýka: SimpleFIN a LunchFlow vždy importujú len zaúčtované transakcie a Monobank importuje každú transakciu ako bežnú.",
+        "successNotification": "Nastavenie čakajúcich transakcií aktualizované",
+        "errorNotification": "Nastavenie čakajúcich transakcií sa nepodarilo aktualizovať"
+      },
+      "bankSyncSchedule": {
+        "label": "Harmonogram bankovej synchronizácie",
+        "description": "Pripojené bankové účty sa automaticky synchronizujú v týchto časoch, zobrazených vo vašom miestnom čase. Ak chcete synchronizovať len raz denne, vyberte dvakrát rovnaký čas.",
+        "placeholder": "Vyberte čas",
+        "successNotification": "Harmonogram bankovej synchronizácie aktualizovaný",
+        "errorNotification": "Harmonogram bankovej synchronizácie sa nepodarilo aktualizovať"
+      },
+      "quickStart": {
+        "label": "Sprievodca Rýchlym štartom",
+        "description": "Zobraziť na nástenke úvodný zoznam úloh. Vypnutím sprievodcu skryjete, opätovným zapnutím ho kedykoľvek vrátite späť."
+      },
+      "savingsCategories": {
+        "label": "Počítať kategórie ako úspory",
+        "description": "Výdavky v týchto kategóriách (a ich podkategóriách) sa v analytike peňažného toku vylučujú z výdavkov, takže sa počítajú do mesačných úspor a miery úspor.",
+        "successNotification": "Kategórie úspor aktualizované",
+        "errorNotification": "Kategórie úspor sa nepodarilo aktualizovať"
+      },
+      "taxCategories": {
+        "label": "Daňové kategórie",
+        "description": "Výdavky v týchto kategóriách sa v grafe peňažného toku zobrazujú ako dane namiesto výdavku. Zahrnuté sú aj podkategórie.",
+        "successNotification": "Daňové kategórie aktualizované",
+        "errorNotification": "Daňové kategórie sa nepodarilo aktualizovať"
+      },
+      "filterCategoriesByType": {
+        "label": "Priraďovať kategórie podľa typu transakcie",
+        "description": "Formulár transakcie zobrazuje pri príjme len príjmové kategórie a pri výdavku všetky ostatné kategórie. Vyhľadávanie stále nájde každú kategóriu.",
+        "successNotification": "Nastavenie zoznamu kategórií aktualizované",
+        "errorNotification": "Nastavenie zoznamu kategórií sa nepodarilo aktualizovať"
+      },
+      "incomeCategories": {
+        "label": "Príjmové kategórie",
+        "description": "Kategórie, ktoré sa počítajú ako príjem. Zahrnuté sú aj podkategórie.",
+        "successNotification": "Príjmové kategórie aktualizované",
+        "errorNotification": "Príjmové kategórie sa nepodarilo aktualizovať"
+      },
+      "accountDropdowns": {
+        "defaultAccount": {
+          "label": "Predvolený účet",
+          "description": "Predvyplní sa pri vytváraní transakcie.",
+          "placeholder": "Bez predvoľby — prvý účet"
+        },
+        "showArchived": {
+          "label": "Zobraziť archivované účty",
+          "description": "Keď je vypnuté, archivované účty sú vo výberoch účtov skryté."
+        },
+        "successNotification": "Nastavenia výberu účtov aktualizované",
+        "errorNotification": "Nastavenia výberu účtov sa nepodarilo aktualizovať"
+      },
+      "iosAddExpense": {
+        "label": "iPhone – Pridať výdavok",
+        "description": "Nastavenia skratky Pridať výdavok na iPhone (Siri, Spotlight a tlačidlo Akcia).",
+        "showBankAccounts": {
+          "label": "Zobraziť účty prepojené s bankou",
+          "description": "Predvolene vypnuté: transakcie na účtoch prepojených s bankou sa načítavajú synchronizáciou."
+        },
+        "hiddenCategories": {
+          "label": "Skryté kategórie",
+          "description": "Zaškrtnuté kategórie sa spolu s podkategóriami skryjú v zozname kategórií v skratke.",
+          "placeholder": "Žiadne"
+        },
+        "successNotification": "Nastavenia skratky Pridať výdavok na iPhone sa aktualizovali",
+        "errorNotification": "Nastavenia skratky Pridať výdavok na iPhone sa nepodarilo aktualizovať"
+      },
+      "showUpcomingTransactions": {
+        "label": "Zobraziť nadchádzajúce transakcie",
+        "description": "Pripnite na vrch zoznamu transakcií sekciu s čakajúcimi plánovanými transakciami a s naplánovanými platbami, ktoré sú po splatnosti alebo splatné v nasledujúcich 3 dňoch.",
+        "successNotification": "Nastavenie nadchádzajúcich transakcií aktualizované",
+        "errorNotification": "Nastavenie nadchádzajúcich transakcií sa nepodarilo aktualizovať"
+      },
+      "transactionFields": {
+        "label": "Voliteľné polia transakcie",
+        "description": "Pre tieto polia ponúknite vo formulári transakcie tlačidlo na rýchle pridanie. Pole, ktoré už má hodnotu, sa zobrazuje vždy.",
+        "successNotification": "Polia transakcie aktualizované",
+        "errorNotification": "Vyskytla sa neočakávaná chyba. Nastavenie sa neuložilo",
+        "fields": {
+          "externalUrl": {
+            "label": "Externá URL",
+            "description": "Prepojte transakciu so stránkou objednávky, potvrdením rezervácie alebo účtenkou."
+          },
+          "externalReference": {
+            "label": "Externý odkaz",
+            "description": "Uchovajte pri transakcii číslo objednávky, číslo faktúry alebo referenciu rezervácie."
+          },
+          "originalAmount": {
+            "label": "Pôvodná suma",
+            "description": "Skutočne zaplatená suma v inej mene, keď sa líši od meny účtu."
+          },
+          "location": {
+            "label": "Poloha",
+            "description": "Súradnice GPS miesta, kde sa nákup uskutočnil. Vyplňte podľa polohy vášho zariadenia, alebo ich zadajte ručne"
+          }
+        },
+        "mapPicker": {
+          "label": "Výber na mape",
+          "description": "Vyberajte polohy transakcií na mape a vyhľadávajte adresy. Mapové podklady a vyhľadávanie poskytuje OpenStreetMap, ktorý pri otvorení mapy dostane vašu IP adresu."
+        }
+      },
+      "defaultPaymentType": {
+        "label": "Predvolený spôsob platby",
+        "description": "Predvyplní sa pri pridávaní novej transakcie.",
+        "placeholder": "Vyberte spôsob platby",
+        "successNotification": "Predvolený spôsob platby aktualizovaný",
+        "errorNotification": "Predvolený spôsob platby sa nepodarilo aktualizovať"
+      }
+    },
+    "notifications": {
+      "title": "Oznámenia",
+      "description": "Vyberte, ktoré upozornenia sa k vám dostanú a kde.",
+      "successNotification": "Nastavenia oznámení uložené",
+      "channels": {
+        "inApp": "V aplikácíí",
+        "push": "Push (aplikácia pre iOS)",
+        "email": "E-mail"
+      },
+      "categories": {
+        "watchlistAlerts": {
+          "label": "Upozornenia zo zoznamu sledovaných",
+          "description": "Cenové upozornenia na cenné papiere v zoznamoch sledovaných vo vašich portfóliách. Každé upozornenie môže mať vlastné kanály aj vypnuté."
+        },
+        "subscriptionReminders": {
+          "label": "Pripomienky platieb",
+          "description": "Pripomienky pred splatnosťou opakovanej platby. Pre e-mail musí byť zapnutá aj možnosť e-mailu pri samotnej platbe."
+        },
+        "invitations": {
+          "label": "Pozvánky",
+          "description": "Keď s vami niekto zdieľa účet, sledovač alebo domácnosť."
+        }
+      }
+    }
+  }
+}

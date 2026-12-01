@@ -1,0 +1,395 @@
+{
+  "forms": {
+    "investmentTransaction": {
+      "typeLabel": "Тип транзакції",
+      "types": {
+        "buy": "Купівля",
+        "sell": "Продаж",
+        "dividend": "Дивіденд",
+        "fee": "Комісія",
+        "tax": "Податок"
+      },
+      "securityLabel": "Цінний папір",
+      "securityPlaceholder": "Виберіть цінний папір",
+      "quantityLabel": "Кількість",
+      "quantityPlaceholder": "0.00",
+      "priceLabel": "Ціна за одиницю",
+      "pricePlaceholder": "0.00",
+      "priceHelp": "Вкажіть 0 для стейкінг-винагород, аірдропів або коригування балансу.",
+      "feesLabel": "Комісії (необов'язково)",
+      "feesPlaceholder": "0.00",
+      "dateLabel": "Дата транзакції",
+      "noteLabel": "Примітка",
+      "notePlaceholder": "Необов'язково. Додайте примітку про цю транзакцію",
+      "cancelButton": "Скасувати",
+      "submitButton": "Створити транзакцію",
+      "submitButtonLoading": "Створення...",
+      "notifications": {
+        "success": "Транзакцію успішно створено.",
+        "error": "Не вдалося створити транзакцію."
+      },
+      "settlement": {
+        "toggleLabel": "Вказати фактичну суму розрахунку",
+        "toggleHint": "Використовуйте, якщо угода розрахована в іншій валюті або ви знаєте лише загальну суму і хочете автоматично вивести комісію",
+        "currencyLabel": "Валюта розрахунку",
+        "currencyPlaceholder": "Виберіть валюту",
+        "totalPaidLabel": "Всього сплачено",
+        "totalReceivedLabel": "Всього отримано",
+        "totalPlaceholder": "напр. 1700",
+        "feeLabel": "Комісія (у валюті розрахунку)",
+        "feePlaceholder": "0",
+        "sameCurrencyFeeHint": "Комісія записується як різниця між загальною сумою та кількістю × ціна.",
+        "crossCurrencyFeeHint": "Явна комісія брокера. Будь-який спред курсу обміну відображається у курсі конвертації угоди.",
+        "modeFee": "Я знаю комісію",
+        "modeAuto": "Авто",
+        "modeRate": "Я знаю курс",
+        "rateLabel": "Курс обміну",
+        "ratePlaceholder": "напр. 3.66",
+        "rateHint": "Одиниць валюти розрахунку за 1 одиницю валюти цінного папера. Комісія записується як різниця між загальною сумою та кількістю × ціна × курс.",
+        "autoHint": "Комісія розраховується автоматично за ринковим курсом на дату транзакції.",
+        "previewRate": "≈ буде записано курс обміну {rate}",
+        "previewFee": "≈ буде записано комісію {fee} {currency} (курс {rate})",
+        "previewUnavailable": "Ринковий курс на цю дату не знайдено – введіть комісію або курс обміну вручну.",
+        "previewFetchFailed": "Не вдалося завантажити ринкові курси. Перевірте з'єднання або введіть курс вручну.",
+        "previewPlaceholder": "Попередній перегляд з'явиться тут у міру заповнення форми."
+      }
+    },
+    "portfolioSettings": {
+      "nameLabel": "Назва портфеля",
+      "namePlaceholder": "Мій інвестиційний портфель",
+      "nameRequired": "Назва обов'язкова",
+      "typeLabel": "Тип портфеля",
+      "typePlaceholder": "Виберіть тип портфеля",
+      "descriptionLabel": "Опис (необов'язково)",
+      "descriptionPlaceholder": "Короткий опис цього портфеля...",
+      "displayCurrencyLabel": "Валюта відображення",
+      "displayCurrencyPlaceholder": "Виберіть валюту відображення",
+      "displayCurrencyBaseOption": "Базова валюта ({code})",
+      "displayCurrencyDescription": "Вартість портфеля та статистика перетворюються на цю валюту за поточним курсом обміну.",
+      "externalUrlLabel": "Зовнішнє посилання (необов'язково)",
+      "externalUrlPlaceholder": "https://broker.example.com",
+      "cancelButton": "Скасувати",
+      "submitButton": "Зберегти зміни",
+      "submitButtonLoading": "Збереження...",
+      "notifications": {
+        "success": "Портфель успішно оновлено.",
+        "error": "Не вдалося оновити портфель. Спробуйте ще раз."
+      }
+    },
+    "portfolioTransfer": {
+      "transferTypeLabel": "Тип переказу",
+      "transferTypes": {
+        "portfolioToPortfolio": "На інший портфель",
+        "portfolioToAccount": "На рахунок",
+        "accountToPortfolio": "На портфель"
+      },
+      "comingSoonNotice": "💡 Перекази з рахунку на портфель з'являться в майбутньому оновленні!",
+      "fromPortfolioLabel": "З портфеля",
+      "fromPortfolioPlaceholder": "Виберіть вихідний портфель",
+      "fromAccountLabel": "З рахунку",
+      "fromAccountPlaceholder": "Виберіть вихідний рахунок",
+      "toPortfolioLabel": "На портфель",
+      "toPortfolioPlaceholder": "Виберіть цільовий портфель",
+      "toAccountLabel": "На рахунок",
+      "toAccountPlaceholder": "Виберіть цільовий рахунок",
+      "currencyLabel": "Валюта",
+      "currencyPlaceholder": "Виберіть валюту",
+      "amountLabel": "Сума",
+      "amountLabelWithCurrency": "Сума ({currency})",
+      "amountPlaceholder": "0.00",
+      "dateLabel": "Дата",
+      "descriptionLabel": "Опис (необов'язково)",
+      "descriptionPlaceholder": "Додайте примітку про цей переказ...",
+      "cancelButton": "Скасувати",
+      "submitButton": "Переказати",
+      "submitButtonLoading": "Обробка...",
+      "confirmDialog": {
+        "title": "Підтвердити переказ",
+        "description": "Буде створено {action} на {amount} з «{from}» до «{to}»",
+        "actionTransfer": "переказ",
+        "actionWithdrawal": "зняття",
+        "actionDeposit": "поповнення",
+        "cancelButton": "Скасувати",
+        "confirmButton": "Підтвердити переказ"
+      },
+      "validation": {
+        "required": "Це поле обов'язкове",
+        "minValue": "Сума повинна бути більше 0"
+      },
+      "notifications": {
+        "comingSoon": "Перекази з рахунку на портфель з'являться в майбутньому оновленні!",
+        "success": "Переказ успішно завершено.",
+        "error": "Переказ не вдався. Спробуйте ще раз."
+      },
+      "linkExistingTransaction": "Прив'язати існуючу транзакцію",
+      "linkedTransactionLabel": "Транзакція",
+      "noPortfoliosAvailable": "Немає інших доступних портфелів"
+    },
+    "createAccount": {
+      "nameLabel": "Назва рахунку",
+      "namePlaceholder": "Назва рахунку",
+      "currencyLabel": "Валюта",
+      "currencyPlaceholder": "Виберіть валюту",
+      "addCurrencyButton": "Додати нову валюту",
+      "initialBalanceLabel": "Початковий баланс",
+      "initialBalancePlaceholder": "Початковий баланс",
+      "initialBalanceHelpLink": "Що тут вказати?",
+      "accountCategoryLabel": "Категорія рахунку",
+      "accountCategoryPlaceholder": "Виберіть категорію рахунку",
+      "creditLimitLabel": "Кредитний ліміт",
+      "creditLimitPlaceholder": "Кредитний ліміт",
+      "defaultPaymentTypeLabel": "Тип платежу за замовчуванням",
+      "externalUrlLabel": "Зовнішнє посилання (необов'язково)",
+      "externalUrlPlaceholder": "https://bank.example.com",
+      "submitButton": "Створити",
+      "submitButtonLoading": "Створення...",
+      "notifications": {
+        "success": "Успішно створено.",
+        "error": "Неочікувана помилка."
+      }
+    },
+    "directCashTransaction": {
+      "methodTypes": {
+        "direct": "Прямий",
+        "transfer": "Переказ"
+      },
+      "operationTypes": {
+        "deposit": "Поповнення",
+        "withdrawal": "Зняття"
+      },
+      "fromAccountLabel": "З рахунку",
+      "toAccountLabel": "На рахунок",
+      "accountPlaceholder": "Оберіть рахунок",
+      "orSeparator": "або",
+      "linkExistingTransaction": "Прив'язати існуючу транзакцію",
+      "linkedTransactionLabel": "Прив'язана транзакція",
+      "amountLabel": "Сума",
+      "amountPlaceholder": "Введіть суму",
+      "currencyLabel": "Валюта",
+      "currencyPlaceholder": "Оберіть валюту",
+      "dateLabel": "Дата",
+      "descriptionLabel": "Опис",
+      "adjustmentLabel": "Це коригування балансу",
+      "adjustmentHint": "Грошовий баланс усе одно зміниться, але це не враховуватиметься як внесені вами гроші у звіті «Інвестиційні внески».",
+      "descriptionPlaceholder": "Необов'язковий опис",
+      "cancelButton": "Скасувати",
+      "submitButton": "Продовжити",
+      "submitButtonLoading": "Зберігається...",
+      "confirmDialog": {
+        "title": "Підтвердити переказ",
+        "description": "Буде створено {action} на {amount} з «{from}» до «{to}»",
+        "cancelButton": "Скасувати",
+        "confirmButton": "Підтвердити",
+        "actionDeposit": "поповнення",
+        "actionWithdrawal": "зняття"
+      },
+      "validation": {
+        "required": "Це поле обов'язкове",
+        "minValue": "Сума повинна бути більше 0"
+      },
+      "notifications": {
+        "success": "Грошову транзакцію створено успішно",
+        "error": "Не вдалося створити грошову транзакцію"
+      }
+    },
+    "validators": {
+      "invalidCurrencyDecimal": "Введіть коректну суму (до {decimals} десяткового знака) | Введіть коректну суму (до {decimals} десяткових знаків) | Введіть коректну суму (до {decimals} десяткових знаків)",
+      "invalidCurrencyWholeAmount": "Введіть цілу суму",
+      "mustBePositive": "Сума має бути додатною",
+      "httpUrl": "Введіть коректне http(s)-посилання",
+      "maxLength": "Не повинно перевищувати {max} символів"
+    },
+    "exchangeCurrency": {
+      "fromCurrencyLabel": "З валюти",
+      "toCurrencyLabel": "На валюту",
+      "currencyPlaceholder": "Виберіть валюту",
+      "fromAmountLabel": "Сума з",
+      "toAmountLabel": "Сума на",
+      "amountPlaceholder": "0.00",
+      "maxButton": "Максимум: {amount}",
+      "dateLabel": "Дата обміну",
+      "descriptionLabel": "Опис (необов'язково)",
+      "descriptionPlaceholder": "Додайте примітку про цей обмін...",
+      "cancelButton": "Скасувати",
+      "submitButton": "Обміняти",
+      "submitButtonLoading": "Обробка...",
+      "validation": {
+        "required": "Це поле обов'язкове",
+        "minValue": "Сума повинна бути більше 0",
+        "sameCurrency": "Вихідна та цільова валюти мають бути різними"
+      },
+      "notifications": {
+        "success": "Валюту успішно обміняно",
+        "error": "Не вдалося обміняти валюту"
+      }
+    },
+    "createVehicle": {
+      "nameLabel": "Назва транспортного засобу",
+      "namePlaceholder": "напр. Моя Camry",
+      "currencyLabel": "Валюта",
+      "makeLabel": "Марка",
+      "modelLabel": "Модель",
+      "trimLabel": "Комплектація (необов'язково)",
+      "yearLabel": "Рік",
+      "vehicleClassLabel": "Тип транспортного засобу",
+      "purchasePriceLabel": "Ціна придбання",
+      "purchaseDateLabel": "Дата придбання",
+      "depreciationPresetLabel": "Шаблон амортизації",
+      "customAnnualRatePctLabel": "Власна річна ставка амортизації (%)",
+      "salvageFloorPctLabel": "Мінімальна вартість (% від ціни придбання)",
+      "currentMileageLabel": "Поточний пробіг (необов'язково)",
+      "currentMileagePlaceholder": "напр. 45000",
+      "submitButton": "Додати транспортний засіб",
+      "submitButtonLoading": "Додаю...",
+      "notifications": {
+        "success": "Транспортний засіб додано",
+        "error": "Не вдалося додати транспортний засіб"
+      }
+    },
+    "editVehicle": {
+      "submitButton": "Зберегти зміни",
+      "submitButtonLoading": "Зберігаю...",
+      "notifications": {
+        "success": "Транспортний засіб оновлено",
+        "error": "Не вдалося оновити транспортний засіб"
+      }
+    },
+    "loan": {
+      "nameLabel": "Назва кредиту",
+      "namePlaceholder": "напр. Основна іпотека",
+      "loanTypeLabel": "Тип кредиту",
+      "loanTypePlaceholder": "Оберіть тип кредиту",
+      "currencyLabel": "Валюта",
+      "currencyPlaceholder": "Оберіть валюту",
+      "originalPrincipalLabel": "Початкова сума",
+      "originalPrincipalPlaceholder": "напр. 320 000",
+      "initialBalanceLabel": "Поточний залишок боргу",
+      "initialBalancePlaceholder": "Скільки ви винні сьогодні",
+      "interestRateLabel": "Процентна ставка (річна %)",
+      "interestRatePlaceholder": "напр. 6.25",
+      "minPaymentEstimateTooltip": "Розраховано на основі основної суми, річної ставки та строку за допомогою стандартної формули погашення.",
+      "minPaymentApplyEstimateAriaLabel": "Використати розрахований мінімальний платіж",
+      "termMonthsLabel": "Строк (місяців)",
+      "termPresetsAriaLabel": "Предустановки строку",
+      "termPresetsHeader": "Поширені строки",
+      "termMonthsSuffix": "міс",
+      "termPresetYears": "{count} рік | {count} роки | {count} років",
+      "termMonthsPlaceholder": "напр. 360 для 30-річного кредиту",
+      "startDateLabel": "Дата початку",
+      "startDatePlaceholder": "ДД.ММ.РРРР",
+      "startDateTooltip": "Дата, коли ви оформили кредит. Історія вашого чистого капіталу враховує борг із цього дня. Сама дата не змінює поточний залишок боргу та прогноз погашення.",
+      "plannedPaymentLabel": "Планований щомісячний платіж",
+      "plannedPaymentPlaceholder": "Скільки ви реально платите",
+      "minPaymentLabel": "Мінімальний щомісячний платіж",
+      "minPaymentPlaceholder": "Необов'язково, вказано кредитором",
+      "paymentDayLabel": "День платежу в місяці",
+      "paymentDayPlaceholder": "1–31",
+      "lenderNameLabel": "Кредитор",
+      "lenderNamePlaceholder": "напр. ПриватБанк, Ощадбанк",
+      "accountNumberLabel": "Номер рахунку / кредиту",
+      "accountNumberPlaceholder": "Необов'язково",
+      "currentBalanceLabel": "Поточний залишок боргу",
+      "balanceAsOfLabel": "Залишок станом на",
+      "balanceAsOfPlaceholder": "ДД.ММ.РРРР",
+      "saveButton": "Зберегти зміни",
+      "submitButton": "Створити кредит",
+      "submitButtonLoading": "Створення…",
+      "cancelButton": "Скасувати",
+      "notifications": {
+        "success": "Кредит створено.",
+        "error": "Не вдалося створити кредит. Спробуйте ще раз.",
+        "updateSuccess": "Кредит оновлено",
+        "updateError": "Не вдалося оновити кредит"
+      },
+      "errors": {
+        "required": "Це поле обов'язкове.",
+        "mustBePositive": "Повинно бути більше 0.",
+        "mustBeNonNegative": "Повинно бути 0 або більше.",
+        "interestRateRange": "Процентна ставка має бути від 0 до 99.9999.",
+        "termRange": "Строк має бути від 1 до 1200 місяців.",
+        "paymentDayRange": "День місяця має бути від 1 до 31.",
+        "asOfInFuture": "Дата не може бути в майбутньому",
+        "startDateInFuture": "Дата початку не може бути в майбутньому"
+      },
+      "balanceExceedsPrincipalWarning": "Залишок боргу перевищує початкову суму боргу – перевірте ці суми ще раз."
+    }
+  },
+  "fields": {
+    "categorySelect": {
+      "noCategoriesFound": "Категорій не знайдено",
+      "selectCategoryLabel": "Виберіть категорію",
+      "searchCategoryLabel": "Шукати категорію",
+      "clearSearchLabel": "Очистити пошук",
+      "clearSelectionLabel": "Очистити вибір",
+      "searchPlaceholder": "Пошук...",
+      "sharedOwnerNotice": "Показуємо категорії {owner}",
+      "unlistedNotice": "Скористайтеся пошуком, щоб знайти будь-яку категорію",
+      "sharedOwnerNoticeTooltip": "Транзакції на спільному рахунку завжди використовують категорії його власника. Все, що ви тут створите, буде записано в наборі категорій {owner}, щоб ви обидва бачили узгоджені підсумки.",
+      "sharedOwnerCategoriesLoadError": "Не вдалося завантажити категорії спільного рахунку. Спробуйте ще раз."
+    },
+    "select": {
+      "selectOption": "Виберіть опцію",
+      "searchPlaceholder": "Пошук..."
+    },
+    "currencySelect": {
+      "yourCurrencies": "Ваші валюти",
+      "otherCurrencies": "Інші валюти"
+    },
+    "comboboxAccounts": {
+      "allAccounts": "Всі рахунки",
+      "account": "рахунок",
+      "accountsSelected": "рахунків вибрано",
+      "selectedOne": "1 рахунок вибрано",
+      "selectedMany": "{n} рахунків вибрано",
+      "searchPlaceholder": "Шукати рахунки...",
+      "noResults": "Результатів не знайдено."
+    },
+    "comboboxCategories": {
+      "searchPlaceholder": "Шукати категорії...",
+      "unselectedPlaceholder": "Всі категорії",
+      "selectedOne": "1 категорія вибрана",
+      "selectedMany": "{n} категорій вибрано",
+      "excludingOne": "Виключено 1 категорію",
+      "excludingMany": "Виключено {n} категорій"
+    },
+    "accountMultiSelect": {
+      "ungrouped": "Без групи"
+    },
+    "tagSelect": {
+      "placeholder": "Виберіть теги...",
+      "noTagsAvailable": "Немає доступних тегів"
+    },
+    "categoryMultiSelect": {
+      "placeholder": "Виберіть категорії...",
+      "searchPlaceholder": "Шукати категорії...",
+      "noCategoriesFound": "Категорій не знайдено",
+      "takenBy": "У «{name}»"
+    },
+    "payeeMultiSelect": {
+      "label": "Всі отримувачі",
+      "searchPlaceholder": "Пошук отримувачів",
+      "selectedMany": "{n} отримувачів вибрано",
+      "noResults": "Отримувачів не знайдено",
+      "unknownPayee": "Невідомий отримувач",
+      "loadError": "Не вдалося завантажити отримувачів. Спробуйте ще раз.",
+      "blankOption": "Без отримувача"
+    },
+    "budgetMultiSelect": {
+      "label": "Всі трекери",
+      "selectedMany": "{n} трекерів вибрано",
+      "searchPlaceholder": "Пошук трекерів",
+      "noResults": "Трекерів не знайдено",
+      "unknownBudget": "Невідомий трекер",
+      "blankOption": "Не в жодному трекері",
+      "loadError": "Не вдалося завантажити трекери. Спробуйте ще раз."
+    },
+    "payeeSelect": {
+      "placeholder": "Виберіть отримувача платежу",
+      "searchPlaceholder": "Шукати отримувачів…",
+      "empty": "Отримувачів платежу поки немає",
+      "createAffordance": "Створити отримувача «{name}»",
+      "createNew": "Створити нового отримувача",
+      "sharedOwnerPayeesLoadError": "Не вдалося завантажити отримувачів платежу спільного рахунку. Спробуйте ще раз."
+    }
+  }
+}

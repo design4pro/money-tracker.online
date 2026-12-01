@@ -1,0 +1,543 @@
+{
+  "dashboard": {
+    "editMode": {
+      "customize": "Personalizza",
+      "addWidgets": "Aggiungi widget",
+      "emptyState": "Fare clic su Personalizza per aggiungere widget",
+      "removeWidget": "Rimuovi widget"
+    },
+    "widgets": {
+      "common": {
+        "includePlanned": "Includi transazioni pianificate",
+        "includePlannedTooltip": "Conteggiare nei numeri di questo widget le transazioni pianificate in sospeso.",
+        "includePlannedSaveError": "Impossibile salvare l'impostazione delle transazioni pianificate. Riprovare."
+      },
+      "balanceTrend": {
+        "title": "Andamento del saldo",
+        "balanceTypes": {
+          "total": "Totale",
+          "accounts": "Conti",
+          "portfolios": "Portafogli",
+          "ventures": "Venture capital",
+          "vehicles": "Veicoli",
+          "loans": "Prestiti & Finanziamenti"
+        },
+        "tooltip": {
+          "accounts": "Conti:",
+          "portfolios": "Portafogli:",
+          "total": "Totale:",
+          "ventures": "Venture capital:",
+          "vehicles": "Veicoli:",
+          "loans": "Prestiti:"
+        },
+        "today": "Oggi",
+        "vsPreviousPeriod": "rispetto al periodo precedente",
+        "spikePanel": {
+          "accounts": "Conti",
+          "portfolios": "Portafogli",
+          "priceDrivenChange": "Variazione dovuta ai prezzi: dettagli delle transazioni in arrivo",
+          "noSignificantTransactions": "Nessuna transazione significativa per questa data.",
+          "seeAllTransactions": "Vedi tutte le transazioni"
+        },
+        "spikeSettings": {
+          "showMarkers": "Mostra indicatori dei picchi",
+          "showMarkersTooltip": "Attivare o disattivare gli indicatori colorati sul grafico che evidenziano le variazioni significative del saldo.",
+          "percentThreshold": "Variazione minima %",
+          "percentThresholdTooltip": "Variazione percentuale minima del saldo tra due giorni consecutivi per segnalare un picco. Deve essere superata questa soglia oppure quella assoluta. Valori bassi mostrano più indicatori.",
+          "absoluteThreshold": "Variazione minima {symbol}",
+          "absoluteThresholdTooltip": "Variazione assoluta minima del saldo (nella valuta di base) per considerarla un picco. Deve essere superata questa soglia oppure quella percentuale.",
+          "maxMarkers": "Numero massimo di indicatori",
+          "maxMarkersTooltip": "Numero massimo di indicatori di picco mostrati sul grafico. Se i picchi superano questo limite, vengono mostrati solo i più significativi.",
+          "resetDefaults": "Ripristina predefiniti",
+          "accept": "Accetta",
+          "validation": {
+            "outOfRange": "Il valore non rientra nell'intervallo consentito",
+            "integer": "Deve essere un numero intero"
+          }
+        },
+        "settings": {
+          "title": "Impostazioni",
+          "spikeMarkers": "Indicatori dei picchi",
+          "fitToLatestData": "Adatta agli ultimi dati",
+          "fitToLatestDataTooltip": "Se attivo, il grafico arriva solo fino all'ultimo dato disponibile. Se disattivo, l'asse x copre l'intero periodo selezionato, lasciando spazio vuoto per le date future.",
+          "fitToLatestDataLockedTooltip": "Disattivare le transazioni pianificate per modificare questa opzione: la loro proiezione estende sempre il grafico fino alla fine del periodo.",
+          "on": "Attivo",
+          "off": "Disattivo",
+          "includeInTotal": "Includi nel totale",
+          "includePlannedTooltip": "Mostrare sopra l'andamento una proiezione tratteggiata delle transazioni pianificate in sospeso."
+        },
+        "componentsSettings": {
+          "description": "Scegliere quali componenti contano nella linea del saldo totale.",
+          "vehicles": "Veicoli",
+          "ventures": "Venture capital",
+          "loans": "Prestiti & Finanziamenti",
+          "loansTooltip": "Se attivo, i debiti residui dei prestiti vengono sottratti dal totale (patrimonio netto reale). Se disattivo, i prestiti vengono ignorati e il totale mostra solo gli asset.",
+          "allIncluded": "Tutti i componenti",
+          "excluding": "Esclusi {items}"
+        },
+        "projection": {
+          "summary": "{amount} previsti · {count} voce pianificata fino al {date} | {amount} previsti · {count} voci pianificate fino al {date}"
+        }
+      },
+      "expensesStructure": {
+        "title": "Struttura delle uscite",
+        "incomeTitle": "Struttura delle entrate",
+        "today": "Oggi",
+        "vsPreviousPeriod": "rispetto al periodo precedente",
+        "viewButton": "Visualizza",
+        "back": "Indietro",
+        "openInAnalytics": "Apri in Dati analitici",
+        "metric": {
+          "expenses": "Spese",
+          "income": "Entrate"
+        },
+        "seeTransactions": "Vedi transazioni"
+      },
+      "latestTransactions": {
+        "title": "Ultime transazioni",
+        "showAll": "Visualizza tutto"
+      },
+      "subscriptions": {
+        "titleSubscriptions": "Abbonamenti",
+        "titleBills": "Bollette",
+        "titleAll": "Pagamenti ricorrenti",
+        "titleInstallments": "Rate",
+        "configTypeAll": "Tutti",
+        "configTypeSubscriptions": "Abbonamenti",
+        "configTypeBills": "Bollette",
+        "configTypeInstallments": "Rate",
+        "activeSummary": "{count} attivi",
+        "perYear": "all'anno",
+        "incomeSummary": "{count} attivi · {amount}/mese di entrate",
+        "percentOfIncome": "{percent}% delle entrate medie",
+        "settings": {
+          "title": "Impostazioni",
+          "show": "Mostra",
+          "incomeWindow": "Finestra delle entrate",
+          "incomeWindowTooltip": "Le transazioni in entrata vengono mediate su questo periodo per calcolare la % delle entrate spesa in pagamenti ricorrenti.",
+          "lookbackOption": {
+            "1": "Ultimo mese",
+            "3": "Ultimi 3 mesi",
+            "6": "Ultimi 6 mesi",
+            "12": "Ultimi 12 mesi"
+          },
+          "showStrip": "Mostra grafico a 30 giorni"
+        }
+      },
+      "categoryTracker": {
+        "title": "Categorie sotto osservazione",
+        "addCategory": "Aggiungi categoria",
+        "selectCategories": "Selezionare le categorie",
+        "showTrend": "Mostra andamento a 6 mesi",
+        "sort": {
+          "title": "Ordina per",
+          "custom": "Ordine personalizzato",
+          "spendDesc": "Spesa più alta prima",
+          "spendAsc": "Spesa più bassa prima"
+        }
+      },
+      "cashFlow": {
+        "title": "Flusso di cassa",
+        "description": "Mostra il risparmio netto: entrate meno uscite nel periodo selezionato, con l'andamento dei periodi precedenti",
+        "vsPrevious": "rispetto al precedente",
+        "notAvailable": "N/D",
+        "income": "Entrate",
+        "expenses": "Uscite",
+        "saved": "Risparmiato",
+        "previousPeriodsTrend": "Andamento dei periodi precedenti",
+        "viewDetails": "Vedi dettagli",
+        "savingsRateLine": "Mostra linea del tasso di risparmio",
+        "savingsRate": "Tasso di risparmio",
+        "noIncome": "nessuna entrata"
+      },
+      "netWorth": {
+        "title": "Patrimonio netto",
+        "description": "Come è cambiato il patrimonio netto nel periodo selezionato. Conta ogni variazione di saldo: conti, investimenti, prestiti e valore degli asset.",
+        "vsPrevious": "rispetto al precedente",
+        "start": "Inizio",
+        "end": "Fine",
+        "growth": "Crescita",
+        "changeInPeriod": "Variazione in {period}",
+        "previousPeriodsTrend": "Andamento dei periodi precedenti",
+        "excludedTooltip": "Esclusi dal patrimonio netto: {components}",
+        "viewHistory": "Vedi storico",
+        "loadFailed": "Impossibile caricare i dati del patrimonio netto.",
+        "components": {
+          "ventures": "Venture capital",
+          "vehicles": "Veicoli",
+          "loans": "Prestiti & Finanziamenti"
+        },
+        "settings": {
+          "title": "Includi nel patrimonio netto",
+          "loans": "Prestiti & Finanziamenti",
+          "vehicles": "Veicoli",
+          "ventures": "Venture capital"
+        },
+        "trendTooltip": {
+          "change": "Variazione",
+          "netWorth": "Patrimonio netto",
+          "noData": "Nessun dato per questo periodo"
+        }
+      },
+      "creditUtilization": {
+        "title": "Utilizzo del credito",
+        "description": "Mostra quanta parte dei limiti di credito è attualmente utilizzata su tutti i conti",
+        "utilized": "utilizzato",
+        "noAccounts": "Nessun conto con limite di credito"
+      },
+      "cashAccounts": {
+        "vsLastMonth": "rispetto al mese scorso",
+        "runwayUnit": "mesi",
+        "runwayLabel": "di uscite",
+        "loadFailed": "Impossibile caricare i conti",
+        "runwayHint": {
+          "description": "In genere si consiglia di mantenere un fondo di emergenza pari a 3–6 mesi di spese.",
+          "critical": "Meno di 1 mese: riserva molto ridotta",
+          "low": "1–3 mesi: sotto il consigliato",
+          "good": "3+ mesi: intervallo consigliato"
+        }
+      },
+      "assetsLiabilities": {
+        "netWorth": "Patrimonio netto",
+        "owesShare": "Si deve il {percent} di ciò che si possiede",
+        "noDebt": "Nessun debito",
+        "assets": "Asset",
+        "liabilities": "Passività",
+        "loadFailed": "Impossibile caricare asset e passività",
+        "buckets": {
+          "cash": "Contanti",
+          "investments": "Investimenti",
+          "ventures": "Venture capital",
+          "vehicles": "Veicoli",
+          "loans": "Prestiti & Finanziamenti",
+          "creditAndOverdrafts": "Credito e scoperti"
+        }
+      },
+      "spendingPace": {
+        "tabs": {
+          "lastMonth": "rispetto al mese scorso",
+          "average": "rispetto alla media a 3 mesi"
+        },
+        "spentIn": "Speso a {month}",
+        "onTrackFor": "In linea per {amount}",
+        "vsComparison": "{percent} rispetto a {name}",
+        "comparison": {
+          "average": "media a {n} mesi"
+        },
+        "stats": {
+          "byToday": "{name} a oggi",
+          "total": "{name} totale",
+          "daysLeft": "Giorni rimasti"
+        },
+        "chart": {
+          "today": "Oggi",
+          "ariaLabel": "Spese di questo mese"
+        },
+        "tooltip": {
+          "spent": "Speso",
+          "forecast": "Previsione",
+          "spikeFrom": "Speso il {date}"
+        },
+        "legend": {
+          "thisMonth": "Questo mese",
+          "forecast": "Previsione",
+          "averageMonth": "Mese medio"
+        },
+        "hints": {
+          "noHistory": "Il confronto compare dopo il primo mese completo.",
+          "plannedFailed": "Impossibile caricare le transazioni pianificate. La previsione potrebbe non includerle.",
+          "fewMonths": "Media del {n} mese completo disponibile finora. | Media dei {n} mesi completi disponibili finora."
+        },
+        "loadFailed": "Impossibile caricare le spese.",
+        "settings": {
+          "spikes": {
+            "title": "Indicatori dei picchi",
+            "summary": "Giorni con ≥{percent}% della spesa del mese",
+            "inputLabel": "Segnalare un giorno quando raggiunge",
+            "hint": "Quota della spesa totale del mese scorso, 1–100%. Gli indicatori compaiono nella modalità «rispetto al mese scorso»."
+          },
+          "saved": "Impostazione aggiornata"
+        }
+      },
+      "plannedOverview": {
+        "title": "Pianificati",
+        "projectedBy": "Previsto al {date}",
+        "upcoming": "In scadenza · {count}",
+        "loadFailed": "Impossibile caricare le transazioni pianificate"
+      },
+      "taxes": {
+        "title": "Aliquota fiscale media",
+        "description": "Spese nelle categorie fiscali in rapporto alle entrate, mediate sul periodo scelto nelle impostazioni del widget. Le barre mostrano gli ultimi 12 mesi.",
+        "ofIncome": "delle entrate",
+        "vsTrailingRate": "{delta} pp rispetto all'aliquota a 12 mesi {rate}",
+        "average": "media {amount}",
+        "amount": "Tasse & Imposte",
+        "shareOfIncome": "Quota delle entrate",
+        "shareOfTaxes": "Quota delle imposte",
+        "other": "Altro",
+        "moreCategories": "Altri {count}",
+        "viewDetails": "Vedi flusso di cassa",
+        "loadFailed": "Impossibile caricare i dati fiscali.",
+        "noCategories": {
+          "title": "Ancora nessuna categoria fiscale",
+          "description": "Scegliere quali categorie contano come imposte per vedere l'aliquota fiscale.",
+          "action": "Scegli categorie"
+        },
+        "config": {
+          "months": {
+            "label": "Periodo di media",
+            "saveError": "Impossibile salvare il periodo di media. Riprovare.",
+            "m3": "3 mesi",
+            "m6": "6 mesi",
+            "m12": "12 mesi"
+          }
+        },
+        "lastMonths": {
+          "m3": "Ultimi 3 mesi",
+          "m6": "Ultimi 6 mesi",
+          "m12": "Ultimi 12 mesi"
+        }
+      },
+      "budget": {
+        "spent": "speso",
+        "ringLabel": "Speso il {percent}% del budget",
+        "leftOf": "rimasti su {total}",
+        "overOf": "oltre il budget di {total}",
+        "headerLeft": "{amount} rimasti",
+        "headerOver": "{amount} in eccesso",
+        "daysLeft": "{count} giorno rimasto | {count} giorni rimasti",
+        "lastDay": "Ultimo giorno del periodo",
+        "empty": "Ancora nessun budget",
+        "create": "Configura un budget",
+        "sort": {
+          "overspent": "Prima le più sforate"
+        }
+      },
+      "trackers": {
+        "spentOfLimit": "{spent} di {limit}",
+        "inOut": "{income} in entrata, {expense} in uscita",
+        "net": "Netto",
+        "noLimit": "Nessun limite",
+        "empty": "Ancora nessun tracker",
+        "ended": "Terminato",
+        "create": "Crea un tracker"
+      },
+      "tagAnalysis": {
+        "title": "Analisi etichette",
+        "noTagsTitle": "Nessuna etichetta selezionata",
+        "noTagsDescription": "Scegliere le etichette da confrontare nelle impostazioni del widget.",
+        "ofIncome": "delle entrate",
+        "remaining": "Non assegnato",
+        "targetTooltip": "Obiettivo: {value}%",
+        "settings": {
+          "tagsLabel": "Etichette",
+          "tagsPlaceholder": "Selezionare le etichette",
+          "targetsLabel": "Obiettivi, %",
+          "targetsNoneSet": "Nessuno impostato",
+          "targetsSetCount": "{set} di {total} impostati",
+          "targetsEmpty": "Aggiungere prima le etichette per impostarne gli obiettivi",
+          "targetPlaceholder": "Nessuno",
+          "percentBaseLabel": "Percentuale di",
+          "percentBaseTags": "Etichette selezionate",
+          "percentBaseIncome": "Entrate",
+          "includeTransfersLabel": "Includere i trasferimenti",
+          "includeTransfersDescription": "Conteggiare come spesa i trasferimenti verso i propri conti e portafogli"
+        }
+      },
+      "emptyState": "Nessun dato nell'intervallo di tempo selezionato.",
+      "registry": {
+        "balanceTrend": {
+          "name": "Andamento del saldo",
+          "description": "Monitorare il saldo nel tempo"
+        },
+        "categoryTracker": {
+          "name": "Categorie sotto osservazione",
+          "description": "Tenere d'occhio spese ed entrate delle categorie selezionate"
+        },
+        "spendingCategories": {
+          "name": "Spese per categoria",
+          "description": "Vedere dove va il denaro"
+        },
+        "latestRecords": {
+          "name": "Ultimi movimenti",
+          "description": "Le transazioni più recenti"
+        },
+        "subscriptions": {
+          "name": "Abbonamenti e bollette",
+          "description": "Panoramica dei pagamenti ricorrenti"
+        },
+        "cashFlow": {
+          "name": "Flusso di cassa",
+          "description": "Entrate e uscite con tasso di risparmio"
+        },
+        "netWorth": {
+          "name": "Patrimonio netto",
+          "description": "Come cambia nel tempo il patrimonio netto totale, inclusi investimenti, prestiti e asset."
+        },
+        "creditUtilization": {
+          "name": "Utilizzo del credito",
+          "description": "Utilizzo dei limiti di credito sui conti"
+        },
+        "cashAccounts": {
+          "name": "Liquidità e conti",
+          "description": "Liquidità totale sui conti, variazione dal mese scorso e quanti mesi di spese copre"
+        },
+        "assetsLiabilities": {
+          "name": "Asset e passività",
+          "description": "Cosa si possiede, cosa si deve e il patrimonio netto risultante"
+        },
+        "spendingPace": {
+          "name": "Ritmo di spesa",
+          "description": "Spese dall'inizio del mese con previsione per il resto del mese, confrontate con il mese scorso o con la media a 3 mesi."
+        },
+        "plannedOverview": {
+          "name": "Panoramica pianificata",
+          "description": "Transazioni pianificate in sospeso e saldo previsto"
+        },
+        "fireProgress": {
+          "name": "Progressi FIRE",
+          "description": "Quanto si è vicini all'indipendenza finanziaria"
+        },
+        "taxes": {
+          "name": "Aliquota fiscale media",
+          "description": "Quota delle entrate pagata in imposte, con andamento a 12 mesi"
+        },
+        "budget": {
+          "name": "Budget",
+          "description": "Quanto resta nel periodo di budget corrente, voce per voce"
+        },
+        "trackers": {
+          "name": "Tracker",
+          "description": "Ogni tracker attivo con la quota di limite utilizzata e il netto"
+        },
+        "goals": {
+          "name": "Obiettivi",
+          "description": "Progressi verso gli obiettivi di risparmio",
+          "savedOfTarget": "{saved} di {target}",
+          "empty": {
+            "title": "Nessun obiettivo attivo",
+            "description": "Impostare un obiettivo e vedere quanto si è vicini.",
+            "action": "Crea un obiettivo"
+          },
+          "locked": {
+            "title": "Gli obiettivi sono bloccati",
+            "description": "Risparmiare per ciò che conta e verificare di essere in linea. Disponibile nei piani a pagamento.",
+            "action": "Maggiori informazioni"
+          },
+          "settings": {
+            "showReached": "Mostra obiettivi raggiunti"
+          },
+          "reachedSection": "Raggiunti"
+        },
+        "tagAnalysis": {
+          "name": "Analisi etichette",
+          "description": "Vedere come si distribuisce la spesa tra le etichette scelte, ad esempio necessità, desideri e risparmi"
+        }
+      }
+    },
+    "periodSelector": {
+      "presets": {
+        "currentMonth": "Mese corrente",
+        "last3Months": "Ultimi 3 mesi",
+        "last6Months": "Ultimi 6 mesi",
+        "lastYear": "Ultimi 12 mesi",
+        "thisYear": "Quest'anno",
+        "previousYear": "Anno precedente"
+      }
+    }
+  },
+  "widgets": {
+    "subscriptionsOverview": {
+      "payAction": "Segna come pagato",
+      "listTitle": "In scadenza",
+      "dueCount": "{count} in scadenza",
+      "daysLate": "{count} gg di ritardo",
+      "overdueCount": "{count} scaduti",
+      "nothingDue": "Nessuna scadenza nei prossimi 3 giorni",
+      "overdueHint": "Scaduto dal {date}",
+      "dueSoonHint": "In scadenza nei prossimi 3 giorni",
+      "strip": {
+        "title": "Prossimi 30 giorni",
+        "goingOut": "{amount} in uscita",
+        "today": "Oggi"
+      },
+      "loadFailed": "Impossibile caricare i pagamenti ricorrenti"
+    },
+    "latestRecords": {
+      "settings": {
+        "excludeTitle": "Escludi transazioni",
+        "excludeTransfersDescription": "Nascondi i trasferimenti tra i propri conti",
+        "excludeOutOfWalletDescription": "Nascondi i trasferimenti da e verso conti non monitorati",
+        "balanceAdjustmentsTitle": "Rettifiche del saldo",
+        "excludeBalanceAdjustmentsDescription": "Nascondi le transazioni di rettifica del saldo",
+        "plannedTitle": "Transazioni pianificate",
+        "excludePlannedDescription": "Nascondi dall'elenco le transazioni pianificate in sospeso",
+        "scheduledTitle": "Pagamenti pianificati",
+        "excludeScheduledDescription": "Nascondi dall'elenco i pagamenti di abbonamenti in scadenza e scaduti",
+        "scheduledSaveError": "Impossibile aggiornare l'impostazione dei pagamenti pianificati",
+        "nothingExcluded": "Nessuna esclusione",
+        "tagsStyleTitle": "Etichette",
+        "tagsStyleNames": "Nomi",
+        "tagsStyleBars": "Barre",
+        "tagsStyleSaveError": "Impossibile salvare lo stile delle etichette. Riprovare.",
+        "showAccountTitle": "Conto",
+        "showAccountDescription": "Mostra il logo del conto su ogni transazione",
+        "showAccountSaveError": "Impossibile salvare l'impostazione del conto. Riprovare."
+      },
+      "overdueBadge": "Scaduti",
+      "scheduledBadge": "Pianificati",
+      "payAction": "Segna come pagato"
+    },
+    "fireProgress": {
+      "title": "Progressi FIRE",
+      "config": {
+        "style": {
+          "label": "Stile",
+          "ring": "Anello",
+          "numbers": "Numeri"
+        }
+      },
+      "openPlan": "Apri piano FIRE",
+      "loadFailed": "Impossibile caricare i progressi FIRE.",
+      "toType": "verso {type}",
+      "ringLabelFor": "{pct}% dell'obiettivo {type} raggiunto, mancano {duration}",
+      "ringLabelReachedFor": "Obiettivo {type} raggiunto",
+      "ringLabelUnreachableFor": "{pct}% dell'obiettivo {type} raggiunto, non raggiungibile al ritmo attuale",
+      "timeTo": "Tempo per {type}",
+      "unitYears": "{n} anni | {n} anno | {n} anni",
+      "unitMonths": "{n} mesi | {n} mese | {n} mesi",
+      "atAge": "a {age} anni",
+      "nextMilestone": "Prossimo traguardo",
+      "saved": "Risparmiato",
+      "progress": "Progresso",
+      "coastFire": "Coast FIRE",
+      "reached": "Raggiunto",
+      "milestoneIn": "{pct}% in {duration}",
+      "typeNumber": "Numero {type}",
+      "atRate": "al {rate}%",
+      "milestonesReached": "{n} di {total} traguardi",
+      "balanceOfTarget": "{balance} di {target}",
+      "reachedType": "{type} raggiunto",
+      "supports": "Sostiene {amount}/mese",
+      "pctOfSpending": "{pct}% delle spese",
+      "unreachable": "Non raggiungibile con il risparmio attuale",
+      "needs": "Servono circa {amount}/mese per arrivarci in {duration}",
+      "chart": {
+        "today": "Oggi",
+        "typeTarget": "{type} · {amount}",
+        "ariaLabel": "Percorso del patrimonio netto: storico reale fino a oggi, proiettato verso il numero FIRE"
+      },
+      "setup": {
+        "title": "Pianificare il percorso verso il FIRE",
+        "description": "Usa conti e spese. Bastano due numeri se non ci sono ancora dati.",
+        "action": "Configura"
+      },
+      "locked": {
+        "title": "Pianificare il percorso verso il FIRE",
+        "description": "Funzionalità Plus",
+        "action": "Sblocca"
+      },
+      "paceVs": "rispetto a {month}"
+    }
+  }
+}
