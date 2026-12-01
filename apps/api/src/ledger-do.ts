@@ -10,7 +10,7 @@ import {
   type CreateTransferInput,
 } from '@mt/ledger';
 
-import type { Env } from './env';
+import type { Bindings } from './env';
 
 type WithoutUser<T> = Omit<T, 'userId'>;
 
@@ -23,7 +23,7 @@ type WithoutUser<T> = Omit<T, 'userId'>;
  * The user is the object's name (`getByName(userId)`), never a parameter, so a caller cannot write to another
  * user's ledger by passing a different id.
  */
-export class LedgerDO extends DurableObject<Env> {
+export class LedgerDO extends DurableObject<Bindings> {
   #tail: Promise<unknown> = Promise.resolve();
 
   #userId(): string {
