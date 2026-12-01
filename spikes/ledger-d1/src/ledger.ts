@@ -39,9 +39,7 @@ async function readAccount(db: D1Database, accountId: string): Promise<AccountRo
 /** Statement 1 of every write: moves the balance only if nobody changed it since we read it. */
 function casBalance(db: D1Database, accountId: string, next: string, expectedVersion: number) {
   return db
-    .prepare(
-      'UPDATE accounts SET current_balance = ?, version = version + 1 WHERE id = ? AND version = ?',
-    )
+    .prepare('UPDATE accounts SET current_balance = ?, version = version + 1 WHERE id = ? AND version = ?')
     .bind(next, accountId, expectedVersion);
 }
 
@@ -60,10 +58,7 @@ async function withCas(
     const { current_balance, version } = await readAccount(db, accountId);
     const plan = build(new Big(current_balance));
     if (!plan) return false;
-    const results = await db.batch([
-      casBalance(db, accountId, plan.next.toFixed(), version),
-      ...plan.followUps,
-    ]);
+    const results = await db.batch([casBalance(db, accountId, plan.next.toFixed(), version), ...plan.followUps]);
     if (results[0]!.meta.changes === 1) {
       stats.writes++;
       return true;
@@ -146,10 +141,7 @@ export async function createTransfer(
   p: { fromTxId: string; toTxId: string; fromAccountId: string; toAccountId: string; amount: string },
 ): Promise<void> {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const [from, to] = await Promise.all([
-      readAccount(db, p.fromAccountId),
-      readAccount(db, p.toAccountId),
-    ]);
+    const [from, to] = await Promise.all([readAccount(db, p.fromAccountId), readAccount(db, p.toAccountId)]);
     const results = await db.batch([
       // CAS #1 also asserts the version of the OTHER account, so it only fires when both are unchanged.
       // Nothing can run between statements of a batch, so CAS #2 is then guaranteed to win.
@@ -186,7 +178,10 @@ export async function createTransfer(
 }
 
 /** Invariant check used by tests (and a candidate for the nightly sweep). */
-export async function checkInvariant(db: D1Database, accountId: string): Promise<{ ok: boolean; expected: string; actual: string }> {
+export async function checkInvariant(
+  db: D1Database,
+  accountId: string,
+): Promise<{ ok: boolean; expected: string; actual: string }> {
   const acc = await db
     .prepare('SELECT initial_balance, current_balance FROM accounts WHERE id = ?')
     .bind(accountId)
