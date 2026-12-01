@@ -1,0 +1,61 @@
+import { DurableObject } from 'cloudflare:workers';
+
+import {
+  createTransaction,
+  createTransfer,
+  ledgerStats,
+  restoreTransaction,
+  trashTransaction,
+  type CreateTransactionInput,
+  type CreateTransferInput,
+} from '@mt/ledger';
+
+import type { Env } from './env';
+
+type WithoutUser<T> = Omit<T, 'userId'>;
+
+/**
+ * Single writer of one user's ledger. D1 calls are asynchronous and a Durable Object interleaves requests at every
+ * await on them, so operations are chained explicitly: each one starts only after the previous one finished.
+ * With the writer serialized, the compare-and-set inside `@mt/ledger` never loses, so there are no retries;
+ * it stays in place as the last line of defence against any writer that bypasses this object.
+ *
+ * The user is the object's name (`getByName(userId)`), never a parameter, so a caller cannot write to another
+ * user's ledger by passing a different id.
+ */
+export class LedgerDO extends DurableObject<Env> {
+  #tail: Promise<unknown> = Promise.resolve();
+
+  #userId(): string {
+    const name = this.ctx.id.name;
+    if (!name) throw new Error('LedgerDO must be addressed by name (getByName(userId))');
+    return name;
+  }
+
+  #serial<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.#tail.then(operation);
+    this.#tail = result.catch(() => undefined);
+    return result;
+  }
+
+  createTransaction(input: WithoutUser<CreateTransactionInput>): Promise<string> {
+    return this.#serial(() => createTransaction(this.env.DB, { ...input, userId: this.#userId() }));
+  }
+
+  trashTransaction(id: string): Promise<void> {
+    return this.#serial(() => trashTransaction(this.env.DB, { userId: this.#userId(), id }));
+  }
+
+  restoreTransaction(id: string): Promise<void> {
+    return this.#serial(() => restoreTransaction(this.env.DB, { userId: this.#userId(), id }));
+  }
+
+  createTransfer(input: WithoutUser<CreateTransferInput>) {
+    return this.#serial(() => createTransfer(this.env.DB, { ...input, userId: this.#userId() }));
+  }
+
+  /** Compare-and-set attempts and commits since this object started; equal when no retry was needed. */
+  stats(): { attempts: number; writes: number } {
+    return { ...ledgerStats };
+  }
+}
