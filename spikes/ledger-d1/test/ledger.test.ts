@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import {
   checkInvariant,
   createTransaction,
@@ -82,7 +83,9 @@ describe('ledger on D1', () => {
     await seedAccount('a');
     // Stale version: CAS matches no row, so the guarded INSERT must be a no-op
     const res = await db.batch([
-      db.prepare('UPDATE accounts SET current_balance = ?, version = version + 1 WHERE id = ? AND version = ?').bind('0', 'a', 99),
+      db
+        .prepare('UPDATE accounts SET current_balance = ?, version = version + 1 WHERE id = ? AND version = ?')
+        .bind('0', 'a', 99),
       db.prepare("INSERT INTO transactions (id, account_id, amount) SELECT 'x', 'a', '1' WHERE changes() = 1"),
     ]);
     expect(res[0]!.meta.changes).toBe(0);

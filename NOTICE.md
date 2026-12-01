@@ -17,6 +17,7 @@ License v3.0 (AGPL-3.0-only). See [LICENSE](./LICENSE) and
 ## Modifications
 
 Modified from 2026-12-01 onward by the money-tracker.online contributors.
+The upstream snapshot lives unmodified in `legacy/moneymatter/` and is the porting source; new code is under `apps/`, `packages/` and `spikes/`.
 Initial snapshot changes: `packages/landing` and `packages/docs` (MoneyMatter
 marketing site and documentation, including branding and media) were not
 imported. Further changes (Cloudflare port, removal of bank integrations,
