@@ -1,0 +1,251 @@
+import { SELF } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { ORIGIN, resetDatabase, signUp, type Client } from './helpers';
+
+let alice: Client;
+let bob: Client;
+
+beforeEach(async () => {
+  await resetDatabase();
+  alice = await signUp('alice@example.com');
+  bob = await signUp('bob@example.com');
+});
+
+const createAccount = async (client: Client, body: Record<string, unknown> = {}) => {
+  const res = await client.json('/api/accounts', {
+    body: { name: 'Wallet', currencyCode: 'USD', initialBalance: '100', ...body },
+  });
+  expect(res.status).toBe(201);
+  return res.body;
+};
+const expense = (accountId: string, amount: string, time = '2026-01-10T12:00:00.000Z') => ({
+  accountId,
+  type: 'expense',
+  amount,
+  refAmount: amount,
+  time,
+});
+
+describe('authentication', () => {
+  it('rejects every /api route without a session', async () => {
+    for (const path of ['/api/accounts', '/api/categories', '/api/transactions', '/api/currencies', '/api/settings']) {
+      const res = await SELF.fetch(`https://api.example.com${path}`);
+      expect(res.status, path).toBe(401);
+    }
+  });
+
+  it('keeps /health public', async () => {
+    expect((await SELF.fetch('https://api.example.com/health')).status).toBe(200);
+  });
+
+  it('answers CORS preflight for a trusted origin with credentials, and not for others', async () => {
+    const preflight = (origin: string) =>
+      SELF.fetch('https://api.example.com/api/accounts', {
+        method: 'OPTIONS',
+        headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' },
+      });
+    const trusted = await preflight(ORIGIN);
+    expect(trusted.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+    expect(trusted.headers.get('access-control-allow-credentials')).toBe('true');
+    expect((await preflight('https://evil.example.com')).headers.get('access-control-allow-origin')).toBeNull();
+  });
+});
+
+describe('currencies and settings', () => {
+  it('lists the seeded currencies', async () => {
+    const { body } = await alice.json<{ code: string }[]>('/api/currencies');
+    expect(body.map((c) => c.code)).toEqual(expect.arrayContaining(['USD', 'PLN', 'JPY']));
+  });
+
+  it('stores the base currency per user', async () => {
+    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: null });
+    expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } })).status).toBe(200);
+    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: 'PLN' });
+    expect((await bob.json('/api/settings')).body).toEqual({ baseCurrencyCode: null });
+    expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'ZZZ' } })).status).toBe(422);
+  });
+});
+
+describe('accounts', () => {
+  it('creates an account with matching native and base balances', async () => {
+    const account = await createAccount(alice, { initialBalance: '1234.5' });
+    expect(account).toMatchObject({
+      userId: alice.userId,
+      category: 'general',
+      status: 'active',
+      initialBalance: '1234.5',
+      currentBalance: '1234.5',
+      refCurrentBalance: '1234.5',
+      version: 0,
+    });
+  });
+
+  it('requires the base-currency value for a foreign-currency account', async () => {
+    await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } });
+    const missing = await alice.json('/api/accounts', {
+      body: { name: 'US', currencyCode: 'USD', initialBalance: '100' },
+    });
+    expect(missing.status).toBe(422);
+    const ok = await alice.json('/api/accounts', {
+      body: { name: 'US', currencyCode: 'USD', initialBalance: '100', refInitialBalance: '400' },
+    });
+    expect(ok.body).toMatchObject({ currentBalance: '100', refCurrentBalance: '400' });
+  });
+
+  it('validates input', async () => {
+    for (const body of [
+      { name: '', currencyCode: 'USD' },
+      { name: 'x', currencyCode: 'USD', initialBalance: '1e5' },
+      { name: 'x', currencyCode: 'USD', category: 'nope' },
+    ]) {
+      expect((await alice.json('/api/accounts', { body })).status).toBe(422);
+    }
+    expect((await alice.json('/api/accounts', { body: { name: 'x', currencyCode: 'ZZZ' } })).status).toBe(422);
+  });
+
+  it("lists only the caller's accounts and hides others' by id", async () => {
+    const mine = await createAccount(alice);
+    const theirs = await createAccount(bob, { name: 'Bob' });
+    const list = await alice.json<{ id: string }[]>('/api/accounts');
+    expect(list.body.map((a) => a.id)).toEqual([mine.id]);
+    expect((await alice.json(`/api/accounts/${theirs.id}`)).status).toBe(404);
+    expect(
+      (await alice.json(`/api/accounts/${theirs.id}`, { method: 'PATCH', body: { name: 'mine now' } })).status,
+    ).toBe(404);
+  });
+
+  it('patches metadata but never the balance', async () => {
+    const account = await createAccount(alice);
+    const res = await alice.json(`/api/accounts/${account.id}`, {
+      method: 'PATCH',
+      body: { name: 'Renamed', status: 'archived', currentBalance: '999999' },
+    });
+    expect(res.body).toMatchObject({ name: 'Renamed', status: 'archived', currentBalance: '100' });
+    expect((await alice.json(`/api/accounts/${account.id}`, { method: 'PATCH', body: {} })).status).toBe(422);
+  });
+});
+
+describe('categories', () => {
+  it('creates, nests, updates and deletes', async () => {
+    const parent = (await alice.json('/api/categories', { body: { name: 'Food', color: '#ff0000' } })).body;
+    const child = (
+      await alice.json('/api/categories', { body: { name: 'Coffee', color: '#00ff00', parentId: parent.id } })
+    ).body;
+    expect(child.parentId).toBe(parent.id);
+
+    const renamed = await alice.json(`/api/categories/${child.id}`, { method: 'PATCH', body: { name: 'Espresso' } });
+    expect(renamed.body.name).toBe('Espresso');
+
+    expect((await alice.json(`/api/categories/${parent.id}`, { method: 'DELETE' })).status).toBe(204);
+    const list = await alice.json<{ id: string; parentId: string | null }[]>('/api/categories');
+    expect(list.body).toHaveLength(1);
+    expect(list.body[0]!.parentId).toBeNull();
+  });
+
+  it('validates colors and parents, and isolates users', async () => {
+    expect((await alice.json('/api/categories', { body: { name: 'x', color: 'red' } })).status).toBe(422);
+    const bobs = (await bob.json('/api/categories', { body: { name: 'Bob', color: '#000000' } })).body;
+    expect(
+      (await alice.json('/api/categories', { body: { name: 'x', color: '#000000', parentId: bobs.id } })).status,
+    ).toBe(422);
+    expect((await alice.json(`/api/categories/${bobs.id}`, { method: 'DELETE' })).status).toBe(404);
+  });
+
+  it('protects internal categories', async () => {
+    await env.DB.prepare(
+      "INSERT INTO categories (id, user_id, name, color, type) VALUES ('internal1', ?, 'Transfer', '#111111', 'internal')",
+    )
+      .bind(alice.userId)
+      .run();
+    expect((await alice.json('/api/categories/internal1', { method: 'PATCH', body: { name: 'x' } })).status).toBe(403);
+    expect((await alice.json('/api/categories/internal1', { method: 'DELETE' })).status).toBe(403);
+  });
+});
+
+describe('transactions', () => {
+  it('moves the balance through the ledger and returns the stored row', async () => {
+    const account = await createAccount(alice);
+    const res = await alice.json('/api/transactions', { body: expense(account.id, '30.5') });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ accountId: account.id, type: 'expense', amount: '30.5', currencyCode: 'USD' });
+    expect((await alice.json(`/api/accounts/${account.id}`)).body).toMatchObject({
+      currentBalance: '69.5',
+      version: 1,
+    });
+  });
+
+  it('answers 404 for another user, 422 for bad amounts, and changes nothing', async () => {
+    const theirs = await createAccount(bob);
+    expect((await alice.json('/api/transactions', { body: expense(theirs.id, '5') })).status).toBe(404);
+    const mine = await createAccount(alice);
+    for (const amount of ['0', '-5', '1e3', 'abc']) {
+      expect((await alice.json('/api/transactions', { body: expense(mine.id, amount) })).status, amount).toBe(422);
+    }
+    expect((await alice.json(`/api/accounts/${mine.id}`)).body.currentBalance).toBe('100');
+    expect((await bob.json(`/api/accounts/${theirs.id}`)).body.currentBalance).toBe('100');
+  });
+
+  it('trashes and restores, with the trash listed separately', async () => {
+    const account = await createAccount(alice);
+    const tx = (await alice.json('/api/transactions', { body: expense(account.id, '40') })).body;
+
+    expect((await alice.json(`/api/transactions/${tx.id}/trash`, { method: 'POST' })).status).toBe(204);
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('100');
+    expect((await alice.json('/api/transactions')).body.items).toHaveLength(0);
+    expect((await alice.json('/api/transactions?trashed=true')).body.items).toHaveLength(1);
+
+    expect((await alice.json(`/api/transactions/${tx.id}/restore`, { method: 'POST' })).status).toBe(204);
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('60');
+    expect((await bob.json(`/api/transactions/${tx.id}/trash`, { method: 'POST' })).status).toBe(404);
+  });
+
+  it('pages newest first with a cursor and filters by account', async () => {
+    const a = await createAccount(alice);
+    const b = await createAccount(alice, { name: 'Other' });
+    for (let day = 1; day <= 5; day++) {
+      await alice.json('/api/transactions', { body: expense(a.id, '1', `2026-01-0${day}T12:00:00.000Z`) });
+    }
+    await alice.json('/api/transactions', { body: expense(b.id, '1', '2026-01-09T12:00:00.000Z') });
+
+    const first = (await alice.json(`/api/transactions?accountId=${a.id}&limit=2`)).body;
+    expect(first.items.map((t: { time: string }) => t.time.slice(0, 10))).toEqual(['2026-01-05', '2026-01-04']);
+    const second = (await alice.json(`/api/transactions?accountId=${a.id}&limit=2&cursor=${first.nextCursor}`)).body;
+    expect(second.items.map((t: { time: string }) => t.time.slice(0, 10))).toEqual(['2026-01-03', '2026-01-02']);
+    const last = (await alice.json(`/api/transactions?accountId=${a.id}&limit=2&cursor=${second.nextCursor}`)).body;
+    expect(last.items).toHaveLength(1);
+    expect(last.nextCursor).toBeNull();
+    expect((await alice.json('/api/transactions?limit=500')).status).toBe(422);
+  });
+
+  it('transfers between accounts atomically', async () => {
+    const a = await createAccount(alice, { initialBalance: '100' });
+    const b = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const res = await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: a.id,
+        toAccountId: b.id,
+        fromAmount: '25',
+        toAmount: '25',
+        refAmount: '25',
+        time: '2026-01-10T12:00:00.000Z',
+      },
+    });
+    expect(res.status).toBe(201);
+    expect((await alice.json(`/api/accounts/${a.id}`)).body.currentBalance).toBe('75');
+    expect((await alice.json(`/api/accounts/${b.id}`)).body.currentBalance).toBe('25');
+
+    const same = await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: a.id,
+        toAccountId: a.id,
+        fromAmount: '1',
+        toAmount: '1',
+        refAmount: '1',
+        time: '2026-01-10T12:00:00.000Z',
+      },
+    });
+    expect(same.status).toBe(422);
+  });
+});
