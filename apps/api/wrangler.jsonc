@@ -3,4 +3,16 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
   "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "money-tracker",
+      "database_id": "local",
+      "migrations_dir": "../../packages/db/migrations",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "LEDGER", "class_name": "LedgerDO" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LedgerDO"] }],
 }

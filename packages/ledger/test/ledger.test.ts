@@ -1,0 +1,227 @@
+import { env } from 'cloudflare:workers';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  checkInvariant,
+  createTransaction,
+  createTransfer,
+  ledgerStats,
+  NotFoundError,
+  restoreTransaction,
+  trashTransaction,
+  ValidationError,
+} from '../src';
+
+const db = env.DB;
+const USER = 'u1';
+const day = (d: string) => new Date(`${d}T12:00:00.000Z`);
+
+async function seedAccount(
+  id: string,
+  p: { currency?: string; initial?: string; refInitial?: string; user?: string } = {},
+) {
+  const initial = p.initial ?? '100';
+  const refInitial = p.refInitial ?? initial;
+  await db
+    .prepare(
+      `INSERT INTO accounts (id, user_id, name, currency_code, initial_balance, ref_initial_balance,
+                             current_balance, ref_current_balance)
+       VALUES (?, ?, 'acc', ?, ?, ?, ?, ?)`,
+    )
+    .bind(id, p.user ?? USER, p.currency ?? 'USD', initial, refInitial, initial, refInitial)
+    .run();
+}
+const account = (id: string) =>
+  db
+    .prepare('SELECT current_balance c, ref_current_balance r, version v FROM accounts WHERE id = ?')
+    .bind(id)
+    .first<{ c: string; r: string; v: number }>();
+const history = async (id: string) =>
+  (
+    await db
+      .prepare('SELECT date, amount FROM balances WHERE account_id = ? ORDER BY date')
+      .bind(id)
+      .all<{ date: string; amount: string }>()
+  ).results;
+const buy = (accountId: string, amount: string, when = day('2026-01-10'), extra = {}) =>
+  createTransaction(db, { userId: USER, accountId, type: 'expense', amount, refAmount: amount, time: when, ...extra });
+
+beforeEach(async () => {
+  await db.batch([
+    db.prepare('DELETE FROM balances'),
+    db.prepare('DELETE FROM transactions'),
+    db.prepare('DELETE FROM accounts'),
+    db.prepare('DELETE FROM currencies'),
+  ]);
+  await db.batch([db.prepare("INSERT INTO currencies (code, name) VALUES ('USD', 'US Dollar'), ('PLN', 'Zloty')")]);
+  ledgerStats.attempts = 0;
+  ledgerStats.writes = 0;
+});
+
+describe('createTransaction', () => {
+  it('moves both balances and writes a signed history', async () => {
+    await seedAccount('a');
+    await buy('a', '30.5', day('2026-01-10'));
+    await createTransaction(db, {
+      userId: USER,
+      accountId: 'a',
+      type: 'income',
+      amount: '10',
+      refAmount: '10',
+      time: day('2026-01-12'),
+    });
+    expect(await account('a')).toMatchObject({ c: '79.5', r: '79.5', v: 2 });
+    expect(await history('a')).toEqual([
+      { date: '2026-01-10', amount: '69.5' },
+      { date: '2026-01-12', amount: '79.5' },
+    ]);
+    expect((await checkInvariant(db, { accountId: 'a' })).ok).toBe(true);
+  });
+
+  it('keeps base-currency mirrors separate from native amounts', async () => {
+    await seedAccount('a', { currency: 'PLN', initial: '1000', refInitial: '250' });
+    await createTransaction(db, {
+      userId: USER,
+      accountId: 'a',
+      type: 'expense',
+      amount: '400',
+      refAmount: '100',
+      time: day('2026-01-10'),
+    });
+    expect(await account('a')).toMatchObject({ c: '600', r: '150' });
+    const tx = await db.prepare('SELECT currency_code c FROM transactions').first<{ c: string }>();
+    expect(tx!.c).toBe('PLN');
+    expect((await checkInvariant(db, { accountId: 'a' })).ok).toBe(true);
+  });
+
+  it('does not move the balance for a planned row', async () => {
+    await seedAccount('a');
+    await buy('a', '500', day('2026-01-10'), { isPlanned: true });
+    expect(await account('a')).toMatchObject({ c: '100', r: '100' });
+    expect(await history('a')).toEqual([]);
+  });
+
+  it('keeps 18-digit decimals exact', async () => {
+    await seedAccount('a', { initial: '0.000000000000000001' });
+    await createTransaction(db, {
+      userId: USER,
+      accountId: 'a',
+      type: 'income',
+      amount: '123456789012345678.000000000000000002',
+      refAmount: '123456789012345678.000000000000000002',
+      time: day('2026-01-10'),
+    });
+    expect((await account('a'))!.c).toBe('123456789012345678.000000000000000003');
+  });
+
+  it('rejects zero, negative and malformed amounts', async () => {
+    await seedAccount('a');
+    for (const amount of ['0', '-5', 'abc', '1e3']) {
+      await expect(buy('a', amount)).rejects.toThrow(ValidationError);
+    }
+    expect(await account('a')).toMatchObject({ c: '100', v: 0 });
+  });
+
+  it("refuses another user's account", async () => {
+    await seedAccount('a', { user: 'someone-else' });
+    await expect(buy('a', '5')).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe('trash and restore', () => {
+  it('round-trips and rewrites the history', async () => {
+    await seedAccount('a');
+    const id = await buy('a', '40');
+    await trashTransaction(db, { userId: USER, id });
+    expect(await account('a')).toMatchObject({ c: '100', r: '100' });
+    expect(await history('a')).toEqual([]);
+    await trashTransaction(db, { userId: USER, id }); // idempotent
+    expect((await account('a'))!.c).toBe('100');
+    await restoreTransaction(db, { userId: USER, id });
+    expect(await account('a')).toMatchObject({ c: '60', r: '60' });
+    expect(await history('a')).toEqual([{ date: '2026-01-10', amount: '60' }]);
+    expect((await checkInvariant(db, { accountId: 'a' })).ok).toBe(true);
+  });
+
+  it('does not touch the balance when a planned row is trashed', async () => {
+    await seedAccount('a');
+    const id = await buy('a', '40', day('2026-01-10'), { isPlanned: true });
+    await trashTransaction(db, { userId: USER, id });
+    await restoreTransaction(db, { userId: USER, id });
+    expect((await account('a'))!.c).toBe('100');
+  });
+});
+
+describe('createTransfer', () => {
+  it('moves money between currencies atomically with linked legs', async () => {
+    await seedAccount('usd', { initial: '1000' });
+    await seedAccount('pln', { currency: 'PLN', initial: '0', refInitial: '0' });
+    const ids = await createTransfer(db, {
+      userId: USER,
+      fromAccountId: 'usd',
+      toAccountId: 'pln',
+      fromAmount: '100',
+      toAmount: '400',
+      refAmount: '100',
+      time: day('2026-01-10'),
+    });
+    expect(await account('usd')).toMatchObject({ c: '900', r: '900' });
+    expect(await account('pln')).toMatchObject({ c: '400', r: '100' });
+    const legs = await db
+      .prepare('SELECT type, transfer_id t, transfer_nature n FROM transactions ORDER BY type')
+      .all<{ type: string; t: string; n: string }>();
+    expect(legs.results.map((l) => l.type)).toEqual(['expense', 'income']);
+    expect(legs.results.every((l) => l.t === ids.transferId && l.n === 'transfer_between_user_accounts')).toBe(true);
+    expect((await checkInvariant(db, { accountId: 'usd' })).ok).toBe(true);
+    expect((await checkInvariant(db, { accountId: 'pln' })).ok).toBe(true);
+  });
+
+  it('refuses a transfer to the same account, and trashing a single leg', async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    await expect(
+      createTransfer(db, {
+        userId: USER,
+        fromAccountId: 'a',
+        toAccountId: 'a',
+        fromAmount: '1',
+        toAmount: '1',
+        refAmount: '1',
+        time: day('2026-01-10'),
+      }),
+    ).rejects.toThrow(ValidationError);
+    await createTransfer(db, {
+      userId: USER,
+      fromAccountId: 'a',
+      toAccountId: 'b',
+      fromAmount: '1',
+      toAmount: '1',
+      refAmount: '1',
+      time: day('2026-01-10'),
+    });
+    const leg = await db.prepare('SELECT id FROM transactions LIMIT 1').first<{ id: string }>();
+    await expect(trashTransaction(db, { userId: USER, id: leg!.id })).rejects.toThrow(ValidationError);
+  });
+});
+
+describe('without a Durable Object in front', () => {
+  it('stays correct under concurrency but pays for it in CAS retries', async () => {
+    await seedAccount('a', { initial: '0' });
+    await Promise.all(
+      Array.from({ length: 20 }, () =>
+        createTransaction(db, {
+          userId: USER,
+          accountId: 'a',
+          type: 'income',
+          amount: '1.1',
+          refAmount: '1.1',
+          time: day('2026-01-10'),
+        }),
+      ),
+    );
+    expect((await account('a'))!.c).toBe('22');
+    expect((await checkInvariant(db, { accountId: 'a' })).ok).toBe(true);
+    expect(ledgerStats.writes).toBe(20);
+    expect(ledgerStats.attempts).toBeGreaterThan(ledgerStats.writes);
+  });
+});
