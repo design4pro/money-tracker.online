@@ -13,6 +13,9 @@ export interface RateQuote {
   rate: string;
 }
 
+/** Currency the rate providers quote against; every stored quote is 1 EUR in the quote currency. */
+export const PIVOT_CODE = 'EUR';
+
 /** Digits kept when a stored quote is inverted; matches the fractional digits of a stored rate. */
 const INVERSE_DECIMAL_PLACES = 18;
 
@@ -29,9 +32,28 @@ async function latestOnOrBefore(db: Db, base: string, quote: string, date: strin
 
 /**
  * The rate for 1 `base` in `quote` on a day: the newest stored quote on or before it. A pair stored only in the
- * opposite direction is inverted. Returns null when neither direction has a quote.
+ * opposite direction is inverted, and any other pair is derived through EUR. Returns null without a quote.
  */
 export async function findRate(db: Db, base: string, quote: string, date: string): Promise<RateQuote | null> {
+  const pair = await findStoredPair(db, base, quote, date);
+  if (pair || base === PIVOT_CODE || quote === PIVOT_CODE) return pair;
+
+  // Providers quote everything against one pivot currency, so other pairs are derived through it.
+  const [toPivot, fromPivot] = await Promise.all([
+    findStoredPair(db, base, PIVOT_CODE, date),
+    findStoredPair(db, PIVOT_CODE, quote, date),
+  ]);
+  if (!toPivot || !fromPivot) return null;
+  const rate = new Big(toPivot.rate).times(fromPivot.rate).round(INVERSE_DECIMAL_PLACES);
+  return {
+    baseCode: base,
+    quoteCode: quote,
+    date: toPivot.date < fromPivot.date ? toPivot.date : fromPivot.date,
+    rate: normalizeMoney(rate.toFixed()),
+  };
+}
+
+async function findStoredPair(db: Db, base: string, quote: string, date: string): Promise<RateQuote | null> {
   if (base === quote) return { baseCode: base, quoteCode: quote, date, rate: '1' };
 
   const direct = await latestOnOrBefore(db, base, quote, date);

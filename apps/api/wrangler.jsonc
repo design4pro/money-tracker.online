@@ -4,6 +4,8 @@
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // ECB publishes around 16:00 CET on working days; the run just after covers it.
+  "triggers": { "crons": ["30 16 * * *"] },
   "vars": { "BASE_URL": "http://localhost:8787" },
   "d1_databases": [
     {

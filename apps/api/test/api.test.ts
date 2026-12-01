@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { getDb } from '../src/lib/db';
 import { storeRates } from '../src/lib/rates';
+import { refreshRates } from '../src/lib/refresh-rates';
 import { ORIGIN, resetDatabase, signUp, type Client } from './helpers';
 
 let alice: Client;
@@ -297,5 +298,35 @@ describe('rates', () => {
     expect((await alice.json('/api/rates?base=PLN&quote=EUR&date=2026-01-01')).body.rate).toBe('0.25');
     await store('EUR', 'PLN', '2026-01-01', '5');
     expect((await alice.json('/api/rates?base=EUR&quote=PLN&date=2026-01-01')).body.rate).toBe('5');
+  });
+});
+
+describe('rates from the provider', () => {
+  const payload = { base: 'EUR', date: '2026-12-01', rates: { USD: 1.25, PLN: 4.5, XXX: 2 } };
+  const fakeFetch = (async () => Response.json(payload)) as typeof fetch;
+
+  it('stores known currencies only, is idempotent, and derives cross rates through EUR', async () => {
+    expect(await refreshRates(env.DB, fakeFetch)).toBe(2);
+    expect(await refreshRates(env.DB, fakeFetch)).toBe(2);
+    const count = await env.DB.prepare('SELECT COUNT(*) n FROM exchange_rates').first<{ n: number }>();
+    expect(count!.n).toBe(2);
+
+    expect((await alice.json('/api/rates?base=EUR&quote=PLN&date=2026-12-01')).body.rate).toBe('4.5');
+    expect((await alice.json('/api/rates?base=USD&quote=PLN&date=2026-12-01')).body).toMatchObject({
+      rate: '3.6',
+      date: '2026-12-01',
+    });
+    expect((await alice.json('/api/rates?base=PLN&quote=USD&date=2026-12-01')).body.rate).toBe('0.277777777777777778');
+    expect((await alice.json('/api/rates?base=USD&quote=GBP&date=2026-12-01')).status).toBe(404);
+  });
+
+  it('fails without storing anything when the provider misbehaves', async () => {
+    await expect(
+      refreshRates(env.DB, (async () => new Response('x', { status: 500 })) as typeof fetch),
+    ).rejects.toThrow('500');
+    await expect(
+      refreshRates(env.DB, (async () => Response.json({ ...payload, base: 'USD' })) as typeof fetch),
+    ).rejects.toThrow('unexpected');
+    expect((await env.DB.prepare('SELECT COUNT(*) n FROM exchange_rates').first<{ n: number }>())!.n).toBe(0);
   });
 });

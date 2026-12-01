@@ -35,6 +35,9 @@ pnpm format:check
 
 `apps/api` serves `/api/auth/*` (Better Auth) and, behind a session cookie, `/api/currencies`, `/api/settings`,
 `/api/accounts`, `/api/categories`, `/api/transactions` and `/api/transfers`. Money travels as decimal strings.
+Transactions can be edited (`PATCH /api/transactions/:id`; the account cannot change). `GET /api/rates?base&quote&date`
+returns the newest stored quote on or before the day. A daily Cron Trigger stores the ECB reference rates (via
+Frankfurter, no key) against EUR; other pairs are inverted or derived through EUR.
 Ledger writes (transactions, trash, restore, transfers) go through the user's `LedgerDO`. Local setup:
 copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars`, then `pnpm -F @mt/api dev`.
 
