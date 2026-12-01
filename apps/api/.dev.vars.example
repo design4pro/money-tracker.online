@@ -1,4 +1,5 @@
 # Copy to .dev.vars for `wrangler dev`. In production set the secret with `wrangler secret put BETTER_AUTH_SECRET`.
 BETTER_AUTH_SECRET=change-me-to-at-least-32-random-characters
-BASE_URL=http://localhost:8787
-TRUSTED_ORIGINS=http://localhost:3000
+BASE_URL=http://localhost:5173
+# Origin of the web app (it proxies /api to this Worker); 5173 is `vite dev` in apps/web.
+TRUSTED_ORIGINS=http://localhost:5173

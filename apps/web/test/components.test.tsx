@@ -1,0 +1,115 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { AccountDto, TransactionDto } from '@mt/shared';
+
+const { signIn, signUp } = vi.hoisted(() => ({ signIn: vi.fn(), signUp: vi.fn() }));
+vi.mock('~/lib/auth-client', () => ({ authClient: { signIn: { email: signIn }, signUp: { email: signUp } } }));
+// The server function module imports `cloudflare:workers`, which only exists in a Worker.
+vi.mock('~/server/api', () => ({ listTransactionsFn: vi.fn() }));
+
+import { AccountsTable } from '~/components/accounts-table';
+import { LoginForm } from '~/components/login-form';
+import { TransactionsTable } from '~/components/transactions-table';
+
+const account: AccountDto = {
+  id: 'a1',
+  name: 'Checking',
+  category: 'general',
+  status: 'active',
+  currencyCode: 'USD',
+  initialBalance: '0',
+  currentBalance: '100.5',
+  refCurrentBalance: '100.5',
+  excludeFromStats: false,
+};
+const tx = (over: Partial<TransactionDto>): TransactionDto => ({
+  id: 't1',
+  accountId: 'a1',
+  categoryId: null,
+  currencyCode: 'USD',
+  amount: '12.5',
+  refAmount: '12.5',
+  type: 'expense',
+  time: '2026-01-02T00:00:00.000Z',
+  note: 'Coffee',
+  isPlanned: false,
+  ...over,
+});
+
+describe('LoginForm', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('signs in and calls onSuccess', async () => {
+    signIn.mockResolvedValue({ error: null });
+    const onSuccess = vi.fn();
+    render(<LoginForm onSuccess={onSuccess} />);
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.co');
+    await userEvent.type(screen.getByLabelText('Password'), 'password123');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(signIn).toHaveBeenCalledWith({ email: 'a@b.co', password: 'password123' });
+    expect(onSuccess).toHaveBeenCalled();
+  });
+
+  it('announces an error and does not call onSuccess', async () => {
+    signIn.mockResolvedValue({ error: { message: 'Invalid email or password' } });
+    const onSuccess = vi.fn();
+    render(<LoginForm onSuccess={onSuccess} />);
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.co');
+    await userEvent.type(screen.getByLabelText('Password'), 'password123');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('switches to sign-up and sends the name', async () => {
+    signUp.mockResolvedValue({ error: null });
+    render(<LoginForm onSuccess={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: /create one/i }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Ada');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.co');
+    await userEvent.type(screen.getByLabelText('Password'), 'password123');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(signUp).toHaveBeenCalledWith({ email: 'a@b.co', password: 'password123', name: 'Ada' });
+  });
+});
+
+describe('AccountsTable', () => {
+  it('lists accounts with formatted balances', () => {
+    render(<AccountsTable accounts={[account]} />);
+    expect(screen.getByRole('cell', { name: 'Checking' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: /100\.50/ })).toBeInTheDocument();
+  });
+  it('shows an empty state', () => {
+    render(<AccountsTable accounts={[]} />);
+    expect(screen.getByText('No accounts yet.')).toBeInTheDocument();
+  });
+});
+
+describe('TransactionsTable', () => {
+  it('shows expenses as negative with the account name', () => {
+    render(<TransactionsTable accounts={[account]} initialPage={{ items: [tx({})], nextCursor: null }} />);
+    expect(screen.getByRole('cell', { name: 'Checking' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: /^-.*12\.50/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+
+  it('appends the next page and hides the button at the end', async () => {
+    const loadPage = vi
+      .fn()
+      .mockResolvedValue({ items: [tx({ id: 't2', note: 'Rent', type: 'income' })], nextCursor: null });
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        accountId="a1"
+        initialPage={{ items: [tx({})], nextCursor: '1:t1' }}
+        loadPage={loadPage}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(loadPage).toHaveBeenCalledWith({ accountId: 'a1', cursor: '1:t1' });
+    expect(await screen.findByRole('cell', { name: 'Rent' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+});

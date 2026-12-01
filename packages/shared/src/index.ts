@@ -3,3 +3,40 @@ export interface HealthResponse {
   status: 'ok';
   service: string;
 }
+
+/** Money is always a decimal string (never a JS number); times are ISO 8601 strings. */
+export interface AccountDto {
+  id: string;
+  name: string;
+  category: string;
+  status: 'active' | 'archived';
+  currencyCode: string;
+  initialBalance: string;
+  currentBalance: string;
+  refCurrentBalance: string;
+  excludeFromStats: boolean;
+}
+
+export interface TransactionDto {
+  id: string;
+  accountId: string;
+  categoryId: string | null;
+  currencyCode: string;
+  amount: string;
+  refAmount: string;
+  type: 'income' | 'expense';
+  time: string;
+  note: string | null;
+  isPlanned: boolean;
+}
+
+export interface TransactionPageDto {
+  items: TransactionDto[];
+  nextCursor: string | null;
+}
+
+export interface SessionUserDto {
+  id: string;
+  name: string;
+  email: string;
+}

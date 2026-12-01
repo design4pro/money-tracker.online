@@ -1,0 +1,56 @@
+import { createFileRoute, Link, Outlet, redirect, useRouter } from '@tanstack/react-router';
+import { Button } from '~/components/ui/button';
+import { authClient } from '~/lib/auth-client';
+import { getSessionFn } from '~/server/api';
+
+export const Route = createFileRoute('/_app')({
+  beforeLoad: async ({ location }) => {
+    const user = await getSessionFn();
+    if (!user) throw redirect({ to: '/login', search: { redirect: location.href } });
+    return { user };
+  },
+  component: AppLayout,
+});
+
+const linkClass = 'rounded-md px-3 py-2 text-sm font-medium hover:bg-accent';
+const activeClass = { className: 'bg-accent' };
+
+function AppLayout() {
+  const { user } = Route.useRouteContext();
+  const router = useRouter();
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-4 py-3">
+          <span className="mr-4 font-semibold">money-tracker.online</span>
+          <nav aria-label="Main" className="flex gap-1">
+            <Link to="/accounts" className={linkClass} activeProps={activeClass}>
+              Accounts
+            </Link>
+            <Link to="/transactions" className={linkClass} activeProps={activeClass}>
+              Transactions
+            </Link>
+          </nav>
+          <div className="ml-auto flex items-center gap-3">
+            <span className="text-sm text-muted-foreground">{user.email}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                await authClient.signOut();
+                await router.invalidate();
+                await router.navigate({ to: '/login' });
+              }}
+            >
+              Sign out
+            </Button>
+          </div>
+        </div>
+      </header>
+      <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-8">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
