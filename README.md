@@ -11,12 +11,13 @@ Based on [MoneyMatter](https://github.com/letehaha/moneymatter) (AGPL-3.0). See 
 | Path                   | What                                                      |
 | ---------------------- | --------------------------------------------------------- |
 | `apps/api`             | Cloudflare Worker (Hono): REST API, MCP, webhooks, queues |
+| `apps/web`             | TanStack Start + shadcn: sign-in, accounts, transactions  |
 | `packages/shared`      | Types and contracts shared by all apps                    |
 | `spikes/ledger-d1`     | Phase 0 spike: ledger on D1 (see its README)              |
 | `legacy/moneymatter`   | Upstream snapshot used as the porting source, not built   |
 | `docs/cloudflare-port` | Port plan                                                 |
 
-Planned: `apps/web` (TanStack Start + shadcn), `apps/site` (Astro + EmDash), `apps/mobile` (Expo),
+Planned: `apps/site` (Astro + EmDash), `apps/mobile` (Expo),
 `packages/domain`, `packages/auth`.
 
 ## Development
@@ -36,6 +37,17 @@ pnpm format:check
 `/api/accounts`, `/api/categories`, `/api/transactions` and `/api/transfers`. Money travels as decimal strings.
 Ledger writes (transactions, trash, restore, transfers) go through the user's `LedgerDO`. Local setup:
 copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars`, then `pnpm -F @mt/api dev`.
+
+## Web
+
+`apps/web` renders on a Worker and forwards `/api/*` to the API Worker through a service binding, so the session
+cookie is first-party. Its origin must be in the API's `TRUSTED_ORIGINS` (`.dev.vars.example` has the dev value).
+
+```sh
+cp apps/api/.dev.vars.example apps/api/.dev.vars
+pnpm -F @mt/web db:migrate   # local D1, same state directory `vite dev` uses
+pnpm -F @mt/web dev          # http://localhost:5173, starts the API Worker alongside
+```
 
 ## License
 

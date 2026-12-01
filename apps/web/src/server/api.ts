@@ -1,0 +1,35 @@
+import { createServerFn } from '@tanstack/react-start';
+import { getRequestHeaders } from '@tanstack/react-start/server';
+import { env } from 'cloudflare:workers';
+
+import type { AccountDto, SessionUserDto, TransactionPageDto } from '@mt/shared';
+
+/** The host is irrelevant for a service binding; it only has to be a valid URL. */
+const API_ORIGIN = 'https://api.internal';
+
+/** Calls the API Worker on behalf of the signed-in visitor by forwarding their cookie. */
+async function apiGet<T>(path: string): Promise<{ status: number; data: T | null }> {
+  const cookie = getRequestHeaders().get('cookie');
+  const res = await env.API.fetch(`${API_ORIGIN}${path}`, { headers: cookie ? { cookie } : {} });
+  return { status: res.status, data: res.ok ? ((await res.json()) as T) : null };
+}
+
+export const getSessionFn = createServerFn({ method: 'GET' }).handler(async (): Promise<SessionUserDto | null> => {
+  const { data } = await apiGet<{ user: SessionUserDto } | null>('/api/auth/get-session');
+  return data?.user ?? null;
+});
+
+export const listAccountsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<AccountDto[]> => {
+  const { data } = await apiGet<AccountDto[]>('/api/accounts');
+  return data ?? [];
+});
+
+export const listTransactionsFn = createServerFn({ method: 'GET' })
+  .validator((input: { accountId?: string; cursor?: string }) => input)
+  .handler(async ({ data: input }): Promise<TransactionPageDto> => {
+    const query = new URLSearchParams({ limit: '50' });
+    if (input.accountId) query.set('accountId', input.accountId);
+    if (input.cursor) query.set('cursor', input.cursor);
+    const { data } = await apiGet<TransactionPageDto>(`/api/transactions?${query}`);
+    return data ?? { items: [], nextCursor: null };
+  });

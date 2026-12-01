@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "money-tracker-web",
+  "main": "@tanstack/react-start/server-entry",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // The browser only talks to this Worker; /api/* is forwarded to the API Worker, so the session cookie is first-party.
+  "services": [{ "binding": "API", "service": "money-tracker-api" }],
+}
