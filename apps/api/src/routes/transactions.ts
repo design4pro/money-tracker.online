@@ -21,6 +21,9 @@ const createBody = z.object({
   isPlanned: z.boolean().optional(),
 });
 
+/** Every field is optional; the account of a transaction cannot be changed. */
+const updateBody = createBody.omit({ accountId: true }).partial();
+
 const transferBody = z.object({
   fromAccountId: z.string().min(1),
   toAccountId: z.string().min(1),
@@ -82,6 +85,14 @@ export const transactionsRoute = new Hono<AppEnv>()
     const id = await ledger.createTransaction(c.req.valid('json'));
     const [row] = await getDb(c.env.DB).select().from(schema.transactions).where(eq(schema.transactions.id, id));
     return c.json(row, 201);
+  })
+  .patch('/transactions/:id', validate('json', updateBody), async (c) => {
+    await c.env.LEDGER.getByName(c.get('userId')).updateTransaction({ id: c.req.param('id'), ...c.req.valid('json') });
+    const [row] = await getDb(c.env.DB)
+      .select()
+      .from(schema.transactions)
+      .where(eq(schema.transactions.id, c.req.param('id')));
+    return c.json(row);
   })
   .post('/transactions/:id/trash', async (c) => {
     await c.env.LEDGER.getByName(c.get('userId')).trashTransaction(c.req.param('id'));

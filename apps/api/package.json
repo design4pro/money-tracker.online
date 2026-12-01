@@ -16,6 +16,7 @@
     "@mt/db": "workspace:*",
     "@mt/ledger": "workspace:*",
     "@mt/shared": "workspace:*",
+    "big.js": "^7.0.1",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.0.0",
     "zod": "^4.0.0"
@@ -23,6 +24,7 @@
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "0.23.0",
     "@cloudflare/workers-types": "latest",
+    "@types/big.js": "^6.2.2",
     "@types/node": "^22.0.0",
     "typescript": "^5.6.0",
     "vitest": "^4.1.0",

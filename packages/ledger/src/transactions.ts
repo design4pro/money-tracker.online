@@ -19,6 +19,19 @@ export interface CreateTransactionInput {
   isPlanned?: boolean;
 }
 
+export interface UpdateTransactionInput {
+  userId: string;
+  id: string;
+  /** Only the given fields change. The account of a transaction cannot be changed. */
+  type?: TransactionType;
+  amount?: string;
+  refAmount?: string;
+  time?: Date;
+  categoryId?: string | null;
+  note?: string | null;
+  isPlanned?: boolean;
+}
+
 interface TransactionRow {
   account_id: string;
   type: TransactionType;
@@ -27,6 +40,9 @@ interface TransactionRow {
   is_planned: number;
   deleted_at: number | null;
   transfer_id: string | null;
+  category_id: string | null;
+  time: number;
+  note: string | null;
 }
 
 /**
@@ -76,7 +92,7 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
 async function readTransaction(db: D1Database, id: string, userId: string): Promise<TransactionRow> {
   const row = await db
     .prepare(
-      `SELECT account_id, type, amount, ref_amount, is_planned, deleted_at, transfer_id
+      `SELECT account_id, type, amount, ref_amount, is_planned, deleted_at, transfer_id, category_id, time, note
        FROM transactions WHERE id = ? AND user_id = ?`,
     )
     .bind(id, userId)
@@ -134,4 +150,55 @@ export async function restoreTransaction(db: D1Database, p: { userId: string; id
     }),
   });
   if (moves) await rebuildBalances(db, { accountId: tx.account_id, userId: p.userId });
+}
+
+/**
+ * Edits a transaction. The balance moves by the difference between what the row contributed before and what it
+ * contributes after: a trashed or planned row contributes nothing, so editing it only rewrites the row.
+ */
+export async function updateTransaction(db: D1Database, input: UpdateTransactionInput): Promise<void> {
+  const old = await readTransaction(db, input.id, input.userId);
+  const type = input.type ?? old.type;
+  const amount = input.amount === undefined ? old.amount : positiveAmount(input.amount, 'amount');
+  const refAmount = input.refAmount === undefined ? old.ref_amount : positiveAmount(input.refAmount, 'refAmount');
+  const planned = input.isPlanned === undefined ? old.is_planned : input.isPlanned ? 1 : 0;
+  const trashed = old.deleted_at !== null;
+
+  const contributes = (isPlanned: number) => !trashed && isPlanned === 0;
+  const effect = (t: TransactionType, value: string, isPlanned: number) =>
+    contributes(isPlanned) ? signedAmount(t, value) : new Big(0);
+
+  await withCas(db, {
+    accountId: old.account_id,
+    userId: input.userId,
+    plan: () => ({
+      delta: effect(type, amount, planned).minus(effect(old.type, old.amount, old.is_planned)),
+      refDelta: effect(type, refAmount, planned).minus(effect(old.type, old.ref_amount, old.is_planned)),
+      followUps: [
+        db
+          .prepare(
+            `UPDATE transactions
+             SET type = ?, amount = ?, ref_amount = ?, time = ?, category_id = ?, note = ?, is_planned = ?,
+                 updated_at = unixepoch('subsec') * 1000
+             WHERE id = ? AND user_id = ? AND is_planned = ? AND (deleted_at IS NOT NULL) = ? AND changes() = 1`,
+          )
+          .bind(
+            type,
+            amount,
+            refAmount,
+            input.time?.getTime() ?? old.time,
+            input.categoryId === undefined ? old.category_id : input.categoryId,
+            input.note === undefined ? old.note : input.note,
+            planned,
+            input.id,
+            input.userId,
+            old.is_planned,
+            trashed ? 1 : 0,
+          ),
+      ],
+    }),
+  });
+  if (contributes(old.is_planned) || contributes(planned)) {
+    await rebuildBalances(db, { accountId: old.account_id, userId: input.userId });
+  }
 }

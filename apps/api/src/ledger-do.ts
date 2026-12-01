@@ -6,8 +6,10 @@ import {
   ledgerStats,
   restoreTransaction,
   trashTransaction,
+  updateTransaction,
   type CreateTransactionInput,
   type CreateTransferInput,
+  type UpdateTransactionInput,
 } from '@mt/ledger';
 
 import type { Bindings } from './env';
@@ -40,6 +42,10 @@ export class LedgerDO extends DurableObject<Bindings> {
 
   createTransaction(input: WithoutUser<CreateTransactionInput>): Promise<string> {
     return this.#serial(() => createTransaction(this.env.DB, { ...input, userId: this.#userId() }));
+  }
+
+  updateTransaction(input: WithoutUser<UpdateTransactionInput>): Promise<void> {
+    return this.#serial(() => updateTransaction(this.env.DB, { ...input, userId: this.#userId() }));
   }
 
   trashTransaction(id: string): Promise<void> {

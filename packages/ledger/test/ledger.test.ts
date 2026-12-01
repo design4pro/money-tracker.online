@@ -9,6 +9,7 @@ import {
   NotFoundError,
   restoreTransaction,
   trashTransaction,
+  updateTransaction,
   ValidationError,
 } from '../src';
 
@@ -149,6 +150,46 @@ describe('trash and restore', () => {
     await trashTransaction(db, { userId: USER, id });
     await restoreTransaction(db, { userId: USER, id });
     expect((await account('a'))!.c).toBe('100');
+  });
+});
+
+describe('updateTransaction', () => {
+  it('moves the balance by the difference and rewrites the history', async () => {
+    await seedAccount('a');
+    const id = await buy('a', '40', day('2026-01-10'));
+    await updateTransaction(db, { userId: USER, id, amount: '25.5', refAmount: '25.5', time: day('2026-01-15') });
+    expect(await account('a')).toMatchObject({ c: '74.5', r: '74.5' });
+    expect(await history('a')).toEqual([{ date: '2026-01-15', amount: '74.5' }]);
+    await updateTransaction(db, { userId: USER, id, type: 'income' });
+    expect((await account('a'))!.c).toBe('125.5');
+    expect((await checkInvariant(db, { accountId: 'a' })).ok).toBe(true);
+  });
+
+  it('only rewrites the row while it is planned or trashed, and applies it when it becomes real', async () => {
+    await seedAccount('a');
+    const planned = await buy('a', '40', day('2026-01-10'), { isPlanned: true });
+    await updateTransaction(db, { userId: USER, id: planned, amount: '10', refAmount: '10' });
+    expect((await account('a'))!.c).toBe('100');
+    await updateTransaction(db, { userId: USER, id: planned, isPlanned: false });
+    expect((await account('a'))!.c).toBe('90');
+
+    await trashTransaction(db, { userId: USER, id: planned });
+    await updateTransaction(db, { userId: USER, id: planned, amount: '30', refAmount: '30' });
+    expect((await account('a'))!.c).toBe('100');
+    await restoreTransaction(db, { userId: USER, id: planned });
+    expect((await account('a'))!.c).toBe('70');
+    expect((await checkInvariant(db, { accountId: 'a' })).ok).toBe(true);
+  });
+
+  it('keeps unspecified fields, clears nullable ones, and validates', async () => {
+    await seedAccount('a');
+    const id = await buy('a', '40', day('2026-01-10'), { note: 'coffee' });
+    await updateTransaction(db, { userId: USER, id, note: null });
+    const row = await db.prepare('SELECT note, amount, time FROM transactions WHERE id = ?').bind(id).first();
+    expect(row).toMatchObject({ note: null, amount: '40', time: day('2026-01-10').getTime() });
+    await expect(updateTransaction(db, { userId: USER, id, amount: '0' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(updateTransaction(db, { userId: 'other', id, note: 'x' })).rejects.toBeInstanceOf(NotFoundError);
+    expect((await account('a'))!.c).toBe('60');
   });
 });
 

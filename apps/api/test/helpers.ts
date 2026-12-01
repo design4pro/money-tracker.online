@@ -7,6 +7,7 @@ const API = 'https://api.example.com';
 export async function resetDatabase() {
   await env.DB.batch(
     [
+      'exchange_rates',
       'balances',
       'transactions',
       'accounts',
