@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "vite build && wrangler deploy",
+    "deploy:staging": "CLOUDFLARE_ENV=staging vite build && wrangler deploy",
     "db:migrate": "wrangler d1 migrations apply money-tracker --local --persist-to .wrangler/state --config ../api/wrangler.jsonc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
