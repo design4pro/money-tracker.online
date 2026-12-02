@@ -1,0 +1,16 @@
+---
+import { buttonVariants } from '~/components/ui/button';
+import { links } from '~/content/home';
+import Logo from './Logo.astro';
+---
+
+<header class="border-b border-border">
+  <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+    <a href="/" aria-label="money-tracker.online, home"><Logo /></a>
+    <nav aria-label="Main" class="flex flex-wrap items-center gap-2">
+      <a href={links.github} class={buttonVariants({ variant: 'ghost', size: 'sm' })}>GitHub</a>
+      <a href={links.docs} class={buttonVariants({ variant: 'ghost', size: 'sm' })}>Docs</a>
+      <a href={links.app} class={buttonVariants({ size: 'sm' })}>Open the app</a>
+    </nav>
+  </div>
+</header>

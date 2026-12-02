@@ -38,6 +38,7 @@ jobs:
       # Local-only values for the API Worker that `vite dev` starts next to the web app.
       - run: cp apps/api/.dev.vars.example apps/api/.dev.vars
       - run: pnpm -F @mt/web e2e
+      - run: pnpm -F @mt/site e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
