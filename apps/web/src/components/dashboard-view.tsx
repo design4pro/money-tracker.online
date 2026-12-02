@@ -22,6 +22,7 @@ export function DashboardView({ overview, categories }: { overview: OverviewDto;
   const { totals } = overview;
   const topSpending = overview.byCategory[0]?.amount ?? '0';
   const trendMax = largest(overview.trend.flatMap((m) => [m.income, m.expense]));
+  const worthOf = new Map(overview.netWorthTrend.map((m) => [m.month, m.netWorth]));
   const name = (categoryId: string | null) => (categoryId ? categoryPath(categoryId, categories) : 'No category');
 
   return (
@@ -97,6 +98,9 @@ export function DashboardView({ overview, categories }: { overview: OverviewDto;
               <TableHead scope="col" className="text-right">
                 Net
               </TableHead>
+              <TableHead scope="col" className="text-right">
+                Net worth at month end
+              </TableHead>
               <TableHead scope="col" className="w-1/4">
                 Income and expenses
               </TableHead>
@@ -114,6 +118,9 @@ export function DashboardView({ overview, categories }: { overview: OverviewDto;
                 </TableCell>
                 <TableCell className="text-right">
                   <Money amount={m.net} currency={currency} />
+                </TableCell>
+                <TableCell className="text-right">
+                  <Money amount={worthOf.get(m.month) ?? '0'} currency={currency} />
                 </TableCell>
                 <TableCell>
                   <Bar percent={barPercent(m.income, trendMax)} color="bg-success" />
