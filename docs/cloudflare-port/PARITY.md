@@ -47,15 +47,15 @@ Kopia w repo: `docs/cloudflare-port/PARITY.md`. Cel: przeniesc wiekszosc funkcji
 
 Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, reset hasla, OAuth dla MCP, usuniecie konta, tryb demo.
 
-| Funkcja                                     | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                 |
-| ------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------ |
-| Rejestracja i logowanie emailem             | Zrobione | -                   | Better Auth na D1, scrypt (plan Workers Paid)                      |
-| Wylogowanie, ochrona tras                   | Zrobione | -                   |                                                                    |
-| Weryfikacja emaila, reset hasla             | Brak     | P1 / S              | Dostawca poczty (Cloudflare Email lub Resend), decyzja do podjecia |
-| Google i GitHub OAuth                       | Brak     | P1 / S              | Klucze aplikacji OAuth od wlasciciela                              |
-| Passkeys                                    | Brak     | P2 / S              | Wtyczka Better Auth                                                |
-| Usuniecie konta i eksport danych            | Brak     | P1 / M              | Zalezy od eksportu (sekcja 14)                                     |
-| Tryb demo (dane przykladowe, wygasa po 4 h) | Brak     | P3 / M              | Potrzebuje seedowania przykladowych danych                         |
+| Funkcja                                                                      | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                 |
+| ---------------------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------ |
+| Rejestracja i logowanie emailem                                              | Zrobione | -                   | Better Auth na D1, scrypt (plan Workers Paid)                      |
+| Wylogowanie, ochrona tras                                                    | Zrobione | -                   |                                                                    |
+| Weryfikacja emaila, reset hasla                                              | Brak     | P1 / S              | Dostawca poczty (Cloudflare Email lub Resend), decyzja do podjecia |
+| Google i GitHub OAuth                                                        | Brak     | P1 / S              | Klucze aplikacji OAuth od wlasciciela                              |
+| Passkeys                                                                     | Brak     | P2 / S              | Wtyczka Better Auth                                                |
+| Usuniecie konta po eksporcie (`POST /account/delete`, potwierdzenie emailem) | Zrobione | -                   | Jedna paczka D1 w LedgerDO; bez ponownego hasla i okresu karencji  |
+| Tryb demo (dane przykladowe, wygasa po 4 h)                                  | Brak     | P3 / M              | Potrzebuje seedowania przykladowych danych                         |
 
 ## 2. Waluty i kursy
 
@@ -219,14 +219,15 @@ Pierwszy wycinek jest zrobiony: `GET /analytics/overview?month=&months=` zwraca 
 
 Pierwszy wycinek jest zrobiony. Eksport: `GET /export/transactions.csv` (transakcje poza koszem i bez przelewow; kolumny date, account, type, amount, currency, category, payee, tags, note; komorki tekstowe chronione przed formulami arkusza). Import: `POST /import/transactions` z kolumnami date, account, type, amount oraz opcjonalnie category i note; kolumny znajdowane po naglowku, nieznane pomijane. Plik jest sprawdzany w calosci (podglad `dryRun`), jeden zly wiersz odrzuca caly plik z lista wierszy. Konto i kategoria po nazwie (kategoria tez jako "Rodzic / Dziecko"), niejednoznaczna nazwa jest bledem. Wartosc w walucie bazowej z kursu z dnia transakcji. Import to partia (`import_batches`), ktora mozna cofnac (przeniesienie do kosza). Maksymalnie 500 wierszy na plik: kazdy wiersz to osobny zapis ledgera.
 
-| Funkcja                                                                     | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                              |
-| --------------------------------------------------------------------------- | -------- | ------------------- | --------------------------------------------------------------- |
-| Eksport CSV transakcji                                                      | Zrobione | -                   | Bez przelewow; zakres dat w API (`from`, `to`), w UI caly zbior |
-| Import CSV (sprawdzenie, import, partie i cofanie)                          | Zrobione | -                   | Stale kolumny, bez interaktywnego mapowania                     |
-| Import CSV z mapowaniem kolumn, platnicy i tagi z pliku, duze pliki         | Brak     | P1 / M              | Duze pliki: Queues + R2; ignorowane nazwy platnikow z sekcji 4  |
-| Eksport JSON/XLSX, pelny backup i przywracanie (konta, kategorie, przelewy) | Brak     | P1 / M              | Wymagane do usuniecia konta i migracji z moneymatter            |
-| Import OFX/QFX, YNAB, Wallet, MS Money                                      | Brak     | P2 / M              |                                                                 |
-| Import z dowolnego tekstu/wyciagu (AI)                                      | Brak     | P3 / M              | Zalezy od AI                                                    |
+| Funkcja                                                             | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                              |
+| ------------------------------------------------------------------- | -------- | ------------------- | --------------------------------------------------------------- |
+| Eksport CSV transakcji                                              | Zrobione | -                   | Bez przelewow; zakres dat w API (`from`, `to`), w UI caly zbior |
+| Import CSV (sprawdzenie, import, partie i cofanie)                  | Zrobione | -                   | Stale kolumny, bez interaktywnego mapowania                     |
+| Import CSV z mapowaniem kolumn, platnicy i tagi z pliku, duze pliki | Brak     | P1 / M              | Duze pliki: Queues + R2; ignorowane nazwy platnikow z sekcji 4  |
+| Pelny backup JSON (`GET /export/backup.json`)                       | Zrobione | -                   | Wszystkie dane uzytkownika; przywracanie i XLSX: brak (P1 / M)  |
+| Przywracanie z backupu JSON i migracja z moneymatter                | Brak     | P1 / M              | Wymaga ledgera: salda przeliczane z transakcji                  |
+| Import OFX/QFX, YNAB, Wallet, MS Money                              | Brak     | P2 / M              |                                                                 |
+| Import z dowolnego tekstu/wyciagu (AI)                              | Brak     | P3 / M              | Zalezy od AI                                                    |
 
 ## 15. AI i MCP
 
