@@ -1,7 +1,8 @@
 import { Money } from '~/components/money';
+import { formatPercent } from '~/lib/format';
 import { barPercent, type Slice } from '~/lib/shares';
 
-/** Fixed chart palette tokens (design/ui-direction-c-light.md, 2a); series 8+ share the neutral "other". */
+/** Fixed chart palette tokens (DESIGN.md, Colors); series 8 and later share the neutral "other". */
 const SERIES_VAR = (series: number | null) =>
   series === null ? 'var(--mt-chart-other)' : `var(--mt-chart-${series + 1})`;
 
@@ -44,7 +45,10 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
           return dash;
         })}
       </svg>
-      <ul className="grid min-w-0 flex-1 gap-1.5 text-sm" aria-label="Spending structure">
+      <ul
+        className="grid min-w-0 flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm"
+        aria-label="Spending structure"
+      >
         {slices.map((slice) => (
           <li key={slice.key} className="flex items-center gap-2">
             <span
@@ -52,9 +56,9 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
               className={`size-3 shrink-0 ${SWATCH_SHAPES[slice.series ?? 6]}`}
               style={{ background: SERIES_VAR(slice.series) }}
             />
-            <span className="truncate">{slice.label}</span>
-            <span className="ml-auto font-mono tabular-nums text-muted-foreground">{slice.percent}%</span>
-            <Money amount={slice.amount} currency={currency} className="w-28 text-right" />
+            <span className="min-w-0 truncate">{slice.label}</span>
+            <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{formatPercent(slice.percent)}</span>
+            <Money amount={slice.amount} currency={currency} className="min-w-24 shrink-0 text-right" />
           </li>
         ))}
       </ul>

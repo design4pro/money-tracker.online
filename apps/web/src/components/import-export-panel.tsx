@@ -6,6 +6,7 @@ import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { ApiError, apiSend } from '~/lib/api-client';
+import { formatCount, formatDateTime } from '~/lib/format';
 
 import { CSV_IMPORT_FIELDS, CSV_REQUIRED_FIELDS } from '@mt/shared';
 import type { CsvColumnMapping, CsvImportField, ImportBatchDto, ImportColumnsDto, ImportProblemDto } from '@mt/shared';
@@ -260,15 +261,15 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
           <TableBody>
             {batches.map((batch) => (
               <TableRow key={batch.id}>
-                <TableCell>{new Date(batch.createdAt).toLocaleString()}</TableCell>
-                <TableCell className="text-right tabular-nums">{batch.rowCount}</TableCell>
-                <TableCell className="text-right tabular-nums">{batch.active}</TableCell>
+                <TableCell>{formatDateTime(batch.createdAt)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatCount(batch.rowCount)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatCount(batch.active)}</TableCell>
                 <TableCell>
                   <Button
                     variant="outline"
                     size="sm"
                     disabled={pending || batch.active === 0}
-                    aria-label={`Undo import of ${batch.rowCount} transactions from ${new Date(batch.createdAt).toLocaleString()}`}
+                    aria-label={`Undo import of ${batch.rowCount} transactions from ${formatDateTime(batch.createdAt)}`}
                     onClick={() =>
                       run(async () => {
                         await apiSend('POST', `/api/import/batches/${batch.id}/undo`);

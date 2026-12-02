@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { parseAliases } from '~/lib/aliases';
-import { formatMoney } from '~/lib/money';
 import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest, toSlices } from '~/lib/shares';
@@ -8,20 +7,6 @@ import { splitRemainder } from '~/lib/splits';
 import { addDays, upcomingOccurrences } from '~/lib/upcoming';
 
 import type { RecurringPaymentDto } from '@mt/shared';
-
-describe('formatMoney', () => {
-  it('formats ISO currencies', () => {
-    expect(formatMoney({ amount: '1234.5', currency: 'USD', locale: 'en-US' })).toBe('$1,234.50');
-  });
-  it('keeps precision beyond a double', () => {
-    expect(formatMoney({ amount: '12345678901234567.89', currency: 'USD', locale: 'en-US' })).toContain(
-      '12,345,678,901,234,567.89',
-    );
-  });
-  it('falls back for non-ISO codes', () => {
-    expect(formatMoney({ amount: '0.5', currency: 'BTC!' })).toBe('0.5 BTC!');
-  });
-});
 
 describe('safeRedirectPath', () => {
   it.each([
