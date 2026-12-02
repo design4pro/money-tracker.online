@@ -21,6 +21,7 @@ import { AccountsTable } from '~/components/accounts-table';
 import { DashboardView } from '~/components/dashboard-view';
 import { LoginForm, verificationOutcome, verificationURL } from '~/components/login-form';
 import { ForgotPasswordForm, ResetPasswordForm } from '~/components/password-reset-forms';
+import { ConfirmDialog } from '~/components/row-actions';
 import { TransactionsTable } from '~/components/transactions-table';
 
 const account: AccountDto = {
@@ -395,9 +396,50 @@ describe('DashboardView', () => {
     expect(within(table).getByRole('row', { name: /February 2026/ })).toHaveTextContent('USD 570.00');
   });
 
+  it('shows a tiny but real share as "<0.1%", not as nothing', () => {
+    const byCategory = [
+      { categoryId: null, amount: '100000' },
+      { categoryId: 'c1', amount: '5' },
+    ];
+    render(<DashboardView overview={{ ...overview, byCategory }} categories={categories} recent={[]} />);
+    const legend = screen.getByRole('list', { name: 'Spending structure' });
+    expect(within(legend).getByText('<0.1%')).toBeInTheDocument();
+    expect(within(legend).queryByText('0%')).not.toBeInTheDocument();
+  });
+
   it('says so when nothing was spent', () => {
     render(<DashboardView overview={{ ...overview, byCategory: [] }} categories={categories} recent={[]} />);
     expect(screen.getByText('No spending this month.')).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Spending by category' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ConfirmDialog', () => {
+  it('shows a failed action inside the dialog, where it can be seen and heard', () => {
+    render(
+      <ConfirmDialog
+        open
+        title="Delete payee Shop?"
+        confirmLabel="Delete payee"
+        error="The payee could not be deleted."
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Delete payee Shop?' });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('The payee could not be deleted.');
+  });
+
+  it('shows no alert while nothing has failed', () => {
+    render(
+      <ConfirmDialog
+        open
+        title="Delete payee Shop?"
+        confirmLabel="Delete payee"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
   });
 });

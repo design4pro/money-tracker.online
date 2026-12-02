@@ -153,8 +153,8 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
           </p>
         )}
       </div>
-      {/* Errors of the line form show inside its dialog; the rest show here. */}
-      {!formOpen && <FormError message={error} />}
+      {/* Errors of the line form and of a delete show inside their dialogs; the rest show here. */}
+      {!formOpen && !confirming && <FormError message={error} />}
 
       <FormDialog open={formOpen} onClose={closeForm} title={editing ? `Edit line ${editing.name}` : 'Add budget line'}>
         <form key={editing?.id ?? 'new'} onSubmit={handleLineSubmit} className="grid gap-4">
@@ -211,7 +211,11 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
         title={`Delete line ${confirming?.name ?? ''}?`}
         confirmLabel="Delete line"
         pending={pending}
-        onCancel={() => setConfirming(null)}
+        error={confirming ? error : null}
+        onCancel={() => {
+          setConfirming(null);
+          setError(null);
+        }}
         onConfirm={() => {
           if (!confirming) return;
           void run(
@@ -238,7 +242,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                 <TableHead scope="col" className="w-36 text-right">
                   Spent
                 </TableHead>
-                <TableHead scope="col" className="w-40 text-right">
+                <TableHead scope="col" className="w-44 text-right">
                   Remaining
                 </TableHead>
                 <TableHead scope="col" className="w-22">
@@ -298,7 +302,10 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                   <TableCell className={cn('text-right font-medium', LIST.remaining)}>
                     <ListLabel>Left</ListLabel>
                     <Money amount={line.remaining} currency={currency} />
-                    {line.remaining.startsWith('-') && <span className="ml-1 text-sm text-destructive">over</span>}
+                    {/* In the table the minus and the danger colour say it; the list spells it out. */}
+                    {line.remaining.startsWith('-') && (
+                      <span className="ml-1 hidden text-sm text-destructive @max-3xl:inline">over</span>
+                    )}
                   </TableCell>
                   <TableCell className={cn('py-1', LIST.actions)}>
                     <RowActions

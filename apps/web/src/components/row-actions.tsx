@@ -1,5 +1,6 @@
 import { Ellipsis, type LucideIcon } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
+import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '~/components/ui/dialog';
 import {
@@ -105,13 +106,17 @@ function MenuItem({ item, onPick }: { item: RowAction; onPick: () => void }) {
   );
 }
 
-/** Asks before an action that cannot be undone. The confirm button names the action, e.g. "Delete payee". */
+/**
+ * Asks before an action that cannot be undone. The confirm button names the action, e.g. "Delete payee".
+ * A failed action keeps the dialog open and shows `error` inside it, because the page behind the dialog is hidden.
+ */
 export function ConfirmDialog({
   open,
   title,
   children,
   confirmLabel,
   pending = false,
+  error = null,
   onConfirm,
   onCancel,
 }: {
@@ -120,6 +125,7 @@ export function ConfirmDialog({
   children?: ReactNode;
   confirmLabel: string;
   pending?: boolean;
+  error?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -128,6 +134,7 @@ export function ConfirmDialog({
       <DialogContent className="sm:max-w-md" {...(children ? {} : { 'aria-describedby': undefined })}>
         <DialogTitle className="pr-10 font-heading text-lg font-semibold">{title}</DialogTitle>
         {children && <DialogDescription asChild>{<div className="grid gap-2">{children}</div>}</DialogDescription>}
+        <FormError message={error} />
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
             Cancel

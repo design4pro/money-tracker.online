@@ -125,7 +125,11 @@ export function PayeesPanel({ payees, onChanged }: Props) {
         title={`Delete payee ${confirmingPayee?.name ?? ''}?`}
         confirmLabel="Delete payee"
         pending={pending}
-        onCancel={() => setConfirming(null)}
+        error={confirmingPayee ? error : null}
+        onCancel={() => {
+          setConfirming(null);
+          setError(null);
+        }}
         onConfirm={() => {
           if (!confirmingPayee) return;
           void run(

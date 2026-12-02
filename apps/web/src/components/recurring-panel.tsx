@@ -272,7 +272,11 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
         title={`Delete recurring payment ${confirmingRule?.name ?? ''}?`}
         confirmLabel="Delete recurring payment"
         pending={pending}
-        onCancel={() => setConfirming(null)}
+        error={confirmingRule ? error : null}
+        onCancel={() => {
+          setConfirming(null);
+          setError(null);
+        }}
         onConfirm={() => {
           if (!confirmingRule) return;
           void run(
