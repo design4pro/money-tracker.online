@@ -5,6 +5,7 @@ import { env } from 'cloudflare:workers';
 import { transactionQuery } from '@mt/shared';
 import type {
   AccountDto,
+  AuthFeaturesDto,
   CategoryDto,
   SessionUserDto,
   SettingsDto,
@@ -49,6 +50,12 @@ export const listCurrenciesFn = createServerFn({ method: 'GET' }).handler(
 export const listCategoriesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<CategoryDto[]> => {
   const { data } = await apiGet<CategoryDto[]>('/api/categories');
   return data ?? [];
+});
+
+/** Public: tells the sign-in screen which optional sign-in methods the API has configured. */
+export const getAuthFeaturesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<AuthFeaturesDto> => {
+  const { data } = await apiGet<AuthFeaturesDto>('/api/auth-features');
+  return data ?? { emailVerification: false, google: false, github: false };
 });
 
 export const listTagsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<TagDto[]> => {

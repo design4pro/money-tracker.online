@@ -3,3 +3,11 @@ BETTER_AUTH_SECRET=change-me-to-at-least-32-random-characters
 BASE_URL=http://localhost:5173
 # Origin of the web app (it proxies /api to this Worker); 5173 is `vite dev` in apps/web.
 TRUSTED_ORIGINS=http://localhost:5173
+
+# Optional: each feature switches on only when its values are set (see README, "Email and social sign-in").
+# RESEND_API_KEY=
+# EMAIL_FROM=money-tracker <no-reply@mail.example.com>
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
+# GITHUB_CLIENT_ID=
+# GITHUB_CLIENT_SECRET=

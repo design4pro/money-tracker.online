@@ -4,14 +4,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccountDto, CategoryDto, OverviewDto, TransactionDto } from '@mt/shared';
 
-const { signIn, signUp } = vi.hoisted(() => ({ signIn: vi.fn(), signUp: vi.fn() }));
-vi.mock('~/lib/auth-client', () => ({ authClient: { signIn: { email: signIn }, signUp: { email: signUp } } }));
+const { signIn, signUp, social, requestPasswordReset, resetPassword } = vi.hoisted(() => ({
+  signIn: vi.fn(),
+  signUp: vi.fn(),
+  social: vi.fn(),
+  requestPasswordReset: vi.fn(),
+  resetPassword: vi.fn(),
+}));
+vi.mock('~/lib/auth-client', () => ({
+  authClient: { signIn: { email: signIn, social }, signUp: { email: signUp }, requestPasswordReset, resetPassword },
+}));
 // The server function module imports `cloudflare:workers`, which only exists in a Worker.
 vi.mock('~/server/api', () => ({ listTransactionsFn: vi.fn() }));
 
 import { AccountsTable } from '~/components/accounts-table';
 import { DashboardView } from '~/components/dashboard-view';
 import { LoginForm } from '~/components/login-form';
+import { ForgotPasswordForm, ResetPasswordForm } from '~/components/password-reset-forms';
 import { TransactionsTable } from '~/components/transactions-table';
 
 const account: AccountDto = {
@@ -76,7 +85,81 @@ describe('LoginForm', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'a@b.co');
     await userEvent.type(screen.getByLabelText('Password'), 'password123');
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(signUp).toHaveBeenCalledWith({ email: 'a@b.co', password: 'password123', name: 'Ada' });
+    expect(signUp).toHaveBeenCalledWith({
+      email: 'a@b.co',
+      password: 'password123',
+      name: 'Ada',
+      callbackURL: '/accounts',
+    });
+  });
+});
+
+describe('LoginForm optional sign-in methods', () => {
+  beforeEach(() => vi.clearAllMocks());
+  const features = { emailVerification: false, google: false, github: false };
+
+  it('offers only the configured providers and starts the OAuth flow', async () => {
+    social.mockResolvedValue({ error: null });
+    render(<LoginForm onSuccess={vi.fn()} features={{ ...features, github: true }} />);
+    expect(screen.queryByRole('button', { name: /Google/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Continue with GitHub' }));
+    expect(social).toHaveBeenCalledWith({ provider: 'github', callbackURL: '/accounts' });
+  });
+
+  it('shows nothing extra without configuration', () => {
+    render(<LoginForm onSuccess={vi.fn()} features={features} />);
+    expect(screen.queryByText(/Continue with/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Forgot/ })).not.toBeInTheDocument();
+  });
+
+  it('asks to verify the address after sign-up instead of signing in', async () => {
+    signUp.mockResolvedValue({ error: null });
+    const onSuccess = vi.fn();
+    render(<LoginForm onSuccess={onSuccess} features={{ ...features, emailVerification: true }} />);
+    expect(screen.getByRole('link', { name: 'Forgot your password?' })).toHaveAttribute('href', '/forgot-password');
+    await userEvent.click(screen.getByRole('button', { name: /create one/i }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Ada');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.co');
+    await userEvent.type(screen.getByLabelText('Password'), 'password123');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('verification link to a@b.co');
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe('password reset forms', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('requests a reset link and gives the same answer for any address', async () => {
+    requestPasswordReset.mockResolvedValue({ error: null });
+    render(<ForgotPasswordForm />);
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.co');
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    expect(requestPasswordReset).toHaveBeenCalledWith({
+      email: 'a@b.co',
+      redirectTo: `${location.origin}/reset-password`,
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('If an account exists');
+  });
+
+  it('sets the new password with the token and reports a bad token', async () => {
+    resetPassword.mockResolvedValueOnce({ error: { message: 'Invalid token' } });
+    const onDone = vi.fn();
+    render(<ResetPasswordForm token="tok" onDone={onDone} />);
+    await userEvent.type(screen.getByLabelText('New password'), 'a brand new password');
+    await userEvent.click(screen.getByRole('button', { name: 'Save new password' }));
+    expect(resetPassword).toHaveBeenCalledWith({ newPassword: 'a brand new password', token: 'tok' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid token');
+    expect(onDone).not.toHaveBeenCalled();
+
+    resetPassword.mockResolvedValueOnce({ error: null });
+    await userEvent.click(screen.getByRole('button', { name: 'Save new password' }));
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('explains a link without a token', () => {
+    render(<ResetPasswordForm token={undefined} onDone={vi.fn()} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('missing its token');
   });
 });
 

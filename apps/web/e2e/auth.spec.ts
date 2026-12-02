@@ -52,3 +52,10 @@ test('a second account cannot reuse an email', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
 });
+
+test('without email or OAuth secrets the sign-in screen offers only email and password', async ({ page }) => {
+  await page.goto('/login');
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByText(/Continue with/)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Forgot your password?' })).toHaveCount(0);
+});
