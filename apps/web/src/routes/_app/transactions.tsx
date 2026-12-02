@@ -115,7 +115,13 @@ function TransactionsPage() {
         />
       ) : (
         <>
-          <TransactionForm accounts={accounts} categories={categories} defaultAccountId={accountId} onDone={refresh} />
+          <TransactionForm
+            accounts={accounts}
+            categories={categories}
+            tags={tags}
+            defaultAccountId={accountId}
+            onDone={refresh}
+          />
           {accounts.length > 1 && (
             <Button variant="outline" className="mb-6" onClick={() => setTransferring(true)}>
               Transfer between accounts
