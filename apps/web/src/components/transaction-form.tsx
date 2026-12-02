@@ -7,7 +7,7 @@ import { Label } from '~/components/ui/label';
 import { Select } from '~/components/ui/select';
 import { apiSend } from '~/lib/api-client';
 
-import type { AccountDto, CategoryDto, TransactionDto } from '@mt/shared';
+import { categoryPath, orderTree, type AccountDto, type CategoryDto, type TransactionDto } from '@mt/shared';
 
 interface Props {
   accounts: AccountDto[];
@@ -133,7 +133,7 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
               <option value="">No category</option>
               {selectable.map((category) => (
                 <option key={category.id} value={category.id}>
-                  {category.name}
+                  {categoryPath(category.id, categories)}
                 </option>
               ))}
             </Select>

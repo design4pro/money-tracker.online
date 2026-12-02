@@ -138,29 +138,92 @@ describe('accounts', () => {
 });
 
 describe('categories', () => {
+  type Category = { id: string; name: string; parentId: string | null; key: string | null };
+  const create = async (client: Client, name: string, parentId?: string) =>
+    (await client.json<Category>('/api/categories', { body: { name, color: '#ff0000', parentId } })).body;
+  const list = async (client: Client) => (await client.json<Category[]>('/api/categories')).body;
+
+  it('starts every user with the starter set, subcategories included', async () => {
+    const categories = await list(alice);
+    const food = categories.find((c) => c.key === 'food')!;
+    expect(categories.find((c) => c.key === 'groceries')!.parentId).toBe(food.id);
+    expect(await list(bob)).not.toEqual(
+      expect.arrayContaining(categories.map((c) => expect.objectContaining({ id: c.id }))),
+    );
+  });
+
   it('creates, nests, updates and deletes', async () => {
-    const parent = (await alice.json('/api/categories', { body: { name: 'Food', color: '#ff0000' } })).body;
-    const child = (
-      await alice.json('/api/categories', { body: { name: 'Coffee', color: '#00ff00', parentId: parent.id } })
-    ).body;
+    const parent = await create(alice, 'Pets');
+    const child = await create(alice, 'Vet', parent.id);
     expect(child.parentId).toBe(parent.id);
 
-    const renamed = await alice.json(`/api/categories/${child.id}`, { method: 'PATCH', body: { name: 'Espresso' } });
-    expect(renamed.body.name).toBe('Espresso');
+    const renamed = await alice.json(`/api/categories/${child.id}`, { method: 'PATCH', body: { name: 'Doctor' } });
+    expect(renamed.body.name).toBe('Doctor');
 
+    expect((await alice.json(`/api/categories/${child.id}`, { method: 'DELETE' })).status).toBe(204);
     expect((await alice.json(`/api/categories/${parent.id}`, { method: 'DELETE' })).status).toBe(204);
-    const list = await alice.json<{ id: string; parentId: string | null }[]>('/api/categories');
-    expect(list.body).toHaveLength(1);
-    expect(list.body[0]!.parentId).toBeNull();
+    expect((await list(alice)).map((c) => c.name)).not.toContain('Pets');
+  });
+
+  it('limits nesting to three levels and refuses loops and bad parents', async () => {
+    const a = await create(alice, 'A');
+    const b = await create(alice, 'B', a.id);
+    const c = await create(alice, 'C', b.id);
+    expect(
+      (await alice.json('/api/categories', { body: { name: 'D', color: '#000000', parentId: c.id } })).status,
+    ).toBe(422);
+
+    const move = (id: string, parentId: string | null) =>
+      alice.json(`/api/categories/${id}`, { method: 'PATCH', body: { parentId } });
+    expect((await move(a.id, c.id)).status).toBe(422); // under its own subcategory
+    expect((await move(a.id, a.id)).status).toBe(422); // under itself
+    const other = await create(alice, 'Other');
+    expect((await move(other.id, b.id)).status).toBe(200); // level 3 is fine
+    expect((await move(a.id, other.id)).status).toBe(422); // a's subtree would reach level 5
+    expect((await move(c.id, null)).body.parentId).toBeNull(); // back to a root
   });
 
   it('validates colors and parents, and isolates users', async () => {
     expect((await alice.json('/api/categories', { body: { name: 'x', color: 'red' } })).status).toBe(422);
-    const bobs = (await bob.json('/api/categories', { body: { name: 'Bob', color: '#000000' } })).body;
+    const bobs = await create(bob, 'Bob');
     expect(
       (await alice.json('/api/categories', { body: { name: 'x', color: '#000000', parentId: bobs.id } })).status,
     ).toBe(422);
     expect((await alice.json(`/api/categories/${bobs.id}`, { method: 'DELETE' })).status).toBe(404);
+    expect((await alice.json(`/api/categories/${bobs.id}/transaction-count`)).status).toBe(404);
+  });
+
+  it('refuses to delete a category with subcategories or with transactions until they are reassigned', async () => {
+    const parent = await create(alice, 'Parent');
+    const child = await create(alice, 'Child', parent.id);
+    const target = await create(alice, 'Target');
+    const account = await createAccount(alice);
+    const tx = (await alice.json('/api/transactions', { body: { ...expense(account.id, '5'), categoryId: child.id } }))
+      .body;
+
+    expect((await alice.json(`/api/categories/${parent.id}`, { method: 'DELETE' })).status).toBe(409);
+    expect((await alice.json(`/api/categories/${child.id}/transaction-count`)).body).toEqual({ count: 1 });
+
+    const blocked = await alice.json(`/api/categories/${child.id}`, { method: 'DELETE' });
+    expect(blocked).toMatchObject({ status: 409, body: { error: 'category_has_transactions', transactionCount: 1 } });
+    expect((await alice.json(`/api/categories/${child.id}?replaceWith=${child.id}`, { method: 'DELETE' })).status).toBe(
+      422,
+    );
+    expect((await alice.json(`/api/categories/${child.id}?replaceWith=missing`, { method: 'DELETE' })).status).toBe(
+      422,
+    );
+
+    expect(
+      (await alice.json(`/api/categories/${child.id}?replaceWith=${target.id}`, { method: 'DELETE' })).status,
+    ).toBe(204);
+    const moved = (await alice.json<{ items: { id: string; categoryId: string | null }[] }>('/api/transactions')).body
+      .items;
+    expect(moved.find((t) => t.id === tx.id)!.categoryId).toBe(target.id);
+
+    expect((await alice.json(`/api/categories/${target.id}?replaceWith=none`, { method: 'DELETE' })).status).toBe(204);
+    const cleared = (await alice.json<{ items: { id: string; categoryId: string | null }[] }>('/api/transactions')).body
+      .items;
+    expect(cleared.find((t) => t.id === tx.id)!.categoryId).toBeNull();
   });
 
   it('protects internal categories', async () => {
@@ -171,6 +234,22 @@ describe('categories', () => {
       .run();
     expect((await alice.json('/api/categories/internal1', { method: 'PATCH', body: { name: 'x' } })).status).toBe(403);
     expect((await alice.json('/api/categories/internal1', { method: 'DELETE' })).status).toBe(403);
+    expect(
+      (await alice.json('/api/categories', { body: { name: 'x', color: '#000000', parentId: 'internal1' } })).status,
+    ).toBe(422);
+  });
+
+  it("does not let a transaction use another user's category", async () => {
+    const bobs = await create(bob, 'Secret');
+    const account = await createAccount(alice);
+    expect(
+      (await alice.json('/api/transactions', { body: { ...expense(account.id, '5'), categoryId: bobs.id } })).status,
+    ).toBe(404);
+    const tx = (await alice.json('/api/transactions', { body: expense(account.id, '5') })).body;
+    expect(
+      (await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { categoryId: bobs.id } })).status,
+    ).toBe(404);
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('95');
   });
 });
 

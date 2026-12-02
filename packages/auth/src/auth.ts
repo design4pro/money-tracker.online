@@ -2,7 +2,7 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { drizzle } from 'drizzle-orm/d1';
 
-import { schema } from '@mt/db';
+import { schema, seedDefaultCategories } from '@mt/db';
 
 export interface AuthConfig {
   db: D1Database;
@@ -25,6 +25,9 @@ export function createAuth(config: AuthConfig) {
     baseURL: config.baseURL,
     trustedOrigins: config.trustedOrigins,
     emailAndPassword: { enabled: true },
+    databaseHooks: {
+      user: { create: { after: async (user) => seedDefaultCategories(config.db, user.id) } },
+    },
   });
 }
 

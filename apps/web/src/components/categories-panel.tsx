@@ -1,17 +1,21 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useState } from 'react';
+import { CategoryForm } from '~/components/category-form';
+import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { apiSend } from '~/lib/api-client';
 
+import { orderTree } from '@mt/shared';
 import type { CategoryDto } from '@mt/shared';
 
-const DEFAULT_COLOR = '#3b82f6';
+/** Indentation per nesting level, in rem. */
+const INDENT_REM = 1.25;
 
-/** Add form plus the list. Archiving hides a category from the transaction form and is reversible. */
+/**
+ * Add / edit / delete form above the category tree. Archiving hides a category from the transaction form and is
+ * reversible; deleting asks where its transactions go.
+ */
 export function CategoriesPanel({
   categories,
   onChanged,
@@ -19,15 +23,23 @@ export function CategoriesPanel({
   categories: CategoryDto[];
   onChanged: () => void | Promise<void>;
 }) {
-  const id = useId();
+  const [editing, setEditing] = useState<CategoryDto | null>(null);
+  const [deleting, setDeleting] = useState<CategoryDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const names = new Map(categories.map((c) => [c.id, c.name]));
 
-  async function run(action: () => Promise<unknown>) {
+  const done = async () => {
+    setEditing(null);
+    setDeleting(null);
+    await onChanged();
+  };
+
+  async function toggleArchived(category: CategoryDto) {
     setError(null);
     setPending(true);
     try {
-      await action();
+      await apiSend('PATCH', `/api/categories/${category.id}`, { archived: !category.archived });
       await onChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
@@ -36,40 +48,27 @@ export function CategoriesPanel({
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    void run(async () => {
-      await apiSend('POST', '/api/categories', { name: String(data.get('name')), color: String(data.get('color')) });
-      form.reset();
-    });
-  }
-
   return (
     <>
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle className="text-lg">Add category</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-3">
-            <div className="grid gap-2">
-              <Label htmlFor={`${id}-name`}>Name</Label>
-              <Input id={`${id}-name`} name="name" required maxLength={255} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor={`${id}-color`}>Color</Label>
-              <Input id={`${id}-color`} name="color" type="color" defaultValue={DEFAULT_COLOR} className="p-1" />
-            </div>
-            <div className="flex items-end">
-              <Button type="submit" disabled={pending}>
-                Add category
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+      {deleting ? (
+        <DeleteCategoryPanel
+          key={deleting.id}
+          category={deleting}
+          categories={categories}
+          onDone={done}
+          onCancel={() => setDeleting(null)}
+        />
+      ) : editing ? (
+        <CategoryForm
+          key={editing.id}
+          categories={categories}
+          category={editing}
+          onDone={done}
+          onCancel={() => setEditing(null)}
+        />
+      ) : (
+        <CategoryForm categories={categories} onDone={done} />
+      )}
       <FormError message={error} />
       {categories.length === 0 ? (
         <p className="text-muted-foreground">No categories yet.</p>
@@ -86,9 +85,14 @@ export function CategoriesPanel({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {categories.map((category) => (
+            {orderTree(categories).map(({ item: category, depth }) => (
               <TableRow key={category.id}>
-                <TableCell>{category.name}</TableCell>
+                <TableCell style={{ paddingLeft: `${1 + (depth - 1) * INDENT_REM}rem` }}>
+                  {category.name}
+                  {category.parentId && (
+                    <span className="sr-only"> (subcategory of {names.get(category.parentId)})</span>
+                  )}
+                </TableCell>
                 <TableCell>
                   {/* The hex value is printed too, so the color is not the only carrier of information. */}
                   <span
@@ -99,19 +103,41 @@ export function CategoriesPanel({
                   {category.color}
                 </TableCell>
                 <TableCell>{category.archived ? 'Archived' : 'Active'}</TableCell>
-                <TableCell>
+                <TableCell className="whitespace-nowrap">
                   {category.type === 'custom' && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={pending}
-                      aria-label={`${category.archived ? 'Restore' : 'Archive'} category ${category.name}`}
-                      onClick={() =>
-                        run(() => apiSend('PATCH', `/api/categories/${category.id}`, { archived: !category.archived }))
-                      }
-                    >
-                      {category.archived ? 'Restore' : 'Archive'}
-                    </Button>
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Edit category ${category.name}`}
+                        onClick={() => {
+                          setDeleting(null);
+                          setEditing(category);
+                        }}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={pending}
+                        aria-label={`${category.archived ? 'Restore' : 'Archive'} category ${category.name}`}
+                        onClick={() => toggleArchived(category)}
+                      >
+                        {category.archived ? 'Restore' : 'Archive'}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Delete category ${category.name}`}
+                        onClick={() => {
+                          setEditing(null);
+                          setDeleting(category);
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    </>
                   )}
                 </TableCell>
               </TableRow>

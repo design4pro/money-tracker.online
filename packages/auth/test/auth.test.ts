@@ -31,10 +31,25 @@ const cookiesOf = (res: Response) =>
     .join('; ');
 
 beforeEach(async () => {
-  await env.DB.batch(['session', 'account', 'verification', 'user'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(
+    ['categories', 'session', 'account', 'verification', 'user'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+  );
 });
 
 describe('Better Auth on D1', () => {
+  it('gives a new user the starter categories, with subcategories pointing at their parent', async () => {
+    const { user } = await (await signUp()).json<{ user: { id: string } }>();
+    const rows = (
+      await env.DB.prepare('SELECT key, parent_id, id FROM categories WHERE user_id = ?')
+        .bind(user.id)
+        .all<{ key: string; parent_id: string | null; id: string }>()
+    ).results;
+    expect(rows.map((r) => r.key)).toEqual(expect.arrayContaining(['food', 'groceries', 'other']));
+    const food = rows.find((r) => r.key === 'food')!;
+    expect(rows.find((r) => r.key === 'groceries')!.parent_id).toBe(food.id);
+    expect(food.parent_id).toBeNull();
+  });
+
   it('signs a user up and stores the user and a hashed password', async () => {
     const res = await signUp();
     expect(res.status).toBe(200);
