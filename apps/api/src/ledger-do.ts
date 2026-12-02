@@ -9,6 +9,7 @@ import {
   purgeTrash,
   restoreTransaction,
   restoreTransactions,
+  setTransferTrashed,
   trashTransaction,
   trashTransactions,
   updateTransaction,
@@ -48,6 +49,10 @@ export class LedgerDO extends DurableObject<Bindings> {
 
   createTransaction(input: WithoutUser<CreateTransactionInput>): Promise<string> {
     return this.#serial(() => createTransaction(this.env.DB, { ...input, userId: this.#userId() }));
+  }
+
+  setTransferTrashed(transferId: string, trashed: boolean): Promise<void> {
+    return this.#serial(() => setTransferTrashed(this.env.DB, { userId: this.#userId(), transferId, trashed }));
   }
 
   adjustBalance(input: WithoutUser<AdjustBalanceInput>): Promise<string> {

@@ -58,7 +58,7 @@ export async function purgeTrash(db: D1Database, p: { userId: string; olderThan:
   const { results } = await db
     .prepare(
       `DELETE FROM transactions
-       WHERE user_id = ? AND deleted_at IS NOT NULL AND deleted_at < ? AND transfer_id IS NULL
+       WHERE user_id = ? AND deleted_at IS NOT NULL AND deleted_at < ?
        RETURNING id`,
     )
     .bind(p.userId, p.olderThan.getTime())
@@ -71,7 +71,7 @@ export async function usersWithExpiredTrash(db: D1Database, olderThan: Date): Pr
   const { results } = await db
     .prepare(
       `SELECT DISTINCT user_id FROM transactions
-       WHERE deleted_at IS NOT NULL AND deleted_at < ? AND transfer_id IS NULL`,
+       WHERE deleted_at IS NOT NULL AND deleted_at < ?`,
     )
     .bind(olderThan.getTime())
     .all<{ user_id: string }>();

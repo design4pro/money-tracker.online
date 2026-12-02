@@ -35,6 +35,7 @@ const tx = (over: Partial<TransactionDto>): TransactionDto => ({
   time: '2026-01-02T00:00:00.000Z',
   note: 'Coffee',
   isPlanned: false,
+  transferId: null,
   ...over,
 });
 
@@ -203,5 +204,26 @@ describe('AccountsTable actions', () => {
   it('shows no action buttons without a handler', () => {
     render(<AccountsTable accounts={[account]} />);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('TransactionsTable transfer legs', () => {
+  it('marks transfer legs, offers no edit or bulk selection, and still trashes them', async () => {
+    const onTrash = vi.fn();
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        categories={[]}
+        initialPage={{ items: [tx({ transferId: 'tr1', note: null })], nextCursor: null }}
+        onEdit={vi.fn()}
+        onTrash={onTrash}
+        selection={{ selected: new Set(), onToggle: vi.fn(), onToggleAll: vi.fn() }}
+      />,
+    );
+    expect(screen.getByText('Transfer')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Edit transaction/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Select transaction/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Trash transaction/ }));
+    expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
   });
 });
