@@ -1616,3 +1616,129 @@ describe('csv export and import', () => {
     expect(notes).toEqual(["'-5", '=1+1']);
   });
 });
+
+describe('transaction splits', () => {
+  const category = async (client: Client, name: string) =>
+    (await client.json('/api/categories', { body: { name, color: '#ff0000' } })).body;
+  const put = (client: Client, id: string, splits: unknown[]) =>
+    client.json(`/api/transactions/${id}/splits`, { method: 'PUT', body: { splits } });
+  const post = (client: Client, body: Record<string, unknown>) => client.json('/api/transactions', { body });
+
+  it('stores splits that add up to the amount, lists them and clears them with an empty list', async () => {
+    const account = await createAccount(alice);
+    const food = await category(alice, 'Food');
+    const home = await category(alice, 'Home');
+    const tx = (await post(alice, expense(account.id, '100'))).body;
+
+    const saved = await put(alice, tx.id, [
+      { categoryId: food.id, amount: '60.5', note: 'groceries' },
+      { categoryId: home.id, amount: '39.5' },
+    ]);
+    expect(saved.status).toBe(200);
+    expect(saved.body.splits).toMatchObject([
+      { categoryId: food.id, amount: '60.5', note: 'groceries' },
+      { categoryId: home.id, amount: '39.5', note: null },
+    ]);
+
+    const list = (await alice.json<{ items: { id: string; splits: unknown[] }[] }>('/api/transactions')).body.items;
+    expect(list[0]!.splits).toHaveLength(2);
+    // Replacing is a whole-list operation; an empty list removes the splits.
+    expect((await put(alice, tx.id, [])).body).toEqual({ splits: [] });
+    expect((await alice.json<{ items: { splits: unknown[] }[] }>('/api/transactions')).body.items[0]!.splits).toEqual(
+      [],
+    );
+  });
+
+  it('refuses a wrong total, a single part, a non-positive part, a transfer and foreign data', async () => {
+    const account = await createAccount(alice);
+    const other = await createAccount(alice, { name: 'Other', initialBalance: '0' });
+    const food = await category(alice, 'Food');
+    const theirs = await category(bob, 'Theirs');
+    const tx = (await post(alice, expense(account.id, '10'))).body;
+
+    const mismatch = await put(alice, tx.id, [{ amount: '4' }, { amount: '5.99' }]);
+    expect(mismatch.status).toBe(422);
+    expect(mismatch.body).toMatchObject({ error: 'splits_total_mismatch', expected: '10', actual: '9.99' });
+    expect((await put(alice, tx.id, [{ amount: '10' }])).status).toBe(422);
+    expect((await put(alice, tx.id, [{ amount: '12' }, { amount: '-2' }])).status).toBe(422);
+    expect((await put(alice, tx.id, [{ amount: '5', categoryId: theirs.id }, { amount: '5' }])).status).toBe(404);
+    expect((await put(bob, tx.id, [{ amount: '5' }, { amount: '5' }])).status).toBe(404);
+
+    const transfer = (
+      await alice.json('/api/transfers', {
+        body: {
+          fromAccountId: account.id,
+          toAccountId: other.id,
+          fromAmount: '5',
+          toAmount: '5',
+          refAmount: '5',
+          time: '2026-01-10T12:00:00.000Z',
+        },
+      })
+    ).body;
+    const [leg] = (
+      await alice.json<{ items: { id: string; transferId: string | null }[] }>('/api/transactions')
+    ).body.items.filter((row) => row.transferId === transfer.transferId);
+    const refused = await put(alice, leg!.id, [{ amount: '2.5', categoryId: food.id }, { amount: '2.5' }]);
+    expect(refused.body).toEqual({ error: 'transfer_not_splittable' });
+  });
+
+  it('keeps the amount fixed while splits exist and deletes them with the transaction', async () => {
+    const account = await createAccount(alice);
+    const tx = (await post(alice, expense(account.id, '10'))).body;
+    await put(alice, tx.id, [{ amount: '4' }, { amount: '6' }]);
+
+    const blocked = await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { amount: '12' } });
+    expect(blocked).toMatchObject({ status: 409, body: { error: 'transaction_has_splits' } });
+    expect((await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { note: 'ok' } })).status).toBe(
+      200,
+    );
+
+    await alice.json(`/api/transactions/${tx.id}/trash`, { method: 'POST' });
+    expect((await alice.json('/api/transactions/bulk-delete', { body: { ids: [tx.id] } })).status).toBe(200);
+    const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM transaction_splits').first<{ n: number }>();
+    expect(left!.n).toBe(0);
+  });
+
+  it('matches the category filter through the categories of the splits', async () => {
+    const account = await createAccount(alice);
+    const food = await category(alice, 'Food');
+    const home = await category(alice, 'Home');
+    const split = (await post(alice, { ...expense(account.id, '10'), note: 'split' })).body;
+    await post(alice, { ...expense(account.id, '3'), note: 'plain', categoryId: home.id });
+    await put(alice, split.id, [
+      { amount: '4', categoryId: food.id },
+      { amount: '6', categoryId: home.id },
+    ]);
+    const notes = async (id: string) =>
+      (await alice.json<{ items: { note: string }[] }>(`/api/transactions?categoryId=${id}`)).body.items.map(
+        (t) => t.note,
+      );
+    expect(await notes(food.id)).toEqual(['split']);
+    expect((await notes(home.id)).sort()).toEqual(['plain', 'split']);
+  });
+
+  it('counts a split transaction by its splits in analytics and budget, sharing the base amount exactly', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const food = await category(alice, 'Food');
+    const home = await category(alice, 'Home');
+    // 3 parts of 1/3 each: the base amount 10.00 must still add up to 10.00 after rounding.
+    const tx = (await post(alice, { ...expense(account.id, '30', '2026-03-05T12:00:00.000Z'), refAmount: '10' })).body;
+    await put(alice, tx.id, [
+      { amount: '10', categoryId: food.id },
+      { amount: '10', categoryId: home.id },
+      { amount: '10', categoryId: food.id },
+    ]);
+    const march = (await alice.json('/api/analytics/overview?month=2026-03&months=1')).body;
+    expect(march.totals.expense).toBe('10');
+    expect(march.byCategory).toEqual([
+      { categoryId: food.id, amount: '6.67' },
+      { categoryId: home.id, amount: '3.33' },
+    ]);
+
+    const line = (await alice.json('/api/budget/lines', { body: { name: 'Food', categoryIds: [food.id] } })).body;
+    const budget = (await alice.json('/api/budget?month=2026-03')).body;
+    expect(budget.lines.find((l: { id: string }) => l.id === line.id).spent).toBe('6.67');
+    expect(budget.unbudgeted).toBe('3.33');
+  });
+});

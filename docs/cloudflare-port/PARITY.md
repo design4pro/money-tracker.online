@@ -86,28 +86,28 @@ Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, rese
 
 ## 4. Transakcje
 
-| Funkcja                                                                               | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                        |
-| ------------------------------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------------- |
-| Dodanie, edycja (kwota, typ, data, notatka, kategoria), lista z kursorem, filtr konta | Zrobione | -                   |                                                                           |
-| Kosz, przywracanie                                                                    | Zrobione | -                   |                                                                           |
-| Trwale usuniecie z kosza i cron czyszczacy (`transactions-trash-purge`)               | Brak     | P0 / S              |                                                                           |
-| Zmiana konta istniejacej transakcji                                                   | Brak     | P0 / M              | Dwa CAS na dwoch kontach, korekta `refAmount` i walut                     |
-| Operacje masowe (kategoria, notatka, wykluczenie ze statystyk, kosz, usuniecie)       | Brak     | P0 / M              | Upstream: `bulk-update`, `bulk-delete`; w ledgerze jedna paczka na konto  |
-| Pelne filtrowanie i wyszukiwanie (daty, kwoty, kategoria, typ, tekst)                 | Brak     | P0 / M              | `get-transactions` upstream; indeksy w D1                                 |
-| Podsumowanie transakcji, planowane (planned) i ich UI                                 | Brak     | P0 / S              | Flaga `isPlanned` jest w ledgerze, brak UI i podsumowania                 |
-| Wykluczenie ze statystyk, oryginalna waluta                                           | Brak     | P1 / S              |                                                                           |
-| Tagi                                                                                  | Zrobione | P2 / S              | Tagi i filtr gotowe; brak przypomnien (`tag-reminders`) i tagow kategorii |
-| Platnicy (payees) i aliasy: strona, wybor w formularzu, filtr                         | Zrobione | -                   |                                                                           |
-| Ignorowane nazwy platnikow                                                            | Brak     | P2 / S              | Ma sens dopiero z importem CSV                                            |
-| Podzialy (splits)                                                                     | Brak     | P1 / M              | Wplywa na budzety i analityke                                             |
-| Zalaczniki (R2), faktury                                                              | Brak     | P2 / M              | R2, limity, skan nieuzywanych (cron)                                      |
-| Dopasowanie faktur i odczyt paragonow (AI)                                            | Brak     | P3 / M              | Zalezy od AI                                                              |
-| Szablony transakcji                                                                   | Brak     | P2 / S              |                                                                           |
-| Automatyzacje (reguly dla nowych transakcji)                                          | Brak     | P2 / M              |                                                                           |
-| Grupy transakcji                                                                      | Brak     | P2 / S              |                                                                           |
-| Zwroty (refunds) i rekomendacje                                                       | Brak     | P2 / M              |                                                                           |
-| Wykrywanie duplikatow, uzgadnianie (reconciliation), wiszace pending                  | Brak     | P3 / M              | Czesc ma sens tylko z bankami                                             |
-| Powiazanie z portfelem i venture                                                      | Brak     | P3 / S              | Zalezy od inwestycji                                                      |
+| Funkcja                                                                               | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                |
+| ------------------------------------------------------------------------------------- | -------- | ------------------- | --------------------------------------------------------------------------------- |
+| Dodanie, edycja (kwota, typ, data, notatka, kategoria), lista z kursorem, filtr konta | Zrobione | -                   |                                                                                   |
+| Kosz, przywracanie                                                                    | Zrobione | -                   |                                                                                   |
+| Trwale usuniecie z kosza i cron czyszczacy (`transactions-trash-purge`)               | Brak     | P0 / S              |                                                                                   |
+| Zmiana konta istniejacej transakcji                                                   | Brak     | P0 / M              | Dwa CAS na dwoch kontach, korekta `refAmount` i walut                             |
+| Operacje masowe (kategoria, notatka, wykluczenie ze statystyk, kosz, usuniecie)       | Brak     | P0 / M              | Upstream: `bulk-update`, `bulk-delete`; w ledgerze jedna paczka na konto          |
+| Pelne filtrowanie i wyszukiwanie (daty, kwoty, kategoria, typ, tekst)                 | Brak     | P0 / M              | `get-transactions` upstream; indeksy w D1                                         |
+| Podsumowanie transakcji, planowane (planned) i ich UI                                 | Brak     | P0 / S              | Flaga `isPlanned` jest w ledgerze, brak UI i podsumowania                         |
+| Wykluczenie ze statystyk, oryginalna waluta                                           | Brak     | P1 / S              |                                                                                   |
+| Tagi                                                                                  | Zrobione | P2 / S              | Tagi i filtr gotowe; brak przypomnien (`tag-reminders`) i tagow kategorii         |
+| Platnicy (payees) i aliasy: strona, wybor w formularzu, filtr                         | Zrobione | -                   |                                                                                   |
+| Ignorowane nazwy platnikow                                                            | Brak     | P2 / S              | Ma sens dopiero z importem CSV                                                    |
+| Podzialy (splits)                                                                     | Zrobione | -                   | Czesci sumuja sie do kwoty, statystyki i budzet licza po czesciach; CSV je pomija |
+| Zalaczniki (R2), faktury                                                              | Brak     | P2 / M              | R2, limity, skan nieuzywanych (cron)                                              |
+| Dopasowanie faktur i odczyt paragonow (AI)                                            | Brak     | P3 / M              | Zalezy od AI                                                                      |
+| Szablony transakcji                                                                   | Brak     | P2 / S              |                                                                                   |
+| Automatyzacje (reguly dla nowych transakcji)                                          | Brak     | P2 / M              |                                                                                   |
+| Grupy transakcji                                                                      | Brak     | P2 / S              |                                                                                   |
+| Zwroty (refunds) i rekomendacje                                                       | Brak     | P2 / M              |                                                                                   |
+| Wykrywanie duplikatow, uzgadnianie (reconciliation), wiszace pending                  | Brak     | P3 / M              | Czesc ma sens tylko z bankami                                                     |
+| Powiazanie z portfelem i venture                                                      | Brak     | P3 / S              | Zalezy od inwestycji                                                              |
 
 ## 5. Przelewy
 

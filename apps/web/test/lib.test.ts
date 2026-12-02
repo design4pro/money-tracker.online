@@ -4,6 +4,7 @@ import { formatMoney } from '~/lib/money';
 import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest } from '~/lib/shares';
+import { splitRemainder } from '~/lib/splits';
 
 describe('formatMoney', () => {
   it('formats ISO currencies', () => {
@@ -64,5 +65,13 @@ describe('bars', () => {
   it('finds the largest decimal string without float error', () => {
     expect(largest(['0.1', '0.30000000000000004', '0.3'])).toBe('0.30000000000000004');
     expect(largest([])).toBe('0');
+  });
+});
+
+describe('splitRemainder', () => {
+  it('subtracts the typed amounts exactly and ignores blank or invalid entries', () => {
+    expect(splitRemainder('10', ['4.1', '5.8'])).toBe('0.1');
+    expect(splitRemainder('10', ['', 'abc', '10'])).toBe('0');
+    expect(splitRemainder('10', ['12'])).toBe('-2');
   });
 });

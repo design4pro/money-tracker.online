@@ -31,6 +31,7 @@ import { GoalsPanel } from '~/components/goals-panel';
 import { ImportExportPanel } from '~/components/import-export-panel';
 import { PayeesPanel } from '~/components/payees-panel';
 import { RecurringPanel } from '~/components/recurring-panel';
+import { SplitsEditor } from '~/components/splits-editor';
 import { TagsPanel } from '~/components/tags-panel';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransferForm } from '~/components/transfer-form';
@@ -49,7 +50,9 @@ const transaction = {
   amount: '12.5',
   time: '2026-01-10T12:00:00.000Z',
   note: 'Coffee',
-} as TransactionDto;
+  tagIds: [],
+  splits: [],
+} as unknown as TransactionDto;
 
 const category = (over: Partial<CategoryDto>): CategoryDto => ({
   id: 'c1',
@@ -845,5 +848,77 @@ describe('ImportExportPanel', () => {
     expect(apiSend).toHaveBeenCalledWith('POST', '/api/import/batches/b1/undo');
     rerender(<ImportExportPanel batches={[{ ...batch, active: 0 }]} onChanged={vi.fn()} />);
     expect(screen.getByRole('button', { name: /^Undo import/ })).toBeDisabled();
+  });
+});
+
+describe('SplitsEditor', () => {
+  const twoCategories = [category({}), category({ id: 'c4', name: 'Home' })];
+  const open = (over: Partial<TransactionDto> = {}, onDone = vi.fn()) =>
+    render(
+      <SplitsEditor
+        transaction={{ ...transaction, currencyCode: 'USD', amount: '10', ...over }}
+        categories={twoCategories}
+        onDone={onDone}
+      />,
+    );
+
+  it('starts with the whole amount in the first part and saves only when the parts add up', async () => {
+    apiSend.mockResolvedValue({});
+    const onDone = vi.fn();
+    const user = userEvent.setup();
+    open({}, onDone);
+
+    const save = screen.getByRole('button', { name: 'Save split' });
+    expect(screen.getByLabelText('Amount of part 1')).toHaveValue('10');
+
+    await user.clear(screen.getByLabelText('Amount of part 1'));
+    await user.type(screen.getByLabelText('Amount of part 1'), '4');
+    expect(save).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Left to assign');
+    await user.type(screen.getByLabelText('Amount of part 2'), '6');
+    await user.selectOptions(screen.getByLabelText('Category of part 2'), 'c4');
+    expect(screen.getByRole('status')).toHaveTextContent('The parts add up to the amount.');
+
+    await user.click(save);
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/transactions/t1/splits', {
+      splits: [
+        { categoryId: null, amount: '4', note: null },
+        { categoryId: 'c4', amount: '6', note: null },
+      ],
+    });
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('adds a part with the remainder, removes parts down to two and removes an existing split', async () => {
+    apiSend.mockResolvedValue({});
+    const user = userEvent.setup();
+    open({
+      splits: [
+        { id: 's1', categoryId: 'c1', amount: '7', note: null },
+        { id: 's2', categoryId: null, amount: '2', note: 'tip' },
+      ],
+    });
+    expect(screen.queryByRole('button', { name: /Remove part/ })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Add part' }));
+    expect(screen.getByLabelText('Amount of part 3')).toHaveValue('1');
+    await user.click(screen.getByRole('button', { name: 'Remove part 3' }));
+    expect(screen.queryByLabelText('Amount of part 3')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Remove split' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/transactions/t1/splits', { splits: [] });
+  });
+
+  it('shows the server refusal', async () => {
+    apiSend.mockRejectedValue(new ApiError('boom', 422, 'splits_total_mismatch'));
+    const user = userEvent.setup();
+    open({
+      splits: [
+        { id: 's1', categoryId: null, amount: '5', note: null },
+        { id: 's2', categoryId: null, amount: '5', note: null },
+      ],
+    });
+    await user.click(screen.getByRole('button', { name: 'Save split' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('must add up');
   });
 });

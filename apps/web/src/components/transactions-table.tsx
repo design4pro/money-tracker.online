@@ -139,7 +139,11 @@ export function TransactionsTable({
                 <time dateTime={transaction.time}>{new Date(transaction.time).toLocaleDateString()}</time>
               </TableCell>
               <TableCell>{accountNames.get(transaction.accountId) ?? transaction.accountId}</TableCell>
-              <TableCell>{(transaction.categoryId && categoryNames.get(transaction.categoryId)) || ''}</TableCell>
+              <TableCell>
+                {transaction.splits.length > 0
+                  ? `Split: ${transaction.splits.map((s) => (s.categoryId && categoryNames.get(s.categoryId)) || 'No category').join(', ')}`
+                  : (transaction.categoryId && categoryNames.get(transaction.categoryId)) || ''}
+              </TableCell>
               <TableCell>
                 {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
                 {transaction.note ?? ''}

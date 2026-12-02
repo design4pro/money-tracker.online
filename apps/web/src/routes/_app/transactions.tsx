@@ -2,6 +2,7 @@ import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { BulkActions } from '~/components/bulk-actions';
 import { FormError } from '~/components/form-error';
+import { SplitsEditor } from '~/components/splits-editor';
 import { TransactionFilterBar } from '~/components/transaction-filter-bar';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
@@ -107,16 +108,19 @@ function TransactionsPage() {
       ) : transferring ? (
         <TransferForm accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
       ) : editing ? (
-        <TransactionForm
-          key={editing.id}
-          accounts={accounts}
-          categories={categories}
-          tags={tags}
-          payees={payees}
-          transaction={editing}
-          onDone={refresh}
-          onCancel={() => setEditing(null)}
-        />
+        <>
+          <TransactionForm
+            key={editing.id}
+            accounts={accounts}
+            categories={categories}
+            tags={tags}
+            payees={payees}
+            transaction={editing}
+            onDone={refresh}
+            onCancel={() => setEditing(null)}
+          />
+          <SplitsEditor key={`splits-${editing.id}`} transaction={editing} categories={categories} onDone={refresh} />
+        </>
       ) : (
         <>
           <TransactionForm

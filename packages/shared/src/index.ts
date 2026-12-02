@@ -17,6 +17,14 @@ export interface AccountDto {
   excludeFromStats: boolean;
 }
 
+/** One part of a divided transaction; the amounts of its parts add up to the transaction's amount. */
+export interface SplitDto {
+  id: string;
+  categoryId: string | null;
+  amount: string;
+  note: string | null;
+}
+
 export interface TransactionDto {
   id: string;
   accountId: string;
@@ -32,6 +40,8 @@ export interface TransactionDto {
   transferId: string | null;
   tagIds: string[];
   payeeId: string | null;
+  /** Empty unless the transaction is divided between categories. */
+  splits: SplitDto[];
 }
 
 export interface TagDto {
