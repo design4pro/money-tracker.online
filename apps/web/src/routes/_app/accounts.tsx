@@ -52,15 +52,14 @@ function AccountsPage() {
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold">Accounts</h1>
-      {Active && panel ? (
+      <AccountForm currencies={currencies} onCreated={() => router.invalidate()} />
+      {Active && panel && (
         <Active
           key={`${panel.kind}-${panel.account.id}`}
           account={panel.account}
           onDone={done}
           onCancel={() => setPanel(null)}
         />
-      ) : (
-        <AccountForm currencies={currencies} onCreated={() => router.invalidate()} />
       )}
       <FormError message={error} />
       <AccountsTable accounts={accounts} onAction={handleAction} />
