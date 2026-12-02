@@ -8,9 +8,9 @@ import { cn } from '~/lib/utils';
 /**
  * The frame for an "Add" or "Edit" form: a centred dialog from 768px, a sheet from the bottom edge on phones.
  * Closing it (Escape, the close button, a click outside) calls `onClose`. On opening, focus goes to the first field,
- * unless the form inside has already moved it (the edit form focuses the amount). On closing, focus goes back to
- * what opened it: the button, or for a row menu item, the row's "…" button. A dialog opened from the URL has no
- * opener, so it passes `returnFocus` instead.
+ * unless the form inside has already moved it (the edit form focuses the amount) or `onOpenAutoFocus` moves it. On closing, focus goes back to
+ * what opened it: the button, or for a row menu item, the row's "…" button. If that is gone by then, focus goes to
+ * `returnFocus`.
  */
 export function FormDialog({
   open,
@@ -19,6 +19,7 @@ export function FormDialog({
   description,
   wide = false,
   returnFocus,
+  onOpenAutoFocus,
   children,
 }: {
   open: boolean;
@@ -27,8 +28,10 @@ export function FormDialog({
   description?: string;
   /** For forms with many fields side by side. */
   wide?: boolean;
-  /** Where focus goes on close when the opener is gone or there was none (a dialog opened from the URL). */
+  /** Where focus goes on close when the opener is gone, or when nothing had focus as the dialog opened. */
   returnFocus?: RefObject<HTMLElement | null>;
+  /** Moves focus somewhere other than the first field when the dialog opens. */
+  onOpenAutoFocus?: (event: Event) => void;
   children: ReactNode;
 }) {
   const mobile = useIsMobile();
@@ -41,6 +44,7 @@ export function FormDialog({
         <SheetContent
           side="bottom"
           className="max-h-[92dvh] gap-0 overflow-y-auto rounded-t-xl px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+          onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
@@ -56,6 +60,7 @@ export function FormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}
+        onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={onCloseAutoFocus}
         {...(description ? {} : { 'aria-describedby': undefined })}
       >

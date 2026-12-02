@@ -108,18 +108,24 @@ test('a transaction added while viewing an account starts on that account, and f
     .click();
   await expect(page).toHaveURL(/accountId=/);
 
-  // The page's own button keeps the view, so the account is already chosen.
-  const add = page.getByRole('link', { name: 'Add transaction' });
+  // The page's own button opens the same dialog, already on the account being viewed.
+  const add = page.getByRole('button', { name: 'Add transaction' });
   const dialog = await openDialog(page, add, 'New transaction');
   await expect(dialog.getByLabel('Account', { exact: true }).locator('option:checked')).toHaveText('Savings');
-  // The dialog opened from the URL, so closing it returns focus to the page's button.
+  // Closing it gives focus back to the button that opened it.
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(add).toBeFocused();
   await expect(page).toHaveURL(/accountId=/);
 
-  // The header button keeps the view too while on this page.
+  // The header button preselects the viewed account too, and gives focus back to itself.
   const header = await openNewTransaction(page);
+  await expect(header.getByLabel('Account', { exact: true }).locator('option:checked')).toHaveText('Savings');
+  await page.keyboard.press('Escape');
+  await expect(header).toBeHidden();
+  await expect(page.getByRole('button', { name: 'New transaction' })).toBeFocused();
+
+  await openNewTransaction(page);
   await expect(header.getByLabel('Account', { exact: true }).locator('option:checked')).toHaveText('Savings');
   await header.getByLabel('Amount', { exact: true }).fill('7');
   await header.getByLabel('Note', { exact: true }).fill('Interest fee');

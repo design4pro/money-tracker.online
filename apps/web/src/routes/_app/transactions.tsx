@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeftRight, Plus, SlidersHorizontal } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActiveFilters, describeFilters } from '~/components/active-filters';
 import { BulkActions } from '~/components/bulk-actions';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
+import { useNewTransaction } from '~/components/new-transaction-dialog';
 import { SplitsEditor } from '~/components/splits-editor';
 import { TransactionFilterBar } from '~/components/transaction-filter-bar';
 import { TransactionForm } from '~/components/transaction-form';
@@ -47,16 +48,9 @@ function parseFilters(search: Record<string, unknown>): TransactionFilters {
   };
 }
 
-/** `new` opens the "New transaction" dialog, so any link (the header's button included) can open it. */
-type TransactionsSearch = TransactionFilters & { new?: boolean };
-
 export const Route = createFileRoute('/_app/transactions')({
-  validateSearch: (search: Record<string, unknown>): TransactionsSearch => ({
-    ...parseFilters(search),
-    new: flag(search.new),
-  }),
-  // Opening or closing the dialog does not reload the list.
-  loaderDeps: ({ search: { new: _open, ...filters } }) => filters,
+  validateSearch: (search: Record<string, unknown>): TransactionFilters => parseFilters(search),
+  loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const [accounts, categories, tags, payees, page] = await Promise.all([
       listAccountsFn(),
@@ -74,8 +68,8 @@ export const Route = createFileRoute('/_app/transactions')({
 
 function TransactionsPage() {
   const { accounts, categories, tags, payees, page, loadedAt } = Route.useLoaderData();
-  const { new: adding = false, ...filters } = Route.useSearch();
-  const { accountId, trashed } = filters;
+  const filters = Route.useSearch();
+  const { trashed } = filters;
   const navigate = Route.useNavigate();
   const router = useRouter();
   const [editing, setEditing] = useState<TransactionDto | null>(null);
@@ -83,8 +77,7 @@ function TransactionsPage() {
   const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  // The dialog opens from the URL, so no button owns it; focus comes back here when it closes.
-  const addButton = useRef<HTMLAnchorElement>(null);
+  const addTransaction = useNewTransaction();
   const noAccounts = !trashed && accounts.length === 0;
 
   // Ticked rows belong to the data they were ticked in: a reload or another view clears them.
@@ -92,7 +85,6 @@ function TransactionsPage() {
 
   const chips = describeFilters(filters, { accounts, categories, tags, payees });
 
-  const closeAdding = () => navigate({ search: (prev) => ({ ...prev, new: undefined }), replace: true });
   const applyFilters = (next: TransactionFilters) => navigate({ search: next });
 
   const refresh = async () => {
@@ -135,12 +127,10 @@ function TransactionsPage() {
         <>
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {!trashed && (
-              // Keeps the current view in the URL, so the dialog preselects the account being viewed.
-              <Button variant="outline" asChild>
-                <Link ref={addButton} to="/transactions" search={(prev) => ({ ...prev, new: true })}>
-                  <Plus aria-hidden="true" />
-                  Add transaction
-                </Link>
+              // The header's dialog: it starts on the account being viewed.
+              <Button variant="outline" onClick={addTransaction}>
+                <Plus aria-hidden="true" />
+                Add transaction
               </Button>
             )}
             <Button variant="outline" onClick={() => setFiltering(true)}>
@@ -208,30 +198,6 @@ function TransactionsPage() {
         </>
       )}
 
-      <FormDialog open={adding && !trashed} onClose={closeAdding} title="New transaction" wide returnFocus={addButton}>
-        {accounts.length === 0 ? (
-          <p className="text-muted-foreground">
-            Add an account first to record transactions.{' '}
-            <Link to="/accounts" className="text-link underline underline-offset-4">
-              Go to accounts
-            </Link>
-          </p>
-        ) : (
-          <TransactionForm
-            bare
-            accounts={accounts}
-            categories={categories}
-            tags={tags}
-            payees={payees}
-            defaultAccountId={accountId}
-            onDone={async () => {
-              await closeAdding();
-              await refresh();
-            }}
-            onCancel={closeAdding}
-          />
-        )}
-      </FormDialog>
       <FormDialog open={filtering} onClose={() => setFiltering(false)} title="Filter transactions" wide>
         <TransactionFilterBar
           key={JSON.stringify(filters)}

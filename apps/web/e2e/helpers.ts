@@ -85,7 +85,7 @@ export async function addAccount(page: Page, name: string, openingBalance: strin
 
 /** Opens the "New transaction" dialog from the header link, as a user does from any page. */
 export async function openNewTransaction(page: Page): Promise<Locator> {
-  return openDialog(page, page.getByRole('link', { name: 'New transaction' }), 'New transaction');
+  return openDialog(page, page.getByRole('button', { name: 'New transaction' }), 'New transaction');
 }
 
 /** Adds a transaction through the "New transaction" dialog. Fields left out keep the form's defaults. */
@@ -111,8 +111,7 @@ export async function addTransaction(
   if (tx.note) await dialog.getByLabel('Note', { exact: true }).fill(tx.note);
   if (tx.payee) await dialog.getByLabel('Payee', { exact: true }).selectOption({ label: tx.payee });
   for (const tag of tx.tags ?? []) await dialog.getByRole('checkbox', { name: tag, exact: true }).check();
-  await dialog.getByRole('button', { name: 'Add transaction' }).click();
-  await expect(dialog).toBeHidden();
+  await submitTransaction(dialog);
 }
 
 /** Opens the "Filters" dialog on the Transactions page. The button's name ends with the count of active filters. */
@@ -134,4 +133,10 @@ export async function rowAction(page: Page, name: string, item: string): Promise
       .click({ timeout: 2_000 });
     await page.getByRole('menuitem', { name: item, exact: true }).click({ timeout: 2_000 });
   }).toPass();
+}
+
+/** Submits the open "New transaction" dialog and waits for it to close. */
+export async function submitTransaction(dialog: Locator): Promise<void> {
+  await dialog.getByRole('button', { name: 'Add transaction' }).click();
+  await expect(dialog).toBeHidden();
 }

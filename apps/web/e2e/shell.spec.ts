@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { addAccount, navigateTo, signUp } from './helpers';
+import { addAccount, navigateTo, openNewTransaction, signUp, submitTransaction } from './helpers';
 
 async function addAccountWith250(page: import('@playwright/test').Page, name: string) {
   await navigateTo(page, 'Accounts');
@@ -47,4 +47,19 @@ test('on a narrow screen the bottom bar links to the main pages', async ({ page 
   await signUp(page);
   await page.getByRole('navigation', { name: 'Quick links' }).getByRole('link', { name: 'Budget' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Budget' })).toBeVisible();
+});
+
+test('New transaction opens from any page and the dialog closes after saving', async ({ page }) => {
+  await signUp(page);
+  await addAccountWith250(page, 'Wallet');
+  await navigateTo(page, 'Dashboard');
+
+  const dialog = await openNewTransaction(page);
+  await expect(dialog.getByLabel('Amount')).toBeFocused();
+  await dialog.getByLabel('Amount').fill('7');
+  await dialog.getByLabel('Note', { exact: true }).fill('Bus ticket');
+  await submitTransaction(dialog);
+
+  await navigateTo(page, 'Transactions');
+  await expect(page.getByRole('row', { name: /Bus ticket/ })).toBeVisible();
 });

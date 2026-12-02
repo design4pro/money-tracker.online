@@ -90,9 +90,9 @@ test('a trashed transaction leaves the list and the balance, and comes back on r
   await expect(page.getByRole('heading', { name: 'Trash' })).toBeVisible();
   await expect(page.getByRole('row', { name: /Gadget/ })).toBeVisible();
 
-  // The header button works from the trash too: it leaves the trash view and opens the dialog.
+  // The header button works in the trash too: the dialog opens over the page, which stays on the trash.
   const fromTrash = await openNewTransaction(page);
-  await expect(page).not.toHaveURL(/trashed=/);
+  await expect(page).toHaveURL(/trashed=true/);
   await page.keyboard.press('Escape');
   await expect(fromTrash).toBeHidden();
 

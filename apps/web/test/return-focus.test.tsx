@@ -65,6 +65,25 @@ function UrlOpened() {
   );
 }
 
+/** The button that opens the dialog goes away while the dialog is open, like a row deleted from another tab. */
+function VanishingOpener() {
+  const [open, setOpen] = useState(false);
+  const [opener, setOpener] = useState(true);
+  const fallback = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button ref={fallback}>Add line</button>
+      {opener && <button onClick={() => setOpen(true)}>Edit line Food</button>}
+      <FormDialog open={open} onClose={() => setOpen(false)} title="Edit line" returnFocus={fallback}>
+        <SelfFocusingForm />
+        <button type="button" onClick={() => setOpener(false)}>
+          Remove the row
+        </button>
+      </FormDialog>
+    </>
+  );
+}
+
 describe('dialog focus on close', () => {
   it('returns to the button that opened the dialog, even when the form moved focus', async () => {
     render(<ButtonOpener />);
@@ -94,7 +113,16 @@ describe('dialog focus on close', () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
-  it('goes to returnFocus when no button opened the dialog', async () => {
+  it('goes to returnFocus when the opener was removed while the dialog was open', async () => {
+    render(<VanishingOpener />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit line Food' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove the row' }));
+    expect(screen.queryByRole('button', { name: 'Edit line Food', hidden: true })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add line' })).toHaveFocus());
+  });
+
+  it('goes to returnFocus when nothing had focus as the dialog opened', async () => {
     render(<UrlOpened />);
     await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveFocus());
     await userEvent.keyboard('{Escape}');

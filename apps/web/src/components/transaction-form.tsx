@@ -38,6 +38,12 @@ interface Props {
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
+/** Dialog `onOpenAutoFocus` handler: focuses the amount once the dialog is open, after a menu or button has handed focus back. */
+export function focusAmountOnOpen(event: Event) {
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[name="amount"]')?.focus();
+}
+
 const today = () => new Date().toISOString().slice(0, 10);
 
 export function TransactionForm({

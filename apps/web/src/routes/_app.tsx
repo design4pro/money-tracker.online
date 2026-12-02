@@ -1,22 +1,18 @@
-import {
-  createFileRoute,
-  Link,
-  Outlet,
-  redirect,
-  useRouterState,
-  type ErrorComponentProps,
-} from '@tanstack/react-router';
+import { createFileRoute, Outlet, redirect, type ErrorComponentProps } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AppSidebar } from '~/components/app-sidebar';
 import { BottomNav } from '~/components/bottom-nav';
 import { CommandPalette } from '~/components/command-palette';
+import {
+  NewTransactionProvider,
+  useNewTransaction,
+  type NewTransactionData,
+} from '~/components/new-transaction-dialog';
 import { InShell, RouteError, RouteProgress } from '~/components/route-status';
 import { Button } from '~/components/ui/button';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
-import { getSessionFn, listAccountsFn } from '~/server/api';
-
-import type { AccountDto } from '@mt/shared';
+import { getSessionFn, listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn } from '~/server/api';
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ location }) => {
@@ -24,7 +20,15 @@ export const Route = createFileRoute('/_app')({
     if (!user) throw redirect({ to: '/login', search: { redirect: location.href } });
     return { user };
   },
-  loader: async () => ({ accounts: await listAccountsFn() }),
+  loader: async (): Promise<NewTransactionData> => {
+    const [accounts, categories, tags, payees] = await Promise.all([
+      listAccountsFn(),
+      listCategoriesFn(),
+      listTagsFn(),
+      listPayeesFn(),
+    ]);
+    return { accounts, categories, tags, payees };
+  },
   component: AppLayout,
   errorComponent: AppError,
   // Only the layout is split off. The error component ships with the route, because it must render when the
@@ -34,9 +38,9 @@ export const Route = createFileRoute('/_app')({
 
 function AppLayout() {
   const { user } = Route.useRouteContext();
-  const { accounts } = Route.useLoaderData();
+  const data = Route.useLoaderData();
   return (
-    <Shell email={user.email} accounts={accounts}>
+    <Shell email={user.email} data={data}>
       <Outlet />
     </Shell>
   );
@@ -44,7 +48,8 @@ function AppLayout() {
 
 /**
  * The shell's own data failed to load (offline while navigating, say). The error still shows inside the shell, so the
- * navigation stays usable; the accounts list is left out, and the email too if the session did not load.
+ * navigation stays usable. The accounts list and "New transaction" are left out, since there is nothing to fill them
+ * with, and the email too if the session did not load.
  */
 function AppError(props: ErrorComponentProps) {
   const { user } = Route.useRouteContext() as { user?: { email: string } };
@@ -55,30 +60,17 @@ function AppError(props: ErrorComponentProps) {
   );
 }
 
-function Shell({ email, accounts, children }: { email?: string; accounts?: AccountDto[]; children: ReactNode }) {
-  const onTransactions = useRouterState({ select: (state) => state.location.pathname === '/transactions' });
-
-  return (
+function Shell({ email, data, children }: { email?: string; data?: NewTransactionData; children: ReactNode }) {
+  const shell = (
     <SidebarProvider>
       <RouteProgress />
-      <AppSidebar email={email} accounts={accounts} />
+      <AppSidebar email={email} accounts={data?.accounts} />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:px-8">
           <SidebarTrigger />
           <div className="ml-auto flex items-center gap-2">
-            <CommandPalette accounts={accounts ?? []} />
-            {/* The app's one primary action: it opens the add-transaction dialog on the Transactions page. On that
-                page it keeps the current view, so the dialog preselects the account being viewed. */}
-            <Button asChild size="sm" className="max-md:size-10 max-md:px-0 max-md:pointer-coarse:size-11">
-              <Link
-                to="/transactions"
-                search={(prev) => (onTransactions ? { ...prev, trashed: undefined, new: true } : { new: true })}
-                aria-label="New transaction"
-              >
-                <Plus aria-hidden="true" />
-                <span className="max-md:sr-only">New transaction</span>
-              </Link>
-            </Button>
+            <CommandPalette accounts={data?.accounts ?? []} />
+            {data && <NewTransactionButton />}
           </div>
         </header>
         <main
@@ -91,5 +83,17 @@ function Shell({ email, accounts, children }: { email?: string; accounts?: Accou
         <BottomNav />
       </SidebarInset>
     </SidebarProvider>
+  );
+  return data ? <NewTransactionProvider {...data}>{shell}</NewTransactionProvider> : shell;
+}
+
+/** The app's one primary action. It opens the add-transaction dialog on the current page; below 768px only the icon shows. */
+function NewTransactionButton() {
+  const open = useNewTransaction();
+  return (
+    <Button size="sm" className="max-md:size-10 max-md:px-0 max-md:pointer-coarse:size-11" onClick={open}>
+      <Plus aria-hidden="true" />
+      <span className="max-md:sr-only">New transaction</span>
+    </Button>
   );
 }

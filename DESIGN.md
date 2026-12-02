@@ -295,10 +295,11 @@ Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one
 `FormDialog` (`components/form-dialog.tsx`) holds every "Add …" and "Edit …" form. It is a centred dialog on desktop (`wide` for long forms) and a bottom sheet on phones. The submit button is the dialog's primary; "Cancel" is outline.
 
 - **Focus:** it moves to the first field when the dialog opens. When the dialog closes, it goes back to what opened it: the button, or for a row menu item, the row's "…" button. `useReturnFocus` (`hooks/use-return-focus.ts`) does this for `FormDialog` and `ConfirmDialog`. It notes the opener itself, because forms inside the dialog move focus on their own.
-- If the opener is gone (the row was deleted) or there was none (a dialog opened from the URL, `?new=true`), focus goes to `returnFocus`. The "New transaction" dialog names the page's "Add transaction" button.
+- If the opener is gone by then (say, the row was deleted), focus goes to `returnFocus`, when the dialog names one.
 
 - A form in a dialog uses at most three columns side by side, so dates and account names stay readable.
-- A link that opens a dialog on the current page keeps the page's search (`search: (prev) => ({ ...prev, new: true })`). The add-transaction dialog then starts on the account being viewed. The header's "New transaction" drops `trashed`, because no dialog opens in the trash view.
+- **New transaction** is one dialog for the whole app (`NewTransactionProvider` in `components/new-transaction-dialog.tsx`). The header's "New transaction" opens it on any page, without leaving the page. The Transactions page's "Add transaction" opens the same dialog.
+- It opens on the Amount field. On the Transactions page of one account, the account is already chosen. Saving reloads the page behind it.
 
 ### Filters
 
