@@ -72,7 +72,7 @@ function Shell({ email, accounts, children }: { email?: string; accounts?: Accou
             <Button asChild size="sm" className="max-md:size-10 max-md:px-0 max-md:pointer-coarse:size-11">
               <Link
                 to="/transactions"
-                search={(prev) => (onTransactions ? { ...prev, new: true } : { new: true })}
+                search={(prev) => (onTransactions ? { ...prev, trashed: undefined, new: true } : { new: true })}
                 aria-label="New transaction"
               >
                 <Plus aria-hidden="true" />
