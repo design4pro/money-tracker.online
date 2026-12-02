@@ -864,6 +864,7 @@ describe('ImportExportPanel', () => {
     expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/import/transactions', {
       csv: 'date,account\n',
       dryRun: true,
+      mapping: {},
     });
     expect(await screen.findByRole('status')).toHaveTextContent('2 transactions are ready');
 
@@ -871,6 +872,7 @@ describe('ImportExportPanel', () => {
     expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/import/transactions', {
       csv: 'date,account\n',
       dryRun: false,
+      mapping: {},
     });
     expect(await screen.findByText('Imported 2 transactions.')).toBeInTheDocument();
     expect(onChanged).toHaveBeenCalled();
@@ -889,6 +891,42 @@ describe('ImportExportPanel', () => {
     expect(alert).toHaveTextContent('Row 3: unknown account "X"');
     expect(alert).toHaveTextContent('2 problems');
     expect(screen.queryByRole('button', { name: /^Import \d/ })).not.toBeInTheDocument();
+  });
+
+  it('offers a column for each field after a refusal and sends the chosen mapping', async () => {
+    const headers = ['Day', 'Wallet name', 'Kind', 'Sum'];
+    const problems = [{ row: 1, message: 'missing columns: date, account, type, amount' }];
+    apiSend
+      .mockRejectedValueOnce(
+        new ApiError('Request failed (422)', 422, 'invalid_csv', { problems, headers, mapping: {} }),
+      )
+      .mockResolvedValueOnce({
+        rows: 1,
+        imported: 0,
+        newPayees: 1,
+        newTags: 2,
+        headers,
+        mapping: { date: 'Day', account: 'Wallet name', type: 'Kind', amount: 'Sum' },
+      });
+    render(<ImportExportPanel batches={[]} onChanged={vi.fn()} />);
+    await userEvent.upload(screen.getByLabelText('CSV file'), file('x'));
+    await userEvent.click(screen.getByRole('button', { name: 'Check file' }));
+    await screen.findByRole('alert');
+
+    await userEvent.selectOptions(screen.getByLabelText('date (required)'), 'Day');
+    await userEvent.selectOptions(screen.getByLabelText('account (required)'), 'Wallet name');
+    await userEvent.selectOptions(screen.getByLabelText('type (required)'), 'Kind');
+    await userEvent.selectOptions(screen.getByLabelText('amount (required)'), 'Sum');
+    await userEvent.click(screen.getByRole('button', { name: 'Check file' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/import/transactions', {
+      csv: 'x',
+      dryRun: true,
+      mapping: { date: 'Day', account: 'Wallet name', type: 'Kind', amount: 'Sum' },
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('creating 1 new payees and 2 new tags');
+    // Changing a column asks for a new check before the import.
+    await userEvent.selectOptions(screen.getByLabelText('amount (required)'), 'Kind');
+    expect(screen.getByRole('button', { name: 'Check file' })).toBeInTheDocument();
   });
 
   it('undoes an earlier import and has nothing to undo once it is all in the trash', async () => {

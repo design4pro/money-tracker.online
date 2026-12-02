@@ -159,6 +159,30 @@ export interface OverviewDto {
   netWorthTrend: { month: string; netWorth: string }[];
 }
 
+/** The fields of a transaction a CSV column can be assigned to. */
+export const CSV_IMPORT_FIELDS = [
+  'date',
+  'account',
+  'type',
+  'amount',
+  'currency',
+  'category',
+  'payee',
+  'tags',
+  'note',
+] as const;
+export type CsvImportField = (typeof CSV_IMPORT_FIELDS)[number];
+/** The fields a file must provide. */
+export const CSV_REQUIRED_FIELDS: readonly CsvImportField[] = ['date', 'account', 'type', 'amount'];
+/** Field to the header of the column that holds it; a field without a column is absent. */
+export type CsvColumnMapping = Partial<Record<CsvImportField, string>>;
+
+/** The answer of the import check: the headers of the file and which column each field was read from. */
+export interface ImportColumnsDto {
+  headers: string[];
+  mapping: CsvColumnMapping;
+}
+
 export interface ImportProblemDto {
   /** Spreadsheet row of the file: the header is row 1. */
   row: number;
