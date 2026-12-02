@@ -2,6 +2,9 @@ import { SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { getDb } from '../src/lib/db';
+import { storeRates } from '../src/lib/rates';
+import { refreshRates } from '../src/lib/refresh-rates';
 import { ORIGIN, resetDatabase, signUp, type Client } from './helpers';
 
 let alice: Client;
@@ -30,7 +33,14 @@ const expense = (accountId: string, amount: string, time = '2026-01-10T12:00:00.
 
 describe('authentication', () => {
   it('rejects every /api route without a session', async () => {
-    for (const path of ['/api/accounts', '/api/categories', '/api/transactions', '/api/currencies', '/api/settings']) {
+    for (const path of [
+      '/api/accounts',
+      '/api/categories',
+      '/api/transactions',
+      '/api/currencies',
+      '/api/settings',
+      '/api/rates?base=USD&quote=EUR',
+    ]) {
       const res = await SELF.fetch(`https://api.example.com${path}`);
       expect(res.status, path).toBe(401);
     }
@@ -201,6 +211,22 @@ describe('transactions', () => {
     expect((await bob.json(`/api/transactions/${tx.id}/trash`, { method: 'POST' })).status).toBe(404);
   });
 
+  it('edits a transaction and moves the balance by the difference', async () => {
+    const account = await createAccount(alice);
+    const tx = (await alice.json('/api/transactions', { body: expense(account.id, '40') })).body;
+    const res = await alice.json(`/api/transactions/${tx.id}`, {
+      method: 'PATCH',
+      body: { amount: '15', refAmount: '15', note: 'fixed' },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ amount: '15', note: 'fixed', accountId: account.id });
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('85');
+    expect((await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { amount: '-1' } })).status).toBe(
+      422,
+    );
+    expect((await bob.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { note: 'x' } })).status).toBe(404);
+  });
+
   it('pages newest first with a cursor and filters by account', async () => {
     const a = await createAccount(alice);
     const b = await createAccount(alice, { name: 'Other' });
@@ -247,5 +273,60 @@ describe('transactions', () => {
       },
     });
     expect(same.status).toBe(422);
+  });
+});
+
+describe('rates', () => {
+  const store = (base: string, quote: string, date: string, rate: string) =>
+    storeRates(getDb(env.DB), 'test', [{ baseCode: base, quoteCode: quote, date, rate }]);
+
+  it('answers the newest quote on or before the day, 1 for the same currency, and 404 without one', async () => {
+    await store('USD', 'EUR', '2026-01-01', '0.9');
+    await store('USD', 'EUR', '2026-01-10', '0.8');
+    expect((await alice.json('/api/rates?base=USD&quote=EUR&date=2026-01-05')).body).toMatchObject({
+      date: '2026-01-01',
+      rate: '0.9',
+    });
+    expect((await alice.json('/api/rates?base=USD&quote=EUR&date=2026-02-01')).body.rate).toBe('0.8');
+    expect((await alice.json('/api/rates?base=USD&quote=USD')).body.rate).toBe('1');
+    expect((await alice.json('/api/rates?base=USD&quote=EUR&date=2025-12-31')).status).toBe(404);
+    expect((await alice.json('/api/rates?base=USD&quote=EUR&date=nope')).status).toBe(422);
+  });
+
+  it('inverts a pair stored in the other direction and replaces a quote stored twice', async () => {
+    await store('EUR', 'PLN', '2026-01-01', '4');
+    expect((await alice.json('/api/rates?base=PLN&quote=EUR&date=2026-01-01')).body.rate).toBe('0.25');
+    await store('EUR', 'PLN', '2026-01-01', '5');
+    expect((await alice.json('/api/rates?base=EUR&quote=PLN&date=2026-01-01')).body.rate).toBe('5');
+  });
+});
+
+describe('rates from the provider', () => {
+  const payload = { base: 'EUR', date: '2026-12-01', rates: { USD: 1.25, PLN: 4.5, XXX: 2 } };
+  const fakeFetch = (async () => Response.json(payload)) as typeof fetch;
+
+  it('stores known currencies only, is idempotent, and derives cross rates through EUR', async () => {
+    expect(await refreshRates(env.DB, fakeFetch)).toBe(2);
+    expect(await refreshRates(env.DB, fakeFetch)).toBe(2);
+    const count = await env.DB.prepare('SELECT COUNT(*) n FROM exchange_rates').first<{ n: number }>();
+    expect(count!.n).toBe(2);
+
+    expect((await alice.json('/api/rates?base=EUR&quote=PLN&date=2026-12-01')).body.rate).toBe('4.5');
+    expect((await alice.json('/api/rates?base=USD&quote=PLN&date=2026-12-01')).body).toMatchObject({
+      rate: '3.6',
+      date: '2026-12-01',
+    });
+    expect((await alice.json('/api/rates?base=PLN&quote=USD&date=2026-12-01')).body.rate).toBe('0.277777777777777778');
+    expect((await alice.json('/api/rates?base=USD&quote=GBP&date=2026-12-01')).status).toBe(404);
+  });
+
+  it('fails without storing anything when the provider misbehaves', async () => {
+    await expect(
+      refreshRates(env.DB, (async () => new Response('x', { status: 500 })) as typeof fetch),
+    ).rejects.toThrow('500');
+    await expect(
+      refreshRates(env.DB, (async () => Response.json({ ...payload, base: 'USD' })) as typeof fetch),
+    ).rejects.toThrow('unexpected');
+    expect((await env.DB.prepare('SELECT COUNT(*) n FROM exchange_rates').first<{ n: number }>())!.n).toBe(0);
   });
 });

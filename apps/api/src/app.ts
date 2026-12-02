@@ -9,6 +9,7 @@ import { authFor, requireSession, trustedOrigins } from './middleware/auth';
 import { accountsRoute } from './routes/accounts';
 import { categoriesRoute } from './routes/categories';
 import { currenciesRoute } from './routes/currencies';
+import { ratesRoute } from './routes/rates';
 import { transactionsRoute } from './routes/transactions';
 
 export const app = new Hono<AppEnv>();
@@ -34,4 +35,5 @@ api.route('/', currenciesRoute);
 api.route('/', accountsRoute);
 api.route('/', categoriesRoute);
 api.route('/', transactionsRoute);
+api.route('/', ratesRoute);
 app.route('/api', api);

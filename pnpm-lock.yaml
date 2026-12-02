@@ -35,6 +35,9 @@ importers:
       '@mt/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      big.js:
+        specifier: ^7.0.1
+        version: 7.0.1
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261129.1)(kysely@0.29.9)
@@ -51,6 +54,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: latest
         version: 5.20261129.1
+      '@types/big.js':
+        specifier: ^6.2.2
+        version: 6.2.2
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
