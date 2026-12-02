@@ -7,7 +7,8 @@ import { Label } from '~/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { ApiError, apiSend } from '~/lib/api-client';
 
-import type { ImportBatchDto, ImportProblemDto } from '@mt/shared';
+import { CSV_IMPORT_FIELDS, CSV_REQUIRED_FIELDS } from '@mt/shared';
+import type { CsvColumnMapping, CsvImportField, ImportBatchDto, ImportColumnsDto, ImportProblemDto } from '@mt/shared';
 
 /** How many problems are listed; the file is refused as a whole anyway. */
 const SHOWN_PROBLEMS = 50;
@@ -22,6 +23,9 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
   const id = useId();
   const [csv, setCsv] = useState<string | null>(null);
   const [checkedRows, setCheckedRows] = useState<number | null>(null);
+  const [created, setCreated] = useState<{ newPayees: number; newTags: number } | null>(null);
+  const [headers, setHeaders] = useState<string[]>([]);
+  const [mapping, setMapping] = useState<CsvColumnMapping>({});
   const [problems, setProblems] = useState<ImportProblemDto[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +34,9 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     setCheckedRows(null);
+    setCreated(null);
+    setHeaders([]);
+    setMapping({});
     setProblems([]);
     setMessage(null);
     setError(null);
@@ -43,29 +50,52 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
     try {
       await call();
     } catch (e) {
-      const list = e instanceof ApiError ? (e.body as { problems?: ImportProblemDto[] } | null)?.problems : undefined;
-      if (list) setProblems(list);
-      else setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+      const body =
+        e instanceof ApiError
+          ? (e.body as (Partial<ImportColumnsDto> & { problems?: ImportProblemDto[] }) | null)
+          : null;
+      if (body?.problems) {
+        setProblems(body.problems);
+        showColumns(body);
+      } else setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
     } finally {
       setPending(false);
     }
+  }
+
+  function showColumns({ headers: found, mapping: detected }: Partial<ImportColumnsDto>) {
+    if (!found) return;
+    setHeaders(found);
+    setMapping(detected ?? {});
+  }
+
+  function chooseColumn(field: CsvImportField, header: string) {
+    setMapping((current) => {
+      const { [field]: _removed, ...rest } = current;
+      return header === '' ? rest : { ...rest, [field]: header };
+    });
+    setCheckedRows(null);
+    setCreated(null);
   }
 
   function send(dryRun: boolean) {
     return run(async () => {
       setProblems([]);
       setMessage(null);
-      const result = await apiSend<{ rows: number; imported: number }>('POST', '/api/import/transactions', {
-        csv,
-        dryRun,
-      });
+      const result = await apiSend<
+        { rows: number; imported: number; newPayees: number; newTags: number } & ImportColumnsDto
+      >('POST', '/api/import/transactions', { csv, dryRun, mapping });
       if (dryRun) {
         setCheckedRows(result.rows);
+        setCreated({ newPayees: result.newPayees, newTags: result.newTags });
+        showColumns(result);
         return;
       }
       setMessage(`Imported ${result.imported} transactions.`);
       setCsv(null);
       setCheckedRows(null);
+      setHeaders([]);
+      setMapping({});
       await onChanged();
     });
   }
@@ -118,9 +148,11 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
           <p id={`${id}-help`} className="mb-4 text-sm text-muted-foreground">
             A CSV file with a header row and the columns <code>date</code> (YYYY-MM-DD), <code>account</code> (an
             existing account name), <code>type</code> (income or expense) and <code>amount</code> (positive, with a
-            dot). Optional: <code>category</code> (a name or &quot;Parent / Child&quot;) and <code>note</code>. Other
-            columns are ignored. At most 500 rows per file. Importing the same file twice adds its rows twice; an import
-            can be undone below.
+            dot). Optional: <code>currency</code>, <code>category</code> (a name or &quot;Parent / Child&quot;),{' '}
+            <code>payee</code> (a name or alias; new names are created), <code>tags</code> (separated by semicolons; new
+            tags are created) and <code>note</code>. Other columns are ignored. If your file names its columns
+            differently, check it and choose the column for each field. At most 500 rows per file. Importing the same
+            file twice adds its rows twice; an import can be undone below.
           </p>
           <form onSubmit={handleSubmit} className="grid gap-4">
             <div className="grid max-w-md gap-2">
@@ -133,6 +165,35 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
                 onChange={readFile}
               />
             </div>
+            {headers.length > 0 && (
+              <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <legend className="mb-2 font-medium">Columns of the file</legend>
+                {CSV_IMPORT_FIELDS.map((field) => {
+                  const required = CSV_REQUIRED_FIELDS.includes(field);
+                  return (
+                    <div key={field} className="grid gap-1">
+                      <Label htmlFor={`${id}-col-${field}`}>
+                        {field}
+                        {required ? ' (required)' : ''}
+                      </Label>
+                      <select
+                        id={`${id}-col-${field}`}
+                        className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                        value={mapping[field] ?? ''}
+                        onChange={(event) => chooseColumn(field, event.target.value)}
+                      >
+                        <option value="">{required ? 'Choose a column' : 'Detect automatically'}</option>
+                        {headers.map((header, index) => (
+                          <option key={`${header}-${index}`} value={header}>
+                            {header}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })}
+              </fieldset>
+            )}
             <div>
               <Button type="submit" disabled={pending || csv === null}>
                 {checkedRows === null ? 'Check file' : `Import ${checkedRows} transactions`}
@@ -142,7 +203,11 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
           <FormError message={error} />
           {checkedRows !== null && (
             <p role="status" className="mt-4">
-              The file is fine: {checkedRows} transactions are ready to import.
+              The file is fine: {checkedRows} transactions are ready to import
+              {created && (created.newPayees > 0 || created.newTags > 0)
+                ? `, creating ${created.newPayees} new payees and ${created.newTags} new tags`
+                : ''}
+              .
             </p>
           )}
           {message && (

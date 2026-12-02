@@ -1635,7 +1635,7 @@ describe('csv export and import', () => {
     ].join('\r\n');
 
     const preview = await importCsv(alice, csv, true);
-    expect(preview.body).toEqual({ rows: 2, imported: 0, batchId: null });
+    expect(preview.body).toMatchObject({ rows: 2, imported: 0, batchId: null, newPayees: 0, newTags: 0 });
     expect(await balance(alice, account.id)).toBe('100');
 
     const done = await importCsv(alice, csv);
@@ -1705,7 +1705,71 @@ describe('csv export and import', () => {
     const many = [HEADER, ...Array.from({ length: 501 }, () => '2026-01-10,Wallet,expense,1,,')].join('\n');
     expect((await importCsv(alice, many)).body.problems[0].message).toContain('at most 500 rows');
     expect((await alice.json('/api/import/transactions', { body: { csv: 'x'.repeat(1_000_001) } })).status).toBe(422);
-    expect((await importCsv(alice, `${HEADER}\n`)).body).toEqual({ rows: 0, imported: 0, batchId: null });
+    expect((await importCsv(alice, `${HEADER}\n`)).body).toMatchObject({ rows: 0, imported: 0, batchId: null });
+  });
+
+  it('reads columns by a mapping, reports the headers and refuses a mapped column that is not in the file', async () => {
+    const account = await createAccount(alice, { initialBalance: '0' });
+    const csv = ['Day,Wallet name,Kind,Sum,Memo', '2026-01-10,Wallet,expense,5,Lunch', ''].join('\n');
+    const withMapping = (mapping: Record<string, string>, dryRun = false) =>
+      alice.json('/api/import/transactions', { body: { csv, dryRun, mapping } });
+
+    const unmapped = await importCsv(alice, csv, true);
+    expect(unmapped.status).toBe(422);
+    expect(unmapped.body.headers).toEqual(['Day', 'Wallet name', 'Kind', 'Sum', 'Memo']);
+    expect(unmapped.body.problems[0].message).toBe('missing columns: date, account, type, amount');
+
+    const mapping = { date: 'Day', account: 'Wallet name', type: 'Kind', amount: 'Sum', note: 'Memo' };
+    const preview = await withMapping(mapping, true);
+    expect(preview.body).toMatchObject({ rows: 1, mapping });
+    expect((await withMapping({ ...mapping, amount: 'Nope' }, true)).body.problems[0].message).toBe(
+      'no column for: amount',
+    );
+
+    expect((await withMapping(mapping)).status).toBe(201);
+    expect(await balance(alice, account.id)).toBe('-5');
+    expect((await alice.json<{ items: { note: string }[] }>('/api/transactions')).body.items[0]!.note).toBe('Lunch');
+  });
+
+  it('applies payees (by name or alias) and tags, creating the missing ones once, and undo keeps working', async () => {
+    await createAccount(alice, { initialBalance: '0' });
+    const shop = (await alice.json('/api/payees', { body: { name: 'Shop' } })).body;
+    await alice.json(`/api/payees/${shop.id}/aliases`, { method: 'PUT', body: { aliases: ['SHOP SA'] } });
+    const trip = (await alice.json('/api/tags', { body: { name: 'Trip' } })).body;
+    const csv = [
+      'date,account,type,amount,payee,tags',
+      '2026-01-10,Wallet,expense,1,shop,trip; Fun',
+      '2026-01-11,Wallet,expense,2,SHOP SA,',
+      '2026-01-12,Wallet,expense,3,Cafe,fun;Cafe ; Fun',
+      '2026-01-13,Wallet,expense,4,CAFE,',
+      '',
+    ].join('\n');
+
+    expect((await importCsv(alice, csv, true)).body).toMatchObject({ rows: 4, newPayees: 1, newTags: 2 });
+    expect((await alice.json<unknown[]>('/api/payees')).body).toHaveLength(1);
+
+    const done = await importCsv(alice, csv);
+    expect(done.status).toBe(201);
+    const payees = (await alice.json<{ id: string; name: string }[]>('/api/payees')).body;
+    const tags = (await alice.json<{ id: string; name: string }[]>('/api/tags')).body;
+    expect(payees.map((p) => p.name).sort()).toEqual(['Cafe', 'Shop']);
+    expect(tags.map((t) => t.name).sort()).toEqual(['Cafe', 'Fun', 'Trip']);
+
+    const items = (
+      await alice.json<{ items: { amount: string; payeeId: string | null; tagIds: string[] }[] }>('/api/transactions')
+    ).body.items;
+    const byAmount = new Map(items.map((i) => [i.amount, i]));
+    const cafe = payees.find((p) => p.name === 'Cafe')!.id;
+    const tagId = (name: string) => tags.find((t) => t.name === name)!.id;
+    expect(byAmount.get('1')).toMatchObject({ payeeId: shop.id });
+    expect(byAmount.get('1')!.tagIds.sort()).toEqual([trip.id, tagId('Fun')].sort());
+    expect(byAmount.get('2')).toMatchObject({ payeeId: shop.id, tagIds: [] });
+    expect(byAmount.get('3')!.payeeId).toBe(cafe);
+    expect(byAmount.get('3')!.tagIds.sort()).toEqual([tagId('Cafe'), tagId('Fun')].sort());
+    expect(byAmount.get('4')!.payeeId).toBe(cafe);
+
+    const batchId = (done.body as { batchId: string }).batchId;
+    expect((await alice.json(`/api/import/batches/${batchId}/undo`, { method: 'POST' })).body).toEqual({ trashed: 4 });
   });
 
   it("round-trips an export into another user's account of the same name", async () => {

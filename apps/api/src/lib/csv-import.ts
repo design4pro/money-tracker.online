@@ -1,6 +1,15 @@
 import Big from 'big.js';
 
-import { categoryPath, parseCsv, unguardCell, type CategoryNode } from '@mt/shared';
+import {
+  categoryPath,
+  CSV_IMPORT_FIELDS,
+  CSV_REQUIRED_FIELDS,
+  parseCsv,
+  unguardCell,
+  type CategoryNode,
+  type CsvColumnMapping,
+  type CsvImportField,
+} from '@mt/shared';
 
 import { isoDateTime, moneyString } from './validation';
 
@@ -10,6 +19,9 @@ export const MAX_IMPORT_ROWS = 500;
 export interface ImportContext {
   accounts: { id: string; name: string; currencyCode: string }[];
   categories: (CategoryNode & { name: string })[];
+  /** Payees by name; an alias is listed as another entry of its payee. */
+  payees: { id: string; name: string }[];
+  tags: { id: string; name: string }[];
 }
 
 export interface ImportRow {
@@ -18,6 +30,12 @@ export interface ImportRow {
   accountId: string;
   currencyCode: string;
   categoryId: string | null;
+  /** An existing payee, or null; `newPayee` is the name of one to create instead. */
+  payeeId: string | null;
+  newPayee: string | null;
+  tagIds: string[];
+  /** Names of tags that do not exist yet. */
+  newTags: string[];
   type: 'income' | 'expense';
   amount: string;
   time: Date;
@@ -29,7 +47,6 @@ export interface ImportProblem {
   message: string;
 }
 
-const REQUIRED = ['date', 'account', 'type', 'amount'] as const;
 const lower = (text: string) => text.trim().toLowerCase();
 
 /** `date` is a day (kept at noon UTC like the forms do) or a full ISO timestamp. */
@@ -51,45 +68,92 @@ function pick<T extends { id: string }>(candidates: T[], what: string, text: str
     : `${what} "${text}" matches more than one; use its full name`;
 }
 
+/** Splits a tags cell on ";" (the separator of the export), dropping blanks and repeats. */
+function splitTags(text: string): string[] {
+  const seen = new Set<string>();
+  return text
+    .split(';')
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== '' && !seen.has(lower(tag)) && seen.add(lower(tag)));
+}
+
+export interface CsvReading {
+  rows: ImportRow[];
+  problems: ImportProblem[];
+  truncated: boolean;
+  /** The header row of the file. */
+  headers: string[];
+  /** Field to the header it is read from. */
+  mapping: CsvColumnMapping;
+}
+
 /**
- * Turns the text of a CSV file into rows ready to record, or a list of what is wrong with it. Columns are found by
- * their header (case-insensitive, any order); unknown columns are ignored. Nothing is recorded here, so the same
- * function serves the preview and the import.
+ * Turns the text of a CSV file into rows ready to record, or a list of what is wrong with it. Each field is read
+ * from the column `mapping` names for it, or else from the column whose header is the field's name (case-insensitive,
+ * any order); unknown columns are ignored. Nothing is recorded here, so the same function serves the preview and the
+ * import.
  */
-export function readTransactionCsv(
-  csv: string,
-  ctx: ImportContext,
-): { rows: ImportRow[]; problems: ImportProblem[]; truncated: boolean } {
+export function readTransactionCsv(csv: string, ctx: ImportContext, requested: CsvColumnMapping = {}): CsvReading {
+  const refuse = (problem: ImportProblem, headers: string[] = [], mapping: CsvColumnMapping = {}): CsvReading => ({
+    rows: [],
+    problems: [problem],
+    truncated: false,
+    headers,
+    mapping,
+  });
   let table: string[][];
   try {
     table = parseCsv(csv);
   } catch (error) {
-    return { rows: [], problems: [{ row: 1, message: (error as Error).message }], truncated: false };
+    return refuse({ row: 1, message: (error as Error).message });
   }
-  const [header, ...body] = table;
-  const columns = new Map((header ?? []).map((name, index) => [lower(name), index]));
-  const missing = REQUIRED.filter((name) => !columns.has(name));
+  const [header = [], ...body] = table;
+  // The first column of a header wins when a name repeats.
+  const byName = new Map<string, number>();
+  header.forEach((name, index) => {
+    if (!byName.has(name)) byName.set(name, index);
+  });
+  const byLowerName = new Map<string, number>();
+  header.forEach((name, index) => {
+    if (!byLowerName.has(lower(name))) byLowerName.set(lower(name), index);
+  });
+
+  const columns = new Map<CsvImportField, number>();
+  const mapping: CsvColumnMapping = {};
+  for (const field of CSV_IMPORT_FIELDS) {
+    const asked = requested[field];
+    const index = asked === undefined ? byLowerName.get(field) : byName.get(asked);
+    if (index === undefined) continue;
+    columns.set(field, index);
+    mapping[field] = header[index]!;
+  }
+  const unknown = CSV_IMPORT_FIELDS.filter((field) => requested[field] !== undefined && !columns.has(field));
+  if (unknown.length > 0) {
+    return refuse({ row: 1, message: `no column for: ${unknown.join(', ')}` }, header, mapping);
+  }
+  const missing = CSV_REQUIRED_FIELDS.filter((field) => !columns.has(field));
   if (missing.length > 0) {
-    return {
-      rows: [],
-      problems: [{ row: 1, message: `missing column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}` }],
-      truncated: false,
-    };
+    return refuse(
+      { row: 1, message: `missing column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}` },
+      header,
+      mapping,
+    );
   }
   if (body.length > MAX_IMPORT_ROWS) {
     return {
-      rows: [],
-      problems: [{ row: 1, message: `at most ${MAX_IMPORT_ROWS} rows per file; split the file` }],
+      ...refuse({ row: 1, message: `at most ${MAX_IMPORT_ROWS} rows per file; split the file` }, header, mapping),
       truncated: true,
     };
   }
 
-  const cell = (fields: string[], name: string) => unguardCell(fields[columns.get(name) ?? -1] ?? '').trim();
+  const cell = (fields: string[], name: CsvImportField) => unguardCell(fields[columns.get(name) ?? -1] ?? '').trim();
   const paths = ctx.categories.map((c) => ({
     id: c.id,
     name: lower(c.name),
     path: lower(categoryPath(c.id, ctx.categories)),
   }));
+  const payeesByName = new Map(ctx.payees.map((p) => [lower(p.name), p.id]));
+  const tagsByName = new Map(ctx.tags.map((t) => [lower(t.name), t.id]));
   const rows: ImportRow[] = [];
   const problems: ImportProblem[] = [];
 
@@ -135,16 +199,30 @@ export function readTransactionCsv(
       categoryId = category.id;
     }
 
+    const payeeText = cell(fields, 'payee');
+    const payeeId = payeesByName.get(lower(payeeText)) ?? null;
+    const tagIds: string[] = [];
+    const newTags: string[] = [];
+    for (const tag of splitTags(cell(fields, 'tags'))) {
+      const known = tagsByName.get(lower(tag));
+      if (known) tagIds.push(known);
+      else newTags.push(tag);
+    }
+
     rows.push({
       row,
       accountId: account.id,
       currencyCode: account.currencyCode,
       categoryId,
+      payeeId,
+      newPayee: payeeText && !payeeId ? payeeText : null,
+      tagIds,
+      newTags,
       type,
       amount: new Big(amountText).toFixed(),
       time,
       note: cell(fields, 'note') || null,
     });
   });
-  return { rows, problems, truncated: false };
+  return { rows, problems, truncated: false, headers: header, mapping };
 }
