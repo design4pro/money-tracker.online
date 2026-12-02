@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp, rowAction } from './helpers';
+import { navigateTo, openNewTransaction, rowAction, signUp, submitTransaction } from './helpers';
 
 test('the base currency is saved and survives a reload', async ({ page }) => {
   await signUp(page);
@@ -48,10 +48,11 @@ test('categories are nested, edited, picked in a transaction, archived and delet
   await expect(page.getByRole('row', { name: /Wallet/ })).toBeVisible();
 
   await navigateTo(page, 'Transactions');
-  await page.getByLabel('Amount').fill('9');
-  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Electronics / Phones' });
-  await page.getByLabel('Note', { exact: true }).fill('Charger');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
+  const dialog = await openNewTransaction(page);
+  await dialog.getByLabel('Amount').fill('9');
+  await dialog.getByLabel('Category', { exact: true }).selectOption({ label: 'Electronics / Phones' });
+  await dialog.getByLabel('Note', { exact: true }).fill('Charger');
+  await submitTransaction(dialog);
   await expect(page.getByRole('row', { name: /Electronics \/ Phones.*Charger/ })).toBeVisible();
 
   // A parent with subcategories cannot be deleted; the subcategory asks where its transactions go.
@@ -86,9 +87,10 @@ test('a trashed transaction leaves the list and the balance, and comes back on r
   await expect(page.getByRole('row', { name: /Wallet.*\$100\.00/ })).toBeVisible();
 
   await navigateTo(page, 'Transactions');
-  await page.getByLabel('Amount').fill('40');
-  await page.getByLabel('Note', { exact: true }).fill('Gadget');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
+  const dialog = await openNewTransaction(page);
+  await dialog.getByLabel('Amount').fill('40');
+  await dialog.getByLabel('Note', { exact: true }).fill('Gadget');
+  await submitTransaction(dialog);
   await expect(page.getByRole('row', { name: /Gadget.*-\$40\.00/ })).toBeVisible();
 
   await rowAction(page, 'transaction Gadget', 'Trash');

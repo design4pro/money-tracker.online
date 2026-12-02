@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp, rowAction } from './helpers';
+import { navigateTo, openNewTransaction, rowAction, signUp, submitTransaction } from './helpers';
 
 test('a transaction is split between categories, shown in the list and the split removed again', async ({ page }) => {
   await signUp(page);
@@ -17,9 +17,10 @@ test('a transaction is split between categories, shown in the list and the split
   }
 
   await navigateTo(page, 'Transactions');
-  await page.getByLabel('Amount').fill('50');
-  await page.getByLabel('Note', { exact: true }).fill('Shopping');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
+  const dialog = await openNewTransaction(page);
+  await dialog.getByLabel('Amount').fill('50');
+  await dialog.getByLabel('Note', { exact: true }).fill('Shopping');
+  await submitTransaction(dialog);
   await expect(page.getByRole('row', { name: /Shopping/ })).toBeVisible();
 
   await rowAction(page, 'transaction Shopping', 'Edit');

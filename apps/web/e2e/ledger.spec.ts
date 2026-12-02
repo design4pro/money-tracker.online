@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { gotoHydrated, navigateTo, signUp, rowAction } from './helpers';
+import { gotoHydrated, navigateTo, signUp, rowAction, openNewTransaction, submitTransaction } from './helpers';
 
 async function addAccount(page: Page, name: string, openingBalance: string) {
   await page.getByLabel('Name').fill(name);
@@ -13,13 +13,13 @@ async function addTransaction(
   page: Page,
   tx: { account: string; amount: string; note: string; date: string; type?: 'Expense' | 'Income' },
 ) {
-  const form = page.getByRole('heading', { name: 'Add transaction' }).locator('xpath=ancestor::div[2]');
+  const form = await openNewTransaction(page);
   await form.getByLabel('Account').selectOption({ label: tx.account });
   await form.getByLabel('Type').selectOption({ label: tx.type ?? 'Expense' });
   await form.getByLabel('Amount').fill(tx.amount);
   await form.getByLabel('Date').fill(tx.date);
   await form.getByLabel('Note', { exact: true }).fill(tx.note);
-  await form.getByRole('button', { name: 'Add transaction' }).click();
+  await submitTransaction(form);
   await expect(page.getByRole('row', { name: new RegExp(tx.note) })).toBeVisible();
 }
 
@@ -32,7 +32,6 @@ test('accounts and transactions are created and edited through the forms, and ba
   await expect(accounts.getByRole('row', { name: /Wallet.*\$100\.00/ })).toBeVisible();
 
   await navigateTo(page, 'Transactions');
-  await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
   await addTransaction(page, { account: 'Wallet', amount: '12.5', note: 'Coffee beans', date: '2026-01-10' });
   await addTransaction(page, { account: 'Wallet', amount: '30', note: 'Groceries', date: '2026-01-11' });
 
@@ -55,7 +54,7 @@ test('accounts and transactions are created and edited through the forms, and ba
   await expect(page.getByLabel('Amount', { exact: true })).toBeFocused();
   await page.getByLabel('Amount', { exact: true }).fill('20');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect(table.getByRole('row', { name: /Coffee beans.*-\$20\.00/ })).toBeVisible();
 
   await navigateTo(page, 'Accounts');
@@ -67,7 +66,7 @@ test('accounts and transactions are created and edited through the forms, and ba
   await rowAction(page, 'transaction Groceries', 'Edit');
   await page.getByLabel('Account', { exact: true }).selectOption({ label: 'Savings' });
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect(table.getByRole('row', { name: /Savings.*Groceries/ })).toBeVisible();
   await navigateTo(page, 'Accounts');
   await expect(accounts.getByRole('row', { name: /Wallet.*\$80\.00/ })).toBeVisible();
@@ -88,9 +87,10 @@ test('forms announce server-side validation errors and keep the input', async ({
   await expect(page.getByLabel('Opening balance')).toHaveValue('abc');
 
   await navigateTo(page, 'Transactions');
-  await page.getByLabel('Amount').fill('0');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  const dialog = await openNewTransaction(page);
+  await dialog.getByLabel('Amount').fill('0');
+  await dialog.getByRole('button', { name: 'Add transaction' }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
 });
 
 test('a direct visit to the transactions page without accounts explains what to do', async ({ page }) => {

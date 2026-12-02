@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
+import { navigateTo, openNewTransaction, signUp, submitTransaction } from './helpers';
 
 test('a budget line gets an amount, counts the spending of its categories and can be removed', async ({ page }) => {
   await signUp(page);
@@ -16,9 +16,10 @@ test('a budget line gets an amount, counts the spending of its categories and ca
   await expect(page.getByRole('row', { name: /Wallet/ })).toBeVisible();
 
   await navigateTo(page, 'Transactions');
-  await page.getByLabel('Amount').fill('30');
-  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Food & drinks' });
-  await page.getByRole('button', { name: 'Add transaction' }).click();
+  const dialog = await openNewTransaction(page);
+  await dialog.getByLabel('Amount').fill('30');
+  await dialog.getByLabel('Category', { exact: true }).selectOption({ label: 'Food & drinks' });
+  await submitTransaction(dialog);
   await expect(page.getByRole('row', { name: /Food & drinks/ })).toBeVisible();
 
   await navigateTo(page, 'Budget');
