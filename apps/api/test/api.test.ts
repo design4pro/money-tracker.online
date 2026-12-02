@@ -44,6 +44,7 @@ describe('authentication', () => {
       '/api/budget',
       '/api/goals',
       '/api/recurring',
+      '/api/analytics/overview',
       '/api/rates?base=USD&quote=EUR',
     ]) {
       const res = await SELF.fetch(`https://api.example.com${path}`);
@@ -1014,6 +1015,14 @@ describe('budget', () => {
     });
     await post(alice, { ...expense(account.id, '99', '2026-02-01T00:00:00.000Z'), categoryId: food.id });
     await post(alice, { ...expense(account.id, '7'), categoryId: fun.id });
+    // Income outside every line is a salary, not a refund: it does not turn `unbudgeted` negative.
+    await post(alice, {
+      accountId: account.id,
+      type: 'income',
+      amount: '900',
+      refAmount: '900',
+      time: '2026-01-02T12:00:00.000Z',
+    });
 
     const january = await budget(alice);
     expect(january.lines).toEqual([
@@ -1373,5 +1382,88 @@ describe('recurring payments', () => {
     const other = await createAccount(alice, { name: 'Other' });
     await alice.json(`/api/accounts/${other.id}`, { method: 'DELETE' });
     expect((await alice.json<unknown[]>('/api/recurring')).body).toHaveLength(1);
+  });
+});
+
+describe('analytics', () => {
+  const overview = async (client: Client, query = '') => (await client.json(`/api/analytics/overview${query}`)).body;
+  const post = (client: Client, body: Record<string, unknown>) => client.json('/api/transactions', { body });
+  const income = (accountId: string, amount: string, time: string) => ({
+    accountId,
+    type: 'income',
+    amount,
+    refAmount: amount,
+    time,
+  });
+
+  it('totals the month, ranks net spending by category and lists the trend oldest first', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const food = (await alice.json('/api/categories', { body: { name: 'Food', color: '#ff0000' } })).body;
+    const fun = (await alice.json('/api/categories', { body: { name: 'Fun', color: '#00ff00' } })).body;
+
+    await post(alice, income(account.id, '1000', '2026-03-05T12:00:00.000Z'));
+    await post(alice, { ...expense(account.id, '60.5', '2026-03-06T12:00:00.000Z'), categoryId: food.id });
+    await post(alice, { ...expense(account.id, '20', '2026-03-31T23:59:59.000Z'), categoryId: fun.id });
+    await post(alice, { ...expense(account.id, '15', '2026-03-07T12:00:00.000Z') });
+    await post(alice, { ...income(account.id, '10', '2026-03-08T12:00:00.000Z'), categoryId: food.id });
+    await post(alice, { ...expense(account.id, '30', '2026-02-10T12:00:00.000Z'), categoryId: food.id });
+    await post(alice, income(account.id, '500', '2026-04-01T00:00:00.000Z'));
+
+    const march = await overview(alice, '?month=2026-03&months=3');
+    expect(march.month).toBe('2026-03');
+    expect(march.totals).toEqual({ month: '2026-03', income: '1010', expense: '95.5', net: '914.5' });
+    expect(march.byCategory).toEqual([
+      { categoryId: food.id, amount: '50.5' },
+      { categoryId: fun.id, amount: '20' },
+      { categoryId: null, amount: '15' },
+    ]);
+    expect(march.trend).toEqual([
+      { month: '2026-01', income: '0', expense: '0', net: '0' },
+      { month: '2026-02', income: '0', expense: '30', net: '-30' },
+      { month: '2026-03', income: '1010', expense: '95.5', net: '914.5' },
+    ]);
+    expect(march.netWorth).toBe('1484.5');
+  });
+
+  it('counts only real money movement and leaves out excluded accounts', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const hidden = await createAccount(alice, { name: 'Hidden', initialBalance: '100' });
+    await alice.json(`/api/accounts/${hidden.id}`, { method: 'PATCH', body: { excludeFromStats: true } });
+    const other = await createAccount(alice, { name: 'Other', initialBalance: '0' });
+
+    const trashed = (await post(alice, expense(account.id, '1'))).body;
+    await alice.json(`/api/transactions/${trashed.id}/trash`, { method: 'POST' });
+    await post(alice, { ...expense(account.id, '2'), isPlanned: true });
+    const excluded = (await post(alice, expense(account.id, '4'))).body;
+    await alice.json('/api/transactions/bulk-update', { body: { ids: [excluded.id], excludeFromStats: true } });
+    await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: account.id,
+        toAccountId: other.id,
+        fromAmount: '8',
+        toAmount: '8',
+        refAmount: '8',
+        time: '2026-01-10T12:00:00.000Z',
+      },
+    });
+    await post(alice, expense(hidden.id, '32'));
+    await post(alice, expense(account.id, '16'));
+
+    const result = await overview(alice, '?month=2026-01');
+    expect(result.totals).toMatchObject({ income: '0', expense: '16' });
+    // The hidden account's 100 less 32 is not part of the net worth either.
+    expect(result.netWorth).toBe(String(100 - 4 - 8 - 16 + 8));
+  });
+
+  it('keeps every user to their own data and validates the query', async () => {
+    const account = await createAccount(alice);
+    await post(alice, expense(account.id, '10'));
+    expect((await overview(bob, '?month=2026-01')).totals.expense).toBe('0');
+    expect((await overview(bob)).netWorth).toBe('0');
+    expect((await alice.json('/api/analytics/overview?month=2026-1')).status).toBe(422);
+    expect((await alice.json('/api/analytics/overview?months=0')).status).toBe(422);
+    expect((await alice.json('/api/analytics/overview?months=25')).status).toBe(422);
+    // Without a month the current one is used and the trend has the default six months.
+    expect((await overview(alice)).trend).toHaveLength(6);
   });
 });

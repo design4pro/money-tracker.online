@@ -30,7 +30,7 @@ Kopia w repo: `docs/cloudflare-port/PARITY.md`. Cel: przeniesc wiekszosc funkcji
 | Cele                                               | Brak                | P1        |
 | Platnosci cykliczne (subskrypcje, rachunki)        | Brak                | P1        |
 | Trackery                                           | Brak                | P2        |
-| Analityka i dashboard                              | Brak                | P1        |
+| Analityka i dashboard                              | W toku              | P1        |
 | Inwestycje, venture, pojazdy, pozyczki             | Brak                | P2        |
 | Import i eksport, backup                           | Brak                | P1        |
 | AI i MCP                                           | Brak                | P2        |
@@ -188,12 +188,16 @@ Upstream: limity wydatkow z liniami i kategoriami, reguly synchronizacji, smart 
 
 ## 11. Analityka i dashboard
 
-| Funkcja                                                                                               | Status | Priorytet / wysilek | Zaleznosci i uwagi                                  |
-| ----------------------------------------------------------------------------------------------------- | ------ | ------------------- | --------------------------------------------------- |
-| Dashboard (saldo w czasie, cash flow, struktura wydatkow, ostatnie transakcje, obserwowane kategorie) | Brak   | P1 / L              | Zalezy od transakcji i balansow                     |
-| Cash flow, money flow (Sankey), wartosc netto w czasie                                                | Brak   | P1 / M              | Wartosc netto wymaga inwestycji, pojazdow, pozyczek |
-| Raporty i tabela przestawna                                                                           | Brak   | P2 / L              |                                                     |
-| Endpointy `stats`                                                                                     | Brak   | P1 / M              | Zapytania agregujace w D1, ewentualnie pre-agregaty |
+Pierwszy wycinek jest zrobiony: `GET /analytics/overview?month=&months=` zwraca wartosc netto (salda w walucie bazowej kont nie wylaczonych ze statystyk), sumy przychodow i wydatkow miesiaca, wydatki netto wg kategorii (wydatki minus zwroty) i trend ostatnich miesiecy (domyslnie 6, max 24). Strona Dashboard pokazuje to jako tabele z paskami; liczby sa zawsze tekstem, paski sa tylko ozdoba. Wspolne zapytanie `countedTransactions` (bez planowanych, w koszu, przelewow, wykluczonych transakcji i kont) uzywaja tez budzety. Przychod bez kategorii (pensja) nie jest zwrotem i nie pomniejsza wydatkow.
+
+| Funkcja                                                                        | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                  |
+| ------------------------------------------------------------------------------ | -------- | ------------------- | --------------------------------------------------- |
+| Dashboard: wartosc netto, miesiac, struktura wydatkow, trend miesieczny        | Zrobione | -                   | `/analytics/overview`, strona `/dashboard`          |
+| Dashboard: saldo w czasie (wykres), ostatnie transakcje, obserwowane kategorie | Brak     | P1 / M              | Saldo w czasie z tabeli `balances` z przenoszeniem  |
+| Cash flow, money flow (Sankey), wartosc netto w czasie                         | Brak     | P1 / M              | Wartosc netto wymaga inwestycji, pojazdow, pozyczek |
+| Zakres dat inny niz miesiac, porownania okres do okresu                        | Brak     | P2 / S              |                                                     |
+| Raporty i tabela przestawna                                                    | Brak     | P2 / L              |                                                     |
+| Pre-agregaty dla duzych historii (dzis suma w Workerze z wierszy miesiecy)     | Brak     | P2 / M              | Przy tysiacach transakcji w miesiacu                |
 
 ## 12. Inwestycje, venture, pojazdy, pozyczki
 

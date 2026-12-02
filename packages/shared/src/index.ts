@@ -118,6 +118,26 @@ export interface RecurringPaymentDto {
   overdue: boolean;
 }
 
+export interface MonthFlowDto {
+  month: string;
+  /** Decimal strings in the base currency. */
+  income: string;
+  expense: string;
+  net: string;
+}
+
+export interface OverviewDto {
+  month: string;
+  currencyCode: string | null;
+  /** Sum of the base-currency balances of accounts that are not excluded from statistics. */
+  netWorth: string;
+  totals: MonthFlowDto;
+  /** Net spending (expenses minus refunds) per category in the month, largest first; positive amounts only. */
+  byCategory: { categoryId: string | null; amount: string }[];
+  /** The selected month and the ones before it, oldest first. */
+  trend: MonthFlowDto[];
+}
+
 export interface TransactionPageDto {
   items: TransactionDto[];
   nextCursor: string | null;

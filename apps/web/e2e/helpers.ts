@@ -43,7 +43,17 @@ export async function signUp(page: Page, email = uniqueEmail()): Promise<string>
  */
 export async function navigateTo(
   page: Page,
-  name: 'Accounts' | 'Transactions' | 'Categories' | 'Tags' | 'Payees' | 'Budget' | 'Goals' | 'Recurring' | 'Settings',
+  name:
+    | 'Dashboard'
+    | 'Accounts'
+    | 'Transactions'
+    | 'Categories'
+    | 'Tags'
+    | 'Payees'
+    | 'Budget'
+    | 'Goals'
+    | 'Recurring'
+    | 'Settings',
 ) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
