@@ -4,18 +4,20 @@ Claude Code in this repo runs as a team. The `lead` agent receives every task an
 Definitions live in `.claude/agents/`; the project setting `"agent": "lead"` in `.claude/settings.json` makes the
 lead the main thread (subagents cannot start other subagents, so the lead has to be the main thread).
 
-| Agent         | Model  | Does                                                                  | Writes                                 |
-| ------------- | ------ | --------------------------------------------------------------------- | -------------------------------------- |
-| `lead`        | opus   | Classifies the task, picks the pipeline, briefs specialists, reports  | nothing                                |
-| `researcher`  | sonnet | Docs (Cloudflare, context7), codebase, legacy, web, Sentry            | nothing                                |
-| `planner`     | opus   | Implementation plan                                                   | `docs/plans/<slug>.md`                 |
-| `porter`      | sonnet | Maps `legacy/moneymatter` features to the port                        | nothing                                |
-| `implementer` | sonnet | Code, test first, runs the check gate (opus for ledger/DO/migrations) | product code                           |
-| `tester`      | sonnet | vitest + Playwright e2e, full gate, browser checks                    | tests                                  |
-| `verifier`    | opus   | Independent review against the plan and repo rules; PASS/FAIL         | nothing                                |
-| `deployer`    | sonnet | Commit, push branch, PR, CI, staging deploy, Sentry check             | git, PRs, staging                      |
-| `retro`       | sonnet | Retrospective after a merged PR or abandoned task                     | `docs/agents/retros/`, `LEARNINGS.md`  |
-| `improver`    | opus   | Turns repeated lessons into prompt, hook or skill changes (own PR)    | `.claude/**`, `CLAUDE.md`, this folder |
+| Agent         | Model  | Does                                                                                                 | Writes                                       |
+| ------------- | ------ | ---------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `lead`        | opus   | Classifies the task, picks the pipeline, briefs specialists, reports                                 | nothing                                      |
+| `researcher`  | sonnet | Docs (Cloudflare, context7), codebase, legacy, web, Sentry                                           | nothing                                      |
+| `planner`     | opus   | Implementation plan                                                                                  | `docs/plans/<slug>.md`                       |
+| `porter`      | sonnet | Maps `legacy/moneymatter` features to the port                                                       | nothing                                      |
+| `designer`    | opus   | Shapes UI before build, builds and polishes the visual layer (Impeccable, Taste, Awwwards, Hallmark) | `apps/web/src` UI, `PRODUCT.md`, `DESIGN.md` |
+| `implementer` | sonnet | Code, test first, runs the check gate (opus for ledger/DO/migrations)                                | product code                                 |
+| `tester`      | sonnet | vitest + Playwright e2e, full gate, browser checks                                                   | tests                                        |
+| `verifier`    | opus   | Independent review against the plan and repo rules; PASS/FAIL                                        | nothing                                      |
+| `ui-critic`   | opus   | Design review of the rendered UI: phone/desktop, light/dark, a11y, `/impeccable critique`, `/jury`   | `.design-review/` only                       |
+| `deployer`    | sonnet | Commit, push branch, PR, CI, staging deploy, Sentry check                                            | git, PRs, staging                            |
+| `retro`       | sonnet | Retrospective after a merged PR or abandoned task                                                    | `docs/agents/retros/`, `LEARNINGS.md`        |
+| `improver`    | opus   | Turns repeated lessons into prompt, hook or skill changes (own PR)                                   | `.claude/**`, `CLAUDE.md`, this folder       |
 
 ## Pipelines
 
@@ -23,6 +25,9 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 - Small fix: `implementer` → `verifier` → `deployer`.
 - Feature or bug: `researcher`? → `planner` → `implementer` → `tester` → `verifier` (at most two fix rounds) → `deployer`.
 - Port: `porter` → `planner` → `implementer` → `tester` → `verifier` → `deployer`.
+- UI change: `designer` shapes after `planner`, polishes after `implementer`; `ui-critic` runs next to `verifier`.
+- Small visual fix: `designer` → `ui-critic` + `verifier` → `deployer`.
+- Design pass: `ui-critic` full review → `designer` → `ui-critic`.
 - Release: `deployer` to staging, smoke e2e, Sentry; production is run by you.
 - After a merge: `retro`. When a lesson repeats: `improver`.
 
@@ -48,4 +53,6 @@ start of each task. `improver` acts on lessons seen twice or more and opens a PR
 Plugins enabled in `.claude/settings.json` supply the MCP servers and skills: Cloudflare (docs, API, `wrangler`,
 `durable-objects`, `workers-best-practices`), Playwright, Chrome DevTools, Sentry, and Matt Pocock's skills (`tdd`,
 `code-review`, `diagnosing-bugs`, `codebase-design`, `domain-modeling`, `pr`, `writing-for-agents`). `.mcp.json` adds
-context7 for library docs.
+context7 for library docs. Impeccable comes from the `pbakaus/impeccable` marketplace, declared in
+`.claude/settings.json`; Taste Skill (`design-taste-frontend`), `awwwards`, `jury` and `hallmark` are user-level skills, so
+the UI agents expect them in `~/.claude/skills`.

@@ -188,3 +188,6 @@ packages/docs/scripts/capture/.failures/
 # Playwright
 playwright-report
 test-results
+
+# Screenshots and reports from the ui-critic agent
+.design-review/
