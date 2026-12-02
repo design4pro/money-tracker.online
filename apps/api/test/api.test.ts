@@ -45,6 +45,8 @@ describe('authentication', () => {
       '/api/goals',
       '/api/recurring',
       '/api/analytics/overview',
+      '/api/export/transactions.csv',
+      '/api/import/batches',
       '/api/rates?base=USD&quote=EUR',
     ]) {
       const res = await SELF.fetch(`https://api.example.com${path}`);
@@ -1465,5 +1467,152 @@ describe('analytics', () => {
     expect((await alice.json('/api/analytics/overview?months=25')).status).toBe(422);
     // Without a month the current one is used and the trend has the default six months.
     expect((await overview(alice)).trend).toHaveLength(6);
+  });
+});
+
+describe('csv export and import', () => {
+  const post = (client: Client, body: Record<string, unknown>) => client.json('/api/transactions', { body });
+  const exported = async (client: Client, query = '') =>
+    (await client.request(`/api/export/transactions.csv${query}`)).text();
+  const importCsv = (client: Client, csv: string, dryRun = false) =>
+    client.json('/api/import/transactions', { body: { csv, dryRun } });
+  const balance = async (client: Client, id: string) =>
+    (await client.json<{ currentBalance: string }>(`/api/accounts/${id}`)).body.currentBalance;
+  const HEADER = 'date,account,type,amount,category,note';
+
+  it('exports real transactions newest first, guarding formulas and leaving out transfers and the trash', async () => {
+    const account = await createAccount(alice, { initialBalance: '500' });
+    const other = await createAccount(alice, { name: 'Other' });
+    const payee = (await alice.json('/api/payees', { body: { name: 'Shop' } })).body;
+    const tag = (await alice.json('/api/tags', { body: { name: 'Trip' } })).body;
+    const first = (await post(alice, { ...expense(account.id, '5'), note: '=HYPERLINK("x")' })).body;
+    await alice.json(`/api/transactions/${first.id}/payee`, { method: 'PUT', body: { payeeId: payee.id } });
+    await alice.json(`/api/transactions/${first.id}/tags`, { method: 'PUT', body: { tagIds: [tag.id] } });
+    await post(alice, { ...expense(account.id, '7.5', '2026-01-11T12:00:00.000Z'), note: 'a, "b"' });
+    const trashed = (await post(alice, expense(account.id, '1', '2026-01-12T12:00:00.000Z'))).body;
+    await alice.json(`/api/transactions/${trashed.id}/trash`, { method: 'POST' });
+    await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: account.id,
+        toAccountId: other.id,
+        fromAmount: '9',
+        toAmount: '9',
+        refAmount: '9',
+        time: '2026-01-13T12:00:00.000Z',
+      },
+    });
+    await post(bob, expense((await createAccount(bob)).id, '99'));
+
+    const res = await alice.request('/api/export/transactions.csv');
+    expect(res.headers.get('content-type')).toContain('text/csv');
+    expect(res.headers.get('content-disposition')).toContain('transactions.csv');
+    expect(await res.text()).toBe(
+      [
+        'date,account,type,amount,currency,category,payee,tags,note',
+        '2026-01-11T12:00:00.000Z,Wallet,expense,7.5,USD,,,,"a, ""b"""',
+        // The note starts with `=`, so it is guarded with an apostrophe and then quoted for its inner quotes.
+        '2026-01-10T12:00:00.000Z,Wallet,expense,5,USD,,Shop,Trip,"\'=HYPERLINK(""x"")"',
+        '',
+      ].join('\r\n'),
+    );
+    expect(await exported(alice, '?from=2026-01-11T00:00:00.000Z')).not.toContain('2026-01-10');
+    expect((await alice.request('/api/export/transactions.csv?from=nope')).status).toBe(422);
+  });
+
+  it('imports rows, moves the balance, and the batch can be undone and is private', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const food = (await alice.json('/api/categories', { body: { name: 'Food', color: '#ff0000' } })).body;
+    const csv = [
+      'Date,Account,Type,Amount,Category,Note,Ignored',
+      `2026-01-10,wallet,Expense,12.50,food,Lunch,x`,
+      '2026-01-11T08:30:00.000Z,Wallet,income,40,,"Refund, partly",y',
+      '',
+    ].join('\r\n');
+
+    const preview = await importCsv(alice, csv, true);
+    expect(preview.body).toEqual({ rows: 2, imported: 0, batchId: null });
+    expect(await balance(alice, account.id)).toBe('100');
+
+    const done = await importCsv(alice, csv);
+    expect(done.status).toBe(201);
+    expect(done.body).toMatchObject({ rows: 2, imported: 2 });
+    expect(await balance(alice, account.id)).toBe('127.5');
+    const items = (
+      await alice.json<{ items: { note: string; categoryId: string | null; time: string }[] }>('/api/transactions')
+    ).body.items;
+    expect(items.map((i) => [i.note, i.categoryId, i.time])).toEqual([
+      ['Refund, partly', null, '2026-01-11T08:30:00.000Z'],
+      ['Lunch', food.id, '2026-01-10T12:00:00.000Z'],
+    ]);
+
+    const batches = (await alice.json<{ id: string; rowCount: number; active: number }[]>('/api/import/batches')).body;
+    expect(batches).toMatchObject([{ id: done.body.batchId, rowCount: 2, active: 2 }]);
+    expect((await bob.json<unknown[]>('/api/import/batches')).body).toEqual([]);
+    expect((await bob.json(`/api/import/batches/${done.body.batchId}/undo`, { method: 'POST' })).status).toBe(404);
+
+    expect((await alice.json(`/api/import/batches/${done.body.batchId}/undo`, { method: 'POST' })).body).toEqual({
+      trashed: 2,
+    });
+    expect(await balance(alice, account.id)).toBe('100');
+    expect((await alice.json(`/api/import/batches/${done.body.batchId}/undo`, { method: 'POST' })).body).toEqual({
+      trashed: 0,
+    });
+    expect((await alice.json<{ active: number }[]>('/api/import/batches')).body[0]!.active).toBe(0);
+  });
+
+  it('refuses the whole file and names every bad row', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    await createAccount(alice, { name: 'Twin' });
+    await createAccount(alice, { name: 'Twin' });
+    await createAccount(alice, { name: 'Euro', currencyCode: 'EUR' });
+    const csv = [
+      HEADER + ',currency',
+      '2026-01-10,Wallet,expense,5,,ok,',
+      'tomorrow,Wallet,expense,5,,,',
+      '2026-02-30,Wallet,expense,5,,,',
+      '2026-01-10,Wallet,transfer,5,,,',
+      '2026-01-10,Wallet,expense,5,,,',
+      '2026-01-10,Wallet,expense,-5,,,',
+      '2026-01-10,Wallet,expense,5,00,,',
+      '2026-01-10,Nowhere,expense,5,,,',
+      '2026-01-10,Twin,expense,5,,,',
+      '2026-01-10,Wallet,expense,5,Missing,,',
+      '2026-01-10,Wallet,expense,5,,,EUR',
+      '',
+    ].join('\n');
+    const res = await importCsv(alice, csv);
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe('invalid_csv');
+    expect(res.body.problems.map((p: { row: number }) => p.row)).toEqual([3, 4, 5, 7, 8, 9, 10, 11, 12]);
+    expect(res.body.problems.find((p: { row: number }) => p.row === 10).message).toContain('more than one');
+    expect(res.body.problems.find((p: { row: number }) => p.row === 12).message).toContain('currency EUR');
+    expect(await balance(alice, account.id)).toBe('100');
+    expect((await alice.json<{ items: unknown[] }>('/api/transactions')).body.items).toEqual([]);
+  });
+
+  it('refuses a file without the needed columns, an open quote, too many rows and an unknown exchange rate', async () => {
+    await createAccount(alice, { currencyCode: 'PLN' });
+    const missing = await importCsv(alice, 'date,account\n2026-01-01,Wallet\n');
+    expect(missing.body.problems[0].message).toBe('missing columns: type, amount');
+    expect((await importCsv(alice, `${HEADER}\n2026-01-10,"Wallet,expense,5,,\n`)).body.problems[0].message).toContain(
+      'unterminated',
+    );
+    const many = [HEADER, ...Array.from({ length: 501 }, () => '2026-01-10,Wallet,expense,1,,')].join('\n');
+    expect((await importCsv(alice, many)).body.problems[0].message).toContain('at most 500 rows');
+    expect((await alice.json('/api/import/transactions', { body: { csv: 'x'.repeat(1_000_001) } })).status).toBe(422);
+    expect((await importCsv(alice, `${HEADER}\n`)).body).toEqual({ rows: 0, imported: 0, batchId: null });
+  });
+
+  it("round-trips an export into another user's account of the same name", async () => {
+    const mine = await createAccount(alice, { initialBalance: '0' });
+    const theirs = await createAccount(bob, { initialBalance: '0' });
+    await post(alice, { ...expense(mine.id, '12.34'), note: '=1+1' });
+    await post(alice, { ...expense(mine.id, '3', '2026-01-11T12:00:00.000Z'), note: "'-5" });
+    const csv = await exported(alice);
+
+    expect((await importCsv(bob, csv)).body).toMatchObject({ imported: 2 });
+    expect(await balance(bob, theirs.id)).toBe('-15.34');
+    const notes = (await bob.json<{ items: { note: string }[] }>('/api/transactions')).body.items.map((i) => i.note);
+    expect(notes).toEqual(["'-5", '=1+1']);
   });
 });

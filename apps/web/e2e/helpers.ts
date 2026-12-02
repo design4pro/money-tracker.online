@@ -53,6 +53,7 @@ export async function navigateTo(
     | 'Budget'
     | 'Goals'
     | 'Recurring'
+    | 'Import and export'
     | 'Settings',
 ) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();

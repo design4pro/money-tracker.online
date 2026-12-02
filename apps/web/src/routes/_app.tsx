@@ -55,6 +55,9 @@ function AppLayout() {
             <Link to="/payees" className={linkClass} activeProps={activeClass}>
               Payees
             </Link>
+            <Link to="/data" className={linkClass} activeProps={activeClass}>
+              Import and export
+            </Link>
             <Link to="/settings" className={linkClass} activeProps={activeClass}>
               Settings
             </Link>

@@ -138,6 +138,20 @@ export interface OverviewDto {
   trend: MonthFlowDto[];
 }
 
+export interface ImportProblemDto {
+  /** Spreadsheet row of the file: the header is row 1. */
+  row: number;
+  message: string;
+}
+
+export interface ImportBatchDto {
+  id: string;
+  createdAt: string;
+  rowCount: number;
+  /** How many of its transactions are not in the trash. */
+  active: number;
+}
+
 export interface TransactionPageDto {
   items: TransactionDto[];
   nextCursor: string | null;
@@ -169,3 +183,4 @@ export * from './transaction-filters';
 export * from './accounts';
 export * from './budgets';
 export * from './recurrence';
+export * from './csv';
