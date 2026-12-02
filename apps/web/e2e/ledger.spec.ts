@@ -1,27 +1,15 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import { gotoHydrated, navigateTo, signUp } from './helpers';
-
-async function addAccount(page: Page, name: string, openingBalance: string) {
-  await page.getByLabel('Name').fill(name);
-  await page.getByLabel('Opening balance').fill(openingBalance);
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
-}
-
-async function addTransaction(
-  page: Page,
-  tx: { account: string; amount: string; note: string; date: string; type?: 'Expense' | 'Income' },
-) {
-  const form = page.getByRole('heading', { name: 'Add transaction' }).locator('xpath=ancestor::div[2]');
-  await form.getByLabel('Account').selectOption({ label: tx.account });
-  await form.getByLabel('Type').selectOption({ label: tx.type ?? 'Expense' });
-  await form.getByLabel('Amount').fill(tx.amount);
-  await form.getByLabel('Date').fill(tx.date);
-  await form.getByLabel('Note', { exact: true }).fill(tx.note);
-  await form.getByRole('button', { name: 'Add transaction' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(tx.note) })).toBeVisible();
-}
+import {
+  addAccount,
+  addTransaction,
+  gotoHydrated,
+  navigateTo,
+  openDialog,
+  openFilters,
+  openNewTransaction,
+  signUp,
+} from './helpers';
 
 test('accounts and transactions are created and edited through the forms, and balances follow', async ({ page }) => {
   await signUp(page);
@@ -29,68 +17,73 @@ test('accounts and transactions are created and edited through the forms, and ba
   const accounts = page.getByRole('region', { name: 'Accounts' });
   await addAccount(page, 'Wallet', '100');
   await addAccount(page, 'Savings', '500');
-  await expect(accounts.getByRole('row', { name: /Wallet.*\$100\.00/ })).toBeVisible();
+  await expect(accounts.getByRole('row', { name: /Wallet.*USD\s100\.00/ })).toBeVisible();
 
   await navigateTo(page, 'Transactions');
-  await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
+  const table = page.getByRole('region', { name: 'Transactions' });
   await addTransaction(page, { account: 'Wallet', amount: '12.5', note: 'Coffee beans', date: '2026-01-10' });
+  await expect(table.getByRole('row', { name: /Coffee beans/ })).toBeVisible();
   await addTransaction(page, { account: 'Wallet', amount: '30', note: 'Groceries', date: '2026-01-11' });
 
-  const table = page.getByRole('region', { name: 'Transactions' });
-  await expect(table.getByRole('row', { name: /Groceries.*-\$30\.00/ })).toBeVisible();
-  await expect(table.getByRole('row', { name: /Coffee beans.*-\$12\.50/ })).toBeVisible();
+  await expect(table.getByRole('row', { name: /Groceries.*−USD\s30\.00/ })).toBeVisible();
+  await expect(table.getByRole('row', { name: /Coffee beans.*−USD\s12\.50/ })).toBeVisible();
 
-  // Filtering by account keeps the selection in the URL.
-  await page.getByLabel('Filter by account').selectOption({ label: 'Savings' });
-  await page.getByRole('button', { name: 'Apply filters' }).click();
+  // Filtering by account keeps the selection in the URL and shows it as a removable chip.
+  const filters = await openFilters(page);
+  await filters.getByLabel('Filter by account').selectOption({ label: 'Savings' });
+  await filters.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(filters).toBeHidden();
   await expect(page).toHaveURL(/accountId=/);
-  await expect(page.getByText('No transactions yet.')).toBeVisible();
-  await page.getByLabel('Filter by account').selectOption({ label: 'All accounts' });
-  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page.getByText('No transactions match these filters.')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove filter: Account: Savings' }).click();
   await expect(table.getByRole('row', { name: /Coffee beans/ })).toBeVisible();
 
-  // Editing moves the balance by the difference and moves focus into the form.
+  // Editing moves the balance by the difference; the dialog opens with focus on the amount.
   await page.getByRole('button', { name: 'Edit transaction Coffee beans' }).click();
-  await expect(page.getByRole('heading', { name: 'Edit transaction' })).toBeVisible();
-  await expect(page.getByLabel('Amount', { exact: true })).toBeFocused();
-  await page.getByLabel('Amount', { exact: true }).fill('20');
-  await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
-  await expect(table.getByRole('row', { name: /Coffee beans.*-\$20\.00/ })).toBeVisible();
+  const edit = page.getByRole('dialog', { name: 'Edit transaction' });
+  await expect(edit.getByLabel('Amount', { exact: true })).toBeFocused();
+  await edit.getByLabel('Amount', { exact: true }).fill('20');
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(edit).toBeHidden();
+  await expect(table.getByRole('row', { name: /Coffee beans.*−USD\s20\.00/ })).toBeVisible();
 
   await navigateTo(page, 'Accounts');
-  await expect(accounts.getByRole('row', { name: /Wallet.*\$50\.00/ })).toBeVisible();
-  await expect(accounts.getByRole('row', { name: /Savings.*\$500\.00/ })).toBeVisible();
+  await expect(accounts.getByRole('row', { name: /Wallet.*USD\s50\.00/ })).toBeVisible();
+  await expect(accounts.getByRole('row', { name: /Savings.*USD\s500\.00/ })).toBeVisible();
 
   // Moving a transaction to another account takes it off one balance and puts it on the other.
   await navigateTo(page, 'Transactions');
   await page.getByRole('button', { name: 'Edit transaction Groceries' }).click();
-  await page.getByLabel('Account', { exact: true }).selectOption({ label: 'Savings' });
-  await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
+  await edit.getByLabel('Account', { exact: true }).selectOption({ label: 'Savings' });
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(edit).toBeHidden();
   await expect(table.getByRole('row', { name: /Savings.*Groceries/ })).toBeVisible();
   await navigateTo(page, 'Accounts');
-  await expect(accounts.getByRole('row', { name: /Wallet.*\$80\.00/ })).toBeVisible();
-  await expect(accounts.getByRole('row', { name: /Savings.*\$470\.00/ })).toBeVisible();
+  await expect(accounts.getByRole('row', { name: /Wallet.*USD\s80\.00/ })).toBeVisible();
+  await expect(accounts.getByRole('row', { name: /Savings.*USD\s470\.00/ })).toBeVisible();
 });
 
 test('forms announce server-side validation errors and keep the input', async ({ page }) => {
   await signUp(page);
   await addAccount(page, 'Wallet', '100');
 
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByLabel('Name')).toBeFocused(); // native required validation stops the empty submit
+  const account = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
+  await account.getByRole('button', { name: 'Add account' }).click();
+  await expect(account.getByLabel('Name')).toBeFocused(); // native required validation stops the empty submit
 
-  await page.getByLabel('Name').fill('Broken');
-  await page.getByLabel('Opening balance').fill('abc');
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
-  await expect(page.getByLabel('Opening balance')).toHaveValue('abc');
+  await account.getByLabel('Name').fill('Broken');
+  await account.getByLabel('Opening balance').fill('abc');
+  await account.getByRole('button', { name: 'Add account' }).click();
+  await expect(account.getByRole('alert')).toBeVisible();
+  await expect(account.getByLabel('Opening balance')).toHaveValue('abc');
+  await page.keyboard.press('Escape');
+  await expect(account).toBeHidden();
 
   await navigateTo(page, 'Transactions');
-  await page.getByLabel('Amount').fill('0');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  const transaction = await openNewTransaction(page);
+  await transaction.getByLabel('Amount', { exact: true }).fill('0');
+  await transaction.getByRole('button', { name: 'Add transaction' }).click();
+  await expect(transaction.getByRole('alert')).toBeVisible();
 });
 
 test('a direct visit to the transactions page without accounts explains what to do', async ({ page }) => {

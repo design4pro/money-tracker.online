@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export const PASSWORD = 'correct horse battery';
 
@@ -58,4 +58,76 @@ export async function navigateTo(
 ) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+
+/**
+ * Clicks a control that opens a dialog and returns the dialog. A click before hydration is lost, so the click is
+ * retried until the dialog shows.
+ */
+export async function openDialog(page: Page, opener: Locator, name: string): Promise<Locator> {
+  const dialog = page.getByRole('dialog', { name });
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await opener.click();
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  return dialog;
+}
+
+/** Adds an account through the "Add account" dialog on the Accounts page and waits for its row. */
+export async function addAccount(page: Page, name: string, openingBalance: string): Promise<void> {
+  const dialog = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
+  await dialog.getByLabel('Name', { exact: true }).fill(name);
+  await dialog.getByLabel('Opening balance').fill(openingBalance);
+  await dialog.getByRole('button', { name: 'Add account' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
+}
+
+/** Opens the "New transaction" dialog from the header link, as a user does from any page. */
+export async function openNewTransaction(page: Page): Promise<Locator> {
+  return openDialog(page, page.getByRole('link', { name: 'New transaction' }), 'New transaction');
+}
+
+/** Adds a transaction through the "New transaction" dialog. Fields left out keep the form's defaults. */
+export async function addTransaction(
+  page: Page,
+  tx: {
+    amount: string;
+    note?: string;
+    account?: string;
+    type?: 'Expense' | 'Income';
+    date?: string;
+    category?: string;
+    payee?: string;
+    tags?: string[];
+  },
+): Promise<void> {
+  const dialog = await openNewTransaction(page);
+  if (tx.account) await dialog.getByLabel('Account', { exact: true }).selectOption({ label: tx.account });
+  if (tx.type) await dialog.getByLabel('Type', { exact: true }).selectOption({ label: tx.type });
+  await dialog.getByLabel('Amount', { exact: true }).fill(tx.amount);
+  if (tx.date) await dialog.getByLabel('Date', { exact: true }).fill(tx.date);
+  if (tx.category) await dialog.getByLabel('Category', { exact: true }).selectOption({ label: tx.category });
+  if (tx.note) await dialog.getByLabel('Note', { exact: true }).fill(tx.note);
+  if (tx.payee) await dialog.getByLabel('Payee', { exact: true }).selectOption({ label: tx.payee });
+  for (const tag of tx.tags ?? []) await dialog.getByRole('checkbox', { name: tag, exact: true }).check();
+  await dialog.getByRole('button', { name: 'Add transaction' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+/** Opens the "Filters" dialog on the Transactions page. The button's name ends with the count of active filters. */
+export async function openFilters(page: Page): Promise<Locator> {
+  return openDialog(page, page.getByRole('button', { name: /^Filters/ }), 'Filter transactions');
+}
+
+/**
+ * Picks an item from a row's "…" menu. `name` completes the menu button's name, e.g. "account Wallet" for
+ * "More actions for account Wallet". The first matching row is used, which matters for the two legs of a transfer.
+ */
+export async function rowAction(page: Page, name: string, item: string): Promise<void> {
+  await page
+    .getByRole('button', { name: `More actions for ${name}` })
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
 }

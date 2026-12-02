@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
+import { addAccount, addTransaction, navigateTo, openNewTransaction, rowAction, signUp } from './helpers';
 
 test('the base currency is saved and survives a reload', async ({ page }) => {
   await signUp(page);
@@ -42,25 +42,19 @@ test('categories are nested, edited, picked in a transaction, archived and delet
   await expect(page.getByRole('row', { name: /Phones \(subcategory of Electronics\)/ })).toBeVisible();
 
   await navigateTo(page, 'Accounts');
-  await page.getByLabel('Name').fill('Wallet');
-  await page.getByLabel('Opening balance').fill('100');
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByRole('row', { name: /Wallet/ })).toBeVisible();
+  await addAccount(page, 'Wallet', '100');
 
   await navigateTo(page, 'Transactions');
-  await page.getByLabel('Amount').fill('9');
-  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Electronics / Phones' });
-  await page.getByLabel('Note', { exact: true }).fill('Charger');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
+  await addTransaction(page, { amount: '9', category: 'Electronics / Phones', note: 'Charger' });
   await expect(page.getByRole('row', { name: /Electronics \/ Phones.*Charger/ })).toBeVisible();
 
   // A parent with subcategories cannot be deleted; the subcategory asks where its transactions go.
   await navigateTo(page, 'Categories');
-  await page.getByRole('button', { name: 'Delete category Electronics' }).click();
+  await rowAction(page, 'category Electronics', 'Delete');
   await expect(page.getByText(/has subcategories/)).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
 
-  await page.getByRole('button', { name: 'Delete category Phones' }).click();
+  await rowAction(page, 'category Phones', 'Delete');
   await page.getByLabel('Move 1 transaction to').selectOption({ label: 'Other' });
   await page.getByRole('button', { name: 'Delete category', exact: true }).click();
   await expect(page.getByRole('row', { name: /Phones/ })).toHaveCount(0);
@@ -70,28 +64,25 @@ test('categories are nested, edited, picked in a transaction, archived and delet
 
   // Archiving a used category keeps its name on the transaction but hides it from the form.
   await navigateTo(page, 'Categories');
-  await page.getByRole('button', { name: 'Archive category Electronics' }).click();
+  await rowAction(page, 'category Electronics', 'Archive');
   await expect(page.getByRole('row', { name: /^Electronics.*Archived/ })).toBeVisible();
   await navigateTo(page, 'Transactions');
-  await expect(page.getByLabel('Category', { exact: true }).getByRole('option', { name: 'Electronics' })).toHaveCount(
+  const form = await openNewTransaction(page);
+  await expect(form.getByLabel('Category', { exact: true }).getByRole('option', { name: 'Electronics' })).toHaveCount(
     0,
   );
 });
 
 test('a trashed transaction leaves the list and the balance, and comes back on restore', async ({ page }) => {
   await signUp(page);
-  await page.getByLabel('Name').fill('Wallet');
-  await page.getByLabel('Opening balance').fill('100');
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByRole('row', { name: /Wallet.*\$100\.00/ })).toBeVisible();
+  await addAccount(page, 'Wallet', '100');
+  await expect(page.getByRole('row', { name: /Wallet.*USD\s100\.00/ })).toBeVisible();
 
   await navigateTo(page, 'Transactions');
-  await page.getByLabel('Amount').fill('40');
-  await page.getByLabel('Note', { exact: true }).fill('Gadget');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  await expect(page.getByRole('row', { name: /Gadget.*-\$40\.00/ })).toBeVisible();
+  await addTransaction(page, { amount: '40', note: 'Gadget' });
+  await expect(page.getByRole('row', { name: /Gadget.*−USD\s40\.00/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Trash transaction Gadget' }).click();
+  await rowAction(page, 'transaction Gadget', 'Move to trash');
   await expect(page.getByText('No transactions yet.')).toBeVisible();
 
   await page.getByRole('link', { name: 'Show trash' }).click();
@@ -100,7 +91,7 @@ test('a trashed transaction leaves the list and the balance, and comes back on r
   await expect(page.getByRole('row', { name: /Gadget/ })).toBeVisible();
 
   await navigateTo(page, 'Accounts');
-  await expect(page.getByRole('row', { name: /Wallet.*\$100\.00/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Wallet.*USD\s100\.00/ })).toBeVisible();
 
   await navigateTo(page, 'Transactions');
   await page.getByRole('link', { name: 'Show trash' }).click();
@@ -108,5 +99,5 @@ test('a trashed transaction leaves the list and the balance, and comes back on r
   await expect(page.getByText('The trash is empty.')).toBeVisible();
 
   await navigateTo(page, 'Accounts');
-  await expect(page.getByRole('row', { name: /Wallet.*\$60\.00/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Wallet.*USD\s60\.00/ })).toBeVisible();
 });

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
+import { addAccount, navigateTo, signUp } from './helpers';
 
 test('a goal is backed by an account, shows its progress and can be paused and deleted', async ({ page }) => {
   await signUp(page);
@@ -8,10 +8,7 @@ test('a goal is backed by an account, shows its progress and can be paused and d
   await expect(page.getByText(/Add an account first/)).toBeVisible();
 
   await navigateTo(page, 'Accounts');
-  await page.getByLabel('Name', { exact: true }).fill('Savings');
-  await page.getByLabel('Opening balance').fill('250');
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByRole('row', { name: /Savings/ })).toBeVisible();
+  await addAccount(page, 'Savings', '250');
 
   await navigateTo(page, 'Goals');
   await expect(page.getByText('No goals yet.')).toBeVisible();
@@ -25,7 +22,7 @@ test('a goal is backed by an account, shows its progress and can be paused and d
   await page.getByLabel('Value for Savings').fill('100');
   await page.getByRole('button', { name: 'Save accounts' }).click();
   await expect(page.getByText(/\(25%\)/)).toBeVisible();
-  await expect(page.getByRole('progressbar', { name: 'Progress of Holiday' })).toHaveAttribute('value', '25');
+  await expect(page.getByRole('progressbar', { name: 'Progress of Holiday' })).toHaveAttribute('aria-valuenow', '25');
   await expect(page.getByText('In progress')).toBeVisible();
 
   await page.getByLabel('Status of Holiday').selectOption('paused');

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
+import { addAccount, addTransaction, navigateTo, openDialog, rowAction, signUp } from './helpers';
 
 test('a budget line gets an amount, counts the spending of its categories and can be removed', async ({ page }) => {
   await signUp(page);
@@ -10,39 +10,36 @@ test('a budget line gets an amount, counts the spending of its categories and ca
   await expect(page.getByRole('status')).toHaveText('Saved.');
 
   await navigateTo(page, 'Accounts');
-  await page.getByLabel('Name', { exact: true }).fill('Wallet');
-  await page.getByLabel('Opening balance').fill('500');
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByRole('row', { name: /Wallet/ })).toBeVisible();
+  await addAccount(page, 'Wallet', '500');
 
   await navigateTo(page, 'Transactions');
-  await page.getByLabel('Amount').fill('30');
-  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Food & drinks' });
-  await page.getByRole('button', { name: 'Add transaction' }).click();
+  await addTransaction(page, { amount: '30', category: 'Food & drinks' });
   await expect(page.getByRole('row', { name: /Food & drinks/ })).toBeVisible();
 
   await navigateTo(page, 'Budget');
   await expect(page.getByText('No budget lines yet.')).toBeVisible();
-  await page.getByLabel('Line name').fill('Food');
-  await page.getByRole('checkbox', { name: 'Food & drinks', exact: true }).check();
-  await page.getByRole('button', { name: 'Add line' }).click();
+  const line = await openDialog(page, page.getByRole('button', { name: 'Add line' }), 'Add budget line');
+  await line.getByLabel('Line name').fill('Food');
+  await line.getByRole('checkbox', { name: 'Food & drinks', exact: true }).check();
+  await line.getByRole('button', { name: 'Add line' }).click();
+  await expect(line).toBeHidden();
   const row = page.getByRole('row', { name: /^Food/ });
-  await expect(row).toContainText('$30.00');
+  await expect(row).toContainText('USD 30.00');
 
   await page.getByLabel('Assigned for Food').fill('20');
   await page.getByRole('button', { name: 'Set Food' }).click();
-  await expect(row).toContainText('-$10.00');
+  await expect(row).toContainText('−USD 10.00');
   await expect(row).toContainText('over');
 
   // Another month has nothing spent and keeps its own assignment.
   await page.getByRole('link', { name: 'Next month' }).click();
   await expect(page.getByLabel('Assigned for Food')).toHaveValue('0');
-  await expect(page.getByRole('row', { name: /^Food/ })).toContainText('$0.00');
+  await expect(page.getByRole('row', { name: /^Food/ })).toContainText('USD 0.00');
   await page.getByRole('link', { name: 'Previous month' }).click();
   await expect(page.getByLabel('Assigned for Food')).toHaveValue('20');
 
-  await page.getByRole('button', { name: 'Delete line Food' }).click();
-  await page.getByRole('button', { name: 'Confirm delete line Food' }).click();
+  await rowAction(page, 'line Food', 'Delete');
+  await page.getByRole('dialog', { name: 'Delete line Food?' }).getByRole('button', { name: 'Delete line' }).click();
   await expect(page.getByText('No budget lines yet.')).toBeVisible();
 });
 
@@ -54,9 +51,11 @@ test('unspent budget carries to the next month and assignments are copied forwar
   await expect(page.getByRole('status')).toHaveText('Saved.');
 
   await navigateTo(page, 'Budget');
-  await page.getByLabel('Line name').fill('Food');
-  await page.getByLabel('Carry over to the next month').selectOption({ label: 'Unspent amount only' });
-  await page.getByRole('button', { name: 'Add line' }).click();
+  const line = await openDialog(page, page.getByRole('button', { name: 'Add line' }), 'Add budget line');
+  await line.getByLabel('Line name').fill('Food');
+  await line.getByLabel('Carry over to the next month').selectOption({ label: 'Unspent amount only' });
+  await line.getByRole('button', { name: 'Add line' }).click();
+  await expect(line).toBeHidden();
   await expect(page.getByRole('row', { name: /^Food/ })).toBeVisible();
 
   // The month label changes once the new month is loaded; assigning earlier would still target the old month.
@@ -66,18 +65,18 @@ test('unspent budget carries to the next month and assignments are copied forwar
   await expect(month).not.toHaveText(thisMonth);
   await page.getByLabel('Assigned for Food').fill('80');
   await page.getByRole('button', { name: 'Set Food' }).click();
-  await expect(page.getByRole('row', { name: /^Food/ })).toContainText('$80.00');
+  await expect(page.getByRole('row', { name: /^Food/ })).toContainText('USD 80.00');
 
   // The month after: nothing assigned yet, but the 80 unspent dollars arrive.
   await page.getByRole('link', { name: 'Next month' }).click();
   await expect(page.getByLabel('Assigned for Food')).toHaveValue('0');
-  await expect(page.getByRole('row', { name: /^Food/ })).toContainText('$80.00');
+  await expect(page.getByRole('row', { name: /^Food/ })).toContainText('USD 80.00');
 
   // Copying brings the assignment forward on top of the carried amount.
-  await page.getByRole('button', { name: 'Copy assignments from previous month' }).click();
+  await page.getByRole('button', { name: 'Copy previous month' }).click();
   await expect(page.getByRole('status')).toHaveText('Copied 1 assignment.');
   await expect(page.getByLabel('Assigned for Food')).toHaveValue('80');
-  await expect(page.getByRole('row', { name: /^Food/ })).toContainText('$160.00');
-  await page.getByRole('button', { name: 'Copy assignments from previous month' }).click();
+  await expect(page.getByRole('row', { name: /^Food/ })).toContainText('USD 160.00');
+  await page.getByRole('button', { name: 'Copy previous month' }).click();
   await expect(page.getByRole('status')).toHaveText('Nothing to copy.');
 });

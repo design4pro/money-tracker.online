@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
+import { addAccount, navigateTo, signUp } from './helpers';
 
 const csv = (...lines: string[]) => ({
   name: 'transactions.csv',
@@ -10,10 +10,7 @@ const csv = (...lines: string[]) => ({
 
 test('a CSV file is checked, imported, exported again and undone', async ({ page }) => {
   await signUp(page);
-  await page.getByLabel('Name', { exact: true }).fill('Wallet');
-  await page.getByLabel('Opening balance').fill('100');
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByRole('row', { name: /Wallet/ })).toBeVisible();
+  await addAccount(page, 'Wallet', '100');
 
   await navigateTo(page, 'Import and export');
   await expect(page.getByText('No imports yet.')).toBeVisible();
@@ -56,10 +53,7 @@ test('a CSV file is checked, imported, exported again and undone', async ({ page
 
 test('columns with other names are mapped, and new payees and tags are created', async ({ page }) => {
   await signUp(page);
-  await page.getByLabel('Name', { exact: true }).fill('Wallet');
-  await page.getByLabel('Opening balance').fill('0');
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByRole('row', { name: /Wallet/ })).toBeVisible();
+  await addAccount(page, 'Wallet', '0');
 
   await navigateTo(page, 'Import and export');
   await page.getByLabel('CSV file').setInputFiles({

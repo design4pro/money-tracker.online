@@ -1,13 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
-
-async function addAccount(page: import('@playwright/test').Page, name: string, balance: string) {
-  await page.getByLabel('Name').fill(name);
-  await page.getByLabel('Opening balance').fill(balance);
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
-}
+import { addAccount, navigateTo, openDialog, rowAction, signUp } from './helpers';
 
 test('an account is renamed, adjusted, archived and deleted only while it has no transactions', async ({ page }) => {
   await signUp(page);
@@ -20,29 +13,29 @@ test('an account is renamed, adjusted, archived and deleted only while it has no
   await dialog.getByLabel('Name').fill('Cash wallet');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('row', { name: /Cash wallet.*\$100\.00/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Cash wallet.*USD\s100\.00/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Adjust balance account Cash wallet' }).click();
+  await rowAction(page, 'account Cash wallet', 'Adjust balance');
   await page.getByRole('dialog').getByLabel('New balance').fill('80.5');
   await page.getByRole('dialog').getByRole('button', { name: 'Adjust balance', exact: true }).click();
-  await expect(page.getByRole('row', { name: /Cash wallet.*\$80\.50/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Cash wallet.*USD\s80\.50/ })).toBeVisible();
 
   await navigateTo(page, 'Transactions');
-  await expect(page.getByRole('row', { name: /Balance adjustment.*-\$19\.50/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Balance adjustment.*−USD\s19\.50/ })).toBeVisible();
   await navigateTo(page, 'Accounts');
 
-  await page.getByRole('button', { name: 'Archive account Cash wallet' }).click();
+  await rowAction(page, 'account Cash wallet', 'Archive');
   await expect(page.getByRole('row', { name: /Cash wallet.*Archived/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Unarchive account Cash wallet' }).click();
+  await rowAction(page, 'account Cash wallet', 'Unarchive');
   await expect(page.getByRole('row', { name: /Cash wallet.*Active/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Delete account Cash wallet' }).click();
+  await rowAction(page, 'account Cash wallet', 'Delete');
   await page.getByRole('dialog').getByRole('button', { name: 'Delete account', exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Archive it instead');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
 
-  await page.getByRole('button', { name: 'Delete account Empty' }).click();
+  await rowAction(page, 'account Empty', 'Delete');
   await page.getByRole('dialog').getByRole('button', { name: 'Delete account', exact: true }).click();
   await expect(page.getByRole('row', { name: /Empty/ })).toHaveCount(0);
 });
@@ -56,6 +49,7 @@ test('chosen currencies narrow the list offered for a new account', async ({ pag
   await expect(page.getByRole('status').filter({ hasText: 'Currencies saved.' })).toBeVisible();
 
   await navigateTo(page, 'Accounts');
-  const options = page.getByLabel('Currency').getByRole('option');
+  const dialog = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
+  const options = dialog.getByLabel('Currency').getByRole('option');
   await expect(options).toHaveText([/^EUR - /, /^PLN - /]);
 });

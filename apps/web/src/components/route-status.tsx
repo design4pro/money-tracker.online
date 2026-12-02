@@ -93,7 +93,8 @@ export function RouteProgress() {
       >
         {visible && <div className="route-progress h-full w-1/3 rounded-r-full bg-primary" />}
       </div>
-      <span role="status" className="sr-only">
+      {/* A bare live region, not role="status": forms on the page own the status role for their own messages. */}
+      <span aria-live="polite" className="sr-only">
         {visible ? 'Loading' : ''}
       </span>
     </>

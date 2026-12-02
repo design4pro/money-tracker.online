@@ -1,18 +1,15 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
+import { addAccount, navigateTo, signUp } from './helpers';
 
-async function addAccount(page: import('@playwright/test').Page, name: string) {
+async function addAccountWith250(page: import('@playwright/test').Page, name: string) {
   await navigateTo(page, 'Accounts');
-  await page.getByLabel('Name', { exact: true }).fill(name);
-  await page.getByLabel('Opening balance').fill('250');
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
+  await addAccount(page, name, '250');
 }
 
 test('the sidebar lists accounts with their balances and opens their transactions', async ({ page }) => {
   await signUp(page);
-  await addAccount(page, 'Wallet');
+  await addAccountWith250(page, 'Wallet');
 
   const accounts = page.getByRole('navigation', { name: 'Accounts' });
   await expect(accounts.getByRole('link', { name: /Wallet/ })).toContainText('250.00');
