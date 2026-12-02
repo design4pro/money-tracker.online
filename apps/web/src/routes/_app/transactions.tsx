@@ -8,6 +8,7 @@ import { TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
 import { TransferForm } from '~/components/transfer-form';
 import { Button } from '~/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog';
 import { apiSend } from '~/lib/api-client';
 import { listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn, listTransactionsFn } from '~/server/api';
 
@@ -105,39 +106,63 @@ function TransactionsPage() {
       </div>
       {trashed ? null : accounts.length === 0 ? (
         <p className="mb-6 text-muted-foreground">Add an account first to record transactions.</p>
-      ) : transferring ? (
-        <TransferForm accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
-      ) : editing ? (
-        <>
-          <TransactionForm
-            key={editing.id}
-            accounts={accounts}
-            categories={categories}
-            tags={tags}
-            payees={payees}
-            transaction={editing}
-            onDone={refresh}
-            onCancel={() => setEditing(null)}
-          />
-          <SplitsEditor key={`splits-${editing.id}`} transaction={editing} categories={categories} onDone={refresh} />
-        </>
       ) : (
-        <>
-          <TransactionForm
-            accounts={accounts}
-            categories={categories}
-            tags={tags}
-            payees={payees}
-            defaultAccountId={accountId}
-            onDone={refresh}
-          />
-          {accounts.length > 1 && (
-            <Button variant="outline" className="mb-6" onClick={() => setTransferring(true)}>
-              Transfer between accounts
-            </Button>
-          )}
-        </>
+        !editing &&
+        !transferring && (
+          <>
+            <TransactionForm
+              accounts={accounts}
+              categories={categories}
+              tags={tags}
+              payees={payees}
+              defaultAccountId={accountId}
+              onDone={refresh}
+            />
+            {accounts.length > 1 && (
+              <Button variant="outline" className="mb-6" onClick={() => setTransferring(true)}>
+                Transfer between accounts
+              </Button>
+            )}
+          </>
+        )
       )}
+      {/* The forms move their own focus into the dialog, so the dialog's default focus is switched off. */}
+      <Dialog open={transferring} onOpenChange={(open) => !open && setTransferring(false)}>
+        <DialogContent aria-describedby={undefined} onOpenAutoFocus={(event) => event.preventDefault()}>
+          <DialogTitle>Transfer between accounts</DialogTitle>
+          <TransferForm bare accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent
+          aria-describedby={undefined}
+          className="max-w-3xl"
+          onOpenAutoFocus={(event) => event.preventDefault()}
+        >
+          <DialogTitle>Edit transaction</DialogTitle>
+          {editing && (
+            <>
+              <TransactionForm
+                bare
+                key={editing.id}
+                accounts={accounts}
+                categories={categories}
+                tags={tags}
+                payees={payees}
+                transaction={editing}
+                onDone={refresh}
+                onCancel={() => setEditing(null)}
+              />
+              <SplitsEditor
+                key={`splits-${editing.id}`}
+                transaction={editing}
+                categories={categories}
+                onDone={refresh}
+              />
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
       <TransactionFilterBar
         key={JSON.stringify(filters)}
         accounts={accounts}
