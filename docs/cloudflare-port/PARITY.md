@@ -31,7 +31,7 @@ Kopia w repo: `docs/cloudflare-port/PARITY.md`. Cel: przeniesc wiekszosc funkcji
 | Platnosci cykliczne (subskrypcje, rachunki)        | Brak                | P1        |
 | Trackery                                           | Brak                | P2        |
 | Analityka i dashboard                              | W toku              | P1        |
-| Inwestycje, venture, pojazdy, pozyczki             | Brak                | P2        |
+| Pojazdy, pozyczki (inwestycje i venture wycinane)  | Brak                | P2        |
 | Import i eksport, backup                           | W toku              | P1        |
 | AI i MCP                                           | Brak                | P2        |
 | Udostepnianie                                      | Brak                | P3        |
@@ -59,17 +59,17 @@ Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, rese
 
 ## 2. Waluty i kursy
 
-| Funkcja                                                          | Status   | Priorytet / wysilek | Zaleznosci i uwagi                             |
-| ---------------------------------------------------------------- | -------- | ------------------- | ---------------------------------------------- |
-| Lista walut (30 zasianych)                                       | Zrobione | -                   | Upstream ma pelna liste i waluty wlasne        |
-| Waluta bazowa uzytkownika (UI)                                   | Zrobione | -                   |                                                |
-| Kursy dzienne (Frankfurter/EBC, Cron), kursy krzyzowe przez EUR  | Zrobione | -                   |                                                |
-| Automatyczny `refAmount`                                         | Zrobione | -                   |                                                |
-| Waluty wybrane przez uzytkownika (`users-currencies`)            | Zrobione | -                   | Ogranicza liste przy dodawaniu konta           |
-| Wlasne kursy uzytkownika (`user-exchange-rates`)                 | Brak     | P2 / S              | Nadpisuje kurs dostawcy                        |
-| Krypto i inne zrodla kursow (CoinGecko, HTTP)                    | Brak     | P2 / M              | Zalezy od inwestycji                           |
-| Przeliczenie po zmianie waluty bazowej (`balance-revalue-sweep`) | Zrobione | -                   | W tle w Durable Object, kurs z dnia transakcji |
-| Blokada zmian podczas przeliczania (`checkBaseCurrencyLock`)     | Brak     | P1 / S              | Razem z przeliczeniem                          |
+| Funkcja                                                          | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                         |
+| ---------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------------------------------ |
+| Lista walut (30 zasianych)                                       | Zrobione | -                   | Upstream ma pelna liste i waluty wlasne                                                    |
+| Waluta bazowa uzytkownika (UI)                                   | Zrobione | -                   |                                                                                            |
+| Kursy dzienne (Frankfurter/EBC, Cron), kursy krzyzowe przez EUR  | Zrobione | -                   |                                                                                            |
+| Automatyczny `refAmount`                                         | Zrobione | -                   |                                                                                            |
+| Waluty wybrane przez uzytkownika (`users-currencies`)            | Zrobione | -                   | Ogranicza liste przy dodawaniu konta                                                       |
+| Wlasne kursy uzytkownika (`user-exchange-rates`)                 | Brak     | P2 / S              | Nadpisuje kurs dostawcy                                                                    |
+| Krypto i inne zrodla kursow (CoinGecko, HTTP)                    | Brak     | P2 / M              | Bylo zalezne od inwestycji (wycinane); wrocimy do tego tylko przy osobnej potrzebie kursow |
+| Przeliczenie po zmianie waluty bazowej (`balance-revalue-sweep`) | Zrobione | -                   | W tle w Durable Object, kurs z dnia transakcji                                             |
+| Blokada zmian podczas przeliczania (`checkBaseCurrencyLock`)     | Brak     | P1 / S              | Razem z przeliczeniem                                                                      |
 
 ## 3. Konta
 
@@ -107,7 +107,7 @@ Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, rese
 | Grupy transakcji                                                                      | Brak     | P2 / S              |                                                                                   |
 | Zwroty (refunds) i rekomendacje                                                       | Brak     | P2 / M              |                                                                                   |
 | Wykrywanie duplikatow, uzgadnianie (reconciliation), wiszace pending                  | Brak     | P3 / M              | Czesc ma sens tylko z bankami                                                     |
-| Powiazanie z portfelem i venture                                                      | Brak     | P3 / S              | Zalezy od inwestycji                                                              |
+| Powiazanie z portfelem i venture                                                      | Wycinane | -                   | Inwestycje i venture nie sa budowane (decyzja 2026-12-02)                         |
 
 ## 5. Przelewy
 
@@ -190,24 +190,26 @@ Upstream: limity wydatkow z liniami i kategoriami, reguly synchronizacji, smart 
 
 Pierwszy wycinek jest zrobiony: `GET /analytics/overview?month=&months=` zwraca wartosc netto (salda w walucie bazowej kont nie wylaczonych ze statystyk), sumy przychodow i wydatkow miesiaca, wydatki netto wg kategorii (wydatki minus zwroty) i trend ostatnich miesiecy (domyslnie 6, max 24). Strona Dashboard pokazuje to jako tabele z paskami; liczby sa zawsze tekstem, paski sa tylko ozdoba. Wspolne zapytanie `countedTransactions` (bez planowanych, w koszu, przelewow, wykluczonych transakcji i kont) uzywaja tez budzety. Przychod bez kategorii (pensja) nie jest zwrotem i nie pomniejsza wydatkow.
 
-| Funkcja                                                                        | Status    | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                                                       |
-| ------------------------------------------------------------------------------ | --------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard: wartosc netto, miesiac, struktura wydatkow, trend miesieczny        | Zrobione  | -                   | `/analytics/overview`, strona `/dashboard`                                                                                                                                               |
-| Dashboard: saldo w czasie (wykres), ostatnie transakcje, obserwowane kategorie | Brak      | P1 / M              | Saldo w czasie z tabeli `balances` z przenoszeniem                                                                                                                                       |
-| Cash flow, money flow (Sankey), wartosc netto w czasie                         | Czesciowo | P1 / M              | Wartosc netto na koniec miesiaca jest w `GET /analytics/overview` (`netWorthTrend`) i na dashboardzie; brak wykresu liniowego, Sankeya i inwestycji, pojazdow, pozyczek w wartosci netto |
-| Zakres dat inny niz miesiac, porownania okres do okresu                        | Brak      | P2 / S              |                                                                                                                                                                                          |
-| Raporty i tabela przestawna                                                    | Brak      | P2 / L              |                                                                                                                                                                                          |
-| Pre-agregaty dla duzych historii (dzis suma w Workerze z wierszy miesiecy)     | Brak      | P2 / M              | Przy tysiacach transakcji w miesiacu                                                                                                                                                     |
+| Funkcja                                                                        | Status    | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                                                          |
+| ------------------------------------------------------------------------------ | --------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard: wartosc netto, miesiac, struktura wydatkow, trend miesieczny        | Zrobione  | -                   | `/analytics/overview`, strona `/dashboard`                                                                                                                                                  |
+| Dashboard: saldo w czasie (wykres), ostatnie transakcje, obserwowane kategorie | Brak      | P1 / M              | Saldo w czasie z tabeli `balances` z przenoszeniem                                                                                                                                          |
+| Cash flow, money flow (Sankey), wartosc netto w czasie                         | Czesciowo | P1 / M              | Wartosc netto na koniec miesiaca jest w `GET /analytics/overview` (`netWorthTrend`) i na dashboardzie; brak wykresu liniowego i Sankeya; pojazdy i pozyczki nie sa jeszcze w wartosci netto |
+| Zakres dat inny niz miesiac, porownania okres do okresu                        | Brak      | P2 / S              |                                                                                                                                                                                             |
+| Raporty i tabela przestawna                                                    | Brak      | P2 / L              |                                                                                                                                                                                             |
+| Pre-agregaty dla duzych historii (dzis suma w Workerze z wierszy miesiecy)     | Brak      | P2 / M              | Przy tysiacach transakcji w miesiacu                                                                                                                                                        |
 
 ## 12. Inwestycje, venture, pojazdy, pozyczki
 
-| Funkcja                                    | Status | Priorytet / wysilek | Zaleznosci i uwagi                                    |
-| ------------------------------------------ | ------ | ------------------- | ----------------------------------------------------- |
-| Portfele, pozycje, transakcje inwestycyjne | Brak   | P2 / L              | Dostawca cen akcji i ETF-ow (do wyboru), kursy krypto |
-| Dzienne ceny (cron), alerty obserwowanych  | Brak   | P2 / M              | Cron + Queues                                         |
-| Venture (transakcje prywatne)              | Brak   | P3 / M              |                                                       |
-| Pojazdy                                    | Brak   | P3 / S              |                                                       |
-| Pozyczki z prognoza splaty                 | Brak   | P2 / M              |                                                       |
+Inwestycje i venture sa poza zakresem (decyzja 2026-12-02): nie budujemy ich ani dostawcy cen. Pojazdy i pozyczki zostaja na liscie.
+
+| Funkcja                                    | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                 |
+| ------------------------------------------ | -------- | ------------------- | ------------------------------------------------------------------ |
+| Portfele, pozycje, transakcje inwestycyjne | Wycinane | -                   | Decyzja 2026-12-02: nie budujemy inwestycji, wiec bez dostawcy cen |
+| Dzienne ceny (cron), alerty obserwowanych  | Wycinane | -                   | Dotyczylo inwestycji                                               |
+| Venture (transakcje prywatne)              | Wycinane | -                   | Decyzja 2026-12-02: nie budujemy venture                           |
+| Pojazdy                                    | Brak     | P3 / S              |                                                                    |
+| Pozyczki z prognoza splaty                 | Brak     | P2 / M              |                                                                    |
 
 ## 13. Udostepnianie
 
@@ -270,6 +272,6 @@ Pierwszy wycinek jest zrobiony. Eksport: `GET /export/transactions.csv` (transak
 
 **Faza B (P1)**: tagi i platnicy, podzialy, budzety, cele, platnosci cykliczne i planowane, analityka i dashboard, eksport i backup, import CSV, weryfikacja emaila i OAuth.
 
-**Faza C (P2/P3)**: zalaczniki, szablony i automatyzacje, trackery, inwestycje i pozyczki, MCP i AI, udostepnianie, powiadomienia, Polar, PostHog/Sentry.
+**Faza C (P2/P3)**: zalaczniki, szablony i automatyzacje, trackery, pozyczki i pojazdy (inwestycje i venture wycinane), MCP i AI, udostepnianie, powiadomienia, Polar, PostHog/Sentry.
 
 Zaleznosci krytyczne: kategorie zagniezdzone i splits przed budzetami i trackerami; planned i Cron przed platnosciami cyklicznymi; eksport przed usunieciem konta; model uprawnien (udostepnianie) wplywa na kazde zapytanie, wiec nowe zapytania pisac z jednym punktem sprawdzania dostepu.
