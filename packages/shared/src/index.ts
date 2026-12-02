@@ -1,3 +1,4 @@
+import type { BudgetCarryMode } from './budgets';
 /** Contract shared by the API, web and mobile apps. */
 export interface HealthResponse {
   status: 'ok';
@@ -17,6 +18,14 @@ export interface AccountDto {
   excludeFromStats: boolean;
 }
 
+/** One part of a divided transaction; the amounts of its parts add up to the transaction's amount. */
+export interface SplitDto {
+  id: string;
+  categoryId: string | null;
+  amount: string;
+  note: string | null;
+}
+
 export interface TransactionDto {
   id: string;
   accountId: string;
@@ -30,6 +39,134 @@ export interface TransactionDto {
   isPlanned: boolean;
   /** Both legs of a transfer share it; such rows are changed through `/transfers/:transferId`. */
   transferId: string | null;
+  tagIds: string[];
+  payeeId: string | null;
+  /** Empty unless the transaction is divided between categories. */
+  splits: SplitDto[];
+}
+
+export interface TagDto {
+  id: string;
+  name: string;
+  color: string;
+  /** Number of transactions that carry the tag. */
+  usage: number;
+}
+
+export interface PayeeDto {
+  id: string;
+  name: string;
+  aliases: string[];
+  /** Number of transactions that name the payee. */
+  usage: number;
+}
+
+export interface BudgetLineDto {
+  id: string;
+  name: string;
+  categoryIds: string[];
+  /** What of a month's leftover moves on: nothing, a surplus only (`floor`), or a surplus and an overspend. */
+  carry: BudgetCarryMode;
+  /**
+   * Decimal strings in the base currency. `spent` is expenses minus refunds (income) in the line's categories;
+   * `remaining` is `assigned` plus `carriedIn` minus `spent`.
+   */
+  assigned: string;
+  carriedIn: string;
+  spent: string;
+  remaining: string;
+}
+
+export interface BudgetDto {
+  month: string;
+  currencyCode: string | null;
+  lines: BudgetLineDto[];
+  /** Spending in categories that no line claims. */
+  unbudgeted: string;
+  totals: { assigned: string; carriedIn: string; spent: string; remaining: string };
+}
+
+export interface GoalAccountDto {
+  accountId: string;
+  /** Exactly one of `sharePercent` and `fixedAmount` is set. */
+  sharePercent: string | null;
+  fixedAmount: string | null;
+  /** What the account currently backs for this goal, in the goal's currency. */
+  backed: string;
+}
+
+export interface GoalDto {
+  id: string;
+  name: string;
+  currencyCode: string;
+  targetAmount: string;
+  /** `YYYY-MM-DD` or null. */
+  targetDate: string | null;
+  status: 'active' | 'paused' | 'archived';
+  accounts: GoalAccountDto[];
+  backed: string;
+  /** Target minus backed, never below zero. */
+  remaining: string;
+  /** Whole percent of the target, capped at 100. */
+  percent: number;
+  progress: 'no_accounts' | 'in_progress' | 'reached' | 'overdue';
+  /** Remaining divided by the months left until the target date (at least one); null without a date or once reached. */
+  monthlyNeeded: string | null;
+}
+
+export interface RecurringPaymentDto {
+  id: string;
+  name: string;
+  accountId: string;
+  categoryId: string | null;
+  type: 'income' | 'expense';
+  /** Unsigned decimal in the account's currency. */
+  amount: string;
+  note: string | null;
+  unit: 'day' | 'week' | 'month' | 'year';
+  interval: number;
+  startDate: string;
+  endDate: string | null;
+  /** The next occurrence not yet recorded or skipped; null once the rule has ended. */
+  nextDate: string | null;
+  autoRecord: boolean;
+  status: 'active' | 'paused';
+  /** `nextDate` is before today (UTC). */
+  overdue: boolean;
+}
+
+export interface MonthFlowDto {
+  month: string;
+  /** Decimal strings in the base currency. */
+  income: string;
+  expense: string;
+  net: string;
+}
+
+export interface OverviewDto {
+  month: string;
+  currencyCode: string | null;
+  /** Sum of the base-currency balances of accounts that are not excluded from statistics. */
+  netWorth: string;
+  totals: MonthFlowDto;
+  /** Net spending (expenses minus refunds) per category in the month, largest first; positive amounts only. */
+  byCategory: { categoryId: string | null; amount: string }[];
+  /** The selected month and the ones before it, oldest first. */
+  trend: MonthFlowDto[];
+}
+
+export interface ImportProblemDto {
+  /** Spreadsheet row of the file: the header is row 1. */
+  row: number;
+  message: string;
+}
+
+export interface ImportBatchDto {
+  id: string;
+  createdAt: string;
+  rowCount: number;
+  /** How many of its transactions are not in the trash. */
+  active: number;
 }
 
 export interface TransactionPageDto {
@@ -62,8 +199,13 @@ export interface AuthFeaturesDto {
 
 export interface SettingsDto {
   baseCurrencyCode: string | null;
+  /** Currencies the user works with; empty means every currency is offered. */
+  currencyCodes: string[];
 }
 
 export * from './category-tree';
 export * from './transaction-filters';
 export * from './accounts';
+export * from './budgets';
+export * from './recurrence';
+export * from './csv';

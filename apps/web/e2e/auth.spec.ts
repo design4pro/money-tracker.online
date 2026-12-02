@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openSignUp, PASSWORD, signUp, uniqueEmail } from './helpers';
+import { gotoHydrated, openSignUp, PASSWORD, signUp, uniqueEmail } from './helpers';
 
 test('an anonymous visitor is sent to the login page and back after signing in', async ({ page }) => {
   await page.goto('/transactions');
@@ -27,7 +27,8 @@ test('sign in rejects a wrong password with an announced error and accepts the r
   const email = await signUp(page);
   await context.clearCookies();
 
-  await page.goto('/login');
+  // A click before hydration would submit the form natively, so the error would never be announced.
+  await gotoHydrated(page, '/login');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('not the password');
   await page.getByRole('button', { name: 'Sign in' }).click();

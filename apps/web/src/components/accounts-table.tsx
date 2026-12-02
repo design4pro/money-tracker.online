@@ -1,6 +1,6 @@
+import { Money } from '~/components/money';
 import { Button } from '~/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
-import { formatMoney } from '~/lib/money';
 
 import type { AccountDto } from '@mt/shared';
 
@@ -50,8 +50,8 @@ export function AccountsTable({ accounts, onAction }: Props) {
               <TableCell>{account.name}</TableCell>
               <TableCell>{account.category}</TableCell>
               <TableCell>{archived ? 'Archived' : 'Active'}</TableCell>
-              <TableCell className="text-right tabular-nums">
-                {formatMoney({ amount: account.currentBalance, currency: account.currencyCode })}
+              <TableCell className="text-right">
+                <Money amount={account.currentBalance} currency={account.currencyCode} />
               </TableCell>
               {onAction && (
                 <TableCell className="flex flex-wrap justify-end gap-2">

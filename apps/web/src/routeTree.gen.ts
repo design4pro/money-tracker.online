@@ -15,8 +15,15 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AppAccountsRouteImport } from './routes/_app/accounts'
+import { Route as AppBudgetRouteImport } from './routes/_app/budget'
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
+import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppDataRouteImport } from './routes/_app/data'
+import { Route as AppGoalsRouteImport } from './routes/_app/goals'
+import { Route as AppPayeesRouteImport } from './routes/_app/payees'
+import { Route as AppRecurringRouteImport } from './routes/_app/recurring'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppTagsRouteImport } from './routes/_app/tags'
 import { Route as AppTransactionsRouteImport } from './routes/_app/transactions'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 
@@ -49,14 +56,49 @@ const AppAccountsRoute = AppAccountsRouteImport.update({
   path: '/accounts',
   getParentRoute: () => AppRoute,
 } as any)
+const AppBudgetRoute = AppBudgetRouteImport.update({
+  id: '/budget',
+  path: '/budget',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppCategoriesRoute = AppCategoriesRouteImport.update({
   id: '/categories',
   path: '/categories',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDataRoute = AppDataRouteImport.update({
+  id: '/data',
+  path: '/data',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGoalsRoute = AppGoalsRouteImport.update({
+  id: '/goals',
+  path: '/goals',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPayeesRoute = AppPayeesRouteImport.update({
+  id: '/payees',
+  path: '/payees',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRecurringRoute = AppRecurringRouteImport.update({
+  id: '/recurring',
+  path: '/recurring',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTagsRoute = AppTagsRouteImport.update({
+  id: '/tags',
+  path: '/tags',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTransactionsRoute = AppTransactionsRouteImport.update({
@@ -76,8 +118,15 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/accounts': typeof AppAccountsRoute
+  '/budget': typeof AppBudgetRoute
   '/categories': typeof AppCategoriesRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/data': typeof AppDataRoute
+  '/goals': typeof AppGoalsRoute
+  '/payees': typeof AppPayeesRoute
+  '/recurring': typeof AppRecurringRoute
   '/settings': typeof AppSettingsRoute
+  '/tags': typeof AppTagsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
 }
@@ -87,8 +136,15 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/accounts': typeof AppAccountsRoute
+  '/budget': typeof AppBudgetRoute
   '/categories': typeof AppCategoriesRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/data': typeof AppDataRoute
+  '/goals': typeof AppGoalsRoute
+  '/payees': typeof AppPayeesRoute
+  '/recurring': typeof AppRecurringRoute
   '/settings': typeof AppSettingsRoute
+  '/tags': typeof AppTagsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
 }
@@ -100,8 +156,15 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_app/accounts': typeof AppAccountsRoute
+  '/_app/budget': typeof AppBudgetRoute
   '/_app/categories': typeof AppCategoriesRoute
+  '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/data': typeof AppDataRoute
+  '/_app/goals': typeof AppGoalsRoute
+  '/_app/payees': typeof AppPayeesRoute
+  '/_app/recurring': typeof AppRecurringRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/_app/tags': typeof AppTagsRoute
   '/_app/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
 }
@@ -113,8 +176,15 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/accounts'
+    | '/budget'
     | '/categories'
+    | '/dashboard'
+    | '/data'
+    | '/goals'
+    | '/payees'
+    | '/recurring'
     | '/settings'
+    | '/tags'
     | '/transactions'
     | '/api/$'
   fileRoutesByTo: FileRoutesByTo
@@ -124,8 +194,15 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/accounts'
+    | '/budget'
     | '/categories'
+    | '/dashboard'
+    | '/data'
+    | '/goals'
+    | '/payees'
+    | '/recurring'
     | '/settings'
+    | '/tags'
     | '/transactions'
     | '/api/$'
   id:
@@ -136,8 +213,15 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/_app/accounts'
+    | '/_app/budget'
     | '/_app/categories'
+    | '/_app/dashboard'
+    | '/_app/data'
+    | '/_app/goals'
+    | '/_app/payees'
+    | '/_app/recurring'
     | '/_app/settings'
+    | '/_app/tags'
     | '/_app/transactions'
     | '/api/$'
   fileRoutesById: FileRoutesById
@@ -195,6 +279,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/budget': {
+      id: '/_app/budget'
+      path: '/budget'
+      fullPath: '/budget'
+      preLoaderRoute: typeof AppBudgetRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/categories': {
       id: '/_app/categories'
       path: '/categories'
@@ -202,11 +293,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCategoriesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/data': {
+      id: '/_app/data'
+      path: '/data'
+      fullPath: '/data'
+      preLoaderRoute: typeof AppDataRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/goals': {
+      id: '/_app/goals'
+      path: '/goals'
+      fullPath: '/goals'
+      preLoaderRoute: typeof AppGoalsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/payees': {
+      id: '/_app/payees'
+      path: '/payees'
+      fullPath: '/payees'
+      preLoaderRoute: typeof AppPayeesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/recurring': {
+      id: '/_app/recurring'
+      path: '/recurring'
+      fullPath: '/recurring'
+      preLoaderRoute: typeof AppRecurringRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tags': {
+      id: '/_app/tags'
+      path: '/tags'
+      fullPath: '/tags'
+      preLoaderRoute: typeof AppTagsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/transactions': {
@@ -228,15 +361,29 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAccountsRoute: typeof AppAccountsRoute
+  AppBudgetRoute: typeof AppBudgetRoute
   AppCategoriesRoute: typeof AppCategoriesRoute
+  AppDashboardRoute: typeof AppDashboardRoute
+  AppDataRoute: typeof AppDataRoute
+  AppGoalsRoute: typeof AppGoalsRoute
+  AppPayeesRoute: typeof AppPayeesRoute
+  AppRecurringRoute: typeof AppRecurringRoute
   AppSettingsRoute: typeof AppSettingsRoute
+  AppTagsRoute: typeof AppTagsRoute
   AppTransactionsRoute: typeof AppTransactionsRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountsRoute: AppAccountsRoute,
+  AppBudgetRoute: AppBudgetRoute,
   AppCategoriesRoute: AppCategoriesRoute,
+  AppDashboardRoute: AppDashboardRoute,
+  AppDataRoute: AppDataRoute,
+  AppGoalsRoute: AppGoalsRoute,
+  AppPayeesRoute: AppPayeesRoute,
+  AppRecurringRoute: AppRecurringRoute,
   AppSettingsRoute: AppSettingsRoute,
+  AppTagsRoute: AppTagsRoute,
   AppTransactionsRoute: AppTransactionsRoute,
 }
 

@@ -2,13 +2,14 @@ import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { BulkActions } from '~/components/bulk-actions';
 import { FormError } from '~/components/form-error';
+import { SplitsEditor } from '~/components/splits-editor';
 import { TransactionFilterBar } from '~/components/transaction-filter-bar';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
 import { TransferForm } from '~/components/transfer-form';
 import { Button } from '~/components/ui/button';
 import { apiSend } from '~/lib/api-client';
-import { listAccountsFn, listCategoriesFn, listTransactionsFn } from '~/server/api';
+import { listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn, listTransactionsFn } from '~/server/api';
 
 import type { TransactionDto, TransactionFilters } from '@mt/shared';
 
@@ -29,6 +30,8 @@ function parseFilters(search: Record<string, unknown>): TransactionFilters {
     minAmount: text(search.minAmount),
     maxAmount: text(search.maxAmount),
     q: text(search.q),
+    tagId: text(search.tagId),
+    payeeId: text(search.payeeId),
     isPlanned:
       search.isPlanned === true || search.isPlanned === 'true'
         ? true
@@ -42,20 +45,22 @@ export const Route = createFileRoute('/_app/transactions')({
   validateSearch: parseFilters,
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [accounts, categories, page] = await Promise.all([
+    const [accounts, categories, tags, payees, page] = await Promise.all([
       listAccountsFn(),
       listCategoriesFn(),
+      listTagsFn(),
+      listPayeesFn(),
       listTransactionsFn({ data: deps }),
     ]);
     // `loadedAt` resets the table's "load more" state whenever the data is reloaded.
-    return { accounts, categories, page, loadedAt: Date.now() };
+    return { accounts, categories, tags, payees, page, loadedAt: Date.now() };
   },
   head: () => ({ meta: [{ title: 'Transactions - money-tracker.online' }] }),
   component: TransactionsPage,
 });
 
 function TransactionsPage() {
-  const { accounts, categories, page, loadedAt } = Route.useLoaderData();
+  const { accounts, categories, tags, payees, page, loadedAt } = Route.useLoaderData();
   const filters = Route.useSearch();
   const { accountId, trashed } = filters;
   const navigate = Route.useNavigate();
@@ -103,17 +108,29 @@ function TransactionsPage() {
       ) : transferring ? (
         <TransferForm accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
       ) : editing ? (
-        <TransactionForm
-          key={editing.id}
-          accounts={accounts}
-          categories={categories}
-          transaction={editing}
-          onDone={refresh}
-          onCancel={() => setEditing(null)}
-        />
+        <>
+          <TransactionForm
+            key={editing.id}
+            accounts={accounts}
+            categories={categories}
+            tags={tags}
+            payees={payees}
+            transaction={editing}
+            onDone={refresh}
+            onCancel={() => setEditing(null)}
+          />
+          <SplitsEditor key={`splits-${editing.id}`} transaction={editing} categories={categories} onDone={refresh} />
+        </>
       ) : (
         <>
-          <TransactionForm accounts={accounts} categories={categories} defaultAccountId={accountId} onDone={refresh} />
+          <TransactionForm
+            accounts={accounts}
+            categories={categories}
+            tags={tags}
+            payees={payees}
+            defaultAccountId={accountId}
+            onDone={refresh}
+          />
           {accounts.length > 1 && (
             <Button variant="outline" className="mb-6" onClick={() => setTransferring(true)}>
               Transfer between accounts
@@ -125,6 +142,8 @@ function TransactionsPage() {
         key={JSON.stringify(filters)}
         accounts={accounts}
         categories={categories}
+        tags={tags}
+        payees={payees}
         filters={filters}
         onApply={(next) => navigate({ search: next })}
       />
@@ -141,6 +160,8 @@ function TransactionsPage() {
         key={`${JSON.stringify(filters)}-${loadedAt}`}
         accounts={accounts}
         categories={categories}
+        tags={tags}
+        payees={payees}
         initialPage={page}
         filters={filters}
         onEdit={trashed ? undefined : setEditing}

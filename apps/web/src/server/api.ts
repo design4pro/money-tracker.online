@@ -9,6 +9,13 @@ import type {
   CategoryDto,
   SessionUserDto,
   SettingsDto,
+  BudgetDto,
+  GoalDto,
+  ImportBatchDto,
+  OverviewDto,
+  PayeeDto,
+  RecurringPaymentDto,
+  TagDto,
   TransactionFilters,
   TransactionPageDto,
 } from '@mt/shared';
@@ -51,9 +58,48 @@ export const getAuthFeaturesFn = createServerFn({ method: 'GET' }).handler(async
   return data ?? { emailVerification: false, google: false, github: false };
 });
 
+export const listTagsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<TagDto[]> => {
+  const { data } = await apiGet<TagDto[]>('/api/tags');
+  return data ?? [];
+});
+
+export const listPayeesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<PayeeDto[]> => {
+  const { data } = await apiGet<PayeeDto[]>('/api/payees');
+  return data ?? [];
+});
+
+export const getBudgetFn = createServerFn({ method: 'GET' })
+  .validator((input: { month?: string }) => input)
+  .handler(async ({ data: input }): Promise<BudgetDto | null> => {
+    const { data } = await apiGet<BudgetDto>(`/api/budget${input.month ? `?month=${input.month}` : ''}`);
+    return data;
+  });
+
+export const listGoalsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<GoalDto[]> => {
+  const { data } = await apiGet<GoalDto[]>('/api/goals');
+  return data ?? [];
+});
+
+export const listRecurringFn = createServerFn({ method: 'GET' }).handler(async (): Promise<RecurringPaymentDto[]> => {
+  const { data } = await apiGet<RecurringPaymentDto[]>('/api/recurring');
+  return data ?? [];
+});
+
+export const getOverviewFn = createServerFn({ method: 'GET' })
+  .validator((input: { month?: string }) => input)
+  .handler(async ({ data: input }): Promise<OverviewDto | null> => {
+    const { data } = await apiGet<OverviewDto>(`/api/analytics/overview${input.month ? `?month=${input.month}` : ''}`);
+    return data;
+  });
+
+export const listImportBatchesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<ImportBatchDto[]> => {
+  const { data } = await apiGet<ImportBatchDto[]>('/api/import/batches');
+  return data ?? [];
+});
+
 export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<SettingsDto> => {
   const { data } = await apiGet<SettingsDto>('/api/settings');
-  return data ?? { baseCurrencyCode: null };
+  return data ?? { baseCurrencyCode: null, currencyCodes: [] };
 });
 
 export const listTransactionsFn = createServerFn({ method: 'GET' })

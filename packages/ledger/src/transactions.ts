@@ -17,6 +17,9 @@ export interface CreateTransactionInput {
   categoryId?: string | null;
   note?: string | null;
   isPlanned?: boolean;
+  /** Marks the row as one occurrence of a recurring payment; recording the same occurrence twice fails on a unique index. */
+  recurringId?: string;
+  occurrenceDate?: string;
 }
 
 export interface UpdateTransactionInput {
@@ -66,8 +69,9 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
         db
           .prepare(
             `INSERT INTO transactions
-               (id, user_id, account_id, category_id, currency_code, amount, ref_amount, type, time, note, is_planned)
-             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
+               (id, user_id, account_id, category_id, currency_code, amount, ref_amount, type, time, note, is_planned,
+                recurring_id, occurrence_date)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
           )
           .bind(
             id,
@@ -81,6 +85,8 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
             input.time.getTime(),
             input.note ?? null,
             planned,
+            input.recurringId ?? null,
+            input.occurrenceDate ?? null,
           ),
       ],
     }),

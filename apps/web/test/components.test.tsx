@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccountDto, TransactionDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, OverviewDto, TransactionDto } from '@mt/shared';
 
 const { signIn, signUp, social, requestPasswordReset, resetPassword } = vi.hoisted(() => ({
   signIn: vi.fn(),
@@ -18,6 +18,7 @@ vi.mock('~/lib/auth-client', () => ({
 vi.mock('~/server/api', () => ({ listTransactionsFn: vi.fn() }));
 
 import { AccountsTable } from '~/components/accounts-table';
+import { DashboardView } from '~/components/dashboard-view';
 import { LoginForm } from '~/components/login-form';
 import { ForgotPasswordForm, ResetPasswordForm } from '~/components/password-reset-forms';
 import { TransactionsTable } from '~/components/transactions-table';
@@ -45,6 +46,9 @@ const tx = (over: Partial<TransactionDto>): TransactionDto => ({
   note: 'Coffee',
   isPlanned: false,
   transferId: null,
+  tagIds: [],
+  splits: [],
+  payeeId: null,
   ...over,
 });
 
@@ -308,5 +312,49 @@ describe('TransactionsTable transfer legs', () => {
     expect(screen.queryByRole('checkbox', { name: /Select transaction/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Trash transaction/ }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
+  });
+});
+
+describe('DashboardView', () => {
+  const overview: OverviewDto = {
+    month: '2026-03',
+    currencyCode: 'USD',
+    netWorth: '1484.5',
+    totals: { month: '2026-03', income: '1010', expense: '95.5', net: '914.5' },
+    byCategory: [
+      { categoryId: 'c1', amount: '50.5' },
+      { categoryId: null, amount: '15' },
+    ],
+    trend: [
+      { month: '2026-02', income: '0', expense: '30', net: '-30' },
+      { month: '2026-03', income: '1010', expense: '95.5', net: '914.5' },
+    ],
+  };
+  const categories = [{ id: 'c1', name: 'Food', parentId: null, type: 'custom', archived: false }] as CategoryDto[];
+
+  it('shows the figures as text, not only as bars', () => {
+    render(<DashboardView overview={overview} categories={categories} />);
+    expect(screen.getByRole('group', { name: 'Net worth' })).toHaveTextContent('$1,484.50');
+    expect(screen.getByRole('group', { name: 'Expenses' })).toHaveTextContent('$95.50');
+    const category = screen.getByRole('table', { name: 'Spending by category' });
+    expect(category).toHaveTextContent('Food');
+    expect(category).toHaveTextContent('No category');
+    expect(category).toHaveTextContent('$50.50');
+  });
+
+  it('lists the months newest first with a row header each', () => {
+    render(<DashboardView overview={overview} categories={categories} />);
+    const rows = screen.getAllByRole('row', { name: /20\d\d/ });
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('March 2026'),
+      expect.stringContaining('February 2026'),
+    ]);
+    expect(screen.getByRole('rowheader', { name: 'March 2026' })).toBeInTheDocument();
+  });
+
+  it('says so when nothing was spent', () => {
+    render(<DashboardView overview={{ ...overview, byCategory: [] }} categories={categories} />);
+    expect(screen.getByText('No spending this month.')).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'Spending by category' })).not.toBeInTheDocument();
   });
 });

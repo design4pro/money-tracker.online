@@ -1,10 +1,11 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 import { money } from '../money';
 import { accounts } from './accounts';
 import { categories } from './categories';
 import { createdAt, id, timestamp, updatedAt } from './common';
 import { currencies } from './currencies';
+import { payees } from './payees';
 
 export const TRANSACTION_TYPES = ['income', 'expense'] as const;
 
@@ -40,6 +41,7 @@ export const transactions = sqliteTable(
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),
     categoryId: text('category_id').references(() => categories.id, { onDelete: 'set null' }),
+    payeeId: text('payee_id').references(() => payees.id, { onDelete: 'set null' }),
     currencyCode: text('currency_code')
       .notNull()
       .references(() => currencies.code),
@@ -50,6 +52,9 @@ export const transactions = sqliteTable(
     transferNature: text('transfer_nature', { enum: TRANSFER_NATURES }).notNull().default('not_transfer'),
     /** Shared by the two legs of a transfer. */
     transferId: text('transfer_id'),
+    /** Set on a transaction recorded from a recurring payment; with `occurrenceDate` it can exist only once. */
+    recurringId: text('recurring_id'),
+    occurrenceDate: text('occurrence_date'),
     time: timestamp('time').notNull(),
     note: text('note'),
     isPlanned: integer('is_planned', { mode: 'boolean' }).notNull().default(false),
@@ -64,5 +69,7 @@ export const transactions = sqliteTable(
     index('transactions_account_time_idx').on(t.accountId, t.time),
     index('transactions_transfer_idx').on(t.transferId),
     index('transactions_category_idx').on(t.categoryId),
+    index('transactions_payee_idx').on(t.payeeId),
+    uniqueIndex('transactions_occurrence_idx').on(t.recurringId, t.occurrenceDate),
   ],
 );

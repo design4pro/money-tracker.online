@@ -12,6 +12,8 @@ vi.mock('~/lib/api-client', () => ({
     constructor(
       message: string,
       readonly status: number,
+      readonly code?: string,
+      readonly body?: unknown,
     ) {
       super(message);
     }
@@ -21,9 +23,16 @@ vi.mock('~/lib/api-client', () => ({
 import { AccountForm } from '~/components/account-form';
 import { DeleteAccountPanel } from '~/components/account-panels';
 import { BaseCurrencyForm } from '~/components/base-currency-form';
+import { BudgetView } from '~/components/budget-view';
 import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
+import { GoalsPanel } from '~/components/goals-panel';
+import { ImportExportPanel } from '~/components/import-export-panel';
+import { PayeesPanel } from '~/components/payees-panel';
+import { RecurringPanel } from '~/components/recurring-panel';
+import { SplitsEditor } from '~/components/splits-editor';
+import { TagsPanel } from '~/components/tags-panel';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransferForm } from '~/components/transfer-form';
 import { ApiError } from '~/lib/api-client';
@@ -41,7 +50,9 @@ const transaction = {
   amount: '12.5',
   time: '2026-01-10T12:00:00.000Z',
   note: 'Coffee',
-} as TransactionDto;
+  tagIds: [],
+  splits: [],
+} as unknown as TransactionDto;
 
 const category = (over: Partial<CategoryDto>): CategoryDto => ({
   id: 'c1',
@@ -86,6 +97,27 @@ describe('AccountForm', () => {
     expect(apiSend).toHaveBeenCalledWith('POST', '/api/accounts', expect.objectContaining({ initialBalance: '0' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('unknown currency');
     expect(onCreated).not.toHaveBeenCalled();
+  });
+});
+
+describe('TransactionForm tags', () => {
+  const tags = [
+    { id: 't1', name: 'Trip', color: '#ff0000', usage: 0 },
+    { id: 't2', name: 'Work', color: '#00ff00', usage: 0 },
+  ];
+  beforeEach(() => vi.clearAllMocks());
+
+  it('hides the field without tags and puts the ticked tags on a new transaction', async () => {
+    apiSend.mockResolvedValue({ id: 'new1' });
+    const { unmount } = render(<TransactionForm accounts={[account]} categories={categories} onDone={vi.fn()} />);
+    expect(screen.queryByRole('group', { name: 'Tags' })).not.toBeInTheDocument();
+    unmount();
+
+    render(<TransactionForm accounts={[account]} categories={categories} tags={tags} onDone={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Amount'), '5');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Work' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/transactions/new1/tags', { tagIds: ['t2'] });
   });
 });
 
@@ -427,5 +459,496 @@ describe('TransferForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('two different accounts');
     expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('TagsPanel', () => {
+  const tags = [{ id: 't1', name: 'Trip', color: '#ff0000', usage: 2 }];
+  beforeEach(() => vi.clearAllMocks());
+
+  it('adds a tag with its color and says when the name is taken', async () => {
+    apiSend.mockRejectedValueOnce(new ApiError('Request failed (409)', 409));
+    const onChanged = vi.fn();
+    render(<TagsPanel tags={tags} onChanged={onChanged} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Trip');
+    await userEvent.click(screen.getByRole('button', { name: 'Add tag' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/tags', { name: 'Trip', color: '#6b7280' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('renames through the same form and asks twice before deleting', async () => {
+    apiSend.mockResolvedValue({});
+    const onChanged = vi.fn();
+    render(<TagsPanel tags={tags} onChanged={onChanged} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Rename tag Trip' }));
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+    await userEvent.clear(screen.getByLabelText('Name'));
+    await userEvent.type(screen.getByLabelText('Name'), 'Holiday');
+    await userEvent.click(screen.getByRole('button', { name: 'Save tag' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/tags/t1', { name: 'Holiday', color: '#ff0000' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete tag Trip' }));
+    expect(apiSend).not.toHaveBeenCalledWith('DELETE', expect.anything());
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete tag Trip' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/tags/t1');
+  });
+});
+
+describe('payees', () => {
+  const payees = [{ id: 'p1', name: 'Shop', aliases: ['SHOP 1'], usage: 2 }];
+  beforeEach(() => vi.clearAllMocks());
+
+  it('adds a payee with its aliases split on commas and newlines', async () => {
+    apiSend.mockResolvedValue({});
+    render(<PayeesPanel payees={[]} onChanged={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Shop');
+    await userEvent.type(screen.getByLabelText('Aliases'), 'A, B , ,A');
+    await userEvent.click(screen.getByRole('button', { name: 'Add payee' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/payees', { name: 'Shop', aliases: ['A', 'B'] });
+  });
+
+  it('renames only when the name changed and always replaces the aliases', async () => {
+    apiSend.mockResolvedValue({});
+    render(<PayeesPanel payees={payees} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit payee Shop' }));
+    await userEvent.clear(screen.getByLabelText('Aliases'));
+    await userEvent.type(screen.getByLabelText('Aliases'), 'X');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payee' }));
+    expect(apiSend).toHaveBeenCalledTimes(1);
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/payees/p1/aliases', { aliases: ['X'] });
+  });
+
+  it('shows a clear message when the name or an alias is taken', async () => {
+    apiSend.mockRejectedValue(new ApiError('conflict', 409));
+    render(<PayeesPanel payees={[]} onChanged={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Shop');
+    await userEvent.click(screen.getByRole('button', { name: 'Add payee' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
+  });
+
+  it('asks for a second click before deleting', async () => {
+    apiSend.mockResolvedValue(undefined);
+    render(<PayeesPanel payees={payees} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete payee Shop' }));
+    expect(apiSend).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete payee Shop' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/payees/p1');
+  });
+
+  it('sets the chosen payee on a new transaction', async () => {
+    apiSend.mockResolvedValue({ id: 'new1' });
+    render(<TransactionForm accounts={[account]} categories={categories} payees={payees} onDone={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Amount'), '5');
+    await userEvent.selectOptions(screen.getByLabelText('Payee'), 'p1');
+    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/transactions/new1/payee', { payeeId: 'p1' });
+  });
+});
+
+describe('BudgetView', () => {
+  const budget = {
+    month: '2026-01',
+    currencyCode: 'USD',
+    lines: [
+      {
+        id: 'l1',
+        name: 'Groceries',
+        categoryIds: ['c1'],
+        carry: 'none' as const,
+        assigned: '100',
+        carriedIn: '0',
+        spent: '130',
+        remaining: '-30',
+      },
+    ],
+    unbudgeted: '7',
+    totals: { assigned: '100', carriedIn: '0', spent: '130', remaining: '-30' },
+  };
+  const cats: CategoryDto[] = [{ ...categories[0]!, id: 'c1', name: 'Food', parentId: null, type: 'custom' }];
+  beforeEach(() => vi.clearAllMocks());
+
+  it('shows totals, flags an overspent line in words and the spending outside any line', () => {
+    render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
+    const row = screen.getByRole('row', { name: /Groceries/ });
+    expect(row).toHaveTextContent('over');
+    expect(row).toHaveTextContent('Food');
+    expect(screen.getByRole('row', { name: /Total/ })).toBeInTheDocument();
+    expect(screen.getByText(/Not in any line/)).toHaveTextContent('$7.00');
+  });
+
+  it('assigns an amount for the shown month', async () => {
+    apiSend.mockResolvedValue({});
+    const onChanged = vi.fn();
+    render(<BudgetView budget={budget} categories={cats} onChanged={onChanged} />);
+    const input = screen.getByLabelText('Assigned for Groceries');
+    await userEvent.clear(input);
+    await userEvent.type(input, '150.5');
+    await userEvent.click(screen.getByRole('button', { name: 'Set Groceries' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/budget/lines/l1/assignments/2026-01', { amount: '150.5' });
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('adds a line with the ticked categories and explains a category conflict', async () => {
+    apiSend.mockResolvedValueOnce({}).mockRejectedValueOnce(new ApiError('conflict', 409));
+    render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Line name'), 'Treats');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Food' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/budget/lines', {
+      name: 'Treats',
+      categoryIds: ['c1'],
+      carry: 'none',
+    });
+
+    await userEvent.type(screen.getByLabelText('Line name'), 'Again');
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('one line only');
+  });
+
+  it('sends the chosen carry mode and shows what a line carried in', async () => {
+    apiSend.mockResolvedValue({});
+    const carrying = { ...budget, lines: [{ ...budget.lines[0]!, carry: 'floor' as const, carriedIn: '25' }] };
+    render(<BudgetView budget={carrying} categories={cats} onChanged={vi.fn()} />);
+    expect(screen.getByRole('row', { name: /Groceries/ })).toHaveTextContent('$25.00');
+
+    await userEvent.type(screen.getByLabelText('Line name'), 'Fun');
+    await userEvent.selectOptions(screen.getByLabelText('Carry over to the next month'), 'signed');
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/budget/lines', {
+      name: 'Fun',
+      categoryIds: [],
+      carry: 'signed',
+    });
+  });
+
+  it('copies the assignments of the previous month and reports how many', async () => {
+    apiSend.mockResolvedValue({ copied: 2 });
+    render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Copy assignments from previous month' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/budget/copy', { from: '2025-12', to: '2026-01' });
+    expect(await screen.findByRole('status')).toHaveTextContent('Copied 2 assignments.');
+  });
+
+  it('asks for a second click before deleting a line', async () => {
+    apiSend.mockResolvedValue(undefined);
+    render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete line Groceries' }));
+    expect(apiSend).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete line Groceries' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/budget/lines/l1');
+  });
+});
+
+describe('GoalsPanel', () => {
+  const account = { id: 'a1', name: 'Wallet', currencyCode: 'USD' } as AccountDto;
+  const goal = {
+    id: 'g1',
+    name: 'Holiday',
+    currencyCode: 'USD',
+    targetAmount: '1000',
+    targetDate: null,
+    status: 'active' as const,
+    accounts: [{ accountId: 'a1', sharePercent: '50', fixedAmount: null, backed: '125' }],
+    backed: '125',
+    remaining: '875',
+    percent: 12,
+    progress: 'in_progress' as const,
+    monthlyNeeded: '73.00',
+  };
+  beforeEach(() => vi.clearAllMocks());
+
+  it('asks for an account first when there is none', () => {
+    render(<GoalsPanel goals={[]} accounts={[]} onChanged={vi.fn()} />);
+    expect(screen.getByText(/Add an account first/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add goal' })).not.toBeInTheDocument();
+  });
+
+  it('creates a goal in the currency of an account', async () => {
+    apiSend.mockResolvedValue({});
+    render(<GoalsPanel goals={[]} accounts={[account]} onChanged={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Goal name'), 'Car');
+    await userEvent.type(screen.getByLabelText('Target amount'), '5000');
+    await userEvent.click(screen.getByRole('button', { name: 'Add goal' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/goals', {
+      name: 'Car',
+      targetAmount: '5000',
+      targetDate: null,
+      currencyCode: account.currencyCode,
+    });
+  });
+
+  it('shows progress in numbers and words, not colour alone', () => {
+    render(<GoalsPanel goals={[goal]} accounts={[account]} onChanged={vi.fn()} />);
+    expect(screen.getByRole('progressbar', { name: 'Progress of Holiday' })).toHaveValue(12);
+    expect(screen.getByText(/In progress/)).toHaveTextContent('a month needed');
+    expect(screen.getByText(/12%/)).toBeInTheDocument();
+  });
+
+  it('saves the accounts that back a goal and explains an over-capacity share', async () => {
+    apiSend.mockResolvedValueOnce({}).mockRejectedValueOnce(new ApiError('conflict', 409, 'share_over_capacity'));
+    render(<GoalsPanel goals={[{ ...goal, accounts: [] }]} accounts={[account]} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Accounts of Holiday' }));
+    await userEvent.selectOptions(screen.getByLabelText(`How ${account.name} backs Holiday`), 'fixed');
+    await userEvent.type(screen.getByLabelText(`Value for ${account.name}`), '300');
+    await userEvent.click(screen.getByRole('button', { name: 'Save accounts' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/goals/g1/accounts', {
+      accounts: [{ accountId: account.id, fixedAmount: '300' }],
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Accounts of Holiday' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save accounts' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('more than 100%');
+  });
+
+  it('changes the status and asks for a second click before deleting', async () => {
+    apiSend.mockResolvedValue({});
+    render(<GoalsPanel goals={[goal]} accounts={[account]} onChanged={vi.fn()} />);
+    await userEvent.selectOptions(screen.getByLabelText('Status of Holiday'), 'paused');
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/goals/g1', { status: 'paused' });
+    await userEvent.click(screen.getByRole('button', { name: 'Delete goal Holiday' }));
+    expect(apiSend).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete goal Holiday' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/goals/g1');
+  });
+});
+
+describe('RecurringPanel', () => {
+  const account = { id: 'a1', name: 'Wallet', currencyCode: 'USD' } as AccountDto;
+  const rule = {
+    id: 'r1',
+    name: 'Rent',
+    accountId: 'a1',
+    categoryId: null,
+    type: 'expense' as const,
+    amount: '800',
+    note: null,
+    unit: 'month' as const,
+    interval: 1,
+    startDate: '2026-01-01',
+    endDate: null,
+    nextDate: '2026-02-01',
+    autoRecord: false,
+    status: 'active' as const,
+    overdue: true,
+  };
+  beforeEach(() => vi.clearAllMocks());
+
+  it('asks for an account first when there is none', () => {
+    render(<RecurringPanel rules={[]} accounts={[]} categories={[]} onChanged={vi.fn()} />);
+    expect(screen.getByText(/Add an account first/)).toBeInTheDocument();
+  });
+
+  it('creates a rule with the schedule from the form', async () => {
+    apiSend.mockResolvedValue({});
+    render(<RecurringPanel rules={[]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Payment name'), 'Gym');
+    await userEvent.type(screen.getByLabelText('Payment amount'), '29.99');
+    await userEvent.clear(screen.getByLabelText('Repeat every'));
+    await userEvent.type(screen.getByLabelText('Repeat every'), '2');
+    await userEvent.selectOptions(screen.getByLabelText('Repeat unit'), 'week');
+    await userEvent.click(screen.getByLabelText('Record automatically when due'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add payment' }));
+    expect(apiSend).toHaveBeenCalledWith(
+      'POST',
+      '/api/recurring',
+      expect.objectContaining({
+        name: 'Gym',
+        amount: '29.99',
+        accountId: 'a1',
+        type: 'expense',
+        unit: 'week',
+        interval: 2,
+        autoRecord: true,
+        categoryId: null,
+        endDate: null,
+      }),
+    );
+  });
+
+  it('shows the schedule and flags an overdue payment in words', () => {
+    render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
+    const row = screen.getByRole('row', { name: /Rent/ });
+    expect(row).toHaveTextContent('Every month');
+    expect(row).toHaveTextContent('2026-02-01');
+    expect(row).toHaveTextContent('overdue');
+  });
+
+  it('records, skips and pauses through the API', async () => {
+    apiSend.mockResolvedValue({});
+    render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Record Rent now' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/recurring/r1/record');
+    await userEvent.click(screen.getByRole('button', { name: 'Skip next Rent' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/recurring/r1/skip');
+    await userEvent.click(screen.getByRole('button', { name: 'Pause Rent' }));
+    expect(apiSend).toHaveBeenLastCalledWith('PATCH', '/api/recurring/r1', { status: 'paused' });
+  });
+
+  it('offers no record or skip once the rule has ended', () => {
+    render(
+      <RecurringPanel rules={[{ ...rule, nextDate: null }]} accounts={[account]} categories={[]} onChanged={vi.fn()} />,
+    );
+    expect(screen.getByRole('row', { name: /Rent/ })).toHaveTextContent('Ended');
+    expect(screen.queryByRole('button', { name: 'Record Rent now' })).not.toBeInTheDocument();
+  });
+
+  it('edits only the amount, name, end date and automation of an existing rule', async () => {
+    apiSend.mockResolvedValue({});
+    render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit recurring payment Rent' }));
+    expect(screen.getByLabelText('Repeat unit')).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText('Payment amount'));
+    await userEvent.type(screen.getByLabelText('Payment amount'), '850');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/recurring/r1', {
+      name: 'Rent',
+      amount: '850',
+      endDate: null,
+      autoRecord: false,
+    });
+  });
+
+  it('asks for a second click before deleting', async () => {
+    apiSend.mockResolvedValue(undefined);
+    render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete recurring payment Rent' }));
+    expect(apiSend).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete Rent' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/recurring/r1');
+  });
+});
+
+describe('ImportExportPanel', () => {
+  const batch = { id: 'b1', createdAt: '2026-01-10T12:00:00.000Z', rowCount: 3, active: 3 };
+  const file = (text: string) => new File([text], 'transactions.csv', { type: 'text/csv' });
+  beforeEach(() => vi.clearAllMocks());
+
+  it('links the export download', () => {
+    render(<ImportExportPanel batches={[]} onChanged={vi.fn()} />);
+    expect(screen.getByRole('link', { name: 'Download transactions CSV' })).toHaveAttribute(
+      'href',
+      '/api/export/transactions.csv',
+    );
+    expect(screen.getByText('No imports yet.')).toBeInTheDocument();
+  });
+
+  it('checks the file first and imports it only after the check', async () => {
+    apiSend.mockResolvedValueOnce({ rows: 2, imported: 0 }).mockResolvedValueOnce({ rows: 2, imported: 2 });
+    const onChanged = vi.fn();
+    render(<ImportExportPanel batches={[]} onChanged={onChanged} />);
+    expect(screen.getByRole('button', { name: 'Check file' })).toBeDisabled();
+
+    await userEvent.upload(screen.getByLabelText('CSV file'), file('date,account\n'));
+    await userEvent.click(screen.getByRole('button', { name: 'Check file' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/import/transactions', {
+      csv: 'date,account\n',
+      dryRun: true,
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('2 transactions are ready');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 transactions' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/import/transactions', {
+      csv: 'date,account\n',
+      dryRun: false,
+    });
+    expect(await screen.findByText('Imported 2 transactions.')).toBeInTheDocument();
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('lists the problems of a refused file and does not offer the import', async () => {
+    const problems = [
+      { row: 3, message: 'unknown account "X"' },
+      { row: 5, message: 'amount "-1" must be a positive decimal with a dot' },
+    ];
+    apiSend.mockRejectedValue(new ApiError('Request failed (422)', 422, 'invalid_csv', { problems }));
+    render(<ImportExportPanel batches={[]} onChanged={vi.fn()} />);
+    await userEvent.upload(screen.getByLabelText('CSV file'), file('x'));
+    await userEvent.click(screen.getByRole('button', { name: 'Check file' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Row 3: unknown account "X"');
+    expect(alert).toHaveTextContent('2 problems');
+    expect(screen.queryByRole('button', { name: /^Import \d/ })).not.toBeInTheDocument();
+  });
+
+  it('undoes an earlier import and has nothing to undo once it is all in the trash', async () => {
+    apiSend.mockResolvedValue({ trashed: 3 });
+    const { rerender } = render(<ImportExportPanel batches={[batch]} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Undo import of 3 transactions/ }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/import/batches/b1/undo');
+    rerender(<ImportExportPanel batches={[{ ...batch, active: 0 }]} onChanged={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /^Undo import/ })).toBeDisabled();
+  });
+});
+
+describe('SplitsEditor', () => {
+  const twoCategories = [category({}), category({ id: 'c4', name: 'Home' })];
+  const open = (over: Partial<TransactionDto> = {}, onDone = vi.fn()) =>
+    render(
+      <SplitsEditor
+        transaction={{ ...transaction, currencyCode: 'USD', amount: '10', ...over }}
+        categories={twoCategories}
+        onDone={onDone}
+      />,
+    );
+
+  it('starts with the whole amount in the first part and saves only when the parts add up', async () => {
+    apiSend.mockResolvedValue({});
+    const onDone = vi.fn();
+    const user = userEvent.setup();
+    open({}, onDone);
+
+    const save = screen.getByRole('button', { name: 'Save split' });
+    expect(screen.getByLabelText('Amount of part 1')).toHaveValue('10');
+
+    await user.clear(screen.getByLabelText('Amount of part 1'));
+    await user.type(screen.getByLabelText('Amount of part 1'), '4');
+    expect(save).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Left to assign');
+    await user.type(screen.getByLabelText('Amount of part 2'), '6');
+    await user.selectOptions(screen.getByLabelText('Category of part 2'), 'c4');
+    expect(screen.getByRole('status')).toHaveTextContent('The parts add up to the amount.');
+
+    await user.click(save);
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/transactions/t1/splits', {
+      splits: [
+        { categoryId: null, amount: '4', note: null },
+        { categoryId: 'c4', amount: '6', note: null },
+      ],
+    });
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('adds a part with the remainder, removes parts down to two and removes an existing split', async () => {
+    apiSend.mockResolvedValue({});
+    const user = userEvent.setup();
+    open({
+      splits: [
+        { id: 's1', categoryId: 'c1', amount: '7', note: null },
+        { id: 's2', categoryId: null, amount: '2', note: 'tip' },
+      ],
+    });
+    expect(screen.queryByRole('button', { name: /Remove part/ })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Add part' }));
+    expect(screen.getByLabelText('Amount of part 3')).toHaveValue('1');
+    await user.click(screen.getByRole('button', { name: 'Remove part 3' }));
+    expect(screen.queryByLabelText('Amount of part 3')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Remove split' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/transactions/t1/splits', { splits: [] });
+  });
+
+  it('shows the server refusal', async () => {
+    apiSend.mockRejectedValue(new ApiError('boom', 422, 'splits_total_mismatch'));
+    const user = userEvent.setup();
+    open({
+      splits: [
+        { id: 's1', categoryId: null, amount: '5', note: null },
+        { id: 's2', categoryId: null, amount: '5', note: null },
+      ],
+    });
+    await user.click(screen.getByRole('button', { name: 'Save split' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('must add up');
   });
 });

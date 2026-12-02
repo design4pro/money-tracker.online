@@ -20,6 +20,9 @@ import {
 } from '@mt/ledger';
 
 import type { Bindings } from './env';
+import { getDb } from './lib/db';
+import { recordOccurrences } from './lib/recurring';
+import { revalueUser, type RevalueResult } from './lib/revalue';
 
 type WithoutUser<T> = Omit<T, 'userId'>;
 
@@ -53,6 +56,16 @@ export class LedgerDO extends DurableObject<Bindings> {
 
   setTransferTrashed(transferId: string, trashed: boolean): Promise<void> {
     return this.#serial(() => setTransferTrashed(this.env.DB, { userId: this.#userId(), transferId, trashed }));
+  }
+
+  /** Records a recurring payment's next occurrences (see `recordOccurrences`). */
+  recordRecurring(ruleId: string, opts: { limit: number; through?: string }): Promise<number> {
+    return this.#serial(() => recordOccurrences(this.env, this.#userId(), ruleId, opts));
+  }
+
+  /** Re-expresses every account in the current base currency; call it after the base currency changed. */
+  revalue(): Promise<RevalueResult> {
+    return this.#serial(() => revalueUser(getDb(this.env.DB), this.env.DB, this.#userId()));
   }
 
   adjustBalance(input: WithoutUser<AdjustBalanceInput>): Promise<string> {

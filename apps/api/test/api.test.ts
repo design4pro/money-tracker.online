@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { getDb } from '../src/lib/db';
 import { purgeExpiredTrash } from '../src/lib/purge-trash';
 import { storeRates } from '../src/lib/rates';
+import { recordDueRecurring } from '../src/lib/recurring';
 import { refreshRates } from '../src/lib/refresh-rates';
 import { ORIGIN, resetDatabase, signUp, type Client } from './helpers';
 
@@ -40,6 +41,12 @@ describe('authentication', () => {
       '/api/transactions',
       '/api/currencies',
       '/api/settings',
+      '/api/budget',
+      '/api/goals',
+      '/api/recurring',
+      '/api/analytics/overview',
+      '/api/export/transactions.csv',
+      '/api/import/batches',
       '/api/rates?base=USD&quote=EUR',
     ]) {
       const res = await SELF.fetch(`https://api.example.com${path}`);
@@ -65,16 +72,31 @@ describe('authentication', () => {
 });
 
 describe('currencies and settings', () => {
+  it('stores the currencies a user works with, per user, and replaces the list as a whole', async () => {
+    const put = (client: Client, codes: string[]) =>
+      client.json('/api/settings/currencies', { method: 'PUT', body: { codes } });
+    expect((await put(alice, ['PLN', 'USD', 'PLN'])).body).toEqual({ currencyCodes: ['PLN', 'USD'] });
+    expect((await alice.json('/api/settings')).body.currencyCodes).toEqual(['PLN', 'USD']);
+    expect((await bob.json('/api/settings')).body.currencyCodes).toEqual([]);
+
+    expect((await put(alice, ['EUR'])).status).toBe(200);
+    expect((await alice.json('/api/settings')).body.currencyCodes).toEqual(['EUR']);
+    expect((await put(alice, ['ZZZ'])).status).toBe(422);
+    expect((await alice.json('/api/settings')).body.currencyCodes).toEqual(['EUR']);
+    expect((await put(alice, [])).status).toBe(200);
+    expect((await alice.json('/api/settings')).body.currencyCodes).toEqual([]);
+  });
+
   it('lists the seeded currencies', async () => {
     const { body } = await alice.json<{ code: string }[]>('/api/currencies');
     expect(body.map((c) => c.code)).toEqual(expect.arrayContaining(['USD', 'PLN', 'JPY']));
   });
 
   it('stores the base currency per user', async () => {
-    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: null });
+    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: null, currencyCodes: [] });
     expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } })).status).toBe(200);
-    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: 'PLN' });
-    expect((await bob.json('/api/settings')).body).toEqual({ baseCurrencyCode: null });
+    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: 'PLN', currencyCodes: [] });
+    expect((await bob.json('/api/settings')).body).toEqual({ baseCurrencyCode: null, currencyCodes: [] });
     expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'ZZZ' } })).status).toBe(422);
   });
 });
@@ -458,6 +480,37 @@ describe('refAmount from exchange rates', () => {
     ]);
   });
 
+  it('re-expresses existing accounts and transactions when the base currency changes', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const spend = (await alice.json('/api/transactions', { body: noRef(account.id, '10') })).body;
+    const b = await createAccount(alice, { name: 'Zloty', currencyCode: 'PLN', initialBalance: '0' });
+    const { transferId } = (
+      await alice.json('/api/transfers', {
+        body: {
+          fromAccountId: account.id,
+          toAccountId: b.id,
+          fromAmount: '20',
+          toAmount: '72',
+          time: `${day}T12:00:00.000Z`,
+        },
+      })
+    ).body;
+
+    await setBase('PLN');
+    // 1 USD = 4.5 / 1.25 = 3.6 PLN; the revaluation runs in the background.
+    await expect.poll(async () => (await alice.json(`/api/accounts/${account.id}`)).body.refCurrentBalance).toBe('252');
+
+    const usd = (await alice.json(`/api/accounts/${account.id}`)).body;
+    // Opening 100 -> 360, spending 10 -> 36 and the transfer leg 20 -> 72: 360 - 36 - 72.
+    expect([usd.currentBalance, usd.refInitialBalance]).toEqual(['70', '360']);
+    type Row = { id: string; refAmount: string; transferId: string | null };
+    const items = (await alice.json<{ items: Row[] }>('/api/transactions')).body.items;
+    expect(items.find((t) => t.id === spend.id)?.refAmount).toBe('36');
+    expect(items.filter((t) => t.transferId === transferId).map((t) => t.refAmount)).toEqual(['72', '72']);
+    // The PLN account's own amounts are untouched; its mirror is the same amount.
+    expect((await alice.json(`/api/accounts/${b.id}`)).body.refCurrentBalance).toBe('72');
+  });
+
   it('converts into the base currency at the rate of the day and rounds to its decimals', async () => {
     await setBase('PLN');
     const account = await createAccount(alice);
@@ -785,5 +838,970 @@ describe('trashing transfers', () => {
     ).body;
     expect((await alice.json('/api/transfers/missing/trash', { method: 'POST' })).status).toBe(404);
     expect((await bob.json(`/api/transfers/${transferId}/trash`, { method: 'POST' })).status).toBe(404);
+  });
+});
+
+describe('tags', () => {
+  const tag = async (client: Client, name: string, color?: string) =>
+    (await client.json('/api/tags', { body: { name, ...(color && { color }) } })).body;
+
+  it('creates, renames and deletes tags, refusing a duplicate name per user', async () => {
+    const trip = await tag(alice, 'Trip');
+    expect(trip).toMatchObject({ name: 'Trip', color: '#6b7280', usage: 0 });
+    expect((await alice.json('/api/tags', { body: { name: 'Trip' } })).status).toBe(409);
+    expect((await bob.json('/api/tags', { body: { name: 'Trip' } })).status).toBe(201);
+    expect((await alice.json('/api/tags', { body: { name: 'x', color: 'red' } })).status).toBe(422);
+
+    const renamed = await alice.json(`/api/tags/${trip.id}`, {
+      method: 'PATCH',
+      body: { name: 'Holiday', color: '#ff0000' },
+    });
+    expect(renamed.body).toEqual({ id: trip.id, name: 'Holiday', color: '#ff0000' });
+    expect((await bob.json(`/api/tags/${trip.id}`, { method: 'PATCH', body: { name: 'Mine' } })).status).toBe(404);
+    expect((await alice.json(`/api/tags/${trip.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json<unknown[]>('/api/tags')).body).toEqual([]);
+    expect((await bob.json<unknown[]>('/api/tags')).body).toHaveLength(1);
+  });
+
+  it('puts tags on transactions, lists them, filters by tag and counts usage', async () => {
+    const account = await createAccount(alice);
+    const a = await tag(alice, 'Alpha');
+    const b = await tag(alice, 'Beta');
+    const first = (await alice.json('/api/transactions', { body: { ...expense(account.id, '5'), note: 'one' } })).body;
+    const second = (
+      await alice.json('/api/transactions', {
+        body: { ...expense(account.id, '6', '2026-01-11T12:00:00.000Z'), note: 'two' },
+      })
+    ).body;
+
+    const put = (id: string, tagIds: string[]) =>
+      alice.json(`/api/transactions/${id}/tags`, { method: 'PUT', body: { tagIds } });
+    expect((await put(first.id, [a.id, b.id, a.id])).body.tagIds).toEqual([a.id, b.id]);
+    await put(second.id, [b.id]);
+
+    type Row = { note: string; tagIds: string[] };
+    const list = async (query = '') => (await alice.json<{ items: Row[] }>(`/api/transactions${query}`)).body.items;
+    expect((await list()).map((t) => [t.note, [...t.tagIds].sort()])).toEqual([
+      ['two', [b.id]],
+      ['one', [a.id, b.id].sort()],
+    ]);
+    expect((await list(`?tagId=${a.id}`)).map((t) => t.note)).toEqual(['one']);
+    expect((await list(`?tagId=${b.id}`)).map((t) => t.note)).toEqual(['two', 'one']);
+
+    const usage = (await alice.json<{ name: string; usage: number }[]>('/api/tags')).body;
+    expect(usage.map((t) => [t.name, t.usage])).toEqual([
+      ['Alpha', 1],
+      ['Beta', 2],
+    ]);
+
+    await put(first.id, []);
+    expect(await list(`?tagId=${a.id}`)).toEqual([]);
+    // Deleting a tag removes it from the transactions but keeps them.
+    await alice.json(`/api/tags/${b.id}`, { method: 'DELETE' });
+    expect((await list()).map((t) => t.tagIds)).toEqual([[], []]);
+  });
+
+  it('refuses another user’s tags and transactions', async () => {
+    const account = await createAccount(alice);
+    const mine = await tag(alice, 'Mine');
+    const theirs = await tag(bob, 'Theirs');
+    const tx = (await alice.json('/api/transactions', { body: expense(account.id, '5') })).body;
+    expect(
+      (await alice.json(`/api/transactions/${tx.id}/tags`, { method: 'PUT', body: { tagIds: [theirs.id] } })).status,
+    ).toBe(404);
+    expect(
+      (await bob.json(`/api/transactions/${tx.id}/tags`, { method: 'PUT', body: { tagIds: [theirs.id] } })).status,
+    ).toBe(404);
+    expect(
+      (await alice.json(`/api/transactions/${tx.id}/tags`, { method: 'PUT', body: { tagIds: [mine.id] } })).status,
+    ).toBe(200);
+  });
+});
+
+describe('payees', () => {
+  const payee = async (client: Client, name: string, aliases?: string[]) =>
+    (await client.json('/api/payees', { body: { name, aliases } })).body;
+
+  it('creates payees with aliases, renames and deletes them, refusing duplicates per user', async () => {
+    const shop = await payee(alice, 'Corner Shop', ['SHOP 123', 'CORNER SHP', 'SHOP 123']);
+    expect(shop).toMatchObject({ name: 'Corner Shop', aliases: ['SHOP 123', 'CORNER SHP'], usage: 0 });
+    expect((await alice.json('/api/payees', { body: { name: 'Corner Shop' } })).status).toBe(409);
+    // An alias taken by another payee refuses the whole create, leaving no half-written payee behind.
+    expect((await alice.json('/api/payees', { body: { name: 'Other', aliases: ['SHOP 123'] } })).status).toBe(409);
+    expect((await bob.json('/api/payees', { body: { name: 'Corner Shop', aliases: ['SHOP 123'] } })).status).toBe(201);
+
+    const list = (await alice.json<{ name: string; aliases: string[] }[]>('/api/payees')).body;
+    expect(list.map((p) => [p.name, p.aliases])).toEqual([['Corner Shop', ['CORNER SHP', 'SHOP 123']]]);
+
+    const renamed = await alice.json(`/api/payees/${shop.id}`, { method: 'PATCH', body: { name: 'Shop' } });
+    expect(renamed.body).toEqual({ id: shop.id, name: 'Shop' });
+    expect((await bob.json(`/api/payees/${shop.id}`, { method: 'PATCH', body: { name: 'Mine' } })).status).toBe(404);
+    expect((await alice.json(`/api/payees/${shop.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json<unknown[]>('/api/payees')).body).toEqual([]);
+    expect((await bob.json<unknown[]>('/api/payees')).body).toHaveLength(1);
+  });
+
+  it('replaces aliases as a whole and refuses an alias that another payee owns', async () => {
+    const a = await payee(alice, 'A', ['x']);
+    const b = await payee(alice, 'B');
+    const put = (id: string, list: string[]) =>
+      alice.json(`/api/payees/${id}/aliases`, { method: 'PUT', body: { aliases: list } });
+    expect((await put(b.id, ['x'])).status).toBe(409);
+    expect((await put(a.id, ['y', 'z'])).body).toEqual({ aliases: ['y', 'z'] });
+    expect((await put(b.id, ['x'])).status).toBe(200);
+    expect((await put('missing', [])).status).toBe(404);
+    expect((await bob.json(`/api/payees/${a.id}/aliases`, { method: 'PUT', body: { aliases: [] } })).status).toBe(404);
+  });
+
+  it('sets the payee of a transaction, filters by it, counts usage and keeps transactions on delete', async () => {
+    const account = await createAccount(alice);
+    const shop = await payee(alice, 'Shop');
+    const first = (await alice.json('/api/transactions', { body: { ...expense(account.id, '5'), note: 'one' } })).body;
+    await alice.json('/api/transactions', {
+      body: { ...expense(account.id, '6', '2026-01-11T12:00:00.000Z'), note: 'two' },
+    });
+    const set = (payeeId: string | null) =>
+      alice.json(`/api/transactions/${first.id}/payee`, { method: 'PUT', body: { payeeId } });
+    expect((await set(shop.id)).body).toEqual({ payeeId: shop.id });
+
+    type Row = { note: string; payeeId: string | null };
+    const list = async (query = '') => (await alice.json<{ items: Row[] }>(`/api/transactions${query}`)).body.items;
+    expect((await list(`?payeeId=${shop.id}`)).map((t) => t.note)).toEqual(['one']);
+    expect((await alice.json<{ usage: number }[]>('/api/payees')).body[0]!.usage).toBe(1);
+
+    await alice.json(`/api/payees/${shop.id}`, { method: 'DELETE' });
+    expect((await list()).map((t) => t.payeeId)).toEqual([null, null]);
+
+    expect((await set(null)).body).toEqual({ payeeId: null });
+  });
+
+  it('refuses another user’s payees and transactions', async () => {
+    const account = await createAccount(alice);
+    const theirs = await payee(bob, 'Theirs');
+    const tx = (await alice.json('/api/transactions', { body: expense(account.id, '5') })).body;
+    const put = (client: Client, id: string, payeeId: string | null) =>
+      client.json(`/api/transactions/${id}/payee`, { method: 'PUT', body: { payeeId } });
+    expect((await put(alice, tx.id, theirs.id)).status).toBe(404);
+    expect((await put(bob, tx.id, theirs.id)).status).toBe(404);
+    expect((await put(alice, 'missing', null)).status).toBe(404);
+  });
+});
+
+describe('budget', () => {
+  const category = async (client: Client, name: string, parentId?: string) =>
+    (await client.json('/api/categories', { body: { name, color: '#ff0000', parentId } })).body;
+  const line = (client: Client, name: string, categoryIds: string[] = []) =>
+    client.json('/api/budget/lines', { body: { name, categoryIds } });
+  const assign = (client: Client, id: string, month: string, amount: string) =>
+    client.json(`/api/budget/lines/${id}/assignments/${month}`, { method: 'PUT', body: { amount } });
+  const budget = async (client: Client, month = '2026-01') => (await client.json(`/api/budget?month=${month}`)).body;
+  const post = (client: Client, body: Record<string, unknown>) => client.json('/api/transactions', { body });
+
+  it('shows assigned, spent and remaining per line, netting refunds and counting only the month', async () => {
+    const account = await createAccount(alice);
+    const food = await category(alice, 'Food');
+    const fun = await category(alice, 'Fun');
+    const groceries = (await line(alice, 'Groceries', [food.id])).body;
+    await assign(alice, groceries.id, '2026-01', '200');
+
+    await post(alice, { ...expense(account.id, '30.50'), categoryId: food.id });
+    await post(alice, { ...expense(account.id, '10', '2026-01-31T23:59:59.000Z'), categoryId: food.id });
+    // A refund lowers the spending; other months and uncategorised-by-line spending stay out of the line.
+    await post(alice, {
+      accountId: account.id,
+      type: 'income',
+      amount: '5',
+      refAmount: '5',
+      time: '2026-01-12T12:00:00.000Z',
+      categoryId: food.id,
+    });
+    await post(alice, { ...expense(account.id, '99', '2026-02-01T00:00:00.000Z'), categoryId: food.id });
+    await post(alice, { ...expense(account.id, '7'), categoryId: fun.id });
+    // Income outside every line is a salary, not a refund: it does not turn `unbudgeted` negative.
+    await post(alice, {
+      accountId: account.id,
+      type: 'income',
+      amount: '900',
+      refAmount: '900',
+      time: '2026-01-02T12:00:00.000Z',
+    });
+
+    const january = await budget(alice);
+    expect(january.lines).toEqual([
+      {
+        id: groceries.id,
+        name: 'Groceries',
+        categoryIds: [food.id],
+        carry: 'none',
+        assigned: '200',
+        carriedIn: '0',
+        spent: '35.5',
+        remaining: '164.5',
+      },
+    ]);
+    expect(january.unbudgeted).toBe('7');
+    expect(january.totals).toEqual({ assigned: '200', carriedIn: '0', spent: '35.5', remaining: '164.5' });
+
+    const february = await budget(alice, '2026-02');
+    expect(february.lines[0]).toMatchObject({ assigned: '0', spent: '99', remaining: '-99' });
+  });
+
+  it('carries a leftover to the next months according to the line mode', async () => {
+    const account = await createAccount(alice);
+    const food = await category(alice, 'Food');
+    const fun = await category(alice, 'Fun');
+    const floor = (
+      await alice.json('/api/budget/lines', { body: { name: 'Food', categoryIds: [food.id], carry: 'floor' } })
+    ).body;
+    const signed = (
+      await alice.json('/api/budget/lines', { body: { name: 'Fun', categoryIds: [fun.id], carry: 'signed' } })
+    ).body;
+    for (const id of [floor.id, signed.id]) {
+      await assign(alice, id, '2026-01', '100');
+      await assign(alice, id, '2026-02', '100');
+    }
+    await post(alice, { ...expense(account.id, '70', '2026-01-10T12:00:00.000Z'), categoryId: food.id });
+    await post(alice, { ...expense(account.id, '130', '2026-01-10T12:00:00.000Z'), categoryId: fun.id });
+    // Spending before the first assignment is ignored.
+    await post(alice, { ...expense(account.id, '5', '2025-12-10T12:00:00.000Z'), categoryId: food.id });
+
+    const lineOf = (body: { lines: { id: string }[] }, id: string) => body.lines.find((l) => l.id === id);
+    const january = await budget(alice, '2026-01');
+    expect(lineOf(january, floor.id)).toMatchObject({ carriedIn: '0', remaining: '30' });
+    const february = await budget(alice, '2026-02');
+    expect(lineOf(february, floor.id)).toMatchObject({ carry: 'floor', carriedIn: '30', remaining: '130' });
+    // An overspend of 30 in January lowers February's room for the signed line only.
+    expect(lineOf(february, signed.id)).toMatchObject({ carry: 'signed', carriedIn: '-30', remaining: '70' });
+    expect(february.totals).toMatchObject({ assigned: '200', carriedIn: '0', remaining: '200' });
+  });
+
+  it('changes the carry mode without touching the rest of a line, and refuses an unknown mode', async () => {
+    const food = await category(alice, 'Food');
+    const created = (await alice.json('/api/budget/lines', { body: { name: 'Food', categoryIds: [food.id] } })).body;
+    expect(created.carry).toBe('none');
+    const patched = await alice.json(`/api/budget/lines/${created.id}`, { method: 'PATCH', body: { carry: 'signed' } });
+    expect(patched.body).toEqual({ id: created.id, name: 'Food', carry: 'signed' });
+    const after = (await budget(alice)).lines[0];
+    expect(after).toMatchObject({ name: 'Food', carry: 'signed', categoryIds: [food.id] });
+    expect(
+      (await alice.json(`/api/budget/lines/${created.id}`, { method: 'PATCH', body: { carry: 'all' } })).status,
+    ).toBe(422);
+  });
+
+  it('copies assignments to another month without overwriting what is already set', async () => {
+    const one = (await line(alice, 'One')).body;
+    const two = (await line(alice, 'Two')).body;
+    const theirs = (await line(bob, 'Theirs')).body;
+    await assign(alice, one.id, '2026-01', '10');
+    await assign(alice, two.id, '2026-01', '20');
+    await assign(alice, two.id, '2026-02', '99');
+    await assign(bob, theirs.id, '2026-01', '5');
+
+    const copy = (client: Client, from: string, to: string) => client.json('/api/budget/copy', { body: { from, to } });
+    expect((await copy(alice, '2026-01', '2026-02')).body).toEqual({ copied: 1 });
+    const february = await budget(alice, '2026-02');
+    expect(february.lines.map((l: { assigned: string }) => l.assigned)).toEqual(['10', '99']);
+    expect((await copy(alice, '2026-01', '2026-02')).body).toEqual({ copied: 0 });
+    expect((await budget(bob, '2026-02')).lines[0].assigned).toBe('0');
+    expect((await copy(alice, '2026-01', '2026-01')).status).toBe(422);
+    expect((await copy(alice, '2026-13', '2026-02')).status).toBe(422);
+  });
+
+  it('skips trashed, planned, transfer and excluded rows', async () => {
+    const account = await createAccount(alice);
+    const other = await createAccount(alice, { name: 'Other' });
+    const food = await category(alice, 'Food');
+    await line(alice, 'Food', [food.id]);
+    const trashed = (await post(alice, { ...expense(account.id, '1'), categoryId: food.id })).body;
+    await alice.json(`/api/transactions/${trashed.id}/trash`, { method: 'POST' });
+    await post(alice, { ...expense(account.id, '2'), categoryId: food.id, isPlanned: true });
+    const excluded = (await post(alice, { ...expense(account.id, '4'), categoryId: food.id })).body;
+    await alice.json('/api/transactions/bulk-update', { body: { ids: [excluded.id], excludeFromStats: true } });
+    const transfer = await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: account.id,
+        toAccountId: other.id,
+        fromAmount: '8',
+        toAmount: '8',
+        refAmount: '8',
+        time: '2026-01-10T12:00:00.000Z',
+      },
+    });
+    expect(transfer.status).toBe(201);
+    await post(alice, { ...expense(account.id, '16'), categoryId: food.id });
+    const result = await budget(alice);
+    expect(result.lines[0].spent).toBe('16');
+    expect(result.unbudgeted).toBe('0');
+  });
+
+  it('gives a subcategory to the nearest line that claims it', async () => {
+    const account = await createAccount(alice);
+    const food = await category(alice, 'Food');
+    const cafe = await category(alice, 'Cafe', food.id);
+    const bread = await category(alice, 'Bread', food.id);
+    const eatingOut = (await line(alice, 'Eating out', [cafe.id])).body;
+    const groceries = (await line(alice, 'Groceries', [food.id])).body;
+    await post(alice, { ...expense(account.id, '3'), categoryId: cafe.id });
+    await post(alice, { ...expense(account.id, '5', '2026-01-11T12:00:00.000Z'), categoryId: bread.id });
+    await post(alice, { ...expense(account.id, '9', '2026-01-12T12:00:00.000Z'), categoryId: food.id });
+    const spent = Object.fromEntries((await budget(alice)).lines.map((l: any) => [l.id, l.spent]));
+    expect(spent).toEqual({ [eatingOut.id]: '3', [groceries.id]: '14' });
+  });
+
+  it('manages lines: one line per category, rename, replace categories, delete', async () => {
+    const food = await category(alice, 'Food');
+    const fun = await category(alice, 'Fun');
+    const a = (await line(alice, 'A', [food.id])).body;
+    expect((await line(alice, 'B', [food.id])).status).toBe(409);
+    expect((await alice.json<{ lines: unknown[] }>('/api/budget')).body.lines).toHaveLength(1);
+    expect((await line(alice, 'B', ['missing'])).status).toBe(404);
+    expect((await line(alice, '  ')).status).toBe(422);
+
+    const moved = await alice.json(`/api/budget/lines/${a.id}`, {
+      method: 'PATCH',
+      body: { name: 'Renamed', categoryIds: [fun.id] },
+    });
+    expect(moved.body).toEqual({ id: a.id, name: 'Renamed', carry: 'none' });
+    expect((await line(alice, 'B', [food.id])).status).toBe(201);
+    expect((await budget(alice)).lines.map((l: any) => [l.name, l.categoryIds])).toEqual([
+      ['Renamed', [fun.id]],
+      ['B', [food.id]],
+    ]);
+    expect((await alice.json(`/api/budget/lines/${a.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json(`/api/budget/lines/${a.id}`, { method: 'DELETE' })).status).toBe(404);
+  });
+
+  it('validates assignments and replaces or removes them', async () => {
+    const a = (await line(alice, 'A')).body;
+    expect((await assign(alice, a.id, '2026-13', '5')).status).toBe(422);
+    expect((await assign(alice, a.id, '2026-01', '-5')).status).toBe(422);
+    expect((await assign(alice, a.id, '2026-01', 'abc')).status).toBe(422);
+    await assign(alice, a.id, '2026-01', '50');
+    expect((await assign(alice, a.id, '2026-01', '75.5')).body).toMatchObject({ amount: '75.5' });
+    expect((await budget(alice)).lines[0].assigned).toBe('75.5');
+    await assign(alice, a.id, '2026-01', '0');
+    expect((await budget(alice)).lines[0].assigned).toBe('0');
+    expect((await alice.json('/api/budget?month=2026-1')).status).toBe(422);
+  });
+
+  it('keeps budgets private to their owner', async () => {
+    const food = await category(alice, 'Food');
+    const a = (await line(alice, 'A', [food.id])).body;
+    expect((await line(bob, 'B', [food.id])).status).toBe(404);
+    expect((await assign(bob, a.id, '2026-01', '5')).status).toBe(404);
+    expect((await bob.json(`/api/budget/lines/${a.id}`, { method: 'PATCH', body: { name: 'x' } })).status).toBe(404);
+    expect((await bob.json(`/api/budget/lines/${a.id}`, { method: 'DELETE' })).status).toBe(404);
+    expect((await budget(bob)).lines).toEqual([]);
+  });
+});
+
+describe('goals', () => {
+  const goal = async (client: Client, body: Record<string, unknown> = {}) =>
+    (await client.json('/api/goals', { body: { name: 'Holiday', currencyCode: 'USD', targetAmount: '1000', ...body } }))
+      .body;
+  const link = (client: Client, id: string, accounts: Record<string, unknown>[]) =>
+    client.json(`/api/goals/${id}/accounts`, { method: 'PUT', body: { accounts } });
+
+  it('creates, updates and deletes goals, validating the input', async () => {
+    const created = await goal(alice, { targetDate: '2999-01-31' });
+    expect(created).toMatchObject({
+      name: 'Holiday',
+      status: 'active',
+      backed: '0',
+      remaining: '1000',
+      percent: 0,
+      progress: 'no_accounts',
+    });
+    expect(
+      (await alice.json('/api/goals', { body: { name: '', currencyCode: 'USD', targetAmount: '1' } })).status,
+    ).toBe(422);
+    expect(
+      (await alice.json('/api/goals', { body: { name: 'x', currencyCode: 'USD', targetAmount: '0' } })).status,
+    ).toBe(422);
+    expect(
+      (await alice.json('/api/goals', { body: { name: 'x', currencyCode: 'ZZZ', targetAmount: '1' } })).status,
+    ).toBe(422);
+
+    const patched = await alice.json(`/api/goals/${created.id}`, {
+      method: 'PATCH',
+      body: { name: 'Trip', targetAmount: '2000', status: 'paused', targetDate: null },
+    });
+    expect(patched.body).toMatchObject({ name: 'Trip', targetAmount: '2000', status: 'paused', targetDate: null });
+    expect((await bob.json(`/api/goals/${created.id}`, { method: 'PATCH', body: { name: 'Mine' } })).status).toBe(404);
+    expect((await bob.json<unknown[]>('/api/goals')).body).toEqual([]);
+    expect((await alice.json(`/api/goals/${created.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json(`/api/goals/${created.id}`, { method: 'DELETE' })).status).toBe(404);
+  });
+
+  it('measures progress from the balances of the linked accounts', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '250' });
+    const g = await goal(alice, { targetAmount: '1000', targetDate: '2999-01-15' });
+    const linked = await link(alice, g.id, [{ accountId: wallet.id, sharePercent: '50' }]);
+    expect(linked.body).toMatchObject({ backed: '125', remaining: '875', percent: 12, progress: 'in_progress' });
+    expect(linked.body.accounts).toEqual([
+      { accountId: wallet.id, sharePercent: '50', fixedAmount: null, backed: '125' },
+    ]);
+    expect(Number(linked.body.monthlyNeeded)).toBeGreaterThan(0);
+
+    await alice.json('/api/transactions', { body: { ...expense(wallet.id, '10'), type: 'income' } });
+    const reached = await link(alice, g.id, [{ accountId: wallet.id, fixedAmount: '260' }]);
+    expect(reached.body).toMatchObject({ backed: '260', percent: 26 });
+    await alice.json(`/api/goals/${g.id}`, { method: 'PATCH', body: { targetAmount: '200' } });
+    const list = (await alice.json<{ progress: string; percent: number; monthlyNeeded: string | null }[]>('/api/goals'))
+      .body;
+    expect(list[0]).toMatchObject({ progress: 'reached', percent: 100, monthlyNeeded: null });
+  });
+
+  it('serves fixed amounts first, then splits the rest by share, across goals', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const first = await goal(alice, { name: 'First' });
+    const second = await goal(alice, { name: 'Second' });
+    const third = await goal(alice, { name: 'Third' });
+    await link(alice, first.id, [{ accountId: wallet.id, fixedAmount: '30' }]);
+    await link(alice, second.id, [{ accountId: wallet.id, sharePercent: '50' }]);
+    await link(alice, third.id, [{ accountId: wallet.id, sharePercent: '50' }]);
+    const backed = Object.fromEntries(
+      (await alice.json<{ name: string; backed: string }[]>('/api/goals')).body.map((g) => [g.name, g.backed]),
+    );
+    expect(backed).toEqual({ First: '30', Second: '35', Third: '35' });
+  });
+
+  it('refuses shares above 100% per account, wrong currencies and foreign accounts, and frees archived goals', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const euro = await createAccount(alice, { name: 'Euro', currencyCode: 'EUR' });
+    const theirs = await createAccount(bob);
+    const a = await goal(alice, { name: 'A' });
+    const b = await goal(alice, { name: 'B' });
+    expect((await link(alice, a.id, [{ accountId: wallet.id, sharePercent: '70' }])).status).toBe(200);
+    const over = await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '40' }]);
+    expect(over.status).toBe(409);
+    expect(over.body).toEqual({ error: 'share_over_capacity', accountId: wallet.id });
+    expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '30.5' }])).status).toBe(409);
+    expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '30' }])).status).toBe(200);
+
+    expect((await link(alice, b.id, [{ accountId: euro.id, sharePercent: '10' }])).body).toEqual({
+      error: 'account_currency_mismatch',
+    });
+    expect((await link(alice, b.id, [{ accountId: theirs.id, sharePercent: '10' }])).status).toBe(404);
+    expect((await link(alice, b.id, [{ accountId: wallet.id }])).status).toBe(422);
+    expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '10', fixedAmount: '5' }])).status).toBe(
+      422,
+    );
+    expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '101' }])).status).toBe(422);
+    expect((await link(bob, b.id, [])).status).toBe(404);
+
+    // An archived goal stops holding its share and its backing.
+    await alice.json(`/api/goals/${a.id}`, { method: 'PATCH', body: { status: 'archived' } });
+    expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '100' }])).status).toBe(200);
+    const archived = (await alice.json<{ id: string; backed: string }[]>('/api/goals')).body.find((g) => g.id === a.id);
+    expect(archived?.backed).toBe('0');
+  });
+
+  it('marks a goal past its date as overdue and drops links with the account', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '10' });
+    const g = await goal(alice, { targetDate: '2000-01-01' });
+    expect((await link(alice, g.id, [{ accountId: wallet.id, sharePercent: '100' }])).body.progress).toBe('overdue');
+    await alice.json(`/api/accounts/${wallet.id}`, { method: 'DELETE' });
+    expect((await alice.json<{ accounts: unknown[] }[]>('/api/goals')).body[0]!.accounts).toEqual([]);
+  });
+});
+
+describe('recurring payments', () => {
+  const rule = (client: Client, accountId: string, body: Record<string, unknown> = {}) =>
+    client.json('/api/recurring', {
+      body: {
+        name: 'Rent',
+        accountId,
+        type: 'expense',
+        amount: '40',
+        unit: 'month',
+        startDate: '2026-01-31',
+        ...body,
+      },
+    });
+  const transactions = async (client: Client) =>
+    (await client.json<{ items: { time: string; amount: string; note: string }[] }>('/api/transactions')).body.items;
+  const balance = async (client: Client, id: string) =>
+    (await client.json<{ currentBalance: string }>(`/api/accounts/${id}`)).body.currentBalance;
+
+  it('creates, updates and deletes rules, validating the input and keeping users apart', async () => {
+    const account = await createAccount(alice);
+    const created = await rule(alice, account.id, { endDate: '2026-12-31' });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      name: 'Rent',
+      interval: 1,
+      nextDate: '2026-01-31',
+      autoRecord: false,
+      status: 'active',
+      overdue: true,
+    });
+
+    expect((await rule(alice, account.id, { name: ' ' })).status).toBe(422);
+    expect((await rule(alice, account.id, { amount: '0' })).status).toBe(422);
+    expect((await rule(alice, account.id, { startDate: '2026-02-30' })).status).toBe(422);
+    expect((await rule(alice, account.id, { unit: 'fortnight' })).status).toBe(422);
+    expect((await rule(alice, account.id, { interval: 0 })).status).toBe(422);
+    expect((await rule(alice, account.id, { endDate: '2025-12-31' })).status).toBe(422);
+    expect((await rule(bob, account.id)).status).toBe(404);
+    expect((await rule(alice, account.id, { categoryId: 'missing' })).status).toBe(404);
+
+    const patched = await alice.json(`/api/recurring/${created.body.id}`, {
+      method: 'PATCH',
+      body: { name: 'Flat', amount: '45.5', status: 'paused', autoRecord: true },
+    });
+    expect(patched.body).toMatchObject({ name: 'Flat', amount: '45.5', status: 'paused', autoRecord: true });
+    // An end date before the next occurrence ends the rule.
+    await alice.json(`/api/recurring/${created.body.id}/skip`, { method: 'POST' });
+    const ended = await alice.json(`/api/recurring/${created.body.id}`, {
+      method: 'PATCH',
+      body: { endDate: '2026-02-01' },
+    });
+    expect(ended.body.nextDate).toBeNull();
+    const tooEarly = await alice.json(`/api/recurring/${created.body.id}`, {
+      method: 'PATCH',
+      body: { endDate: '2026-01-15' },
+    });
+    expect(tooEarly.status).toBe(422);
+    expect((await bob.json(`/api/recurring/${created.body.id}`, { method: 'PATCH', body: { name: 'x' } })).status).toBe(
+      404,
+    );
+    expect((await bob.json<unknown[]>('/api/recurring')).body).toEqual([]);
+    expect((await alice.json(`/api/recurring/${created.body.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json(`/api/recurring/${created.body.id}`, { method: 'DELETE' })).status).toBe(404);
+  });
+
+  it('records the next occurrence on demand, moves on, and stops at the end date', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const created = (await rule(alice, account.id, { endDate: '2026-03-31', note: 'Monthly rent' })).body;
+
+    expect((await alice.json(`/api/recurring/${created.id}/record`, { method: 'POST' })).body).toEqual({ recorded: 1 });
+    expect(await balance(alice, account.id)).toBe('60');
+    expect(await transactions(alice)).toMatchObject([
+      { time: '2026-01-31T12:00:00.000Z', amount: '40', note: 'Monthly rent' },
+    ]);
+    expect((await alice.json<{ nextDate: string }[]>('/api/recurring')).body[0]!.nextDate).toBe('2026-02-28');
+
+    const skipped = await alice.json(`/api/recurring/${created.id}/skip`, { method: 'POST' });
+    expect(skipped.body.nextDate).toBe('2026-03-31');
+    expect(await balance(alice, account.id)).toBe('60');
+
+    await alice.json(`/api/recurring/${created.id}/record`, { method: 'POST' });
+    expect((await alice.json<{ nextDate: null }[]>('/api/recurring')).body[0]!.nextDate).toBeNull();
+    expect((await alice.json(`/api/recurring/${created.id}/record`, { method: 'POST' })).status).toBe(409);
+    expect((await alice.json(`/api/recurring/${created.id}/skip`, { method: 'POST' })).status).toBe(409);
+    expect((await bob.json(`/api/recurring/${created.id}/record`, { method: 'POST' })).status).toBe(404);
+  });
+
+  it('records everything that is due once, skipping paused and manual rules', async () => {
+    const account = await createAccount(alice, { initialBalance: '1000' });
+    await rule(alice, account.id, { autoRecord: true });
+    await rule(alice, account.id, { name: 'Manual', autoRecord: false });
+    const paused = (await rule(alice, account.id, { name: 'Paused', autoRecord: true })).body;
+    await alice.json(`/api/recurring/${paused.id}`, { method: 'PATCH', body: { status: 'paused' } });
+    await rule(alice, account.id, { name: 'Later', autoRecord: true, startDate: '2026-05-01' });
+
+    expect(await recordDueRecurring(env, '2026-04-15')).toBe(3);
+    expect((await transactions(alice)).map((t) => t.time.slice(0, 10))).toEqual([
+      '2026-03-31',
+      '2026-02-28',
+      '2026-01-31',
+    ]);
+    expect(await balance(alice, account.id)).toBe('880');
+    const next = (await alice.json<{ name: string; nextDate: string }[]>('/api/recurring')).body;
+    expect(Object.fromEntries(next.map((r) => [r.name, r.nextDate]))).toEqual({
+      Rent: '2026-04-30',
+      Manual: '2026-01-31',
+      Paused: '2026-01-31',
+      Later: '2026-05-01',
+    });
+
+    // Running again the same day records nothing more.
+    expect(await recordDueRecurring(env, '2026-04-15')).toBe(0);
+    expect(await balance(alice, account.id)).toBe('880');
+  });
+
+  it('never records an occurrence twice, even when the rule was not advanced after a crash', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const created = (await rule(alice, account.id, { autoRecord: true })).body;
+    expect(await recordDueRecurring(env, '2026-01-31')).toBe(1);
+
+    // A run that died after the insert would leave the rule on the occurrence that is already recorded.
+    await env.DB.prepare('UPDATE recurring_payments SET next_date = ? WHERE id = ?')
+      .bind('2026-01-31', created.id)
+      .run();
+    expect(await recordDueRecurring(env, '2026-01-31')).toBe(0);
+    expect(await balance(alice, account.id)).toBe('60');
+    expect(await transactions(alice)).toHaveLength(1);
+    expect((await alice.json<{ nextDate: string }[]>('/api/recurring')).body[0]!.nextDate).toBe('2026-02-28');
+  });
+
+  it('removes the rules of a deleted account and keeps the recorded transactions of a deleted rule', async () => {
+    const account = await createAccount(alice);
+    const created = (await rule(alice, account.id)).body;
+    await alice.json(`/api/recurring/${created.id}/record`, { method: 'POST' });
+    await alice.json(`/api/recurring/${created.id}`, { method: 'DELETE' });
+    expect(await transactions(alice)).toHaveLength(1);
+
+    await rule(alice, account.id);
+    const other = await createAccount(alice, { name: 'Other' });
+    await alice.json(`/api/accounts/${other.id}`, { method: 'DELETE' });
+    expect((await alice.json<unknown[]>('/api/recurring')).body).toHaveLength(1);
+  });
+});
+
+describe('analytics', () => {
+  const overview = async (client: Client, query = '') => (await client.json(`/api/analytics/overview${query}`)).body;
+  const post = (client: Client, body: Record<string, unknown>) => client.json('/api/transactions', { body });
+  const income = (accountId: string, amount: string, time: string) => ({
+    accountId,
+    type: 'income',
+    amount,
+    refAmount: amount,
+    time,
+  });
+
+  it('totals the month, ranks net spending by category and lists the trend oldest first', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const food = (await alice.json('/api/categories', { body: { name: 'Food', color: '#ff0000' } })).body;
+    const fun = (await alice.json('/api/categories', { body: { name: 'Fun', color: '#00ff00' } })).body;
+
+    await post(alice, income(account.id, '1000', '2026-03-05T12:00:00.000Z'));
+    await post(alice, { ...expense(account.id, '60.5', '2026-03-06T12:00:00.000Z'), categoryId: food.id });
+    await post(alice, { ...expense(account.id, '20', '2026-03-31T23:59:59.000Z'), categoryId: fun.id });
+    await post(alice, { ...expense(account.id, '15', '2026-03-07T12:00:00.000Z') });
+    await post(alice, { ...income(account.id, '10', '2026-03-08T12:00:00.000Z'), categoryId: food.id });
+    await post(alice, { ...expense(account.id, '30', '2026-02-10T12:00:00.000Z'), categoryId: food.id });
+    await post(alice, income(account.id, '500', '2026-04-01T00:00:00.000Z'));
+
+    const march = await overview(alice, '?month=2026-03&months=3');
+    expect(march.month).toBe('2026-03');
+    expect(march.totals).toEqual({ month: '2026-03', income: '1010', expense: '95.5', net: '914.5' });
+    expect(march.byCategory).toEqual([
+      { categoryId: food.id, amount: '50.5' },
+      { categoryId: fun.id, amount: '20' },
+      { categoryId: null, amount: '15' },
+    ]);
+    expect(march.trend).toEqual([
+      { month: '2026-01', income: '0', expense: '0', net: '0' },
+      { month: '2026-02', income: '0', expense: '30', net: '-30' },
+      { month: '2026-03', income: '1010', expense: '95.5', net: '914.5' },
+    ]);
+    expect(march.netWorth).toBe('1484.5');
+  });
+
+  it('counts only real money movement and leaves out excluded accounts', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const hidden = await createAccount(alice, { name: 'Hidden', initialBalance: '100' });
+    await alice.json(`/api/accounts/${hidden.id}`, { method: 'PATCH', body: { excludeFromStats: true } });
+    const other = await createAccount(alice, { name: 'Other', initialBalance: '0' });
+
+    const trashed = (await post(alice, expense(account.id, '1'))).body;
+    await alice.json(`/api/transactions/${trashed.id}/trash`, { method: 'POST' });
+    await post(alice, { ...expense(account.id, '2'), isPlanned: true });
+    const excluded = (await post(alice, expense(account.id, '4'))).body;
+    await alice.json('/api/transactions/bulk-update', { body: { ids: [excluded.id], excludeFromStats: true } });
+    await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: account.id,
+        toAccountId: other.id,
+        fromAmount: '8',
+        toAmount: '8',
+        refAmount: '8',
+        time: '2026-01-10T12:00:00.000Z',
+      },
+    });
+    await post(alice, expense(hidden.id, '32'));
+    await post(alice, expense(account.id, '16'));
+
+    const result = await overview(alice, '?month=2026-01');
+    expect(result.totals).toMatchObject({ income: '0', expense: '16' });
+    // The hidden account's 100 less 32 is not part of the net worth either.
+    expect(result.netWorth).toBe(String(100 - 4 - 8 - 16 + 8));
+  });
+
+  it('keeps every user to their own data and validates the query', async () => {
+    const account = await createAccount(alice);
+    await post(alice, expense(account.id, '10'));
+    expect((await overview(bob, '?month=2026-01')).totals.expense).toBe('0');
+    expect((await overview(bob)).netWorth).toBe('0');
+    expect((await alice.json('/api/analytics/overview?month=2026-1')).status).toBe(422);
+    expect((await alice.json('/api/analytics/overview?months=0')).status).toBe(422);
+    expect((await alice.json('/api/analytics/overview?months=25')).status).toBe(422);
+    // Without a month the current one is used and the trend has the default six months.
+    expect((await overview(alice)).trend).toHaveLength(6);
+  });
+});
+
+describe('csv export and import', () => {
+  const post = (client: Client, body: Record<string, unknown>) => client.json('/api/transactions', { body });
+  const exported = async (client: Client, query = '') =>
+    (await client.request(`/api/export/transactions.csv${query}`)).text();
+  const importCsv = (client: Client, csv: string, dryRun = false) =>
+    client.json('/api/import/transactions', { body: { csv, dryRun } });
+  const balance = async (client: Client, id: string) =>
+    (await client.json<{ currentBalance: string }>(`/api/accounts/${id}`)).body.currentBalance;
+  const HEADER = 'date,account,type,amount,category,note';
+
+  it('exports real transactions newest first, guarding formulas and leaving out transfers and the trash', async () => {
+    const account = await createAccount(alice, { initialBalance: '500' });
+    const other = await createAccount(alice, { name: 'Other' });
+    const payee = (await alice.json('/api/payees', { body: { name: 'Shop' } })).body;
+    const tag = (await alice.json('/api/tags', { body: { name: 'Trip' } })).body;
+    const first = (await post(alice, { ...expense(account.id, '5'), note: '=HYPERLINK("x")' })).body;
+    await alice.json(`/api/transactions/${first.id}/payee`, { method: 'PUT', body: { payeeId: payee.id } });
+    await alice.json(`/api/transactions/${first.id}/tags`, { method: 'PUT', body: { tagIds: [tag.id] } });
+    await post(alice, { ...expense(account.id, '7.5', '2026-01-11T12:00:00.000Z'), note: 'a, "b"' });
+    const trashed = (await post(alice, expense(account.id, '1', '2026-01-12T12:00:00.000Z'))).body;
+    await alice.json(`/api/transactions/${trashed.id}/trash`, { method: 'POST' });
+    await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: account.id,
+        toAccountId: other.id,
+        fromAmount: '9',
+        toAmount: '9',
+        refAmount: '9',
+        time: '2026-01-13T12:00:00.000Z',
+      },
+    });
+    await post(bob, expense((await createAccount(bob)).id, '99'));
+
+    const res = await alice.request('/api/export/transactions.csv');
+    expect(res.headers.get('content-type')).toContain('text/csv');
+    expect(res.headers.get('content-disposition')).toContain('transactions.csv');
+    expect(await res.text()).toBe(
+      [
+        'date,account,type,amount,currency,category,payee,tags,note',
+        '2026-01-11T12:00:00.000Z,Wallet,expense,7.5,USD,,,,"a, ""b"""',
+        // The note starts with `=`, so it is guarded with an apostrophe and then quoted for its inner quotes.
+        '2026-01-10T12:00:00.000Z,Wallet,expense,5,USD,,Shop,Trip,"\'=HYPERLINK(""x"")"',
+        '',
+      ].join('\r\n'),
+    );
+    expect(await exported(alice, '?from=2026-01-11T00:00:00.000Z')).not.toContain('2026-01-10');
+    expect((await alice.request('/api/export/transactions.csv?from=nope')).status).toBe(422);
+  });
+
+  it('imports rows, moves the balance, and the batch can be undone and is private', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const food = (await alice.json('/api/categories', { body: { name: 'Food', color: '#ff0000' } })).body;
+    const csv = [
+      'Date,Account,Type,Amount,Category,Note,Ignored',
+      `2026-01-10,wallet,Expense,12.50,food,Lunch,x`,
+      '2026-01-11T08:30:00.000Z,Wallet,income,40,,"Refund, partly",y',
+      '',
+    ].join('\r\n');
+
+    const preview = await importCsv(alice, csv, true);
+    expect(preview.body).toEqual({ rows: 2, imported: 0, batchId: null });
+    expect(await balance(alice, account.id)).toBe('100');
+
+    const done = await importCsv(alice, csv);
+    expect(done.status).toBe(201);
+    expect(done.body).toMatchObject({ rows: 2, imported: 2 });
+    expect(await balance(alice, account.id)).toBe('127.5');
+    const items = (
+      await alice.json<{ items: { note: string; categoryId: string | null; time: string }[] }>('/api/transactions')
+    ).body.items;
+    expect(items.map((i) => [i.note, i.categoryId, i.time])).toEqual([
+      ['Refund, partly', null, '2026-01-11T08:30:00.000Z'],
+      ['Lunch', food.id, '2026-01-10T12:00:00.000Z'],
+    ]);
+
+    const batches = (await alice.json<{ id: string; rowCount: number; active: number }[]>('/api/import/batches')).body;
+    expect(batches).toMatchObject([{ id: done.body.batchId, rowCount: 2, active: 2 }]);
+    expect((await bob.json<unknown[]>('/api/import/batches')).body).toEqual([]);
+    expect((await bob.json(`/api/import/batches/${done.body.batchId}/undo`, { method: 'POST' })).status).toBe(404);
+
+    expect((await alice.json(`/api/import/batches/${done.body.batchId}/undo`, { method: 'POST' })).body).toEqual({
+      trashed: 2,
+    });
+    expect(await balance(alice, account.id)).toBe('100');
+    expect((await alice.json(`/api/import/batches/${done.body.batchId}/undo`, { method: 'POST' })).body).toEqual({
+      trashed: 0,
+    });
+    expect((await alice.json<{ active: number }[]>('/api/import/batches')).body[0]!.active).toBe(0);
+  });
+
+  it('refuses the whole file and names every bad row', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    await createAccount(alice, { name: 'Twin' });
+    await createAccount(alice, { name: 'Twin' });
+    await createAccount(alice, { name: 'Euro', currencyCode: 'EUR' });
+    const csv = [
+      HEADER + ',currency',
+      '2026-01-10,Wallet,expense,5,,ok,',
+      'tomorrow,Wallet,expense,5,,,',
+      '2026-02-30,Wallet,expense,5,,,',
+      '2026-01-10,Wallet,transfer,5,,,',
+      '2026-01-10,Wallet,expense,5,,,',
+      '2026-01-10,Wallet,expense,-5,,,',
+      '2026-01-10,Wallet,expense,5,00,,',
+      '2026-01-10,Nowhere,expense,5,,,',
+      '2026-01-10,Twin,expense,5,,,',
+      '2026-01-10,Wallet,expense,5,Missing,,',
+      '2026-01-10,Wallet,expense,5,,,EUR',
+      '',
+    ].join('\n');
+    const res = await importCsv(alice, csv);
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe('invalid_csv');
+    expect(res.body.problems.map((p: { row: number }) => p.row)).toEqual([3, 4, 5, 7, 8, 9, 10, 11, 12]);
+    expect(res.body.problems.find((p: { row: number }) => p.row === 10).message).toContain('more than one');
+    expect(res.body.problems.find((p: { row: number }) => p.row === 12).message).toContain('currency EUR');
+    expect(await balance(alice, account.id)).toBe('100');
+    expect((await alice.json<{ items: unknown[] }>('/api/transactions')).body.items).toEqual([]);
+  });
+
+  it('refuses a file without the needed columns, an open quote, too many rows and an unknown exchange rate', async () => {
+    await createAccount(alice, { currencyCode: 'PLN' });
+    const missing = await importCsv(alice, 'date,account\n2026-01-01,Wallet\n');
+    expect(missing.body.problems[0].message).toBe('missing columns: type, amount');
+    expect((await importCsv(alice, `${HEADER}\n2026-01-10,"Wallet,expense,5,,\n`)).body.problems[0].message).toContain(
+      'unterminated',
+    );
+    const many = [HEADER, ...Array.from({ length: 501 }, () => '2026-01-10,Wallet,expense,1,,')].join('\n');
+    expect((await importCsv(alice, many)).body.problems[0].message).toContain('at most 500 rows');
+    expect((await alice.json('/api/import/transactions', { body: { csv: 'x'.repeat(1_000_001) } })).status).toBe(422);
+    expect((await importCsv(alice, `${HEADER}\n`)).body).toEqual({ rows: 0, imported: 0, batchId: null });
+  });
+
+  it("round-trips an export into another user's account of the same name", async () => {
+    const mine = await createAccount(alice, { initialBalance: '0' });
+    const theirs = await createAccount(bob, { initialBalance: '0' });
+    await post(alice, { ...expense(mine.id, '12.34'), note: '=1+1' });
+    await post(alice, { ...expense(mine.id, '3', '2026-01-11T12:00:00.000Z'), note: "'-5" });
+    const csv = await exported(alice);
+
+    expect((await importCsv(bob, csv)).body).toMatchObject({ imported: 2 });
+    expect(await balance(bob, theirs.id)).toBe('-15.34');
+    const notes = (await bob.json<{ items: { note: string }[] }>('/api/transactions')).body.items.map((i) => i.note);
+    expect(notes).toEqual(["'-5", '=1+1']);
+  });
+});
+
+describe('transaction splits', () => {
+  const category = async (client: Client, name: string) =>
+    (await client.json('/api/categories', { body: { name, color: '#ff0000' } })).body;
+  const put = (client: Client, id: string, splits: unknown[]) =>
+    client.json(`/api/transactions/${id}/splits`, { method: 'PUT', body: { splits } });
+  const post = (client: Client, body: Record<string, unknown>) => client.json('/api/transactions', { body });
+
+  it('stores splits that add up to the amount, lists them and clears them with an empty list', async () => {
+    const account = await createAccount(alice);
+    const food = await category(alice, 'Food');
+    const home = await category(alice, 'Home');
+    const tx = (await post(alice, expense(account.id, '100'))).body;
+
+    const saved = await put(alice, tx.id, [
+      { categoryId: food.id, amount: '60.5', note: 'groceries' },
+      { categoryId: home.id, amount: '39.5' },
+    ]);
+    expect(saved.status).toBe(200);
+    expect(saved.body.splits).toMatchObject([
+      { categoryId: food.id, amount: '60.5', note: 'groceries' },
+      { categoryId: home.id, amount: '39.5', note: null },
+    ]);
+
+    const list = (await alice.json<{ items: { id: string; splits: unknown[] }[] }>('/api/transactions')).body.items;
+    expect(list[0]!.splits).toHaveLength(2);
+    // Replacing is a whole-list operation; an empty list removes the splits.
+    expect((await put(alice, tx.id, [])).body).toEqual({ splits: [] });
+    expect((await alice.json<{ items: { splits: unknown[] }[] }>('/api/transactions')).body.items[0]!.splits).toEqual(
+      [],
+    );
+  });
+
+  it('refuses a wrong total, a single part, a non-positive part, a transfer and foreign data', async () => {
+    const account = await createAccount(alice);
+    const other = await createAccount(alice, { name: 'Other', initialBalance: '0' });
+    const food = await category(alice, 'Food');
+    const theirs = await category(bob, 'Theirs');
+    const tx = (await post(alice, expense(account.id, '10'))).body;
+
+    const mismatch = await put(alice, tx.id, [{ amount: '4' }, { amount: '5.99' }]);
+    expect(mismatch.status).toBe(422);
+    expect(mismatch.body).toMatchObject({ error: 'splits_total_mismatch', expected: '10', actual: '9.99' });
+    expect((await put(alice, tx.id, [{ amount: '10' }])).status).toBe(422);
+    expect((await put(alice, tx.id, [{ amount: '12' }, { amount: '-2' }])).status).toBe(422);
+    expect((await put(alice, tx.id, [{ amount: '5', categoryId: theirs.id }, { amount: '5' }])).status).toBe(404);
+    expect((await put(bob, tx.id, [{ amount: '5' }, { amount: '5' }])).status).toBe(404);
+
+    const transfer = (
+      await alice.json('/api/transfers', {
+        body: {
+          fromAccountId: account.id,
+          toAccountId: other.id,
+          fromAmount: '5',
+          toAmount: '5',
+          refAmount: '5',
+          time: '2026-01-10T12:00:00.000Z',
+        },
+      })
+    ).body;
+    const [leg] = (
+      await alice.json<{ items: { id: string; transferId: string | null }[] }>('/api/transactions')
+    ).body.items.filter((row) => row.transferId === transfer.transferId);
+    const refused = await put(alice, leg!.id, [{ amount: '2.5', categoryId: food.id }, { amount: '2.5' }]);
+    expect(refused.body).toEqual({ error: 'transfer_not_splittable' });
+  });
+
+  it('keeps the amount fixed while splits exist and deletes them with the transaction', async () => {
+    const account = await createAccount(alice);
+    const tx = (await post(alice, expense(account.id, '10'))).body;
+    await put(alice, tx.id, [{ amount: '4' }, { amount: '6' }]);
+
+    const blocked = await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { amount: '12' } });
+    expect(blocked).toMatchObject({ status: 409, body: { error: 'transaction_has_splits' } });
+    expect((await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { note: 'ok' } })).status).toBe(
+      200,
+    );
+
+    await alice.json(`/api/transactions/${tx.id}/trash`, { method: 'POST' });
+    expect((await alice.json('/api/transactions/bulk-delete', { body: { ids: [tx.id] } })).status).toBe(200);
+    const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM transaction_splits').first<{ n: number }>();
+    expect(left!.n).toBe(0);
+  });
+
+  it('matches the category filter through the categories of the splits', async () => {
+    const account = await createAccount(alice);
+    const food = await category(alice, 'Food');
+    const home = await category(alice, 'Home');
+    const split = (await post(alice, { ...expense(account.id, '10'), note: 'split' })).body;
+    await post(alice, { ...expense(account.id, '3'), note: 'plain', categoryId: home.id });
+    await put(alice, split.id, [
+      { amount: '4', categoryId: food.id },
+      { amount: '6', categoryId: home.id },
+    ]);
+    const notes = async (id: string) =>
+      (await alice.json<{ items: { note: string }[] }>(`/api/transactions?categoryId=${id}`)).body.items.map(
+        (t) => t.note,
+      );
+    expect(await notes(food.id)).toEqual(['split']);
+    expect((await notes(home.id)).sort()).toEqual(['plain', 'split']);
+  });
+
+  it('counts a split transaction by its splits in analytics and budget, sharing the base amount exactly', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const food = await category(alice, 'Food');
+    const home = await category(alice, 'Home');
+    // 3 parts of 1/3 each: the base amount 10.00 must still add up to 10.00 after rounding.
+    const tx = (await post(alice, { ...expense(account.id, '30', '2026-03-05T12:00:00.000Z'), refAmount: '10' })).body;
+    await put(alice, tx.id, [
+      { amount: '10', categoryId: food.id },
+      { amount: '10', categoryId: home.id },
+      { amount: '10', categoryId: food.id },
+    ]);
+    const march = (await alice.json('/api/analytics/overview?month=2026-03&months=1')).body;
+    expect(march.totals.expense).toBe('10');
+    expect(march.byCategory).toEqual([
+      { categoryId: food.id, amount: '6.67' },
+      { categoryId: home.id, amount: '3.33' },
+    ]);
+
+    const line = (await alice.json('/api/budget/lines', { body: { name: 'Food', categoryIds: [food.id] } })).body;
+    const budget = (await alice.json('/api/budget?month=2026-03')).body;
+    expect(budget.lines.find((l: { id: string }) => l.id === line.id).spent).toBe('6.67');
+    expect(budget.unbudgeted).toBe('3.33');
   });
 });

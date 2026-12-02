@@ -41,7 +41,21 @@ export async function signUp(page: Page, email = uniqueEmail()): Promise<string>
  * Follows a main-navigation link and waits for the new page's heading. A client-side navigation keeps showing the
  * old page until its loader finishes, so typing right after the click could land in the old page's form.
  */
-export async function navigateTo(page: Page, name: 'Accounts' | 'Transactions' | 'Categories' | 'Settings') {
+export async function navigateTo(
+  page: Page,
+  name:
+    | 'Dashboard'
+    | 'Accounts'
+    | 'Transactions'
+    | 'Categories'
+    | 'Tags'
+    | 'Payees'
+    | 'Budget'
+    | 'Goals'
+    | 'Recurring'
+    | 'Import and export'
+    | 'Settings',
+) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }

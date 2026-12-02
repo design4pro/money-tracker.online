@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { parseAliases } from '~/lib/aliases';
 import { formatMoney } from '~/lib/money';
+import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
+import { barPercent, largest } from '~/lib/shares';
+import { splitRemainder } from '~/lib/splits';
 
 describe('formatMoney', () => {
   it('formats ISO currencies', () => {
@@ -24,4 +28,50 @@ describe('safeRedirectPath', () => {
     ['/\\evil.com', '/accounts'],
     [undefined, '/accounts'],
   ])('%s', (input, expected) => expect(safeRedirectPath(input)).toBe(expected));
+});
+
+describe('parseAliases', () => {
+  it('splits on commas and newlines, trims, and drops blanks and repeats', () => {
+    expect(parseAliases('A, B\n C ,,A')).toEqual(['A', 'B', 'C']);
+    expect(parseAliases('  ')).toEqual([]);
+  });
+});
+
+describe('months', () => {
+  it('shifts across year boundaries in both directions', () => {
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+    expect(shiftMonth('2026-05', 0)).toBe('2026-05');
+    expect(shiftMonth('2026-05', 14)).toBe('2027-07');
+  });
+
+  it('names a month in UTC', () => {
+    expect(monthLabel('2026-01')).toBe('January 2026');
+  });
+});
+
+describe('bars', () => {
+  it('gives whole percents of the largest amount, ignoring the sign', () => {
+    expect(barPercent('50.5', '101')).toBe(50);
+    expect(barPercent('-25', '100')).toBe(25);
+    expect(barPercent('0.1', '0.3')).toBe(33);
+    expect(barPercent('200', '100')).toBe(100);
+  });
+
+  it('is zero without a positive maximum', () => {
+    expect(barPercent('5', '0')).toBe(0);
+  });
+
+  it('finds the largest decimal string without float error', () => {
+    expect(largest(['0.1', '0.30000000000000004', '0.3'])).toBe('0.30000000000000004');
+    expect(largest([])).toBe('0');
+  });
+});
+
+describe('splitRemainder', () => {
+  it('subtracts the typed amounts exactly and ignores blank or invalid entries', () => {
+    expect(splitRemainder('10', ['4.1', '5.8'])).toBe('0.1');
+    expect(splitRemainder('10', ['', 'abc', '10'])).toBe('0');
+    expect(splitRemainder('10', ['12'])).toBe('-2');
+  });
 });

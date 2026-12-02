@@ -7,11 +7,23 @@ import { Label } from '~/components/ui/label';
 import { Select } from '~/components/ui/select';
 import { apiSend } from '~/lib/api-client';
 
-import { categoryPath, orderTree, type AccountDto, type CategoryDto, type TransactionDto } from '@mt/shared';
+import {
+  categoryPath,
+  orderTree,
+  type AccountDto,
+  type CategoryDto,
+  type PayeeDto,
+  type TagDto,
+  type TransactionDto,
+} from '@mt/shared';
 
 interface Props {
   accounts: AccountDto[];
   categories: CategoryDto[];
+  /** Tags that can be put on the transaction; the field is hidden without any. */
+  tags?: TagDto[];
+  /** Payees that can be set on the transaction; the field is hidden without any. */
+  payees?: PayeeDto[];
   /** When set the form edits this transaction; its account cannot change. */
   transaction?: TransactionDto;
   /** Account preselected in create mode. */
@@ -20,9 +32,20 @@ interface Props {
   onCancel?: () => void;
 }
 
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function TransactionForm({ accounts, categories, transaction, defaultAccountId, onDone, onCancel }: Props) {
+export function TransactionForm({
+  accounts,
+  categories,
+  tags = [],
+  payees = [],
+  transaction,
+  defaultAccountId,
+  onDone,
+  onCancel,
+}: Props) {
   const id = useId();
   const editing = transaction !== undefined;
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +67,8 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
     const date = String(data.get('date'));
     const categoryId = String(data.get('categoryId')) || null;
     const accountId = String(data.get('accountId'));
+    const tagIds = data.getAll('tagId').map(String);
+    const payeeId = String(data.get('payeeId') ?? '') || null;
     const fields = {
       type: String(data.get('type')),
       amount: String(data.get('amount')).trim(),
@@ -62,13 +87,21 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
         if (categoryId !== transaction.categoryId) changed.categoryId = categoryId;
         if (date !== transaction.time.slice(0, 10)) changed.time = `${date}T12:00:00.000Z`;
         if (Object.keys(changed).length > 0) await apiSend('PATCH', `/api/transactions/${transaction.id}`, changed);
+        if (payees.length > 0 && payeeId !== transaction.payeeId) {
+          await apiSend('PUT', `/api/transactions/${transaction.id}/payee`, { payeeId });
+        }
+        if (tags.length > 0 && !sameIds(tagIds, transaction.tagIds)) {
+          await apiSend('PUT', `/api/transactions/${transaction.id}/tags`, { tagIds });
+        }
       } else {
-        await apiSend('POST', '/api/transactions', {
+        const created = await apiSend<{ id: string }>('POST', '/api/transactions', {
           accountId,
           ...fields,
           categoryId,
           time: `${date}T12:00:00.000Z`,
         });
+        if (payeeId) await apiSend('PUT', `/api/transactions/${created.id}/payee`, { payeeId });
+        if (tagIds.length > 0) await apiSend('PUT', `/api/transactions/${created.id}/tags`, { tagIds });
         form.reset();
         setSelectedAccountId(defaultAccountId ?? accounts[0]?.id);
       }
@@ -83,6 +116,8 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
   // Archived categories cannot be picked for new entries, but the one already on the transaction stays selectable.
   const selectable = categories.filter((c) => c.type === 'custom' && (!c.archived || c.id === transaction?.categoryId));
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
+  // The parts of a split add up to the amount, so the amount is fixed until the split is removed.
+  const divided = editing && transaction.splits.length > 0;
   const currencyChanged =
     editing && selectedAccount !== undefined && selectedAccount.currencyCode !== transaction.currencyCode;
 
@@ -129,8 +164,15 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
               inputMode="decimal"
               required
               defaultValue={transaction?.amount}
+              readOnly={divided}
+              aria-describedby={divided ? `${id}-amount-hint` : undefined}
               ref={amountField}
             />
+            {divided && (
+              <p id={`${id}-amount-hint`} className="text-sm text-muted-foreground">
+                Remove the split to change the amount.
+              </p>
+            )}
           </div>
           <div className="grid gap-2">
             <Label htmlFor={`${id}-date`}>Date</Label>
@@ -157,6 +199,35 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
             <Label htmlFor={`${id}-note`}>Note</Label>
             <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transaction?.note ?? ''} />
           </div>
+          {payees.length > 0 && (
+            <div className="grid gap-2">
+              <Label htmlFor={`${id}-payee`}>Payee</Label>
+              <Select id={`${id}-payee`} name="payeeId" defaultValue={transaction?.payeeId ?? ''}>
+                <option value="">No payee</option>
+                {payees.map((payee) => (
+                  <option key={payee.id} value={payee.id}>
+                    {payee.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+          {tags.length > 0 && (
+            <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-6">
+              <legend className="mb-1 text-sm font-medium">Tags</legend>
+              {tags.map((tag) => (
+                <label key={tag.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    name="tagId"
+                    value={tag.id}
+                    defaultChecked={transaction?.tagIds.includes(tag.id) ?? false}
+                  />
+                  {tag.name}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="grid gap-4 sm:col-span-2 lg:col-span-6">
             <FormError message={error} />
             <div className="flex gap-2">

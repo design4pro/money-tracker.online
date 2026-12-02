@@ -15,6 +15,9 @@ export function TableHeader(props: React.ComponentProps<'thead'>) {
 export function TableBody(props: React.ComponentProps<'tbody'>) {
   return <tbody {...props} />;
 }
+export function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
+  return <tfoot className={cn('font-medium', className)} {...props} />;
+}
 export function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
   return <tr className={cn('border-b transition-colors hover:bg-muted/50', className)} {...props} />;
 }
