@@ -24,8 +24,12 @@ test('a transfer moves money between accounts and is trashed and restored as a p
   // Each leg shows the "Transfer" label, its own account and a signed amount: out of Wallet, into Savings.
   await expect(page.getByRole('row', { name: /Transfer Rainy day Wallet −USD\s30\.00/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Transfer Rainy day Savings \+USD\s30\.00/ })).toBeVisible();
-  // A transfer leg has no Edit button and no bulk checkbox.
+  // A transfer leg has no Edit button, no Edit item in its menu and no bulk checkbox.
   await expect(page.getByRole('button', { name: /Edit transaction Rainy day/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More actions for transaction Rainy day' }).first().click();
+  await expect(page.getByRole('menuitem', { name: 'Move to trash' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('checkbox', { name: /Select transaction Rainy day/ })).toHaveCount(0);
 
   await rowAction(page, 'transaction Rainy day', 'Move to trash');

@@ -193,6 +193,8 @@ Warm, paper-like neutrals with a single orange accent and three status colours.
 
 `chart-1` to `chart-7` are categorical colours in a fixed order. The 8th series and later are grouped as "Other" in `chart-other`.
 
+Charts are drawn with shadcn Chart (`components/ui/chart.tsx`, Recharts). Plot values are numbers only for drawing; every figure a reader sees (tooltip, legend, the table beside the chart) comes from the original decimal string through `formatMoney`. Each chart has a table or list with the same figures, so nothing rests on the chart alone.
+
 ### Named Rules
 
 **The Orange Means Act Rule.** Orange marks what the user can do next. It is never a background for a section, a heading colour or a decoration.
@@ -284,6 +286,7 @@ Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one
 
 - Accessible names: the icon button is "Edit account Savings"; the menu button is "More actions for account Savings"; menu items are named by their label.
 - With `collapse`, the icon button hides in the list layout (below a 48rem container) and its action appears first in the menu. Use this when the row is short of space.
+- Focus: when the menu is dismissed, focus goes back to the "…" button. When a menu item opens a dialog, focus stays in the dialog.
 - Every delete opens a `ConfirmDialog` that names the item ("Delete payee Shop?") and says what happens to related data. There are no "click twice to confirm" buttons.
 
 ### Form dialogs

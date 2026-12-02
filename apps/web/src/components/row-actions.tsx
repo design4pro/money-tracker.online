@@ -1,5 +1,5 @@
 import { Ellipsis, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '~/components/ui/dialog';
 import {
@@ -38,6 +38,8 @@ export function RowActions({
   items?: RowAction[];
   collapse?: boolean;
 }) {
+  // Focus returns to the trigger when the menu is dismissed, but not when an item opened a dialog that took focus.
+  const picked = useRef(false);
   const folds = collapse && primary !== undefined && items.length > 0;
   const regular = [...(folds && primary ? [primary as RowAction] : []), ...items].filter((item) => !item.destructive);
   const destructive = items.filter((item) => item.destructive);
@@ -63,13 +65,20 @@ export function RowActions({
               <Ellipsis aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuContent
+            align="end"
+            className="min-w-44"
+            onCloseAutoFocus={(event) => {
+              if (picked.current) event.preventDefault();
+              picked.current = false;
+            }}
+          >
             {regular.map((item) => (
-              <MenuItem key={item.label} item={item} />
+              <MenuItem key={item.label} item={item} onPick={() => (picked.current = true)} />
             ))}
             {regular.length > 0 && destructive.length > 0 && <DropdownMenuSeparator />}
             {destructive.map((item) => (
-              <MenuItem key={item.label} item={item} />
+              <MenuItem key={item.label} item={item} onPick={() => (picked.current = true)} />
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
@@ -78,13 +87,16 @@ export function RowActions({
   );
 }
 
-function MenuItem({ item }: { item: RowAction }) {
+function MenuItem({ item, onPick }: { item: RowAction; onPick: () => void }) {
   const Icon = item.icon;
   return (
     <DropdownMenuItem
       variant={item.destructive ? 'destructive' : 'default'}
       disabled={item.disabled}
-      onSelect={item.onSelect}
+      onSelect={() => {
+        onPick();
+        item.onSelect();
+      }}
       className="pointer-coarse:min-h-11"
     >
       {Icon && <Icon aria-hidden="true" />}

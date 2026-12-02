@@ -123,11 +123,15 @@ export async function openFilters(page: Page): Promise<Locator> {
 /**
  * Picks an item from a row's "…" menu. `name` completes the menu button's name, e.g. "account Wallet" for
  * "More actions for account Wallet". The first matching row is used, which matters for the two legs of a transfer.
+ * The list reloads after every change, which closes an open menu, so the whole sequence is retried until the item
+ * has been picked.
  */
 export async function rowAction(page: Page, name: string, item: string): Promise<void> {
-  await page
-    .getByRole('button', { name: `More actions for ${name}` })
-    .first()
-    .click();
-  await page.getByRole('menuitem', { name: item, exact: true }).click();
+  await expect(async () => {
+    await page
+      .getByRole('button', { name: `More actions for ${name}` })
+      .first()
+      .click({ timeout: 2_000 });
+    await page.getByRole('menuitem', { name: item, exact: true }).click({ timeout: 2_000 });
+  }).toPass();
 }

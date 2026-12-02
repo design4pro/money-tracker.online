@@ -80,7 +80,7 @@ export function DashboardView({
             </CardTitle>
           </CardHeader>
           <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
-            <TrendChart months={chartMonths} max={trendMax} />
+            <TrendChart months={chartMonths} currency={currency} />
             {/* Below 28rem each month becomes two lines: month and net, then money in and out. */}
             <Table aria-label="Income and expenses by month" className="@max-md:block">
               <TableHeader className="@max-md:hidden">

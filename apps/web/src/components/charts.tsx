@@ -1,12 +1,19 @@
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis } from 'recharts';
 import { Money } from '~/components/money';
-import { formatPercent } from '~/lib/format';
-import { barPercent, type Slice } from '~/lib/shares';
+import {
+  type ChartConfig,
+  ChartContainer,
+  ChartLegend,
+  ChartTooltip,
+  ChartTooltipContent,
+} from '~/components/ui/chart';
+import { formatMoney, formatPercent } from '~/lib/format';
+import type { Slice } from '~/lib/shares';
 
 /** Fixed chart palette tokens (DESIGN.md, Colors); series 8 and later share the neutral "other". */
 const SERIES_VAR = (series: number | null) =>
   series === null ? 'var(--mt-chart-other)' : `var(--mt-chart-${series + 1})`;
 
-const RADIUS = 15.9155; // circumference 100, so dash lengths are percentages
 const SWATCH_SHAPES = [
   'rounded-full',
   'rounded-sm',
@@ -18,33 +25,31 @@ const SWATCH_SHAPES = [
 ];
 
 /**
- * Spending structure. The ring is decoration (`aria-hidden`); the legend beside it names every slice with its
- * percent and amount, so no information rests on colour. Each swatch also differs in shape.
+ * Spending structure. The ring is a Recharts pie; the legend beside it names every slice with its percent and
+ * amount, so no information rests on colour. Each swatch also differs in shape.
  */
 export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]; currency: string }) {
-  let offset = 0;
+  const config: ChartConfig = Object.fromEntries(
+    slices.map((slice) => [slice.key, { label: slice.label, color: SERIES_VAR(slice.series) }]),
+  );
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <svg viewBox="0 0 36 36" className="size-32 shrink-0 -rotate-90" aria-hidden="true">
-        <circle cx="18" cy="18" r={RADIUS} fill="none" stroke="var(--mt-hairline)" strokeWidth="5" />
-        {slices.map((slice) => {
-          const dash = (
-            <circle
-              key={slice.key}
-              cx="18"
-              cy="18"
-              r={RADIUS}
-              fill="none"
-              stroke={SERIES_VAR(slice.series)}
-              strokeWidth="5"
-              strokeDasharray={`${slice.percent} ${100 - slice.percent}`}
-              strokeDashoffset={-offset}
-            />
-          );
-          offset += slice.percent;
-          return dash;
-        })}
-      </svg>
+      <ChartContainer config={config} className="aspect-square size-40 shrink-0" aria-label="Spending structure chart">
+        <PieChart>
+          <Pie
+            data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
+            dataKey="value"
+            nameKey="key"
+            innerRadius="60%"
+            stroke="var(--mt-base)"
+            isAnimationActive={false}
+          >
+            {slices.map((slice) => (
+              <Cell key={slice.key} fill={SERIES_VAR(slice.series)} />
+            ))}
+          </Pie>
+        </PieChart>
+      </ChartContainer>
       <ul
         className="grid min-w-0 flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm"
         aria-label="Spending structure"
@@ -66,46 +71,75 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
   );
 }
 
-/** Income and expenses per month as paired bars. The table beside the chart holds the same figures. */
+const TREND_CONFIG = {
+  income: { label: 'Income', color: 'var(--mt-success)' },
+  expense: { label: 'Expenses (hatched)', color: 'var(--mt-danger)' },
+} satisfies ChartConfig;
+
+/**
+ * Income and expenses per month as paired bars; expenses are hatched, so the two series differ by pattern as well
+ * as colour. Plot values are numbers for geometry only; the tooltip prints the original decimal strings.
+ * The table beside the chart holds the same figures.
+ */
 export function TrendChart({
   months,
-  max,
+  currency,
 }: {
   months: { month: string; label: string; income: string; expense: string }[];
-  max: string;
+  currency: string;
 }) {
+  const data = months.map((m) => ({ label: m.label, income: Number(m.income), expense: Number(m.expense), text: m }));
   return (
-    <div aria-hidden="true">
-      <div className="flex h-40 items-end gap-3 border-b">
-        {months.map((m) => (
-          <div key={m.month} className="flex h-full flex-1 items-end justify-center gap-1">
-            <span className="w-3 rounded-t bg-success" style={{ height: `${barPercent(m.income, max)}%` }} />
-            <span
-              className="w-3 rounded-t bg-destructive"
-              style={{
-                height: `${barPercent(m.expense, max)}%`,
-                backgroundImage:
-                  'repeating-linear-gradient(135deg, transparent 0 3px, rgb(255 255 255 / 0.45) 3px 5px)',
-              }}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
-        {months.map((m) => (
-          <span key={m.month} className="flex-1 text-center">
-            {m.label}
-          </span>
-        ))}
-      </div>
-      <p className="mt-3 flex gap-4 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="size-3 rounded-sm bg-success" /> Income
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-3 rounded-sm bg-destructive" /> Expenses (hatched)
-        </span>
-      </p>
-    </div>
+    <>
+      {/* The hatch is defined outside the chart because Recharts draws only its own elements. */}
+      <svg width="0" height="0" aria-hidden="true" className="absolute">
+        <defs>
+          <pattern id="expense-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="var(--mt-danger)" />
+            <rect width="2" height="6" fill="var(--mt-base)" fillOpacity="0.55" />
+          </pattern>
+        </defs>
+      </svg>
+      <ChartContainer config={TREND_CONFIG} className="h-48 w-full" aria-label="Income and expenses by month chart">
+        <BarChart data={data}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} />
+          <ChartTooltip
+            content={
+              <ChartTooltipContent
+                formatter={(_value, name, item) => {
+                  const key = name === 'income' ? 'income' : 'expense';
+                  return (
+                    <span className="flex w-full justify-between gap-4">
+                      <span>{TREND_CONFIG[key].label}</span>
+                      <span className="tabular-nums">
+                        {formatMoney({
+                          amount: (item.payload as { text: { income: string; expense: string } }).text[key],
+                          currency,
+                        })}
+                      </span>
+                    </span>
+                  );
+                }}
+              />
+            }
+          />
+          <ChartLegend
+            content={() => (
+              <ul className="flex items-center justify-center gap-4 pt-3">
+                {Object.values(TREND_CONFIG).map((entry) => (
+                  <li key={entry.label} className="flex items-center gap-1.5">
+                    <span aria-hidden="true" className="size-2.5 rounded-[2px]" style={{ background: entry.color }} />
+                    {entry.label}
+                  </li>
+                ))}
+              </ul>
+            )}
+          />
+          <Bar dataKey="income" fill="var(--mt-success)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="expense" fill="url(#expense-hatch)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        </BarChart>
+      </ChartContainer>
+    </>
   );
 }

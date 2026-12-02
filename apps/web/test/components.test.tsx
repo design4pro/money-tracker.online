@@ -244,9 +244,9 @@ describe('TransactionsTable actions', () => {
     );
     expect(screen.getByRole('cell', { name: 'Food' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'More actions for transaction Coffee' }));
+    expect(screen.queryByRole('menuitem', { name: /Edit|Restore/ })).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Move to trash' }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }));
-    expect(screen.queryByRole('button', { name: /Edit|Restore/ })).not.toBeInTheDocument();
   });
 
   it('loads further pages from the trash and offers Restore', async () => {
@@ -312,6 +312,7 @@ describe('AccountsTable actions', () => {
     expect(screen.getByRole('cell', { name: 'Archived' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Archive account/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'More actions for account Checking' }));
+    expect(screen.queryByRole('menuitem', { name: 'Archive' })).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Unarchive' }));
     expect(onAction).toHaveBeenCalledWith('unarchive', expect.objectContaining({ id: 'a1' }));
   });
@@ -336,9 +337,10 @@ describe('TransactionsTable transfer legs', () => {
       />,
     );
     expect(screen.getByText('Transfer')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Edit transaction/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /Select transaction/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Edit transaction/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /More actions for transaction/ }));
+    expect(screen.queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Move to trash' }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
   });

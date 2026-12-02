@@ -7,7 +7,7 @@ test('an account is renamed, adjusted, archived and deleted only while it has no
   await addAccount(page, 'Wallet', '100');
   await addAccount(page, 'Empty', '0');
 
-  await page.getByRole('button', { name: 'Edit account Wallet' }).click();
+  await rowAction(page, 'account Wallet', 'Edit');
   const dialog = page.getByRole('dialog', { name: 'Edit account Wallet' });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Name').fill('Cash wallet');
