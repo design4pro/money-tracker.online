@@ -1,6 +1,7 @@
 import { app } from './app';
 import type { Bindings } from './env';
 import { purgeExpiredTrash } from './lib/purge-trash';
+import { recordDueRecurring } from './lib/recurring';
 import { refreshRates } from './lib/refresh-rates';
 
 export { LedgerDO } from './ledger-do';
@@ -18,6 +19,7 @@ export default {
       Promise.all([
         job('exchange rates refreshed', () => refreshRates(env.DB)),
         job('trash purged', () => purgeExpiredTrash(env)),
+        job('recurring payments recorded', () => recordDueRecurring(env, new Date().toISOString().slice(0, 10))),
       ]),
     );
   },

@@ -11,6 +11,7 @@ import type {
   BudgetDto,
   GoalDto,
   PayeeDto,
+  RecurringPaymentDto,
   TagDto,
   TransactionFilters,
   TransactionPageDto,
@@ -67,6 +68,11 @@ export const getBudgetFn = createServerFn({ method: 'GET' })
 
 export const listGoalsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<GoalDto[]> => {
   const { data } = await apiGet<GoalDto[]>('/api/goals');
+  return data ?? [];
+});
+
+export const listRecurringFn = createServerFn({ method: 'GET' }).handler(async (): Promise<RecurringPaymentDto[]> => {
+  const { data } = await apiGet<RecurringPaymentDto[]>('/api/recurring');
   return data ?? [];
 });
 

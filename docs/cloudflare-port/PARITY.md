@@ -165,13 +165,18 @@ Pierwszy wycinek jest zrobiony: cel w jednej walucie z kwota docelowa i opcjonal
 
 Upstream: `subscriptions`, okresy, kandydaci (wykrywanie), tagi, powiadomienia, auto-zapis, planowane.
 
-| Funkcja                                            | Status | Priorytet / wysilek | Zaleznosci i uwagi       |
-| -------------------------------------------------- | ------ | ------------------- | ------------------------ |
-| Subskrypcje i rachunki (reguly cykliczne, okresy)  | Brak   | P1 / L              | Zalezy od planned i Cron |
-| Auto-zapis transakcji (`subscription-auto-record`) | Brak   | P1 / M              | Cron Trigger             |
-| Wykrywanie kandydatow z historii                   | Brak   | P2 / M              |                          |
-| Przypomnienia (mail, push)                         | Brak   | P2 / M              | Zalezy od powiadomien    |
-| Widok "Planowane"                                  | Brak   | P1 / M              |                          |
+Pierwszy wycinek jest zrobiony: regula "co N dni/tygodni/miesiecy/lat" od daty startu (dzien miesiaca jest zachowany, w krotkich miesiacach przycinany), opcjonalna data konca, konto, kategoria i kwota w walucie konta. Kazde wystapienie mozna zapisac recznie (`record`) lub pominac (`skip`); reguly z auto-zapisem zapisuje dzienny Cron (do 60 zaleglych wystapien na przebieg). Zapis jest idempotentny: transakcja niesie `recurringId` i `occurrenceDate` z unikalnym indeksem, wiec przerwany przebieg nie zdubluje transakcji. Harmonogram i konto reguly sa niezmienne (zmiana = nowa regula).
+
+| Funkcja                                                 | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                   |
+| ------------------------------------------------------- | -------- | ------------------- | ---------------------------------------------------- |
+| Reguly cykliczne (okres, data konca, pauza, strona)     | Zrobione | -                   | `/recurring`, `POST /recurring/:id/record` i `/skip` |
+| Auto-zapis transakcji (`subscription-auto-record`)      | Zrobione | -                   | Cron `30 16 * * *`, doganianie do 60 wystapien       |
+| Typy: subskrypcja, rachunek, rata (installment)         | Brak     | P2 / M              | Dzis jedna regula bez typu i bez liczby rat          |
+| Okresy z oplaceniem, powiazanie istniejacych transakcji | Brak     | P1 / M              | Dopasowanie transakcji do wystapienia                |
+| Kwoty zmienne, waluta inna niz konto                    | Brak     | P2 / S              |                                                      |
+| Wykrywanie kandydatow z historii                        | Brak     | P2 / M              |                                                      |
+| Przypomnienia (mail, push)                              | Brak     | P2 / M              | Zalezy od powiadomien i poczty (Resend)              |
+| Widok "Planowane" (lista wystapien w przod)             | W toku   | P1 / S              | Dzis lista regul z data nastepnej platnosci          |
 
 ## 10. Trackery
 

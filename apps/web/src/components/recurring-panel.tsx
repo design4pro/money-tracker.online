@@ -1,0 +1,344 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { FormError } from '~/components/form-error';
+import { Money } from '~/components/money';
+import { Button } from '~/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Input } from '~/components/ui/input';
+import { Label } from '~/components/ui/label';
+import { Select } from '~/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { apiSend } from '~/lib/api-client';
+import { scheduleText } from '~/lib/recurrence-text';
+
+import { categoryPath, RECURRENCE_UNITS } from '@mt/shared';
+import type { AccountDto, CategoryDto, RecurringPaymentDto } from '@mt/shared';
+
+interface Props {
+  rules: RecurringPaymentDto[];
+  accounts: AccountDto[];
+  categories: CategoryDto[];
+  onChanged: () => void | Promise<void>;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Adds, edits, records, skips, pauses and deletes recurring payments. */
+export function RecurringPanel({ rules, accounts, categories, onChanged }: Props) {
+  const id = useId();
+  const nameField = useRef<HTMLInputElement>(null);
+  const [editing, setEditing] = useState<RecurringPaymentDto | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const accountNames = new Map(accounts.map((a) => [a.id, a]));
+  const selectable = categories.filter((c) => c.type === 'custom' && !c.archived);
+
+  // The form is reused for editing, so focus moves into it when a rule is picked (WCAG 2.4.3).
+  useEffect(() => {
+    if (editing) nameField.current?.focus();
+  }, [editing]);
+
+  async function run(call: () => Promise<unknown>, after?: () => void) {
+    setError(null);
+    setPending(true);
+    try {
+      await call();
+      after?.();
+      await onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const text = (name: string) => String(data.get(name) ?? '').trim();
+    const shared = {
+      name: text('name'),
+      amount: text('amount'),
+      endDate: text('endDate') || null,
+      autoRecord: data.get('autoRecord') === 'on',
+    };
+    void run(
+      () =>
+        editing
+          ? apiSend('PATCH', `/api/recurring/${editing.id}`, shared)
+          : apiSend('POST', '/api/recurring', {
+              ...shared,
+              accountId: text('accountId'),
+              categoryId: text('categoryId') || null,
+              type: text('type'),
+              unit: text('unit'),
+              interval: Number(text('interval')),
+              startDate: text('startDate'),
+            }),
+      () => {
+        setEditing(null);
+        form.reset();
+      },
+    );
+  }
+
+  return (
+    <>
+      {accounts.length === 0 ? (
+        <p className="mb-6 text-muted-foreground">Add an account first to schedule payments.</p>
+      ) : (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="text-lg">
+              {editing ? `Edit recurring payment ${editing.name}` : 'Add recurring payment'}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              key={editing?.id ?? 'new'}
+              onSubmit={handleSubmit}
+              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            >
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-name`}>Payment name</Label>
+                <Input
+                  id={`${id}-name`}
+                  name="name"
+                  ref={nameField}
+                  required
+                  maxLength={200}
+                  defaultValue={editing?.name ?? ''}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-amount`}>Payment amount</Label>
+                <Input
+                  id={`${id}-amount`}
+                  name="amount"
+                  inputMode="decimal"
+                  required
+                  defaultValue={editing?.amount ?? ''}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-account`}>Pay from account</Label>
+                <Select
+                  id={`${id}-account`}
+                  name="accountId"
+                  disabled={!!editing}
+                  defaultValue={editing?.accountId ?? accounts[0]?.id}
+                >
+                  {accounts.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.name} ({account.currencyCode})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-type`}>Payment type</Label>
+                <Select id={`${id}-type`} name="type" disabled={!!editing} defaultValue={editing?.type ?? 'expense'}>
+                  <option value="expense">Expense</option>
+                  <option value="income">Income</option>
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-interval`}>Repeat every</Label>
+                <Input
+                  id={`${id}-interval`}
+                  name="interval"
+                  type="number"
+                  min={1}
+                  max={366}
+                  required
+                  disabled={!!editing}
+                  defaultValue={editing?.interval ?? 1}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-unit`}>Repeat unit</Label>
+                <Select id={`${id}-unit`} name="unit" disabled={!!editing} defaultValue={editing?.unit ?? 'month'}>
+                  {RECURRENCE_UNITS.map((unit) => (
+                    <option key={unit} value={unit}>
+                      {unit}(s)
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-start`}>First payment date</Label>
+                <Input
+                  id={`${id}-start`}
+                  name="startDate"
+                  type="date"
+                  required
+                  disabled={!!editing}
+                  defaultValue={editing?.startDate ?? today()}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-end`}>Last payment date</Label>
+                <Input id={`${id}-end`} name="endDate" type="date" defaultValue={editing?.endDate ?? ''} />
+              </div>
+              {selectable.length > 0 && !editing && (
+                <div className="grid gap-2">
+                  <Label htmlFor={`${id}-category`}>Payment category</Label>
+                  <Select id={`${id}-category`} name="categoryId" defaultValue="">
+                    <option value="">No category</option>
+                    {selectable.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {categoryPath(category.id, categories)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+              <label className="flex items-center gap-2 self-end pb-2 text-sm">
+                <input type="checkbox" name="autoRecord" defaultChecked={editing?.autoRecord ?? false} />
+                Record automatically when due
+              </label>
+              <div className="flex items-end gap-2">
+                <Button type="submit" disabled={pending}>
+                  {editing ? 'Save payment' : 'Add payment'}
+                </Button>
+                {editing && (
+                  <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </form>
+            <FormError message={error} />
+          </CardContent>
+        </Card>
+      )}
+
+      {rules.length === 0 ? (
+        <p className="text-muted-foreground">No recurring payments yet.</p>
+      ) : (
+        <Table aria-label="Recurring payments">
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Name</TableHead>
+              <TableHead scope="col">Schedule</TableHead>
+              <TableHead scope="col">Next payment</TableHead>
+              <TableHead scope="col" className="text-right">
+                Amount
+              </TableHead>
+              <TableHead scope="col">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rules.map((rule) => {
+              const account = accountNames.get(rule.accountId);
+              return (
+                <TableRow key={rule.id}>
+                  <TableCell>
+                    {rule.name}
+                    <span className="block text-sm text-muted-foreground">
+                      {account?.name}
+                      {rule.autoRecord && ', automatic'}
+                      {rule.status === 'paused' && ', paused'}
+                    </span>
+                  </TableCell>
+                  <TableCell>{scheduleText(rule)}</TableCell>
+                  <TableCell>
+                    {rule.nextDate ?? 'Ended'}
+                    {rule.overdue && rule.status === 'active' && <span className="ml-1 text-sm">overdue</span>}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Money
+                      amount={rule.amount}
+                      currency={account?.currencyCode ?? 'USD'}
+                      flow={rule.type === 'income' ? 'in' : 'out'}
+                    />
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {rule.nextDate && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={pending}
+                          aria-label={`Record ${rule.name} now`}
+                          onClick={() => run(() => apiSend('POST', `/api/recurring/${rule.id}/record`))}
+                        >
+                          Record
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={pending}
+                          aria-label={`Skip next ${rule.name}`}
+                          onClick={() => run(() => apiSend('POST', `/api/recurring/${rule.id}/skip`))}
+                        >
+                          Skip
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={pending}
+                      aria-label={`${rule.status === 'active' ? 'Pause' : 'Resume'} ${rule.name}`}
+                      onClick={() =>
+                        run(() =>
+                          apiSend('PATCH', `/api/recurring/${rule.id}`, {
+                            status: rule.status === 'active' ? 'paused' : 'active',
+                          }),
+                        )
+                      }
+                    >
+                      {rule.status === 'active' ? 'Pause' : 'Resume'}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Edit recurring payment ${rule.name}`}
+                      onClick={() => setEditing(rule)}
+                    >
+                      Edit
+                    </Button>
+                    {confirming === rule.id ? (
+                      <>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          disabled={pending}
+                          aria-label={`Confirm delete ${rule.name}`}
+                          onClick={() =>
+                            run(
+                              () => apiSend('DELETE', `/api/recurring/${rule.id}`),
+                              () => setConfirming(null),
+                            )
+                          }
+                        >
+                          Confirm delete
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Delete recurring payment ${rule.name}`}
+                        onClick={() => setConfirming(rule.id)}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      )}
+    </>
+  );
+}

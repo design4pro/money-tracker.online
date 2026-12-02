@@ -9,6 +9,7 @@ export async function resetDatabase() {
     [
       'exchange_rates',
       'user_currencies',
+      'recurring_payments',
       'goal_accounts',
       'goals',
       'budget_assignments',

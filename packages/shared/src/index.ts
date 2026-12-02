@@ -97,6 +97,27 @@ export interface GoalDto {
   monthlyNeeded: string | null;
 }
 
+export interface RecurringPaymentDto {
+  id: string;
+  name: string;
+  accountId: string;
+  categoryId: string | null;
+  type: 'income' | 'expense';
+  /** Unsigned decimal in the account's currency. */
+  amount: string;
+  note: string | null;
+  unit: 'day' | 'week' | 'month' | 'year';
+  interval: number;
+  startDate: string;
+  endDate: string | null;
+  /** The next occurrence not yet recorded or skipped; null once the rule has ended. */
+  nextDate: string | null;
+  autoRecord: boolean;
+  status: 'active' | 'paused';
+  /** `nextDate` is before today (UTC). */
+  overdue: boolean;
+}
+
 export interface TransactionPageDto {
   items: TransactionDto[];
   nextCursor: string | null;
@@ -127,3 +148,4 @@ export * from './category-tree';
 export * from './transaction-filters';
 export * from './accounts';
 export * from './budgets';
+export * from './recurrence';

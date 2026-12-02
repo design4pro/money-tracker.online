@@ -13,6 +13,7 @@ import { currenciesRoute } from './routes/currencies';
 import { goalsRoute } from './routes/goals';
 import { payeesRoute } from './routes/payees';
 import { ratesRoute } from './routes/rates';
+import { recurringRoute } from './routes/recurring';
 import { tagsRoute } from './routes/tags';
 import { transactionsRoute } from './routes/transactions';
 
@@ -44,4 +45,5 @@ api.route('/', tagsRoute);
 api.route('/', payeesRoute);
 api.route('/', budgetRoute);
 api.route('/', goalsRoute);
+api.route('/', recurringRoute);
 app.route('/api', api);

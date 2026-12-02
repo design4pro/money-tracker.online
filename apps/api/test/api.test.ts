@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { getDb } from '../src/lib/db';
 import { purgeExpiredTrash } from '../src/lib/purge-trash';
 import { storeRates } from '../src/lib/rates';
+import { recordDueRecurring } from '../src/lib/recurring';
 import { refreshRates } from '../src/lib/refresh-rates';
 import { ORIGIN, resetDatabase, signUp, type Client } from './helpers';
 
@@ -42,6 +43,7 @@ describe('authentication', () => {
       '/api/settings',
       '/api/budget',
       '/api/goals',
+      '/api/recurring',
       '/api/rates?base=USD&quote=EUR',
     ]) {
       const res = await SELF.fetch(`https://api.example.com${path}`);
@@ -1227,5 +1229,149 @@ describe('goals', () => {
     expect((await link(alice, g.id, [{ accountId: wallet.id, sharePercent: '100' }])).body.progress).toBe('overdue');
     await alice.json(`/api/accounts/${wallet.id}`, { method: 'DELETE' });
     expect((await alice.json<{ accounts: unknown[] }[]>('/api/goals')).body[0]!.accounts).toEqual([]);
+  });
+});
+
+describe('recurring payments', () => {
+  const rule = (client: Client, accountId: string, body: Record<string, unknown> = {}) =>
+    client.json('/api/recurring', {
+      body: {
+        name: 'Rent',
+        accountId,
+        type: 'expense',
+        amount: '40',
+        unit: 'month',
+        startDate: '2026-01-31',
+        ...body,
+      },
+    });
+  const transactions = async (client: Client) =>
+    (await client.json<{ items: { time: string; amount: string; note: string }[] }>('/api/transactions')).body.items;
+  const balance = async (client: Client, id: string) =>
+    (await client.json<{ currentBalance: string }>(`/api/accounts/${id}`)).body.currentBalance;
+
+  it('creates, updates and deletes rules, validating the input and keeping users apart', async () => {
+    const account = await createAccount(alice);
+    const created = await rule(alice, account.id, { endDate: '2026-12-31' });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      name: 'Rent',
+      interval: 1,
+      nextDate: '2026-01-31',
+      autoRecord: false,
+      status: 'active',
+      overdue: true,
+    });
+
+    expect((await rule(alice, account.id, { name: ' ' })).status).toBe(422);
+    expect((await rule(alice, account.id, { amount: '0' })).status).toBe(422);
+    expect((await rule(alice, account.id, { startDate: '2026-02-30' })).status).toBe(422);
+    expect((await rule(alice, account.id, { unit: 'fortnight' })).status).toBe(422);
+    expect((await rule(alice, account.id, { interval: 0 })).status).toBe(422);
+    expect((await rule(alice, account.id, { endDate: '2025-12-31' })).status).toBe(422);
+    expect((await rule(bob, account.id)).status).toBe(404);
+    expect((await rule(alice, account.id, { categoryId: 'missing' })).status).toBe(404);
+
+    const patched = await alice.json(`/api/recurring/${created.body.id}`, {
+      method: 'PATCH',
+      body: { name: 'Flat', amount: '45.5', status: 'paused', autoRecord: true },
+    });
+    expect(patched.body).toMatchObject({ name: 'Flat', amount: '45.5', status: 'paused', autoRecord: true });
+    // An end date before the next occurrence ends the rule.
+    await alice.json(`/api/recurring/${created.body.id}/skip`, { method: 'POST' });
+    const ended = await alice.json(`/api/recurring/${created.body.id}`, {
+      method: 'PATCH',
+      body: { endDate: '2026-02-01' },
+    });
+    expect(ended.body.nextDate).toBeNull();
+    const tooEarly = await alice.json(`/api/recurring/${created.body.id}`, {
+      method: 'PATCH',
+      body: { endDate: '2026-01-15' },
+    });
+    expect(tooEarly.status).toBe(422);
+    expect((await bob.json(`/api/recurring/${created.body.id}`, { method: 'PATCH', body: { name: 'x' } })).status).toBe(
+      404,
+    );
+    expect((await bob.json<unknown[]>('/api/recurring')).body).toEqual([]);
+    expect((await alice.json(`/api/recurring/${created.body.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json(`/api/recurring/${created.body.id}`, { method: 'DELETE' })).status).toBe(404);
+  });
+
+  it('records the next occurrence on demand, moves on, and stops at the end date', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const created = (await rule(alice, account.id, { endDate: '2026-03-31', note: 'Monthly rent' })).body;
+
+    expect((await alice.json(`/api/recurring/${created.id}/record`, { method: 'POST' })).body).toEqual({ recorded: 1 });
+    expect(await balance(alice, account.id)).toBe('60');
+    expect(await transactions(alice)).toMatchObject([
+      { time: '2026-01-31T12:00:00.000Z', amount: '40', note: 'Monthly rent' },
+    ]);
+    expect((await alice.json<{ nextDate: string }[]>('/api/recurring')).body[0]!.nextDate).toBe('2026-02-28');
+
+    const skipped = await alice.json(`/api/recurring/${created.id}/skip`, { method: 'POST' });
+    expect(skipped.body.nextDate).toBe('2026-03-31');
+    expect(await balance(alice, account.id)).toBe('60');
+
+    await alice.json(`/api/recurring/${created.id}/record`, { method: 'POST' });
+    expect((await alice.json<{ nextDate: null }[]>('/api/recurring')).body[0]!.nextDate).toBeNull();
+    expect((await alice.json(`/api/recurring/${created.id}/record`, { method: 'POST' })).status).toBe(409);
+    expect((await alice.json(`/api/recurring/${created.id}/skip`, { method: 'POST' })).status).toBe(409);
+    expect((await bob.json(`/api/recurring/${created.id}/record`, { method: 'POST' })).status).toBe(404);
+  });
+
+  it('records everything that is due once, skipping paused and manual rules', async () => {
+    const account = await createAccount(alice, { initialBalance: '1000' });
+    await rule(alice, account.id, { autoRecord: true });
+    await rule(alice, account.id, { name: 'Manual', autoRecord: false });
+    const paused = (await rule(alice, account.id, { name: 'Paused', autoRecord: true })).body;
+    await alice.json(`/api/recurring/${paused.id}`, { method: 'PATCH', body: { status: 'paused' } });
+    await rule(alice, account.id, { name: 'Later', autoRecord: true, startDate: '2026-05-01' });
+
+    expect(await recordDueRecurring(env, '2026-04-15')).toBe(3);
+    expect((await transactions(alice)).map((t) => t.time.slice(0, 10))).toEqual([
+      '2026-03-31',
+      '2026-02-28',
+      '2026-01-31',
+    ]);
+    expect(await balance(alice, account.id)).toBe('880');
+    const next = (await alice.json<{ name: string; nextDate: string }[]>('/api/recurring')).body;
+    expect(Object.fromEntries(next.map((r) => [r.name, r.nextDate]))).toEqual({
+      Rent: '2026-04-30',
+      Manual: '2026-01-31',
+      Paused: '2026-01-31',
+      Later: '2026-05-01',
+    });
+
+    // Running again the same day records nothing more.
+    expect(await recordDueRecurring(env, '2026-04-15')).toBe(0);
+    expect(await balance(alice, account.id)).toBe('880');
+  });
+
+  it('never records an occurrence twice, even when the rule was not advanced after a crash', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const created = (await rule(alice, account.id, { autoRecord: true })).body;
+    expect(await recordDueRecurring(env, '2026-01-31')).toBe(1);
+
+    // A run that died after the insert would leave the rule on the occurrence that is already recorded.
+    await env.DB.prepare('UPDATE recurring_payments SET next_date = ? WHERE id = ?')
+      .bind('2026-01-31', created.id)
+      .run();
+    expect(await recordDueRecurring(env, '2026-01-31')).toBe(0);
+    expect(await balance(alice, account.id)).toBe('60');
+    expect(await transactions(alice)).toHaveLength(1);
+    expect((await alice.json<{ nextDate: string }[]>('/api/recurring')).body[0]!.nextDate).toBe('2026-02-28');
+  });
+
+  it('removes the rules of a deleted account and keeps the recorded transactions of a deleted rule', async () => {
+    const account = await createAccount(alice);
+    const created = (await rule(alice, account.id)).body;
+    await alice.json(`/api/recurring/${created.id}/record`, { method: 'POST' });
+    await alice.json(`/api/recurring/${created.id}`, { method: 'DELETE' });
+    expect(await transactions(alice)).toHaveLength(1);
+
+    await rule(alice, account.id);
+    const other = await createAccount(alice, { name: 'Other' });
+    await alice.json(`/api/accounts/${other.id}`, { method: 'DELETE' });
+    expect((await alice.json<unknown[]>('/api/recurring')).body).toHaveLength(1);
   });
 });
