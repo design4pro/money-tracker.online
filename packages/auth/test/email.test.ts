@@ -44,6 +44,8 @@ describe('email verification and password reset', () => {
     await settle();
     expect(outbox).toHaveLength(1);
     expect(outbox[0]).toMatchObject({ to: 'ada@example.com', subject: 'Verify your email address' });
+    // The HTML part carries the mark from the web origin; the text part carries the same link.
+    expect(outbox[0]!.html).toContain('src="https://app.example.com/brand/email-mark.png"');
 
     const blocked = await call('/sign-in/email', credentials);
     expect(blocked.status).toBe(403);

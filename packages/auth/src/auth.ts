@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/d1';
 import { schema, seedDefaultCategories } from '@mt/db';
 
 import type { EmailSender } from './email';
+import { renderResetPassword, renderVerifyEmail, type RenderedEmail } from './emails/render';
 
 export interface OAuthCredentials {
   clientId: string;
@@ -31,6 +32,12 @@ export interface AuthConfig {
   waitUntil?: (promise: Promise<unknown>) => void;
 }
 
+/** How long verification and password reset links stay valid. */
+const LINK_LIFETIME_SECONDS = 60 * 60;
+
+/** Mark shown in the mail header, served by the web app (`apps/web/public`). */
+const EMAIL_LOGO_PATH = '/brand/email-mark.png';
+
 /** What the sign-in screen may offer, derived from the same config that drives Better Auth. */
 export function authFeatures(config: Pick<AuthConfig, 'email' | 'google' | 'github'>) {
   return { emailVerification: Boolean(config.email), google: Boolean(config.google), github: Boolean(config.github) };
@@ -43,13 +50,22 @@ export function authFeatures(config: Pick<AuthConfig, 'email' | 'google' | 'gith
 export function createAuth(config: AuthConfig) {
   const { email } = config;
   // Awaiting the provider would make the response time reveal whether an address exists.
-  const deliver = (message: { to: string; subject: string; text: string }) => {
+  const deliver = (to: string, message: Promise<RenderedEmail>) => {
     if (!email) return;
-    const sending = email.send(message).catch((error: unknown) => {
-      console.error('email delivery failed', error instanceof Error ? error.message : 'unknown error');
-    });
+    const sending = message
+      .then((rendered) => email.send({ to, ...rendered }))
+      .catch((error: unknown) => {
+        console.error('email delivery failed', error instanceof Error ? error.message : 'unknown error');
+      });
     config.waitUntil?.(sending);
   };
+  // Both links are single-use tokens; the mail states the same lifetime Better Auth enforces.
+  const linkProps = (user: { name: string }, url: string) => ({
+    name: user.name,
+    url,
+    logoUrl: `${(config.trustedOrigins?.[0] ?? config.baseURL).replace(/\/$/, '')}${EMAIL_LOGO_PATH}`,
+    expiresInMinutes: LINK_LIFETIME_SECONDS / 60,
+  });
 
   return betterAuth({
     database: drizzleAdapter(drizzle(config.db, { schema }), { provider: 'sqlite', schema }),
@@ -60,16 +76,16 @@ export function createAuth(config: AuthConfig) {
       enabled: true,
       requireEmailVerification: Boolean(email),
       ...(email && {
-        sendResetPassword: async ({ user, url }) =>
-          deliver({ to: user.email, subject: 'Reset your password', text: `Reset your password: ${url}` }),
+        resetPasswordTokenExpiresIn: LINK_LIFETIME_SECONDS,
+        sendResetPassword: async ({ user, url }) => deliver(user.email, renderResetPassword(linkProps(user, url))),
       }),
     },
     ...(email && {
       emailVerification: {
         sendOnSignUp: true,
         sendOnSignIn: true,
-        sendVerificationEmail: async ({ user, url }) =>
-          deliver({ to: user.email, subject: 'Verify your email address', text: `Verify your email: ${url}` }),
+        expiresIn: LINK_LIFETIME_SECONDS,
+        sendVerificationEmail: async ({ user, url }) => deliver(user.email, renderVerifyEmail(linkProps(user, url))),
       },
     }),
     socialProviders: {
