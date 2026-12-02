@@ -1,5 +1,6 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { LoginForm } from '~/components/login-form';
+import { Logo } from '~/components/logo';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 import { getSessionFn } from '~/server/api';
 
@@ -18,7 +19,8 @@ function LoginPage() {
   const router = useRouter();
   const { redirect: target } = Route.useSearch();
   return (
-    <main id="main" className="mx-auto flex min-h-screen max-w-md items-center px-4">
+    <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-6 px-4">
+      <Logo className="h-8" />
       <LoginForm
         onSuccess={async () => {
           await router.invalidate();

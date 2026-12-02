@@ -1,5 +1,5 @@
+import { Money } from '~/components/money';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
-import { formatMoney } from '~/lib/money';
 
 import type { AccountDto } from '@mt/shared';
 
@@ -22,8 +22,8 @@ export function AccountsTable({ accounts }: { accounts: AccountDto[] }) {
           <TableRow key={account.id}>
             <TableCell>{account.name}</TableCell>
             <TableCell>{account.category}</TableCell>
-            <TableCell className="text-right tabular-nums">
-              {formatMoney({ amount: account.currentBalance, currency: account.currencyCode })}
+            <TableCell className="text-right">
+              <Money amount={account.currentBalance} currency={account.currencyCode} />
             </TableCell>
           </TableRow>
         ))}
