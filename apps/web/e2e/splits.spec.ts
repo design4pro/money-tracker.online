@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
+import { navigateTo, signUp, rowAction } from './helpers';
 
 test('a transaction is split between categories, shown in the list and the split removed again', async ({ page }) => {
   await signUp(page);
@@ -22,7 +22,7 @@ test('a transaction is split between categories, shown in the list and the split
   await page.getByRole('button', { name: 'Add transaction' }).click();
   await expect(page.getByRole('row', { name: /Shopping/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Edit transaction Shopping' }).click();
+  await rowAction(page, 'transaction Shopping', 'Edit');
   await page.getByLabel('Amount of part 1').fill('30');
   await page.getByLabel('Category of part 1').selectOption({ label: 'Food' });
   await expect(page.getByRole('status')).toContainText('Left to assign');
@@ -39,7 +39,7 @@ test('a transaction is split between categories, shown in the list and the split
   await filters.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page.getByRole('row', { name: /Shopping/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Edit transaction Shopping' }).click();
+  await rowAction(page, 'transaction Shopping', 'Edit');
   await expect(page.getByLabel('Amount', { exact: true })).toHaveAttribute('readonly', '');
   await page.getByRole('button', { name: 'Remove split' }).click();
   // Without parts the transaction has no category, so the "Home" filter no longer finds it.

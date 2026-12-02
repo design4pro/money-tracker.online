@@ -243,9 +243,10 @@ describe('TransactionsTable actions', () => {
       />,
     );
     expect(screen.getByRole('cell', { name: 'Food' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Trash transaction Coffee' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for transaction Coffee' }));
+    expect(screen.queryByRole('menuitem', { name: /Edit|Restore/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Trash' }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }));
-    expect(screen.queryByRole('button', { name: /Edit|Restore/ })).not.toBeInTheDocument();
   });
 
   it('loads further pages from the trash and offers Restore', async () => {
@@ -261,7 +262,9 @@ describe('TransactionsTable actions', () => {
         emptyText="The trash is empty."
       />,
     );
-    expect(screen.getByRole('button', { name: 'Restore transaction Coffee' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for transaction Coffee' }));
+    expect(screen.getByRole('menuitem', { name: 'Restore' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
     expect(loadPage).toHaveBeenCalledWith({ trashed: true, cursor: 'x' });
   });
@@ -309,8 +312,9 @@ describe('AccountsTable actions', () => {
     const onAction = vi.fn();
     render(<AccountsTable accounts={[{ ...account, status: 'archived' }]} onAction={onAction} />);
     expect(screen.getByRole('cell', { name: 'Archived' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Archive account/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Unarchive account Checking' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for account Checking' }));
+    expect(screen.queryByRole('menuitem', { name: 'Archive' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Unarchive' }));
     expect(onAction).toHaveBeenCalledWith('unarchive', expect.objectContaining({ id: 'a1' }));
   });
 
@@ -334,9 +338,10 @@ describe('TransactionsTable transfer legs', () => {
       />,
     );
     expect(screen.getByText('Transfer')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Edit transaction/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /Select transaction/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Trash transaction/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Actions for transaction/ }));
+    expect(screen.queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Trash' }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
   });
 });

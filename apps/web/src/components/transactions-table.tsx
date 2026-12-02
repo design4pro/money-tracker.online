@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Money } from '~/components/money';
+import { RowActions } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
@@ -165,37 +166,17 @@ export function TransactionsTable({
                 />
               </TableCell>
               {hasActions && (
-                <TableCell className="whitespace-nowrap">
-                  {onEdit && !transaction.transferId && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onEdit(transaction)}
-                      aria-label={`Edit transaction ${label(transaction)}`}
-                    >
-                      Edit
-                    </Button>
-                  )}
-                  {onTrash && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onTrash(transaction)}
-                      aria-label={`Trash transaction ${label(transaction)}`}
-                    >
-                      Trash
-                    </Button>
-                  )}
-                  {onRestore && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onRestore(transaction)}
-                      aria-label={`Restore transaction ${label(transaction)}`}
-                    >
-                      Restore
-                    </Button>
-                  )}
+                <TableCell className="text-right">
+                  <RowActions
+                    label={`transaction ${label(transaction)}`}
+                    actions={[
+                      ...(onEdit && !transaction.transferId
+                        ? [{ label: 'Edit', onSelect: () => onEdit(transaction) }]
+                        : []),
+                      ...(onTrash ? [{ label: 'Trash', onSelect: () => onTrash(transaction), destructive: true }] : []),
+                      ...(onRestore ? [{ label: 'Restore', onSelect: () => onRestore(transaction) }] : []),
+                    ]}
+                  />
                 </TableCell>
               )}
             </TableRow>

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { gotoHydrated, navigateTo, signUp } from './helpers';
+import { gotoHydrated, navigateTo, signUp, rowAction } from './helpers';
 
 async function addAccount(page: Page, name: string, openingBalance: string) {
   await page.getByLabel('Name').fill(name);
@@ -50,7 +50,7 @@ test('accounts and transactions are created and edited through the forms, and ba
   await expect(table.getByRole('row', { name: /Coffee beans/ })).toBeVisible();
 
   // Editing moves the balance by the difference and moves focus into the form.
-  await page.getByRole('button', { name: 'Edit transaction Coffee beans' }).click();
+  await rowAction(page, 'transaction Coffee beans', 'Edit');
   await expect(page.getByRole('heading', { name: 'Edit transaction' })).toBeVisible();
   await expect(page.getByLabel('Amount', { exact: true })).toBeFocused();
   await page.getByLabel('Amount', { exact: true }).fill('20');
@@ -64,7 +64,7 @@ test('accounts and transactions are created and edited through the forms, and ba
 
   // Moving a transaction to another account takes it off one balance and puts it on the other.
   await navigateTo(page, 'Transactions');
-  await page.getByRole('button', { name: 'Edit transaction Groceries' }).click();
+  await rowAction(page, 'transaction Groceries', 'Edit');
   await page.getByLabel('Account', { exact: true }).selectOption({ label: 'Savings' });
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
