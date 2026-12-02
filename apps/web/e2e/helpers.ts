@@ -59,3 +59,18 @@ export async function navigateTo(
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
+
+/**
+ * Opens the action menu of a table row ("account Wallet", "transaction Coffee") and picks one of its items.
+ * The list is server-rendered and reloads after every change, which closes an open menu; the whole sequence is
+ * retried until the item has been picked.
+ */
+export async function rowAction(page: Page, row: string, action: string): Promise<void> {
+  await expect(async () => {
+    await page
+      .getByRole('button', { name: `Actions for ${row}` })
+      .first()
+      .click({ timeout: 2_000 });
+    await page.getByRole('menuitem', { name: action, exact: true }).click({ timeout: 2_000 });
+  }).toPass();
+}

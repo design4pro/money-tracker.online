@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
+import { navigateTo, signUp, rowAction } from './helpers';
 
 test('the base currency is saved and survives a reload', async ({ page }) => {
   await signUp(page);
@@ -91,7 +91,7 @@ test('a trashed transaction leaves the list and the balance, and comes back on r
   await page.getByRole('button', { name: 'Add transaction' }).click();
   await expect(page.getByRole('row', { name: /Gadget.*-\$40\.00/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Trash transaction Gadget' }).click();
+  await rowAction(page, 'transaction Gadget', 'Trash');
   await expect(page.getByText('No transactions yet.')).toBeVisible();
 
   await page.getByRole('link', { name: 'Show trash' }).click();
@@ -104,7 +104,7 @@ test('a trashed transaction leaves the list and the balance, and comes back on r
 
   await navigateTo(page, 'Transactions');
   await page.getByRole('link', { name: 'Show trash' }).click();
-  await page.getByRole('button', { name: 'Restore transaction Gadget' }).click();
+  await rowAction(page, 'transaction Gadget', 'Restore');
   await expect(page.getByText('The trash is empty.')).toBeVisible();
 
   await navigateTo(page, 'Accounts');

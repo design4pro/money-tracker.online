@@ -1,6 +1,6 @@
 import { Money } from '~/components/money';
+import { RowActions } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
-import { Button } from '~/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 
 import type { AccountDto } from '@mt/shared';
@@ -36,16 +36,6 @@ export function AccountsTable({ accounts, onAction }: Props) {
       <TableBody>
         {accounts.map((account) => {
           const archived = account.status === 'archived';
-          const act = (action: AccountAction, text: string) => (
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={`${text} account ${account.name}`}
-              onClick={() => onAction?.(action, account)}
-            >
-              {text}
-            </Button>
-          );
           return (
             <TableRow key={account.id}>
               <TableCell>{account.name}</TableCell>
@@ -57,11 +47,18 @@ export function AccountsTable({ accounts, onAction }: Props) {
                 <Money amount={account.currentBalance} currency={account.currencyCode} />
               </TableCell>
               {onAction && (
-                <TableCell className="flex flex-wrap justify-end gap-2">
-                  {act('edit', 'Edit')}
-                  {act('adjust', 'Adjust balance')}
-                  {act(archived ? 'unarchive' : 'archive', archived ? 'Unarchive' : 'Archive')}
-                  {act('delete', 'Delete')}
+                <TableCell className="text-right">
+                  <RowActions
+                    label={`account ${account.name}`}
+                    actions={[
+                      { label: 'Edit', onSelect: () => onAction('edit', account) },
+                      { label: 'Adjust balance', onSelect: () => onAction('adjust', account) },
+                      archived
+                        ? { label: 'Unarchive', onSelect: () => onAction('unarchive', account) }
+                        : { label: 'Archive', onSelect: () => onAction('archive', account) },
+                      { label: 'Delete', onSelect: () => onAction('delete', account), destructive: true },
+                    ]}
+                  />
                 </TableCell>
               )}
             </TableRow>

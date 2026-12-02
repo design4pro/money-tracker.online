@@ -137,7 +137,11 @@ function TransactionsPage() {
         <DialogContent
           aria-describedby={undefined}
           className="max-w-3xl"
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => {
+            // Focus the amount once the dialog is open; the row menu that opened it has handed focus back by now.
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[name="amount"]')?.focus();
+          }}
         >
           <DialogTitle>Edit transaction</DialogTitle>
           {editing && (
