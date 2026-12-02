@@ -1,5 +1,5 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 import appCss from '../styles.css?url';
 
@@ -20,6 +20,12 @@ export const Route = createRootRoute({
 });
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+  // Marks the document once React has taken over; the server-rendered forms only submit via JS after this,
+  // and end-to-end tests wait for it before typing.
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = 'true';
+  }, []);
+
   return (
     <html lang="en">
       <head>

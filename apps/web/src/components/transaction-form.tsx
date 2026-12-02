@@ -1,0 +1,145 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { FormError } from '~/components/form-error';
+import { Button } from '~/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Input } from '~/components/ui/input';
+import { Label } from '~/components/ui/label';
+import { Select } from '~/components/ui/select';
+import { apiSend } from '~/lib/api-client';
+
+import type { AccountDto, TransactionDto } from '@mt/shared';
+
+interface Props {
+  accounts: AccountDto[];
+  /** When set the form edits this transaction; its account cannot change. */
+  transaction?: TransactionDto;
+  /** Account preselected in create mode. */
+  defaultAccountId?: string;
+  onDone: () => void | Promise<void>;
+  onCancel?: () => void;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function TransactionForm({ accounts, transaction, defaultAccountId, onDone, onCancel }: Props) {
+  const id = useId();
+  const editing = transaction !== undefined;
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const amountField = useRef<HTMLInputElement>(null);
+
+  // The edit form appears on demand, so focus moves into it (WCAG 2.4.3).
+  useEffect(() => {
+    if (editing) amountField.current?.focus();
+  }, [editing]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(event.currentTarget);
+    const date = String(data.get('date'));
+    const fields = {
+      type: String(data.get('type')),
+      amount: String(data.get('amount')).trim(),
+      note: String(data.get('note')).trim() || null,
+    };
+    setError(null);
+    setPending(true);
+    try {
+      if (transaction) {
+        // Only changed fields are sent, so an edit that keeps the date keeps the exact time of day too.
+        const changed: Record<string, unknown> = {};
+        if (fields.type !== transaction.type) changed.type = fields.type;
+        if (fields.amount !== transaction.amount) changed.amount = fields.amount;
+        if (fields.note !== transaction.note) changed.note = fields.note;
+        if (date !== transaction.time.slice(0, 10)) changed.time = `${date}T12:00:00.000Z`;
+        if (Object.keys(changed).length > 0) await apiSend('PATCH', `/api/transactions/${transaction.id}`, changed);
+      } else {
+        await apiSend('POST', '/api/transactions', {
+          accountId: String(data.get('accountId')),
+          ...fields,
+          time: `${date}T12:00:00.000Z`,
+        });
+        form.reset();
+      }
+      await onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const accountName = accounts.find((a) => a.id === transaction?.accountId)?.name;
+
+  return (
+    <Card className="mb-6">
+      <CardHeader>
+        <CardTitle className="text-lg">{editing ? 'Edit transaction' : 'Add transaction'}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-account`}>Account</Label>
+            {editing ? (
+              <Input id={`${id}-account`} value={accountName ?? transaction.accountId} readOnly />
+            ) : (
+              <Select id={`${id}-account`} name="accountId" defaultValue={defaultAccountId ?? accounts[0]?.id} required>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-type`}>Type</Label>
+            <Select id={`${id}-type`} name="type" defaultValue={transaction?.type ?? 'expense'}>
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </Select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-amount`}>Amount</Label>
+            <Input
+              id={`${id}-amount`}
+              name="amount"
+              inputMode="decimal"
+              required
+              defaultValue={transaction?.amount}
+              ref={amountField}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-date`}>Date</Label>
+            <Input
+              id={`${id}-date`}
+              name="date"
+              type="date"
+              required
+              defaultValue={transaction?.time.slice(0, 10) ?? today()}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-note`}>Note</Label>
+            <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transaction?.note ?? ''} />
+          </div>
+          <div className="grid gap-4 sm:col-span-2 lg:col-span-5">
+            <FormError message={error} />
+            <div className="flex gap-2">
+              <Button type="submit" disabled={pending}>
+                {editing ? 'Save changes' : 'Add transaction'}
+              </Button>
+              {onCancel && (
+                <Button type="button" variant="outline" onClick={onCancel}>
+                  Cancel
+                </Button>
+              )}
+            </div>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

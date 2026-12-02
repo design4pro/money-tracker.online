@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 export const PASSWORD = 'correct horse battery';
 
@@ -18,6 +18,12 @@ export async function openSignUp(page: Page): Promise<void> {
   }).toPass();
 }
 
+/** Opens a page and waits until React has hydrated it, so typed input and submits reach the handlers. */
+export async function gotoHydrated(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+}
+
 export async function signUp(page: Page, email = uniqueEmail()): Promise<string> {
   await page.goto('/login');
   await openSignUp(page);
@@ -26,17 +32,7 @@ export async function signUp(page: Page, email = uniqueEmail()): Promise<string>
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL(/\/accounts$/);
+  // The URL changes before the new page renders; wait for it so input is not typed into the login form.
+  await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
   return email;
-}
-
-/** The API checks the origin of state-changing requests; the app's own origin is a trusted one. */
-export async function api<T = any>(
-  request: APIRequestContext,
-  method: 'POST' | 'PATCH',
-  path: string,
-  data: unknown,
-): Promise<T> {
-  const res = await request.fetch(path, { method, data, headers: { origin: 'http://localhost:5173' } });
-  expect(res.ok(), `${method} ${path}: ${res.status()} ${await res.text()}`).toBe(true);
-  return res.json();
 }

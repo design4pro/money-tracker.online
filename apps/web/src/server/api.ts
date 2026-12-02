@@ -24,6 +24,13 @@ export const listAccountsFn = createServerFn({ method: 'GET' }).handler(async ()
   return data ?? [];
 });
 
+export const listCurrenciesFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<{ code: string; name: string }[]> => {
+    const { data } = await apiGet<{ code: string; name: string }[]>('/api/currencies');
+    return data ?? [];
+  },
+);
+
 export const listTransactionsFn = createServerFn({ method: 'GET' })
   .validator((input: { accountId?: string; cursor?: string }) => input)
   .handler(async ({ data: input }): Promise<TransactionPageDto> => {
