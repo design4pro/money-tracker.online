@@ -34,6 +34,9 @@ function AppLayout() {
             <Link to="/transactions" className={linkClass} activeProps={activeClass}>
               Transactions
             </Link>
+            <Link to="/budget" className={linkClass} activeProps={activeClass}>
+              Budget
+            </Link>
             <Link to="/categories" className={linkClass} activeProps={activeClass}>
               Categories
             </Link>

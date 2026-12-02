@@ -26,7 +26,7 @@ Kopia w repo: `docs/cloudflare-port/PARITY.md`. Cel: przeniesc wiekszosc funkcji
 | Tagi, platnicy, podzialy, zalaczniki               | Brak                | P1        |
 | Szablony, automatyzacje, grupy transakcji          | Brak                | P2        |
 | Zwroty (refunds)                                   | Brak                | P2        |
-| Budzety                                            | Brak                | P1        |
+| Budzety                                            | W toku              | P1        |
 | Cele                                               | Brak                | P1        |
 | Platnosci cykliczne (subskrypcje, rachunki)        | Brak                | P1        |
 | Trackery                                           | Brak                | P2        |
@@ -135,11 +135,19 @@ Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, rese
 
 Upstream: plany budzetu (`budget-plans`), linie, grupy linii, okresy, przypisania, notatki, cele linii, konta planu, czyszczenie planow (cron).
 
-| Funkcja                               | Status | Priorytet / wysilek | Zaleznosci i uwagi                            |
-| ------------------------------------- | ------ | ------------------- | --------------------------------------------- |
-| Plany budzetu, linie, grupy, okresy   | Brak   | P1 / L              | Zalezy od kategorii (zagniezdzonych) i splits |
-| Przypisania kwot, notatki, cele linii | Brak   | P1 / M              |                                               |
-| Widok budzetu (tabela miesieczna)     | Brak   | P1 / M              |                                               |
+Pierwszy wycinek (miesieczny budzet z limitami na kategorie) jest zrobiony: jeden plan na uzytkownika w walucie bazowej, linie z kategoriami, kwota przypisana na miesiac, wydane (wydatki minus zwroty z kategorii linii, liczone po `refAmount`) i pozostalo. Kategoria nalezy do jednej linii; podkategoria idzie do najblizszej linii w gore drzewa.
+
+| Funkcja                                                        | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                               |
+| -------------------------------------------------------------- | -------- | ------------------- | ---------------------------------------------------------------- |
+| Linie budzetu z kategoriami, kwota na miesiac, wydane i reszta | Zrobione | -                   | `GET /budget?month=`, `PUT /budget/lines/:id/assignments/:month` |
+| Widok budzetu (tabela miesieczna, nawigacja po miesiacach)     | Zrobione | -                   |                                                                  |
+| Wiele planow, kadencje inne niz miesiac (dni, pol miesiaca)    | Brak     | P2 / M              | Dzis tylko miesiac kalendarzowy (UTC)                            |
+| Grupy linii, notatki linii i okresow                           | Brak     | P2 / S              |                                                                  |
+| Przenoszenie reszty (carry: floor, signed, none) i reset       | Brak     | P1 / M              |                                                                  |
+| Pula do przydzielenia (Ready to Assign), zero-sum, ignorowane  | Brak     | P2 / M              |                                                                  |
+| Cele linii (budget_another, refill_up_to, reach_balance)       | Brak     | P2 / L              | Razem z celami (sekcja 8)                                        |
+| Konta planu (podzbior kont), kosz planow i cron czyszczacy     | Brak     | P2 / M              | Dzis liczone sa wszystkie konta                                  |
+| Kopiowanie przypisan z poprzedniego miesiaca                   | Brak     | P1 / S              |                                                                  |
 
 ## 8. Cele
 

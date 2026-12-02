@@ -8,6 +8,7 @@ import type {
   CategoryDto,
   SessionUserDto,
   SettingsDto,
+  BudgetDto,
   PayeeDto,
   TagDto,
   TransactionFilters,
@@ -55,6 +56,13 @@ export const listPayeesFn = createServerFn({ method: 'GET' }).handler(async (): 
   const { data } = await apiGet<PayeeDto[]>('/api/payees');
   return data ?? [];
 });
+
+export const getBudgetFn = createServerFn({ method: 'GET' })
+  .validator((input: { month?: string }) => input)
+  .handler(async ({ data: input }): Promise<BudgetDto | null> => {
+    const { data } = await apiGet<BudgetDto>(`/api/budget${input.month ? `?month=${input.month}` : ''}`);
+    return data;
+  });
 
 export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<SettingsDto> => {
   const { data } = await apiGet<SettingsDto>('/api/settings');

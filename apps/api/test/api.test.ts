@@ -40,6 +40,7 @@ describe('authentication', () => {
       '/api/transactions',
       '/api/currencies',
       '/api/settings',
+      '/api/budget',
       '/api/rates?base=USD&quote=EUR',
     ]) {
       const res = await SELF.fetch(`https://api.example.com${path}`);
@@ -977,5 +978,142 @@ describe('payees', () => {
     expect((await put(alice, tx.id, theirs.id)).status).toBe(404);
     expect((await put(bob, tx.id, theirs.id)).status).toBe(404);
     expect((await put(alice, 'missing', null)).status).toBe(404);
+  });
+});
+
+describe('budget', () => {
+  const category = async (client: Client, name: string, parentId?: string) =>
+    (await client.json('/api/categories', { body: { name, color: '#ff0000', parentId } })).body;
+  const line = (client: Client, name: string, categoryIds: string[] = []) =>
+    client.json('/api/budget/lines', { body: { name, categoryIds } });
+  const assign = (client: Client, id: string, month: string, amount: string) =>
+    client.json(`/api/budget/lines/${id}/assignments/${month}`, { method: 'PUT', body: { amount } });
+  const budget = async (client: Client, month = '2026-01') => (await client.json(`/api/budget?month=${month}`)).body;
+  const post = (client: Client, body: Record<string, unknown>) => client.json('/api/transactions', { body });
+
+  it('shows assigned, spent and remaining per line, netting refunds and counting only the month', async () => {
+    const account = await createAccount(alice);
+    const food = await category(alice, 'Food');
+    const fun = await category(alice, 'Fun');
+    const groceries = (await line(alice, 'Groceries', [food.id])).body;
+    await assign(alice, groceries.id, '2026-01', '200');
+
+    await post(alice, { ...expense(account.id, '30.50'), categoryId: food.id });
+    await post(alice, { ...expense(account.id, '10', '2026-01-31T23:59:59.000Z'), categoryId: food.id });
+    // A refund lowers the spending; other months and uncategorised-by-line spending stay out of the line.
+    await post(alice, {
+      accountId: account.id,
+      type: 'income',
+      amount: '5',
+      refAmount: '5',
+      time: '2026-01-12T12:00:00.000Z',
+      categoryId: food.id,
+    });
+    await post(alice, { ...expense(account.id, '99', '2026-02-01T00:00:00.000Z'), categoryId: food.id });
+    await post(alice, { ...expense(account.id, '7'), categoryId: fun.id });
+
+    const january = await budget(alice);
+    expect(january.lines).toEqual([
+      {
+        id: groceries.id,
+        name: 'Groceries',
+        categoryIds: [food.id],
+        assigned: '200',
+        spent: '35.5',
+        remaining: '164.5',
+      },
+    ]);
+    expect(january.unbudgeted).toBe('7');
+    expect(january.totals).toEqual({ assigned: '200', spent: '35.5', remaining: '164.5' });
+
+    const february = await budget(alice, '2026-02');
+    expect(february.lines[0]).toMatchObject({ assigned: '0', spent: '99', remaining: '-99' });
+  });
+
+  it('skips trashed, planned, transfer and excluded rows', async () => {
+    const account = await createAccount(alice);
+    const other = await createAccount(alice, { name: 'Other' });
+    const food = await category(alice, 'Food');
+    await line(alice, 'Food', [food.id]);
+    const trashed = (await post(alice, { ...expense(account.id, '1'), categoryId: food.id })).body;
+    await alice.json(`/api/transactions/${trashed.id}/trash`, { method: 'POST' });
+    await post(alice, { ...expense(account.id, '2'), categoryId: food.id, isPlanned: true });
+    const excluded = (await post(alice, { ...expense(account.id, '4'), categoryId: food.id })).body;
+    await alice.json('/api/transactions/bulk-update', { body: { ids: [excluded.id], excludeFromStats: true } });
+    const transfer = await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: account.id,
+        toAccountId: other.id,
+        fromAmount: '8',
+        toAmount: '8',
+        refAmount: '8',
+        time: '2026-01-10T12:00:00.000Z',
+      },
+    });
+    expect(transfer.status).toBe(201);
+    await post(alice, { ...expense(account.id, '16'), categoryId: food.id });
+    const result = await budget(alice);
+    expect(result.lines[0].spent).toBe('16');
+    expect(result.unbudgeted).toBe('0');
+  });
+
+  it('gives a subcategory to the nearest line that claims it', async () => {
+    const account = await createAccount(alice);
+    const food = await category(alice, 'Food');
+    const cafe = await category(alice, 'Cafe', food.id);
+    const bread = await category(alice, 'Bread', food.id);
+    const eatingOut = (await line(alice, 'Eating out', [cafe.id])).body;
+    const groceries = (await line(alice, 'Groceries', [food.id])).body;
+    await post(alice, { ...expense(account.id, '3'), categoryId: cafe.id });
+    await post(alice, { ...expense(account.id, '5', '2026-01-11T12:00:00.000Z'), categoryId: bread.id });
+    await post(alice, { ...expense(account.id, '9', '2026-01-12T12:00:00.000Z'), categoryId: food.id });
+    const spent = Object.fromEntries((await budget(alice)).lines.map((l: any) => [l.id, l.spent]));
+    expect(spent).toEqual({ [eatingOut.id]: '3', [groceries.id]: '14' });
+  });
+
+  it('manages lines: one line per category, rename, replace categories, delete', async () => {
+    const food = await category(alice, 'Food');
+    const fun = await category(alice, 'Fun');
+    const a = (await line(alice, 'A', [food.id])).body;
+    expect((await line(alice, 'B', [food.id])).status).toBe(409);
+    expect((await alice.json<{ lines: unknown[] }>('/api/budget')).body.lines).toHaveLength(1);
+    expect((await line(alice, 'B', ['missing'])).status).toBe(404);
+    expect((await line(alice, '  ')).status).toBe(422);
+
+    const moved = await alice.json(`/api/budget/lines/${a.id}`, {
+      method: 'PATCH',
+      body: { name: 'Renamed', categoryIds: [fun.id] },
+    });
+    expect(moved.body).toEqual({ id: a.id, name: 'Renamed' });
+    expect((await line(alice, 'B', [food.id])).status).toBe(201);
+    expect((await budget(alice)).lines.map((l: any) => [l.name, l.categoryIds])).toEqual([
+      ['Renamed', [fun.id]],
+      ['B', [food.id]],
+    ]);
+    expect((await alice.json(`/api/budget/lines/${a.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json(`/api/budget/lines/${a.id}`, { method: 'DELETE' })).status).toBe(404);
+  });
+
+  it('validates assignments and replaces or removes them', async () => {
+    const a = (await line(alice, 'A')).body;
+    expect((await assign(alice, a.id, '2026-13', '5')).status).toBe(422);
+    expect((await assign(alice, a.id, '2026-01', '-5')).status).toBe(422);
+    expect((await assign(alice, a.id, '2026-01', 'abc')).status).toBe(422);
+    await assign(alice, a.id, '2026-01', '50');
+    expect((await assign(alice, a.id, '2026-01', '75.5')).body).toMatchObject({ amount: '75.5' });
+    expect((await budget(alice)).lines[0].assigned).toBe('75.5');
+    await assign(alice, a.id, '2026-01', '0');
+    expect((await budget(alice)).lines[0].assigned).toBe('0');
+    expect((await alice.json('/api/budget?month=2026-1')).status).toBe(422);
+  });
+
+  it('keeps budgets private to their owner', async () => {
+    const food = await category(alice, 'Food');
+    const a = (await line(alice, 'A', [food.id])).body;
+    expect((await line(bob, 'B', [food.id])).status).toBe(404);
+    expect((await assign(bob, a.id, '2026-01', '5')).status).toBe(404);
+    expect((await bob.json(`/api/budget/lines/${a.id}`, { method: 'PATCH', body: { name: 'x' } })).status).toBe(404);
+    expect((await bob.json(`/api/budget/lines/${a.id}`, { method: 'DELETE' })).status).toBe(404);
+    expect((await budget(bob)).lines).toEqual([]);
   });
 });

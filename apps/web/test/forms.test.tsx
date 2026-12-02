@@ -21,6 +21,7 @@ vi.mock('~/lib/api-client', () => ({
 import { AccountForm } from '~/components/account-form';
 import { DeleteAccountPanel } from '~/components/account-panels';
 import { BaseCurrencyForm } from '~/components/base-currency-form';
+import { BudgetView } from '~/components/budget-view';
 import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
@@ -534,5 +535,69 @@ describe('payees', () => {
     await userEvent.selectOptions(screen.getByLabelText('Payee'), 'p1');
     await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
     expect(apiSend).toHaveBeenCalledWith('PUT', '/api/transactions/new1/payee', { payeeId: 'p1' });
+  });
+});
+
+describe('BudgetView', () => {
+  const budget = {
+    month: '2026-01',
+    currencyCode: 'USD',
+    lines: [
+      {
+        id: 'l1',
+        name: 'Groceries',
+        categoryIds: ['c1'],
+        assigned: '100',
+        spent: '130',
+        remaining: '-30',
+      },
+    ],
+    unbudgeted: '7',
+    totals: { assigned: '100', spent: '130', remaining: '-30' },
+  };
+  const cats: CategoryDto[] = [{ ...categories[0]!, id: 'c1', name: 'Food', parentId: null, type: 'custom' }];
+  beforeEach(() => vi.clearAllMocks());
+
+  it('shows totals, flags an overspent line in words and the spending outside any line', () => {
+    render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
+    const row = screen.getByRole('row', { name: /Groceries/ });
+    expect(row).toHaveTextContent('over');
+    expect(row).toHaveTextContent('Food');
+    expect(screen.getByRole('row', { name: /Total/ })).toBeInTheDocument();
+    expect(screen.getByText(/Not in any line/)).toHaveTextContent('$7.00');
+  });
+
+  it('assigns an amount for the shown month', async () => {
+    apiSend.mockResolvedValue({});
+    const onChanged = vi.fn();
+    render(<BudgetView budget={budget} categories={cats} onChanged={onChanged} />);
+    const input = screen.getByLabelText('Assigned for Groceries');
+    await userEvent.clear(input);
+    await userEvent.type(input, '150.5');
+    await userEvent.click(screen.getByRole('button', { name: 'Set Groceries' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/budget/lines/l1/assignments/2026-01', { amount: '150.5' });
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('adds a line with the ticked categories and explains a category conflict', async () => {
+    apiSend.mockResolvedValueOnce({}).mockRejectedValueOnce(new ApiError('conflict', 409));
+    render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Line name'), 'Treats');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Food' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/budget/lines', { name: 'Treats', categoryIds: ['c1'] });
+
+    await userEvent.type(screen.getByLabelText('Line name'), 'Again');
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('one line only');
+  });
+
+  it('asks for a second click before deleting a line', async () => {
+    apiSend.mockResolvedValue(undefined);
+    render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete line Groceries' }));
+    expect(apiSend).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete line Groceries' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/budget/lines/l1');
   });
 });

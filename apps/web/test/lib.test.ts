@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseAliases } from '~/lib/aliases';
 import { formatMoney } from '~/lib/money';
+import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 
 describe('formatMoney', () => {
@@ -31,5 +32,18 @@ describe('parseAliases', () => {
   it('splits on commas and newlines, trims, and drops blanks and repeats', () => {
     expect(parseAliases('A, B\n C ,,A')).toEqual(['A', 'B', 'C']);
     expect(parseAliases('  ')).toEqual([]);
+  });
+});
+
+describe('months', () => {
+  it('shifts across year boundaries in both directions', () => {
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+    expect(shiftMonth('2026-05', 0)).toBe('2026-05');
+    expect(shiftMonth('2026-05', 14)).toBe('2027-07');
+  });
+
+  it('names a month in UTC', () => {
+    expect(monthLabel('2026-01')).toBe('January 2026');
   });
 });
