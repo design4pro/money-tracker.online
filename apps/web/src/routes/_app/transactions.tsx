@@ -4,7 +4,7 @@ import { BulkActions } from '~/components/bulk-actions';
 import { FormError } from '~/components/form-error';
 import { SplitsEditor } from '~/components/splits-editor';
 import { TransactionFilterBar } from '~/components/transaction-filter-bar';
-import { TransactionForm } from '~/components/transaction-form';
+import { focusAmountOnOpen, TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
 import { TransferForm } from '~/components/transfer-form';
 import { Button } from '~/components/ui/button';
@@ -63,7 +63,7 @@ export const Route = createFileRoute('/_app/transactions')({
 function TransactionsPage() {
   const { accounts, categories, tags, payees, page, loadedAt } = Route.useLoaderData();
   const filters = Route.useSearch();
-  const { accountId, trashed } = filters;
+  const { trashed } = filters;
   const navigate = Route.useNavigate();
   const router = useRouter();
   const [editing, setEditing] = useState<TransactionDto | null>(null);
@@ -107,23 +107,10 @@ function TransactionsPage() {
       {trashed ? null : accounts.length === 0 ? (
         <p className="mb-6 text-muted-foreground">Add an account first to record transactions.</p>
       ) : (
-        !editing &&
-        !transferring && (
-          <>
-            <TransactionForm
-              accounts={accounts}
-              categories={categories}
-              tags={tags}
-              payees={payees}
-              defaultAccountId={accountId}
-              onDone={refresh}
-            />
-            {accounts.length > 1 && (
-              <Button variant="outline" className="mb-6" onClick={() => setTransferring(true)}>
-                Transfer between accounts
-              </Button>
-            )}
-          </>
+        accounts.length > 1 && (
+          <Button variant="outline" className="mb-6" onClick={() => setTransferring(true)}>
+            Transfer between accounts
+          </Button>
         )
       )}
       {/* The forms move their own focus into the dialog, so the dialog's default focus is switched off. */}
@@ -134,15 +121,7 @@ function TransactionsPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent
-          aria-describedby={undefined}
-          className="max-w-3xl"
-          onOpenAutoFocus={(event) => {
-            // Focus the amount once the dialog is open; the row menu that opened it has handed focus back by now.
-            event.preventDefault();
-            (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[name="amount"]')?.focus();
-          }}
-        >
+        <DialogContent aria-describedby={undefined} className="max-w-3xl" onOpenAutoFocus={focusAmountOnOpen}>
           <DialogTitle>Edit transaction</DialogTitle>
           {editing && (
             <>

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
+import { navigateTo, openNewTransaction, signUp, submitTransaction } from './helpers';
 
 test('the dashboard summarises the month, ranks spending by category and moves between months', async ({ page }) => {
   await signUp(page);
@@ -16,13 +16,15 @@ test('the dashboard summarises the month, ranks spending by category and moves b
   await expect(page.getByRole('row', { name: /Wallet/ })).toBeVisible();
 
   await navigateTo(page, 'Transactions');
-  await page.getByLabel('Amount').fill('40');
-  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Food & drinks' });
-  await page.getByRole('button', { name: 'Add transaction' }).click();
+  const dialog = await openNewTransaction(page);
+  await dialog.getByLabel('Amount').fill('40');
+  await dialog.getByLabel('Category', { exact: true }).selectOption({ label: 'Food & drinks' });
+  await submitTransaction(dialog);
   await expect(page.getByRole('row', { name: /Food & drinks/ })).toBeVisible();
-  await page.getByLabel('Type', { exact: true }).first().selectOption('income');
-  await page.getByLabel('Amount').fill('300');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
+  await openNewTransaction(page);
+  await dialog.getByLabel('Type', { exact: true }).selectOption('income');
+  await dialog.getByLabel('Amount').fill('300');
+  await submitTransaction(dialog);
   await expect(page.getByRole('row', { name: /\+\$300\.00/ })).toBeVisible();
 
   await navigateTo(page, 'Dashboard');

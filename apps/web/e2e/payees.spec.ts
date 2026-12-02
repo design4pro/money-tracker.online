@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
+import { navigateTo, openNewTransaction, signUp, submitTransaction } from './helpers';
 
 test('payees get aliases, are put on transactions, filtered by and deleted without losing the transactions', async ({
   page,
@@ -21,15 +21,17 @@ test('payees get aliases, are put on transactions, filtered by and deleted witho
   await expect(page.getByRole('alert')).toContainText('already exists');
 
   await navigateTo(page, 'Transactions');
-  await page.getByLabel('Amount').fill('12');
-  await page.getByLabel('Note', { exact: true }).fill('Bread');
-  await page.getByLabel('Payee', { exact: true }).selectOption({ label: 'Corner Shop' });
-  await page.getByRole('button', { name: 'Add transaction' }).click();
+  const dialog = await openNewTransaction(page);
+  await dialog.getByLabel('Amount').fill('12');
+  await dialog.getByLabel('Note', { exact: true }).fill('Bread');
+  await dialog.getByLabel('Payee', { exact: true }).selectOption({ label: 'Corner Shop' });
+  await submitTransaction(dialog);
   await expect(page.getByRole('row', { name: /Bread.*Corner Shop/ })).toBeVisible();
 
-  await page.getByLabel('Amount').fill('3');
-  await page.getByLabel('Note', { exact: true }).fill('Coffee');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
+  await openNewTransaction(page);
+  await dialog.getByLabel('Amount').fill('3');
+  await dialog.getByLabel('Note', { exact: true }).fill('Coffee');
+  await submitTransaction(dialog);
   await expect(page.getByRole('row', { name: /Coffee/ })).toBeVisible();
 
   const filters = page.getByRole('search', { name: 'Filter transactions' });

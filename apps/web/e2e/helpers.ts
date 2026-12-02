@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export const PASSWORD = 'correct horse battery';
 
@@ -73,4 +73,20 @@ export async function rowAction(page: Page, row: string, action: string): Promis
       .click({ timeout: 2_000 });
     await page.getByRole('menuitem', { name: action, exact: true }).click({ timeout: 2_000 });
   }).toPass();
+}
+
+/** Opens the "New transaction" dialog from the header and returns it, so fields are filled within the dialog. */
+export async function openNewTransaction(page: Page): Promise<Locator> {
+  const dialog = page.getByRole('dialog', { name: 'New transaction' });
+  await expect(async () => {
+    await page.getByRole('button', { name: 'New transaction' }).click({ timeout: 2_000 });
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  return dialog;
+}
+
+/** Submits the open "New transaction" dialog and waits for it to close. */
+export async function submitTransaction(dialog: Locator): Promise<void> {
+  await dialog.getByRole('button', { name: 'Add transaction' }).click();
+  await expect(dialog).toBeHidden();
 }

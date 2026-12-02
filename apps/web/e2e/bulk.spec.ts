@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, signUp } from './helpers';
+import { navigateTo, openNewTransaction, signUp, submitTransaction } from './helpers';
 
 test('selected transactions are categorised, trashed, restored and deleted permanently', async ({ page }) => {
   await signUp(page);
@@ -14,9 +14,10 @@ test('selected transactions are categorised, trashed, restored and deleted perma
     ['10', 'Alpha'],
     ['20', 'Beta'],
   ] as const) {
-    await page.getByLabel('Amount').fill(amount);
-    await page.getByLabel('Note', { exact: true }).fill(note);
-    await page.getByRole('button', { name: 'Add transaction' }).click();
+    const dialog = await openNewTransaction(page);
+    await dialog.getByLabel('Amount').fill(amount);
+    await dialog.getByLabel('Note', { exact: true }).fill(note);
+    await submitTransaction(dialog);
     await expect(page.getByRole('row', { name: new RegExp(note) })).toBeVisible();
   }
 
@@ -61,9 +62,10 @@ test('filters narrow the list, survive a reload and can be reset', async ({ page
     ['5', 'Coffee'],
     ['50', 'Shoes'],
   ] as const) {
-    await page.getByLabel('Amount').fill(amount);
-    await page.getByLabel('Note', { exact: true }).fill(note);
-    await page.getByRole('button', { name: 'Add transaction' }).click();
+    const dialog = await openNewTransaction(page);
+    await dialog.getByLabel('Amount').fill(amount);
+    await dialog.getByLabel('Note', { exact: true }).fill(note);
+    await submitTransaction(dialog);
     await expect(page.getByRole('row', { name: new RegExp(note) })).toBeVisible();
   }
 
