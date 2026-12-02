@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, redirect, useRouter } from '@tanstack/react-router';
+import { Logo } from '~/components/logo';
 import { Button } from '~/components/ui/button';
 import { authClient } from '~/lib/auth-client';
 import { getSessionFn } from '~/server/api';
@@ -23,7 +24,9 @@ function AppLayout() {
     <div className="min-h-screen">
       <header className="border-b">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-4 py-3">
-          <span className="mr-4 font-semibold">money-tracker.online</span>
+          <Link to="/accounts" className="mr-4 rounded-md">
+            <Logo />
+          </Link>
           <nav aria-label="Main" className="flex gap-1">
             <Link to="/accounts" className={linkClass} activeProps={activeClass}>
               Accounts

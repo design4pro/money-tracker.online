@@ -1,4 +1,4 @@
-import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 import { createdAt } from './common';
 import { currencies } from './currencies';
@@ -8,3 +8,15 @@ export const userSettings = sqliteTable('user_settings', {
   baseCurrencyCode: text('base_currency_code').references(() => currencies.code),
   createdAt: createdAt(),
 });
+
+/** Currencies the user chose to work with. Without any row the app offers every currency. */
+export const userCurrencies = sqliteTable(
+  'user_currencies',
+  {
+    userId: text('user_id').notNull(),
+    currencyCode: text('currency_code')
+      .notNull()
+      .references(() => currencies.code),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.currencyCode] })],
+);

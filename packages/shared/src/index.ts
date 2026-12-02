@@ -54,6 +54,8 @@ export interface CategoryDto {
 
 export interface SettingsDto {
   baseCurrencyCode: string | null;
+  /** Currencies the user works with; empty means every currency is offered. */
+  currencyCodes: string[];
 }
 
 export * from './category-tree';

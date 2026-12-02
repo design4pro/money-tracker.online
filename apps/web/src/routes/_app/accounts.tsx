@@ -5,14 +5,15 @@ import { AdjustBalancePanel, DeleteAccountPanel, EditAccountPanel } from '~/comp
 import { AccountsTable, type AccountAction } from '~/components/accounts-table';
 import { FormError } from '~/components/form-error';
 import { apiSend } from '~/lib/api-client';
-import { listAccountsFn, listCurrenciesFn } from '~/server/api';
+import { offeredCurrencies } from '~/lib/currencies';
+import { getSettingsFn, listAccountsFn, listCurrenciesFn } from '~/server/api';
 
 import type { AccountDto } from '@mt/shared';
 
 export const Route = createFileRoute('/_app/accounts')({
   loader: async () => {
-    const [accounts, currencies] = await Promise.all([listAccountsFn(), listCurrenciesFn()]);
-    return { accounts, currencies };
+    const [accounts, currencies, settings] = await Promise.all([listAccountsFn(), listCurrenciesFn(), getSettingsFn()]);
+    return { accounts, currencies: offeredCurrencies(currencies, settings, accounts) };
   },
   head: () => ({ meta: [{ title: 'Accounts - money-tracker.online' }] }),
   component: AccountsPage,

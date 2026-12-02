@@ -46,7 +46,7 @@ export const listCategoriesFn = createServerFn({ method: 'GET' }).handler(async 
 
 export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<SettingsDto> => {
   const { data } = await apiGet<SettingsDto>('/api/settings');
-  return data ?? { baseCurrencyCode: null };
+  return data ?? { baseCurrencyCode: null, currencyCodes: [] };
 });
 
 export const listTransactionsFn = createServerFn({ method: 'GET' })

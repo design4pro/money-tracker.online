@@ -59,17 +59,17 @@ Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, rese
 
 ## 2. Waluty i kursy
 
-| Funkcja                                                          | Status   | Priorytet / wysilek | Zaleznosci i uwagi                             |
-| ---------------------------------------------------------------- | -------- | ------------------- | ---------------------------------------------- |
-| Lista walut (30 zasianych)                                       | Zrobione | -                   | Upstream ma pelna liste i waluty wlasne        |
-| Waluta bazowa uzytkownika (UI)                                   | Zrobione | -                   |                                                |
-| Kursy dzienne (Frankfurter/EBC, Cron), kursy krzyzowe przez EUR  | Zrobione | -                   |                                                |
-| Automatyczny `refAmount`                                         | Zrobione | -                   |                                                |
-| Waluty wybrane przez uzytkownika (`users-currencies`)            | Brak     | P0 / S              | Ogranicza listy wyboru do uzywanych walut      |
-| Wlasne kursy uzytkownika (`user-exchange-rates`)                 | Brak     | P2 / S              | Nadpisuje kurs dostawcy                        |
-| Krypto i inne zrodla kursow (CoinGecko, HTTP)                    | Brak     | P2 / M              | Zalezy od inwestycji                           |
-| Przeliczenie po zmianie waluty bazowej (`balance-revalue-sweep`) | Zrobione | -                   | W tle w Durable Object, kurs z dnia transakcji |
-| Blokada zmian podczas przeliczania (`checkBaseCurrencyLock`)     | Brak     | P1 / S              | Razem z przeliczeniem                          |
+| Funkcja                                                          | Status   | Priorytet / wysilek | Zaleznosci i uwagi                               |
+| ---------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------ |
+| Lista walut (30 zasianych)                                       | Zrobione | -                   | Upstream ma pelna liste i waluty wlasne          |
+| Waluta bazowa uzytkownika (UI)                                   | Zrobione | -                   |                                                  |
+| Kursy dzienne (Frankfurter/EBC, Cron), kursy krzyzowe przez EUR  | Zrobione | -                   |                                                  |
+| Automatyczny `refAmount`                                         | Zrobione | -                   |                                                  |
+| Waluty wybrane przez uzytkownika (`users-currencies`)            | Zrobione | -                   | Ogranicza liste przy dodawaniu konta             |
+| Wlasne kursy uzytkownika (`user-exchange-rates`)                 | Brak     | P2 / S              | Nadpisuje kurs dostawcy                          |
+| Krypto i inne zrodla kursow (CoinGecko, HTTP)                    | Brak     | P2 / M              | Zalezy od inwestycji                             |
+| Przeliczenie po zmianie waluty bazowej (`balance-revalue-sweep`) | Zrobione | -                   | W tle w Durable Object, kurs z dnia transakcji   |
+| Blokada zmian podczas przeliczania (`checkBaseCurrencyLock`)     | Brak     | P1 / S              | Razem z przeliczeniem                            |
 
 ## 3. Konta
 
