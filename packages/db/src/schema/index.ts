@@ -8,3 +8,4 @@ export * from './user-settings';
 export * from './tags';
 export * from './payees';
 export * from './budgets';
+export * from './goals';

@@ -12,6 +12,7 @@ vi.mock('~/lib/api-client', () => ({
     constructor(
       message: string,
       readonly status: number,
+      readonly code?: string,
     ) {
       super(message);
     }
@@ -25,6 +26,7 @@ import { BudgetView } from '~/components/budget-view';
 import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
+import { GoalsPanel } from '~/components/goals-panel';
 import { PayeesPanel } from '~/components/payees-panel';
 import { TagsPanel } from '~/components/tags-panel';
 import { TransactionForm } from '~/components/transaction-form';
@@ -599,5 +601,78 @@ describe('BudgetView', () => {
     expect(apiSend).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Confirm delete line Groceries' }));
     expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/budget/lines/l1');
+  });
+});
+
+describe('GoalsPanel', () => {
+  const account = { id: 'a1', name: 'Wallet', currencyCode: 'USD' } as AccountDto;
+  const goal = {
+    id: 'g1',
+    name: 'Holiday',
+    currencyCode: 'USD',
+    targetAmount: '1000',
+    targetDate: null,
+    status: 'active' as const,
+    accounts: [{ accountId: 'a1', sharePercent: '50', fixedAmount: null, backed: '125' }],
+    backed: '125',
+    remaining: '875',
+    percent: 12,
+    progress: 'in_progress' as const,
+    monthlyNeeded: '73.00',
+  };
+  beforeEach(() => vi.clearAllMocks());
+
+  it('asks for an account first when there is none', () => {
+    render(<GoalsPanel goals={[]} accounts={[]} onChanged={vi.fn()} />);
+    expect(screen.getByText(/Add an account first/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add goal' })).not.toBeInTheDocument();
+  });
+
+  it('creates a goal in the currency of an account', async () => {
+    apiSend.mockResolvedValue({});
+    render(<GoalsPanel goals={[]} accounts={[account]} onChanged={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Goal name'), 'Car');
+    await userEvent.type(screen.getByLabelText('Target amount'), '5000');
+    await userEvent.click(screen.getByRole('button', { name: 'Add goal' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/goals', {
+      name: 'Car',
+      targetAmount: '5000',
+      targetDate: null,
+      currencyCode: account.currencyCode,
+    });
+  });
+
+  it('shows progress in numbers and words, not colour alone', () => {
+    render(<GoalsPanel goals={[goal]} accounts={[account]} onChanged={vi.fn()} />);
+    expect(screen.getByRole('progressbar', { name: 'Progress of Holiday' })).toHaveValue(12);
+    expect(screen.getByText(/In progress/)).toHaveTextContent('a month needed');
+    expect(screen.getByText(/12%/)).toBeInTheDocument();
+  });
+
+  it('saves the accounts that back a goal and explains an over-capacity share', async () => {
+    apiSend.mockResolvedValueOnce({}).mockRejectedValueOnce(new ApiError('conflict', 409, 'share_over_capacity'));
+    render(<GoalsPanel goals={[{ ...goal, accounts: [] }]} accounts={[account]} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Accounts of Holiday' }));
+    await userEvent.selectOptions(screen.getByLabelText(`How ${account.name} backs Holiday`), 'fixed');
+    await userEvent.type(screen.getByLabelText(`Value for ${account.name}`), '300');
+    await userEvent.click(screen.getByRole('button', { name: 'Save accounts' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/goals/g1/accounts', {
+      accounts: [{ accountId: account.id, fixedAmount: '300' }],
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Accounts of Holiday' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save accounts' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('more than 100%');
+  });
+
+  it('changes the status and asks for a second click before deleting', async () => {
+    apiSend.mockResolvedValue({});
+    render(<GoalsPanel goals={[goal]} accounts={[account]} onChanged={vi.fn()} />);
+    await userEvent.selectOptions(screen.getByLabelText('Status of Holiday'), 'paused');
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/goals/g1', { status: 'paused' });
+    await userEvent.click(screen.getByRole('button', { name: 'Delete goal Holiday' }));
+    expect(apiSend).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete goal Holiday' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/goals/g1');
   });
 });

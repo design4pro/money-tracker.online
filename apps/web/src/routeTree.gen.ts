@@ -15,6 +15,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppAccountsRouteImport } from './routes/_app/accounts'
 import { Route as AppBudgetRouteImport } from './routes/_app/budget'
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
+import { Route as AppGoalsRouteImport } from './routes/_app/goals'
 import { Route as AppPayeesRouteImport } from './routes/_app/payees'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTagsRouteImport } from './routes/_app/tags'
@@ -50,6 +51,11 @@ const AppCategoriesRoute = AppCategoriesRouteImport.update({
   path: '/categories',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGoalsRoute = AppGoalsRouteImport.update({
+  id: '/goals',
+  path: '/goals',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPayeesRoute = AppPayeesRouteImport.update({
   id: '/payees',
   path: '/payees',
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/accounts': typeof AppAccountsRoute
   '/budget': typeof AppBudgetRoute
   '/categories': typeof AppCategoriesRoute
+  '/goals': typeof AppGoalsRoute
   '/payees': typeof AppPayeesRoute
   '/settings': typeof AppSettingsRoute
   '/tags': typeof AppTagsRoute
@@ -94,6 +101,7 @@ export interface FileRoutesByTo {
   '/accounts': typeof AppAccountsRoute
   '/budget': typeof AppBudgetRoute
   '/categories': typeof AppCategoriesRoute
+  '/goals': typeof AppGoalsRoute
   '/payees': typeof AppPayeesRoute
   '/settings': typeof AppSettingsRoute
   '/tags': typeof AppTagsRoute
@@ -108,6 +116,7 @@ export interface FileRoutesById {
   '/_app/accounts': typeof AppAccountsRoute
   '/_app/budget': typeof AppBudgetRoute
   '/_app/categories': typeof AppCategoriesRoute
+  '/_app/goals': typeof AppGoalsRoute
   '/_app/payees': typeof AppPayeesRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/tags': typeof AppTagsRoute
@@ -122,6 +131,7 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/budget'
     | '/categories'
+    | '/goals'
     | '/payees'
     | '/settings'
     | '/tags'
@@ -134,6 +144,7 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/budget'
     | '/categories'
+    | '/goals'
     | '/payees'
     | '/settings'
     | '/tags'
@@ -147,6 +158,7 @@ export interface FileRouteTypes {
     | '/_app/accounts'
     | '/_app/budget'
     | '/_app/categories'
+    | '/_app/goals'
     | '/_app/payees'
     | '/_app/settings'
     | '/_app/tags'
@@ -205,6 +217,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCategoriesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/goals': {
+      id: '/_app/goals'
+      path: '/goals'
+      fullPath: '/goals'
+      preLoaderRoute: typeof AppGoalsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/payees': {
       id: '/_app/payees'
       path: '/payees'
@@ -247,6 +266,7 @@ interface AppRouteChildren {
   AppAccountsRoute: typeof AppAccountsRoute
   AppBudgetRoute: typeof AppBudgetRoute
   AppCategoriesRoute: typeof AppCategoriesRoute
+  AppGoalsRoute: typeof AppGoalsRoute
   AppPayeesRoute: typeof AppPayeesRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppTagsRoute: typeof AppTagsRoute
@@ -257,6 +277,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountsRoute: AppAccountsRoute,
   AppBudgetRoute: AppBudgetRoute,
   AppCategoriesRoute: AppCategoriesRoute,
+  AppGoalsRoute: AppGoalsRoute,
   AppPayeesRoute: AppPayeesRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppTagsRoute: AppTagsRoute,

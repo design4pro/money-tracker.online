@@ -41,6 +41,7 @@ describe('authentication', () => {
       '/api/currencies',
       '/api/settings',
       '/api/budget',
+      '/api/goals',
       '/api/rates?base=USD&quote=EUR',
     ]) {
       const res = await SELF.fetch(`https://api.example.com${path}`);
@@ -1115,5 +1116,116 @@ describe('budget', () => {
     expect((await bob.json(`/api/budget/lines/${a.id}`, { method: 'PATCH', body: { name: 'x' } })).status).toBe(404);
     expect((await bob.json(`/api/budget/lines/${a.id}`, { method: 'DELETE' })).status).toBe(404);
     expect((await budget(bob)).lines).toEqual([]);
+  });
+});
+
+describe('goals', () => {
+  const goal = async (client: Client, body: Record<string, unknown> = {}) =>
+    (await client.json('/api/goals', { body: { name: 'Holiday', currencyCode: 'USD', targetAmount: '1000', ...body } }))
+      .body;
+  const link = (client: Client, id: string, accounts: Record<string, unknown>[]) =>
+    client.json(`/api/goals/${id}/accounts`, { method: 'PUT', body: { accounts } });
+
+  it('creates, updates and deletes goals, validating the input', async () => {
+    const created = await goal(alice, { targetDate: '2999-01-31' });
+    expect(created).toMatchObject({
+      name: 'Holiday',
+      status: 'active',
+      backed: '0',
+      remaining: '1000',
+      percent: 0,
+      progress: 'no_accounts',
+    });
+    expect(
+      (await alice.json('/api/goals', { body: { name: '', currencyCode: 'USD', targetAmount: '1' } })).status,
+    ).toBe(422);
+    expect(
+      (await alice.json('/api/goals', { body: { name: 'x', currencyCode: 'USD', targetAmount: '0' } })).status,
+    ).toBe(422);
+    expect(
+      (await alice.json('/api/goals', { body: { name: 'x', currencyCode: 'ZZZ', targetAmount: '1' } })).status,
+    ).toBe(422);
+
+    const patched = await alice.json(`/api/goals/${created.id}`, {
+      method: 'PATCH',
+      body: { name: 'Trip', targetAmount: '2000', status: 'paused', targetDate: null },
+    });
+    expect(patched.body).toMatchObject({ name: 'Trip', targetAmount: '2000', status: 'paused', targetDate: null });
+    expect((await bob.json(`/api/goals/${created.id}`, { method: 'PATCH', body: { name: 'Mine' } })).status).toBe(404);
+    expect((await bob.json<unknown[]>('/api/goals')).body).toEqual([]);
+    expect((await alice.json(`/api/goals/${created.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json(`/api/goals/${created.id}`, { method: 'DELETE' })).status).toBe(404);
+  });
+
+  it('measures progress from the balances of the linked accounts', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '250' });
+    const g = await goal(alice, { targetAmount: '1000', targetDate: '2999-01-15' });
+    const linked = await link(alice, g.id, [{ accountId: wallet.id, sharePercent: '50' }]);
+    expect(linked.body).toMatchObject({ backed: '125', remaining: '875', percent: 12, progress: 'in_progress' });
+    expect(linked.body.accounts).toEqual([
+      { accountId: wallet.id, sharePercent: '50', fixedAmount: null, backed: '125' },
+    ]);
+    expect(Number(linked.body.monthlyNeeded)).toBeGreaterThan(0);
+
+    await alice.json('/api/transactions', { body: { ...expense(wallet.id, '10'), type: 'income' } });
+    const reached = await link(alice, g.id, [{ accountId: wallet.id, fixedAmount: '260' }]);
+    expect(reached.body).toMatchObject({ backed: '260', percent: 26 });
+    await alice.json(`/api/goals/${g.id}`, { method: 'PATCH', body: { targetAmount: '200' } });
+    const list = (await alice.json<{ progress: string; percent: number; monthlyNeeded: string | null }[]>('/api/goals'))
+      .body;
+    expect(list[0]).toMatchObject({ progress: 'reached', percent: 100, monthlyNeeded: null });
+  });
+
+  it('serves fixed amounts first, then splits the rest by share, across goals', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const first = await goal(alice, { name: 'First' });
+    const second = await goal(alice, { name: 'Second' });
+    const third = await goal(alice, { name: 'Third' });
+    await link(alice, first.id, [{ accountId: wallet.id, fixedAmount: '30' }]);
+    await link(alice, second.id, [{ accountId: wallet.id, sharePercent: '50' }]);
+    await link(alice, third.id, [{ accountId: wallet.id, sharePercent: '50' }]);
+    const backed = Object.fromEntries(
+      (await alice.json<{ name: string; backed: string }[]>('/api/goals')).body.map((g) => [g.name, g.backed]),
+    );
+    expect(backed).toEqual({ First: '30', Second: '35', Third: '35' });
+  });
+
+  it('refuses shares above 100% per account, wrong currencies and foreign accounts, and frees archived goals', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const euro = await createAccount(alice, { name: 'Euro', currencyCode: 'EUR' });
+    const theirs = await createAccount(bob);
+    const a = await goal(alice, { name: 'A' });
+    const b = await goal(alice, { name: 'B' });
+    expect((await link(alice, a.id, [{ accountId: wallet.id, sharePercent: '70' }])).status).toBe(200);
+    const over = await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '40' }]);
+    expect(over.status).toBe(409);
+    expect(over.body).toEqual({ error: 'share_over_capacity', accountId: wallet.id });
+    expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '30.5' }])).status).toBe(409);
+    expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '30' }])).status).toBe(200);
+
+    expect((await link(alice, b.id, [{ accountId: euro.id, sharePercent: '10' }])).body).toEqual({
+      error: 'account_currency_mismatch',
+    });
+    expect((await link(alice, b.id, [{ accountId: theirs.id, sharePercent: '10' }])).status).toBe(404);
+    expect((await link(alice, b.id, [{ accountId: wallet.id }])).status).toBe(422);
+    expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '10', fixedAmount: '5' }])).status).toBe(
+      422,
+    );
+    expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '101' }])).status).toBe(422);
+    expect((await link(bob, b.id, [])).status).toBe(404);
+
+    // An archived goal stops holding its share and its backing.
+    await alice.json(`/api/goals/${a.id}`, { method: 'PATCH', body: { status: 'archived' } });
+    expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '100' }])).status).toBe(200);
+    const archived = (await alice.json<{ id: string; backed: string }[]>('/api/goals')).body.find((g) => g.id === a.id);
+    expect(archived?.backed).toBe('0');
+  });
+
+  it('marks a goal past its date as overdue and drops links with the account', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '10' });
+    const g = await goal(alice, { targetDate: '2000-01-01' });
+    expect((await link(alice, g.id, [{ accountId: wallet.id, sharePercent: '100' }])).body.progress).toBe('overdue');
+    await alice.json(`/api/accounts/${wallet.id}`, { method: 'DELETE' });
+    expect((await alice.json<{ accounts: unknown[] }[]>('/api/goals')).body[0]!.accounts).toEqual([]);
   });
 });
