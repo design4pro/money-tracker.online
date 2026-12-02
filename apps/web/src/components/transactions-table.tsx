@@ -9,6 +9,7 @@ import {
   type AccountDto,
   type CategoryDto,
   type TransactionDto,
+  type PayeeDto,
   type TagDto,
   type TransactionFilters,
   type TransactionPageDto,
@@ -22,6 +23,8 @@ interface Props {
   categories: CategoryDto[];
   /** Names the tag ids of each row; the column is hidden when empty. */
   tags?: TagDto[];
+  /** Names the payee of each row; the column is hidden when empty. */
+  payees?: PayeeDto[];
   initialPage: TransactionPageDto;
   /** The filters `initialPage` was loaded with; further pages are loaded with the same ones. */
   filters?: TransactionFilters;
@@ -44,6 +47,7 @@ export function TransactionsTable({
   accounts,
   categories,
   tags = [],
+  payees = [],
   initialPage,
   filters = {},
   onEdit,
@@ -58,6 +62,7 @@ export function TransactionsTable({
   const [loading, setLoading] = useState(false);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
   const categoryNames = new Map(categories.map((category) => [category.id, categoryPath(category.id, categories)]));
+  const payeeNames = new Map(payees.map((payee) => [payee.id, payee.name]));
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const selectable = items.filter((t) => !t.transferId);
   const hasActions = Boolean(onEdit || onTrash || onRestore);
@@ -101,6 +106,7 @@ export function TransactionsTable({
             <TableHead scope="col">Account</TableHead>
             <TableHead scope="col">Category</TableHead>
             <TableHead scope="col">Note</TableHead>
+            {payees.length > 0 && <TableHead scope="col">Payee</TableHead>}
             {tags.length > 0 && <TableHead scope="col">Tags</TableHead>}
             <TableHead scope="col" className="text-right">
               Amount
@@ -138,6 +144,9 @@ export function TransactionsTable({
                 {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
                 {transaction.note ?? ''}
               </TableCell>
+              {payees.length > 0 && (
+                <TableCell>{(transaction.payeeId && payeeNames.get(transaction.payeeId)) || ''}</TableCell>
+              )}
               {tags.length > 0 && (
                 <TableCell>
                   {transaction.tagIds

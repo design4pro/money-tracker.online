@@ -40,6 +40,9 @@ function AppLayout() {
             <Link to="/tags" className={linkClass} activeProps={activeClass}>
               Tags
             </Link>
+            <Link to="/payees" className={linkClass} activeProps={activeClass}>
+              Payees
+            </Link>
             <Link to="/settings" className={linkClass} activeProps={activeClass}>
               Settings
             </Link>

@@ -5,12 +5,13 @@ import { Label } from '~/components/ui/label';
 import { Select } from '~/components/ui/select';
 
 import { categoryPath, orderTree } from '@mt/shared';
-import type { AccountDto, CategoryDto, TagDto, TransactionFilters } from '@mt/shared';
+import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionFilters } from '@mt/shared';
 
 interface Props {
   accounts: AccountDto[];
   categories: CategoryDto[];
   tags?: TagDto[];
+  payees?: PayeeDto[];
   filters: TransactionFilters;
   onApply: (filters: TransactionFilters) => void;
 }
@@ -29,12 +30,13 @@ function readFilters(data: FormData, trashed: boolean | undefined): TransactionF
     maxAmount: text('maxAmount'),
     q: text('q'),
     tagId: text('tagId'),
+    payeeId: text('payeeId'),
     isPlanned: planned === undefined ? undefined : planned === 'true',
     trashed,
   };
 }
 
-export function TransactionFilterBar({ accounts, categories, tags = [], filters, onApply }: Props) {
+export function TransactionFilterBar({ accounts, categories, tags = [], payees = [], filters, onApply }: Props) {
   const id = useId();
   const field = (name: string) => `${id}-${name}`;
   const categoryOptions = orderTree(categories.filter((c) => c.type === 'custom'));
@@ -93,6 +95,19 @@ export function TransactionFilterBar({ accounts, categories, tags = [], filters,
             {tags.map((tag) => (
               <option key={tag.id} value={tag.id}>
                 {tag.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+      {payees.length > 0 && (
+        <div className="grid gap-1">
+          <Label htmlFor={field('payeeId')}>Filter by payee</Label>
+          <Select id={field('payeeId')} name="payeeId" defaultValue={filters.payeeId ?? ''}>
+            <option value="">All payees</option>
+            {payees.map((payee) => (
+              <option key={payee.id} value={payee.id}>
+                {payee.name}
               </option>
             ))}
           </Select>

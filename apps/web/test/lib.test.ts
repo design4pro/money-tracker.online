@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseAliases } from '~/lib/aliases';
 import { formatMoney } from '~/lib/money';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 
@@ -24,4 +25,11 @@ describe('safeRedirectPath', () => {
     ['/\\evil.com', '/accounts'],
     [undefined, '/accounts'],
   ])('%s', (input, expected) => expect(safeRedirectPath(input)).toBe(expected));
+});
+
+describe('parseAliases', () => {
+  it('splits on commas and newlines, trims, and drops blanks and repeats', () => {
+    expect(parseAliases('A, B\n C ,,A')).toEqual(['A', 'B', 'C']);
+    expect(parseAliases('  ')).toEqual([]);
+  });
 });

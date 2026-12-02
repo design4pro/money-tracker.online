@@ -12,6 +12,7 @@ import {
   orderTree,
   type AccountDto,
   type CategoryDto,
+  type PayeeDto,
   type TagDto,
   type TransactionDto,
 } from '@mt/shared';
@@ -21,6 +22,8 @@ interface Props {
   categories: CategoryDto[];
   /** Tags that can be put on the transaction; the field is hidden without any. */
   tags?: TagDto[];
+  /** Payees that can be set on the transaction; the field is hidden without any. */
+  payees?: PayeeDto[];
   /** When set the form edits this transaction; its account cannot change. */
   transaction?: TransactionDto;
   /** Account preselected in create mode. */
@@ -37,6 +40,7 @@ export function TransactionForm({
   accounts,
   categories,
   tags = [],
+  payees = [],
   transaction,
   defaultAccountId,
   onDone,
@@ -64,6 +68,7 @@ export function TransactionForm({
     const categoryId = String(data.get('categoryId')) || null;
     const accountId = String(data.get('accountId'));
     const tagIds = data.getAll('tagId').map(String);
+    const payeeId = String(data.get('payeeId') ?? '') || null;
     const fields = {
       type: String(data.get('type')),
       amount: String(data.get('amount')).trim(),
@@ -82,6 +87,9 @@ export function TransactionForm({
         if (categoryId !== transaction.categoryId) changed.categoryId = categoryId;
         if (date !== transaction.time.slice(0, 10)) changed.time = `${date}T12:00:00.000Z`;
         if (Object.keys(changed).length > 0) await apiSend('PATCH', `/api/transactions/${transaction.id}`, changed);
+        if (payees.length > 0 && payeeId !== transaction.payeeId) {
+          await apiSend('PUT', `/api/transactions/${transaction.id}/payee`, { payeeId });
+        }
         if (tags.length > 0 && !sameIds(tagIds, transaction.tagIds)) {
           await apiSend('PUT', `/api/transactions/${transaction.id}/tags`, { tagIds });
         }
@@ -92,6 +100,7 @@ export function TransactionForm({
           categoryId,
           time: `${date}T12:00:00.000Z`,
         });
+        if (payeeId) await apiSend('PUT', `/api/transactions/${created.id}/payee`, { payeeId });
         if (tagIds.length > 0) await apiSend('PUT', `/api/transactions/${created.id}/tags`, { tagIds });
         form.reset();
         setSelectedAccountId(defaultAccountId ?? accounts[0]?.id);
@@ -181,6 +190,19 @@ export function TransactionForm({
             <Label htmlFor={`${id}-note`}>Note</Label>
             <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transaction?.note ?? ''} />
           </div>
+          {payees.length > 0 && (
+            <div className="grid gap-2">
+              <Label htmlFor={`${id}-payee`}>Payee</Label>
+              <Select id={`${id}-payee`} name="payeeId" defaultValue={transaction?.payeeId ?? ''}>
+                <option value="">No payee</option>
+                {payees.map((payee) => (
+                  <option key={payee.id} value={payee.id}>
+                    {payee.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
           {tags.length > 0 && (
             <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-6">
               <legend className="mb-1 text-sm font-medium">Tags</legend>

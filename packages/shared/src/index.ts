@@ -31,6 +31,7 @@ export interface TransactionDto {
   /** Both legs of a transfer share it; such rows are changed through `/transfers/:transferId`. */
   transferId: string | null;
   tagIds: string[];
+  payeeId: string | null;
 }
 
 export interface TagDto {
@@ -38,6 +39,14 @@ export interface TagDto {
   name: string;
   color: string;
   /** Number of transactions that carry the tag. */
+  usage: number;
+}
+
+export interface PayeeDto {
+  id: string;
+  name: string;
+  aliases: string[];
+  /** Number of transactions that name the payee. */
   usage: number;
 }
 
