@@ -189,3 +189,19 @@ describe('TransactionsTable selection', () => {
     expect(screen.getByRole('checkbox', { name: 'Select all transactions on this page' })).toBeChecked();
   });
 });
+
+describe('AccountsTable actions', () => {
+  it('shows the status and reports the clicked action with its account', async () => {
+    const onAction = vi.fn();
+    render(<AccountsTable accounts={[{ ...account, status: 'archived' }]} onAction={onAction} />);
+    expect(screen.getByRole('cell', { name: 'Archived' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Archive account/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Unarchive account Checking' }));
+    expect(onAction).toHaveBeenCalledWith('unarchive', expect.objectContaining({ id: 'a1' }));
+  });
+
+  it('shows no action buttons without a handler', () => {
+    render(<AccountsTable accounts={[account]} />);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});

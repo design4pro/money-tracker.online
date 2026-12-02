@@ -56,3 +56,4 @@ export interface SettingsDto {
 
 export * from './category-tree';
 export * from './transaction-filters';
+export * from './accounts';

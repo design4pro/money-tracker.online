@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 import {
+  adjustBalance,
   createTransaction,
   createTransfer,
   deleteTrashedTransactions,
@@ -11,6 +12,7 @@ import {
   trashTransaction,
   trashTransactions,
   updateTransaction,
+  type AdjustBalanceInput,
   type CreateTransactionInput,
   type CreateTransferInput,
   type UpdateTransactionInput,
@@ -46,6 +48,10 @@ export class LedgerDO extends DurableObject<Bindings> {
 
   createTransaction(input: WithoutUser<CreateTransactionInput>): Promise<string> {
     return this.#serial(() => createTransaction(this.env.DB, { ...input, userId: this.#userId() }));
+  }
+
+  adjustBalance(input: WithoutUser<AdjustBalanceInput>): Promise<string> {
+    return this.#serial(() => adjustBalance(this.env.DB, { ...input, userId: this.#userId() }));
   }
 
   updateTransaction(input: WithoutUser<UpdateTransactionInput>): Promise<void> {

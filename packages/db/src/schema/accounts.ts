@@ -1,24 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
+import { ACCOUNT_CATEGORIES } from '@mt/shared';
+
 import { money } from '../money';
 import { createdAt, id, updatedAt } from './common';
 import { currencies } from './currencies';
 
-export const ACCOUNT_CATEGORIES = [
-  'general',
-  'cash',
-  'current-account',
-  'credit-card',
-  'saving',
-  'bonus',
-  'insurance',
-  'investment',
-  'loan',
-  'overdraft',
-  'crypto',
-  'vehicle',
-] as const;
+export { ACCOUNT_CATEGORIES };
 
 export const ACCOUNT_STATUSES = ['active', 'archived'] as const;
 

@@ -1,3 +1,4 @@
+export { adjustBalance, type AdjustBalanceInput } from './adjust';
 export {
   deleteTrashedTransactions,
   purgeTrash,
