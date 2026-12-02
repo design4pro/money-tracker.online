@@ -27,12 +27,15 @@ function AppLayout() {
           <Link to="/accounts" className="mr-4 rounded-md">
             <Logo />
           </Link>
-          <nav aria-label="Main" className="flex gap-1">
+          <nav aria-label="Main" className="flex flex-wrap gap-1">
             <Link to="/accounts" className={linkClass} activeProps={activeClass}>
               Accounts
             </Link>
             <Link to="/transactions" className={linkClass} activeProps={activeClass}>
               Transactions
+            </Link>
+            <Link to="/recurring" className={linkClass} activeProps={activeClass}>
+              Recurring
             </Link>
             <Link to="/budget" className={linkClass} activeProps={activeClass}>
               Budget

@@ -28,6 +28,7 @@ import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { GoalsPanel } from '~/components/goals-panel';
 import { PayeesPanel } from '~/components/payees-panel';
+import { RecurringPanel } from '~/components/recurring-panel';
 import { TagsPanel } from '~/components/tags-panel';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransferForm } from '~/components/transfer-form';
@@ -674,5 +675,111 @@ describe('GoalsPanel', () => {
     expect(apiSend).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: 'Confirm delete goal Holiday' }));
     expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/goals/g1');
+  });
+});
+
+describe('RecurringPanel', () => {
+  const account = { id: 'a1', name: 'Wallet', currencyCode: 'USD' } as AccountDto;
+  const rule = {
+    id: 'r1',
+    name: 'Rent',
+    accountId: 'a1',
+    categoryId: null,
+    type: 'expense' as const,
+    amount: '800',
+    note: null,
+    unit: 'month' as const,
+    interval: 1,
+    startDate: '2026-01-01',
+    endDate: null,
+    nextDate: '2026-02-01',
+    autoRecord: false,
+    status: 'active' as const,
+    overdue: true,
+  };
+  beforeEach(() => vi.clearAllMocks());
+
+  it('asks for an account first when there is none', () => {
+    render(<RecurringPanel rules={[]} accounts={[]} categories={[]} onChanged={vi.fn()} />);
+    expect(screen.getByText(/Add an account first/)).toBeInTheDocument();
+  });
+
+  it('creates a rule with the schedule from the form', async () => {
+    apiSend.mockResolvedValue({});
+    render(<RecurringPanel rules={[]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Payment name'), 'Gym');
+    await userEvent.type(screen.getByLabelText('Payment amount'), '29.99');
+    await userEvent.clear(screen.getByLabelText('Repeat every'));
+    await userEvent.type(screen.getByLabelText('Repeat every'), '2');
+    await userEvent.selectOptions(screen.getByLabelText('Repeat unit'), 'week');
+    await userEvent.click(screen.getByLabelText('Record automatically when due'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add payment' }));
+    expect(apiSend).toHaveBeenCalledWith(
+      'POST',
+      '/api/recurring',
+      expect.objectContaining({
+        name: 'Gym',
+        amount: '29.99',
+        accountId: 'a1',
+        type: 'expense',
+        unit: 'week',
+        interval: 2,
+        autoRecord: true,
+        categoryId: null,
+        endDate: null,
+      }),
+    );
+  });
+
+  it('shows the schedule and flags an overdue payment in words', () => {
+    render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
+    const row = screen.getByRole('row', { name: /Rent/ });
+    expect(row).toHaveTextContent('Every month');
+    expect(row).toHaveTextContent('2026-02-01');
+    expect(row).toHaveTextContent('overdue');
+  });
+
+  it('records, skips and pauses through the API', async () => {
+    apiSend.mockResolvedValue({});
+    render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Record Rent now' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/recurring/r1/record');
+    await userEvent.click(screen.getByRole('button', { name: 'Skip next Rent' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/recurring/r1/skip');
+    await userEvent.click(screen.getByRole('button', { name: 'Pause Rent' }));
+    expect(apiSend).toHaveBeenLastCalledWith('PATCH', '/api/recurring/r1', { status: 'paused' });
+  });
+
+  it('offers no record or skip once the rule has ended', () => {
+    render(
+      <RecurringPanel rules={[{ ...rule, nextDate: null }]} accounts={[account]} categories={[]} onChanged={vi.fn()} />,
+    );
+    expect(screen.getByRole('row', { name: /Rent/ })).toHaveTextContent('Ended');
+    expect(screen.queryByRole('button', { name: 'Record Rent now' })).not.toBeInTheDocument();
+  });
+
+  it('edits only the amount, name, end date and automation of an existing rule', async () => {
+    apiSend.mockResolvedValue({});
+    render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit recurring payment Rent' }));
+    expect(screen.getByLabelText('Repeat unit')).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText('Payment amount'));
+    await userEvent.type(screen.getByLabelText('Payment amount'), '850');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/recurring/r1', {
+      name: 'Rent',
+      amount: '850',
+      endDate: null,
+      autoRecord: false,
+    });
+  });
+
+  it('asks for a second click before deleting', async () => {
+    apiSend.mockResolvedValue(undefined);
+    render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete recurring payment Rent' }));
+    expect(apiSend).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete Rent' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/recurring/r1');
   });
 });
