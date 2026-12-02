@@ -3,24 +3,21 @@ import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NAV_ITEMS } from '~/components/app-sidebar';
 import { Button } from '~/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog';
-import { Input } from '~/components/ui/input';
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '~/components/ui/command';
 
 import type { AccountDto } from '@mt/shared';
 
-interface Command {
-  label: string;
-  go: () => void;
-}
-
-/**
- * Jump-to palette opened with Ctrl/Cmd+K or its button. It is a dialog with a search field and a list of buttons,
- * so it works with Tab and Enter and needs no custom widget semantics. Enter runs the first match.
- */
+/** Jump-to palette opened with Ctrl/Cmd+K or its button; cmdk filters, moves with the arrow keys and runs on Enter. */
 export function CommandPalette({ accounts }: { accounts: AccountDto[] }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -33,21 +30,9 @@ export function CommandPalette({ accounts }: { accounts: AccountDto[] }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const commands: Command[] = [
-    ...NAV_ITEMS.map(({ to, label }) => ({ label: `Go to ${label}`, go: () => void navigate({ to }) })),
-    ...accounts
-      .filter((account) => account.status === 'active')
-      .map((account) => ({
-        label: `Transactions of ${account.name}`,
-        go: () => void navigate({ to: '/transactions', search: { accountId: account.id } }),
-      })),
-  ];
-  const matches = commands.filter((command) => command.label.toLowerCase().includes(query.trim().toLowerCase()));
-
-  const run = (command: Command) => {
+  const run = (go: () => void) => {
     setOpen(false);
-    setQuery('');
-    command.go();
+    go();
   };
 
   return (
@@ -55,37 +40,33 @@ export function CommandPalette({ accounts }: { accounts: AccountDto[] }) {
       <Button variant="outline" size="sm" aria-keyshortcuts="Control+K Meta+K" onClick={() => setOpen(true)}>
         <Search aria-hidden="true" />
         Search
-        <kbd className="ml-2 font-mono text-xs text-muted-foreground">Ctrl K</kbd>
+        <kbd className="ml-2 font-mono text-xs text-muted-foreground max-md:hidden">Ctrl K</kbd>
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent aria-describedby={undefined}>
-          <DialogTitle>Search</DialogTitle>
-          <Input
-            aria-label="Search pages and accounts"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && matches[0]) run(matches[0]);
-            }}
-          />
-          <ul className="grid max-h-72 gap-0.5 overflow-y-auto">
-            {matches.map((command) => (
-              <li key={command.label}>
-                <button
-                  type="button"
-                  className="flex min-h-8 w-full items-center rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
-                  onClick={() => run(command)}
-                >
-                  {command.label}
-                </button>
-              </li>
+      <CommandDialog open={open} onOpenChange={setOpen} title="Search" description="Jump to a page or an account.">
+        <CommandInput placeholder="Search pages and accounts" aria-label="Search pages and accounts" />
+        <CommandList>
+          <CommandEmpty>No matches.</CommandEmpty>
+          <CommandGroup heading="Pages">
+            {NAV_ITEMS.map(({ to, label }) => (
+              <CommandItem key={to} onSelect={() => run(() => void navigate({ to }))}>
+                Go to {label}
+              </CommandItem>
             ))}
-          </ul>
-          <p role="status" className="text-sm text-muted-foreground">
-            {matches.length === 0 ? 'No matches.' : `${matches.length} results`}
-          </p>
-        </DialogContent>
-      </Dialog>
+          </CommandGroup>
+          <CommandGroup heading="Accounts">
+            {accounts
+              .filter((account) => account.status === 'active')
+              .map((account) => (
+                <CommandItem
+                  key={account.id}
+                  onSelect={() => run(() => void navigate({ to: '/transactions', search: { accountId: account.id } }))}
+                >
+                  Transactions of {account.name}
+                </CommandItem>
+              ))}
+          </CommandGroup>
+        </CommandList>
+      </CommandDialog>
     </>
   );
 }

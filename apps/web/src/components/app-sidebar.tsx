@@ -1,7 +1,8 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import {
   ArrowLeftRight,
   Download,
+  LogOut,
   LayoutDashboard,
   type LucideIcon,
   PiggyBank,
@@ -13,8 +14,25 @@ import {
   Target,
   Wallet,
 } from 'lucide-react';
+import { useEffect } from 'react';
+import { Logo } from '~/components/logo';
 import { Money } from '~/components/money';
-import { cn } from '~/lib/utils';
+import { Button } from '~/components/ui/button';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarSeparator,
+  useSidebar,
+} from '~/components/ui/sidebar';
+import { authClient } from '~/lib/auth-client';
 
 import type { AccountDto } from '@mt/shared';
 
@@ -32,20 +50,28 @@ export const NAV_ITEMS: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-const rowClass =
-  'flex min-h-8 items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground hover:bg-accent [&_svg]:size-4 [&_svg]:shrink-0';
-
-/** Primary navigation. The current page is marked with `aria-current` (set by the router) and a filled row. */
+/** Primary navigation. The router sets `aria-current` on the open page; `isActive` fills its row. */
 export function MainNav() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   return (
-    <nav aria-label="Main" className="grid gap-0.5">
-      {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-        <Link key={to} to={to} className={cn(rowClass, 'font-medium')} activeProps={{ className: 'bg-accent' }}>
-          <Icon aria-hidden="true" />
-          {label}
-        </Link>
-      ))}
-    </nav>
+    <SidebarGroup>
+      <SidebarGroupContent>
+        <nav aria-label="Main">
+          <SidebarMenu>
+            {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+              <SidebarMenuItem key={to}>
+                <SidebarMenuButton asChild isActive={pathname === to || pathname.startsWith(`${to}/`)}>
+                  <Link to={to}>
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </nav>
+      </SidebarGroupContent>
+    </SidebarGroup>
   );
 }
 
@@ -53,26 +79,69 @@ export function MainNav() {
 export function AccountsNav({ accounts }: { accounts: AccountDto[] }) {
   const active = accounts.filter((account) => account.status === 'active');
   return (
-    <nav aria-label="Accounts" className="grid gap-0.5">
+    <SidebarGroup>
       {/* The nav's own label names the landmark; a heading here would duplicate the page's "Accounts" heading. */}
-      <p aria-hidden="true" className="px-2 pb-1 text-xs font-medium uppercase text-muted-foreground">
-        Accounts
-      </p>
-      {active.length === 0 ? (
-        <p className="px-2 text-sm text-muted-foreground">None yet.</p>
-      ) : (
-        active.map((account) => (
-          <Link
-            key={account.id}
-            to="/transactions"
-            search={{ accountId: account.id }}
-            className={cn(rowClass, 'justify-between gap-3')}
-          >
-            <span className="truncate">{account.name}</span>
-            <Money amount={account.currentBalance} currency={account.currencyCode} className="text-xs" />
-          </Link>
-        ))
-      )}
-    </nav>
+      <SidebarGroupLabel aria-hidden="true">Accounts</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <nav aria-label="Accounts">
+          {active.length === 0 ? (
+            <p className="px-2 text-sm text-muted-foreground">None yet.</p>
+          ) : (
+            <SidebarMenu>
+              {active.map((account) => (
+                <SidebarMenuItem key={account.id}>
+                  <SidebarMenuButton asChild>
+                    <Link to="/transactions" search={{ accountId: account.id }} className="justify-between gap-3">
+                      <span className="truncate">{account.name}</span>
+                      <Money amount={account.currentBalance} currency={account.currencyCode} className="text-xs" />
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          )}
+        </nav>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
+}
+
+/** The app's sidebar: a sheet on narrow screens, a fixed column from 768px. */
+export function AppSidebar({ email, accounts }: { email: string; accounts: AccountDto[] }) {
+  const router = useRouter();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { setOpenMobile } = useSidebar();
+
+  // A link in the opened sheet navigates away, so the sheet closes with it.
+  useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
+
+  return (
+    <Sidebar>
+      <SidebarHeader>
+        <Link to="/dashboard" className="rounded-md px-2 py-1">
+          <Logo />
+        </Link>
+      </SidebarHeader>
+      <SidebarContent>
+        <MainNav />
+        <SidebarSeparator />
+        <AccountsNav accounts={accounts} />
+      </SidebarContent>
+      <SidebarFooter>
+        <span className="truncate px-2 text-sm text-muted-foreground">{email}</span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={async () => {
+            await authClient.signOut();
+            await router.invalidate();
+            await router.navigate({ to: '/login' });
+          }}
+        >
+          <LogOut aria-hidden="true" />
+          Sign out
+        </Button>
+      </SidebarFooter>
+    </Sidebar>
   );
 }
