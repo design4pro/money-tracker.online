@@ -32,3 +32,8 @@ and will be replaced.
 
 Users interacting with a hosted instance of this software must be offered its
 corresponding source: https://github.com/design4pro/money-tracker.online
+
+## Fonts
+
+The web app self-hosts Inter, Sora and JetBrains Mono through the `@fontsource-variable/*`
+packages. All three are licensed under the SIL Open Font License 1.1.
