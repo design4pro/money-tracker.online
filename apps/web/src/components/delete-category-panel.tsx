@@ -53,7 +53,7 @@ export function DeleteCategoryPanel({ category, categories, onDone, onCancel }: 
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg" tabIndex={-1} ref={heading}>
+        <CardTitle role="heading" aria-level={2} className="text-lg" tabIndex={-1} ref={heading}>
           Delete category {category.name}
         </CardTitle>
       </CardHeader>

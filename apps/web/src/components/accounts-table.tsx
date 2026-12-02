@@ -51,7 +51,7 @@ export function AccountsTable({ accounts, onAction }: Props) {
               <TableCell>{account.name}</TableCell>
               <TableCell>{account.category}</TableCell>
               <TableCell>
-                <Badge variant={archived ? 'neutral' : 'success'}>{archived ? 'Archived' : 'Active'}</Badge>
+                <Badge variant={archived ? 'secondary' : 'outline'}>{archived ? 'Archived' : 'Active'}</Badge>
               </TableCell>
               <TableCell className="text-right">
                 <Money amount={account.currentBalance} currency={account.currencyCode} />

@@ -33,3 +33,22 @@ test('on a narrow screen the menu opens and closes with the navigation', async (
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
 });
+
+test('Ctrl+K opens a search that jumps to a page', async ({ page }) => {
+  await signUp(page);
+  await page.keyboard.press('Control+k');
+  const dialog = page.getByRole('dialog', { name: 'Search' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Search pages and accounts').fill('budg');
+  await expect(dialog.getByRole('status')).toHaveText('1 results');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Budget' })).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
+
+test('on a narrow screen the bottom bar links to the main pages', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await signUp(page);
+  await page.getByRole('navigation', { name: 'Quick links' }).getByRole('link', { name: 'Budget' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Budget' })).toBeVisible();
+});

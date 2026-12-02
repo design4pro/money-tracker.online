@@ -102,7 +102,9 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
       ) : (
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle className="text-lg">{editing ? `Edit goal ${editing.name}` : 'Add goal'}</CardTitle>
+            <CardTitle role="heading" aria-level={2} className="text-lg">
+              {editing ? `Edit goal ${editing.name}` : 'Add goal'}
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <form
@@ -171,7 +173,9 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
             <li key={goal.id}>
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">{goal.name}</CardTitle>
+                  <CardTitle role="heading" aria-level={2} className="text-lg">
+                    {goal.name}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-3">
                   <progress

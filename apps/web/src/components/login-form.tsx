@@ -9,22 +9,50 @@ import type { AuthFeaturesDto } from '@mt/shared';
 
 type Mode = 'sign-in' | 'sign-up';
 
+/** Where the link in a verification email lands: the login page, which reports the outcome, then `callbackURL`. */
+export function verificationURL(callbackURL: string): string {
+  return `/login?verified=1&redirect=${encodeURIComponent(callbackURL)}`;
+}
+
+/**
+ * What the login page says after a verification link. Better Auth appends `error` (TOKEN_EXPIRED, INVALID_TOKEN,
+ * ...) to the link's callback URL when the token is rejected; without it the address is verified.
+ */
+export function verificationOutcome(
+  verified: boolean | undefined,
+  error: string | undefined,
+): { notice: string | null; error: string | null } {
+  if (!verified) return { notice: null, error: null };
+  if (!error) return { notice: 'Your email address is verified. Sign in to continue.', error: null };
+  return {
+    notice: null,
+    error:
+      error === 'TOKEN_EXPIRED'
+        ? 'This verification link has expired. Sign in to get a new one.'
+        : 'This verification link is not valid. Sign in to get a new one.',
+  };
+}
+
 /** Email + password form; the same form creates an account in `sign-up` mode. */
 export function LoginForm({
   onSuccess,
   features = { emailVerification: false, google: false, github: false },
   callbackURL = '/accounts',
+  initialNotice = null,
+  initialError = null,
 }: {
   onSuccess: () => void | Promise<void>;
   features?: AuthFeaturesDto;
   /** Where an OAuth sign-in or an email link lands afterwards. */
   callbackURL?: string;
+  initialNotice?: string | null;
+  initialError?: string | null;
 }) {
   const id = useId();
   const [mode, setMode] = useState<Mode>('sign-in');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(initialNotice);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,11 +60,14 @@ export function LoginForm({
     const email = String(form.get('email'));
     const password = String(form.get('password'));
     setError(null);
+    setNotice(null);
     setPending(true);
+    // Signing in with an unverified address sends a new link, so both calls say where it lands.
+    const verifyURL = verificationURL(callbackURL);
     const result =
       mode === 'sign-in'
-        ? await authClient.signIn.email({ email, password })
-        : await authClient.signUp.email({ email, password, name: String(form.get('name')), callbackURL });
+        ? await authClient.signIn.email({ email, password, callbackURL: verifyURL })
+        : await authClient.signUp.email({ email, password, name: String(form.get('name')), callbackURL: verifyURL });
     setPending(false);
     if (result.error) {
       setError(result.error.message ?? 'Something went wrong. Try again.');
@@ -62,7 +93,9 @@ export function LoginForm({
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle>{isSignUp ? 'Create account' : 'Sign in'}</CardTitle>
+        <CardTitle role="heading" aria-level={2}>
+          {isSignUp ? 'Create account' : 'Sign in'}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4">

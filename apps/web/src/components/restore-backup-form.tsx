@@ -61,7 +61,9 @@ export function RestoreBackupForm({ onRestored }: { onRestored: () => void | Pro
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg">Restore from backup</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="text-lg">
+          Restore from backup
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid max-w-md gap-4">

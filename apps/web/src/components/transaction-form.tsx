@@ -30,6 +30,8 @@ interface Props {
   defaultAccountId?: string;
   onDone: () => void | Promise<void>;
   onCancel?: () => void;
+  /** Renders only the form, for a host (such as a dialog) that supplies the frame and the title. */
+  bare?: boolean;
 }
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
@@ -45,6 +47,7 @@ export function TransactionForm({
   defaultAccountId,
   onDone,
   onCancel,
+  bare = false,
 }: Props) {
   const id = useId();
   const editing = transaction !== undefined;
@@ -121,128 +124,133 @@ export function TransactionForm({
   const currencyChanged =
     editing && selectedAccount !== undefined && selectedAccount.currencyCode !== transaction.currencyCode;
 
+  const form = (
+    <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-account`}>Account</Label>
+        <Select
+          id={`${id}-account`}
+          name="accountId"
+          value={selectedAccountId}
+          onChange={(event) => setSelectedAccountId(event.target.value)}
+          required
+        >
+          {accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name}
+            </option>
+          ))}
+        </Select>
+        {currencyChanged && (
+          <p className="text-sm text-muted-foreground">
+            This account uses {selectedAccount?.currencyCode}. Enter the amount in that currency.
+          </p>
+        )}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-type`}>Type</Label>
+        <Select id={`${id}-type`} name="type" defaultValue={transaction?.type ?? 'expense'}>
+          <option value="expense">Expense</option>
+          <option value="income">Income</option>
+        </Select>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-amount`}>Amount</Label>
+        <Input
+          id={`${id}-amount`}
+          name="amount"
+          inputMode="decimal"
+          required
+          defaultValue={transaction?.amount}
+          readOnly={divided}
+          aria-describedby={divided ? `${id}-amount-hint` : undefined}
+          ref={amountField}
+        />
+        {divided && (
+          <p id={`${id}-amount-hint`} className="text-sm text-muted-foreground">
+            Remove the split to change the amount.
+          </p>
+        )}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-date`}>Date</Label>
+        <Input
+          id={`${id}-date`}
+          name="date"
+          type="date"
+          required
+          defaultValue={transaction?.time.slice(0, 10) ?? today()}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-category`}>Category</Label>
+        <Select id={`${id}-category`} name="categoryId" defaultValue={transaction?.categoryId ?? ''}>
+          <option value="">No category</option>
+          {selectable.map((category) => (
+            <option key={category.id} value={category.id}>
+              {categoryPath(category.id, categories)}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-note`}>Note</Label>
+        <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transaction?.note ?? ''} />
+      </div>
+      {payees.length > 0 && (
+        <div className="grid gap-2">
+          <Label htmlFor={`${id}-payee`}>Payee</Label>
+          <Select id={`${id}-payee`} name="payeeId" defaultValue={transaction?.payeeId ?? ''}>
+            <option value="">No payee</option>
+            {payees.map((payee) => (
+              <option key={payee.id} value={payee.id}>
+                {payee.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+      {tags.length > 0 && (
+        <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-6">
+          <legend className="mb-1 text-sm font-medium">Tags</legend>
+          {tags.map((tag) => (
+            <label key={tag.id} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="tagId"
+                value={tag.id}
+                defaultChecked={transaction?.tagIds.includes(tag.id) ?? false}
+              />
+              {tag.name}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div className="grid gap-4 sm:col-span-2 lg:col-span-6">
+        <FormError message={error} />
+        <div className="flex gap-2">
+          <Button type="submit" disabled={pending}>
+            {editing ? 'Save changes' : 'Add transaction'}
+          </Button>
+          {onCancel && (
+            <Button type="button" variant="outline" onClick={onCancel}>
+              Cancel
+            </Button>
+          )}
+        </div>
+      </div>
+    </form>
+  );
+  if (bare) return form;
+
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg">{editing ? 'Edit transaction' : 'Add transaction'}</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="text-lg">
+          {editing ? 'Edit transaction' : 'Add transaction'}
+        </CardTitle>
       </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-account`}>Account</Label>
-            <Select
-              id={`${id}-account`}
-              name="accountId"
-              value={selectedAccountId}
-              onChange={(event) => setSelectedAccountId(event.target.value)}
-              required
-            >
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                </option>
-              ))}
-            </Select>
-            {currencyChanged && (
-              <p className="text-sm text-muted-foreground">
-                This account uses {selectedAccount?.currencyCode}. Enter the amount in that currency.
-              </p>
-            )}
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-type`}>Type</Label>
-            <Select id={`${id}-type`} name="type" defaultValue={transaction?.type ?? 'expense'}>
-              <option value="expense">Expense</option>
-              <option value="income">Income</option>
-            </Select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-amount`}>Amount</Label>
-            <Input
-              id={`${id}-amount`}
-              name="amount"
-              inputMode="decimal"
-              required
-              defaultValue={transaction?.amount}
-              readOnly={divided}
-              aria-describedby={divided ? `${id}-amount-hint` : undefined}
-              ref={amountField}
-            />
-            {divided && (
-              <p id={`${id}-amount-hint`} className="text-sm text-muted-foreground">
-                Remove the split to change the amount.
-              </p>
-            )}
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-date`}>Date</Label>
-            <Input
-              id={`${id}-date`}
-              name="date"
-              type="date"
-              required
-              defaultValue={transaction?.time.slice(0, 10) ?? today()}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-category`}>Category</Label>
-            <Select id={`${id}-category`} name="categoryId" defaultValue={transaction?.categoryId ?? ''}>
-              <option value="">No category</option>
-              {selectable.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {categoryPath(category.id, categories)}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-note`}>Note</Label>
-            <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transaction?.note ?? ''} />
-          </div>
-          {payees.length > 0 && (
-            <div className="grid gap-2">
-              <Label htmlFor={`${id}-payee`}>Payee</Label>
-              <Select id={`${id}-payee`} name="payeeId" defaultValue={transaction?.payeeId ?? ''}>
-                <option value="">No payee</option>
-                {payees.map((payee) => (
-                  <option key={payee.id} value={payee.id}>
-                    {payee.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
-          {tags.length > 0 && (
-            <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-6">
-              <legend className="mb-1 text-sm font-medium">Tags</legend>
-              {tags.map((tag) => (
-                <label key={tag.id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    name="tagId"
-                    value={tag.id}
-                    defaultChecked={transaction?.tagIds.includes(tag.id) ?? false}
-                  />
-                  {tag.name}
-                </label>
-              ))}
-            </fieldset>
-          )}
-          <div className="grid gap-4 sm:col-span-2 lg:col-span-6">
-            <FormError message={error} />
-            <div className="flex gap-2">
-              <Button type="submit" disabled={pending}>
-                {editing ? 'Save changes' : 'Add transaction'}
-              </Button>
-              {onCancel && (
-                <Button type="button" variant="outline" onClick={onCancel}>
-                  Cancel
-                </Button>
-              )}
-            </div>
-          </div>
-        </form>
-      </CardContent>
+      <CardContent>{form}</CardContent>
     </Card>
   );
 }

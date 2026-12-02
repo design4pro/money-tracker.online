@@ -27,7 +27,9 @@ export function ForgotPasswordForm() {
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle>Reset your password</CardTitle>
+        <CardTitle role="heading" aria-level={2}>
+          Reset your password
+        </CardTitle>
         <CardDescription>We will email you a link if an account exists for this address.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -64,7 +66,9 @@ export function ResetPasswordForm({ token, onDone }: { token: string | undefined
     return (
       <Card className="w-full">
         <CardHeader>
-          <CardTitle>Reset link is invalid</CardTitle>
+          <CardTitle role="heading" aria-level={2}>
+            Reset link is invalid
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <p role="alert" className="mb-4 text-sm text-destructive">
@@ -92,7 +96,9 @@ export function ResetPasswordForm({ token, onDone }: { token: string | undefined
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle>Choose a new password</CardTitle>
+        <CardTitle role="heading" aria-level={2}>
+          Choose a new password
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4">

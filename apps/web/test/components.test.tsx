@@ -19,7 +19,7 @@ vi.mock('~/server/api', () => ({ listTransactionsFn: vi.fn() }));
 
 import { AccountsTable } from '~/components/accounts-table';
 import { DashboardView } from '~/components/dashboard-view';
-import { LoginForm } from '~/components/login-form';
+import { LoginForm, verificationOutcome, verificationURL } from '~/components/login-form';
 import { ForgotPasswordForm, ResetPasswordForm } from '~/components/password-reset-forms';
 import { TransactionsTable } from '~/components/transactions-table';
 
@@ -62,7 +62,11 @@ describe('LoginForm', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'a@b.co');
     await userEvent.type(screen.getByLabelText('Password'), 'password123');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(signIn).toHaveBeenCalledWith({ email: 'a@b.co', password: 'password123' });
+    expect(signIn).toHaveBeenCalledWith({
+      email: 'a@b.co',
+      password: 'password123',
+      callbackURL: '/login?verified=1&redirect=%2Faccounts',
+    });
     expect(onSuccess).toHaveBeenCalled();
   });
 
@@ -89,8 +93,30 @@ describe('LoginForm', () => {
       email: 'a@b.co',
       password: 'password123',
       name: 'Ada',
-      callbackURL: '/accounts',
+      callbackURL: '/login?verified=1&redirect=%2Faccounts',
     });
+  });
+});
+
+describe('email verification outcome', () => {
+  it('sends the verification link to the login page, keeping the target', () => {
+    expect(verificationURL('/transactions?month=2026-12')).toBe(
+      '/login?verified=1&redirect=%2Ftransactions%3Fmonth%3D2026-12',
+    );
+  });
+
+  it('confirms a verified address and explains a rejected link', () => {
+    expect(verificationOutcome(undefined, undefined)).toEqual({ notice: null, error: null });
+    expect(verificationOutcome(true, undefined).notice).toBe('Your email address is verified. Sign in to continue.');
+    expect(verificationOutcome(true, 'TOKEN_EXPIRED').error).toMatch(/expired/);
+    expect(verificationOutcome(true, 'INVALID_TOKEN').error).toMatch(/not valid/);
+  });
+
+  it('shows the outcome on the form', () => {
+    render(<LoginForm onSuccess={vi.fn()} initialNotice="Verified." initialError={null} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Verified.');
+    render(<LoginForm onSuccess={vi.fn()} initialError="Link expired." />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Link expired.');
   });
 });
 

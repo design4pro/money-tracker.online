@@ -1,0 +1,67 @@
+import { Button, Heading, Link, Text } from '@react-email/components';
+
+import { EmailLayout } from './layout';
+import { color, font } from './tokens';
+
+export interface ActionEmailProps {
+  /** First name or display name; the greeting is left out when it is empty. */
+  name?: string;
+  /** The one-time link the message is about. */
+  url: string;
+  logoUrl: string;
+  expiresInMinutes: number;
+}
+
+interface ActionCopy {
+  preview: string;
+  heading: string;
+  intro: string;
+  button: string;
+  ignore: string;
+}
+
+const paragraph = { margin: '0 0 16px', fontSize: 16, lineHeight: '24px', color: color.text } as const;
+
+/** Heading, one paragraph, a primary button, the link as text and a note for the reader who did not ask. */
+export function ActionEmail({ name, url, logoUrl, expiresInMinutes, copy }: ActionEmailProps & { copy: ActionCopy }) {
+  return (
+    <EmailLayout preview={copy.preview} logoUrl={logoUrl}>
+      <Heading as="h1" style={{ margin: '0 0 16px', fontSize: 24, lineHeight: '30px', color: color.text }}>
+        {copy.heading}
+      </Heading>
+      <Text style={paragraph}>{name ? `Hi ${name},` : 'Hi,'}</Text>
+      <Text style={paragraph}>{copy.intro}</Text>
+      {/* The class lets the plain-text rendering print the label only, since the link follows as text. */}
+      <Button
+        className="cta"
+        href={url}
+        style={{
+          backgroundColor: color.accent,
+          color: color.accentFg,
+          fontSize: 16,
+          fontWeight: 600,
+          lineHeight: '24px',
+          padding: '12px 24px',
+          borderRadius: 8,
+          textDecoration: 'none',
+          display: 'inline-block',
+        }}
+      >
+        {copy.button}
+      </Button>
+      <Text style={{ ...paragraph, margin: '24px 0 8px', fontSize: 14, lineHeight: '20px', color: color.textSubtle }}>
+        If the button does not work, open this link. It expires in {expiresInMinutes} minutes.
+      </Text>
+      <Text
+        style={{ margin: '0 0 16px', fontSize: 13, lineHeight: '20px', fontFamily: font.mono, wordBreak: 'break-all' }}
+      >
+        <Link href={url} style={{ color: color.link }}>
+          {url}
+        </Link>
+      </Text>
+      <Text style={{ ...paragraph, margin: 0, fontSize: 14, lineHeight: '20px', color: color.textSubtle }}>
+        {copy.ignore}
+      </Text>
+    </EmailLayout>
+  );
+}

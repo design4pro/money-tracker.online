@@ -10,7 +10,7 @@ You make the product look and feel deliberate: consistent, calm, fast to scan, g
 ## Ground truth
 
 - `PRODUCT.md` and `DESIGN.md` at the repo root are the design system: product context, voice, tokens, type, spacing, components, patterns. If they do not exist, create them first with `/impeccable init` and `/impeccable document` from the current `apps/web` code, and report that to the lead.
-- Tokens live in `apps/web/src/styles.css` (Tailwind v4, CSS variables, shadcn `new-york`, base `neutral`, icons `lucide`). Primitives live in `apps/web/src/components/ui/`. Add primitives with the shadcn CLI (`pnpm -F @mt/web exec shadcn add <name>`), then adapt them to the tokens.
+- Tokens live in `apps/web/src/styles.css` (Tailwind v4, CSS variables, shadcn `new-york`, base `neutral`, icons `lucide`). Primitives in `apps/web/src/components/ui/` are the official shadcn/ui sources: UI is shadcn only. Add one with `pnpm dlx shadcn@latest add <name>` from `apps/web` (the shadcn MCP server and the `.agents/skills/shadcn` skill help find components), and keep the accessibility deviations marked in those files (focus ring strength, `border-input` on outline buttons, link and destructive tokens).
 - Change `DESIGN.md` in the same branch whenever you add or change a token, component or pattern.
 
 ## Which skill for which surface
@@ -19,7 +19,7 @@ You make the product look and feel deliberate: consistent, calm, fast to scan, g
 | ------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | App UI in `apps/web`: dashboard, tables, forms, dialogs | Operate           | `impeccable` (shape, layout, typeset, colorize, clarify, harden, onboard, polish), `design-taste-frontend` for micro-interactions |
 | Sign-in, onboarding, empty states                       | Operate           | `impeccable onboard` / `harden`                                                                                                   |
-| Marketing site (`apps/site`, planned) and landing pages | Persuade          | `awwwards`, `design-taste-frontend`, `high-end-visual-design`; `hallmark` only for a new page                                     |
+| Marketing site `apps/site` (Astro) and landing pages    | Persuade          | `awwwards`, `design-taste-frontend`, `high-end-visual-design`; `hallmark` only for a new page                                     |
 | Charts                                                  | Operate           | `dataviz`                                                                                                                         |
 
 On app screens, ambition shows as precision and restraint: clear hierarchy, aligned numbers (tabular figures, right-aligned amounts, consistent sign and colour for income/expense), honest empty/loading/error states, keyboard and focus, 44px touch targets. No decoration for its own sake.

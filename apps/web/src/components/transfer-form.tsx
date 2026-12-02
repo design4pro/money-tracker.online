@@ -16,10 +16,13 @@ export function TransferForm({
   accounts,
   onDone,
   onCancel,
+  bare = false,
 }: {
   accounts: AccountDto[];
   onDone: () => void | Promise<void>;
   onCancel: () => void;
+  /** Renders only the form, for a host (such as a dialog) that supplies the frame and the title. */
+  bare?: boolean;
 }) {
   const id = useId();
   const firstField = useRef<HTMLSelectElement>(null);
@@ -59,64 +62,69 @@ export function TransferForm({
     }
   }
 
+  const form = (
+    <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-from`}>From account</Label>
+        <Select id={`${id}-from`} ref={firstField} value={fromId} onChange={(e) => setFromId(e.target.value)}>
+          {accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name} ({account.currencyCode})
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-to`}>To account</Label>
+        <Select id={`${id}-to`} value={toId} onChange={(e) => setToId(e.target.value)}>
+          {accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name} ({account.currencyCode})
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-date`}>Transfer date</Label>
+        <Input id={`${id}-date`} name="date" type="date" required defaultValue={today()} />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-amount`}>Amount sent{from ? ` (${from.currencyCode})` : ''}</Label>
+        <Input id={`${id}-amount`} name="fromAmount" inputMode="decimal" required />
+      </div>
+      {crossCurrency && (
+        <div className="grid gap-2">
+          <Label htmlFor={`${id}-received`}>Amount received{to ? ` (${to.currencyCode})` : ''}</Label>
+          <Input id={`${id}-received`} name="toAmount" inputMode="decimal" required />
+        </div>
+      )}
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-note`}>Transfer note</Label>
+        <Input id={`${id}-note`} name="note" maxLength={2048} />
+      </div>
+      <div className="grid gap-4 sm:col-span-3">
+        <FormError message={error} />
+        <div className="flex gap-2">
+          <Button type="submit" disabled={pending} className="justify-self-start">
+            Transfer
+          </Button>
+          <Button type="button" variant="outline" onClick={onCancel} className="justify-self-start">
+            Cancel
+          </Button>
+        </div>
+      </div>
+    </form>
+  );
+  if (bare) return form;
+
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg">Transfer between accounts</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="text-lg">
+          Transfer between accounts
+        </CardTitle>
       </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-3">
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-from`}>From account</Label>
-            <Select id={`${id}-from`} ref={firstField} value={fromId} onChange={(e) => setFromId(e.target.value)}>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name} ({account.currencyCode})
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-to`}>To account</Label>
-            <Select id={`${id}-to`} value={toId} onChange={(e) => setToId(e.target.value)}>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name} ({account.currencyCode})
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-date`}>Transfer date</Label>
-            <Input id={`${id}-date`} name="date" type="date" required defaultValue={today()} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-amount`}>Amount sent{from ? ` (${from.currencyCode})` : ''}</Label>
-            <Input id={`${id}-amount`} name="fromAmount" inputMode="decimal" required />
-          </div>
-          {crossCurrency && (
-            <div className="grid gap-2">
-              <Label htmlFor={`${id}-received`}>Amount received{to ? ` (${to.currencyCode})` : ''}</Label>
-              <Input id={`${id}-received`} name="toAmount" inputMode="decimal" required />
-            </div>
-          )}
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-note`}>Transfer note</Label>
-            <Input id={`${id}-note`} name="note" maxLength={2048} />
-          </div>
-          <div className="grid gap-4 sm:col-span-3">
-            <FormError message={error} />
-            <div className="flex gap-2">
-              <Button type="submit" disabled={pending} className="justify-self-start">
-                Transfer
-              </Button>
-              <Button type="button" variant="outline" onClick={onCancel} className="justify-self-start">
-                Cancel
-              </Button>
-            </div>
-          </div>
-        </form>
-      </CardContent>
+      <CardContent>{form}</CardContent>
     </Card>
   );
 }

@@ -109,7 +109,9 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
     <>
       <Card className="mb-6">
         <CardHeader>
-          <CardTitle className="text-lg">Export</CardTitle>
+          <CardTitle role="heading" aria-level={2} className="text-lg">
+            Export
+          </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3">
           <p className="text-sm text-muted-foreground">
@@ -142,7 +144,9 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
 
       <Card className="mb-6">
         <CardHeader>
-          <CardTitle className="text-lg">Import</CardTitle>
+          <CardTitle role="heading" aria-level={2} className="text-lg">
+            Import
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <p id={`${id}-help`} className="mb-4 text-sm text-muted-foreground">

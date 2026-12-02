@@ -43,7 +43,9 @@ export function DeleteUserForm({ email, onDeleted }: Props) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Delete account</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="text-lg">
+          Delete account
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid max-w-md gap-4">

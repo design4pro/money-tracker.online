@@ -38,7 +38,9 @@ export function UserCurrenciesForm({ currencies, selected, onSaved }: Props) {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg">My currencies</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="text-lg">
+          My currencies
+        </CardTitle>
         <CardDescription>
           Only these currencies (plus the base currency and the ones your accounts already use) are offered when you add
           an account. Choose none to see every currency.

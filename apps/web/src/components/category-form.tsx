@@ -71,7 +71,9 @@ export function CategoryForm({ categories, category, onDone, onCancel }: Props) 
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg">{editing ? `Edit category ${category.name}` : 'Add category'}</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="text-lg">
+          {editing ? `Edit category ${category.name}` : 'Add category'}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
