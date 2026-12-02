@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   adjustBalance,
+  applyRevalue,
   checkInvariant,
   ConcurrencyError,
   createTransaction,
@@ -450,5 +451,53 @@ describe('bulk and trash operations', () => {
     await setTransferTrashed(db, { userId: USER, transferId, trashed: true });
     await db.prepare('UPDATE transactions SET deleted_at = ?').bind(day('2026-01-01').getTime()).run();
     expect(await purgeTrash(db, { userId: USER, olderThan: day('2026-02-01') })).toBe(2);
+  });
+
+  it('rewrites the base-currency mirror of an account without touching its own amounts', async () => {
+    await seedAccount('eur', { currency: 'PLN', initial: '100', refInitial: '100' });
+    const spend = await buy('eur', '10');
+    const earn = await createTransaction(db, {
+      userId: USER,
+      accountId: 'eur',
+      type: 'income',
+      amount: '40',
+      refAmount: '40',
+      time: day('2026-01-12'),
+    });
+    const planned = await createTransaction(db, {
+      userId: USER,
+      accountId: 'eur',
+      type: 'expense',
+      amount: '5',
+      refAmount: '5',
+      time: day('2026-01-13'),
+      isPlanned: true,
+    });
+
+    // The base currency changed to PLN at 4 PLN per EUR.
+    await applyRevalue(db, {
+      userId: USER,
+      accountId: 'eur',
+      refInitialBalance: '400',
+      refAmounts: { [spend]: '40', [earn]: '160', [planned]: '20' },
+    });
+
+    const row = await db
+      .prepare('SELECT current_balance c, ref_current_balance r, ref_initial_balance i FROM accounts WHERE id = ?')
+      .bind('eur')
+      .first<{ c: string; r: string; i: string }>();
+    // 400 - 40 + 160; the planned row does not count and the account's own balance is unchanged.
+    expect(row).toEqual({ c: '130', r: '520', i: '400' });
+    const refs = await db
+      .prepare('SELECT amount, ref_amount FROM transactions WHERE account_id = ? ORDER BY time')
+      .bind('eur')
+      .all<{ amount: string; ref_amount: string }>();
+    expect(refs.results.map((r) => [r.amount, r.ref_amount])).toEqual([
+      ['10', '40'],
+      ['40', '160'],
+      ['5', '20'],
+    ]);
+    expect((await history('eur')).at(-1)?.amount).toBe('520');
+    expect((await checkInvariant(db, { accountId: 'eur' })).ok).toBe(true);
   });
 });
