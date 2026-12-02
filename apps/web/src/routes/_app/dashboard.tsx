@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { DashboardView } from '~/components/dashboard-view';
 import { MonthNav } from '~/components/month-nav';
-import { getOverviewFn, listCategoriesFn } from '~/server/api';
+import { getOverviewFn, listCategoriesFn, listTransactionsFn } from '~/server/api';
 
 import { MONTH_PATTERN } from '@mt/shared';
 
@@ -11,15 +11,19 @@ export const Route = createFileRoute('/_app/dashboard')({
   }),
   loaderDeps: ({ search }) => ({ month: search.month }),
   loader: async ({ deps }) => {
-    const [overview, categories] = await Promise.all([getOverviewFn({ data: deps }), listCategoriesFn()]);
-    return { overview, categories };
+    const [overview, categories, page] = await Promise.all([
+      getOverviewFn({ data: deps }),
+      listCategoriesFn(),
+      listTransactionsFn({ data: {} }),
+    ]);
+    return { overview, categories, recent: page.items.slice(0, 5) };
   },
   head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
   component: DashboardPage,
 });
 
 function DashboardPage() {
-  const { overview, categories } = Route.useLoaderData();
+  const { overview, categories, recent } = Route.useLoaderData();
 
   if (!overview) return <p role="alert">The dashboard could not be loaded. Try again.</p>;
   if (!overview.currencyCode) {
@@ -42,7 +46,7 @@ function DashboardPage() {
         <h1 className="text-2xl font-semibold">Dashboard</h1>
         <MonthNav to="/dashboard" month={overview.month} />
       </div>
-      <DashboardView overview={overview} categories={categories} />
+      <DashboardView overview={overview} categories={categories} recent={recent} />
     </>
   );
 }

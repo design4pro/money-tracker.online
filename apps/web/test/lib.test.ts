@@ -3,7 +3,7 @@ import { parseAliases } from '~/lib/aliases';
 import { formatMoney } from '~/lib/money';
 import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
-import { barPercent, largest } from '~/lib/shares';
+import { barPercent, largest, toSlices } from '~/lib/shares';
 import { splitRemainder } from '~/lib/splits';
 
 describe('formatMoney', () => {
@@ -73,5 +73,25 @@ describe('splitRemainder', () => {
     expect(splitRemainder('10', ['4.1', '5.8'])).toBe('0.1');
     expect(splitRemainder('10', ['', 'abc', '10'])).toBe('0');
     expect(splitRemainder('10', ['12'])).toBe('-2');
+  });
+});
+
+describe('toSlices', () => {
+  const row = (n: number, amount: string) => ({ key: `c${n}`, label: `Category ${n}`, amount });
+
+  it('gives each category its share of the total with one decimal', () => {
+    const slices = toSlices([row(1, '200'), row(2, '100')]);
+    expect(slices.map((s) => s.percent)).toEqual([66.7, 33.3]);
+    expect(slices.map((s) => s.series)).toEqual([0, 1]);
+  });
+
+  it('groups the eighth and later categories into "Other"', () => {
+    const slices = toSlices(Array.from({ length: 9 }, (_, i) => row(i, '10')));
+    expect(slices).toHaveLength(8);
+    expect(slices[7]).toMatchObject({ label: 'Other', amount: '20', series: null });
+  });
+
+  it('has no slices without spending', () => {
+    expect(toSlices([])).toEqual([]);
   });
 });

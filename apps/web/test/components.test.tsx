@@ -337,7 +337,7 @@ describe('DashboardView', () => {
   const categories = [{ id: 'c1', name: 'Food', parentId: null, type: 'custom', archived: false }] as CategoryDto[];
 
   it('shows the figures as text, not only as bars', () => {
-    render(<DashboardView overview={overview} categories={categories} />);
+    render(<DashboardView overview={overview} categories={categories} recent={[]} />);
     expect(screen.getByRole('group', { name: 'Net worth' })).toHaveTextContent('$1,484.50');
     expect(screen.getByRole('group', { name: 'Expenses' })).toHaveTextContent('$95.50');
     const category = screen.getByRole('table', { name: 'Spending by category' });
@@ -347,7 +347,7 @@ describe('DashboardView', () => {
   });
 
   it('lists the months newest first with a row header each', () => {
-    render(<DashboardView overview={overview} categories={categories} />);
+    render(<DashboardView overview={overview} categories={categories} recent={[]} />);
     const rows = screen.getAllByRole('row', { name: /20\d\d/ });
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining('March 2026'),
@@ -357,7 +357,7 @@ describe('DashboardView', () => {
   });
 
   it('shows the net worth at the end of each month as text', () => {
-    render(<DashboardView overview={overview} categories={categories} />);
+    render(<DashboardView overview={overview} categories={categories} recent={[]} />);
     const table = screen.getByRole('table', { name: 'Income and expenses by month' });
     expect(screen.getByRole('columnheader', { name: 'Net worth at month end' })).toBeInTheDocument();
     expect(within(table).getByRole('row', { name: /March 2026/ })).toHaveTextContent('$1,484.50');
@@ -365,7 +365,7 @@ describe('DashboardView', () => {
   });
 
   it('says so when nothing was spent', () => {
-    render(<DashboardView overview={{ ...overview, byCategory: [] }} categories={categories} />);
+    render(<DashboardView overview={{ ...overview, byCategory: [] }} categories={categories} recent={[]} />);
     expect(screen.getByText('No spending this month.')).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Spending by category' })).not.toBeInTheDocument();
   });
