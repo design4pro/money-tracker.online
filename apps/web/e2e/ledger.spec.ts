@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { gotoHydrated, signUp } from './helpers';
+import { gotoHydrated, navigateTo, signUp } from './helpers';
 
 async function addAccount(page: Page, name: string, openingBalance: string) {
   await page.getByLabel('Name').fill(name);
@@ -31,7 +31,7 @@ test('accounts and transactions are created and edited through the forms, and ba
   await addAccount(page, 'Savings', '500');
   await expect(accounts.getByRole('row', { name: /Wallet.*\$100\.00/ })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Transactions' }).click();
+  await navigateTo(page, 'Transactions');
   await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
   await addTransaction(page, { account: 'Wallet', amount: '12.5', note: 'Coffee beans', date: '2026-01-10' });
   await addTransaction(page, { account: 'Wallet', amount: '30', note: 'Groceries', date: '2026-01-11' });
@@ -56,7 +56,7 @@ test('accounts and transactions are created and edited through the forms, and ba
   await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
   await expect(table.getByRole('row', { name: /Coffee beans.*-\$20\.00/ })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Accounts' }).click();
+  await navigateTo(page, 'Accounts');
   await expect(accounts.getByRole('row', { name: /Wallet.*\$50\.00/ })).toBeVisible();
   await expect(accounts.getByRole('row', { name: /Savings.*\$500\.00/ })).toBeVisible();
 });
@@ -74,7 +74,7 @@ test('forms announce server-side validation errors and keep the input', async ({
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page.getByLabel('Opening balance')).toHaveValue('abc');
 
-  await page.getByRole('link', { name: 'Transactions' }).click();
+  await navigateTo(page, 'Transactions');
   await page.getByLabel('Amount').fill('0');
   await page.getByRole('button', { name: 'Add transaction' }).click();
   await expect(page.getByRole('alert')).toBeVisible();

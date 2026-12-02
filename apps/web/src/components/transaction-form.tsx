@@ -7,10 +7,11 @@ import { Label } from '~/components/ui/label';
 import { Select } from '~/components/ui/select';
 import { apiSend } from '~/lib/api-client';
 
-import type { AccountDto, TransactionDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, TransactionDto } from '@mt/shared';
 
 interface Props {
   accounts: AccountDto[];
+  categories: CategoryDto[];
   /** When set the form edits this transaction; its account cannot change. */
   transaction?: TransactionDto;
   /** Account preselected in create mode. */
@@ -21,7 +22,7 @@ interface Props {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function TransactionForm({ accounts, transaction, defaultAccountId, onDone, onCancel }: Props) {
+export function TransactionForm({ accounts, categories, transaction, defaultAccountId, onDone, onCancel }: Props) {
   const id = useId();
   const editing = transaction !== undefined;
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +39,7 @@ export function TransactionForm({ accounts, transaction, defaultAccountId, onDon
     const form = event.currentTarget;
     const data = new FormData(event.currentTarget);
     const date = String(data.get('date'));
+    const categoryId = String(data.get('categoryId')) || null;
     const fields = {
       type: String(data.get('type')),
       amount: String(data.get('amount')).trim(),
@@ -52,12 +54,14 @@ export function TransactionForm({ accounts, transaction, defaultAccountId, onDon
         if (fields.type !== transaction.type) changed.type = fields.type;
         if (fields.amount !== transaction.amount) changed.amount = fields.amount;
         if (fields.note !== transaction.note) changed.note = fields.note;
+        if (categoryId !== transaction.categoryId) changed.categoryId = categoryId;
         if (date !== transaction.time.slice(0, 10)) changed.time = `${date}T12:00:00.000Z`;
         if (Object.keys(changed).length > 0) await apiSend('PATCH', `/api/transactions/${transaction.id}`, changed);
       } else {
         await apiSend('POST', '/api/transactions', {
           accountId: String(data.get('accountId')),
           ...fields,
+          categoryId,
           time: `${date}T12:00:00.000Z`,
         });
         form.reset();
@@ -70,6 +74,8 @@ export function TransactionForm({ accounts, transaction, defaultAccountId, onDon
     }
   }
 
+  // Archived categories cannot be picked for new entries, but the one already on the transaction stays selectable.
+  const selectable = categories.filter((c) => c.type === 'custom' && (!c.archived || c.id === transaction?.categoryId));
   const accountName = accounts.find((a) => a.id === transaction?.accountId)?.name;
 
   return (
@@ -78,7 +84,7 @@ export function TransactionForm({ accounts, transaction, defaultAccountId, onDon
         <CardTitle className="text-lg">{editing ? 'Edit transaction' : 'Add transaction'}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
           <div className="grid gap-2">
             <Label htmlFor={`${id}-account`}>Account</Label>
             {editing ? (
@@ -122,10 +128,21 @@ export function TransactionForm({ accounts, transaction, defaultAccountId, onDon
             />
           </div>
           <div className="grid gap-2">
+            <Label htmlFor={`${id}-category`}>Category</Label>
+            <Select id={`${id}-category`} name="categoryId" defaultValue={transaction?.categoryId ?? ''}>
+              <option value="">No category</option>
+              {selectable.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="grid gap-2">
             <Label htmlFor={`${id}-note`}>Note</Label>
             <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transaction?.note ?? ''} />
           </div>
-          <div className="grid gap-4 sm:col-span-2 lg:col-span-5">
+          <div className="grid gap-4 sm:col-span-2 lg:col-span-6">
             <FormError message={error} />
             <div className="flex gap-2">
               <Button type="submit" disabled={pending}>

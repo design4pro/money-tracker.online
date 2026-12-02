@@ -89,7 +89,9 @@ describe('AccountsTable', () => {
 
 describe('TransactionsTable', () => {
   it('shows expenses as negative with the account name', () => {
-    render(<TransactionsTable accounts={[account]} initialPage={{ items: [tx({})], nextCursor: null }} />);
+    render(
+      <TransactionsTable accounts={[account]} categories={[]} initialPage={{ items: [tx({})], nextCursor: null }} />,
+    );
     expect(screen.getByRole('cell', { name: 'Checking' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: /^-.*12\.50/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
@@ -102,6 +104,7 @@ describe('TransactionsTable', () => {
     render(
       <TransactionsTable
         accounts={[account]}
+        categories={[]}
         accountId="a1"
         initialPage={{ items: [tx({})], nextCursor: '1:t1' }}
         loadPage={loadPage}
@@ -111,5 +114,41 @@ describe('TransactionsTable', () => {
     expect(loadPage).toHaveBeenCalledWith({ accountId: 'a1', cursor: '1:t1' });
     expect(await screen.findByRole('cell', { name: 'Rent' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+});
+
+describe('TransactionsTable actions', () => {
+  it('shows the category and a Trash button, and reports the clicked row', async () => {
+    const onTrash = vi.fn();
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        categories={[{ id: 'c1', name: 'Food', color: '#000000', type: 'custom', archived: false, parentId: null }]}
+        initialPage={{ items: [tx({ categoryId: 'c1' })], nextCursor: null }}
+        onTrash={onTrash}
+      />,
+    );
+    expect(screen.getByRole('cell', { name: 'Food' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Trash transaction Coffee' }));
+    expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }));
+    expect(screen.queryByRole('button', { name: /Edit|Restore/ })).not.toBeInTheDocument();
+  });
+
+  it('loads further pages from the trash and offers Restore', async () => {
+    const loadPage = vi.fn().mockResolvedValue({ items: [], nextCursor: null });
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        categories={[]}
+        trashed
+        initialPage={{ items: [tx({})], nextCursor: 'x' }}
+        onRestore={vi.fn()}
+        loadPage={loadPage}
+        emptyText="The trash is empty."
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Restore transaction Coffee' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(loadPage).toHaveBeenCalledWith({ accountId: undefined, cursor: 'x', trashed: true });
   });
 });

@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 
-import type { AccountDto, SessionUserDto, TransactionPageDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, SessionUserDto, SettingsDto, TransactionPageDto } from '@mt/shared';
 
 /** The host is irrelevant for a service binding; it only has to be a valid URL. */
 const API_ORIGIN = 'https://api.internal';
@@ -31,12 +31,23 @@ export const listCurrenciesFn = createServerFn({ method: 'GET' }).handler(
   },
 );
 
+export const listCategoriesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<CategoryDto[]> => {
+  const { data } = await apiGet<CategoryDto[]>('/api/categories');
+  return data ?? [];
+});
+
+export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<SettingsDto> => {
+  const { data } = await apiGet<SettingsDto>('/api/settings');
+  return data ?? { baseCurrencyCode: null };
+});
+
 export const listTransactionsFn = createServerFn({ method: 'GET' })
-  .validator((input: { accountId?: string; cursor?: string }) => input)
+  .validator((input: { accountId?: string; cursor?: string; trashed?: boolean }) => input)
   .handler(async ({ data: input }): Promise<TransactionPageDto> => {
     const query = new URLSearchParams({ limit: '50' });
     if (input.accountId) query.set('accountId', input.accountId);
     if (input.cursor) query.set('cursor', input.cursor);
+    if (input.trashed) query.set('trashed', 'true');
     const { data } = await apiGet<TransactionPageDto>(`/api/transactions?${query}`);
     return data ?? { items: [], nextCursor: null };
   });

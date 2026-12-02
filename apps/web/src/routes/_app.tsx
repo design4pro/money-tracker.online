@@ -31,6 +31,12 @@ function AppLayout() {
             <Link to="/transactions" className={linkClass} activeProps={activeClass}>
               Transactions
             </Link>
+            <Link to="/categories" className={linkClass} activeProps={activeClass}>
+              Categories
+            </Link>
+            <Link to="/settings" className={linkClass} activeProps={activeClass}>
+              Settings
+            </Link>
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <span className="text-sm text-muted-foreground">{user.email}</span>

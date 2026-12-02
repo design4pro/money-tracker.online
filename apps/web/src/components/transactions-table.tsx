@@ -5,35 +5,51 @@ import { formatMoney } from '~/lib/money';
 import { cn } from '~/lib/utils';
 import { listTransactionsFn } from '~/server/api';
 
-import type { AccountDto, TransactionDto, TransactionPageDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, TransactionDto, TransactionPageDto } from '@mt/shared';
+
+/** Names a row for assistive technology: its note, or its id when there is none. */
+const label = (transaction: TransactionDto) => transaction.note ?? transaction.id;
 
 interface Props {
   accounts: AccountDto[];
+  categories: CategoryDto[];
   initialPage: TransactionPageDto;
   accountId?: string;
-  /** Shows an Edit button per row when given. */
+  /** Whether `initialPage` and further pages come from the trash. */
+  trashed?: boolean;
+  /** Each handler adds its button to every row. */
   onEdit?: (transaction: TransactionDto) => void;
+  onTrash?: (transaction: TransactionDto) => void;
+  onRestore?: (transaction: TransactionDto) => void;
+  emptyText?: string;
   /** Fetches the next page; injectable so the component can be tested without a server. */
-  loadPage?: (input: { accountId?: string; cursor: string }) => Promise<TransactionPageDto>;
+  loadPage?: (input: { accountId?: string; cursor: string; trashed?: boolean }) => Promise<TransactionPageDto>;
 }
 
 export function TransactionsTable({
   accounts,
+  categories,
   initialPage,
   accountId,
+  trashed,
   onEdit,
+  onTrash,
+  onRestore,
+  emptyText = 'No transactions yet.',
   loadPage = (data) => listTransactionsFn({ data }),
 }: Props) {
   const [items, setItems] = useState(initialPage.items);
   const [nextCursor, setNextCursor] = useState(initialPage.nextCursor);
   const [loading, setLoading] = useState(false);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
+  const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
+  const hasActions = Boolean(onEdit || onTrash || onRestore);
 
   async function loadMore() {
     if (!nextCursor) return;
     setLoading(true);
     try {
-      const page = await loadPage({ accountId, cursor: nextCursor });
+      const page = await loadPage({ accountId, cursor: nextCursor, trashed });
       setItems((current) => [...current, ...page.items]);
       setNextCursor(page.nextCursor);
     } finally {
@@ -41,7 +57,7 @@ export function TransactionsTable({
     }
   }
 
-  if (items.length === 0) return <p className="text-muted-foreground">No transactions yet.</p>;
+  if (items.length === 0) return <p className="text-muted-foreground">{emptyText}</p>;
 
   return (
     <>
@@ -50,11 +66,12 @@ export function TransactionsTable({
           <TableRow>
             <TableHead scope="col">Date</TableHead>
             <TableHead scope="col">Account</TableHead>
+            <TableHead scope="col">Category</TableHead>
             <TableHead scope="col">Note</TableHead>
             <TableHead scope="col" className="text-right">
               Amount
             </TableHead>
-            {onEdit && (
+            {hasActions && (
               <TableHead scope="col">
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -68,6 +85,7 @@ export function TransactionsTable({
                 <time dateTime={transaction.time}>{new Date(transaction.time).toLocaleDateString()}</time>
               </TableCell>
               <TableCell>{accountNames.get(transaction.accountId) ?? transaction.accountId}</TableCell>
+              <TableCell>{(transaction.categoryId && categoryNames.get(transaction.categoryId)) || ''}</TableCell>
               <TableCell>{transaction.note ?? ''}</TableCell>
               {/* The API stores amounts as positive decimals; the type carries the direction. */}
               <TableCell
@@ -76,16 +94,38 @@ export function TransactionsTable({
                 {transaction.type === 'expense' ? '-' : ''}
                 {formatMoney({ amount: transaction.amount, currency: transaction.currencyCode })}
               </TableCell>
-              {onEdit && (
-                <TableCell>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onEdit(transaction)}
-                    aria-label={`Edit transaction ${transaction.note ?? transaction.id}`}
-                  >
-                    Edit
-                  </Button>
+              {hasActions && (
+                <TableCell className="whitespace-nowrap">
+                  {onEdit && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onEdit(transaction)}
+                      aria-label={`Edit transaction ${label(transaction)}`}
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  {onTrash && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onTrash(transaction)}
+                      aria-label={`Trash transaction ${label(transaction)}`}
+                    >
+                      Trash
+                    </Button>
+                  )}
+                  {onRestore && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onRestore(transaction)}
+                      aria-label={`Restore transaction ${label(transaction)}`}
+                    >
+                      Restore
+                    </Button>
+                  )}
                 </TableCell>
               )}
             </TableRow>
