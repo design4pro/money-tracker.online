@@ -31,16 +31,6 @@ export interface AuthConfig {
   waitUntil?: (promise: Promise<unknown>) => void;
 }
 
-/** Where the verification link lands; the sign-in page turns `verified=1` into a confirmation banner. */
-export const EMAIL_VERIFIED_CALLBACK = '/login?verified=1';
-
-/** Points the link's post-verification redirect at the sign-in page, whichever flow requested the mail. */
-function withVerifiedCallback(link: string): string {
-  const url = new URL(link);
-  url.searchParams.set('callbackURL', EMAIL_VERIFIED_CALLBACK);
-  return url.toString();
-}
-
 /** What the sign-in screen may offer, derived from the same config that drives Better Auth. */
 export function authFeatures(config: Pick<AuthConfig, 'email' | 'google' | 'github'>) {
   return { emailVerification: Boolean(config.email), google: Boolean(config.google), github: Boolean(config.github) };
@@ -79,11 +69,7 @@ export function createAuth(config: AuthConfig) {
         sendOnSignUp: true,
         sendOnSignIn: true,
         sendVerificationEmail: async ({ user, url }) =>
-          deliver({
-            to: user.email,
-            subject: 'Verify your email address',
-            text: `Verify your email: ${withVerifiedCallback(url)}`,
-          }),
+          deliver({ to: user.email, subject: 'Verify your email address', text: `Verify your email: ${url}` }),
       },
     }),
     socialProviders: {

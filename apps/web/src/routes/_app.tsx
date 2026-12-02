@@ -2,6 +2,8 @@ import { createFileRoute, Link, Outlet, redirect, useRouter, useRouterState } fr
 import { LogOut, Menu, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AccountsNav, MainNav } from '~/components/app-sidebar';
+import { BottomNav } from '~/components/bottom-nav';
+import { CommandPalette } from '~/components/command-palette';
 import { Logo } from '~/components/logo';
 import { Button } from '~/components/ui/button';
 import { Separator } from '~/components/ui/separator';
@@ -77,17 +79,19 @@ function AppLayout() {
       </aside>
       <div className="min-w-0 flex-1">
         <div className="sticky top-0 z-10 hidden items-center justify-end border-b bg-background/95 px-8 py-2 backdrop-blur md:flex">
-          <Button asChild size="sm">
+          <CommandPalette accounts={accounts} />
+          <Button asChild size="sm" className="ml-2">
             <Link to="/transactions">
               <Plus aria-hidden="true" />
               New transaction
             </Link>
           </Button>
         </div>
-        <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 md:px-8">
+        <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 pb-24 md:px-8 md:pb-8">
           <Outlet />
         </main>
       </div>
+      <BottomNav />
     </div>
   );
 }

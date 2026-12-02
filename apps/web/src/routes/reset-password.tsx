@@ -14,7 +14,7 @@ function ResetPasswordPage() {
   const navigate = useNavigate();
   return (
     <main id="main" className="mx-auto flex min-h-screen max-w-md items-center px-4">
-      <ResetPasswordForm token={token} onDone={() => navigate({ to: '/login', search: { reset: '1' } })} />
+      <ResetPasswordForm token={token} onDone={() => navigate({ to: '/login', search: { reset: true } })} />
     </main>
   );
 }
