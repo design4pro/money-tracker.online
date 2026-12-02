@@ -274,7 +274,7 @@ Corners are gently rounded: controls 0.5rem, cards and dialogs 0.75rem, small pa
 ### Buttons
 
 - **Shape:** gently rounded (0.5rem), 40px tall, 44px on touch screens.
-- **Primary (orange):** one per screen. In the app shell that is the header's "New transaction". Dialogs have their own primary: the submit button.
+- **Primary (orange):** one per screen. In the app shell that is the header's "New transaction". Dialogs have their own primary: the submit button, and only that one. Other actions in a dialog are outline, such as "Save split" inside the Edit transaction dialog.
 - **Outline:** a page's own "Add …" button and other main toolbar actions. The border uses `border-control`.
 - **Secondary / Ghost:** less important actions and links styled as buttons ("Show trash", "Clear all").
 - **Destructive:** only inside a confirmation dialog, never directly in a row.
@@ -286,16 +286,19 @@ Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one
 
 - Accessible names: the icon button is "Edit account Savings"; the menu button is "More actions for account Savings"; menu items are named by their label.
 - With `collapse`, the icon button hides in the list layout (below a 48rem container) and its action appears first in the menu. Use this when the row is short of space.
-- Focus: when the menu is dismissed, focus goes back to the "…" button. When a menu item opens a dialog, focus stays in the dialog.
+- Focus: when the menu is dismissed, focus goes back to the "…" button. When a menu item opens a dialog, focus moves into the dialog, and when the dialog closes it goes back to the "…" button.
 - Every delete opens a `ConfirmDialog` that names the item ("Delete payee Shop?") and says what happens to related data. There are no "click twice to confirm" buttons.
 - If the delete fails, the dialog stays open and shows the error inside it (`error` prop). The page behind a dialog is hidden from screen readers, so an error there would go unseen.
 
 ### Form dialogs
 
-`FormDialog` (`components/form-dialog.tsx`) holds every "Add …" and "Edit …" form. It is a centred dialog on desktop (`wide` for long forms) and a bottom sheet on phones. Focus moves to the first field when it opens and returns to the button that opened it when it closes. A dialog opened from the URL (`?new=true`) has no such button, so it names one with `returnFocus`: the "New transaction" dialog returns focus to the page's "Add transaction" button. The submit button is the dialog's primary; "Cancel" is outline.
+`FormDialog` (`components/form-dialog.tsx`) holds every "Add …" and "Edit …" form. It is a centred dialog on desktop (`wide` for long forms) and a bottom sheet on phones. The submit button is the dialog's primary; "Cancel" is outline.
+
+- **Focus:** it moves to the first field when the dialog opens. When the dialog closes, it goes back to what opened it: the button, or for a row menu item, the row's "…" button. `useReturnFocus` (`hooks/use-return-focus.ts`) does this for `FormDialog` and `ConfirmDialog`. It notes the opener itself, because forms inside the dialog move focus on their own.
+- If the opener is gone (the row was deleted) or there was none (a dialog opened from the URL, `?new=true`), focus goes to `returnFocus`. The "New transaction" dialog names the page's "Add transaction" button.
 
 - A form in a dialog uses at most three columns side by side, so dates and account names stay readable.
-- A link that opens a dialog on the current page keeps the page's search (`search: (prev) => ({ ...prev, new: true })`). The add-transaction dialog then starts on the account being viewed.
+- A link that opens a dialog on the current page keeps the page's search (`search: (prev) => ({ ...prev, new: true })`). The add-transaction dialog then starts on the account being viewed. The header's "New transaction" drops `trashed`, because no dialog opens in the trash view.
 
 ### Filters
 
@@ -330,6 +333,7 @@ A card groups things that belong together and stand apart from the rest of the p
 ### Inputs and native controls
 
 - Inputs and selects: 40px (44px on touch), `border-control` border, transparent background (a light tint in dark mode), blue focus ring.
+- A select whose chosen value is too long ends in an ellipsis instead of cutting a letter.
 - Checkboxes use the shadcn `Checkbox`. File inputs style their button with the control border. Any remaining native checkbox, radio or `progress` takes `accent-color: accent`.
 - Progress bars use the shadcn `Progress`: an 8px round track in 20% orange with an orange fill. Give it an `aria-label` and an `aria-valuetext` such as "45%".
 
@@ -355,7 +359,7 @@ A card groups things that belong together and stand apart from the rest of the p
 - **Do** show every amount through `Money`, and every date through `formatDate` or `formatDateTime`.
 - **Do** keep one orange primary per screen; make a page's "Add …" button outline.
 - **Do** give number columns a fixed width and right alignment, and let text columns truncate.
-- **Do** switch tables to the two-line list below a 48rem container.
+- **Do** switch tables to the two-line list below a 48rem container. There, column names ("Assigned", "Left") are regular weight and muted in every row, the total row too. A total row keeps the width of the "…" column, so its figures line up with the rows above.
 - **Do** put add and edit forms in a `FormDialog`, and confirm every delete in a `ConfirmDialog`.
 - **Do** use `RowActions` for row actions: one icon button plus a "…" menu.
 - **Do** check every changed screen at 375px and 1280px, in light and dark mode.
