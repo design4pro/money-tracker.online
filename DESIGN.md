@@ -288,10 +288,14 @@ Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one
 - With `collapse`, the icon button hides in the list layout (below a 48rem container) and its action appears first in the menu. Use this when the row is short of space.
 - Focus: when the menu is dismissed, focus goes back to the "…" button. When a menu item opens a dialog, focus stays in the dialog.
 - Every delete opens a `ConfirmDialog` that names the item ("Delete payee Shop?") and says what happens to related data. There are no "click twice to confirm" buttons.
+- If the delete fails, the dialog stays open and shows the error inside it (`error` prop). The page behind a dialog is hidden from screen readers, so an error there would go unseen.
 
 ### Form dialogs
 
-`FormDialog` (`components/form-dialog.tsx`) holds every "Add …" and "Edit …" form. It is a centred dialog on desktop (`wide` for long forms) and a bottom sheet on phones. Focus moves to the first field when it opens and returns to the button that opened it when it closes. The submit button is the dialog's primary; "Cancel" is outline.
+`FormDialog` (`components/form-dialog.tsx`) holds every "Add …" and "Edit …" form. It is a centred dialog on desktop (`wide` for long forms) and a bottom sheet on phones. Focus moves to the first field when it opens and returns to the button that opened it when it closes. A dialog opened from the URL (`?new=true`) has no such button, so it names one with `returnFocus`: the "New transaction" dialog returns focus to the page's "Add transaction" button. The submit button is the dialog's primary; "Cancel" is outline.
+
+- A form in a dialog uses at most three columns side by side, so dates and account names stay readable.
+- A link that opens a dialog on the current page keeps the page's search (`search: (prev) => ({ ...prev, new: true })`). The add-transaction dialog then starts on the account being viewed.
 
 ### Filters
 
@@ -308,12 +312,14 @@ A page that can filter its list has an outline "Filters" button with a count bad
 - **Levels** (no prop): a balance or a total. Plain; danger only when below zero.
 - Amounts never wrap and always use tabular figures. In tables they align right.
 - Money is a decimal string from the API. It is never turned into a JS number; `Intl.NumberFormat` formats the string directly.
+- **Rounding:** the amount is rounded with big.js to the currency's decimals (2 for USD, 3 for KWD, 0 for JPY) before the sign is chosen. So −0.004 USD shows as "USD 0.00", never as a negative zero. Codes Intl does not know keep every decimal.
+- **Bad input:** a value that is not a decimal shows as "—".
 
 ### Dates, percents and counts
 
 - **Date:** "2 Dec 2026" (`formatDate`). Wrap it in `<time dateTime="2026-12-02">`.
 - **Date and time:** "2 Dec 2026, 14:05" (`formatDateTime`), in the reader's time zone.
-- **Percent:** "99.8%", at most one decimal (`formatPercent`).
+- **Percent:** "99.8%", at most one decimal (`formatPercent`). A share that is not zero but rounds to zero shows as "<0.1%".
 - **Count:** grouped, "1,204" (`formatCount`).
 - All of these use one locale, `DISPLAY_LOCALE = 'en-GB'` in `lib/format.ts`. Changing that constant changes every figure in the app.
 
@@ -336,9 +342,11 @@ A card groups things that belong together and stand apart from the rest of the p
 ### Page states
 
 - **Loading:** a 2px orange bar sweeps across the top edge while a page loads (`RouteProgress`), with a screen-reader status. With reduced motion it stays still and pulses.
-- **Error:** `RouteError` renders inside the app shell, so the navigation still works. It says what failed in plain words and offers "Try again", which reloads only that page's data.
+- **Error:** `RouteError` renders inside the app shell, so the navigation still works. It says what failed in plain words and offers "Try again", which reloads only that page's data, and a link to the dashboard. If the shell's own data fails to load, the shell still renders, without the accounts list. Outside the shell (sign-in pages, the root), the error gets the page padding itself.
 - **Not found:** `NotFound` renders inside the shell, with a link back to the dashboard.
-- **Empty:** one sentence that says what is missing and, when there is one, a link to the next step ("Add an account first").
+- Buttons on error and not-found pages are outline, so the header's "New transaction" stays the only primary.
+- **Empty:** a page shows one empty message, never two. Transactions without any account shows only "Add an account first…", not the empty list as well.
+- One sentence says what is missing and, when there is one, links to the next step ("Add an account first").
 
 ## Do's and Don'ts
 

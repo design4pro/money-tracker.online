@@ -52,7 +52,7 @@ export function ActiveFilters({
           <Button
             variant="secondary"
             size="sm"
-            className="h-8 rounded-full pr-2 pl-3 font-normal pointer-coarse:h-10"
+            className="h-8 rounded-full pr-2 pl-3 font-normal pointer-coarse:h-11"
             aria-label={`Remove filter: ${chip.text}`}
             onClick={() => onRemove(chip.key)}
           >
@@ -63,7 +63,7 @@ export function ActiveFilters({
       ))}
       {chips.length > 1 && (
         <li>
-          <Button variant="link" size="sm" className="h-8 px-1 pointer-coarse:h-10" onClick={onClear}>
+          <Button variant="link" size="sm" className="h-8 px-1 pointer-coarse:h-11" onClick={onClear}>
             Clear all
           </Button>
         </li>

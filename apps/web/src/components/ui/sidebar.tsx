@@ -236,6 +236,7 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
   const { toggleSidebar } = useSidebar();
 
   return (
+    // Deviation from shadcn: a 40px target (44px on coarse pointers) instead of size-7, like the other icon buttons.
     <Button
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
