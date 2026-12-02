@@ -1,0 +1,51 @@
+# Agent team
+
+Claude Code in this repo runs as a team. The `lead` agent receives every task and hands its steps to specialists.
+Definitions live in `.claude/agents/`; the project setting `"agent": "lead"` in `.claude/settings.json` makes the
+lead the main thread (subagents cannot start other subagents, so the lead has to be the main thread).
+
+| Agent         | Model  | Does                                                                  | Writes                                 |
+| ------------- | ------ | --------------------------------------------------------------------- | -------------------------------------- |
+| `lead`        | opus   | Classifies the task, picks the pipeline, briefs specialists, reports  | nothing                                |
+| `researcher`  | sonnet | Docs (Cloudflare, context7), codebase, legacy, web, Sentry            | nothing                                |
+| `planner`     | opus   | Implementation plan                                                   | `docs/plans/<slug>.md`                 |
+| `porter`      | sonnet | Maps `legacy/moneymatter` features to the port                        | nothing                                |
+| `implementer` | sonnet | Code, test first, runs the check gate (opus for ledger/DO/migrations) | product code                           |
+| `tester`      | sonnet | vitest + Playwright e2e, full gate, browser checks                    | tests                                  |
+| `verifier`    | opus   | Independent review against the plan and repo rules; PASS/FAIL         | nothing                                |
+| `deployer`    | sonnet | Commit, push branch, PR, CI, staging deploy, Sentry check             | git, PRs, staging                      |
+| `retro`       | sonnet | Retrospective after a merged PR or abandoned task                     | `docs/agents/retros/`, `LEARNINGS.md`  |
+| `improver`    | opus   | Turns repeated lessons into prompt, hook or skill changes (own PR)    | `.claude/**`, `CLAUDE.md`, this folder |
+
+## Pipelines
+
+- Question: `researcher` when sources are needed.
+- Small fix: `implementer` → `verifier` → `deployer`.
+- Feature or bug: `researcher`? → `planner` → `implementer` → `tester` → `verifier` (at most two fix rounds) → `deployer`.
+- Port: `porter` → `planner` → `implementer` → `tester` → `verifier` → `deployer`.
+- Release: `deployer` to staging, smoke e2e, Sentry; production is run by you.
+- After a merge: `retro`. When a lesson repeats: `improver`.
+
+## Guardrails
+
+`.claude/hooks/guard.mjs` runs before every Bash call and blocks production deploys (`wrangler deploy` without
+`--env staging`, the `deploy` scripts), production secrets, remote production D1, pushes to `main`, force pushes and
+`gh pr merge`. Run those yourself.
+
+## Running
+
+- Normal session in this repo: the lead is on by default.
+- One specialist directly: `claude --agent implementer` (or `tester`, `researcher`, …).
+- Lead off for a session: `claude --agent claude`, or set `"agent"` in your `.claude/settings.local.json`.
+
+## Learning loop
+
+`retro` writes `retros/YYYY-MM-DD-<slug>.md` and adds lessons to `LEARNINGS.md`. The lead reads `LEARNINGS.md` at the
+start of each task. `improver` acts on lessons seen twice or more and opens a PR for you to review.
+
+## Tools
+
+Plugins enabled in `.claude/settings.json` supply the MCP servers and skills: Cloudflare (docs, API, `wrangler`,
+`durable-objects`, `workers-best-practices`), Playwright, Chrome DevTools, Sentry, and Matt Pocock's skills (`tdd`,
+`code-review`, `diagnosing-bugs`, `codebase-design`, `domain-modeling`, `pr`, `writing-for-agents`). `.mcp.json` adds
+context7 for library docs.
