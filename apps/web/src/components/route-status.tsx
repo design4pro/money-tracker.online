@@ -1,0 +1,101 @@
+import { Link, useRouter, useRouterState, type ErrorComponentProps } from '@tanstack/react-router';
+import { RotateCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Button } from '~/components/ui/button';
+
+/** A dropped connection shows up as a fetch failure; anything else is a server-side problem. */
+function describe(error: unknown): string {
+  const message = error instanceof Error ? error.message : '';
+  return /fetch|network|load failed/i.test(message)
+    ? 'The connection dropped while the page was loading. Check that you are online, then try again.'
+    : 'Something on our side failed while loading this page. Try again in a moment.';
+}
+
+/**
+ * Shown in place of a page whose data failed to load. It renders inside the app shell, so navigation stays
+ * usable, and "Try again" reloads only the page's data.
+ */
+export function RouteError({ error, reset }: ErrorComponentProps) {
+  const router = useRouter();
+  const [retrying, setRetrying] = useState(false);
+
+  async function retry() {
+    setRetrying(true);
+    try {
+      reset();
+      await router.invalidate();
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  return (
+    <section role="alert" aria-labelledby="route-error-title" className="max-w-xl py-8">
+      <h1 id="route-error-title" className="text-2xl font-semibold">
+        This page didn’t load
+      </h1>
+      <p className="mt-3 text-muted-foreground">{describe(error)}</p>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button onClick={() => void retry()} disabled={retrying}>
+          <RotateCw aria-hidden="true" className={retrying ? 'animate-spin' : undefined} />
+          Try again
+        </Button>
+        <Button variant="outline" asChild>
+          <Link to="/dashboard">Go to the dashboard</Link>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** An address that matches no page, shown inside the shell. */
+export function NotFound() {
+  return (
+    <section aria-labelledby="not-found-title" className="max-w-xl py-8">
+      <h1 id="not-found-title" className="text-2xl font-semibold">
+        Page not found
+      </h1>
+      <p className="mt-3 text-muted-foreground">
+        Nothing lives at this address. It may have moved, or the link may be mistyped.
+      </p>
+      <div className="mt-6">
+        <Button asChild>
+          <Link to="/dashboard">Go to the dashboard</Link>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * A slim bar along the top edge while a page loads. It appears only after 150ms, so quick navigations do not
+ * flicker. Screen readers hear "Loading" through the live region.
+ */
+export function RouteProgress() {
+  const loading = useRouterState({ select: (state) => state.status === 'pending' });
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!loading) {
+      setVisible(false);
+      return;
+    }
+    const timer = setTimeout(() => setVisible(true), 150);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden transition-opacity duration-200 data-[visible=false]:opacity-0"
+        data-visible={visible}
+      >
+        {visible && <div className="route-progress h-full w-1/3 rounded-r-full bg-primary" />}
+      </div>
+      <span role="status" className="sr-only">
+        {visible ? 'Loading' : ''}
+      </span>
+    </>
+  );
+}
