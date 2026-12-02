@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
-import { ArrowLeftRight, SlidersHorizontal } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowLeftRight, Plus, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { ActiveFilters, describeFilters } from '~/components/active-filters';
 import { BulkActions } from '~/components/bulk-actions';
 import { FormDialog } from '~/components/form-dialog';
@@ -83,6 +83,9 @@ function TransactionsPage() {
   const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // The dialog opens from the URL, so no button owns it; focus comes back here when it closes.
+  const addButton = useRef<HTMLAnchorElement>(null);
+  const noAccounts = !trashed && accounts.length === 0;
 
   // Ticked rows belong to the data they were ticked in: a reload or another view clears them.
   useEffect(() => setSelected(new Set()), [loadedAt]);
@@ -121,80 +124,91 @@ function TransactionsPage() {
         </Button>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button variant="outline" onClick={() => setFiltering(true)}>
-          <SlidersHorizontal aria-hidden="true" />
-          Filters
-          {chips.length > 0 && (
-            <Badge variant="secondary" className="tabular-nums">
-              {chips.length}
-              <span className="sr-only"> active</span>
-            </Badge>
-          )}
-        </Button>
-        {!trashed && accounts.length > 1 && (
-          <Button variant="outline" onClick={() => setTransferring(true)}>
-            <ArrowLeftRight aria-hidden="true" />
-            Transfer
-          </Button>
-        )}
-        <ActiveFilters
-          chips={chips}
-          onRemove={(key) => applyFilters({ ...filters, [key]: undefined })}
-          onClear={() => applyFilters({ trashed })}
-        />
-      </div>
-
-      {!trashed && accounts.length === 0 && (
-        <p className="mb-4 text-muted-foreground">
+      {noAccounts ? (
+        <p className="text-muted-foreground">
           Add an account first to record transactions.{' '}
           <Link to="/accounts" className="text-link underline underline-offset-4">
             Go to accounts
           </Link>
         </p>
+      ) : (
+        <>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {!trashed && (
+              // Keeps the current view in the URL, so the dialog preselects the account being viewed.
+              <Button variant="outline" asChild>
+                <Link ref={addButton} to="/transactions" search={(prev) => ({ ...prev, new: true })}>
+                  <Plus aria-hidden="true" />
+                  Add transaction
+                </Link>
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setFiltering(true)}>
+              <SlidersHorizontal aria-hidden="true" />
+              Filters
+              {chips.length > 0 && (
+                <Badge variant="secondary" className="tabular-nums">
+                  {chips.length}
+                  <span className="sr-only"> active</span>
+                </Badge>
+              )}
+            </Button>
+            {!trashed && accounts.length > 1 && (
+              <Button variant="outline" onClick={() => setTransferring(true)}>
+                <ArrowLeftRight aria-hidden="true" />
+                Transfer
+              </Button>
+            )}
+            <ActiveFilters
+              chips={chips}
+              onRemove={(key) => applyFilters({ ...filters, [key]: undefined })}
+              onClear={() => applyFilters({ trashed })}
+            />
+          </div>
+
+          <FormError message={error} />
+          <BulkActions
+            key={String(trashed)}
+            ids={[...selected]}
+            trashed={trashed}
+            categories={categories}
+            onDone={refresh}
+          />
+          {/* Keyed by the view and the load time so "load more" state resets when either changes. */}
+          <TransactionsTable
+            key={`${JSON.stringify(filters)}-${loadedAt}`}
+            accounts={accounts}
+            categories={categories}
+            tags={tags}
+            payees={payees}
+            initialPage={page}
+            filters={filters}
+            onEdit={trashed ? undefined : setEditing}
+            onTrash={trashed ? undefined : (t) => move(t, 'trash')}
+            onRestore={trashed ? (t) => move(t, 'restore') : undefined}
+            emptyText={
+              trashed ? 'The trash is empty.' : chips.length > 0 ? 'No transactions match these filters.' : undefined
+            }
+            selection={{
+              selected,
+              onToggle: (id) =>
+                setSelected((current) => {
+                  const next = new Set(current);
+                  if (!next.delete(id)) next.add(id);
+                  return next;
+                }),
+              onToggleAll: (ids, checked) =>
+                setSelected((current) => {
+                  const next = new Set(current);
+                  ids.forEach((id) => (checked ? next.add(id) : next.delete(id)));
+                  return next;
+                }),
+            }}
+          />
+        </>
       )}
 
-      <FormError message={error} />
-      <BulkActions
-        key={String(trashed)}
-        ids={[...selected]}
-        trashed={trashed}
-        categories={categories}
-        onDone={refresh}
-      />
-      {/* Keyed by the view and the load time so "load more" state resets when either changes. */}
-      <TransactionsTable
-        key={`${JSON.stringify(filters)}-${loadedAt}`}
-        accounts={accounts}
-        categories={categories}
-        tags={tags}
-        payees={payees}
-        initialPage={page}
-        filters={filters}
-        onEdit={trashed ? undefined : setEditing}
-        onTrash={trashed ? undefined : (t) => move(t, 'trash')}
-        onRestore={trashed ? (t) => move(t, 'restore') : undefined}
-        emptyText={
-          trashed ? 'The trash is empty.' : chips.length > 0 ? 'No transactions match these filters.' : undefined
-        }
-        selection={{
-          selected,
-          onToggle: (id) =>
-            setSelected((current) => {
-              const next = new Set(current);
-              if (!next.delete(id)) next.add(id);
-              return next;
-            }),
-          onToggleAll: (ids, checked) =>
-            setSelected((current) => {
-              const next = new Set(current);
-              ids.forEach((id) => (checked ? next.add(id) : next.delete(id)));
-              return next;
-            }),
-        }}
-      />
-
-      <FormDialog open={adding && !trashed} onClose={closeAdding} title="New transaction" wide>
+      <FormDialog open={adding && !trashed} onClose={closeAdding} title="New transaction" wide returnFocus={addButton}>
         {accounts.length === 0 ? (
           <p className="text-muted-foreground">
             Add an account first to record transactions.{' '}

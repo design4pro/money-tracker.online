@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '~/components/ui/sheet';
 import { useIsMobile } from '~/hooks/use-mobile';
@@ -7,7 +7,8 @@ import { cn } from '~/lib/utils';
 /**
  * The frame for an "Add" or "Edit" form: a centred dialog from 768px, a sheet from the bottom edge on phones.
  * Closing it (Escape, the close button, a click outside) calls `onClose`. On opening, focus goes to the first field,
- * unless the form inside has already moved it (the edit form focuses the amount).
+ * unless the form inside has already moved it (the edit form focuses the amount). On closing, focus goes back to the
+ * button that opened it. A dialog opened from the URL has no such button, so it passes `returnFocus` instead.
  */
 export function FormDialog({
   open,
@@ -15,6 +16,7 @@ export function FormDialog({
   title,
   description,
   wide = false,
+  returnFocus,
   children,
 }: {
   open: boolean;
@@ -23,10 +25,17 @@ export function FormDialog({
   description?: string;
   /** For forms with many fields side by side. */
   wide?: boolean;
+  /** Where focus goes when the dialog closes, for a dialog that no button on the page opened. */
+  returnFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const mobile = useIsMobile();
   const onOpenChange = (next: boolean) => !next && onClose();
+  const onCloseAutoFocus = (event: Event) => {
+    if (!returnFocus?.current) return;
+    event.preventDefault();
+    returnFocus.current.focus();
+  };
 
   if (mobile) {
     return (
@@ -34,6 +43,7 @@ export function FormDialog({
         <SheetContent
           side="bottom"
           className="max-h-[92dvh] gap-0 overflow-y-auto rounded-t-xl px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+          onCloseAutoFocus={onCloseAutoFocus}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
           <SheetTitle className="mb-1 pr-12 font-heading text-lg font-semibold">{title}</SheetTitle>
@@ -48,6 +58,7 @@ export function FormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}
+        onCloseAutoFocus={onCloseAutoFocus}
         {...(description ? {} : { 'aria-describedby': undefined })}
       >
         <DialogTitle className="pr-10 font-heading text-lg font-semibold">{title}</DialogTitle>
