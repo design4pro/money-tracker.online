@@ -1,3 +1,4 @@
+import Big from 'big.js';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis } from 'recharts';
 import { Money } from '~/components/money';
 import {
@@ -13,6 +14,10 @@ import type { Slice } from '~/lib/shares';
 /** Fixed chart palette tokens (DESIGN.md, Colors); series 8 and later share the neutral "other". */
 const SERIES_VAR = (series: number | null) =>
   series === null ? 'var(--mt-chart-other)' : `var(--mt-chart-${series + 1})`;
+
+/** A share that rounds to zero but is not zero reads "<0.1%", so a real expense never looks like nothing. */
+const shareText = (slice: Slice<never>) =>
+  slice.percent === 0 && new Big(slice.amount).gt(0) ? `<${formatPercent(0.1)}` : formatPercent(slice.percent);
 
 const SWATCH_SHAPES = [
   'rounded-full',
@@ -62,7 +67,7 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
               style={{ background: SERIES_VAR(slice.series) }}
             />
             <span className="min-w-0 truncate">{slice.label}</span>
-            <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{formatPercent(slice.percent)}</span>
+            <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{shareText(slice)}</span>
             <Money amount={slice.amount} currency={currency} className="min-w-24 shrink-0 text-right" />
           </li>
         ))}

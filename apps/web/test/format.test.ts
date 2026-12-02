@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCount, formatDate, formatMoney, formatPercent, MINUS, negate } from '~/lib/format';
+import { formatCount, formatDate, formatMoney, formatPercent, MINUS, negate, NO_AMOUNT } from '~/lib/format';
 
 /** Intl puts a no-break space between the code and the figure. */
 const nb = (text: string) => text.replace(/ /g, ' ');
@@ -32,6 +32,29 @@ describe('formatMoney', () => {
 
   it('follows the decimals of the currency', () => {
     expect(formatMoney({ amount: '1500', currency: 'JPY' })).toBe(nb('JPY 1,500'));
+  });
+
+  it('shows the largest amounts the ledger stores, to the cent', () => {
+    expect(formatMoney({ amount: '9999999999999.99', currency: 'USD' })).toBe(nb('USD 9,999,999,999,999.99'));
+    expect(formatMoney({ amount: '-9999999999999.99', currency: 'USD' })).toBe(
+      `${MINUS}${nb('USD 9,999,999,999,999.99')}`,
+    );
+  });
+
+  it('rounds to three decimals for KWD', () => {
+    expect(formatMoney({ amount: '1.2345', currency: 'KWD' })).toBe(nb('KWD 1.235'));
+    expect(formatMoney({ amount: '-1234.5', currency: 'KWD' })).toBe(`${MINUS}${nb('KWD 1,234.500')}`);
+  });
+
+  it('decides the sign after rounding, so an amount below the smallest unit is a plain zero', () => {
+    expect(formatMoney({ amount: '-0.004', currency: 'USD' })).toBe(nb('USD 0.00'));
+    expect(formatMoney({ amount: '0.004', currency: 'USD', sign: 'always' })).toBe(nb('USD 0.00'));
+    expect(formatMoney({ amount: '-0.005', currency: 'USD' })).toBe(`${MINUS}${nb('USD 0.01')}`);
+  });
+
+  it('shows a dash for input that is not a decimal', () => {
+    expect(formatMoney({ amount: 'abc', currency: 'USD' })).toBe(NO_AMOUNT);
+    expect(formatMoney({ amount: '', currency: 'BTC!' })).toBe(NO_AMOUNT);
   });
 
   it('keeps every decimal of a non-ISO code, in the same layout', () => {

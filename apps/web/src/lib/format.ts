@@ -11,24 +11,25 @@ export const DISPLAY_LOCALE = 'en-GB';
 export const MINUS = '−';
 const NBSP = ' ';
 
-/** Removes a leading sign from a decimal string. Zero is neither negative nor positive. */
-function splitSign(amount: string): { negative: boolean; zero: boolean; magnitude: string } {
-  const trimmed = amount.trim();
-  const magnitude = trimmed.replace(/^[+-]/, '');
-  let zero = false;
+/** Shown in place of an amount that is not a decimal number. */
+export const NO_AMOUNT = '—';
+
+/** Decimal places Intl shows for an ISO currency (2 for USD, 3 for KWD, 0 for JPY); null for other codes. */
+function currencyDecimals(currency: string): number | null {
   try {
-    zero = new Big(magnitude).eq(0);
+    const options = new Intl.NumberFormat(DISPLAY_LOCALE, { style: 'currency', currency }).resolvedOptions();
+    return options.maximumFractionDigits ?? null;
   } catch {
-    // Not a decimal: printed as given, without a sign of its own.
-    zero = true;
+    return null;
   }
-  return { negative: trimmed.startsWith('-') && !zero, zero, magnitude };
 }
 
 /**
  * Formats a decimal string (the API never sends money as a JS number) for display: the ISO code before the
- * figure, thousands always grouped, a true minus. `Intl.NumberFormat` formats strings exactly, so no digit is
- * lost to floating point. `sign: 'always'` adds "+" to positive amounts, for changes such as a net result.
+ * figure, thousands always grouped, a true minus. The amount is rounded with big.js to the currency's decimals
+ * before the sign is chosen, so −0.004 USD shows as "USD 0.00" and never as a negative zero. `Intl.NumberFormat`
+ * formats the rounded string exactly, so no digit is lost to floating point. `sign: 'always'` adds "+" to positive
+ * amounts, for changes such as a net result. Input that is not a decimal shows as "—".
  */
 export function formatMoney({
   amount,
@@ -39,27 +40,33 @@ export function formatMoney({
   currency: string;
   sign?: 'auto' | 'always';
 }): string {
-  const { negative, zero, magnitude } = splitSign(amount);
-  const positive = !negative && !zero && sign === 'always';
-  const prefix = negative ? MINUS : positive ? '+' : '';
-  let body: string;
+  let value: Big;
   try {
+    // big.js reads a leading minus but not a plus.
+    value = new Big(amount.trim().replace(/^\+/, ''));
+  } catch {
+    return NO_AMOUNT;
+  }
+  const decimals = currencyDecimals(currency);
+  const shown = decimals === null ? value : value.round(decimals, Big.roundHalfUp);
+  const negative = shown.lt(0);
+  const positive = shown.gt(0) && sign === 'always';
+  const prefix = negative ? MINUS : positive ? '+' : '';
+  // Plain notation: big.js would print very small numbers as "1e-8".
+  const magnitude = decimals === null ? shown.abs().toFixed() : shown.abs().toFixed(decimals);
+  let body: string;
+  if (decimals !== null) {
     body = new Intl.NumberFormat(DISPLAY_LOCALE, {
       style: 'currency',
       currency,
       currencyDisplay: 'code',
       useGrouping: 'always',
     }).format(magnitude as unknown as number);
-  } catch {
+  } else {
     // Custom or crypto codes are not ISO currencies for Intl: the same layout, with every decimal kept.
-    let figure = magnitude;
-    try {
-      figure = new Intl.NumberFormat(DISPLAY_LOCALE, { maximumFractionDigits: 20, useGrouping: 'always' }).format(
-        magnitude as unknown as number,
-      );
-    } catch {
-      // Not a number at all: shown as given.
-    }
+    const figure = new Intl.NumberFormat(DISPLAY_LOCALE, { maximumFractionDigits: 20, useGrouping: 'always' }).format(
+      magnitude as unknown as number,
+    );
     body = `${currency}${NBSP}${figure}`;
   }
   return `${prefix}${body}`;
