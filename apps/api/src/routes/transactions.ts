@@ -72,6 +72,7 @@ const listQuery = z.object({
   q: z.string().trim().min(1).max(200).optional(),
   /** Only transactions carrying this tag. */
   tagId: z.string().optional(),
+  payeeId: z.string().optional(),
   isPlanned: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** Cursor from the previous page's `nextCursor`. */
@@ -137,6 +138,7 @@ export const transactionsRoute = new Hono<AppEnv>()
           query.minAmount ? sql`CAST(${t.amount} AS REAL) >= CAST(${query.minAmount} AS REAL)` : undefined,
           query.maxAmount ? sql`CAST(${t.amount} AS REAL) <= CAST(${query.maxAmount} AS REAL)` : undefined,
           query.q ? sql`${t.note} LIKE ${`%${escapeLike(query.q)}%`} ESCAPE '\\'` : undefined,
+          query.payeeId ? eq(t.payeeId, query.payeeId) : undefined,
           query.isPlanned ? eq(t.isPlanned, query.isPlanned === 'true') : undefined,
           query.tagId
             ? inArray(

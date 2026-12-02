@@ -8,6 +8,7 @@ import type {
   CategoryDto,
   SessionUserDto,
   SettingsDto,
+  PayeeDto,
   TagDto,
   TransactionFilters,
   TransactionPageDto,
@@ -47,6 +48,11 @@ export const listCategoriesFn = createServerFn({ method: 'GET' }).handler(async 
 
 export const listTagsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<TagDto[]> => {
   const { data } = await apiGet<TagDto[]>('/api/tags');
+  return data ?? [];
+});
+
+export const listPayeesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<PayeeDto[]> => {
+  const { data } = await apiGet<PayeeDto[]>('/api/payees');
   return data ?? [];
 });
 

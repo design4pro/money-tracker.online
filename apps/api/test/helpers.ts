@@ -9,10 +9,12 @@ export async function resetDatabase() {
     [
       'exchange_rates',
       'user_currencies',
+      'payee_aliases',
       'transaction_tags',
       'tags',
       'balances',
       'transactions',
+      'payees',
       'accounts',
       'categories',
       'user_settings',

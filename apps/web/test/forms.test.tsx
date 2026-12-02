@@ -24,6 +24,7 @@ import { BaseCurrencyForm } from '~/components/base-currency-form';
 import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
+import { PayeesPanel } from '~/components/payees-panel';
 import { TagsPanel } from '~/components/tags-panel';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransferForm } from '~/components/transfer-form';
@@ -482,5 +483,56 @@ describe('TagsPanel', () => {
     expect(apiSend).not.toHaveBeenCalledWith('DELETE', expect.anything());
     await userEvent.click(screen.getByRole('button', { name: 'Confirm delete tag Trip' }));
     expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/tags/t1');
+  });
+});
+
+describe('payees', () => {
+  const payees = [{ id: 'p1', name: 'Shop', aliases: ['SHOP 1'], usage: 2 }];
+  beforeEach(() => vi.clearAllMocks());
+
+  it('adds a payee with its aliases split on commas and newlines', async () => {
+    apiSend.mockResolvedValue({});
+    render(<PayeesPanel payees={[]} onChanged={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Shop');
+    await userEvent.type(screen.getByLabelText('Aliases'), 'A, B , ,A');
+    await userEvent.click(screen.getByRole('button', { name: 'Add payee' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/payees', { name: 'Shop', aliases: ['A', 'B'] });
+  });
+
+  it('renames only when the name changed and always replaces the aliases', async () => {
+    apiSend.mockResolvedValue({});
+    render(<PayeesPanel payees={payees} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit payee Shop' }));
+    await userEvent.clear(screen.getByLabelText('Aliases'));
+    await userEvent.type(screen.getByLabelText('Aliases'), 'X');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payee' }));
+    expect(apiSend).toHaveBeenCalledTimes(1);
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/payees/p1/aliases', { aliases: ['X'] });
+  });
+
+  it('shows a clear message when the name or an alias is taken', async () => {
+    apiSend.mockRejectedValue(new ApiError('conflict', 409));
+    render(<PayeesPanel payees={[]} onChanged={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Shop');
+    await userEvent.click(screen.getByRole('button', { name: 'Add payee' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
+  });
+
+  it('asks for a second click before deleting', async () => {
+    apiSend.mockResolvedValue(undefined);
+    render(<PayeesPanel payees={payees} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete payee Shop' }));
+    expect(apiSend).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete payee Shop' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/payees/p1');
+  });
+
+  it('sets the chosen payee on a new transaction', async () => {
+    apiSend.mockResolvedValue({ id: 'new1' });
+    render(<TransactionForm accounts={[account]} categories={categories} payees={payees} onDone={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Amount'), '5');
+    await userEvent.selectOptions(screen.getByLabelText('Payee'), 'p1');
+    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/transactions/new1/payee', { payeeId: 'p1' });
   });
 });

@@ -879,3 +879,72 @@ describe('tags', () => {
     ).toBe(200);
   });
 });
+
+describe('payees', () => {
+  const payee = async (client: Client, name: string, aliases?: string[]) =>
+    (await client.json('/api/payees', { body: { name, aliases } })).body;
+
+  it('creates payees with aliases, renames and deletes them, refusing duplicates per user', async () => {
+    const shop = await payee(alice, 'Corner Shop', ['SHOP 123', 'CORNER SHP', 'SHOP 123']);
+    expect(shop).toMatchObject({ name: 'Corner Shop', aliases: ['SHOP 123', 'CORNER SHP'], usage: 0 });
+    expect((await alice.json('/api/payees', { body: { name: 'Corner Shop' } })).status).toBe(409);
+    // An alias taken by another payee refuses the whole create, leaving no half-written payee behind.
+    expect((await alice.json('/api/payees', { body: { name: 'Other', aliases: ['SHOP 123'] } })).status).toBe(409);
+    expect((await bob.json('/api/payees', { body: { name: 'Corner Shop', aliases: ['SHOP 123'] } })).status).toBe(201);
+
+    const list = (await alice.json<{ name: string; aliases: string[] }[]>('/api/payees')).body;
+    expect(list.map((p) => [p.name, p.aliases])).toEqual([['Corner Shop', ['CORNER SHP', 'SHOP 123']]]);
+
+    const renamed = await alice.json(`/api/payees/${shop.id}`, { method: 'PATCH', body: { name: 'Shop' } });
+    expect(renamed.body).toEqual({ id: shop.id, name: 'Shop' });
+    expect((await bob.json(`/api/payees/${shop.id}`, { method: 'PATCH', body: { name: 'Mine' } })).status).toBe(404);
+    expect((await alice.json(`/api/payees/${shop.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json<unknown[]>('/api/payees')).body).toEqual([]);
+    expect((await bob.json<unknown[]>('/api/payees')).body).toHaveLength(1);
+  });
+
+  it('replaces aliases as a whole and refuses an alias that another payee owns', async () => {
+    const a = await payee(alice, 'A', ['x']);
+    const b = await payee(alice, 'B');
+    const put = (id: string, list: string[]) =>
+      alice.json(`/api/payees/${id}/aliases`, { method: 'PUT', body: { aliases: list } });
+    expect((await put(b.id, ['x'])).status).toBe(409);
+    expect((await put(a.id, ['y', 'z'])).body).toEqual({ aliases: ['y', 'z'] });
+    expect((await put(b.id, ['x'])).status).toBe(200);
+    expect((await put('missing', [])).status).toBe(404);
+    expect((await bob.json(`/api/payees/${a.id}/aliases`, { method: 'PUT', body: { aliases: [] } })).status).toBe(404);
+  });
+
+  it('sets the payee of a transaction, filters by it, counts usage and keeps transactions on delete', async () => {
+    const account = await createAccount(alice);
+    const shop = await payee(alice, 'Shop');
+    const first = (await alice.json('/api/transactions', { body: { ...expense(account.id, '5'), note: 'one' } })).body;
+    await alice.json('/api/transactions', {
+      body: { ...expense(account.id, '6', '2026-01-11T12:00:00.000Z'), note: 'two' },
+    });
+    const set = (payeeId: string | null) =>
+      alice.json(`/api/transactions/${first.id}/payee`, { method: 'PUT', body: { payeeId } });
+    expect((await set(shop.id)).body).toEqual({ payeeId: shop.id });
+
+    type Row = { note: string; payeeId: string | null };
+    const list = async (query = '') => (await alice.json<{ items: Row[] }>(`/api/transactions${query}`)).body.items;
+    expect((await list(`?payeeId=${shop.id}`)).map((t) => t.note)).toEqual(['one']);
+    expect((await alice.json<{ usage: number }[]>('/api/payees')).body[0]!.usage).toBe(1);
+
+    await alice.json(`/api/payees/${shop.id}`, { method: 'DELETE' });
+    expect((await list()).map((t) => t.payeeId)).toEqual([null, null]);
+
+    expect((await set(null)).body).toEqual({ payeeId: null });
+  });
+
+  it('refuses another user’s payees and transactions', async () => {
+    const account = await createAccount(alice);
+    const theirs = await payee(bob, 'Theirs');
+    const tx = (await alice.json('/api/transactions', { body: expense(account.id, '5') })).body;
+    const put = (client: Client, id: string, payeeId: string | null) =>
+      client.json(`/api/transactions/${id}/payee`, { method: 'PUT', body: { payeeId } });
+    expect((await put(alice, tx.id, theirs.id)).status).toBe(404);
+    expect((await put(bob, tx.id, theirs.id)).status).toBe(404);
+    expect((await put(alice, 'missing', null)).status).toBe(404);
+  });
+});

@@ -8,7 +8,7 @@ import { TransactionsTable } from '~/components/transactions-table';
 import { TransferForm } from '~/components/transfer-form';
 import { Button } from '~/components/ui/button';
 import { apiSend } from '~/lib/api-client';
-import { listAccountsFn, listCategoriesFn, listTagsFn, listTransactionsFn } from '~/server/api';
+import { listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn, listTransactionsFn } from '~/server/api';
 
 import type { TransactionDto, TransactionFilters } from '@mt/shared';
 
@@ -29,6 +29,8 @@ function parseFilters(search: Record<string, unknown>): TransactionFilters {
     minAmount: text(search.minAmount),
     maxAmount: text(search.maxAmount),
     q: text(search.q),
+    tagId: text(search.tagId),
+    payeeId: text(search.payeeId),
     isPlanned:
       search.isPlanned === true || search.isPlanned === 'true'
         ? true
@@ -42,21 +44,22 @@ export const Route = createFileRoute('/_app/transactions')({
   validateSearch: parseFilters,
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [accounts, categories, tags, page] = await Promise.all([
+    const [accounts, categories, tags, payees, page] = await Promise.all([
       listAccountsFn(),
       listCategoriesFn(),
       listTagsFn(),
+      listPayeesFn(),
       listTransactionsFn({ data: deps }),
     ]);
     // `loadedAt` resets the table's "load more" state whenever the data is reloaded.
-    return { accounts, categories, tags, page, loadedAt: Date.now() };
+    return { accounts, categories, tags, payees, page, loadedAt: Date.now() };
   },
   head: () => ({ meta: [{ title: 'Transactions - money-tracker.online' }] }),
   component: TransactionsPage,
 });
 
 function TransactionsPage() {
-  const { accounts, categories, tags, page, loadedAt } = Route.useLoaderData();
+  const { accounts, categories, tags, payees, page, loadedAt } = Route.useLoaderData();
   const filters = Route.useSearch();
   const { accountId, trashed } = filters;
   const navigate = Route.useNavigate();
@@ -109,6 +112,7 @@ function TransactionsPage() {
           accounts={accounts}
           categories={categories}
           tags={tags}
+          payees={payees}
           transaction={editing}
           onDone={refresh}
           onCancel={() => setEditing(null)}
@@ -119,6 +123,7 @@ function TransactionsPage() {
             accounts={accounts}
             categories={categories}
             tags={tags}
+            payees={payees}
             defaultAccountId={accountId}
             onDone={refresh}
           />
@@ -134,6 +139,7 @@ function TransactionsPage() {
         accounts={accounts}
         categories={categories}
         tags={tags}
+        payees={payees}
         filters={filters}
         onApply={(next) => navigate({ search: next })}
       />
@@ -151,6 +157,7 @@ function TransactionsPage() {
         accounts={accounts}
         categories={categories}
         tags={tags}
+        payees={payees}
         initialPage={page}
         filters={filters}
         onEdit={trashed ? undefined : setEditing}

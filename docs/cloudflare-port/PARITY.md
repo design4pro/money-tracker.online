@@ -97,7 +97,8 @@ Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, rese
 | Podsumowanie transakcji, planowane (planned) i ich UI                                 | Brak     | P0 / S              | Flaga `isPlanned` jest w ledgerze, brak UI i podsumowania                 |
 | Wykluczenie ze statystyk, oryginalna waluta                                           | Brak     | P1 / S              |                                                                           |
 | Tagi                                                                                  | Zrobione | P2 / S              | Tagi i filtr gotowe; brak przypomnien (`tag-reminders`) i tagow kategorii |
-| Platnicy (payees), aliasy, ignorowane nazwy                                           | Brak     | P1 / M              |                                                                           |
+| Platnicy (payees) i aliasy: strona, wybor w formularzu, filtr                         | Zrobione | -                   |                                                                           |
+| Ignorowane nazwy platnikow                                                            | Brak     | P2 / S              | Ma sens dopiero z importem CSV                                            |
 | Podzialy (splits)                                                                     | Brak     | P1 / M              | Wplywa na budzety i analityke                                             |
 | Zalaczniki (R2), faktury                                                              | Brak     | P2 / M              | R2, limity, skan nieuzywanych (cron)                                      |
 | Dopasowanie faktur i odczyt paragonow (AI)                                            | Brak     | P3 / M              | Zalezy od AI                                                              |
