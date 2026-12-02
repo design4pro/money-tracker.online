@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
+import { useReturnFocus } from '~/hooks/use-return-focus';
 import { cn } from '~/lib/utils';
 
 export interface RowAction {
@@ -109,6 +110,7 @@ function MenuItem({ item, onPick }: { item: RowAction; onPick: () => void }) {
 /**
  * Asks before an action that cannot be undone. The confirm button names the action, e.g. "Delete payee".
  * A failed action keeps the dialog open and shows `error` inside it, because the page behind the dialog is hidden.
+ * On close, focus goes back to what opened it, as in `FormDialog`.
  */
 export function ConfirmDialog({
   open,
@@ -129,9 +131,14 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const onCloseAutoFocus = useReturnFocus(open);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
-      <DialogContent className="sm:max-w-md" {...(children ? {} : { 'aria-describedby': undefined })}>
+      <DialogContent
+        className="sm:max-w-md"
+        onCloseAutoFocus={onCloseAutoFocus}
+        {...(children ? {} : { 'aria-describedby': undefined })}
+      >
         <DialogTitle className="pr-10 font-heading text-lg font-semibold">{title}</DialogTitle>
         {children && <DialogDescription asChild>{<div className="grid gap-2">{children}</div>}</DialogDescription>}
         <FormError message={error} />

@@ -2,13 +2,15 @@ import type { ReactNode, RefObject } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '~/components/ui/sheet';
 import { useIsMobile } from '~/hooks/use-mobile';
+import { useReturnFocus } from '~/hooks/use-return-focus';
 import { cn } from '~/lib/utils';
 
 /**
  * The frame for an "Add" or "Edit" form: a centred dialog from 768px, a sheet from the bottom edge on phones.
  * Closing it (Escape, the close button, a click outside) calls `onClose`. On opening, focus goes to the first field,
- * unless the form inside has already moved it (the edit form focuses the amount). On closing, focus goes back to the
- * button that opened it. A dialog opened from the URL has no such button, so it passes `returnFocus` instead.
+ * unless the form inside has already moved it (the edit form focuses the amount). On closing, focus goes back to
+ * what opened it: the button, or for a row menu item, the row's "…" button. A dialog opened from the URL has no
+ * opener, so it passes `returnFocus` instead.
  */
 export function FormDialog({
   open,
@@ -25,17 +27,13 @@ export function FormDialog({
   description?: string;
   /** For forms with many fields side by side. */
   wide?: boolean;
-  /** Where focus goes when the dialog closes, for a dialog that no button on the page opened. */
+  /** Where focus goes on close when the opener is gone or there was none (a dialog opened from the URL). */
   returnFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const mobile = useIsMobile();
   const onOpenChange = (next: boolean) => !next && onClose();
-  const onCloseAutoFocus = (event: Event) => {
-    if (!returnFocus?.current) return;
-    event.preventDefault();
-    returnFocus.current.focus();
-  };
+  const onCloseAutoFocus = useReturnFocus(open, returnFocus);
 
   if (mobile) {
     return (

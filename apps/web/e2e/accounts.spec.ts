@@ -7,6 +7,20 @@ test('an account is renamed, adjusted, archived and deleted only while it has no
   await addAccount(page, 'Wallet', '100');
   await addAccount(page, 'Empty', '0');
 
+  // A dialog opened with the keyboard from a row menu gives focus back to that row's "…" button.
+  const more = page.getByRole('button', { name: 'More actions for account Empty' });
+  const editEmpty = page.getByRole('dialog', { name: 'Edit account Empty' });
+  await expect(async () => {
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).focus({ timeout: 2_000 });
+    await page.keyboard.press('Enter');
+    await expect(editEmpty).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await page.keyboard.press('Escape');
+  await expect(editEmpty).toBeHidden();
+  await expect(more).toBeFocused();
+
   await rowAction(page, 'account Wallet', 'Edit');
   const dialog = page.getByRole('dialog', { name: 'Edit account Wallet' });
   await expect(dialog).toBeVisible();
