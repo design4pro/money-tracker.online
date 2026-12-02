@@ -10,6 +10,7 @@ import type {
   SettingsDto,
   BudgetDto,
   GoalDto,
+  OverviewDto,
   PayeeDto,
   RecurringPaymentDto,
   TagDto,
@@ -75,6 +76,13 @@ export const listRecurringFn = createServerFn({ method: 'GET' }).handler(async (
   const { data } = await apiGet<RecurringPaymentDto[]>('/api/recurring');
   return data ?? [];
 });
+
+export const getOverviewFn = createServerFn({ method: 'GET' })
+  .validator((input: { month?: string }) => input)
+  .handler(async ({ data: input }): Promise<OverviewDto | null> => {
+    const { data } = await apiGet<OverviewDto>(`/api/analytics/overview${input.month ? `?month=${input.month}` : ''}`);
+    return data;
+  });
 
 export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<SettingsDto> => {
   const { data } = await apiGet<SettingsDto>('/api/settings');

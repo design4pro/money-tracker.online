@@ -8,6 +8,7 @@ import { lineForCategory, MONTH_PATTERN, monthBounds, type BudgetDto } from '@mt
 
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
+import { countedTransactions } from '../lib/stats';
 import { moneyString, validate } from '../lib/validation';
 
 /** Keeps the `IN (...)` list within D1's bound-parameter limit. */
@@ -53,7 +54,6 @@ export const budgetRoute = new Hono<AppEnv>()
     const userId = c.get('userId');
     const { month: selected } = c.req.valid('query');
     const { start, end } = monthBounds(selected);
-    const t = schema.transactions;
 
     const [settings, lines, lineCategories, assignments, nodes, rows] = await Promise.all([
       db
@@ -75,27 +75,15 @@ export const budgetRoute = new Hono<AppEnv>()
         .select({ id: schema.categories.id, parentId: schema.categories.parentId, type: schema.categories.type })
         .from(schema.categories)
         .where(eq(schema.categories.userId, userId)),
-      // Real, non-transfer money movement only; planned and trashed rows and rows excluded from statistics do not count.
-      db
-        .select({ categoryId: t.categoryId, type: t.type, refAmount: t.refAmount })
-        .from(t)
-        .where(
-          and(
-            eq(t.userId, userId),
-            isNull(t.deletedAt),
-            isNull(t.transferId),
-            eq(t.isPlanned, false),
-            eq(t.excludeFromStats, false),
-            gte(t.time, start),
-            lt(t.time, end),
-          ),
-        ),
+      countedTransactions(db, userId, start, end),
     ]);
 
     const lineOf = new Map(lineCategories.map((row) => [row.categoryId, row.lineId]));
     const spent = new Map<string | null, Big>();
     for (const row of rows) {
       const key = lineForCategory(row.categoryId, nodes, lineOf);
+      // Income only offsets spending as a refund inside a line; income elsewhere (a salary) is not a refund.
+      if (key === null && row.type === 'income') continue;
       const signed = row.type === 'expense' ? new Big(row.refAmount) : new Big(row.refAmount).times(-1);
       spent.set(key, (spent.get(key) ?? new Big(0)).plus(signed));
     }

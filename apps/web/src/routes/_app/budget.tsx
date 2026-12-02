@@ -1,7 +1,6 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { BudgetView } from '~/components/budget-view';
-import { buttonVariants } from '~/components/ui/button';
-import { monthLabel, shiftMonth } from '~/lib/months';
+import { MonthNav } from '~/components/month-nav';
 import { getBudgetFn, listCategoriesFn } from '~/server/api';
 
 import { MONTH_PATTERN } from '@mt/shared';
@@ -42,25 +41,7 @@ function BudgetPage() {
     <>
       <div className="mb-6 flex flex-wrap items-center gap-4">
         <h1 className="text-2xl font-semibold">Budget</h1>
-        <nav aria-label="Month" className="flex items-center gap-2">
-          <Link
-            to="/budget"
-            search={{ month: shiftMonth(budget.month, -1) }}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            Previous month
-          </Link>
-          <span aria-live="polite" className="min-w-36 text-center font-medium">
-            {monthLabel(budget.month)}
-          </span>
-          <Link
-            to="/budget"
-            search={{ month: shiftMonth(budget.month, 1) }}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            Next month
-          </Link>
-        </nav>
+        <MonthNav to="/budget" month={budget.month} />
       </div>
       <BudgetView budget={budget} categories={categories} onChanged={() => router.invalidate()} />
     </>

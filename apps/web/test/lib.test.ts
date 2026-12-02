@@ -3,6 +3,7 @@ import { parseAliases } from '~/lib/aliases';
 import { formatMoney } from '~/lib/money';
 import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
+import { barPercent, largest } from '~/lib/shares';
 
 describe('formatMoney', () => {
   it('formats ISO currencies', () => {
@@ -45,5 +46,23 @@ describe('months', () => {
 
   it('names a month in UTC', () => {
     expect(monthLabel('2026-01')).toBe('January 2026');
+  });
+});
+
+describe('bars', () => {
+  it('gives whole percents of the largest amount, ignoring the sign', () => {
+    expect(barPercent('50.5', '101')).toBe(50);
+    expect(barPercent('-25', '100')).toBe(25);
+    expect(barPercent('0.1', '0.3')).toBe(33);
+    expect(barPercent('200', '100')).toBe(100);
+  });
+
+  it('is zero without a positive maximum', () => {
+    expect(barPercent('5', '0')).toBe(0);
+  });
+
+  it('finds the largest decimal string without float error', () => {
+    expect(largest(['0.1', '0.30000000000000004', '0.3'])).toBe('0.30000000000000004');
+    expect(largest([])).toBe('0');
   });
 });

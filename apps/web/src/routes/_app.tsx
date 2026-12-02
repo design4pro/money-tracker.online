@@ -28,6 +28,9 @@ function AppLayout() {
             <Logo />
           </Link>
           <nav aria-label="Main" className="flex flex-wrap gap-1">
+            <Link to="/dashboard" className={linkClass} activeProps={activeClass}>
+              Dashboard
+            </Link>
             <Link to="/accounts" className={linkClass} activeProps={activeClass}>
               Accounts
             </Link>

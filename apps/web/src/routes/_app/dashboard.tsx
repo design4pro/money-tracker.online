@@ -1,0 +1,48 @@
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { DashboardView } from '~/components/dashboard-view';
+import { MonthNav } from '~/components/month-nav';
+import { getOverviewFn, listCategoriesFn } from '~/server/api';
+
+import { MONTH_PATTERN } from '@mt/shared';
+
+export const Route = createFileRoute('/_app/dashboard')({
+  validateSearch: (search: Record<string, unknown>): { month?: string } => ({
+    month: typeof search.month === 'string' && MONTH_PATTERN.test(search.month) ? search.month : undefined,
+  }),
+  loaderDeps: ({ search }) => ({ month: search.month }),
+  loader: async ({ deps }) => {
+    const [overview, categories] = await Promise.all([getOverviewFn({ data: deps }), listCategoriesFn()]);
+    return { overview, categories };
+  },
+  head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
+  component: DashboardPage,
+});
+
+function DashboardPage() {
+  const { overview, categories } = Route.useLoaderData();
+
+  if (!overview) return <p role="alert">The dashboard could not be loaded. Try again.</p>;
+  if (!overview.currencyCode) {
+    return (
+      <>
+        <h1 className="mb-6 text-2xl font-semibold">Dashboard</h1>
+        <p>
+          Choose a base currency in{' '}
+          <Link to="/settings" className="underline">
+            Settings
+          </Link>{' '}
+          first. The figures are shown in it.
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="mb-6 flex flex-wrap items-center gap-4">
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <MonthNav to="/dashboard" month={overview.month} />
+      </div>
+      <DashboardView overview={overview} categories={categories} />
+    </>
+  );
+}
