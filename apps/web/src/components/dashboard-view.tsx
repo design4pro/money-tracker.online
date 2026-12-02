@@ -70,7 +70,7 @@ export function DashboardView({
       <div className="grid gap-4 lg:grid-cols-3">
         <Card aria-labelledby="trend" className="lg:col-span-2">
           <CardHeader>
-            <CardTitle id="trend" className="text-lg">
+            <CardTitle role="heading" aria-level={2} id="trend" className="text-lg">
               Last {overview.trend.length} months
             </CardTitle>
           </CardHeader>
@@ -126,7 +126,7 @@ export function DashboardView({
 
         <Card aria-labelledby="recent">
           <CardHeader>
-            <CardTitle id="recent" className="text-lg">
+            <CardTitle role="heading" aria-level={2} id="recent" className="text-lg">
               Recent transactions
             </CardTitle>
           </CardHeader>
@@ -151,7 +151,7 @@ export function DashboardView({
 
         <Card aria-labelledby="by-category" className="lg:col-span-3">
           <CardHeader>
-            <CardTitle id="by-category" className="text-lg">
+            <CardTitle role="heading" aria-level={2} id="by-category" className="text-lg">
               Spending by category in {monthLabel(overview.month)}
             </CardTitle>
           </CardHeader>

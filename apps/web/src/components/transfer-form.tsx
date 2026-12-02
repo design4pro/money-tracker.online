@@ -120,7 +120,9 @@ export function TransferForm({
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg">Transfer between accounts</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="text-lg">
+          Transfer between accounts
+        </CardTitle>
       </CardHeader>
       <CardContent>{form}</CardContent>
     </Card>

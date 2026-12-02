@@ -108,7 +108,9 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
     <>
       <Card className="mb-6">
         <CardHeader>
-          <CardTitle className="text-lg">{editing ? `Edit line ${editing.name}` : 'Add budget line'}</CardTitle>
+          <CardTitle role="heading" aria-level={2} className="text-lg">
+            {editing ? `Edit line ${editing.name}` : 'Add budget line'}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <form key={editing?.id ?? 'new'} onSubmit={handleLineSubmit} className="grid gap-4">

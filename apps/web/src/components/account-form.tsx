@@ -47,7 +47,9 @@ export function AccountForm({
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg">Add account</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="text-lg">
+          Add account
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-3">

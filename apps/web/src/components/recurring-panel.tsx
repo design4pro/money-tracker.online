@@ -93,7 +93,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
       ) : (
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle className="text-lg">
+            <CardTitle role="heading" aria-level={2} className="text-lg">
               {editing ? `Edit recurring payment ${editing.name}` : 'Add recurring payment'}
             </CardTitle>
           </CardHeader>
