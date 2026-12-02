@@ -54,6 +54,12 @@ pnpm -F @mt/web db:migrate   # local D1, same state directory `vite dev` uses
 pnpm -F @mt/web dev          # http://localhost:5173, starts the API Worker alongside
 ```
 
+### End-to-end tests
+
+`pnpm -F @mt/web e2e` runs Playwright against `vite dev` (it migrates the local D1 first). Install the browser once with
+`pnpm -F @mt/web exec playwright install chromium`, or point `PLAYWRIGHT_CHROMIUM_PATH` at an existing Chromium.
+Needs `apps/api/.dev.vars` (see above). CI runs the same suite in the `e2e` job.
+
 ## License
 
 AGPL-3.0-only. Users of a hosted instance are entitled to its source (AGPL section 13).
