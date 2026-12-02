@@ -1,8 +1,12 @@
+import { Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Money } from '~/components/money';
+import { RowActions, type RowAction } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { formatDate } from '~/lib/format';
+import { cn } from '~/lib/utils';
 import { listTransactionsFn } from '~/server/api';
 
 import {
@@ -19,17 +23,39 @@ import {
 /** Names a row for assistive technology: its note, or its id when there is none. */
 const label = (transaction: TransactionDto) => transaction.note ?? transaction.id;
 
+/**
+ * List pattern (DESIGN.md, Tables): when the table's container is narrower than 48rem, each row becomes a two-line
+ * grid. Line one: what it was and the amount. Line two: date and account. Header, account and category cells
+ * step aside.
+ */
+const LIST_ROW =
+  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:py-2.5';
+const LIST_ROW_SELECTABLE = '@max-3xl:grid-cols-[2.25rem_minmax(0,1fr)_auto_auto]';
+/** Every cell gets an exact place in the list grid; without a checkbox column each moves one column left. */
+const LIST_PLACE = {
+  check: '@max-3xl:col-start-1 @max-3xl:row-span-2 @max-3xl:row-start-1',
+  date: ['@max-3xl:col-start-1 @max-3xl:row-start-2', '@max-3xl:col-start-2 @max-3xl:row-start-2'],
+  description: ['@max-3xl:col-start-1 @max-3xl:row-start-1', '@max-3xl:col-start-2 @max-3xl:row-start-1'],
+  amount: ['@max-3xl:col-start-2 @max-3xl:row-start-1', '@max-3xl:col-start-3 @max-3xl:row-start-1'],
+  actions: [
+    '@max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1',
+    '@max-3xl:col-start-4 @max-3xl:row-span-2 @max-3xl:row-start-1',
+  ],
+} as const;
+const LIST_CELL = '@max-3xl:p-0';
+const LIST_HIDDEN = '@max-3xl:hidden';
+
 interface Props {
   accounts: AccountDto[];
   categories: CategoryDto[];
-  /** Names the tag ids of each row; the column is hidden when empty. */
+  /** Names the tag ids of each row. */
   tags?: TagDto[];
-  /** Names the payee of each row; the column is hidden when empty. */
+  /** Names the payee of each row. */
   payees?: PayeeDto[];
   initialPage: TransactionPageDto;
   /** The filters `initialPage` was loaded with; further pages are loaded with the same ones. */
   filters?: TransactionFilters;
-  /** Each handler adds its button to every row. */
+  /** Each handler adds its action to every row. */
   onEdit?: (transaction: TransactionDto) => void;
   onTrash?: (transaction: TransactionDto) => void;
   onRestore?: (transaction: TransactionDto) => void;
@@ -67,6 +93,7 @@ export function TransactionsTable({
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const selectable = items.filter((t) => !t.transferId);
   const hasActions = Boolean(onEdit || onTrash || onRestore);
+  const at = selection ? 1 : 0;
 
   async function loadMore() {
     if (!nextCursor) return;
@@ -80,15 +107,15 @@ export function TransactionsTable({
     }
   }
 
-  if (items.length === 0) return <p className="text-muted-foreground">{emptyText}</p>;
+  if (items.length === 0) return <p className="py-6 text-muted-foreground">{emptyText}</p>;
 
   return (
-    <>
-      <Table aria-label="Transactions">
-        <TableHeader>
-          <TableRow>
+    <div className="@container">
+      <Table aria-label="Transactions" className="table-fixed @max-3xl:block">
+        <TableHeader className={LIST_HIDDEN}>
+          <TableRow className="hover:bg-transparent">
             {selection && (
-              <TableHead scope="col" className="w-10">
+              <TableHead scope="col" className="w-11">
                 <Checkbox
                   aria-label="Select all transactions on this page"
                   checked={selectable.length > 0 && selectable.every((t) => selection.selected.has(t.id))}
@@ -101,114 +128,131 @@ export function TransactionsTable({
                 />
               </TableHead>
             )}
-            <TableHead scope="col">Date</TableHead>
-            <TableHead scope="col">Account</TableHead>
-            <TableHead scope="col">Category</TableHead>
-            <TableHead scope="col">Note</TableHead>
-            {payees.length > 0 && <TableHead scope="col">Payee</TableHead>}
-            {tags.length > 0 && <TableHead scope="col">Tags</TableHead>}
-            <TableHead scope="col" className="text-right">
+            <TableHead scope="col" className="w-28">
+              Date
+            </TableHead>
+            <TableHead scope="col">Description</TableHead>
+            <TableHead scope="col" className="w-[17%]">
+              Account
+            </TableHead>
+            <TableHead scope="col" className="w-[17%]">
+              Category
+            </TableHead>
+            <TableHead scope="col" className="w-40 text-right">
               Amount
             </TableHead>
             {hasActions && (
-              <TableHead scope="col">
+              <TableHead scope="col" className="w-22">
                 <span className="sr-only">Actions</span>
               </TableHead>
             )}
           </TableRow>
         </TableHeader>
-        <TableBody>
-          {items.map((transaction) => (
-            <TableRow key={transaction.id}>
-              {selection && (
-                <TableCell>
-                  {/* Transfer legs only change together, so bulk actions never include them. */}
-                  {!transaction.transferId && (
-                    <Checkbox
-                      aria-label={`Select transaction ${label(transaction)}`}
-                      checked={selection.selected.has(transaction.id)}
-                      onCheckedChange={() => selection.onToggle(transaction.id)}
+        <TableBody className="@max-3xl:block">
+          {items.map((transaction) => {
+            const account = accountNames.get(transaction.accountId) ?? transaction.accountId;
+            const payee = transaction.payeeId ? payeeNames.get(transaction.payeeId) : undefined;
+            const category =
+              transaction.splits.length > 0
+                ? `Split: ${transaction.splits.map((s) => (s.categoryId && categoryNames.get(s.categoryId)) || 'No category').join(', ')}`
+                : (transaction.categoryId && categoryNames.get(transaction.categoryId)) || '';
+            const tagText = transaction.tagIds
+              .map((tagId) => tagNames.get(tagId))
+              .filter(Boolean)
+              .join(', ');
+            // The payee leads when there is one; the note follows it on a second, quieter line.
+            const title = payee ?? transaction.note ?? '';
+            const detail = [payee ? transaction.note : null, tagText ? `Tags: ${tagText}` : null]
+              .filter(Boolean)
+              .join(' · ');
+            const actions: RowAction[] = [];
+            if (onTrash)
+              actions.push({
+                label: 'Move to trash',
+                icon: Trash2,
+                destructive: true,
+                onSelect: () => onTrash(transaction),
+              });
+            return (
+              <TableRow
+                key={transaction.id}
+                data-state={selection?.selected.has(transaction.id) ? 'selected' : undefined}
+                className={cn(LIST_ROW, selection && LIST_ROW_SELECTABLE)}
+              >
+                {selection && (
+                  <TableCell className={cn(LIST_CELL, LIST_PLACE.check)}>
+                    {/* Transfer legs only change together, so bulk actions never include them. */}
+                    {!transaction.transferId && (
+                      <Checkbox
+                        aria-label={`Select transaction ${label(transaction)}`}
+                        checked={selection.selected.has(transaction.id)}
+                        onCheckedChange={() => selection.onToggle(transaction.id)}
+                      />
+                    )}
+                  </TableCell>
+                )}
+                <TableCell
+                  className={cn(
+                    LIST_CELL,
+                    'text-muted-foreground tabular-nums @max-3xl:truncate @max-3xl:text-xs',
+                    LIST_PLACE.date[at],
+                  )}
+                >
+                  <time dateTime={transaction.time}>{formatDate(transaction.time)}</time>
+                  {/* In the list layout the account shares the date's line. */}
+                  <span className="hidden @max-3xl:inline"> · {account}</span>
+                </TableCell>
+                <TableCell
+                  className={cn(LIST_CELL, 'truncate', LIST_PLACE.description[at])}
+                  title={[title, detail].filter(Boolean).join(' · ') || undefined}
+                >
+                  {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
+                  <span className="font-medium">{title}</span>
+                  {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
+                </TableCell>
+                <TableCell className={cn('truncate', LIST_HIDDEN)} title={account}>
+                  {account}
+                </TableCell>
+                <TableCell className={cn('truncate', LIST_HIDDEN)} title={category || undefined}>
+                  {category}
+                </TableCell>
+                {/* The API stores amounts as positive decimals; the type carries the direction. */}
+                <TableCell className={cn(LIST_CELL, 'text-right', LIST_PLACE.amount[at])}>
+                  <Money
+                    amount={transaction.amount}
+                    currency={transaction.currencyCode}
+                    flow={transaction.type === 'expense' ? 'out' : 'in'}
+                    className="font-medium"
+                  />
+                </TableCell>
+                {hasActions && (
+                  <TableCell className={cn(LIST_CELL, 'py-1', LIST_PLACE.actions[at])}>
+                    <RowActions
+                      name={`transaction ${label(transaction)}`}
+                      primary={
+                        onRestore
+                          ? { label: 'Restore', icon: RotateCcw, onSelect: () => onRestore(transaction) }
+                          : onEdit && !transaction.transferId
+                            ? { label: 'Edit', icon: Pencil, onSelect: () => onEdit(transaction) }
+                            : undefined
+                      }
+                      items={actions}
+                      collapse
                     />
-                  )}
-                </TableCell>
-              )}
-              <TableCell>
-                <time dateTime={transaction.time}>{new Date(transaction.time).toLocaleDateString()}</time>
-              </TableCell>
-              <TableCell>{accountNames.get(transaction.accountId) ?? transaction.accountId}</TableCell>
-              <TableCell>
-                {transaction.splits.length > 0
-                  ? `Split: ${transaction.splits.map((s) => (s.categoryId && categoryNames.get(s.categoryId)) || 'No category').join(', ')}`
-                  : (transaction.categoryId && categoryNames.get(transaction.categoryId)) || ''}
-              </TableCell>
-              <TableCell>
-                {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
-                {transaction.note ?? ''}
-              </TableCell>
-              {payees.length > 0 && (
-                <TableCell>{(transaction.payeeId && payeeNames.get(transaction.payeeId)) || ''}</TableCell>
-              )}
-              {tags.length > 0 && (
-                <TableCell>
-                  {transaction.tagIds
-                    .map((tagId) => tagNames.get(tagId))
-                    .filter(Boolean)
-                    .join(', ')}
-                </TableCell>
-              )}
-              {/* The API stores amounts as positive decimals; the type carries the direction. */}
-              <TableCell className="text-right">
-                <Money
-                  amount={transaction.amount}
-                  currency={transaction.currencyCode}
-                  flow={transaction.type === 'expense' ? 'out' : 'in'}
-                />
-              </TableCell>
-              {hasActions && (
-                <TableCell className="whitespace-nowrap">
-                  {onEdit && !transaction.transferId && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onEdit(transaction)}
-                      aria-label={`Edit transaction ${label(transaction)}`}
-                    >
-                      Edit
-                    </Button>
-                  )}
-                  {onTrash && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onTrash(transaction)}
-                      aria-label={`Trash transaction ${label(transaction)}`}
-                    >
-                      Trash
-                    </Button>
-                  )}
-                  {onRestore && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onRestore(transaction)}
-                      aria-label={`Restore transaction ${label(transaction)}`}
-                    >
-                      Restore
-                    </Button>
-                  )}
-                </TableCell>
-              )}
-            </TableRow>
-          ))}
+                  </TableCell>
+                )}
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
       {nextCursor && (
         <div className="mt-4 flex justify-center">
           <Button variant="outline" onClick={loadMore} disabled={loading}>
-            {loading ? 'Loading...' : 'Load more'}
+            {loading ? 'Loading…' : 'Load more'}
           </Button>
         </div>
       )}
-    </>
+    </div>
   );
 }

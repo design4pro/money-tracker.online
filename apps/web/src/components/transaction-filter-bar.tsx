@@ -51,7 +51,7 @@ export function TransactionFilterBar({ accounts, categories, tags = [], payees =
       role="search"
       aria-label="Filter transactions"
       onSubmit={handleSubmit}
-      className="mb-4 grid gap-3 rounded-md border p-3 sm:grid-cols-2 lg:grid-cols-4"
+      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
     >
       <Field>
         <FieldLabel htmlFor={field('accountId')}>Filter by account</FieldLabel>
@@ -141,11 +141,11 @@ export function TransactionFilterBar({ accounts, categories, tags = [], payees =
           <NativeSelectOption value="false">Only real</NativeSelectOption>
         </NativeSelect>
       </Field>
-      <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
-        <Button type="submit">Apply filters</Button>
+      <div className="flex flex-wrap justify-end gap-2 pt-2 sm:col-span-full">
         <Button type="button" variant="outline" onClick={() => onApply({ trashed: filters.trashed })}>
           Reset filters
         </Button>
+        <Button type="submit">Apply filters</Button>
       </div>
     </form>
   );
