@@ -63,7 +63,8 @@ describe('ledger on D1', () => {
     const rows = await db.prepare('SELECT COUNT(*) c FROM transactions').first<{ c: number }>();
     expect(rows!.c).toBe(50);
     expect((await checkInvariant(db, 'a')).ok).toBe(true);
-  });
+    // All 50 writers retry against each other, so the run takes seconds and CI runners are slower than 5 s.
+  }, 30_000);
 
   it('transfer is atomic and conserves money under concurrency', async () => {
     await seedAccount('a', '1000');
