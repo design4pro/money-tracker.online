@@ -27,6 +27,7 @@ import { BudgetView } from '~/components/budget-view';
 import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
+import { DeleteUserForm } from '~/components/delete-user-form';
 import { GoalsPanel } from '~/components/goals-panel';
 import { ImportExportPanel } from '~/components/import-export-panel';
 import { PayeesPanel } from '~/components/payees-panel';
@@ -950,5 +951,32 @@ describe('SplitsEditor', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Save split' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('must add up');
+  });
+});
+
+describe('DeleteUserForm', () => {
+  it('sends the typed email and reports success only after the server accepts it', async () => {
+    apiSend.mockResolvedValue(undefined);
+    const onDeleted = vi.fn();
+    const user = userEvent.setup();
+    render(<DeleteUserForm email="me@example.com" onDeleted={onDeleted} />);
+    const submit = screen.getByRole('button', { name: 'Delete my account and data' });
+    expect(submit).toBeDisabled();
+
+    await user.type(screen.getByLabelText('Type me@example.com to confirm'), 'me@example.com');
+    await user.click(submit);
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/account/delete', { confirmEmail: 'me@example.com' });
+    expect(onDeleted).toHaveBeenCalled();
+  });
+
+  it('explains a wrong address and does not report the account as deleted', async () => {
+    apiSend.mockRejectedValue(new ApiError('nope', 422, 'email_mismatch'));
+    const onDeleted = vi.fn();
+    const user = userEvent.setup();
+    render(<DeleteUserForm email="me@example.com" onDeleted={onDeleted} />);
+    await user.type(screen.getByLabelText(/Type me@example.com/), 'other@example.com');
+    await user.click(screen.getByRole('button', { name: 'Delete my account and data' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('not the email address');
+    expect(onDeleted).not.toHaveBeenCalled();
   });
 });

@@ -1805,3 +1805,93 @@ describe('transaction splits', () => {
     expect(budget.unbudgeted).toBe('3.33');
   });
 });
+
+describe('backup and account deletion', () => {
+  const post = (client: Client, body: Record<string, unknown>) => client.json('/api/transactions', { body });
+
+  async function fill(client: Client, note: string) {
+    const account = await createAccount(client, { name: `Wallet ${note}` });
+    const food = (await client.json('/api/categories', { body: { name: `Food ${note}`, color: '#ff0000' } })).body;
+    const tx = (await post(client, { ...expense(account.id, '10'), note, categoryId: food.id })).body;
+    await client.json(`/api/transactions/${tx.id}/splits`, {
+      method: 'PUT',
+      body: { splits: [{ amount: '4', categoryId: food.id }, { amount: '6' }] },
+    });
+    const tag = (await client.json('/api/tags', { body: { name: `tag ${note}`, color: '#00ff00' } })).body;
+    await client.json(`/api/transactions/${tx.id}/tags`, { method: 'PUT', body: { tagIds: [tag.id] } });
+    await client.json('/api/payees', { body: { name: `Shop ${note}`, aliases: [`s-${note}`] } });
+    const line = (await client.json('/api/budget/lines', { body: { name: `Line ${note}`, categoryIds: [food.id] } }))
+      .body;
+    await client.json(`/api/budget/lines/${line.id}/assignments/2026-01`, { method: 'PUT', body: { amount: '50' } });
+    await client.json('/api/goals', { body: { name: `Goal ${note}`, currencyCode: 'USD', targetAmount: '100' } });
+  }
+
+  it('exports only the caller’s data as a downloadable JSON backup', async () => {
+    await fill(alice, 'a');
+    await fill(bob, 'b');
+    const res = await alice.request('/api/export/backup.json');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toMatch(
+      /^attachment; filename="money-tracker-backup-\d{4}-\d{2}-\d{2}\.json"$/,
+    );
+    const backup = (await res.json()) as any;
+    expect(backup).toMatchObject({ format: 'money-tracker-backup', version: 1 });
+    const { data } = backup;
+    expect(data.accounts.map((a: any) => a.name)).toEqual(['Wallet a']);
+    expect(data.transactions.map((t: any) => t.note)).toEqual(['a']);
+    expect(data.transactions[0].amount).toBe('10');
+    expect(data.transactionSplits).toHaveLength(2);
+    expect(data.transactionTags).toHaveLength(1);
+    expect(data.payeeAliases.map((p: any) => p.alias)).toEqual(['s-a']);
+    expect(data.budgetLines.map((l: any) => l.name)).toEqual(['Line a']);
+    expect(data.budgetAssignments).toHaveLength(1);
+    expect(data.goals.map((g: any) => g.name)).toEqual(['Goal a']);
+    expect((await SELF.fetch('https://api.example.com/api/export/backup.json')).status).toBe(401);
+  }, 20_000);
+
+  it('deletes the user and all their data only when the email is repeated, leaving other users alone', async () => {
+    await fill(alice, 'a');
+    await fill(bob, 'b');
+
+    const wrong = await alice.json('/api/account/delete', { body: { confirmEmail: 'bob@example.com' } });
+    expect(wrong).toMatchObject({ status: 422, body: { error: 'email_mismatch' } });
+    expect((await alice.json('/api/accounts')).body).toHaveLength(1);
+
+    expect((await alice.json('/api/account/delete', { body: { confirmEmail: ' Alice@Example.com ' } })).status).toBe(
+      204,
+    );
+    // The session ended with the user.
+    expect((await alice.json('/api/accounts')).status).toBe(401);
+
+    const count = async (sql: string, ...binds: unknown[]) =>
+      (await env.DB.prepare(sql)
+        .bind(...binds)
+        .first<{ n: number }>())!.n;
+    for (const table of [
+      'accounts',
+      'transactions',
+      'transaction_splits',
+      'tags',
+      'payees',
+      'payee_aliases',
+      'categories',
+      'budget_lines',
+      'goals',
+    ]) {
+      expect(await count(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`, alice.userId), table).toBe(0);
+    }
+    expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', alice.userId)).toBe(0);
+
+    // Child tables have no user column: what is left in them is exactly bob's.
+    const bobs = ((await (await bob.request('/api/export/backup.json')).json()) as any).data;
+    for (const [table, rows] of [
+      ['balances', bobs.balances],
+      ['transaction_tags', bobs.transactionTags],
+      ['budget_assignments', bobs.budgetAssignments],
+      ['goal_accounts', bobs.goalAccounts],
+    ] as const) {
+      expect(await count(`SELECT COUNT(*) AS n FROM ${table}`), table).toBe(rows.length);
+    }
+    expect((await bob.json('/api/accounts')).body).toHaveLength(1);
+  }, 20_000);
+});
