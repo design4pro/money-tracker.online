@@ -193,6 +193,68 @@ describe('updateTransaction', () => {
   });
 });
 
+describe('moving a transaction to another account', () => {
+  const txRow = (id: string) =>
+    db
+      .prepare('SELECT account_id a, currency_code c, amount, ref_amount r FROM transactions WHERE id = ?')
+      .bind(id)
+      .first<{ a: string; c: string; amount: string; r: string }>();
+
+  it('takes the contribution off one account and puts it on the other, history included', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '200' });
+    const id = await buy('a', '40', day('2026-01-10'));
+    await updateTransaction(db, { userId: USER, id, accountId: 'b' });
+    expect(await account('a')).toMatchObject({ c: '100', r: '100' });
+    expect(await account('b')).toMatchObject({ c: '160', r: '160' });
+    expect(await history('a')).toEqual([]);
+    expect(await history('b')).toEqual([{ date: '2026-01-10', amount: '160' }]);
+    expect(await txRow(id)).toMatchObject({ a: 'b', c: 'USD', amount: '40' });
+    for (const accountId of ['a', 'b']) expect((await checkInvariant(db, { accountId })).ok).toBe(true);
+  });
+
+  it('can change amount and type in the same step, and needs a new amount for another currency', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('p', { currency: 'PLN', initial: '1000', refInitial: '250' });
+    const id = await buy('a', '40');
+    await expect(updateTransaction(db, { userId: USER, id, accountId: 'p' })).rejects.toBeInstanceOf(ValidationError);
+    expect(await account('a')).toMatchObject({ c: '60' });
+
+    await updateTransaction(db, { userId: USER, id, accountId: 'p', amount: '160', type: 'income' });
+    expect(await account('a')).toMatchObject({ c: '100', r: '100' });
+    expect(await account('p')).toMatchObject({ c: '1160', r: '290' }); // 160 PLN in, base value 40 kept
+    expect(await txRow(id)).toMatchObject({ a: 'p', c: 'PLN', amount: '160', r: '40' });
+    for (const accountId of ['a', 'p']) expect((await checkInvariant(db, { accountId })).ok).toBe(true);
+  });
+
+  it('moves a planned or trashed row without touching either balance', async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    const planned = await buy('a', '10', day('2026-01-10'), { isPlanned: true });
+    const trashed = await buy('a', '20');
+    await trashTransaction(db, { userId: USER, id: trashed });
+    await updateTransaction(db, { userId: USER, id: planned, accountId: 'b' });
+    await updateTransaction(db, { userId: USER, id: trashed, accountId: 'b' });
+    expect(await account('a')).toMatchObject({ c: '100' });
+    expect(await account('b')).toMatchObject({ c: '100' });
+    await restoreTransaction(db, { userId: USER, id: trashed });
+    expect(await account('b')).toMatchObject({ c: '80' }); // restored where it now lives
+    expect((await checkInvariant(db, { accountId: 'b' })).ok).toBe(true);
+  });
+
+  it("refuses another user's account and an unknown one, and changes nothing", async () => {
+    await seedAccount('a');
+    await seedAccount('theirs', { user: 'u2' });
+    const id = await buy('a', '30');
+    await expect(updateTransaction(db, { userId: USER, id, accountId: 'theirs' })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    await expect(updateTransaction(db, { userId: USER, id, accountId: 'nope' })).rejects.toBeInstanceOf(NotFoundError);
+    expect(await account('a')).toMatchObject({ c: '70' });
+    expect((await txRow(id))!.a).toBe('a');
+  });
+});
+
 describe('createTransfer', () => {
   it('moves money between currencies atomically with linked legs', async () => {
     await seedAccount('usd', { initial: '1000' });

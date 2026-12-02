@@ -2,7 +2,7 @@ import Big from 'big.js';
 
 import { positiveAmount, signedAmount, type TransactionType } from './amounts';
 import { rebuildBalances } from './balances';
-import { withCas } from './cas';
+import { casBalances, readAccount, withCas, withCasPair } from './cas';
 import { NotFoundError, ValidationError } from './errors';
 
 export interface CreateTransactionInput {
@@ -22,7 +22,8 @@ export interface CreateTransactionInput {
 export interface UpdateTransactionInput {
   userId: string;
   id: string;
-  /** Only the given fields change. The account of a transaction cannot be changed. */
+  /** Only the given fields change. A different `accountId` moves the transaction; `amount` is then required when the currencies differ. */
+  accountId?: string;
   type?: TransactionType;
   amount?: string;
   refAmount?: string;
@@ -155,6 +156,8 @@ export async function restoreTransaction(db: D1Database, p: { userId: string; id
 /**
  * Edits a transaction. The balance moves by the difference between what the row contributed before and what it
  * contributes after: a trashed or planned row contributes nothing, so editing it only rewrites the row.
+ * With a different `accountId` the old contribution leaves one account and the new one lands on the other, in one
+ * atomic batch.
  */
 export async function updateTransaction(db: D1Database, input: UpdateTransactionInput): Promise<void> {
   const old = await readTransaction(db, input.id, input.userId);
@@ -167,38 +170,84 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
   const contributes = (isPlanned: number) => !trashed && isPlanned === 0;
   const effect = (t: TransactionType, value: string, isPlanned: number) =>
     contributes(isPlanned) ? signedAmount(t, value) : new Big(0);
+  const oldEffect = effect(old.type, old.amount, old.is_planned);
+  const oldRefEffect = effect(old.type, old.ref_amount, old.is_planned);
+  const newEffect = effect(type, amount, planned);
+  const newRefEffect = effect(type, refAmount, planned);
 
-  await withCas(db, {
-    accountId: old.account_id,
-    userId: input.userId,
-    plan: () => ({
-      delta: effect(type, amount, planned).minus(effect(old.type, old.amount, old.is_planned)),
-      refDelta: effect(type, refAmount, planned).minus(effect(old.type, old.ref_amount, old.is_planned)),
-      followUps: [
-        db
-          .prepare(
-            `UPDATE transactions
-             SET type = ?, amount = ?, ref_amount = ?, time = ?, category_id = ?, note = ?, is_planned = ?,
-                 updated_at = unixepoch('subsec') * 1000
-             WHERE id = ? AND user_id = ? AND is_planned = ? AND (deleted_at IS NOT NULL) = ? AND changes() = 1`,
-          )
-          .bind(
-            type,
-            amount,
-            refAmount,
-            input.time?.getTime() ?? old.time,
-            input.categoryId === undefined ? old.category_id : input.categoryId,
-            input.note === undefined ? old.note : input.note,
-            planned,
-            input.id,
-            input.userId,
-            old.is_planned,
-            trashed ? 1 : 0,
-          ),
-      ],
-    }),
-  });
-  if (contributes(old.is_planned) || contributes(planned)) {
-    await rebuildBalances(db, { accountId: old.account_id, userId: input.userId });
+  /** Rewrites the row; guarded by the state it was read in and by the CAS statement before it. */
+  const rewriteRow = (target: { accountId: string; currencyCode?: string }) =>
+    db
+      .prepare(
+        `UPDATE transactions
+         SET account_id = ?, currency_code = COALESCE(?, currency_code), type = ?, amount = ?, ref_amount = ?,
+             time = ?, category_id = ?, note = ?, is_planned = ?, updated_at = unixepoch('subsec') * 1000
+         WHERE id = ? AND user_id = ? AND is_planned = ? AND (deleted_at IS NOT NULL) = ? AND changes() = 1`,
+      )
+      .bind(
+        target.accountId,
+        target.currencyCode ?? null,
+        type,
+        amount,
+        refAmount,
+        input.time?.getTime() ?? old.time,
+        input.categoryId === undefined ? old.category_id : input.categoryId,
+        input.note === undefined ? old.note : input.note,
+        planned,
+        input.id,
+        input.userId,
+        old.is_planned,
+        trashed ? 1 : 0,
+      );
+
+  if (!input.accountId || input.accountId === old.account_id) {
+    await withCas(db, {
+      accountId: old.account_id,
+      userId: input.userId,
+      plan: () => ({
+        delta: newEffect.minus(oldEffect),
+        refDelta: newRefEffect.minus(oldRefEffect),
+        followUps: [rewriteRow({ accountId: old.account_id })],
+      }),
+    });
+    if (contributes(old.is_planned) || contributes(planned)) {
+      await rebuildBalances(db, { accountId: old.account_id, userId: input.userId });
+    }
+    return;
   }
+
+  const targetId = input.accountId;
+  const moved = await readAccount(db, targetId, input.userId);
+  // The amount is in the account's currency, so a different currency makes the old number meaningless.
+  const oldCurrency = (await readAccount(db, old.account_id, input.userId)).currencyCode;
+  if (moved.currencyCode !== oldCurrency && input.amount === undefined) {
+    throw new ValidationError('amount is required when the account has a different currency');
+  }
+  await withCasPair(db, {
+    userId: input.userId,
+    fromId: old.account_id,
+    toId: targetId,
+    // Statement order is fixed: CAS on the source (also asserting the target), CAS on the target, then the row.
+    statements: (from, to) => [
+      casBalances(db, {
+        accountId: old.account_id,
+        userId: input.userId,
+        current: from.currentBalance.minus(oldEffect),
+        refCurrent: from.refCurrentBalance.minus(oldRefEffect),
+        expectedVersion: from.version,
+        alsoRequire: { accountId: targetId, version: to.version },
+      }),
+      casBalances(db, {
+        accountId: targetId,
+        userId: input.userId,
+        current: to.currentBalance.plus(newEffect),
+        refCurrent: to.refCurrentBalance.plus(newRefEffect),
+        expectedVersion: to.version,
+        onlyIfPreviousChanged: true,
+      }),
+      rewriteRow({ accountId: targetId, currencyCode: to.currencyCode }),
+    ],
+  });
+  if (contributes(old.is_planned)) await rebuildBalances(db, { accountId: old.account_id, userId: input.userId });
+  if (contributes(planned)) await rebuildBalances(db, { accountId: targetId, userId: input.userId });
 }

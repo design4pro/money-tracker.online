@@ -28,6 +28,9 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const amountField = useRef<HTMLInputElement>(null);
+  const [selectedAccountId, setSelectedAccountId] = useState(
+    transaction?.accountId ?? defaultAccountId ?? accounts[0]?.id,
+  );
 
   // The edit form appears on demand, so focus moves into it (WCAG 2.4.3).
   useEffect(() => {
@@ -40,6 +43,7 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
     const data = new FormData(event.currentTarget);
     const date = String(data.get('date'));
     const categoryId = String(data.get('categoryId')) || null;
+    const accountId = String(data.get('accountId'));
     const fields = {
       type: String(data.get('type')),
       amount: String(data.get('amount')).trim(),
@@ -54,17 +58,19 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
         if (fields.type !== transaction.type) changed.type = fields.type;
         if (fields.amount !== transaction.amount) changed.amount = fields.amount;
         if (fields.note !== transaction.note) changed.note = fields.note;
+        if (accountId !== transaction.accountId) changed.accountId = accountId;
         if (categoryId !== transaction.categoryId) changed.categoryId = categoryId;
         if (date !== transaction.time.slice(0, 10)) changed.time = `${date}T12:00:00.000Z`;
         if (Object.keys(changed).length > 0) await apiSend('PATCH', `/api/transactions/${transaction.id}`, changed);
       } else {
         await apiSend('POST', '/api/transactions', {
-          accountId: String(data.get('accountId')),
+          accountId,
           ...fields,
           categoryId,
           time: `${date}T12:00:00.000Z`,
         });
         form.reset();
+        setSelectedAccountId(defaultAccountId ?? accounts[0]?.id);
       }
       await onDone();
     } catch (e) {
@@ -76,7 +82,9 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
 
   // Archived categories cannot be picked for new entries, but the one already on the transaction stays selectable.
   const selectable = categories.filter((c) => c.type === 'custom' && (!c.archived || c.id === transaction?.categoryId));
-  const accountName = accounts.find((a) => a.id === transaction?.accountId)?.name;
+  const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
+  const currencyChanged =
+    editing && selectedAccount !== undefined && selectedAccount.currencyCode !== transaction.currencyCode;
 
   return (
     <Card className="mb-6">
@@ -87,16 +95,23 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
         <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
           <div className="grid gap-2">
             <Label htmlFor={`${id}-account`}>Account</Label>
-            {editing ? (
-              <Input id={`${id}-account`} value={accountName ?? transaction.accountId} readOnly />
-            ) : (
-              <Select id={`${id}-account`} name="accountId" defaultValue={defaultAccountId ?? accounts[0]?.id} required>
-                {accounts.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.name}
-                  </option>
-                ))}
-              </Select>
+            <Select
+              id={`${id}-account`}
+              name="accountId"
+              value={selectedAccountId}
+              onChange={(event) => setSelectedAccountId(event.target.value)}
+              required
+            >
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </Select>
+            {currencyChanged && (
+              <p className="text-sm text-muted-foreground">
+                This account uses {selectedAccount?.currencyCode}. Enter the amount in that currency.
+              </p>
             )}
           </div>
           <div className="grid gap-2">
