@@ -32,7 +32,7 @@ function DashboardPage() {
         <h1 className="mb-6 text-2xl font-semibold">Dashboard</h1>
         <p>
           Choose a base currency in{' '}
-          <Link to="/settings" className="underline">
+          <Link to="/settings" className="text-link underline underline-offset-4">
             Settings
           </Link>{' '}
           first. The figures are shown in it.
@@ -42,8 +42,8 @@ function DashboardPage() {
   }
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center gap-4">
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-2xl">Dashboard</h1>
         <MonthNav to="/dashboard" month={overview.month} />
       </div>
       <DashboardView overview={overview} categories={categories} recent={recent} />
