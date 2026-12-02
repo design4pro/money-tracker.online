@@ -5,6 +5,9 @@ import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest, toSlices } from '~/lib/shares';
 import { splitRemainder } from '~/lib/splits';
+import { addDays, upcomingOccurrences } from '~/lib/upcoming';
+
+import type { RecurringPaymentDto } from '@mt/shared';
 
 describe('formatMoney', () => {
   it('formats ISO currencies', () => {
@@ -93,5 +96,64 @@ describe('toSlices', () => {
 
   it('has no slices without spending', () => {
     expect(toSlices([])).toEqual([]);
+  });
+});
+
+describe('upcomingOccurrences', () => {
+  const rule = (over: Partial<RecurringPaymentDto>): RecurringPaymentDto => ({
+    id: 'r',
+    name: 'Rent',
+    accountId: 'a',
+    categoryId: null,
+    type: 'expense',
+    amount: '10',
+    note: null,
+    unit: 'month',
+    interval: 1,
+    startDate: '2026-01-31',
+    endDate: null,
+    nextDate: '2026-01-31',
+    autoRecord: false,
+    status: 'active',
+    overdue: false,
+    ...over,
+  });
+
+  it('adds days across month ends', () => {
+    expect(addDays('2026-01-31', 1)).toBe('2026-02-01');
+    expect(addDays('2026-12-02', 30)).toBe('2027-01-01');
+  });
+
+  it('lists occurrences up to the horizon by date, keeping the day of the month', () => {
+    const list = upcomingOccurrences(
+      [rule({}), rule({ id: 'w', name: 'Gym', unit: 'week', startDate: '2026-02-02', nextDate: '2026-02-02' })],
+      '2026-01-31',
+      '2026-02-28',
+    );
+    expect(list.map((o) => `${o.date} ${o.rule.name}`)).toEqual([
+      '2026-01-31 Rent',
+      '2026-02-02 Gym',
+      '2026-02-09 Gym',
+      '2026-02-16 Gym',
+      '2026-02-23 Gym',
+      '2026-02-28 Rent',
+    ]);
+  });
+
+  it('marks overdue ones, stops at the end date and skips paused and ended rules', () => {
+    const list = upcomingOccurrences(
+      [
+        rule({ nextDate: '2026-01-31', endDate: '2026-03-31' }),
+        rule({ id: 'p', status: 'paused' }),
+        rule({ id: 'e', nextDate: null }),
+      ],
+      '2026-02-10',
+      '2026-12-31',
+    );
+    expect(list.map((o) => [o.date, o.overdue])).toEqual([
+      ['2026-01-31', true],
+      ['2026-02-28', false],
+      ['2026-03-31', false],
+    ]);
   });
 });
