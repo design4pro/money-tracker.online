@@ -22,8 +22,8 @@ test('selected transactions are categorised, trashed, restored and deleted perma
   await actions.getByLabel('Category', { exact: true }).selectOption({ label: 'Other' });
   await actions.getByRole('button', { name: 'Set category' }).click();
   await expect(actions.getByRole('status')).toHaveText('2 changed.');
-  await expect(page.getByRole('row', { name: /Other.*Alpha/ })).toBeVisible();
-  await expect(page.getByRole('row', { name: /Other.*Beta/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Alpha.*Other/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Beta.*Other/ })).toBeVisible();
 
   await page.getByRole('checkbox', { name: 'Select all transactions on this page' }).check();
   await page.getByRole('button', { name: 'Trash selected' }).click();

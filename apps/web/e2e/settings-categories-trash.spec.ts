@@ -46,7 +46,7 @@ test('categories are nested, edited, picked in a transaction, archived and delet
 
   await navigateTo(page, 'Transactions');
   await addTransaction(page, { amount: '9', category: 'Electronics / Phones', note: 'Charger' });
-  await expect(page.getByRole('row', { name: /Electronics \/ Phones.*Charger/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Charger.*Electronics \/ Phones/ })).toBeVisible();
 
   // A parent with subcategories cannot be deleted; the subcategory asks where its transactions go.
   await navigateTo(page, 'Categories');
@@ -60,7 +60,7 @@ test('categories are nested, edited, picked in a transaction, archived and delet
   await expect(page.getByRole('row', { name: /Phones/ })).toHaveCount(0);
 
   await navigateTo(page, 'Transactions');
-  await expect(page.getByRole('row', { name: /Other.*Charger/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Charger.*Other/ })).toBeVisible();
 
   // Archiving a used category keeps its name on the transaction but hides it from the form.
   await navigateTo(page, 'Categories');

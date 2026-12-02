@@ -57,7 +57,7 @@ test('accounts and transactions are created and edited through the forms, and ba
   await edit.getByLabel('Account', { exact: true }).selectOption({ label: 'Savings' });
   await edit.getByRole('button', { name: 'Save changes' }).click();
   await expect(edit).toBeHidden();
-  await expect(table.getByRole('row', { name: /Savings.*Groceries/ })).toBeVisible();
+  await expect(table.getByRole('row', { name: /Groceries Savings/ })).toBeVisible();
   await navigateTo(page, 'Accounts');
   await expect(accounts.getByRole('row', { name: /Wallet.*USD\s80\.00/ })).toBeVisible();
   await expect(accounts.getByRole('row', { name: /Savings.*USD\s470\.00/ })).toBeVisible();

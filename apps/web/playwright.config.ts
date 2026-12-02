@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-const PORT = 5173;
+// Override with E2E_PORT when 5173 is taken; the port must be in the API's TRUSTED_ORIGINS (apps/api/.dev.vars).
+const PORT = Number(process.env.E2E_PORT ?? 5173);
 
 export default defineConfig({
   testDir: './e2e',

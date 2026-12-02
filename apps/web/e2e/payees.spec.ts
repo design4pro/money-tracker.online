@@ -19,7 +19,7 @@ test('payees get aliases, are put on transactions, filtered by and deleted witho
 
   await navigateTo(page, 'Transactions');
   await addTransaction(page, { amount: '12', note: 'Bread', payee: 'Corner Shop' });
-  await expect(page.getByRole('row', { name: /Bread.*Corner Shop/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Corner Shop.*Bread/ })).toBeVisible();
 
   await addTransaction(page, { amount: '3', note: 'Coffee' });
   await expect(page.getByRole('row', { name: /Coffee/ })).toBeVisible();
