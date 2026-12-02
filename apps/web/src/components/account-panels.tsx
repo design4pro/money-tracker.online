@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { Select } from '~/components/ui/select';
@@ -17,19 +17,15 @@ interface PanelProps {
   onCancel: () => void;
 }
 
-/** Card whose heading takes focus when it opens, so keyboard and screen reader users land in the panel. */
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+/** Modal for one account action; closing it (Escape, the X or outside click) cancels. */
+function Panel({ title, onCancel, children }: { title: string; onCancel: () => void; children: ReactNode }) {
   return (
-    <Card className="mb-6">
-      <CardHeader>
-        <CardTitle className="text-lg" tabIndex={-1} ref={heading}>
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+    <Dialog open onOpenChange={(open) => !open && onCancel()}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogTitle>{title}</DialogTitle>
+        {children}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -70,7 +66,7 @@ export function EditAccountPanel({ account, onDone, onCancel }: PanelProps) {
   }
 
   return (
-    <Panel title={`Edit account ${account.name}`}>
+    <Panel onCancel={onCancel} title={`Edit account ${account.name}`}>
       <form onSubmit={handleSubmit} className="grid max-w-md gap-4">
         <div className="grid gap-2">
           <Label htmlFor={`${id}-name`}>Name</Label>
@@ -128,7 +124,7 @@ export function AdjustBalancePanel({ account, onDone, onCancel }: PanelProps) {
   }
 
   return (
-    <Panel title={`Adjust balance of ${account.name}`}>
+    <Panel onCancel={onCancel} title={`Adjust balance of ${account.name}`}>
       <form onSubmit={handleSubmit} className="grid max-w-md gap-4">
         <p>
           Current balance: {formatMoney({ amount: account.currentBalance, currency: account.currencyCode })}. The
@@ -165,7 +161,7 @@ export function DeleteAccountPanel({ account, onDone, onCancel }: PanelProps) {
   );
 
   return (
-    <Panel title={`Delete account ${account.name}`}>
+    <Panel onCancel={onCancel} title={`Delete account ${account.name}`}>
       <div className="grid max-w-md gap-4">
         <p>Delete this account permanently? This cannot be undone.</p>
         <FormError message={error} />

@@ -15,14 +15,16 @@ test('an account is renamed, adjusted, archived and deleted only while it has no
   await addAccount(page, 'Empty', '0');
 
   await page.getByRole('button', { name: 'Edit account Wallet' }).click();
-  await expect(page.getByRole('heading', { name: 'Edit account Wallet' })).toBeFocused();
-  await page.getByLabel('Name').fill('Cash wallet');
-  await page.getByRole('button', { name: 'Save changes' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit account Wallet' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Name').fill('Cash wallet');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog).toBeHidden();
   await expect(page.getByRole('row', { name: /Cash wallet.*\$100\.00/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Adjust balance account Cash wallet' }).click();
-  await page.getByLabel('New balance').fill('80.5');
-  await page.getByRole('button', { name: 'Adjust balance', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('New balance').fill('80.5');
+  await page.getByRole('dialog').getByRole('button', { name: 'Adjust balance', exact: true }).click();
   await expect(page.getByRole('row', { name: /Cash wallet.*\$80\.50/ })).toBeVisible();
 
   await navigateTo(page, 'Transactions');
@@ -35,12 +37,13 @@ test('an account is renamed, adjusted, archived and deleted only while it has no
   await expect(page.getByRole('row', { name: /Cash wallet.*Active/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Delete account Cash wallet' }).click();
-  await page.getByRole('button', { name: 'Delete account', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Archive it instead');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete account', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Archive it instead');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
 
   await page.getByRole('button', { name: 'Delete account Empty' }).click();
-  await page.getByRole('button', { name: 'Delete account', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete account', exact: true }).click();
   await expect(page.getByRole('row', { name: /Empty/ })).toHaveCount(0);
 });
 

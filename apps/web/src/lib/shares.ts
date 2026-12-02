@@ -12,3 +12,28 @@ export function barPercent(amount: string, max: string): number {
 export function largest(values: string[]): string {
   return values.reduce((max, value) => (new Big(value).gt(max) ? value : max), '0');
 }
+
+/** At most this many categories get their own slice; the rest are summed into "Other" (palette order is fixed). */
+export const MAX_SLICES = 7;
+
+export interface Slice<T> {
+  key: string;
+  label: string;
+  amount: string;
+  /** Percent of the total with one decimal, as a number. */
+  percent: number;
+  /** Index into the chart palette; `null` for the grouped remainder. */
+  series: number | null;
+  items?: T[];
+}
+
+/** Turns amounts (largest first) into at most `MAX_SLICES` + "Other" slices with their share of the total. */
+export function toSlices(rows: { key: string; label: string; amount: string }[]): Slice<never>[] {
+  const total = rows.reduce((sum, row) => sum.plus(row.amount), new Big(0));
+  const pct = (amount: Big) => (total.lte(0) ? 0 : amount.div(total).times(100).round(1, Big.roundHalfUp).toNumber());
+  const head = rows.slice(0, MAX_SLICES).map((row, series) => ({ ...row, percent: pct(new Big(row.amount)), series }));
+  const tail = rows.slice(MAX_SLICES);
+  if (tail.length === 0) return head;
+  const other = tail.reduce((sum, row) => sum.plus(row.amount), new Big(0));
+  return [...head, { key: 'other', label: 'Other', amount: other.toString(), percent: pct(other), series: null }];
+}

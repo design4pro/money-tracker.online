@@ -1,4 +1,5 @@
 import { Money } from '~/components/money';
+import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 
@@ -49,7 +50,9 @@ export function AccountsTable({ accounts, onAction }: Props) {
             <TableRow key={account.id}>
               <TableCell>{account.name}</TableCell>
               <TableCell>{account.category}</TableCell>
-              <TableCell>{archived ? 'Archived' : 'Active'}</TableCell>
+              <TableCell>
+                <Badge variant={archived ? 'neutral' : 'success'}>{archived ? 'Archived' : 'Active'}</Badge>
+              </TableCell>
               <TableCell className="text-right">
                 <Money amount={account.currentBalance} currency={account.currencyCode} />
               </TableCell>
