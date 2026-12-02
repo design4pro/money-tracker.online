@@ -1,0 +1,10 @@
+---
+// The lockup has a light and a dark variant; `dark:` follows the same rules as the rest of the theme.
+interface Props {
+  class?: string;
+}
+const { class: className = 'h-8 w-auto' } = Astro.props;
+---
+
+<img src="/brand/lockup-horizontal-light.svg" alt="money-tracker.online" class:list={[className, 'dark:hidden']} />
+<img src="/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true" class:list={[className, 'hidden dark:block']} />

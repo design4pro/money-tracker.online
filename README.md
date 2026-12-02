@@ -12,12 +12,13 @@ Based on [MoneyMatter](https://github.com/letehaha/moneymatter) (AGPL-3.0). See 
 | ---------------------- | --------------------------------------------------------- |
 | `apps/api`             | Cloudflare Worker (Hono): REST API, MCP, webhooks, queues |
 | `apps/web`             | TanStack Start + shadcn: sign-in, accounts, transactions  |
+| `apps/site`            | Astro marketing site (home page), Cloudflare Worker       |
 | `packages/shared`      | Types and contracts shared by all apps                    |
 | `spikes/ledger-d1`     | Phase 0 spike: ledger on D1 (see its README)              |
 | `legacy/moneymatter`   | Upstream snapshot used as the porting source, not built   |
 | `docs/cloudflare-port` | Port plan                                                 |
 
-Planned: `apps/site` (Astro + EmDash), `apps/mobile` (Expo),
+Planned: `apps/mobile` (Expo),
 `packages/domain`, `packages/auth`.
 
 ## Development
@@ -156,3 +157,20 @@ The web script builds with `CLOUDFLARE_ENV=staging`, which makes the Vite plugin
 after an ordinary build would still bind the production API).
 
 The OAuth clients need the callback `https://staging.money-tracker.online/api/auth/callback/<google|github>`.
+
+## Marketing site (`apps/site`)
+
+Astro 7 with the Cloudflare adapter and React components copied from shadcn/ui (the same ones as `apps/web`, rendered on the server without client JS). Copy lives in `src/content/home.ts`; the design tokens in `src/styles/global.css` are a copy of `apps/web/src/styles.css` until `packages/ui-tokens` exists.
+
+```sh
+pnpm -F @mt/site dev
+pnpm -F @mt/site e2e                # Playwright with axe (WCAG 2.2 AA, light and dark)
+pnpm -F @mt/site deploy             # https://money-tracker.online
+pnpm -F @mt/site deploy:staging     # https://site-staging.money-tracker.online
+```
+
+The first deploy creates a KV namespace for the adapter's `SESSION` binding. The app stays on `app.money-tracker.online`.
+
+### EmDash (not wired yet)
+
+EmDash is an Astro integration (`emdash/astro` with `d1()` from `emdash/db`) that needs a D1 database, an R2 bucket for media and a KV namespace, plus a first admin passkey created on the deployed host. Once those exist: add the `emdash` package and integration, create the resources, add the bindings to `wrangler.jsonc`, and replace `src/content/home.ts` with collection queries (same block shapes). Confirm the EmDash licence first (plan, risk list).

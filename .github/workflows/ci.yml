@@ -44,3 +44,4 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report
           retention-days: 7
+      - run: pnpm -F @mt/site e2e

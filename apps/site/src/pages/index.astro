@@ -1,0 +1,93 @@
+---
+export const prerender = true;
+
+import { Badge } from '~/components/ui/badge';
+import { buttonVariants } from '~/components/ui/button';
+import { FeatureCard } from '~/components/FeatureCard';
+import { HeroPreview } from '~/components/HeroPreview';
+import SiteFooter from '~/components/SiteFooter.astro';
+import SiteHeader from '~/components/SiteHeader.astro';
+import { features, hero, links, mcp, openSource } from '~/content/home';
+import Base from '~/layouts/Base.astro';
+---
+
+<Base
+  title="money-tracker.online: open-source budget tracker"
+  description="Track accounts in any currency, plan budgets, and reach your goals. Open source, self-hosted, with an MCP server for Claude and ChatGPT."
+>
+  <SiteHeader />
+  <main id="main">
+    <section aria-labelledby="hero-title" class="mx-auto grid max-w-6xl gap-12 px-6 py-16 md:grid-cols-2 md:py-24">
+      <div class="flex flex-col items-start gap-6">
+        <ul class="flex flex-wrap gap-2" aria-label="Highlights">
+          {
+            hero.badges.map((badge) => (
+              <li>
+                <Badge>{badge}</Badge>
+              </li>
+            ))
+          }
+        </ul>
+        <h1
+          id="hero-title"
+          class="font-heading text-balance text-[clamp(2.25rem,6vw,3.5rem)] font-bold leading-[1.05]"
+        >
+          {hero.title}
+        </h1>
+        <p class="max-w-[65ch] text-pretty text-lg text-muted-foreground">{hero.lead}</p>
+        <div class="flex flex-wrap gap-3">
+          <a href={links.deploy} class={buttonVariants({ size: 'lg' })}>Deploy to Cloudflare</a>
+          <a href={links.app} class={buttonVariants({ variant: 'outline', size: 'lg' })}>Open the app</a>
+        </div>
+      </div>
+      <HeroPreview />
+    </section>
+
+    <section aria-labelledby="features-title" class="bg-recessed">
+      <div class="mx-auto max-w-6xl px-6 py-16 md:py-24">
+        <h2 id="features-title" class="mb-10 text-balance text-3xl font-bold">Everything you need to stay on top.</h2>
+        <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {
+            features.map((feature) => (
+              <li class="flex">
+                <FeatureCard {...feature} />
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="mcp-title" class="mx-auto grid max-w-6xl gap-10 px-6 py-16 md:grid-cols-2 md:py-24">
+      <div class="flex flex-col gap-4">
+        <h2 id="mcp-title" class="text-balance text-3xl font-bold">{mcp.title}</h2>
+        <p class="max-w-[65ch] text-pretty text-muted-foreground">{mcp.text}</p>
+      </div>
+      <figure
+        class="flex flex-col gap-3 rounded-lg border bg-card p-6 font-mono text-sm"
+        aria-label="Example conversation"
+      >
+        <p><span class="text-muted-foreground">You:</span> {mcp.prompt}</p>
+        <p class="break-words">
+          <span class="text-muted-foreground">Tool call:</span>{" "}
+          {mcp.tool}(<span class="text-accent-text">{mcp.args}</span>)
+        </p>
+      </figure>
+    </section>
+
+    <section aria-labelledby="oss-title" class="bg-recessed">
+      <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
+        <h2 id="oss-title" class="text-balance text-3xl font-bold">{openSource.title}</h2>
+        <p class="max-w-[65ch] text-pretty text-muted-foreground">{openSource.text}</p>
+        <code class="max-w-full overflow-x-auto rounded-md border bg-card px-4 py-3 font-mono text-sm">
+          {openSource.command}
+        </code>
+        <div class="flex flex-wrap gap-3">
+          <a href={links.deploy} class={buttonVariants({ size: 'lg' })}>Deploy to Cloudflare</a>
+          <a href={links.github} class={buttonVariants({ variant: 'outline', size: 'lg' })}>View on GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <SiteFooter />
+</Base>
