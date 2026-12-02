@@ -10,6 +10,14 @@ export interface Bindings {
   BASE_URL: string;
   /** Comma-separated origins of the web app allowed to call the API with cookies. */
   TRUSTED_ORIGINS?: string;
+  /** Optional Worker secrets. Email (Resend) and each OAuth provider switch on only when theirs are set. */
+  RESEND_API_KEY?: string;
+  /** Sender address on a domain verified in Resend, for example `money-tracker <no-reply@example.com>`. */
+  EMAIL_FROM?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
 }
 
 export interface Variables {

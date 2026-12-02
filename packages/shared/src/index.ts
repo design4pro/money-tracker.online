@@ -50,6 +50,14 @@ export interface CategoryDto {
   parentId: string | null;
 }
 
+/** Optional sign-in methods the API has configured. */
+export interface AuthFeaturesDto {
+  /** Email is configured: sign-up needs a verified address and passwords can be reset by mail. */
+  emailVerification: boolean;
+  google: boolean;
+  github: boolean;
+}
+
 export interface SettingsDto {
   baseCurrencyCode: string | null;
 }

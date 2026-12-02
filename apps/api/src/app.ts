@@ -5,7 +5,7 @@ import type { HealthResponse } from '@mt/shared';
 
 import type { AppEnv } from './env';
 import { errorHandler } from './lib/errors';
-import { authFor, requireSession, trustedOrigins } from './middleware/auth';
+import { authFeaturesFor, authFor, requireSession, trustedOrigins } from './middleware/auth';
 import { accountsRoute } from './routes/accounts';
 import { categoriesRoute } from './routes/categories';
 import { currenciesRoute } from './routes/currencies';
@@ -27,7 +27,11 @@ app.use('/api/*', (c, next) =>
 );
 
 // Better Auth owns everything under /api/auth.
-app.on(['GET', 'POST'], '/api/auth/*', (c) => authFor(c.env).handler(c.req.raw));
+app.on(['GET', 'POST'], '/api/auth/*', (c) =>
+  authFor(c.env, (promise) => c.executionCtx.waitUntil(promise)).handler(c.req.raw),
+);
+// Public: the sign-in screen needs it before there is a session.
+app.get('/api/auth-features', (c) => c.json(authFeaturesFor(c.env)));
 
 const api = new Hono<AppEnv>();
 api.use('*', requireSession);

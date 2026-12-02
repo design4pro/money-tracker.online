@@ -1,7 +1,7 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { LoginForm } from '~/components/login-form';
 import { safeRedirectPath } from '~/lib/safe-redirect';
-import { getSessionFn } from '~/server/api';
+import { getAuthFeaturesFn, getSessionFn } from '~/server/api';
 
 export const Route = createFileRoute('/login')({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
@@ -10,6 +10,7 @@ export const Route = createFileRoute('/login')({
   beforeLoad: async ({ search }) => {
     if (await getSessionFn()) throw redirect({ to: safeRedirectPath(search.redirect) });
   },
+  loader: () => getAuthFeaturesFn(),
   head: () => ({ meta: [{ title: 'Sign in - money-tracker.online' }] }),
   component: LoginPage,
 });
@@ -17,9 +18,12 @@ export const Route = createFileRoute('/login')({
 function LoginPage() {
   const router = useRouter();
   const { redirect: target } = Route.useSearch();
+  const features = Route.useLoaderData();
   return (
     <main id="main" className="mx-auto flex min-h-screen max-w-md items-center px-4">
       <LoginForm
+        features={features}
+        callbackURL={safeRedirectPath(target)}
         onSuccess={async () => {
           await router.invalidate();
           await router.navigate({ to: safeRedirectPath(target) });
