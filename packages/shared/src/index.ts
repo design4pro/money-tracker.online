@@ -155,6 +155,8 @@ export interface OverviewDto {
   byCategory: { categoryId: string | null; amount: string }[];
   /** The selected month and the ones before it, oldest first. */
   trend: MonthFlowDto[];
+  /** Base-currency net worth at the end of each month of `trend`, from the balance history. */
+  netWorthTrend: { month: string; netWorth: string }[];
 }
 
 export interface ImportProblemDto {

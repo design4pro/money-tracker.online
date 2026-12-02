@@ -1511,6 +1511,27 @@ describe('analytics', () => {
     expect(march.netWorth).toBe('1484.5');
   });
 
+  it('reports the net worth at the end of each trend month from the balance history', async () => {
+    const account = await createAccount(alice, { initialBalance: '100', refInitialBalance: '100' });
+    await post(alice, income(account.id, '50', '2026-02-10T12:00:00.000Z'));
+    await post(alice, expense(account.id, '30', '2026-03-05T12:00:00.000Z'));
+    await post(alice, expense(account.id, '20', '2026-03-20T12:00:00.000Z'));
+    // An account that stays out of the statistics does not count either.
+    const hidden = await createAccount(alice, { name: 'Hidden', initialBalance: '1000', refInitialBalance: '1000' });
+    await alice.json(`/api/accounts/${hidden.id}`, { method: 'PATCH', body: { excludeFromStats: true } });
+    await post(alice, expense(hidden.id, '5', '2026-02-11T12:00:00.000Z'));
+
+    const body = await overview(alice, '?month=2026-04&months=4');
+    // Accounts were created "now", so the early months show nothing until a transaction exists.
+    expect(body.netWorthTrend).toEqual([
+      { month: '2026-01', netWorth: '0' },
+      { month: '2026-02', netWorth: '150' },
+      { month: '2026-03', netWorth: '100' },
+      { month: '2026-04', netWorth: '100' },
+    ]);
+    expect(body.netWorth).toBe('100');
+  });
+
   it('counts only real money movement and leaves out excluded accounts', async () => {
     const account = await createAccount(alice, { initialBalance: '100' });
     const hidden = await createAccount(alice, { name: 'Hidden', initialBalance: '100' });

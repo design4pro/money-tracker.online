@@ -190,14 +190,14 @@ Upstream: limity wydatkow z liniami i kategoriami, reguly synchronizacji, smart 
 
 Pierwszy wycinek jest zrobiony: `GET /analytics/overview?month=&months=` zwraca wartosc netto (salda w walucie bazowej kont nie wylaczonych ze statystyk), sumy przychodow i wydatkow miesiaca, wydatki netto wg kategorii (wydatki minus zwroty) i trend ostatnich miesiecy (domyslnie 6, max 24). Strona Dashboard pokazuje to jako tabele z paskami; liczby sa zawsze tekstem, paski sa tylko ozdoba. Wspolne zapytanie `countedTransactions` (bez planowanych, w koszu, przelewow, wykluczonych transakcji i kont) uzywaja tez budzety. Przychod bez kategorii (pensja) nie jest zwrotem i nie pomniejsza wydatkow.
 
-| Funkcja                                                                        | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                  |
-| ------------------------------------------------------------------------------ | -------- | ------------------- | --------------------------------------------------- |
-| Dashboard: wartosc netto, miesiac, struktura wydatkow, trend miesieczny        | Zrobione | -                   | `/analytics/overview`, strona `/dashboard`          |
-| Dashboard: saldo w czasie (wykres), ostatnie transakcje, obserwowane kategorie | Brak     | P1 / M              | Saldo w czasie z tabeli `balances` z przenoszeniem  |
-| Cash flow, money flow (Sankey), wartosc netto w czasie                         | Brak     | P1 / M              | Wartosc netto wymaga inwestycji, pojazdow, pozyczek |
-| Zakres dat inny niz miesiac, porownania okres do okresu                        | Brak     | P2 / S              |                                                     |
-| Raporty i tabela przestawna                                                    | Brak     | P2 / L              |                                                     |
-| Pre-agregaty dla duzych historii (dzis suma w Workerze z wierszy miesiecy)     | Brak     | P2 / M              | Przy tysiacach transakcji w miesiacu                |
+| Funkcja                                                                        | Status    | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                                                       |
+| ------------------------------------------------------------------------------ | --------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard: wartosc netto, miesiac, struktura wydatkow, trend miesieczny        | Zrobione  | -                   | `/analytics/overview`, strona `/dashboard`                                                                                                                                               |
+| Dashboard: saldo w czasie (wykres), ostatnie transakcje, obserwowane kategorie | Brak      | P1 / M              | Saldo w czasie z tabeli `balances` z przenoszeniem                                                                                                                                       |
+| Cash flow, money flow (Sankey), wartosc netto w czasie                         | Czesciowo | P1 / M              | Wartosc netto na koniec miesiaca jest w `GET /analytics/overview` (`netWorthTrend`) i na dashboardzie; brak wykresu liniowego, Sankeya i inwestycji, pojazdow, pozyczek w wartosci netto |
+| Zakres dat inny niz miesiac, porownania okres do okresu                        | Brak      | P2 / S              |                                                                                                                                                                                          |
+| Raporty i tabela przestawna                                                    | Brak      | P2 / L              |                                                                                                                                                                                          |
+| Pre-agregaty dla duzych historii (dzis suma w Workerze z wierszy miesiecy)     | Brak      | P2 / M              | Przy tysiacach transakcji w miesiacu                                                                                                                                                     |
 
 ## 12. Inwestycje, venture, pojazdy, pozyczki
 
