@@ -1239,7 +1239,7 @@ describe('goals', () => {
     const linked = await link(alice, g.id, [{ accountId: wallet.id, sharePercent: '50' }]);
     expect(linked.body).toMatchObject({ backed: '125', remaining: '875', percent: 12, progress: 'in_progress' });
     expect(linked.body.accounts).toEqual([
-      { accountId: wallet.id, sharePercent: '50', fixedAmount: null, backed: '125' },
+      { accountId: wallet.id, sharePercent: '50', fixedAmount: null, backed: '125', rateMissing: false },
     ]);
     expect(Number(linked.body.monthlyNeeded)).toBeGreaterThan(0);
 
@@ -1250,6 +1250,30 @@ describe('goals', () => {
     const list = (await alice.json<{ progress: string; percent: number; monthlyNeeded: string | null }[]>('/api/goals'))
       .body;
     expect(list[0]).toMatchObject({ progress: 'reached', percent: 100, monthlyNeeded: null });
+  });
+
+  it('counts an account in another currency at the latest stored rate and flags a missing rate', async () => {
+    const euro = await createAccount(alice, { name: 'Euro', currencyCode: 'EUR', initialBalance: '200' });
+    const g = await goal(alice, { targetAmount: '1000' });
+
+    // No rate between EUR and USD yet: the account counts as zero, visibly.
+    const missing = await link(alice, g.id, [{ accountId: euro.id, sharePercent: '50' }]);
+    expect(missing.status).toBe(200);
+    expect(missing.body.backed).toBe('0');
+    expect(missing.body.accounts[0]).toMatchObject({ backed: '0', rateMissing: true });
+
+    await storeRates(getDb(env.DB), 'test', [
+      { baseCode: 'EUR', quoteCode: 'USD', date: '2020-01-01', rate: '1.1' },
+      { baseCode: 'EUR', quoteCode: 'USD', date: '2020-02-01', rate: '1.25' },
+    ]);
+    const converted = (await alice.json<{ id: string; backed: string; accounts: unknown[] }[]>('/api/goals')).body[0]!;
+    // Half of 200 EUR at the newest quote 1.25.
+    expect(converted.backed).toBe('125');
+    expect(converted.accounts[0]).toMatchObject({ backed: '125', rateMissing: false });
+
+    // A fixed amount is taken from the account's own currency before it is converted.
+    const fixed = await link(alice, g.id, [{ accountId: euro.id, fixedAmount: '80' }]);
+    expect(fixed.body.backed).toBe('100');
   });
 
   it('serves fixed amounts first, then splits the rest by share, across goals', async () => {
@@ -1279,9 +1303,6 @@ describe('goals', () => {
     expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '30.5' }])).status).toBe(409);
     expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '30' }])).status).toBe(200);
 
-    expect((await link(alice, b.id, [{ accountId: euro.id, sharePercent: '10' }])).body).toEqual({
-      error: 'account_currency_mismatch',
-    });
     expect((await link(alice, b.id, [{ accountId: theirs.id, sharePercent: '10' }])).status).toBe(404);
     expect((await link(alice, b.id, [{ accountId: wallet.id }])).status).toBe(422);
     expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '10', fixedAmount: '5' }])).status).toBe(
