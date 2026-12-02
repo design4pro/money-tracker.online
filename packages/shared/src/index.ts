@@ -50,6 +50,25 @@ export interface PayeeDto {
   usage: number;
 }
 
+export interface BudgetLineDto {
+  id: string;
+  name: string;
+  categoryIds: string[];
+  /** Decimal strings in the base currency. `spent` is expenses minus refunds (income) in the line's categories. */
+  assigned: string;
+  spent: string;
+  remaining: string;
+}
+
+export interface BudgetDto {
+  month: string;
+  currencyCode: string | null;
+  lines: BudgetLineDto[];
+  /** Spending in categories that no line claims. */
+  unbudgeted: string;
+  totals: { assigned: string; spent: string; remaining: string };
+}
+
 export interface TransactionPageDto {
   items: TransactionDto[];
   nextCursor: string | null;
@@ -79,3 +98,4 @@ export interface SettingsDto {
 export * from './category-tree';
 export * from './transaction-filters';
 export * from './accounts';
+export * from './budgets';
