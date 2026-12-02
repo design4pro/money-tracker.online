@@ -5,8 +5,10 @@ import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
+import { Select } from '~/components/ui/select';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { ApiError, apiSend } from '~/lib/api-client';
+import { shiftMonth } from '~/lib/months';
 
 import { categoryPath, orderTree } from '@mt/shared';
 import type { BudgetDto, BudgetLineDto, CategoryDto } from '@mt/shared';
@@ -18,6 +20,12 @@ interface Props {
   onChanged: () => void | Promise<void>;
 }
 
+const CARRY_LABELS = {
+  none: 'Nothing',
+  floor: 'Unspent amount only',
+  signed: 'Unspent and overspent amount',
+} as const;
+
 /** A month of the budget: assign amounts to lines, see what is spent and left, add, edit and delete lines. */
 export function BudgetView({ budget, categories, onChanged }: Props) {
   const id = useId();
@@ -26,6 +34,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const currency = budget.currencyCode ?? '';
   const selectable = orderTree(categories.filter((c) => c.type === 'custom')).map(({ item }) => item);
 
@@ -36,6 +45,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
 
   async function run(call: () => Promise<unknown>, after?: () => void) {
     setError(null);
+    setNotice(null);
     setPending(true);
     try {
       await call();
@@ -58,7 +68,11 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const body = { name: String(data.get('name')).trim(), categoryIds: data.getAll('categoryId').map(String) };
+    const body = {
+      name: String(data.get('name')).trim(),
+      categoryIds: data.getAll('categoryId').map(String),
+      carry: String(data.get('carry')),
+    };
     void run(
       () =>
         editing
@@ -75,6 +89,16 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
     event.preventDefault();
     const amount = String(new FormData(event.currentTarget).get('amount')).trim() || '0';
     void run(() => apiSend('PUT', `/api/budget/lines/${line.id}/assignments/${budget.month}`, { amount }));
+  }
+
+  async function copyFromPreviousMonth() {
+    await run(async () => {
+      const { copied } = await apiSend<{ copied: number }>('POST', '/api/budget/copy', {
+        from: shiftMonth(budget.month, -1),
+        to: budget.month,
+      });
+      setNotice(copied === 0 ? 'Nothing to copy.' : `Copied ${copied} ${copied === 1 ? 'assignment' : 'assignments'}.`);
+    });
   }
 
   const names = (line: BudgetLineDto) =>
@@ -98,6 +122,16 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                 maxLength={200}
                 defaultValue={editing?.name ?? ''}
               />
+            </div>
+            <div className="grid max-w-sm gap-2">
+              <Label htmlFor={`${id}-carry`}>Carry over to the next month</Label>
+              <Select id={`${id}-carry`} name="carry" defaultValue={editing?.carry ?? 'none'}>
+                {Object.entries(CARRY_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
             </div>
             {selectable.length > 0 && (
               <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
@@ -130,6 +164,16 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
         </CardContent>
       </Card>
 
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        <Button type="button" variant="outline" disabled={pending} onClick={() => void copyFromPreviousMonth()}>
+          Copy assignments from previous month
+        </Button>
+        {notice && (
+          <p role="status" className="text-sm">
+            {notice}
+          </p>
+        )}
+      </div>
       {budget.lines.length === 0 ? (
         <p className="text-muted-foreground">No budget lines yet.</p>
       ) : (
@@ -138,6 +182,9 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
             <TableRow>
               <TableHead scope="col">Line</TableHead>
               <TableHead scope="col">Assigned</TableHead>
+              <TableHead scope="col" className="text-right">
+                Carried in
+              </TableHead>
               <TableHead scope="col" className="text-right">
                 Spent
               </TableHead>
@@ -178,6 +225,9 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                       Set
                     </Button>
                   </form>
+                </TableCell>
+                <TableCell className="text-right">
+                  <Money amount={line.carriedIn} currency={currency} />
                 </TableCell>
                 <TableCell className="text-right">
                   <Money amount={line.spent} currency={currency} />
@@ -234,6 +284,9 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
               <TableHead scope="row">Total</TableHead>
               <TableCell>
                 <Money amount={budget.totals.assigned} currency={currency} />
+              </TableCell>
+              <TableCell className="text-right">
+                <Money amount={budget.totals.carriedIn} currency={currency} />
               </TableCell>
               <TableCell className="text-right">
                 <Money amount={budget.totals.spent} currency={currency} />

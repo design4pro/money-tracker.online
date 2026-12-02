@@ -1032,16 +1032,79 @@ describe('budget', () => {
         id: groceries.id,
         name: 'Groceries',
         categoryIds: [food.id],
+        carry: 'none',
         assigned: '200',
+        carriedIn: '0',
         spent: '35.5',
         remaining: '164.5',
       },
     ]);
     expect(january.unbudgeted).toBe('7');
-    expect(january.totals).toEqual({ assigned: '200', spent: '35.5', remaining: '164.5' });
+    expect(january.totals).toEqual({ assigned: '200', carriedIn: '0', spent: '35.5', remaining: '164.5' });
 
     const february = await budget(alice, '2026-02');
     expect(february.lines[0]).toMatchObject({ assigned: '0', spent: '99', remaining: '-99' });
+  });
+
+  it('carries a leftover to the next months according to the line mode', async () => {
+    const account = await createAccount(alice);
+    const food = await category(alice, 'Food');
+    const fun = await category(alice, 'Fun');
+    const floor = (
+      await alice.json('/api/budget/lines', { body: { name: 'Food', categoryIds: [food.id], carry: 'floor' } })
+    ).body;
+    const signed = (
+      await alice.json('/api/budget/lines', { body: { name: 'Fun', categoryIds: [fun.id], carry: 'signed' } })
+    ).body;
+    for (const id of [floor.id, signed.id]) {
+      await assign(alice, id, '2026-01', '100');
+      await assign(alice, id, '2026-02', '100');
+    }
+    await post(alice, { ...expense(account.id, '70', '2026-01-10T12:00:00.000Z'), categoryId: food.id });
+    await post(alice, { ...expense(account.id, '130', '2026-01-10T12:00:00.000Z'), categoryId: fun.id });
+    // Spending before the first assignment is ignored.
+    await post(alice, { ...expense(account.id, '5', '2025-12-10T12:00:00.000Z'), categoryId: food.id });
+
+    const lineOf = (body: { lines: { id: string }[] }, id: string) => body.lines.find((l) => l.id === id);
+    const january = await budget(alice, '2026-01');
+    expect(lineOf(january, floor.id)).toMatchObject({ carriedIn: '0', remaining: '30' });
+    const february = await budget(alice, '2026-02');
+    expect(lineOf(february, floor.id)).toMatchObject({ carry: 'floor', carriedIn: '30', remaining: '130' });
+    // An overspend of 30 in January lowers February's room for the signed line only.
+    expect(lineOf(february, signed.id)).toMatchObject({ carry: 'signed', carriedIn: '-30', remaining: '70' });
+    expect(february.totals).toMatchObject({ assigned: '200', carriedIn: '0', remaining: '200' });
+  });
+
+  it('changes the carry mode without touching the rest of a line, and refuses an unknown mode', async () => {
+    const food = await category(alice, 'Food');
+    const created = (await alice.json('/api/budget/lines', { body: { name: 'Food', categoryIds: [food.id] } })).body;
+    expect(created.carry).toBe('none');
+    const patched = await alice.json(`/api/budget/lines/${created.id}`, { method: 'PATCH', body: { carry: 'signed' } });
+    expect(patched.body).toEqual({ id: created.id, name: 'Food', carry: 'signed' });
+    const after = (await budget(alice)).lines[0];
+    expect(after).toMatchObject({ name: 'Food', carry: 'signed', categoryIds: [food.id] });
+    expect(
+      (await alice.json(`/api/budget/lines/${created.id}`, { method: 'PATCH', body: { carry: 'all' } })).status,
+    ).toBe(422);
+  });
+
+  it('copies assignments to another month without overwriting what is already set', async () => {
+    const one = (await line(alice, 'One')).body;
+    const two = (await line(alice, 'Two')).body;
+    const theirs = (await line(bob, 'Theirs')).body;
+    await assign(alice, one.id, '2026-01', '10');
+    await assign(alice, two.id, '2026-01', '20');
+    await assign(alice, two.id, '2026-02', '99');
+    await assign(bob, theirs.id, '2026-01', '5');
+
+    const copy = (client: Client, from: string, to: string) => client.json('/api/budget/copy', { body: { from, to } });
+    expect((await copy(alice, '2026-01', '2026-02')).body).toEqual({ copied: 1 });
+    const february = await budget(alice, '2026-02');
+    expect(february.lines.map((l: { assigned: string }) => l.assigned)).toEqual(['10', '99']);
+    expect((await copy(alice, '2026-01', '2026-02')).body).toEqual({ copied: 0 });
+    expect((await budget(bob, '2026-02')).lines[0].assigned).toBe('0');
+    expect((await copy(alice, '2026-01', '2026-01')).status).toBe(422);
+    expect((await copy(alice, '2026-13', '2026-02')).status).toBe(422);
   });
 
   it('skips trashed, planned, transfer and excluded rows', async () => {
@@ -1098,7 +1161,7 @@ describe('budget', () => {
       method: 'PATCH',
       body: { name: 'Renamed', categoryIds: [fun.id] },
     });
-    expect(moved.body).toEqual({ id: a.id, name: 'Renamed' });
+    expect(moved.body).toEqual({ id: a.id, name: 'Renamed', carry: 'none' });
     expect((await line(alice, 'B', [food.id])).status).toBe(201);
     expect((await budget(alice)).lines.map((l: any) => [l.name, l.categoryIds])).toEqual([
       ['Renamed', [fun.id]],

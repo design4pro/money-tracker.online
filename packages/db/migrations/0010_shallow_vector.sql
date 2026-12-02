@@ -1,0 +1,1 @@
+ALTER TABLE `budget_lines` ADD `carry` text DEFAULT 'none' NOT NULL;

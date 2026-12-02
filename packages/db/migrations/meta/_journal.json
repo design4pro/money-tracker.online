@@ -71,6 +71,13 @@
       "when": 1796212747591,
       "tag": "0009_modern_mastermind",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796216890926,
+      "tag": "0010_shallow_vector",
+      "breakpoints": true
     }
   ]
 }

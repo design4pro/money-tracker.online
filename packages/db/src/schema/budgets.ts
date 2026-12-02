@@ -4,13 +4,20 @@ import { money } from '../money';
 import { categories } from './categories';
 import { createdAt, id } from './common';
 
-/** A spending limit for a set of categories. Amounts are assigned per month, in the user's base currency. */
+export const BUDGET_CARRY_MODES = ['none', 'floor', 'signed'] as const;
+
+/**
+ * A spending limit for a set of categories. Amounts are assigned per month, in the user's base currency.
+ * `carry` says what of a month's leftover moves on to the next one: nothing, only a surplus (`floor`), or a
+ * surplus and an overspend (`signed`).
+ */
 export const budgetLines = sqliteTable(
   'budget_lines',
   {
     id: id(),
     userId: text('user_id').notNull(),
     name: text('name').notNull(),
+    carry: text('carry', { enum: BUDGET_CARRY_MODES }).notNull().default('none'),
     createdAt: createdAt(),
   },
   (t) => [index('budget_lines_user_idx').on(t.userId)],
