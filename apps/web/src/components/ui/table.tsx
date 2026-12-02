@@ -23,11 +23,11 @@ export function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
 }
 export function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
   return (
-    <th className={cn('h-12 px-4 text-left align-middle font-medium text-muted-foreground', className)} {...props} />
+    <th className={cn('h-9 px-3 text-left align-middle font-medium text-muted-foreground', className)} {...props} />
   );
 }
 export function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
-  return <td className={cn('p-4 align-middle', className)} {...props} />;
+  return <td className={cn('px-3 py-1.5 align-middle', className)} {...props} />;
 }
 export function TableCaption({ className, ...props }: React.ComponentProps<'caption'>) {
   return <caption className={cn('mt-4 text-sm text-muted-foreground', className)} {...props} />;

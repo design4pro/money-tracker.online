@@ -18,7 +18,7 @@ import { cn } from '~/lib/utils';
 
 import type { AccountDto } from '@mt/shared';
 
-const NAV_ITEMS: { to: string; label: string; icon: LucideIcon }[] = [
+export const NAV_ITEMS: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/accounts', label: 'Accounts', icon: Wallet },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
