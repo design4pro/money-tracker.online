@@ -256,9 +256,11 @@ describe('CategoriesPanel', () => {
       parentId: 'p',
     });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Archive category Food' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for category Food' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }));
     expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/categories/p', { archived: true });
-    await userEvent.click(screen.getByRole('button', { name: 'Restore category Old' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for category Old' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Restore' }));
     expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/categories/o', { archived: false });
     expect(screen.queryByRole('button', { name: /Transfer/ })).not.toBeInTheDocument();
   });
@@ -529,12 +531,13 @@ describe('payees', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
   });
 
-  it('asks for a second click before deleting', async () => {
+  it('asks for confirmation before deleting', async () => {
     apiSend.mockResolvedValue(undefined);
     render(<PayeesPanel payees={payees} onChanged={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Delete payee Shop' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for payee Shop' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     expect(apiSend).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete payee Shop' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete payee' }));
     expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/payees/p1');
   });
 
@@ -576,7 +579,7 @@ describe('BudgetView', () => {
     expect(row).toHaveTextContent('over');
     expect(row).toHaveTextContent('Food');
     expect(screen.getByRole('row', { name: /Total/ })).toBeInTheDocument();
-    expect(screen.getByText(/Not in any line/)).toHaveTextContent('$7.00');
+    expect(screen.getByText(/Not in any line/)).toHaveTextContent('USD 7.00');
   });
 
   it('assigns an amount for the shown month', async () => {
@@ -594,6 +597,7 @@ describe('BudgetView', () => {
   it('adds a line with the ticked categories and explains a category conflict', async () => {
     apiSend.mockResolvedValueOnce({}).mockRejectedValueOnce(new ApiError('conflict', 409));
     render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
     await userEvent.type(screen.getByLabelText('Line name'), 'Treats');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Food' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
@@ -603,6 +607,7 @@ describe('BudgetView', () => {
       carry: 'none',
     });
 
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
     await userEvent.type(screen.getByLabelText('Line name'), 'Again');
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('one line only');
@@ -612,8 +617,9 @@ describe('BudgetView', () => {
     apiSend.mockResolvedValue({});
     const carrying = { ...budget, lines: [{ ...budget.lines[0]!, carry: 'floor' as const, carriedIn: '25' }] };
     render(<BudgetView budget={carrying} categories={cats} onChanged={vi.fn()} />);
-    expect(screen.getByRole('row', { name: /Groceries/ })).toHaveTextContent('$25.00');
+    expect(screen.getByRole('row', { name: /Groceries/ })).toHaveTextContent('USD 25.00');
 
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
     await userEvent.type(screen.getByLabelText('Line name'), 'Fun');
     await userEvent.selectOptions(screen.getByLabelText('Carry over to the next month'), 'signed');
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
@@ -627,17 +633,18 @@ describe('BudgetView', () => {
   it('copies the assignments of the previous month and reports how many', async () => {
     apiSend.mockResolvedValue({ copied: 2 });
     render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Copy assignments from previous month' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Copy previous month' }));
     expect(apiSend).toHaveBeenCalledWith('POST', '/api/budget/copy', { from: '2025-12', to: '2026-01' });
     expect(await screen.findByRole('status')).toHaveTextContent('Copied 2 assignments.');
   });
 
-  it('asks for a second click before deleting a line', async () => {
+  it('asks for confirmation before deleting a line', async () => {
     apiSend.mockResolvedValue(undefined);
     render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Delete line Groceries' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for line Groceries' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     expect(apiSend).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete line Groceries' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete line' }));
     expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/budget/lines/l1');
   });
 });
@@ -682,7 +689,7 @@ describe('GoalsPanel', () => {
 
   it('shows progress in numbers and words, not colour alone', () => {
     render(<GoalsPanel goals={[goal]} accounts={[account]} onChanged={vi.fn()} />);
-    expect(screen.getByRole('progressbar', { name: 'Progress of Holiday' })).toHaveValue(12);
+    expect(screen.getByRole('progressbar', { name: 'Progress of Holiday' })).toHaveAttribute('aria-valuenow', '12');
     expect(screen.getByText(/In progress/)).toHaveTextContent('a month needed');
     expect(screen.getByText(/12%/)).toBeInTheDocument();
   });
@@ -790,7 +797,7 @@ describe('RecurringPanel', () => {
     render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
     const row = within(screen.getByRole('table', { name: 'Recurring payments' })).getByRole('row', { name: /Rent/ });
     expect(row).toHaveTextContent('Every month');
-    expect(row).toHaveTextContent('2026-02-01');
+    expect(row).toHaveTextContent('1 Feb 2026');
     expect(row).toHaveTextContent('overdue');
   });
 
@@ -816,11 +823,13 @@ describe('RecurringPanel', () => {
   it('records, skips and pauses through the API', async () => {
     apiSend.mockResolvedValue({});
     render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Record Rent now' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Record recurring payment Rent' }));
     expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/recurring/r1/record');
-    await userEvent.click(screen.getByRole('button', { name: 'Skip next Rent' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for recurring payment Rent' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Skip next' }));
     expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/recurring/r1/skip');
-    await userEvent.click(screen.getByRole('button', { name: 'Pause Rent' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for recurring payment Rent' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Pause' }));
     expect(apiSend).toHaveBeenLastCalledWith('PATCH', '/api/recurring/r1', { status: 'paused' });
   });
 
@@ -831,13 +840,14 @@ describe('RecurringPanel', () => {
     expect(
       within(screen.getByRole('table', { name: 'Recurring payments' })).getByRole('row', { name: /Rent/ }),
     ).toHaveTextContent('Ended');
-    expect(screen.queryByRole('button', { name: 'Record Rent now' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record recurring payment Rent' })).not.toBeInTheDocument();
   });
 
   it('edits only the amount, name, end date and automation of an existing rule', async () => {
     apiSend.mockResolvedValue({});
     render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Edit recurring payment Rent' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for recurring payment Rent' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
     expect(screen.getByLabelText('Repeat unit')).toBeDisabled();
     await userEvent.clear(screen.getByLabelText('Payment amount'));
     await userEvent.type(screen.getByLabelText('Payment amount'), '850');
@@ -850,12 +860,13 @@ describe('RecurringPanel', () => {
     });
   });
 
-  it('asks for a second click before deleting', async () => {
+  it('asks for confirmation before deleting', async () => {
     apiSend.mockResolvedValue(undefined);
     render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Delete recurring payment Rent' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for recurring payment Rent' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     expect(apiSend).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete Rent' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete recurring payment' }));
     expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/recurring/r1');
   });
 });

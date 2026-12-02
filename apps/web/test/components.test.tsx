@@ -207,7 +207,7 @@ describe('TransactionsTable', () => {
       <TransactionsTable accounts={[account]} categories={[]} initialPage={{ items: [tx({})], nextCursor: null }} />,
     );
     expect(screen.getByRole('cell', { name: 'Checking' })).toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: /^-.*12\.50/ })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: /^\u2212USD\s12\.50$/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   });
 
@@ -232,7 +232,7 @@ describe('TransactionsTable', () => {
 });
 
 describe('TransactionsTable actions', () => {
-  it('shows the category and a Trash button, and reports the clicked row', async () => {
+  it('shows the category and a Move to trash menu item, and reports the clicked row', async () => {
     const onTrash = vi.fn();
     render(
       <TransactionsTable
@@ -243,7 +243,8 @@ describe('TransactionsTable actions', () => {
       />,
     );
     expect(screen.getByRole('cell', { name: 'Food' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Trash transaction Coffee' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for transaction Coffee' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Move to trash' }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }));
     expect(screen.queryByRole('button', { name: /Edit|Restore/ })).not.toBeInTheDocument();
   });
@@ -310,7 +311,8 @@ describe('AccountsTable actions', () => {
     render(<AccountsTable accounts={[{ ...account, status: 'archived' }]} onAction={onAction} />);
     expect(screen.getByRole('cell', { name: 'Archived' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Archive account/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Unarchive account Checking' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for account Checking' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Unarchive' }));
     expect(onAction).toHaveBeenCalledWith('unarchive', expect.objectContaining({ id: 'a1' }));
   });
 
@@ -336,7 +338,8 @@ describe('TransactionsTable transfer legs', () => {
     expect(screen.getByText('Transfer')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Edit transaction/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /Select transaction/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Trash transaction/ }));
+    await userEvent.click(screen.getByRole('button', { name: /More actions for transaction/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Move to trash' }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
   });
 });
@@ -364,12 +367,12 @@ describe('DashboardView', () => {
 
   it('shows the figures as text, not only as bars', () => {
     render(<DashboardView overview={overview} categories={categories} recent={[]} />);
-    expect(screen.getByRole('group', { name: 'Net worth' })).toHaveTextContent('$1,484.50');
-    expect(screen.getByRole('group', { name: 'Expenses' })).toHaveTextContent('$95.50');
+    expect(screen.getByRole('group', { name: 'Net worth' })).toHaveTextContent('USD 1,484.50');
+    expect(screen.getByRole('group', { name: 'Expenses' })).toHaveTextContent('USD 95.50');
     const category = screen.getByRole('table', { name: 'Spending by category' });
     expect(category).toHaveTextContent('Food');
     expect(category).toHaveTextContent('No category');
-    expect(category).toHaveTextContent('$50.50');
+    expect(category).toHaveTextContent('USD 50.50');
   });
 
   it('lists the months newest first with a row header each', () => {
@@ -386,8 +389,8 @@ describe('DashboardView', () => {
     render(<DashboardView overview={overview} categories={categories} recent={[]} />);
     const table = screen.getByRole('table', { name: 'Income and expenses by month' });
     expect(screen.getByRole('columnheader', { name: 'Net worth at month end' })).toBeInTheDocument();
-    expect(within(table).getByRole('row', { name: /March 2026/ })).toHaveTextContent('$1,484.50');
-    expect(within(table).getByRole('row', { name: /February 2026/ })).toHaveTextContent('$570.00');
+    expect(within(table).getByRole('row', { name: /March 2026/ })).toHaveTextContent('USD 1,484.50');
+    expect(within(table).getByRole('row', { name: /February 2026/ })).toHaveTextContent('USD 570.00');
   });
 
   it('says so when nothing was spent', () => {

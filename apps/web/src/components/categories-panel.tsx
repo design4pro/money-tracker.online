@@ -1,8 +1,9 @@
+import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { CategoryForm } from '~/components/category-form';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { FormError } from '~/components/form-error';
-import { Button } from '~/components/ui/button';
+import { RowActions } from '~/components/row-actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { apiSend } from '~/lib/api-client';
 
@@ -103,41 +104,36 @@ export function CategoriesPanel({
                   {category.color}
                 </TableCell>
                 <TableCell>{category.archived ? 'Archived' : 'Active'}</TableCell>
-                <TableCell className="whitespace-nowrap">
+                <TableCell className="py-1">
                   {category.type === 'custom' && (
-                    <>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Edit category ${category.name}`}
-                        onClick={() => {
+                    <RowActions
+                      name={`category ${category.name}`}
+                      primary={{
+                        label: 'Edit',
+                        icon: Pencil,
+                        onSelect: () => {
                           setDeleting(null);
                           setEditing(category);
-                        }}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={pending}
-                        aria-label={`${category.archived ? 'Restore' : 'Archive'} category ${category.name}`}
-                        onClick={() => toggleArchived(category)}
-                      >
-                        {category.archived ? 'Restore' : 'Archive'}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Delete category ${category.name}`}
-                        onClick={() => {
-                          setEditing(null);
-                          setDeleting(category);
-                        }}
-                      >
-                        Delete
-                      </Button>
-                    </>
+                        },
+                      }}
+                      items={[
+                        {
+                          label: category.archived ? 'Restore' : 'Archive',
+                          icon: category.archived ? ArchiveRestore : Archive,
+                          disabled: pending,
+                          onSelect: () => void toggleArchived(category),
+                        },
+                        {
+                          label: 'Delete',
+                          icon: Trash2,
+                          destructive: true,
+                          onSelect: () => {
+                            setEditing(null);
+                            setDeleting(category);
+                          },
+                        },
+                      ]}
+                    />
                   )}
                 </TableCell>
               </TableRow>
