@@ -180,7 +180,15 @@ export function PayeesPanel({ payees, onChanged }: Props) {
                     name={`payee ${payee.name}`}
                     primary={{ label: 'Edit', icon: Pencil, onSelect: () => setEditing(payee) }}
                     items={[
-                      { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => setConfirming(payee.id) },
+                      {
+                        label: 'Delete',
+                        icon: Trash2,
+                        destructive: true,
+                        onSelect: () => {
+                          setError(null);
+                          setConfirming(payee.id);
+                        },
+                      },
                     ]}
                   />
                 </TableCell>

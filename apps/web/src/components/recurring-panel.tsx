@@ -333,7 +333,15 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                     ),
                 },
                 ...(rule.nextDate ? [{ label: 'Edit', icon: Pencil, onSelect: () => setEditing(rule) }] : []),
-                { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => setConfirming(rule.id) },
+                {
+                  label: 'Delete',
+                  icon: Trash2,
+                  destructive: true,
+                  onSelect: () => {
+                    setError(null);
+                    setConfirming(rule.id);
+                  },
+                },
               ];
               return (
                 <TableRow key={rule.id}>

@@ -45,9 +45,12 @@ const LIST = {
   actions: '@max-3xl:col-start-3 @max-3xl:row-span-3 @max-3xl:row-start-1 @max-3xl:p-0',
 };
 
-/** A column's name, written next to the figure only in the list layout, where the header row is hidden. */
+/**
+ * A column's name, written next to the figure only in the list layout, where the header row is hidden. It stays
+ * quiet (regular weight, muted) in every row, the total included, so only the figures carry weight.
+ */
 function ListLabel({ children }: { children: string }) {
-  return <span className="hidden @max-3xl:inline">{children} </span>;
+  return <span className="hidden font-normal text-muted-foreground @max-3xl:inline">{children} </span>;
 }
 
 /** A month of the budget: assign amounts to lines, see what is spent and left, add, edit and delete lines. */
@@ -312,7 +315,15 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                       name={`line ${line.name}`}
                       primary={{ label: 'Edit', icon: Pencil, onSelect: () => setEditing(line) }}
                       items={[
-                        { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => setConfirming(line) },
+                        {
+                          label: 'Delete',
+                          icon: Trash2,
+                          destructive: true,
+                          onSelect: () => {
+                            setError(null);
+                            setConfirming(line);
+                          },
+                        },
                       ]}
                       collapse
                     />
@@ -341,7 +352,10 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                   <ListLabel>Left</ListLabel>
                   <Money amount={budget.totals.remaining} currency={currency} />
                 </TableCell>
-                <TableCell className="@max-3xl:hidden" />
+                {/* In the list layout this keeps the "…" column's width, so the total's figures line up with the rows. */}
+                <TableCell className={LIST.actions} aria-hidden="true">
+                  <span className="hidden size-9 pointer-coarse:size-11 @max-3xl:block" />
+                </TableCell>
               </TableRow>
             </TableFooter>
           </Table>

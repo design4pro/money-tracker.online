@@ -110,8 +110,10 @@ export function AccountsNav({ accounts }: { accounts: AccountDto[] }) {
   );
 }
 
-/** The app's sidebar: a sheet on narrow screens, a fixed column from 768px. */
-/** Without `accounts` (they failed to load) the accounts list is left out rather than shown as empty. */
+/**
+ * The app's sidebar: a sheet on narrow screens, a fixed column from 768px. Without `accounts` (they failed to load)
+ * the accounts list is left out rather than shown as empty.
+ */
 export function AppSidebar({ email, accounts }: { email?: string; accounts?: AccountDto[] }) {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
