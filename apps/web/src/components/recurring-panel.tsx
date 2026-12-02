@@ -240,19 +240,23 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
               Upcoming
             </h2>
             <div className="flex items-center gap-2">
-              <Label htmlFor={`${id}-horizon`}>Show the next</Label>
-              <NativeSelect
-                id={`${id}-horizon`}
-                className="w-auto"
-                value={horizon}
-                onChange={(event) => setHorizon(Number(event.target.value) as (typeof HORIZONS)[number])}
-              >
-                {HORIZONS.map((days) => (
-                  <NativeSelectOption key={days} value={days}>
-                    {days} days
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+              <Label htmlFor={`${id}-horizon`} className="whitespace-nowrap">
+                Show the next
+              </Label>
+              {/* The select's wrapper fills its parent, so this box sets the width and keeps the arrow inside. */}
+              <div className="w-32">
+                <NativeSelect
+                  id={`${id}-horizon`}
+                  value={horizon}
+                  onChange={(event) => setHorizon(Number(event.target.value) as (typeof HORIZONS)[number])}
+                >
+                  {HORIZONS.map((days) => (
+                    <NativeSelectOption key={days} value={days}>
+                      {days} days
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
             </div>
           </div>
           <UpcomingTable
@@ -396,12 +400,14 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
     return <p className="text-muted-foreground">Nothing is due in the next {horizon} days.</p>;
   }
   return (
-    <Table aria-label="Upcoming recurring payments">
+    <Table aria-label="Upcoming recurring payments" className="table-fixed">
       <TableHeader>
-        <TableRow>
-          <TableHead scope="col">Date</TableHead>
+        <TableRow className="hover:bg-transparent">
+          <TableHead scope="col" className="w-28">
+            Date
+          </TableHead>
           <TableHead scope="col">Name</TableHead>
-          <TableHead scope="col" className="text-right">
+          <TableHead scope="col" className="w-36 text-right">
             Amount
           </TableHead>
         </TableRow>
@@ -416,8 +422,12 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
                 {overdue && <span className="block text-xs text-destructive">overdue</span>}
               </TableCell>
               <TableCell>
-                {rule.name}
-                <span className="block text-sm text-muted-foreground">{account?.name}</span>
+                <span className="block truncate" title={rule.name}>
+                  {rule.name}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground" title={account?.name}>
+                  {account?.name}
+                </span>
               </TableCell>
               <TableCell className="text-right">
                 <Money

@@ -217,17 +217,21 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                     <Label htmlFor={`${id}-status-${goal.id}`} className="sr-only">
                       {`Status of ${goal.name}`}
                     </Label>
-                    <NativeSelect
-                      id={`${id}-status-${goal.id}`}
-                      className="w-32"
-                      value={goal.status}
-                      disabled={pending}
-                      onChange={(e) => run(() => apiSend('PATCH', `/api/goals/${goal.id}`, { status: e.target.value }))}
-                    >
-                      <NativeSelectOption value="active">Active</NativeSelectOption>
-                      <NativeSelectOption value="paused">Paused</NativeSelectOption>
-                      <NativeSelectOption value="archived">Archived</NativeSelectOption>
-                    </NativeSelect>
+                    {/* The select's wrapper fills its parent, so this box sets the width and keeps the arrow inside. */}
+                    <div className="w-32">
+                      <NativeSelect
+                        id={`${id}-status-${goal.id}`}
+                        value={goal.status}
+                        disabled={pending}
+                        onChange={(e) =>
+                          run(() => apiSend('PATCH', `/api/goals/${goal.id}`, { status: e.target.value }))
+                        }
+                      >
+                        <NativeSelectOption value="active">Active</NativeSelectOption>
+                        <NativeSelectOption value="paused">Paused</NativeSelectOption>
+                        <NativeSelectOption value="archived">Archived</NativeSelectOption>
+                      </NativeSelect>
+                    </div>
                     <Button
                       variant="outline"
                       size="sm"

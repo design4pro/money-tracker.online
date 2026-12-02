@@ -74,13 +74,17 @@ export function CategoriesPanel({
       {categories.length === 0 ? (
         <p className="text-muted-foreground">No categories yet.</p>
       ) : (
-        <Table aria-label="Categories">
+        <Table aria-label="Categories" className="table-fixed">
           <TableHeader>
-            <TableRow>
+            <TableRow className="hover:bg-transparent">
               <TableHead scope="col">Name</TableHead>
-              <TableHead scope="col">Color</TableHead>
-              <TableHead scope="col">Status</TableHead>
-              <TableHead scope="col">
+              <TableHead scope="col" className="w-32 max-sm:hidden">
+                Color
+              </TableHead>
+              <TableHead scope="col" className="w-24">
+                Status
+              </TableHead>
+              <TableHead scope="col" className="w-22">
                 <span className="sr-only">Actions</span>
               </TableHead>
             </TableRow>
@@ -88,13 +92,23 @@ export function CategoriesPanel({
           <TableBody>
             {orderTree(categories).map(({ item: category, depth }) => (
               <TableRow key={category.id}>
-                <TableCell style={{ paddingLeft: `${1 + (depth - 1) * INDENT_REM}rem` }}>
+                <TableCell
+                  className="truncate"
+                  title={category.name}
+                  style={{ paddingLeft: `${1 + (depth - 1) * INDENT_REM}rem` }}
+                >
+                  {/* Below 640px the color column is hidden and its swatch moves next to the name. */}
+                  <span
+                    aria-hidden="true"
+                    className="mr-2 inline-block size-3 rounded-full border align-middle sm:hidden"
+                    style={{ backgroundColor: category.color }}
+                  />
                   {category.name}
                   {category.parentId && (
                     <span className="sr-only"> (subcategory of {names.get(category.parentId)})</span>
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell className="max-sm:hidden">
                   {/* The hex value is printed too, so the color is not the only carrier of information. */}
                   <span
                     aria-hidden="true"
