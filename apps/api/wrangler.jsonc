@@ -19,4 +19,27 @@
     "bindings": [{ "name": "LEDGER", "class_name": "LedgerDO" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LedgerDO"] }],
+  // Staging runs as its own Worker (money-tracker-api-staging) with its own D1 database. Bindings and vars are not
+  // inherited by an environment, so they are repeated. The browser reaches it through the staging web Worker.
+  "env": {
+    "staging": {
+      "triggers": { "crons": [] },
+      "vars": {
+        "BASE_URL": "https://staging.money-tracker.online",
+        "TRUSTED_ORIGINS": "https://staging.money-tracker.online",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "money-tracker-staging",
+          "database_id": "2571bef7-9069-4260-af38-431a361e1679",
+          "migrations_dir": "../../packages/db/migrations",
+        },
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "LEDGER", "class_name": "LedgerDO" }],
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LedgerDO"] }],
+    },
+  },
 }

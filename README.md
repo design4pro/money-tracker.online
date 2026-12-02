@@ -129,3 +129,30 @@ environment for the same reason; a domain is verified once per Resend account an
 Never put a key in the repository, a pull request, an issue, a chat or a log; rotate it at the provider if one leaks.
 Staging and production need their own Worker (or a `[env.<name>]` block in `apps/api/wrangler.jsonc`) so
 `wrangler secret put <NAME> --env <name>` writes to the right place.
+
+## Staging
+
+`env.staging` in both `wrangler.jsonc` files deploys a second pair of Workers, `money-tracker-api-staging` and
+`money-tracker-web-staging`, on `https://staging.money-tracker.online` (a Custom Domain on the web Worker; the API
+has no public route, only the service binding). The API uses its own D1 database `money-tracker-staging` and no Cron
+Trigger. Once per environment:
+
+```sh
+wrangler d1 create money-tracker-staging        # put the id in apps/api/wrangler.jsonc, env.staging
+for name in BETTER_AUTH_SECRET RESEND_API_KEY EMAIL_FROM GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET; do
+  pnpm -F @mt/api exec wrangler secret put "$name" --env staging
+done
+```
+
+Deploy (API first, because the web Worker binds to it) and apply the migrations:
+
+```sh
+pnpm -F @mt/api exec wrangler d1 migrations apply money-tracker-staging --remote --env staging
+pnpm -F @mt/api deploy:staging
+pnpm -F @mt/web deploy:staging
+```
+
+The web script builds with `CLOUDFLARE_ENV=staging`, which makes the Vite plugin resolve `env.staging` (a plain `wrangler deploy --env staging`
+after an ordinary build would still bind the production API).
+
+The OAuth clients need the callback `https://staging.money-tracker.online/api/auth/callback/<google|github>`.
