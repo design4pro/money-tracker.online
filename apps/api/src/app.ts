@@ -16,6 +16,7 @@ import { importExportRoute } from './routes/import-export';
 import { payeesRoute } from './routes/payees';
 import { ratesRoute } from './routes/rates';
 import { recurringRoute } from './routes/recurring';
+import { splitsRoute } from './routes/splits';
 import { tagsRoute } from './routes/tags';
 import { transactionsRoute } from './routes/transactions';
 
@@ -45,6 +46,7 @@ api.route('/', transactionsRoute);
 api.route('/', ratesRoute);
 api.route('/', tagsRoute);
 api.route('/', payeesRoute);
+api.route('/', splitsRoute);
 api.route('/', budgetRoute);
 api.route('/', goalsRoute);
 api.route('/', recurringRoute);

@@ -116,6 +116,8 @@ export function TransactionForm({
   // Archived categories cannot be picked for new entries, but the one already on the transaction stays selectable.
   const selectable = categories.filter((c) => c.type === 'custom' && (!c.archived || c.id === transaction?.categoryId));
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
+  // The parts of a split add up to the amount, so the amount is fixed until the split is removed.
+  const divided = editing && transaction.splits.length > 0;
   const currencyChanged =
     editing && selectedAccount !== undefined && selectedAccount.currencyCode !== transaction.currencyCode;
 
@@ -162,8 +164,15 @@ export function TransactionForm({
               inputMode="decimal"
               required
               defaultValue={transaction?.amount}
+              readOnly={divided}
+              aria-describedby={divided ? `${id}-amount-hint` : undefined}
               ref={amountField}
             />
+            {divided && (
+              <p id={`${id}-amount-hint`} className="text-sm text-muted-foreground">
+                Remove the split to change the amount.
+              </p>
+            )}
           </div>
           <div className="grid gap-2">
             <Label htmlFor={`${id}-date`}>Date</Label>

@@ -38,6 +38,7 @@ const tx = (over: Partial<TransactionDto>): TransactionDto => ({
   isPlanned: false,
   transferId: null,
   tagIds: [],
+  splits: [],
   payeeId: null,
   ...over,
 });

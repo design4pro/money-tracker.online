@@ -52,8 +52,8 @@ test('accounts and transactions are created and edited through the forms, and ba
   // Editing moves the balance by the difference and moves focus into the form.
   await page.getByRole('button', { name: 'Edit transaction Coffee beans' }).click();
   await expect(page.getByRole('heading', { name: 'Edit transaction' })).toBeVisible();
-  await expect(page.getByLabel('Amount')).toBeFocused();
-  await page.getByLabel('Amount').fill('20');
+  await expect(page.getByLabel('Amount', { exact: true })).toBeFocused();
+  await page.getByLabel('Amount', { exact: true }).fill('20');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
   await expect(table.getByRole('row', { name: /Coffee beans.*-\$20\.00/ })).toBeVisible();

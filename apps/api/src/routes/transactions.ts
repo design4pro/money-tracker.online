@@ -10,6 +10,7 @@ import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
 import { assertOwnCategory } from '../lib/ownership';
 import { accountCurrency, computeRefAmount } from '../lib/ref-amount';
+import { hasSplits, splitsByTransaction } from '../lib/splits';
 import { isoDateTime, moneyString, validate } from '../lib/validation';
 
 /** Keeps the `IN (...)` list within D1's bound-parameter limit. */
@@ -133,7 +134,19 @@ export const transactionsRoute = new Hono<AppEnv>()
           query.from ? gte(t.time, new Date(query.from)) : undefined,
           query.to ? lte(t.time, new Date(query.to)) : undefined,
           query.type ? eq(t.type, query.type) : undefined,
-          categoryIds ? inArray(t.categoryId, categoryIds) : undefined,
+          // A split transaction matches through the categories of its splits.
+          categoryIds
+            ? or(
+                inArray(t.categoryId, categoryIds),
+                inArray(
+                  t.id,
+                  db
+                    .select({ id: schema.transactionSplits.transactionId })
+                    .from(schema.transactionSplits)
+                    .where(inArray(schema.transactionSplits.categoryId, categoryIds)),
+                ),
+              )
+            : undefined,
           // Amounts are TEXT decimals; the numeric cast is only used to compare against a bound, never to compute.
           query.minAmount ? sql`CAST(${t.amount} AS REAL) >= CAST(${query.minAmount} AS REAL)` : undefined,
           query.maxAmount ? sql`CAST(${t.amount} AS REAL) <= CAST(${query.maxAmount} AS REAL)` : undefined,
@@ -164,8 +177,12 @@ export const transactionsRoute = new Hono<AppEnv>()
       db,
       page.map((row) => row.id),
     );
+    const splits = await splitsByTransaction(
+      db,
+      page.map((row) => row.id),
+    );
     return c.json({
-      items: page.map((row) => ({ ...row, tagIds: tagIds.get(row.id) ?? [] })),
+      items: page.map((row) => ({ ...row, tagIds: tagIds.get(row.id) ?? [], splits: splits.get(row.id) ?? [] })),
       nextCursor: rows.length > query.limit && last ? `${last.time.getTime()}:${last.id}` : null,
     });
   })
@@ -193,6 +210,9 @@ export const transactionsRoute = new Hono<AppEnv>()
     const body = c.req.valid('json');
     const t = schema.transactions;
     await assertOwnCategory(db, userId, body.categoryId);
+    // The splits add up to the amount, so the amount can change only after they are removed.
+    if (body.amount !== undefined && (await hasSplits(db, userId, id)))
+      return c.json({ error: 'transaction_has_splits' }, 409);
     const newCurrency = body.accountId ? await accountCurrency(db, userId, body.accountId) : undefined;
 
     let refAmount = body.refAmount;

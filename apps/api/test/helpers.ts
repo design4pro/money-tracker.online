@@ -21,6 +21,7 @@ export async function resetDatabase() {
       'transaction_tags',
       'tags',
       'balances',
+      'transaction_splits',
       'transactions',
       'payees',
       'accounts',

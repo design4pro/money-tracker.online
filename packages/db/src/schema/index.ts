@@ -11,3 +11,4 @@ export * from './budgets';
 export * from './goals';
 export * from './recurring';
 export * from './imports';
+export * from './splits';
