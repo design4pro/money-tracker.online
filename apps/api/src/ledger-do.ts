@@ -23,6 +23,7 @@ import type { Bindings } from './env';
 import { getDb } from './lib/db';
 import { recordOccurrences } from './lib/recurring';
 import { revalueUser, type RevalueResult } from './lib/revalue';
+import { deleteUserData } from './lib/user-data';
 
 type WithoutUser<T> = Omit<T, 'userId'>;
 
@@ -103,6 +104,11 @@ export class LedgerDO extends DurableObject<Bindings> {
 
   createTransfer(input: WithoutUser<CreateTransferInput>) {
     return this.#serial(() => createTransfer(this.env.DB, { ...input, userId: this.#userId() }));
+  }
+
+  /** Permanently deletes the user and all their data; serialized with every other ledger write. */
+  deleteAccount(email: string): Promise<void> {
+    return this.#serial(() => deleteUserData(getDb(this.env.DB), this.#userId(), email));
   }
 
   /** Compare-and-set attempts and commits since this object started; equal when no retry was needed. */

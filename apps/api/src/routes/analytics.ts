@@ -8,6 +8,7 @@ import { MONTH_PATTERN, monthBounds, type MonthFlowDto, type OverviewDto } from 
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
+import { netWorthAt } from '../lib/net-worth';
 import { countedTransactions } from '../lib/stats';
 import { validate } from '../lib/validation';
 
@@ -41,17 +42,30 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
   const start = monthBounds(trendMonths[0]!).start;
   const end = monthBounds(month).end;
 
-  const [settings, accounts, rows] = await Promise.all([
+  const [settings, accounts, rows, history] = await Promise.all([
     db
       .select({ code: schema.userSettings.baseCurrencyCode })
       .from(schema.userSettings)
       .where(eq(schema.userSettings.userId, userId)),
     db
-      .select({ balance: schema.accounts.refCurrentBalance })
+      .select({
+        id: schema.accounts.id,
+        balance: schema.accounts.refCurrentBalance,
+        refInitialBalance: schema.accounts.refInitialBalance,
+        createdAt: schema.accounts.createdAt,
+      })
       .from(schema.accounts)
       .where(and(eq(schema.accounts.userId, userId), eq(schema.accounts.excludeFromStats, false))),
     countedTransactions(db, userId, start, end),
+    db
+      .select({ accountId: schema.balances.accountId, date: schema.balances.date, amount: schema.balances.amount })
+      .from(schema.balances)
+      .innerJoin(schema.accounts, eq(schema.accounts.id, schema.balances.accountId))
+      .where(and(eq(schema.accounts.userId, userId), eq(schema.accounts.excludeFromStats, false))),
   ]);
+  // The last day of each trend month, to read the balance history at.
+  const monthEnds = trendMonths.map((m) => new Date(monthBounds(m).end.getTime() - 1).toISOString().slice(0, 10));
+  const worth = netWorthAt(accounts, history, monthEnds);
 
   const flow = new Map<string, { income: Big; expense: Big }>(
     trendMonths.map((m) => [m, { income: new Big(0), expense: new Big(0) }]),
@@ -84,6 +98,7 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
       .sort((a, b) => b[1].cmp(a[1]))
       .map(([categoryId, amount]) => ({ categoryId, amount: amount.toFixed() })),
     trend: trendMonths.map(toDto),
+    netWorthTrend: trendMonths.map((m, i) => ({ month: m, netWorth: worth[i]! })),
   };
   return c.json(body);
 });

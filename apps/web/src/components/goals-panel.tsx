@@ -25,7 +25,6 @@ const PROGRESS_TEXT: Record<GoalDto['progress'], string> = {
 
 const ERRORS: Record<string, string> = {
   share_over_capacity: 'The shares of this account would add up to more than 100% across your goals.',
-  account_currency_mismatch: 'An account must be in the same currency as the goal.',
 };
 
 /** Creates, edits and deletes savings goals and chooses which accounts back each of them. */
@@ -84,7 +83,7 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const links: { accountId: string; sharePercent?: string; fixedAmount?: string }[] = [];
-    for (const account of accounts.filter((a) => a.currencyCode === goal.currencyCode)) {
+    for (const account of accounts) {
       const mode = String(data.get(`mode-${account.id}`));
       const value = String(data.get(`value-${account.id}`)).trim();
       if (mode === 'share') links.push({ accountId: account.id, sharePercent: value });
@@ -185,6 +184,17 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                     <Money amount={goal.backed} currency={goal.currencyCode} /> of{' '}
                     <Money amount={goal.targetAmount} currency={goal.currencyCode} /> ({goal.percent}%)
                   </p>
+                  {goal.accounts.some((a) => a.rateMissing) && (
+                    <p role="status" className="text-sm">
+                      No exchange rate is stored yet for{' '}
+                      {goal.accounts
+                        .filter((a) => a.rateMissing)
+                        .map((a) => accounts.find((account) => account.id === a.accountId)?.name ?? a.accountId)
+                        .join(', ')}
+                      , so {goal.accounts.filter((a) => a.rateMissing).length === 1 ? 'it counts' : 'they count'} as
+                      zero for now.
+                    </p>
+                  )}
                   <p className="text-sm text-muted-foreground">
                     {PROGRESS_TEXT[goal.progress]}
                     {goal.status !== 'active' && `, ${goal.status}`}
@@ -271,7 +281,10 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
   );
 }
 
-/** One row per account in the goal's currency: not used, a share of what is left, or a fixed amount. */
+/**
+ * One row per account: not used, a share of what is left, or a fixed amount. An account in another currency counts at
+ * the latest exchange rate, and its fixed amount is in the account's own currency.
+ */
 function LinksForm({
   goal,
   accounts,
@@ -283,15 +296,19 @@ function LinksForm({
   pending: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>, goal: GoalDto) => void;
 }) {
-  const matching = accounts.filter((a) => a.currencyCode === goal.currencyCode);
   return (
     <form onSubmit={(event) => onSubmit(event, goal)} className="grid gap-3" aria-label={`Accounts of ${goal.name}`}>
-      {matching.map((account) => {
+      {accounts.map((account) => {
         const current = goal.accounts.find((a) => a.accountId === account.id);
         const mode = current ? (current.sharePercent ? 'share' : 'fixed') : 'none';
         return (
           <div key={account.id} className="flex flex-wrap items-center gap-2">
-            <span className="w-40">{account.name}</span>
+            <span className="w-40">
+              {account.name}
+              {account.currencyCode !== goal.currencyCode && (
+                <span className="block text-sm text-muted-foreground">{account.currencyCode}</span>
+              )}
+            </span>
             <Select
               name={`mode-${account.id}`}
               aria-label={`How ${account.name} backs ${goal.name}`}
@@ -312,9 +329,9 @@ function LinksForm({
           </div>
         );
       })}
-      {matching.length === 0 && <p className="text-sm text-muted-foreground">No account in {goal.currencyCode} yet.</p>}
+      {accounts.length === 0 && <p className="text-sm text-muted-foreground">No accounts yet.</p>}
       <div>
-        <Button type="submit" disabled={pending || matching.length === 0}>
+        <Button type="submit" disabled={pending || accounts.length === 0}>
           Save accounts
         </Button>
       </div>

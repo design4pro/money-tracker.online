@@ -47,15 +47,15 @@ Kopia w repo: `docs/cloudflare-port/PARITY.md`. Cel: przeniesc wiekszosc funkcji
 
 Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, reset hasla, OAuth dla MCP, usuniecie konta, tryb demo.
 
-| Funkcja                                     | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                 |
-| ------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------ |
-| Rejestracja i logowanie emailem             | Zrobione | -                   | Better Auth na D1, scrypt (plan Workers Paid)                      |
-| Wylogowanie, ochrona tras                   | Zrobione | -                   |                                                                    |
-| Weryfikacja emaila, reset hasla             | Brak     | P1 / S              | Dostawca poczty (Cloudflare Email lub Resend), decyzja do podjecia |
-| Google i GitHub OAuth                       | Brak     | P1 / S              | Klucze aplikacji OAuth od wlasciciela                              |
-| Passkeys                                    | Brak     | P2 / S              | Wtyczka Better Auth                                                |
-| Usuniecie konta i eksport danych            | Brak     | P1 / M              | Zalezy od eksportu (sekcja 14)                                     |
-| Tryb demo (dane przykladowe, wygasa po 4 h) | Brak     | P3 / M              | Potrzebuje seedowania przykladowych danych                         |
+| Funkcja                                                                      | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                 |
+| ---------------------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------ |
+| Rejestracja i logowanie emailem                                              | Zrobione | -                   | Better Auth na D1, scrypt (plan Workers Paid)                      |
+| Wylogowanie, ochrona tras                                                    | Zrobione | -                   |                                                                    |
+| Weryfikacja emaila, reset hasla                                              | Brak     | P1 / S              | Dostawca poczty (Cloudflare Email lub Resend), decyzja do podjecia |
+| Google i GitHub OAuth                                                        | Brak     | P1 / S              | Klucze aplikacji OAuth od wlasciciela                              |
+| Passkeys                                                                     | Brak     | P2 / S              | Wtyczka Better Auth                                                |
+| Usuniecie konta po eksporcie (`POST /account/delete`, potwierdzenie emailem) | Zrobione | -                   | Jedna paczka D1 w LedgerDO; bez ponownego hasla i okresu karencji  |
+| Tryb demo (dane przykladowe, wygasa po 4 h)                                  | Brak     | P3 / M              | Potrzebuje seedowania przykladowych danych                         |
 
 ## 2. Waluty i kursy
 
@@ -153,13 +153,13 @@ Pierwszy wycinek (miesieczny budzet z limitami na kategorie) jest zrobiony: jede
 
 Pierwszy wycinek jest zrobiony: cel w jednej walucie z kwota docelowa i opcjonalna data, wspierany przez konta w tej samej walucie. Konto wspiera cel udzialem procentowym albo kwota stala; kwoty stale sa pobierane z salda najpierw (w kolejnosci tworzenia celow), udzialy dziela reszte, suma udzialow na koncie nie przekracza 100% (cele zarchiwizowane nie trzymaja udzialu). Postep, brakujaca kwota i miesieczna kwota potrzebna do daty sa liczone na zywo.
 
-| Funkcja                                                                | Status   | Priorytet / wysilek | Zaleznosci i uwagi                           |
-| ---------------------------------------------------------------------- | -------- | ------------------- | -------------------------------------------- |
-| Cele, konta celu (udzial lub kwota stala), postep, strona              | Zrobione | -                   | `GET/POST /goals`, `PUT /goals/:id/accounts` |
-| Konta w innej walucie niz cel (przeliczenie po kursie)                 | Brak     | P1 / S              | Dzis konto musi miec walute celu             |
-| Osiagniecie celu: `achievedAt`, okres trzymania, `goals-reached-check` | Brak     | P2 / M              | Cron; dzis "osiagniety" jest liczony na zywo |
-| Planowana wplata miesieczna, status wzgledem planu (ahead/behind)      | Brak     | P2 / M              | Wymaga historii sald                         |
-| Kolejnosc reczna celow, logo celu                                      | Brak     | P3 / S              |                                              |
+| Funkcja                                                                | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                  |
+| ---------------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Cele, konta celu (udzial lub kwota stala), postep, strona              | Zrobione | -                   | `GET/POST /goals`, `PUT /goals/:id/accounts`                                                                        |
+| Konta w innej walucie niz cel (przeliczenie po kursie)                 | Zrobione | -                   | Najnowszy zapisany kurs; brak kursu: konto liczy sie jako 0 z flaga `rateMissing`. Kwota stala jest w walucie konta |
+| Osiagniecie celu: `achievedAt`, okres trzymania, `goals-reached-check` | Brak     | P2 / M              | Cron; dzis "osiagniety" jest liczony na zywo                                                                        |
+| Planowana wplata miesieczna, status wzgledem planu (ahead/behind)      | Brak     | P2 / M              | Wymaga historii sald                                                                                                |
+| Kolejnosc reczna celow, logo celu                                      | Brak     | P3 / S              |                                                                                                                     |
 
 ## 9. Platnosci cykliczne
 
@@ -190,14 +190,14 @@ Upstream: limity wydatkow z liniami i kategoriami, reguly synchronizacji, smart 
 
 Pierwszy wycinek jest zrobiony: `GET /analytics/overview?month=&months=` zwraca wartosc netto (salda w walucie bazowej kont nie wylaczonych ze statystyk), sumy przychodow i wydatkow miesiaca, wydatki netto wg kategorii (wydatki minus zwroty) i trend ostatnich miesiecy (domyslnie 6, max 24). Strona Dashboard pokazuje to jako tabele z paskami; liczby sa zawsze tekstem, paski sa tylko ozdoba. Wspolne zapytanie `countedTransactions` (bez planowanych, w koszu, przelewow, wykluczonych transakcji i kont) uzywaja tez budzety. Przychod bez kategorii (pensja) nie jest zwrotem i nie pomniejsza wydatkow.
 
-| Funkcja                                                                        | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                  |
-| ------------------------------------------------------------------------------ | -------- | ------------------- | --------------------------------------------------- |
-| Dashboard: wartosc netto, miesiac, struktura wydatkow, trend miesieczny        | Zrobione | -                   | `/analytics/overview`, strona `/dashboard`          |
-| Dashboard: saldo w czasie (wykres), ostatnie transakcje, obserwowane kategorie | Brak     | P1 / M              | Saldo w czasie z tabeli `balances` z przenoszeniem  |
-| Cash flow, money flow (Sankey), wartosc netto w czasie                         | Brak     | P1 / M              | Wartosc netto wymaga inwestycji, pojazdow, pozyczek |
-| Zakres dat inny niz miesiac, porownania okres do okresu                        | Brak     | P2 / S              |                                                     |
-| Raporty i tabela przestawna                                                    | Brak     | P2 / L              |                                                     |
-| Pre-agregaty dla duzych historii (dzis suma w Workerze z wierszy miesiecy)     | Brak     | P2 / M              | Przy tysiacach transakcji w miesiacu                |
+| Funkcja                                                                        | Status    | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                                                       |
+| ------------------------------------------------------------------------------ | --------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard: wartosc netto, miesiac, struktura wydatkow, trend miesieczny        | Zrobione  | -                   | `/analytics/overview`, strona `/dashboard`                                                                                                                                               |
+| Dashboard: saldo w czasie (wykres), ostatnie transakcje, obserwowane kategorie | Brak      | P1 / M              | Saldo w czasie z tabeli `balances` z przenoszeniem                                                                                                                                       |
+| Cash flow, money flow (Sankey), wartosc netto w czasie                         | Czesciowo | P1 / M              | Wartosc netto na koniec miesiaca jest w `GET /analytics/overview` (`netWorthTrend`) i na dashboardzie; brak wykresu liniowego, Sankeya i inwestycji, pojazdow, pozyczek w wartosci netto |
+| Zakres dat inny niz miesiac, porownania okres do okresu                        | Brak      | P2 / S              |                                                                                                                                                                                          |
+| Raporty i tabela przestawna                                                    | Brak      | P2 / L              |                                                                                                                                                                                          |
+| Pre-agregaty dla duzych historii (dzis suma w Workerze z wierszy miesiecy)     | Brak      | P2 / M              | Przy tysiacach transakcji w miesiacu                                                                                                                                                     |
 
 ## 12. Inwestycje, venture, pojazdy, pozyczki
 
@@ -219,14 +219,15 @@ Pierwszy wycinek jest zrobiony: `GET /analytics/overview?month=&months=` zwraca 
 
 Pierwszy wycinek jest zrobiony. Eksport: `GET /export/transactions.csv` (transakcje poza koszem i bez przelewow; kolumny date, account, type, amount, currency, category, payee, tags, note; komorki tekstowe chronione przed formulami arkusza). Import: `POST /import/transactions` z kolumnami date, account, type, amount oraz opcjonalnie category i note; kolumny znajdowane po naglowku, nieznane pomijane. Plik jest sprawdzany w calosci (podglad `dryRun`), jeden zly wiersz odrzuca caly plik z lista wierszy. Konto i kategoria po nazwie (kategoria tez jako "Rodzic / Dziecko"), niejednoznaczna nazwa jest bledem. Wartosc w walucie bazowej z kursu z dnia transakcji. Import to partia (`import_batches`), ktora mozna cofnac (przeniesienie do kosza). Maksymalnie 500 wierszy na plik: kazdy wiersz to osobny zapis ledgera.
 
-| Funkcja                                                                     | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                              |
-| --------------------------------------------------------------------------- | -------- | ------------------- | --------------------------------------------------------------- |
-| Eksport CSV transakcji                                                      | Zrobione | -                   | Bez przelewow; zakres dat w API (`from`, `to`), w UI caly zbior |
-| Import CSV (sprawdzenie, import, partie i cofanie)                          | Zrobione | -                   | Stale kolumny, bez interaktywnego mapowania                     |
-| Import CSV z mapowaniem kolumn, platnicy i tagi z pliku, duze pliki         | Brak     | P1 / M              | Duze pliki: Queues + R2; ignorowane nazwy platnikow z sekcji 4  |
-| Eksport JSON/XLSX, pelny backup i przywracanie (konta, kategorie, przelewy) | Brak     | P1 / M              | Wymagane do usuniecia konta i migracji z moneymatter            |
-| Import OFX/QFX, YNAB, Wallet, MS Money                                      | Brak     | P2 / M              |                                                                 |
-| Import z dowolnego tekstu/wyciagu (AI)                                      | Brak     | P3 / M              | Zalezy od AI                                                    |
+| Funkcja                                                             | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                              |
+| ------------------------------------------------------------------- | -------- | ------------------- | --------------------------------------------------------------- |
+| Eksport CSV transakcji                                              | Zrobione | -                   | Bez przelewow; zakres dat w API (`from`, `to`), w UI caly zbior |
+| Import CSV (sprawdzenie, import, partie i cofanie)                  | Zrobione | -                   | Stale kolumny, bez interaktywnego mapowania                     |
+| Import CSV z mapowaniem kolumn, platnicy i tagi z pliku, duze pliki | Brak     | P1 / M              | Duze pliki: Queues + R2; ignorowane nazwy platnikow z sekcji 4  |
+| Pelny backup JSON (`GET /export/backup.json`)                       | Zrobione | -                   | Wszystkie dane uzytkownika; przywracanie i XLSX: brak (P1 / M)  |
+| Przywracanie z backupu JSON i migracja z moneymatter                | Brak     | P1 / M              | Wymaga ledgera: salda przeliczane z transakcji                  |
+| Import OFX/QFX, YNAB, Wallet, MS Money                              | Brak     | P2 / M              |                                                                 |
+| Import z dowolnego tekstu/wyciagu (AI)                              | Brak     | P3 / M              | Zalezy od AI                                                    |
 
 ## 15. AI i MCP
 

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -27,6 +27,7 @@ import { BudgetView } from '~/components/budget-view';
 import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
+import { DeleteUserForm } from '~/components/delete-user-form';
 import { GoalsPanel } from '~/components/goals-panel';
 import { ImportExportPanel } from '~/components/import-export-panel';
 import { PayeesPanel } from '~/components/payees-panel';
@@ -649,7 +650,7 @@ describe('GoalsPanel', () => {
     targetAmount: '1000',
     targetDate: null,
     status: 'active' as const,
-    accounts: [{ accountId: 'a1', sharePercent: '50', fixedAmount: null, backed: '125' }],
+    accounts: [{ accountId: 'a1', sharePercent: '50', fixedAmount: null, backed: '125', rateMissing: false }],
     backed: '125',
     remaining: '875',
     percent: 12,
@@ -699,6 +700,24 @@ describe('GoalsPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Accounts of Holiday' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save accounts' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('more than 100%');
+  });
+
+  it('offers accounts in other currencies and says when one has no exchange rate yet', async () => {
+    apiSend.mockResolvedValue({});
+    const euro = { id: 'a2', name: 'Euro savings', currencyCode: 'EUR' } as AccountDto;
+    const linked = {
+      ...goal,
+      accounts: [{ accountId: 'a2', sharePercent: null, fixedAmount: '50', backed: '0', rateMissing: true }],
+    };
+    render(<GoalsPanel goals={[linked]} accounts={[account, euro]} onChanged={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveTextContent('No exchange rate is stored yet for Euro savings');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Accounts of Holiday' }));
+    expect(within(screen.getByRole('form', { name: 'Accounts of Holiday' })).getByText('EUR')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save accounts' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/goals/g1/accounts', {
+      accounts: [{ accountId: 'a2', fixedAmount: '50' }],
+    });
   });
 
   it('changes the status and asks for a second click before deleting', async () => {
@@ -950,5 +969,32 @@ describe('SplitsEditor', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Save split' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('must add up');
+  });
+});
+
+describe('DeleteUserForm', () => {
+  it('sends the typed email and reports success only after the server accepts it', async () => {
+    apiSend.mockResolvedValue(undefined);
+    const onDeleted = vi.fn();
+    const user = userEvent.setup();
+    render(<DeleteUserForm email="me@example.com" onDeleted={onDeleted} />);
+    const submit = screen.getByRole('button', { name: 'Delete my account and data' });
+    expect(submit).toBeDisabled();
+
+    await user.type(screen.getByLabelText('Type me@example.com to confirm'), 'me@example.com');
+    await user.click(submit);
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/account/delete', { confirmEmail: 'me@example.com' });
+    expect(onDeleted).toHaveBeenCalled();
+  });
+
+  it('explains a wrong address and does not report the account as deleted', async () => {
+    apiSend.mockRejectedValue(new ApiError('nope', 422, 'email_mismatch'));
+    const onDeleted = vi.fn();
+    const user = userEvent.setup();
+    render(<DeleteUserForm email="me@example.com" onDeleted={onDeleted} />);
+    await user.type(screen.getByLabelText(/Type me@example.com/), 'other@example.com');
+    await user.click(screen.getByRole('button', { name: 'Delete my account and data' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('not the email address');
+    expect(onDeleted).not.toHaveBeenCalled();
   });
 });

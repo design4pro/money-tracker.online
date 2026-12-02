@@ -1239,7 +1239,7 @@ describe('goals', () => {
     const linked = await link(alice, g.id, [{ accountId: wallet.id, sharePercent: '50' }]);
     expect(linked.body).toMatchObject({ backed: '125', remaining: '875', percent: 12, progress: 'in_progress' });
     expect(linked.body.accounts).toEqual([
-      { accountId: wallet.id, sharePercent: '50', fixedAmount: null, backed: '125' },
+      { accountId: wallet.id, sharePercent: '50', fixedAmount: null, backed: '125', rateMissing: false },
     ]);
     expect(Number(linked.body.monthlyNeeded)).toBeGreaterThan(0);
 
@@ -1250,6 +1250,30 @@ describe('goals', () => {
     const list = (await alice.json<{ progress: string; percent: number; monthlyNeeded: string | null }[]>('/api/goals'))
       .body;
     expect(list[0]).toMatchObject({ progress: 'reached', percent: 100, monthlyNeeded: null });
+  });
+
+  it('counts an account in another currency at the latest stored rate and flags a missing rate', async () => {
+    const euro = await createAccount(alice, { name: 'Euro', currencyCode: 'EUR', initialBalance: '200' });
+    const g = await goal(alice, { targetAmount: '1000' });
+
+    // No rate between EUR and USD yet: the account counts as zero, visibly.
+    const missing = await link(alice, g.id, [{ accountId: euro.id, sharePercent: '50' }]);
+    expect(missing.status).toBe(200);
+    expect(missing.body.backed).toBe('0');
+    expect(missing.body.accounts[0]).toMatchObject({ backed: '0', rateMissing: true });
+
+    await storeRates(getDb(env.DB), 'test', [
+      { baseCode: 'EUR', quoteCode: 'USD', date: '2020-01-01', rate: '1.1' },
+      { baseCode: 'EUR', quoteCode: 'USD', date: '2020-02-01', rate: '1.25' },
+    ]);
+    const converted = (await alice.json<{ id: string; backed: string; accounts: unknown[] }[]>('/api/goals')).body[0]!;
+    // Half of 200 EUR at the newest quote 1.25.
+    expect(converted.backed).toBe('125');
+    expect(converted.accounts[0]).toMatchObject({ backed: '125', rateMissing: false });
+
+    // A fixed amount is taken from the account's own currency before it is converted.
+    const fixed = await link(alice, g.id, [{ accountId: euro.id, fixedAmount: '80' }]);
+    expect(fixed.body.backed).toBe('100');
   });
 
   it('serves fixed amounts first, then splits the rest by share, across goals', async () => {
@@ -1279,9 +1303,6 @@ describe('goals', () => {
     expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '30.5' }])).status).toBe(409);
     expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '30' }])).status).toBe(200);
 
-    expect((await link(alice, b.id, [{ accountId: euro.id, sharePercent: '10' }])).body).toEqual({
-      error: 'account_currency_mismatch',
-    });
     expect((await link(alice, b.id, [{ accountId: theirs.id, sharePercent: '10' }])).status).toBe(404);
     expect((await link(alice, b.id, [{ accountId: wallet.id }])).status).toBe(422);
     expect((await link(alice, b.id, [{ accountId: wallet.id, sharePercent: '10', fixedAmount: '5' }])).status).toBe(
@@ -1488,6 +1509,27 @@ describe('analytics', () => {
       { month: '2026-03', income: '1010', expense: '95.5', net: '914.5' },
     ]);
     expect(march.netWorth).toBe('1484.5');
+  });
+
+  it('reports the net worth at the end of each trend month from the balance history', async () => {
+    const account = await createAccount(alice, { initialBalance: '100', refInitialBalance: '100' });
+    await post(alice, income(account.id, '50', '2026-02-10T12:00:00.000Z'));
+    await post(alice, expense(account.id, '30', '2026-03-05T12:00:00.000Z'));
+    await post(alice, expense(account.id, '20', '2026-03-20T12:00:00.000Z'));
+    // An account that stays out of the statistics does not count either.
+    const hidden = await createAccount(alice, { name: 'Hidden', initialBalance: '1000', refInitialBalance: '1000' });
+    await alice.json(`/api/accounts/${hidden.id}`, { method: 'PATCH', body: { excludeFromStats: true } });
+    await post(alice, expense(hidden.id, '5', '2026-02-11T12:00:00.000Z'));
+
+    const body = await overview(alice, '?month=2026-04&months=4');
+    // Accounts were created "now", so the early months show nothing until a transaction exists.
+    expect(body.netWorthTrend).toEqual([
+      { month: '2026-01', netWorth: '0' },
+      { month: '2026-02', netWorth: '150' },
+      { month: '2026-03', netWorth: '100' },
+      { month: '2026-04', netWorth: '100' },
+    ]);
+    expect(body.netWorth).toBe('100');
   });
 
   it('counts only real money movement and leaves out excluded accounts', async () => {
@@ -1804,4 +1846,94 @@ describe('transaction splits', () => {
     expect(budget.lines.find((l: { id: string }) => l.id === line.id).spent).toBe('6.67');
     expect(budget.unbudgeted).toBe('3.33');
   });
+});
+
+describe('backup and account deletion', () => {
+  const post = (client: Client, body: Record<string, unknown>) => client.json('/api/transactions', { body });
+
+  async function fill(client: Client, note: string) {
+    const account = await createAccount(client, { name: `Wallet ${note}` });
+    const food = (await client.json('/api/categories', { body: { name: `Food ${note}`, color: '#ff0000' } })).body;
+    const tx = (await post(client, { ...expense(account.id, '10'), note, categoryId: food.id })).body;
+    await client.json(`/api/transactions/${tx.id}/splits`, {
+      method: 'PUT',
+      body: { splits: [{ amount: '4', categoryId: food.id }, { amount: '6' }] },
+    });
+    const tag = (await client.json('/api/tags', { body: { name: `tag ${note}`, color: '#00ff00' } })).body;
+    await client.json(`/api/transactions/${tx.id}/tags`, { method: 'PUT', body: { tagIds: [tag.id] } });
+    await client.json('/api/payees', { body: { name: `Shop ${note}`, aliases: [`s-${note}`] } });
+    const line = (await client.json('/api/budget/lines', { body: { name: `Line ${note}`, categoryIds: [food.id] } }))
+      .body;
+    await client.json(`/api/budget/lines/${line.id}/assignments/2026-01`, { method: 'PUT', body: { amount: '50' } });
+    await client.json('/api/goals', { body: { name: `Goal ${note}`, currencyCode: 'USD', targetAmount: '100' } });
+  }
+
+  it('exports only the caller’s data as a downloadable JSON backup', async () => {
+    await fill(alice, 'a');
+    await fill(bob, 'b');
+    const res = await alice.request('/api/export/backup.json');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toMatch(
+      /^attachment; filename="money-tracker-backup-\d{4}-\d{2}-\d{2}\.json"$/,
+    );
+    const backup = (await res.json()) as any;
+    expect(backup).toMatchObject({ format: 'money-tracker-backup', version: 1 });
+    const { data } = backup;
+    expect(data.accounts.map((a: any) => a.name)).toEqual(['Wallet a']);
+    expect(data.transactions.map((t: any) => t.note)).toEqual(['a']);
+    expect(data.transactions[0].amount).toBe('10');
+    expect(data.transactionSplits).toHaveLength(2);
+    expect(data.transactionTags).toHaveLength(1);
+    expect(data.payeeAliases.map((p: any) => p.alias)).toEqual(['s-a']);
+    expect(data.budgetLines.map((l: any) => l.name)).toEqual(['Line a']);
+    expect(data.budgetAssignments).toHaveLength(1);
+    expect(data.goals.map((g: any) => g.name)).toEqual(['Goal a']);
+    expect((await SELF.fetch('https://api.example.com/api/export/backup.json')).status).toBe(401);
+  }, 20_000);
+
+  it('deletes the user and all their data only when the email is repeated, leaving other users alone', async () => {
+    await fill(alice, 'a');
+    await fill(bob, 'b');
+
+    const wrong = await alice.json('/api/account/delete', { body: { confirmEmail: 'bob@example.com' } });
+    expect(wrong).toMatchObject({ status: 422, body: { error: 'email_mismatch' } });
+    expect((await alice.json('/api/accounts')).body).toHaveLength(1);
+
+    expect((await alice.json('/api/account/delete', { body: { confirmEmail: ' Alice@Example.com ' } })).status).toBe(
+      204,
+    );
+    // The session ended with the user.
+    expect((await alice.json('/api/accounts')).status).toBe(401);
+
+    const count = async (sql: string, ...binds: unknown[]) =>
+      (await env.DB.prepare(sql)
+        .bind(...binds)
+        .first<{ n: number }>())!.n;
+    for (const table of [
+      'accounts',
+      'transactions',
+      'transaction_splits',
+      'tags',
+      'payees',
+      'payee_aliases',
+      'categories',
+      'budget_lines',
+      'goals',
+    ]) {
+      expect(await count(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`, alice.userId), table).toBe(0);
+    }
+    expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', alice.userId)).toBe(0);
+
+    // Child tables have no user column: what is left in them is exactly bob's.
+    const bobs = ((await (await bob.request('/api/export/backup.json')).json()) as any).data;
+    for (const [table, rows] of [
+      ['balances', bobs.balances],
+      ['transaction_tags', bobs.transactionTags],
+      ['budget_assignments', bobs.budgetAssignments],
+      ['goal_accounts', bobs.goalAccounts],
+    ] as const) {
+      expect(await count(`SELECT COUNT(*) AS n FROM ${table}`), table).toBe(rows.length);
+    }
+    expect((await bob.json('/api/accounts')).body).toHaveLength(1);
+  }, 20_000);
 });

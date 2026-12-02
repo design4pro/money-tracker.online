@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -329,6 +329,10 @@ describe('DashboardView', () => {
       { month: '2026-02', income: '0', expense: '30', net: '-30' },
       { month: '2026-03', income: '1010', expense: '95.5', net: '914.5' },
     ],
+    netWorthTrend: [
+      { month: '2026-02', netWorth: '570' },
+      { month: '2026-03', netWorth: '1484.5' },
+    ],
   };
   const categories = [{ id: 'c1', name: 'Food', parentId: null, type: 'custom', archived: false }] as CategoryDto[];
 
@@ -350,6 +354,14 @@ describe('DashboardView', () => {
       expect.stringContaining('February 2026'),
     ]);
     expect(screen.getByRole('rowheader', { name: 'March 2026' })).toBeInTheDocument();
+  });
+
+  it('shows the net worth at the end of each month as text', () => {
+    render(<DashboardView overview={overview} categories={categories} />);
+    const table = screen.getByRole('table', { name: 'Income and expenses by month' });
+    expect(screen.getByRole('columnheader', { name: 'Net worth at month end' })).toBeInTheDocument();
+    expect(within(table).getByRole('row', { name: /March 2026/ })).toHaveTextContent('$1,484.50');
+    expect(within(table).getByRole('row', { name: /February 2026/ })).toHaveTextContent('$570.00');
   });
 
   it('says so when nothing was spent', () => {

@@ -1,0 +1,119 @@
+import { eq, inArray } from 'drizzle-orm';
+
+import { schema } from '@mt/db';
+
+import type { Db } from './db';
+
+export const BACKUP_FORMAT = 'money-tracker-backup';
+export const BACKUP_VERSION = 1;
+
+/**
+ * Everything a user owns, as plain rows. Child tables without their own `user_id` are read through their parent, so
+ * only this user's rows are returned. Dates serialize as ISO strings; money stays a decimal string.
+ */
+export async function exportUserData(db: Db, userId: string) {
+  const s = schema;
+  const [accounts, categories, transactions, splits, payees, aliases, tags, lines, lineCategories, goals] =
+    await Promise.all([
+      db.select().from(s.accounts).where(eq(s.accounts.userId, userId)),
+      db.select().from(s.categories).where(eq(s.categories.userId, userId)),
+      db.select().from(s.transactions).where(eq(s.transactions.userId, userId)),
+      db.select().from(s.transactionSplits).where(eq(s.transactionSplits.userId, userId)),
+      db.select().from(s.payees).where(eq(s.payees.userId, userId)),
+      db.select().from(s.payeeAliases).where(eq(s.payeeAliases.userId, userId)),
+      db.select().from(s.tags).where(eq(s.tags.userId, userId)),
+      db.select().from(s.budgetLines).where(eq(s.budgetLines.userId, userId)),
+      db.select().from(s.budgetLineCategories).where(eq(s.budgetLineCategories.userId, userId)),
+      db.select().from(s.goals).where(eq(s.goals.userId, userId)),
+    ]);
+  const [recurring, batches, settings, currencies] = await Promise.all([
+    db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
+    db.select().from(s.importBatches).where(eq(s.importBatches.userId, userId)),
+    db.select().from(s.userSettings).where(eq(s.userSettings.userId, userId)),
+    db.select().from(s.userCurrencies).where(eq(s.userCurrencies.userId, userId)),
+  ]);
+
+  const through = async <T>(ids: string[], read: (chunk: string[]) => Promise<T[]>): Promise<T[]> => {
+    const rows: T[] = [];
+    for (let i = 0; i < ids.length; i += CHUNK) rows.push(...(await read(ids.slice(i, i + CHUNK))));
+    return rows;
+  };
+  const [balances, transactionTags, assignments, goalAccounts, batchTransactions] = await Promise.all([
+    through(
+      accounts.map((a) => a.id),
+      (ids) => db.select().from(s.balances).where(inArray(s.balances.accountId, ids)),
+    ),
+    through(
+      tags.map((t) => t.id),
+      (ids) => db.select().from(s.transactionTags).where(inArray(s.transactionTags.tagId, ids)),
+    ),
+    through(
+      lines.map((l) => l.id),
+      (ids) => db.select().from(s.budgetAssignments).where(inArray(s.budgetAssignments.lineId, ids)),
+    ),
+    through(
+      goals.map((g) => g.id),
+      (ids) => db.select().from(s.goalAccounts).where(inArray(s.goalAccounts.goalId, ids)),
+    ),
+    through(
+      batches.map((b) => b.id),
+      (ids) => db.select().from(s.importBatchTransactions).where(inArray(s.importBatchTransactions.batchId, ids)),
+    ),
+  ]);
+
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    data: {
+      settings: settings[0] ?? null,
+      currencies,
+      accounts,
+      balances,
+      categories,
+      payees,
+      payeeAliases: aliases,
+      tags,
+      transactions,
+      transactionTags,
+      transactionSplits: splits,
+      budgetLines: lines,
+      budgetLineCategories: lineCategories,
+      budgetAssignments: assignments,
+      goals,
+      goalAccounts,
+      recurringPayments: recurring,
+      importBatches: batches,
+      importBatchTransactions: batchTransactions,
+    },
+  };
+}
+
+/** Keeps the `IN (...)` list within D1's bound-parameter limit. */
+const CHUNK = 90;
+
+/**
+ * Permanently removes the user and everything they own in one atomic batch. Child rows go with their parents
+ * (cascade), so a failure leaves the data untouched and a success leaves nothing behind. Must run inside the user's
+ * ledger object so no ledger write interleaves.
+ */
+export async function deleteUserData(db: Db, userId: string, email: string): Promise<void> {
+  const s = schema;
+  await db.batch([
+    // Transactions first: they reference accounts, categories and payees.
+    db.delete(s.transactions).where(eq(s.transactions.userId, userId)),
+    db.delete(s.importBatches).where(eq(s.importBatches.userId, userId)),
+    db.delete(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
+    db.delete(s.goals).where(eq(s.goals.userId, userId)),
+    db.delete(s.budgetLines).where(eq(s.budgetLines.userId, userId)),
+    db.delete(s.accounts).where(eq(s.accounts.userId, userId)),
+    db.delete(s.categories).where(eq(s.categories.userId, userId)),
+    db.delete(s.payees).where(eq(s.payees.userId, userId)),
+    db.delete(s.tags).where(eq(s.tags.userId, userId)),
+    db.delete(s.userCurrencies).where(eq(s.userCurrencies.userId, userId)),
+    db.delete(s.userSettings).where(eq(s.userSettings.userId, userId)),
+    db.delete(s.verification).where(eq(s.verification.identifier, email)),
+    // Sessions and linked login accounts go with the user (cascade).
+    db.delete(s.user).where(eq(s.user.id, userId)),
+  ]);
+}

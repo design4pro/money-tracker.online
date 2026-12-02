@@ -94,6 +94,19 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
               Download transactions CSV
             </a>
           </div>
+          <p className="text-sm text-muted-foreground">
+            The full backup holds everything in your account (accounts, categories, transactions with their splits,
+            tags, payees, budgets, goals and recurring payments) as one JSON file.
+          </p>
+          <div>
+            <a
+              href="/api/export/backup.json"
+              download="money-tracker-backup.json"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Download full backup (JSON)
+            </a>
+          </div>
         </CardContent>
       </Card>
 

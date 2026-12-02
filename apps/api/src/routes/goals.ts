@@ -9,6 +9,7 @@ import type { GoalDto } from '@mt/shared';
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
 import { allocateBalances, type GoalLink } from '../lib/goal-allocation';
+import { findRate } from '../lib/rates';
 import { moneyString, validate } from '../lib/validation';
 
 /** Keeps the `IN (...)` list within D1's bound-parameter limit. */
@@ -70,7 +71,11 @@ async function listGoals(db: Db, userId: string, now: Date): Promise<GoalDto[]> 
       .where(eq(schema.goals.userId, userId))
       .orderBy(asc(schema.goals.createdAt), asc(schema.goals.id)),
     db
-      .select({ id: schema.accounts.id, balance: schema.accounts.currentBalance })
+      .select({
+        id: schema.accounts.id,
+        balance: schema.accounts.currentBalance,
+        currencyCode: schema.accounts.currencyCode,
+      })
       .from(schema.accounts)
       .where(eq(schema.accounts.userId, userId)),
   ]);
@@ -91,37 +96,63 @@ async function listGoals(db: Db, userId: string, now: Date): Promise<GoalDto[]> 
     .sort((a, b) => order.get(a.goalId)! - order.get(b.goalId)!);
   const backed = allocateBalances(new Map(accounts.map((a) => [a.id, a.balance])), live);
 
-  return goals.map((goal) => {
-    const own = links.map(({ link }) => link).filter((link) => link.goalId === goal.id);
-    const accountsDto = own.map((link) => ({
-      accountId: link.accountId,
-      sharePercent: link.sharePercent,
-      fixedAmount: link.fixedAmount,
-      backed: (backed.get(`${goal.id}|${link.accountId}`) ?? Big(0)).toFixed(),
-    }));
-    const total = accountsDto.reduce((sum, a) => sum.plus(a.backed), Big(0));
-    const target = Big(goal.targetAmount);
-    const remaining = target.minus(total).lt(0) ? Big(0) : target.minus(total);
-    const reached = total.gte(target);
-    const overdue = !reached && goal.targetDate !== null && goal.targetDate < now.toISOString().slice(0, 10);
-    return {
-      id: goal.id,
-      name: goal.name,
-      currencyCode: goal.currencyCode,
-      targetAmount: goal.targetAmount,
-      targetDate: goal.targetDate,
-      status: goal.status,
-      accounts: accountsDto,
-      backed: total.toFixed(),
-      remaining: remaining.toFixed(),
-      percent: reached ? 100 : total.div(target).times(100).round(0, Big.roundDown).toNumber(),
-      progress: reached ? 'reached' : overdue ? 'overdue' : own.length === 0 ? 'no_accounts' : 'in_progress',
-      monthlyNeeded:
-        reached || !goal.targetDate
-          ? null
-          : remaining.div(monthsUntil(goal.targetDate, now)).round(2, Big.roundUp).toFixed(),
-    };
-  });
+  // What an account backs is counted in the account's currency; a goal in another currency sees it at the latest
+  // stored rate. Without a rate the account backs nothing yet and is flagged, so the gap is visible, not silent.
+  const today = now.toISOString().slice(0, 10);
+  const accountCurrency = new Map(accounts.map((a) => [a.id, a.currencyCode]));
+  const decimals = new Map(
+    (
+      await db.select({ code: schema.currencies.code, decimals: schema.currencies.decimals }).from(schema.currencies)
+    ).map((c) => [c.code, c.decimals]),
+  );
+  const rates = new Map<string, Promise<Awaited<ReturnType<typeof findRate>>>>();
+  const rateFor = (from: string, to: string) => {
+    const key = `${from}|${to}`;
+    if (!rates.has(key)) rates.set(key, findRate(db, from, to, today));
+    return rates.get(key)!;
+  };
+
+  return Promise.all(
+    goals.map(async (goal) => {
+      const own = links.map(({ link }) => link).filter((link) => link.goalId === goal.id);
+      const accountsDto = await Promise.all(
+        own.map(async (link) => {
+          const native = backed.get(`${goal.id}|${link.accountId}`) ?? Big(0);
+          const from = accountCurrency.get(link.accountId) ?? goal.currencyCode;
+          const quote = from === goal.currencyCode ? { rate: '1' } : await rateFor(from, goal.currencyCode);
+          return {
+            accountId: link.accountId,
+            sharePercent: link.sharePercent,
+            fixedAmount: link.fixedAmount,
+            backed: (quote ? native.times(quote.rate).round(decimals.get(goal.currencyCode) ?? 2) : Big(0)).toFixed(),
+            rateMissing: quote === null,
+          };
+        }),
+      );
+      const total = accountsDto.reduce((sum, a) => sum.plus(a.backed), Big(0));
+      const target = Big(goal.targetAmount);
+      const remaining = target.minus(total).lt(0) ? Big(0) : target.minus(total);
+      const reached = total.gte(target);
+      const overdue = !reached && goal.targetDate !== null && goal.targetDate < now.toISOString().slice(0, 10);
+      return {
+        id: goal.id,
+        name: goal.name,
+        currencyCode: goal.currencyCode,
+        targetAmount: goal.targetAmount,
+        targetDate: goal.targetDate,
+        status: goal.status,
+        accounts: accountsDto,
+        backed: total.toFixed(),
+        remaining: remaining.toFixed(),
+        percent: reached ? 100 : total.div(target).times(100).round(0, Big.roundDown).toNumber(),
+        progress: reached ? 'reached' : overdue ? 'overdue' : own.length === 0 ? 'no_accounts' : 'in_progress',
+        monthlyNeeded:
+          reached || !goal.targetDate
+            ? null
+            : remaining.div(monthsUntil(goal.targetDate, now)).round(2, Big.roundUp).toFixed(),
+      };
+    }),
+  );
 }
 
 export const goalsRoute = new Hono<AppEnv>()
@@ -169,7 +200,10 @@ export const goalsRoute = new Hono<AppEnv>()
       .returning({ id: schema.goals.id });
     return deleted.length ? c.body(null, 204) : c.json(notFound, 404);
   })
-  /** Replaces the accounts that back a goal. Accounts must be in the goal's currency and shares fit within 100%. */
+  /**
+   * Replaces the accounts that back a goal. An account may be in another currency than the goal; a fixed amount is
+   * taken from the account's balance, so it is in the account's currency. Shares fit within 100% per account.
+   */
   .put('/goals/:id/accounts', validate('json', accountsBody), async (c) => {
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
@@ -187,13 +221,11 @@ export const goalsRoute = new Hono<AppEnv>()
 
     const owned = ids.length
       ? await db
-          .select({ id: schema.accounts.id, currencyCode: schema.accounts.currencyCode })
+          .select({ id: schema.accounts.id })
           .from(schema.accounts)
           .where(and(eq(schema.accounts.userId, userId), inArray(schema.accounts.id, ids)))
       : [];
     if (owned.length !== ids.length) return c.json({ error: 'NotFoundError', message: 'unknown account' }, 404);
-    if (owned.some((a) => a.currencyCode !== goal.currencyCode))
-      return c.json({ error: 'account_currency_mismatch' }, 422);
 
     // Shares that other goals already hold on the same accounts count toward the 100% an account can hand out.
     const shared = ids.length

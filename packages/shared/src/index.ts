@@ -91,8 +91,10 @@ export interface GoalAccountDto {
   /** Exactly one of `sharePercent` and `fixedAmount` is set. */
   sharePercent: string | null;
   fixedAmount: string | null;
-  /** What the account currently backs for this goal, in the goal's currency. */
+  /** What the account currently backs for this goal, in the goal's currency (converted at the latest stored rate). */
   backed: string;
+  /** The account is in another currency and no exchange rate is stored yet, so it counts as zero for now. */
+  rateMissing: boolean;
 }
 
 export interface GoalDto {
@@ -153,6 +155,8 @@ export interface OverviewDto {
   byCategory: { categoryId: string | null; amount: string }[];
   /** The selected month and the ones before it, oldest first. */
   trend: MonthFlowDto[];
+  /** Base-currency net worth at the end of each month of `trend`, from the balance history. */
+  netWorthTrend: { month: string; netWorth: string }[];
 }
 
 export interface ImportProblemDto {
