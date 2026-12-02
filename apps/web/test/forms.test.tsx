@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -650,7 +650,7 @@ describe('GoalsPanel', () => {
     targetAmount: '1000',
     targetDate: null,
     status: 'active' as const,
-    accounts: [{ accountId: 'a1', sharePercent: '50', fixedAmount: null, backed: '125' }],
+    accounts: [{ accountId: 'a1', sharePercent: '50', fixedAmount: null, backed: '125', rateMissing: false }],
     backed: '125',
     remaining: '875',
     percent: 12,
@@ -700,6 +700,24 @@ describe('GoalsPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Accounts of Holiday' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save accounts' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('more than 100%');
+  });
+
+  it('offers accounts in other currencies and says when one has no exchange rate yet', async () => {
+    apiSend.mockResolvedValue({});
+    const euro = { id: 'a2', name: 'Euro savings', currencyCode: 'EUR' } as AccountDto;
+    const linked = {
+      ...goal,
+      accounts: [{ accountId: 'a2', sharePercent: null, fixedAmount: '50', backed: '0', rateMissing: true }],
+    };
+    render(<GoalsPanel goals={[linked]} accounts={[account, euro]} onChanged={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveTextContent('No exchange rate is stored yet for Euro savings');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Accounts of Holiday' }));
+    expect(within(screen.getByRole('form', { name: 'Accounts of Holiday' })).getByText('EUR')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save accounts' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/goals/g1/accounts', {
+      accounts: [{ accountId: 'a2', fixedAmount: '50' }],
+    });
   });
 
   it('changes the status and asks for a second click before deleting', async () => {
