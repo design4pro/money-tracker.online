@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { getDb } from '../src/lib/db';
+import { purgeExpiredTrash } from '../src/lib/purge-trash';
 import { storeRates } from '../src/lib/rates';
 import { refreshRates } from '../src/lib/refresh-rates';
 import { ORIGIN, resetDatabase, signUp, type Client } from './helpers';
@@ -537,5 +538,86 @@ describe('refAmount from exchange rates', () => {
     expect(res.status).toBe(201);
     const { items } = (await alice.json('/api/transactions')).body;
     expect(items.map((i: { refAmount: string }) => i.refAmount)).toEqual(['36', '36']);
+  });
+});
+
+describe('bulk operations on transactions', () => {
+  const setup = async () => {
+    const account = await createAccount(alice);
+    const ids: string[] = [];
+    for (const amount of ['10', '20', '30']) {
+      ids.push((await alice.json('/api/transactions', { body: expense(account.id, amount) })).body.id);
+    }
+    return { account, ids };
+  };
+  const balance = async (accountId: string) => (await alice.json(`/api/accounts/${accountId}`)).body.currentBalance;
+  const listed = async (query = '') =>
+    (
+      await alice.json<{ items: { id: string; categoryId: string | null; note: string | null }[] }>(
+        `/api/transactions${query}`,
+      )
+    ).body.items;
+
+  it('sets a category and a note on many rows and reports what it skipped', async () => {
+    const { ids } = await setup();
+    const category = (await alice.json<{ id: string }[]>('/api/categories')).body[0]!;
+    const res = await alice.json('/api/transactions/bulk-update', {
+      body: { ids: [ids[0], ids[1], 'missing'], categoryId: category.id, note: 'batch' },
+    });
+    expect(res.body).toEqual({ processed: 2, skipped: ['missing'] });
+    const rows = await listed();
+    expect(rows.filter((r) => r.categoryId === category.id && r.note === 'batch')).toHaveLength(2);
+
+    await alice.json('/api/transactions/bulk-update', { body: { ids, categoryId: null } });
+    expect((await listed()).every((r) => r.categoryId === null)).toBe(true);
+  });
+
+  it('validates the body and never touches another user or a foreign category', async () => {
+    const { ids } = await setup();
+    const bobsCategory = (await bob.json<{ id: string }[]>('/api/categories')).body[0]!;
+    expect((await alice.json('/api/transactions/bulk-update', { body: { ids } })).status).toBe(422);
+    expect((await alice.json('/api/transactions/bulk-update', { body: { ids: [], note: 'x' } })).status).toBe(422);
+    expect(
+      (await alice.json('/api/transactions/bulk-update', { body: { ids, categoryId: bobsCategory.id } })).status,
+    ).toBe(404);
+    const bobs = await bob.json('/api/transactions/bulk-update', { body: { ids, note: 'hijack' } });
+    expect(bobs.body).toEqual({ processed: 0, skipped: ids });
+    expect((await listed()).every((r) => r.note === null)).toBe(true);
+  });
+
+  it('trashes, restores and permanently deletes many rows, moving balances only for trash and restore', async () => {
+    const { account, ids } = await setup();
+    expect(await balance(account.id)).toBe('40');
+
+    expect((await alice.json('/api/transactions/bulk-trash', { body: { ids: [ids[0], ids[1]] } })).body).toEqual({
+      processed: 2,
+      skipped: [],
+    });
+    expect(await balance(account.id)).toBe('70');
+    expect(await listed()).toHaveLength(1);
+
+    // Only trashed rows can be deleted for good.
+    const deleted = await alice.json('/api/transactions/bulk-delete', { body: { ids: [ids[0], ids[2]] } });
+    expect(deleted.body).toEqual({ processed: 1, skipped: [ids[2]] });
+    expect(await balance(account.id)).toBe('70');
+
+    const restored = await alice.json('/api/transactions/bulk-restore', { body: { ids: [ids[0], ids[1]] } });
+    expect(restored.body).toEqual({ processed: 1, skipped: [ids[0]] });
+    expect(await balance(account.id)).toBe('50');
+    expect((await bob.json('/api/transactions/bulk-trash', { body: { ids } })).body.processed).toBe(0);
+  });
+
+  it('purges expired trash for every user through their ledger writer', async () => {
+    const { account, ids } = await setup();
+    await alice.json('/api/transactions/bulk-trash', { body: { ids: [ids[0], ids[1]] } });
+    await env.DB.prepare('UPDATE transactions SET deleted_at = ? WHERE id = ?')
+      .bind(Date.now() - 31 * 24 * 60 * 60 * 1000, ids[0])
+      .run();
+
+    expect(await purgeExpiredTrash(env)).toBe(1);
+    expect(await purgeExpiredTrash(env)).toBe(0);
+    const trash = (await alice.json<{ items: { id: string }[] }>('/api/transactions?trashed=true')).body.items;
+    expect(trash.map((t) => t.id)).toEqual([ids[1]]);
+    expect(await balance(account.id)).toBe('70');
   });
 });

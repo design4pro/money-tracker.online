@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { BulkActions } from '~/components/bulk-actions';
 import { FormError } from '~/components/form-error';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
@@ -35,6 +36,10 @@ function TransactionsPage() {
   const router = useRouter();
   const [editing, setEditing] = useState<TransactionDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+
+  // Ticked rows belong to the data they were ticked in: a reload or another view clears them.
+  useEffect(() => setSelected(new Set()), [loadedAt]);
 
   const refresh = async () => {
     setEditing(null);
@@ -96,6 +101,9 @@ function TransactionsPage() {
         </Select>
       </div>
       <FormError message={error} />
+      {selected.size > 0 && (
+        <BulkActions ids={[...selected]} trashed={trashed} categories={categories} onDone={refresh} />
+      )}
       {/* Keyed by the view and the load time so "load more" state resets when either changes. */}
       <TransactionsTable
         key={`${accountId ?? 'all'}-${trashed ? 'trash' : 'live'}-${loadedAt}`}
@@ -108,6 +116,21 @@ function TransactionsPage() {
         onTrash={trashed ? undefined : (t) => move(t, 'trash')}
         onRestore={trashed ? (t) => move(t, 'restore') : undefined}
         emptyText={trashed ? 'The trash is empty.' : undefined}
+        selection={{
+          selected,
+          onToggle: (id) =>
+            setSelected((current) => {
+              const next = new Set(current);
+              if (!next.delete(id)) next.add(id);
+              return next;
+            }),
+          onToggleAll: (ids, checked) =>
+            setSelected((current) => {
+              const next = new Set(current);
+              ids.forEach((id) => (checked ? next.add(id) : next.delete(id)));
+              return next;
+            }),
+        }}
       />
     </>
   );

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull, lt, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
@@ -10,6 +10,9 @@ import { getDb } from '../lib/db';
 import { assertOwnCategory } from '../lib/ownership';
 import { accountCurrency, computeRefAmount } from '../lib/ref-amount';
 import { isoDateTime, moneyString, validate } from '../lib/validation';
+
+/** Keeps the `IN (...)` list within D1's bound-parameter limit. */
+const MAX_BULK_IDS = 100;
 
 const createBody = z.object({
   accountId: z.string().min(1),
@@ -26,6 +29,19 @@ const createBody = z.object({
 
 /** Every field is optional; a different `accountId` moves the transaction to that account. */
 const updateBody = createBody.partial();
+
+const idsBody = z.object({ ids: z.array(z.string().min(1)).min(1).max(MAX_BULK_IDS) });
+
+/** At least one field must be present; `categoryId` and `note` accept null to clear them. */
+const bulkUpdateBody = idsBody
+  .extend({
+    categoryId: z.string().nullable().optional(),
+    note: z.string().max(2048).nullable().optional(),
+    excludeFromStats: z.boolean().optional(),
+  })
+  .refine((b) => b.categoryId !== undefined || b.note !== undefined || b.excludeFromStats !== undefined, {
+    message: 'nothing to update',
+  });
 
 const transferBody = z.object({
   fromAccountId: z.string().min(1),
@@ -128,6 +144,34 @@ export const transactionsRoute = new Hono<AppEnv>()
     await c.env.LEDGER.getByName(userId).updateTransaction({ id, ...body, refAmount });
     const [row] = await db.select().from(t).where(eq(t.id, id));
     return c.json(row);
+  })
+  .post('/transactions/bulk-update', validate('json', bulkUpdateBody), async (c) => {
+    const db = getDb(c.env.DB);
+    const userId = c.get('userId');
+    const { ids, categoryId, note, excludeFromStats } = c.req.valid('json');
+    await assertOwnCategory(db, userId, categoryId);
+    const t = schema.transactions;
+    const updated = await db
+      .update(t)
+      .set({
+        ...(categoryId !== undefined && { categoryId }),
+        ...(note !== undefined && { note }),
+        ...(excludeFromStats !== undefined && { excludeFromStats }),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(t.userId, userId), inArray(t.id, ids)))
+      .returning({ id: t.id });
+    const done = new Set(updated.map((row) => row.id));
+    return c.json({ processed: done.size, skipped: ids.filter((id) => !done.has(id)) });
+  })
+  .post('/transactions/bulk-trash', validate('json', idsBody), async (c) => {
+    return c.json(await c.env.LEDGER.getByName(c.get('userId')).trashTransactions(c.req.valid('json').ids));
+  })
+  .post('/transactions/bulk-restore', validate('json', idsBody), async (c) => {
+    return c.json(await c.env.LEDGER.getByName(c.get('userId')).restoreTransactions(c.req.valid('json').ids));
+  })
+  .post('/transactions/bulk-delete', validate('json', idsBody), async (c) => {
+    return c.json(await c.env.LEDGER.getByName(c.get('userId')).deleteTrashedTransactions(c.req.valid('json').ids));
   })
   .post('/transactions/:id/trash', async (c) => {
     await c.env.LEDGER.getByName(c.get('userId')).trashTransaction(c.req.param('id'));

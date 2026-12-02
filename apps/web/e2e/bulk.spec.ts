@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test';
+
+import { navigateTo, signUp } from './helpers';
+
+test('selected transactions are categorised, trashed, restored and deleted permanently', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel('Name').fill('Wallet');
+  await page.getByLabel('Opening balance').fill('100');
+  await page.getByRole('button', { name: 'Add account' }).click();
+  await expect(page.getByRole('row', { name: /Wallet/ })).toBeVisible();
+
+  await navigateTo(page, 'Transactions');
+  for (const [amount, note] of [
+    ['10', 'Alpha'],
+    ['20', 'Beta'],
+  ] as const) {
+    await page.getByLabel('Amount').fill(amount);
+    await page.getByLabel('Note').fill(note);
+    await page.getByRole('button', { name: 'Add transaction' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(note) })).toBeVisible();
+  }
+
+  await page.getByRole('checkbox', { name: 'Select all transactions on this page' }).check();
+  const actions = page.getByRole('group', { name: 'Actions for selected transactions' });
+  await expect(actions.getByText('2 selected')).toBeVisible();
+
+  await actions.getByLabel('Category').selectOption({ label: 'Other' });
+  await actions.getByRole('button', { name: 'Set category' }).click();
+  await expect(actions.getByRole('status')).toHaveText('2 changed.');
+  await expect(page.getByRole('row', { name: /Other.*Alpha/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Other.*Beta/ })).toBeVisible();
+
+  await page.getByRole('checkbox', { name: 'Select all transactions on this page' }).check();
+  await page.getByRole('button', { name: 'Trash selected' }).click();
+  await expect(page.getByText('No transactions yet.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Show trash' }).click();
+  await expect(page.getByRole('row', { name: /Alpha/ })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Select transaction Alpha' }).check();
+  await page.getByRole('button', { name: 'Restore selected' }).click();
+  await expect(page.getByRole('row', { name: /Alpha/ })).toHaveCount(0);
+
+  await page.getByRole('checkbox', { name: 'Select transaction Beta' }).check();
+  await page.getByRole('button', { name: 'Delete permanently' }).click();
+  await page.getByRole('button', { name: 'Confirm delete' }).click();
+  await expect(page.getByText('The trash is empty.')).toBeVisible();
+
+  await navigateTo(page, 'Accounts');
+  await expect(page.getByRole('row', { name: /Wallet.*\$90\.00/ })).toBeVisible();
+});

@@ -3,9 +3,13 @@ import { DurableObject } from 'cloudflare:workers';
 import {
   createTransaction,
   createTransfer,
+  deleteTrashedTransactions,
   ledgerStats,
+  purgeTrash,
   restoreTransaction,
+  restoreTransactions,
   trashTransaction,
+  trashTransactions,
   updateTransaction,
   type CreateTransactionInput,
   type CreateTransferInput,
@@ -54,6 +58,23 @@ export class LedgerDO extends DurableObject<Bindings> {
 
   restoreTransaction(id: string): Promise<void> {
     return this.#serial(() => restoreTransaction(this.env.DB, { userId: this.#userId(), id }));
+  }
+
+  trashTransactions(ids: string[]) {
+    return this.#serial(() => trashTransactions(this.env.DB, { userId: this.#userId(), ids }));
+  }
+
+  restoreTransactions(ids: string[]) {
+    return this.#serial(() => restoreTransactions(this.env.DB, { userId: this.#userId(), ids }));
+  }
+
+  deleteTrashedTransactions(ids: string[]) {
+    return this.#serial(() => deleteTrashedTransactions(this.env.DB, { userId: this.#userId(), ids }));
+  }
+
+  /** Permanently deletes this user's rows trashed before `olderThanMs`. */
+  purgeTrash(olderThanMs: number): Promise<number> {
+    return this.#serial(() => purgeTrash(this.env.DB, { userId: this.#userId(), olderThan: new Date(olderThanMs) }));
   }
 
   createTransfer(input: WithoutUser<CreateTransferInput>) {
