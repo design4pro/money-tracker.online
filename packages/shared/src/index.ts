@@ -55,3 +55,4 @@ export interface SettingsDto {
 }
 
 export * from './category-tree';
+export * from './transaction-filters';

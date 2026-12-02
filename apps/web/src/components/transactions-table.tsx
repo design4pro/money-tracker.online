@@ -10,6 +10,7 @@ import {
   type AccountDto,
   type CategoryDto,
   type TransactionDto,
+  type TransactionFilters,
   type TransactionPageDto,
 } from '@mt/shared';
 
@@ -20,9 +21,8 @@ interface Props {
   accounts: AccountDto[];
   categories: CategoryDto[];
   initialPage: TransactionPageDto;
-  accountId?: string;
-  /** Whether `initialPage` and further pages come from the trash. */
-  trashed?: boolean;
+  /** The filters `initialPage` was loaded with; further pages are loaded with the same ones. */
+  filters?: TransactionFilters;
   /** Each handler adds its button to every row. */
   onEdit?: (transaction: TransactionDto) => void;
   onTrash?: (transaction: TransactionDto) => void;
@@ -35,15 +35,14 @@ interface Props {
     onToggleAll: (ids: string[], checked: boolean) => void;
   };
   /** Fetches the next page; injectable so the component can be tested without a server. */
-  loadPage?: (input: { accountId?: string; cursor: string; trashed?: boolean }) => Promise<TransactionPageDto>;
+  loadPage?: (input: TransactionFilters & { cursor: string }) => Promise<TransactionPageDto>;
 }
 
 export function TransactionsTable({
   accounts,
   categories,
   initialPage,
-  accountId,
-  trashed,
+  filters = {},
   onEdit,
   onTrash,
   onRestore,
@@ -62,7 +61,7 @@ export function TransactionsTable({
     if (!nextCursor) return;
     setLoading(true);
     try {
-      const page = await loadPage({ accountId, cursor: nextCursor, trashed });
+      const page = await loadPage({ ...filters, cursor: nextCursor });
       setItems((current) => [...current, ...page.items]);
       setNextCursor(page.nextCursor);
     } finally {

@@ -621,3 +621,65 @@ describe('bulk operations on transactions', () => {
     expect(await balance(account.id)).toBe('70');
   });
 });
+
+describe('transaction filters', () => {
+  const ids = async (query: string) =>
+    (await alice.json<{ items: { note: string | null }[] }>(`/api/transactions${query}`)).body.items.map((t) => t.note);
+
+  const setup = async () => {
+    const account = await createAccount(alice);
+    const categories = (await alice.json<{ id: string; name: string; parentId: string | null }[]>('/api/categories'))
+      .body;
+    const food = categories.find((c) => c.name === 'Food & drinks')!;
+    const groceries = categories.find((c) => c.parentId === food.id)!;
+    const add = (note: string, amount: string, time: string, extra: Record<string, unknown> = {}) =>
+      alice.json('/api/transactions', { body: { ...expense(account.id, amount, time), note, ...extra } });
+    await add('bread 100%', '5', '2026-01-05T10:00:00.000Z', { categoryId: groceries.id });
+    await add('lunch', '12.50', '2026-01-10T10:00:00.000Z', { categoryId: food.id });
+    await add('bus', '3', '2026-02-01T10:00:00.000Z');
+    await add('salary', '1000', '2026-02-02T10:00:00.000Z', { type: 'income' });
+    await add('planned rent', '300', '2026-03-01T10:00:00.000Z', { isPlanned: true });
+    return { account, food, groceries };
+  };
+
+  it('filters by time range, type and planned flag', async () => {
+    await setup();
+    expect(await ids('?from=2026-01-10T00:00:00.000Z&to=2026-02-01T23:59:59.999Z')).toEqual(['bus', 'lunch']);
+    expect(await ids('?type=income')).toEqual(['salary']);
+    expect(await ids('?isPlanned=true')).toEqual(['planned rent']);
+    expect((await ids('?isPlanned=false')).length).toBe(4);
+  });
+
+  it('matches a category together with its subcategories', async () => {
+    const { food, groceries } = await setup();
+    expect(await ids(`?categoryId=${food.id}`)).toEqual(['lunch', 'bread 100%']);
+    expect(await ids(`?categoryId=${groceries.id}`)).toEqual(['bread 100%']);
+  });
+
+  it('compares amounts numerically and searches notes literally', async () => {
+    await setup();
+    expect(await ids('?minAmount=5&maxAmount=12.5&type=expense')).toEqual(['lunch', 'bread 100%']);
+    expect(await ids('?minAmount=100')).toEqual(['planned rent', 'salary']);
+    expect(await ids('?q=LUNCH')).toEqual(['lunch']);
+    expect(await ids('?q=100%25')).toEqual(['bread 100%']);
+    expect(await ids('?q=%25')).toEqual(['bread 100%']);
+  });
+
+  it('rejects malformed filters', async () => {
+    expect((await alice.json('/api/transactions?from=yesterday')).status).toBe(422);
+    expect((await alice.json('/api/transactions?minAmount=abc')).status).toBe(422);
+  });
+
+  it('keeps paging with filters', async () => {
+    await setup();
+    const first = await alice.json<{ items: unknown[]; nextCursor: string }>(
+      '/api/transactions?type=expense&isPlanned=false&limit=2',
+    );
+    expect(first.body.items).toHaveLength(2);
+    const second = await alice.json<{ items: unknown[]; nextCursor: string | null }>(
+      `/api/transactions?type=expense&isPlanned=false&limit=2&cursor=${encodeURIComponent(first.body.nextCursor)}`,
+    );
+    expect(second.body.items).toHaveLength(1);
+    expect(second.body.nextCursor).toBeNull();
+  });
+});

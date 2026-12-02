@@ -46,13 +46,16 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
     }
   }
 
+  // After an action the rows are deselected, but its result stays visible until the next action.
+  if (ids.length === 0 && !message && !error) return null;
+
   const options = orderTree(categories.filter((c) => c.type === 'custom' && !c.archived));
 
   return (
     <div className="mb-4 grid gap-2 rounded-md border p-3" role="group" aria-label="Actions for selected transactions">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium">{ids.length} selected</span>
-        {trashed ? (
+        {ids.length > 0 && <span className="text-sm font-medium">{ids.length} selected</span>}
+        {ids.length === 0 ? null : trashed ? (
           confirmingDelete ? (
             <>
               <span className="text-sm">Delete {ids.length} permanently? This cannot be undone.</span>

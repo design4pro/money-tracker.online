@@ -15,7 +15,7 @@ test('selected transactions are categorised, trashed, restored and deleted perma
     ['20', 'Beta'],
   ] as const) {
     await page.getByLabel('Amount').fill(amount);
-    await page.getByLabel('Note').fill(note);
+    await page.getByLabel('Note', { exact: true }).fill(note);
     await page.getByRole('button', { name: 'Add transaction' }).click();
     await expect(page.getByRole('row', { name: new RegExp(note) })).toBeVisible();
   }
@@ -24,7 +24,7 @@ test('selected transactions are categorised, trashed, restored and deleted perma
   const actions = page.getByRole('group', { name: 'Actions for selected transactions' });
   await expect(actions.getByText('2 selected')).toBeVisible();
 
-  await actions.getByLabel('Category').selectOption({ label: 'Other' });
+  await actions.getByLabel('Category', { exact: true }).selectOption({ label: 'Other' });
   await actions.getByRole('button', { name: 'Set category' }).click();
   await expect(actions.getByRole('status')).toHaveText('2 changed.');
   await expect(page.getByRole('row', { name: /Other.*Alpha/ })).toBeVisible();
@@ -47,4 +47,41 @@ test('selected transactions are categorised, trashed, restored and deleted perma
 
   await navigateTo(page, 'Accounts');
   await expect(page.getByRole('row', { name: /Wallet.*\$90\.00/ })).toBeVisible();
+});
+
+test('filters narrow the list, survive a reload and can be reset', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel('Name').fill('Wallet');
+  await page.getByLabel('Opening balance').fill('100');
+  await page.getByRole('button', { name: 'Add account' }).click();
+  await expect(page.getByRole('row', { name: /Wallet/ })).toBeVisible();
+
+  await navigateTo(page, 'Transactions');
+  for (const [amount, note] of [
+    ['5', 'Coffee'],
+    ['50', 'Shoes'],
+  ] as const) {
+    await page.getByLabel('Amount').fill(amount);
+    await page.getByLabel('Note', { exact: true }).fill(note);
+    await page.getByRole('button', { name: 'Add transaction' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(note) })).toBeVisible();
+  }
+
+  const filters = page.getByRole('search', { name: 'Filter transactions' });
+  await filters.getByLabel('Minimum value').fill('10');
+  await filters.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page).toHaveURL(/minAmount=/);
+  await expect(page.getByRole('row', { name: /Shoes/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Coffee/ })).toHaveCount(0);
+
+  await page.reload();
+  await expect(filters.getByLabel('Minimum value')).toHaveValue('10');
+  await expect(page.getByRole('row', { name: /Coffee/ })).toHaveCount(0);
+
+  await filters.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(page.getByRole('row', { name: /Coffee/ })).toBeVisible();
+  await filters.getByLabel('Search notes').fill('coff');
+  await filters.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page.getByRole('row', { name: /Shoes/ })).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /Coffee/ })).toBeVisible();
 });

@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
 import { NotFoundError } from '@mt/ledger';
+import { descendantIds } from '@mt/shared';
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
@@ -58,10 +59,27 @@ const listQuery = z.object({
   accountId: z.string().optional(),
   /** Only the trash when `true`; trashed rows are hidden otherwise. */
   trashed: z.enum(['true', 'false']).default('false'),
+  /** Inclusive time range. */
+  from: z.iso.datetime().optional(),
+  to: z.iso.datetime().optional(),
+  type: z.enum(schema.TRANSACTION_TYPES).optional(),
+  /** Matches the category and all of its subcategories. */
+  categoryId: z.string().optional(),
+  /** Inclusive bounds on the unsigned amount in the account's currency. */
+  minAmount: moneyString.optional(),
+  maxAmount: moneyString.optional(),
+  /** Substring of the note, case-insensitive for ASCII letters (SQLite LIKE). */
+  q: z.string().trim().min(1).max(200).optional(),
+  isPlanned: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** Cursor from the previous page's `nextCursor`. */
   cursor: z.string().optional(),
 });
+
+/** Escapes `%`, `_` and the escape character so user text matches literally in a LIKE pattern. */
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
 
 /** Cursor = `<time ms>:<id>` of the last row; pages are ordered by time, then id, descending. */
 function decodeCursor(cursor: string | undefined): { time: number; id: string } | null {
@@ -76,14 +94,34 @@ export const transactionsRoute = new Hono<AppEnv>()
     const query = c.req.valid('query');
     const cursor = decodeCursor(query.cursor);
     const t = schema.transactions;
+    const db = getDb(c.env.DB);
+    const userId = c.get('userId');
 
-    const rows = await getDb(c.env.DB)
+    let categoryIds: string[] | undefined;
+    if (query.categoryId) {
+      const nodes = await db
+        .select({ id: schema.categories.id, parentId: schema.categories.parentId, type: schema.categories.type })
+        .from(schema.categories)
+        .where(eq(schema.categories.userId, userId));
+      categoryIds = [query.categoryId, ...descendantIds(query.categoryId, nodes)];
+    }
+
+    const rows = await db
       .select()
       .from(t)
       .where(
         and(
-          eq(t.userId, c.get('userId')),
+          eq(t.userId, userId),
           query.accountId ? eq(t.accountId, query.accountId) : undefined,
+          query.from ? gte(t.time, new Date(query.from)) : undefined,
+          query.to ? lte(t.time, new Date(query.to)) : undefined,
+          query.type ? eq(t.type, query.type) : undefined,
+          categoryIds ? inArray(t.categoryId, categoryIds) : undefined,
+          // Amounts are TEXT decimals; the numeric cast is only used to compare against a bound, never to compute.
+          query.minAmount ? sql`CAST(${t.amount} AS REAL) >= CAST(${query.minAmount} AS REAL)` : undefined,
+          query.maxAmount ? sql`CAST(${t.amount} AS REAL) <= CAST(${query.maxAmount} AS REAL)` : undefined,
+          query.q ? sql`${t.note} LIKE ${`%${escapeLike(query.q)}%`} ESCAPE '\\'` : undefined,
+          query.isPlanned ? eq(t.isPlanned, query.isPlanned === 'true') : undefined,
           query.trashed === 'true' ? isNotNull(t.deletedAt) : isNull(t.deletedAt),
           cursor
             ? or(lt(t.time, new Date(cursor.time)), and(eq(t.time, new Date(cursor.time)), lt(t.id, cursor.id)))
