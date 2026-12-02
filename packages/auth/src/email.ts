@@ -2,6 +2,8 @@ export interface EmailMessage {
   to: string;
   subject: string;
   text: string;
+  /** Rich version; clients that cannot show it fall back to `text`. */
+  html?: string;
 }
 
 /** Delivers a message; implementations throw when the provider refuses it. */
@@ -15,11 +17,11 @@ const RESEND_URL = 'https://api.resend.com/emails';
 export function createResendSender(config: { apiKey: string; from: string; fetch?: typeof fetch }): EmailSender {
   const doFetch = config.fetch ?? fetch;
   return {
-    async send({ to, subject, text }) {
+    async send({ to, subject, text, html }) {
       const res = await doFetch(RESEND_URL, {
         method: 'POST',
         headers: { authorization: `Bearer ${config.apiKey}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ from: config.from, to: [to], subject, text }),
+        body: JSON.stringify({ from: config.from, to: [to], subject, text, html }),
       });
       // The body can echo the recipient, so only the status is reported.
       if (!res.ok) throw new Error(`Resend rejected the message (${res.status})`);
