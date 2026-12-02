@@ -16,6 +16,7 @@ import { Route as AppAccountsRouteImport } from './routes/_app/accounts'
 import { Route as AppBudgetRouteImport } from './routes/_app/budget'
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppDataRouteImport } from './routes/_app/data'
 import { Route as AppGoalsRouteImport } from './routes/_app/goals'
 import { Route as AppPayeesRouteImport } from './routes/_app/payees'
 import { Route as AppRecurringRouteImport } from './routes/_app/recurring'
@@ -56,6 +57,11 @@ const AppCategoriesRoute = AppCategoriesRouteImport.update({
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDataRoute = AppDataRouteImport.update({
+  id: '/data',
+  path: '/data',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGoalsRoute = AppGoalsRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/budget': typeof AppBudgetRoute
   '/categories': typeof AppCategoriesRoute
   '/dashboard': typeof AppDashboardRoute
+  '/data': typeof AppDataRoute
   '/goals': typeof AppGoalsRoute
   '/payees': typeof AppPayeesRoute
   '/recurring': typeof AppRecurringRoute
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/budget': typeof AppBudgetRoute
   '/categories': typeof AppCategoriesRoute
   '/dashboard': typeof AppDashboardRoute
+  '/data': typeof AppDataRoute
   '/goals': typeof AppGoalsRoute
   '/payees': typeof AppPayeesRoute
   '/recurring': typeof AppRecurringRoute
@@ -133,6 +141,7 @@ export interface FileRoutesById {
   '/_app/budget': typeof AppBudgetRoute
   '/_app/categories': typeof AppCategoriesRoute
   '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/data': typeof AppDataRoute
   '/_app/goals': typeof AppGoalsRoute
   '/_app/payees': typeof AppPayeesRoute
   '/_app/recurring': typeof AppRecurringRoute
@@ -150,6 +159,7 @@ export interface FileRouteTypes {
     | '/budget'
     | '/categories'
     | '/dashboard'
+    | '/data'
     | '/goals'
     | '/payees'
     | '/recurring'
@@ -165,6 +175,7 @@ export interface FileRouteTypes {
     | '/budget'
     | '/categories'
     | '/dashboard'
+    | '/data'
     | '/goals'
     | '/payees'
     | '/recurring'
@@ -181,6 +192,7 @@ export interface FileRouteTypes {
     | '/_app/budget'
     | '/_app/categories'
     | '/_app/dashboard'
+    | '/_app/data'
     | '/_app/goals'
     | '/_app/payees'
     | '/_app/recurring'
@@ -248,6 +260,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDashboardRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/data': {
+      id: '/_app/data'
+      path: '/data'
+      fullPath: '/data'
+      preLoaderRoute: typeof AppDataRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/goals': {
       id: '/_app/goals'
       path: '/goals'
@@ -305,6 +324,7 @@ interface AppRouteChildren {
   AppBudgetRoute: typeof AppBudgetRoute
   AppCategoriesRoute: typeof AppCategoriesRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppDataRoute: typeof AppDataRoute
   AppGoalsRoute: typeof AppGoalsRoute
   AppPayeesRoute: typeof AppPayeesRoute
   AppRecurringRoute: typeof AppRecurringRoute
@@ -318,6 +338,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppBudgetRoute: AppBudgetRoute,
   AppCategoriesRoute: AppCategoriesRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppDataRoute: AppDataRoute,
   AppGoalsRoute: AppGoalsRoute,
   AppPayeesRoute: AppPayeesRoute,
   AppRecurringRoute: AppRecurringRoute,

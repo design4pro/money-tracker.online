@@ -13,6 +13,7 @@ vi.mock('~/lib/api-client', () => ({
       message: string,
       readonly status: number,
       readonly code?: string,
+      readonly body?: unknown,
     ) {
       super(message);
     }
@@ -27,6 +28,7 @@ import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { GoalsPanel } from '~/components/goals-panel';
+import { ImportExportPanel } from '~/components/import-export-panel';
 import { PayeesPanel } from '~/components/payees-panel';
 import { RecurringPanel } from '~/components/recurring-panel';
 import { TagsPanel } from '~/components/tags-panel';
@@ -781,5 +783,67 @@ describe('RecurringPanel', () => {
     expect(apiSend).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Confirm delete Rent' }));
     expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/recurring/r1');
+  });
+});
+
+describe('ImportExportPanel', () => {
+  const batch = { id: 'b1', createdAt: '2026-01-10T12:00:00.000Z', rowCount: 3, active: 3 };
+  const file = (text: string) => new File([text], 'transactions.csv', { type: 'text/csv' });
+  beforeEach(() => vi.clearAllMocks());
+
+  it('links the export download', () => {
+    render(<ImportExportPanel batches={[]} onChanged={vi.fn()} />);
+    expect(screen.getByRole('link', { name: 'Download transactions CSV' })).toHaveAttribute(
+      'href',
+      '/api/export/transactions.csv',
+    );
+    expect(screen.getByText('No imports yet.')).toBeInTheDocument();
+  });
+
+  it('checks the file first and imports it only after the check', async () => {
+    apiSend.mockResolvedValueOnce({ rows: 2, imported: 0 }).mockResolvedValueOnce({ rows: 2, imported: 2 });
+    const onChanged = vi.fn();
+    render(<ImportExportPanel batches={[]} onChanged={onChanged} />);
+    expect(screen.getByRole('button', { name: 'Check file' })).toBeDisabled();
+
+    await userEvent.upload(screen.getByLabelText('CSV file'), file('date,account\n'));
+    await userEvent.click(screen.getByRole('button', { name: 'Check file' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/import/transactions', {
+      csv: 'date,account\n',
+      dryRun: true,
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('2 transactions are ready');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 transactions' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/import/transactions', {
+      csv: 'date,account\n',
+      dryRun: false,
+    });
+    expect(await screen.findByText('Imported 2 transactions.')).toBeInTheDocument();
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('lists the problems of a refused file and does not offer the import', async () => {
+    const problems = [
+      { row: 3, message: 'unknown account "X"' },
+      { row: 5, message: 'amount "-1" must be a positive decimal with a dot' },
+    ];
+    apiSend.mockRejectedValue(new ApiError('Request failed (422)', 422, 'invalid_csv', { problems }));
+    render(<ImportExportPanel batches={[]} onChanged={vi.fn()} />);
+    await userEvent.upload(screen.getByLabelText('CSV file'), file('x'));
+    await userEvent.click(screen.getByRole('button', { name: 'Check file' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Row 3: unknown account "X"');
+    expect(alert).toHaveTextContent('2 problems');
+    expect(screen.queryByRole('button', { name: /^Import \d/ })).not.toBeInTheDocument();
+  });
+
+  it('undoes an earlier import and has nothing to undo once it is all in the trash', async () => {
+    apiSend.mockResolvedValue({ trashed: 3 });
+    const { rerender } = render(<ImportExportPanel batches={[batch]} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Undo import of 3 transactions/ }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/import/batches/b1/undo');
+    rerender(<ImportExportPanel batches={[{ ...batch, active: 0 }]} onChanged={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /^Undo import/ })).toBeDisabled();
   });
 });

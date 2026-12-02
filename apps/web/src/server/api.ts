@@ -10,6 +10,7 @@ import type {
   SettingsDto,
   BudgetDto,
   GoalDto,
+  ImportBatchDto,
   OverviewDto,
   PayeeDto,
   RecurringPaymentDto,
@@ -83,6 +84,11 @@ export const getOverviewFn = createServerFn({ method: 'GET' })
     const { data } = await apiGet<OverviewDto>(`/api/analytics/overview${input.month ? `?month=${input.month}` : ''}`);
     return data;
   });
+
+export const listImportBatchesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<ImportBatchDto[]> => {
+  const { data } = await apiGet<ImportBatchDto[]>('/api/import/batches');
+  return data ?? [];
+});
 
 export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<SettingsDto> => {
   const { data } = await apiGet<SettingsDto>('/api/settings');

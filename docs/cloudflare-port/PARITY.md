@@ -32,7 +32,7 @@ Kopia w repo: `docs/cloudflare-port/PARITY.md`. Cel: przeniesc wiekszosc funkcji
 | Trackery                                           | Brak                | P2        |
 | Analityka i dashboard                              | W toku              | P1        |
 | Inwestycje, venture, pojazdy, pozyczki             | Brak                | P2        |
-| Import i eksport, backup                           | Brak                | P1        |
+| Import i eksport, backup                           | W toku              | P1        |
 | AI i MCP                                           | Brak                | P2        |
 | Udostepnianie                                      | Brak                | P3        |
 | Powiadomienia                                      | Brak                | P2        |
@@ -217,12 +217,16 @@ Pierwszy wycinek jest zrobiony: `GET /analytics/overview?month=&months=` zwraca 
 
 ## 14. Import i eksport
 
-| Funkcja                                                                     | Status | Priorytet / wysilek | Zaleznosci i uwagi                                   |
-| --------------------------------------------------------------------------- | ------ | ------------------- | ---------------------------------------------------- |
-| Eksport JSON/CSV/XLSX, backup i przywracanie                                | Brak   | P1 / M              | Wymagane do usuniecia konta i migracji z moneymatter |
-| Import CSV z mapowaniem kolumn, partie importu (`import-batches`) i cofanie | Brak   | P1 / L              | Przetwarzanie duzych plikow: Queues + R2             |
-| Import OFX/QFX, YNAB, Wallet, MS Money                                      | Brak   | P2 / M              |                                                      |
-| Import z dowolnego tekstu/wyciagu (AI)                                      | Brak   | P3 / M              | Zalezy od AI                                         |
+Pierwszy wycinek jest zrobiony. Eksport: `GET /export/transactions.csv` (transakcje poza koszem i bez przelewow; kolumny date, account, type, amount, currency, category, payee, tags, note; komorki tekstowe chronione przed formulami arkusza). Import: `POST /import/transactions` z kolumnami date, account, type, amount oraz opcjonalnie category i note; kolumny znajdowane po naglowku, nieznane pomijane. Plik jest sprawdzany w calosci (podglad `dryRun`), jeden zly wiersz odrzuca caly plik z lista wierszy. Konto i kategoria po nazwie (kategoria tez jako "Rodzic / Dziecko"), niejednoznaczna nazwa jest bledem. Wartosc w walucie bazowej z kursu z dnia transakcji. Import to partia (`import_batches`), ktora mozna cofnac (przeniesienie do kosza). Maksymalnie 500 wierszy na plik: kazdy wiersz to osobny zapis ledgera.
+
+| Funkcja                                                                     | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                              |
+| --------------------------------------------------------------------------- | -------- | ------------------- | --------------------------------------------------------------- |
+| Eksport CSV transakcji                                                      | Zrobione | -                   | Bez przelewow; zakres dat w API (`from`, `to`), w UI caly zbior |
+| Import CSV (sprawdzenie, import, partie i cofanie)                          | Zrobione | -                   | Stale kolumny, bez interaktywnego mapowania                     |
+| Import CSV z mapowaniem kolumn, platnicy i tagi z pliku, duze pliki         | Brak     | P1 / M              | Duze pliki: Queues + R2; ignorowane nazwy platnikow z sekcji 4  |
+| Eksport JSON/XLSX, pelny backup i przywracanie (konta, kategorie, przelewy) | Brak     | P1 / M              | Wymagane do usuniecia konta i migracji z moneymatter            |
+| Import OFX/QFX, YNAB, Wallet, MS Money                                      | Brak     | P2 / M              |                                                                 |
+| Import z dowolnego tekstu/wyciagu (AI)                                      | Brak     | P3 / M              | Zalezy od AI                                                    |
 
 ## 15. AI i MCP
 
