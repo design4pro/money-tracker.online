@@ -22,11 +22,15 @@ function describe(body: ErrorBody | null, status: number): string {
 }
 
 /** Same-origin call to the API (the web Worker forwards `/api/*`), so the session cookie goes along. */
-export async function apiSend<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> {
+export async function apiSend<T = unknown>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> {
   const res = await fetch(path, {
     method,
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   const payload = (await res.json().catch(() => null)) as (T & ErrorBody) | null;
   if (!res.ok) throw new ApiError(describe(payload, res.status), res.status);

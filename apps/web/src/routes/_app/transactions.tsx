@@ -1,53 +1,81 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
+import { FormError } from '~/components/form-error';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
 import { Select } from '~/components/ui/select';
-import { listAccountsFn, listTransactionsFn } from '~/server/api';
+import { apiSend } from '~/lib/api-client';
+import { listAccountsFn, listCategoriesFn, listTransactionsFn } from '~/server/api';
 
 import type { TransactionDto } from '@mt/shared';
 
 export const Route = createFileRoute('/_app/transactions')({
-  validateSearch: (search: Record<string, unknown>): { accountId?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { accountId?: string; trashed?: true } => ({
     accountId: typeof search.accountId === 'string' ? search.accountId : undefined,
+    trashed: search.trashed === true || search.trashed === 'true' ? true : undefined,
   }),
-  loaderDeps: ({ search }) => ({ accountId: search.accountId }),
+  loaderDeps: ({ search }) => ({ accountId: search.accountId, trashed: search.trashed }),
   loader: async ({ deps }) => {
-    const [accounts, page] = await Promise.all([listAccountsFn(), listTransactionsFn({ data: deps })]);
+    const [accounts, categories, page] = await Promise.all([
+      listAccountsFn(),
+      listCategoriesFn(),
+      listTransactionsFn({ data: deps }),
+    ]);
     // `loadedAt` resets the table's "load more" state whenever the data is reloaded.
-    return { accounts, page, loadedAt: Date.now() };
+    return { accounts, categories, page, loadedAt: Date.now() };
   },
   head: () => ({ meta: [{ title: 'Transactions - money-tracker.online' }] }),
   component: TransactionsPage,
 });
 
 function TransactionsPage() {
-  const { accounts, page, loadedAt } = Route.useLoaderData();
+  const { accounts, categories, page, loadedAt } = Route.useLoaderData();
+  const { accountId, trashed } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const router = useRouter();
   const [editing, setEditing] = useState<TransactionDto | null>(null);
-  const { accountId } = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const [error, setError] = useState<string | null>(null);
 
   const refresh = async () => {
     setEditing(null);
     await router.invalidate();
   };
 
+  async function move(transaction: TransactionDto, action: 'trash' | 'restore') {
+    setError(null);
+    try {
+      await apiSend('POST', `/api/transactions/${transaction.id}/${action}`);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    }
+  }
+
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold">Transactions</h1>
-      {accounts.length === 0 ? (
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">{trashed ? 'Trash' : 'Transactions'}</h1>
+        <Link
+          to="/transactions"
+          search={{ accountId, trashed: trashed ? undefined : true }}
+          className="text-sm underline underline-offset-4"
+        >
+          {trashed ? 'Back to transactions' : 'Show trash'}
+        </Link>
+      </div>
+      {trashed ? null : accounts.length === 0 ? (
         <p className="mb-6 text-muted-foreground">Add an account first to record transactions.</p>
       ) : editing ? (
         <TransactionForm
           key={editing.id}
           accounts={accounts}
+          categories={categories}
           transaction={editing}
           onDone={refresh}
           onCancel={() => setEditing(null)}
         />
       ) : (
-        <TransactionForm accounts={accounts} defaultAccountId={accountId} onDone={refresh} />
+        <TransactionForm accounts={accounts} categories={categories} defaultAccountId={accountId} onDone={refresh} />
       )}
       <div className="mb-4 flex items-center gap-2">
         <label htmlFor="account-filter" className="text-sm font-medium">
@@ -57,7 +85,7 @@ function TransactionsPage() {
           id="account-filter"
           className="w-auto"
           value={accountId ?? ''}
-          onChange={(event) => navigate({ search: { accountId: event.target.value || undefined } })}
+          onChange={(event) => navigate({ search: { accountId: event.target.value || undefined, trashed } })}
         >
           <option value="">All accounts</option>
           {accounts.map((account) => (
@@ -67,13 +95,19 @@ function TransactionsPage() {
           ))}
         </Select>
       </div>
-      {/* Keyed by the filter and the load time so "load more" state resets when either changes. */}
+      <FormError message={error} />
+      {/* Keyed by the view and the load time so "load more" state resets when either changes. */}
       <TransactionsTable
-        key={`${accountId ?? 'all'}-${loadedAt}`}
+        key={`${accountId ?? 'all'}-${trashed ? 'trash' : 'live'}-${loadedAt}`}
         accounts={accounts}
+        categories={categories}
         initialPage={page}
         accountId={accountId}
-        onEdit={setEditing}
+        trashed={trashed}
+        onEdit={trashed ? undefined : setEditing}
+        onTrash={trashed ? undefined : (t) => move(t, 'trash')}
+        onRestore={trashed ? (t) => move(t, 'restore') : undefined}
+        emptyText={trashed ? 'The trash is empty.' : undefined}
       />
     </>
   );

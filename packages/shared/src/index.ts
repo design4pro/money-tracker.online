@@ -40,3 +40,16 @@ export interface SessionUserDto {
   name: string;
   email: string;
 }
+
+export interface CategoryDto {
+  id: string;
+  name: string;
+  color: string;
+  type: 'custom' | 'internal';
+  archived: boolean;
+  parentId: string | null;
+}
+
+export interface SettingsDto {
+  baseCurrencyCode: string | null;
+}
