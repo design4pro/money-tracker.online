@@ -42,6 +42,9 @@ test('a transaction is split between categories, shown in the list and the split
   await page.getByRole('button', { name: 'Edit transaction Shopping' }).click();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveAttribute('readonly', '');
   await page.getByRole('button', { name: 'Remove split' }).click();
+  // Without parts the transaction has no category, so the "Home" filter no longer finds it.
+  await expect(page.getByText('No transactions yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect(page.getByRole('row', { name: /Shopping/ })).toBeVisible();
   await expect(page.getByText('Split: Food, Home')).toHaveCount(0);
 });

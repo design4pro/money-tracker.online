@@ -72,7 +72,9 @@ export function PayeesPanel({ payees, onChanged }: Props) {
     <>
       <Card className="mb-6">
         <CardHeader>
-          <CardTitle className="text-lg">{editing ? `Edit payee ${editing.name}` : 'Add payee'}</CardTitle>
+          <CardTitle role="heading" aria-level={2} className="text-lg">
+            {editing ? `Edit payee ${editing.name}` : 'Add payee'}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <form key={editing?.id ?? 'new'} onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">

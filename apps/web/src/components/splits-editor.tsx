@@ -76,7 +76,9 @@ export function SplitsEditor({ transaction, categories, onDone }: Props) {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg">Split transaction</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="text-lg">
+          Split transaction
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form

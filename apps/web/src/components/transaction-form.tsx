@@ -246,7 +246,9 @@ export function TransactionForm({
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg">{editing ? 'Edit transaction' : 'Add transaction'}</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="text-lg">
+          {editing ? 'Edit transaction' : 'Add transaction'}
+        </CardTitle>
       </CardHeader>
       <CardContent>{form}</CardContent>
     </Card>

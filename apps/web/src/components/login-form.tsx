@@ -93,7 +93,9 @@ export function LoginForm({
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle>{isSignUp ? 'Create account' : 'Sign in'}</CardTitle>
+        <CardTitle role="heading" aria-level={2}>
+          {isSignUp ? 'Create account' : 'Sign in'}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4">
