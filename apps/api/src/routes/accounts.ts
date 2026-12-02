@@ -6,6 +6,7 @@ import { schema } from '@mt/db';
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
+import { computeRefAmount } from '../lib/ref-amount';
 import { moneyString, validate } from '../lib/validation';
 
 const createBody = z.object({
@@ -13,7 +14,7 @@ const createBody = z.object({
   currencyCode: z.string().min(1).max(10),
   category: z.enum(schema.ACCOUNT_CATEGORIES).default('general'),
   initialBalance: moneyString.default('0'),
-  /** The opening balance in the base currency. Optional only when it equals the account's currency. */
+  /** The opening balance in the base currency; converted at today's rate when omitted. */
   refInitialBalance: moneyString.optional(),
   creditLimit: moneyString.default('0'),
   excludeFromStats: z.boolean().default(false),
@@ -54,17 +55,20 @@ export const accountsRoute = new Hono<AppEnv>()
     const [currency] = await db.select().from(schema.currencies).where(eq(schema.currencies.code, body.currencyCode));
     if (!currency) return c.json({ error: 'validation_error', message: 'unknown currency' }, 422);
 
+    // Without a base currency there is nothing to convert to, so the mirror equals the account's own value.
     const [settings] = await db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, userId));
     const baseCurrency = settings?.baseCurrencyCode ?? null;
-    const sameAsBase = baseCurrency === null || baseCurrency === body.currencyCode;
-    // Converting needs an exchange rate, which is not wired yet: the client supplies the base-currency value.
-    if (!sameAsBase && body.refInitialBalance === undefined) {
-      return c.json(
-        { error: 'validation_error', message: 'refInitialBalance is required for a non-base currency' },
-        422,
-      );
-    }
-    const refInitial = body.refInitialBalance ?? body.initialBalance;
+    const needsConversion = baseCurrency !== null && baseCurrency !== body.currencyCode;
+    const refInitial =
+      body.refInitialBalance ??
+      (needsConversion
+        ? await computeRefAmount(db, {
+            userId,
+            currencyCode: body.currencyCode,
+            amount: body.initialBalance,
+            time: new Date(),
+          })
+        : body.initialBalance);
 
     const [created] = await db
       .insert(schema.accounts)

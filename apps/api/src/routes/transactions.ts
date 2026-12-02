@@ -3,9 +3,11 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
+import { NotFoundError } from '@mt/ledger';
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
+import { accountCurrency, computeRefAmount } from '../lib/ref-amount';
 import { isoDateTime, moneyString, validate } from '../lib/validation';
 
 const createBody = z.object({
@@ -13,8 +15,8 @@ const createBody = z.object({
   type: z.enum(schema.TRANSACTION_TYPES),
   /** Unsigned, in the account's currency. */
   amount: moneyString,
-  /** Unsigned, the same value in the user's base currency. */
-  refAmount: moneyString,
+  /** Unsigned, the same value in the user's base currency. Computed from the exchange rate when omitted. */
+  refAmount: moneyString.optional(),
   time: isoDateTime,
   categoryId: z.string().nullish(),
   note: z.string().max(2048).nullish(),
@@ -29,7 +31,8 @@ const transferBody = z.object({
   toAccountId: z.string().min(1),
   fromAmount: moneyString,
   toAmount: moneyString,
-  refAmount: moneyString,
+  /** The transferred value in the base currency, computed from `fromAmount` when omitted. */
+  refAmount: moneyString.optional(),
   time: isoDateTime,
   note: z.string().max(2048).nullish(),
 });
@@ -81,17 +84,45 @@ export const transactionsRoute = new Hono<AppEnv>()
     });
   })
   .post('/transactions', validate('json', createBody), async (c) => {
-    const ledger = c.env.LEDGER.getByName(c.get('userId'));
-    const id = await ledger.createTransaction(c.req.valid('json'));
-    const [row] = await getDb(c.env.DB).select().from(schema.transactions).where(eq(schema.transactions.id, id));
+    const db = getDb(c.env.DB);
+    const userId = c.get('userId');
+    const body = c.req.valid('json');
+    const refAmount =
+      body.refAmount ??
+      (await computeRefAmount(db, {
+        userId,
+        currencyCode: await accountCurrency(db, userId, body.accountId),
+        amount: body.amount,
+        time: body.time,
+      }));
+    const id = await c.env.LEDGER.getByName(userId).createTransaction({ ...body, refAmount });
+    const [row] = await db.select().from(schema.transactions).where(eq(schema.transactions.id, id));
     return c.json(row, 201);
   })
   .patch('/transactions/:id', validate('json', updateBody), async (c) => {
-    await c.env.LEDGER.getByName(c.get('userId')).updateTransaction({ id: c.req.param('id'), ...c.req.valid('json') });
-    const [row] = await getDb(c.env.DB)
-      .select()
-      .from(schema.transactions)
-      .where(eq(schema.transactions.id, c.req.param('id')));
+    const db = getDb(c.env.DB);
+    const userId = c.get('userId');
+    const id = c.req.param('id');
+    const body = c.req.valid('json');
+    const t = schema.transactions;
+
+    let refAmount = body.refAmount;
+    // A new amount or day changes the base-currency value, so it is recomputed unless the client sends one.
+    if (refAmount === undefined && (body.amount !== undefined || body.time !== undefined)) {
+      const [current] = await db
+        .select()
+        .from(t)
+        .where(and(eq(t.id, id), eq(t.userId, userId)));
+      if (!current) throw new NotFoundError(`transaction ${id}`);
+      refAmount = await computeRefAmount(db, {
+        userId,
+        currencyCode: current.currencyCode,
+        amount: body.amount ?? current.amount,
+        time: body.time ?? current.time,
+      });
+    }
+    await c.env.LEDGER.getByName(userId).updateTransaction({ id, ...body, refAmount });
+    const [row] = await db.select().from(t).where(eq(t.id, id));
     return c.json(row);
   })
   .post('/transactions/:id/trash', async (c) => {
@@ -103,6 +134,17 @@ export const transactionsRoute = new Hono<AppEnv>()
     return c.body(null, 204);
   })
   .post('/transfers', validate('json', transferBody), async (c) => {
-    const result = await c.env.LEDGER.getByName(c.get('userId')).createTransfer(c.req.valid('json'));
+    const db = getDb(c.env.DB);
+    const userId = c.get('userId');
+    const body = c.req.valid('json');
+    const refAmount =
+      body.refAmount ??
+      (await computeRefAmount(db, {
+        userId,
+        currencyCode: await accountCurrency(db, userId, body.fromAccountId),
+        amount: body.fromAmount,
+        time: body.time,
+      }));
+    const result = await c.env.LEDGER.getByName(userId).createTransfer({ ...body, refAmount });
     return c.json(result, 201);
   });
