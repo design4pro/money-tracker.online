@@ -32,6 +32,8 @@ test('the dashboard summarises the month, ranks spending by category and moves b
   await expect(page.getByRole('group', { name: 'Net result' })).toContainText('$260.00');
   await expect(page.getByRole('table', { name: 'Spending by category' })).toContainText('Food & drinks');
   await expect(page.getByRole('list', { name: 'Spending structure' })).toContainText('100%');
+  await expect(page.getByLabel('Income and expenses by month chart')).toBeVisible();
+  await expect(page.getByLabel('Spending structure chart')).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Recent transactions' }).or(page.getByText('Recent transactions')),
   ).toBeVisible();

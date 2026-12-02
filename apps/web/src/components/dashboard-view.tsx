@@ -75,7 +75,7 @@ export function DashboardView({
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-6">
-            <TrendChart months={chartMonths} max={trendMax} />
+            <TrendChart months={chartMonths} currency={currency} />
             <Table aria-label="Income and expenses by month">
               <TableHeader>
                 <TableRow>
