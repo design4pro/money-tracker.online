@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,6 +32,7 @@ import { GoalsPanel } from '~/components/goals-panel';
 import { ImportExportPanel } from '~/components/import-export-panel';
 import { PayeesPanel } from '~/components/payees-panel';
 import { RecurringPanel } from '~/components/recurring-panel';
+import { RestoreBackupForm } from '~/components/restore-backup-form';
 import { SplitsEditor } from '~/components/splits-editor';
 import { TagsPanel } from '~/components/tags-panel';
 import { TransactionForm } from '~/components/transaction-form';
@@ -996,5 +997,48 @@ describe('DeleteUserForm', () => {
     await user.click(screen.getByRole('button', { name: 'Delete my account and data' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('not the email address');
     expect(onDeleted).not.toHaveBeenCalled();
+  });
+});
+
+describe('RestoreBackupForm', () => {
+  const file = (text: string) => new File([text], 'backup.json', { type: 'application/json' });
+
+  it('sends the parsed file and confirms the restore', async () => {
+    apiSend.mockResolvedValue({ restored: true });
+    const onRestored = vi.fn();
+    const user = userEvent.setup();
+    render(<RestoreBackupForm onRestored={onRestored} />);
+    await user.upload(
+      screen.getByLabelText('Backup file'),
+      file('{"format":"money-tracker-backup","version":1,"data":{}}'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Restore backup' }));
+    // The file is read asynchronously before it is sent.
+    await waitFor(() =>
+      expect(apiSend).toHaveBeenCalledWith('POST', '/api/import/backup', {
+        format: 'money-tracker-backup',
+        version: 1,
+        data: {},
+      }),
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent('Backup restored.');
+    expect(onRestored).toHaveBeenCalled();
+  });
+
+  it('explains a file that is not JSON and an account that already has data', async () => {
+    const user = userEvent.setup();
+    render(<RestoreBackupForm onRestored={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Restore backup' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a backup file first.');
+
+    await user.upload(screen.getByLabelText('Backup file'), file('not json'));
+    await user.click(screen.getByRole('button', { name: 'Restore backup' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('not a valid backup');
+    expect(apiSend).not.toHaveBeenCalled();
+
+    apiSend.mockRejectedValue(new ApiError('conflict', 409, 'account_not_empty'));
+    await user.upload(screen.getByLabelText('Backup file'), file('{}'));
+    await user.click(screen.getByRole('button', { name: 'Restore backup' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('without accounts and transactions');
   });
 });

@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 
 import { navigateTo, PASSWORD, signUp } from './helpers';
 
-test('the backup downloads, a wrong email keeps the account and the right one deletes it', async ({ page }) => {
+test('the backup downloads, a wrong email keeps the account, the right one deletes it and the backup restores it', async ({
+  page,
+}) => {
   const email = await signUp(page);
   await page.getByLabel('Name', { exact: true }).fill('Wallet');
   await page.getByLabel('Opening balance').fill('100');
@@ -32,4 +34,17 @@ test('the backup downloads, a wrong email keeps the account and the right one de
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
+
+  // Signing up again with the same address gives an empty account, into which the backup restores everything.
+  await signUp(page, email);
+  await navigateTo(page, 'Import and export');
+  await page.getByLabel('Backup file').setInputFiles({
+    name: 'backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await page.getByRole('button', { name: 'Restore backup' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Backup restored.' })).toBeVisible();
+  await navigateTo(page, 'Accounts');
+  await expect(page.getByRole('row', { name: /Wallet/ })).toBeVisible();
 });

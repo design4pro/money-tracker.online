@@ -1936,4 +1936,45 @@ describe('backup and account deletion', () => {
     }
     expect((await bob.json('/api/accounts')).body).toHaveLength(1);
   }, 20_000);
+
+  it('restores a backup into a fresh account and the data reads back the same', async () => {
+    await fill(alice, 'a');
+    const backup = (await (await alice.request('/api/export/backup.json')).json()) as any;
+    expect(backup.data.transactionSplits).toHaveLength(2);
+    await alice.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
+
+    const again = await signUp('alice@example.com');
+    // A new account is seeded with default categories; the restore replaces them with the backup's.
+    expect((await again.json<unknown[]>('/api/categories')).body.length).toBeGreaterThan(1);
+    const restored = await again.json('/api/import/backup', { body: backup });
+    expect(restored).toMatchObject({ status: 201, body: { restored: true } });
+
+    const after = (await (await again.request('/api/export/backup.json')).json()) as any;
+    const strip = (data: Record<string, any>, userId: string) =>
+      JSON.parse(JSON.stringify(data).replaceAll(userId, 'USER'));
+    expect(strip(after.data, again.userId)).toEqual(strip(backup.data, alice.userId));
+    expect((await again.json<{ name: string }[]>('/api/categories')).body.map((c) => c.name).sort()).toEqual(
+      backup.data.categories.map((c: { name: string }) => c.name).sort(),
+    );
+    // Statistics work on the restored splits.
+    const march = (await again.json('/api/analytics/overview?month=2026-01')).body;
+    expect(march.totals.expense).toBe('10');
+  }, 30_000);
+
+  it('refuses a restore into an account with data, a foreign file and a backup whose rows exist elsewhere', async () => {
+    await fill(alice, 'a');
+    const backup = (await (await alice.request('/api/export/backup.json')).json()) as any;
+
+    // Alice already has data.
+    expect((await alice.json('/api/import/backup', { body: backup })).body).toEqual({ error: 'account_not_empty' });
+
+    const empty = await signUp('carol@example.com');
+    expect((await empty.json('/api/import/backup', { body: { hello: 'world' } })).status).toBe(422);
+    expect((await empty.json('/api/import/backup', { body: { ...backup, version: 99 } })).status).toBe(422);
+    // Alice's rows still exist, so their ids collide: nothing is written and carol keeps her default categories.
+    const before = (await empty.json<unknown[]>('/api/categories')).body.length;
+    expect((await empty.json('/api/import/backup', { body: backup })).body).toEqual({ error: 'restore_conflict' });
+    expect((await empty.json<unknown[]>('/api/categories')).body).toHaveLength(before);
+    expect((await empty.json<unknown[]>('/api/accounts')).body).toEqual([]);
+  }, 30_000);
 });

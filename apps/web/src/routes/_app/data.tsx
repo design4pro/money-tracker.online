@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { DeleteUserForm } from '~/components/delete-user-form';
 import { ImportExportPanel } from '~/components/import-export-panel';
+import { RestoreBackupForm } from '~/components/restore-backup-form';
 import { listImportBatchesFn } from '~/server/api';
 
 export const Route = createFileRoute('/_app/data')({
@@ -17,6 +18,7 @@ function DataPage() {
     <>
       <h1 className="mb-6 text-2xl font-semibold">Import and export</h1>
       <ImportExportPanel batches={batches} onChanged={() => router.invalidate()} />
+      <RestoreBackupForm onRestored={() => router.invalidate()} />
       <DeleteUserForm
         email={user.email}
         onDeleted={async () => {
