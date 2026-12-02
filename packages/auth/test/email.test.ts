@@ -55,7 +55,21 @@ describe('email verification and password reset', () => {
       'GET',
     );
     expect(verified.status).toBeLessThan(400);
+    expect(verified.headers.get('location')).toBe('/login?verified=1');
     expect((await call('/sign-in/email', credentials)).status).toBe(200);
+  });
+
+  it('lands every verification link on the sign-in page, whatever callback the client sent', async () => {
+    const { call, outbox, settle } = withOutbox();
+    await call('/sign-up/email', { ...credentials, name: 'Ada', callbackURL: '/accounts' });
+    await settle();
+    expect(new URL(linkIn(outbox[0]!)).searchParams.get('callbackURL')).toBe('/login?verified=1');
+  });
+
+  it('redirects a tampered verification link to the sign-in page with an error code', async () => {
+    const { call } = withOutbox();
+    const res = await call('/verify-email?token=nope&callbackURL=%2Flogin%3Fverified%3D1', undefined, 'GET');
+    expect(res.headers.get('location')).toBe('/login?verified=1&error=INVALID_TOKEN');
   });
 
   it('mails a reset link and accepts the new password once', async () => {

@@ -59,3 +59,18 @@ test('without email or OAuth secrets the sign-in screen offers only email and pa
   await expect(page.getByText(/Continue with/)).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Forgot your password?' })).toHaveCount(0);
 });
+
+test('the sign-in page confirms a verified email, a changed password and a bad link', async ({ page }) => {
+  await page.goto('/login?verified=1');
+  await expect(page.getByRole('status')).toHaveText(/email address is confirmed/);
+
+  await page.goto('/login?reset=1');
+  await expect(page.getByRole('status')).toHaveText(/password was changed/);
+
+  await page.goto('/login?verified=1&error=TOKEN_EXPIRED');
+  await expect(page.getByRole('alert')).toHaveText(/has expired/);
+  await expect(page.getByRole('status')).toHaveCount(0);
+
+  await page.goto('/login?error=INVALID_TOKEN');
+  await expect(page.getByRole('alert')).toHaveText(/not valid/);
+});

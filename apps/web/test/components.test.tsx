@@ -22,6 +22,7 @@ import { DashboardView } from '~/components/dashboard-view';
 import { LoginForm } from '~/components/login-form';
 import { ForgotPasswordForm, ResetPasswordForm } from '~/components/password-reset-forms';
 import { TransactionsTable } from '~/components/transactions-table';
+import { loginNotice } from '~/lib/login-notice';
 
 const account: AccountDto = {
   id: 'a1',
@@ -124,6 +125,25 @@ describe('LoginForm optional sign-in methods', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     expect(await screen.findByRole('status')).toHaveTextContent('verification link to a@b.co');
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe('login notices', () => {
+  it.each([
+    [{ verified: '1' }, 'success', /email address is confirmed/],
+    [{ reset: '1' }, 'success', /password was changed/],
+    [{ error: 'TOKEN_EXPIRED' }, 'error', /has expired/],
+    [{ error: 'INVALID_TOKEN' }, 'error', /not valid/],
+  ] as const)('maps %o to a %s banner', (search, kind, message) => {
+    const notice = loginNotice(search);
+    expect(notice?.kind).toBe(kind);
+    expect(notice?.message).toMatch(message);
+  });
+
+  it('shows nothing for a plain visit and announces a success as status', () => {
+    expect(loginNotice({})).toBeNull();
+    render(<LoginForm onSuccess={vi.fn()} initialNotice={loginNotice({ verified: '1' })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('confirmed');
   });
 });
 

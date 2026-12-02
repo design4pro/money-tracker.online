@@ -1,9 +1,11 @@
 import { useId, useState, type FormEvent } from 'react';
+import { Alert } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { authClient } from '~/lib/auth-client';
+import type { LoginNotice } from '~/lib/login-notice';
 
 import type { AuthFeaturesDto } from '@mt/shared';
 
@@ -14,11 +16,14 @@ export function LoginForm({
   onSuccess,
   features = { emailVerification: false, google: false, github: false },
   callbackURL = '/accounts',
+  initialNotice = null,
 }: {
   onSuccess: () => void | Promise<void>;
   features?: AuthFeaturesDto;
   /** Where an OAuth sign-in or an email link lands afterwards. */
   callbackURL?: string;
+  /** Outcome of an emailed link the user just followed (verified address, changed password, bad link). */
+  initialNotice?: LoginNotice | null;
 }) {
   const id = useId();
   const [mode, setMode] = useState<Mode>('sign-in');
@@ -64,7 +69,16 @@ export function LoginForm({
       <CardHeader>
         <CardTitle>{isSignUp ? 'Create account' : 'Sign in'}</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="grid gap-4">
+        {initialNotice?.kind === 'success' && (
+          <p
+            role="status"
+            className="rounded-md border border-success bg-success-tint px-3 py-2 text-sm text-foreground"
+          >
+            {initialNotice.message}
+          </p>
+        )}
+        {initialNotice?.kind === 'error' && <Alert>{initialNotice.message}</Alert>}
         <form onSubmit={handleSubmit} className="grid gap-4">
           {isSignUp && (
             <div className="grid gap-2">
