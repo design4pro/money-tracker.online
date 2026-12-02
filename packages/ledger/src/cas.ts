@@ -45,16 +45,36 @@ export async function readAccount(db: D1Database, accountId: string, userId: str
  */
 export function casBalances(
   db: D1Database,
-  p: { accountId: string; userId: string; current: Big; refCurrent: Big; expectedVersion: number },
+  p: {
+    accountId: string;
+    userId: string;
+    current: Big;
+    refCurrent: Big;
+    expectedVersion: number;
+    /** Fires only if this other account of the user is also still at `version` (two-account writes). */
+    alsoRequire?: { accountId: string; version: number };
+    /** Fires only if the previous statement of the batch changed a row. */
+    onlyIfPreviousChanged?: boolean;
+  },
 ): D1PreparedStatement {
+  const other = p.alsoRequire;
   return db
     .prepare(
       `UPDATE accounts
        SET current_balance = ?, ref_current_balance = ?, version = version + 1,
            updated_at = unixepoch('subsec') * 1000
-       WHERE id = ? AND user_id = ? AND version = ?`,
+       WHERE id = ? AND user_id = ? AND version = ?${
+         other ? ' AND (SELECT version FROM accounts WHERE id = ? AND user_id = ?) = ?' : ''
+       }${p.onlyIfPreviousChanged ? ' AND changes() = 1' : ''}`,
     )
-    .bind(p.current.toFixed(), p.refCurrent.toFixed(), p.accountId, p.userId, p.expectedVersion);
+    .bind(
+      p.current.toFixed(),
+      p.refCurrent.toFixed(),
+      p.accountId,
+      p.userId,
+      p.expectedVersion,
+      ...(other ? [other.accountId, p.userId, other.version] : []),
+    );
 }
 
 export interface CasPlan {
@@ -90,4 +110,29 @@ export async function withCas(
     }
   }
   throw new ConcurrencyError(`account ${p.accountId}: gave up after ${MAX_ATTEMPTS} attempts`);
+}
+
+/**
+ * Commits a write that touches two accounts of one user atomically. `statements` must start with the CAS of
+ * `fromId` (asserting `toId`'s version too), then the CAS of `toId` (`onlyIfPreviousChanged`), then the follow-ups.
+ */
+export async function withCasPair(
+  db: D1Database,
+  p: {
+    userId: string;
+    fromId: string;
+    toId: string;
+    statements: (from: AccountState, to: AccountState) => D1PreparedStatement[];
+  },
+): Promise<void> {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    ledgerStats.attempts++;
+    const [from, to] = await Promise.all([readAccount(db, p.fromId, p.userId), readAccount(db, p.toId, p.userId)]);
+    const results = await db.batch(p.statements(from, to));
+    if (results[0]!.meta.changes === 1) {
+      ledgerStats.writes++;
+      return;
+    }
+  }
+  throw new ConcurrencyError(`accounts ${p.fromId}, ${p.toId}: gave up after ${MAX_ATTEMPTS} attempts`);
 }

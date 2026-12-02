@@ -24,8 +24,8 @@ const createBody = z.object({
   isPlanned: z.boolean().optional(),
 });
 
-/** Every field is optional; the account of a transaction cannot be changed. */
-const updateBody = createBody.omit({ accountId: true }).partial();
+/** Every field is optional; a different `accountId` moves the transaction to that account. */
+const updateBody = createBody.partial();
 
 const transferBody = z.object({
   fromAccountId: z.string().min(1),
@@ -108,6 +108,7 @@ export const transactionsRoute = new Hono<AppEnv>()
     const body = c.req.valid('json');
     const t = schema.transactions;
     await assertOwnCategory(db, userId, body.categoryId);
+    const newCurrency = body.accountId ? await accountCurrency(db, userId, body.accountId) : undefined;
 
     let refAmount = body.refAmount;
     // A new amount or day changes the base-currency value, so it is recomputed unless the client sends one.
@@ -119,7 +120,7 @@ export const transactionsRoute = new Hono<AppEnv>()
       if (!current) throw new NotFoundError(`transaction ${id}`);
       refAmount = await computeRefAmount(db, {
         userId,
-        currencyCode: current.currencyCode,
+        currencyCode: newCurrency ?? current.currencyCode,
         amount: body.amount ?? current.amount,
         time: body.time ?? current.time,
       });

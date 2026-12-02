@@ -99,7 +99,7 @@ describe('TransactionForm', () => {
     const onDone = vi.fn();
     render(<TransactionForm accounts={[account]} categories={categories} transaction={transaction} onDone={onDone} />);
     expect(screen.getByLabelText('Amount')).toHaveFocus();
-    expect(screen.getByLabelText('Account')).toHaveValue('Wallet');
+    expect(screen.getByLabelText('Account')).toHaveValue('a1');
     await userEvent.clear(screen.getByLabelText('Amount'));
     await userEvent.type(screen.getByLabelText('Amount'), '20');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -124,6 +124,24 @@ describe('TransactionForm', () => {
     expect(onDone).toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalled();
+  });
+});
+
+describe('TransactionForm moving to another account', () => {
+  const other = { id: 'a2', name: 'Euro', currencyCode: 'EUR' } as AccountDto;
+  const wallet = { ...account, currencyCode: 'USD' } as AccountDto;
+  const usd = { ...transaction, currencyCode: 'USD' } as TransactionDto;
+
+  it('sends the new account and warns when its currency differs', async () => {
+    apiSend.mockResolvedValue({});
+    render(<TransactionForm accounts={[wallet, other]} categories={[]} transaction={usd} onDone={vi.fn()} />);
+    expect(screen.queryByText(/Enter the amount in that currency/)).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Account'), 'Euro');
+    expect(screen.getByText('This account uses EUR. Enter the amount in that currency.')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Amount'));
+    await userEvent.type(screen.getByLabelText('Amount'), '11');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', { amount: '11', accountId: 'a2' });
   });
 });
 

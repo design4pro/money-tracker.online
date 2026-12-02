@@ -306,6 +306,35 @@ describe('transactions', () => {
     expect((await bob.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { note: 'x' } })).status).toBe(404);
   });
 
+  it('moves a transaction to another account and recomputes the base value across currencies', async () => {
+    await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } });
+    await storeRates(getDb(env.DB), 'test', [
+      { baseCode: 'EUR', quoteCode: 'USD', date: '2026-01-01', rate: '1.25' },
+      { baseCode: 'EUR', quoteCode: 'PLN', date: '2026-01-01', rate: '4.5' },
+    ]);
+    const usd = await createAccount(alice, { initialBalance: '100', refInitialBalance: '360' });
+    const pln = await createAccount(alice, { currencyCode: 'PLN', initialBalance: '1000' });
+    const { refAmount: _explicit, ...withoutRef } = expense(usd.id, '10');
+    const tx = (await alice.json('/api/transactions', { body: withoutRef })).body;
+    expect(tx.refAmount).toBe('36');
+
+    const same = await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { accountId: pln.id } });
+    expect(same.status).toBe(422); // another currency needs an amount
+
+    const moved = await alice.json(`/api/transactions/${tx.id}`, {
+      method: 'PATCH',
+      body: { accountId: pln.id, amount: '36' },
+    });
+    expect(moved.body).toMatchObject({ accountId: pln.id, currencyCode: 'PLN', amount: '36', refAmount: '36' });
+    expect((await alice.json(`/api/accounts/${usd.id}`)).body.currentBalance).toBe('100');
+    expect((await alice.json(`/api/accounts/${pln.id}`)).body.currentBalance).toBe('964');
+
+    const bobs = await createAccount(bob);
+    expect(
+      (await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { accountId: bobs.id } })).status,
+    ).toBe(404);
+  });
+
   it('pages newest first with a cursor and filters by account', async () => {
     const a = await createAccount(alice);
     const b = await createAccount(alice, { name: 'Other' });

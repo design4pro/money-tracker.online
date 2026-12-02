@@ -59,6 +59,17 @@ test('accounts and transactions are created and edited through the forms, and ba
   await navigateTo(page, 'Accounts');
   await expect(accounts.getByRole('row', { name: /Wallet.*\$50\.00/ })).toBeVisible();
   await expect(accounts.getByRole('row', { name: /Savings.*\$500\.00/ })).toBeVisible();
+
+  // Moving a transaction to another account takes it off one balance and puts it on the other.
+  await navigateTo(page, 'Transactions');
+  await page.getByRole('button', { name: 'Edit transaction Groceries' }).click();
+  await page.getByLabel('Account', { exact: true }).selectOption({ label: 'Savings' });
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
+  await expect(table.getByRole('row', { name: /Savings.*Groceries/ })).toBeVisible();
+  await navigateTo(page, 'Accounts');
+  await expect(accounts.getByRole('row', { name: /Wallet.*\$80\.00/ })).toBeVisible();
+  await expect(accounts.getByRole('row', { name: /Savings.*\$470\.00/ })).toBeVisible();
 });
 
 test('forms announce server-side validation errors and keep the input', async ({ page }) => {
