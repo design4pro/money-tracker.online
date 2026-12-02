@@ -1,8 +1,8 @@
 import { useId, type FormEvent } from 'react';
 import { Button } from '~/components/ui/button';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 
 import { categoryPath, orderTree } from '@mt/shared';
 import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionFilters } from '@mt/shared';
@@ -53,94 +53,94 @@ export function TransactionFilterBar({ accounts, categories, tags = [], payees =
       onSubmit={handleSubmit}
       className="mb-4 grid gap-3 rounded-md border p-3 sm:grid-cols-2 lg:grid-cols-4"
     >
-      <div className="grid gap-1">
-        <Label htmlFor={field('accountId')}>Filter by account</Label>
-        <Select id={field('accountId')} name="accountId" defaultValue={filters.accountId ?? ''}>
-          <option value="">All accounts</option>
+      <Field>
+        <FieldLabel htmlFor={field('accountId')}>Filter by account</FieldLabel>
+        <NativeSelect id={field('accountId')} name="accountId" defaultValue={filters.accountId ?? ''}>
+          <NativeSelectOption value="">All accounts</NativeSelectOption>
           {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
+            <NativeSelectOption key={account.id} value={account.id}>
               {account.name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </Select>
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor={field('q')}>Search notes</Label>
+        </NativeSelect>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={field('q')}>Search notes</FieldLabel>
         <Input id={field('q')} name="q" type="search" defaultValue={filters.q ?? ''} />
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor={field('type')}>Type</Label>
-        <Select id={field('type')} name="type" defaultValue={filters.type ?? ''}>
-          <option value="">Any type</option>
-          <option value="expense">Expense</option>
-          <option value="income">Income</option>
-        </Select>
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor={field('categoryId')}>Filter by category</Label>
-        <Select id={field('categoryId')} name="categoryId" defaultValue={filters.categoryId ?? ''}>
-          <option value="">All categories</option>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={field('type')}>Type</FieldLabel>
+        <NativeSelect id={field('type')} name="type" defaultValue={filters.type ?? ''}>
+          <NativeSelectOption value="">Any type</NativeSelectOption>
+          <NativeSelectOption value="expense">Expense</NativeSelectOption>
+          <NativeSelectOption value="income">Income</NativeSelectOption>
+        </NativeSelect>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={field('categoryId')}>Filter by category</FieldLabel>
+        <NativeSelect id={field('categoryId')} name="categoryId" defaultValue={filters.categoryId ?? ''}>
+          <NativeSelectOption value="">All categories</NativeSelectOption>
           {categoryOptions.map(({ item }) => (
-            <option key={item.id} value={item.id}>
+            <NativeSelectOption key={item.id} value={item.id}>
               {categoryPath(item.id, categories)}
-            </option>
+            </NativeSelectOption>
           ))}
-        </Select>
-      </div>
+        </NativeSelect>
+      </Field>
       {tags.length > 0 && (
-        <div className="grid gap-1">
-          <Label htmlFor={field('tagId')}>Filter by tag</Label>
-          <Select id={field('tagId')} name="tagId" defaultValue={filters.tagId ?? ''}>
-            <option value="">All tags</option>
+        <Field>
+          <FieldLabel htmlFor={field('tagId')}>Filter by tag</FieldLabel>
+          <NativeSelect id={field('tagId')} name="tagId" defaultValue={filters.tagId ?? ''}>
+            <NativeSelectOption value="">All tags</NativeSelectOption>
             {tags.map((tag) => (
-              <option key={tag.id} value={tag.id}>
+              <NativeSelectOption key={tag.id} value={tag.id}>
                 {tag.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </Select>
-        </div>
+          </NativeSelect>
+        </Field>
       )}
       {payees.length > 0 && (
-        <div className="grid gap-1">
-          <Label htmlFor={field('payeeId')}>Filter by payee</Label>
-          <Select id={field('payeeId')} name="payeeId" defaultValue={filters.payeeId ?? ''}>
-            <option value="">All payees</option>
+        <Field>
+          <FieldLabel htmlFor={field('payeeId')}>Filter by payee</FieldLabel>
+          <NativeSelect id={field('payeeId')} name="payeeId" defaultValue={filters.payeeId ?? ''}>
+            <NativeSelectOption value="">All payees</NativeSelectOption>
             {payees.map((payee) => (
-              <option key={payee.id} value={payee.id}>
+              <NativeSelectOption key={payee.id} value={payee.id}>
                 {payee.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </Select>
-        </div>
+          </NativeSelect>
+        </Field>
       )}
-      <div className="grid gap-1">
-        <Label htmlFor={field('from')}>From date</Label>
+      <Field>
+        <FieldLabel htmlFor={field('from')}>From date</FieldLabel>
         <Input id={field('from')} name="from" type="date" defaultValue={filters.from?.slice(0, 10) ?? ''} />
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor={field('to')}>To date</Label>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={field('to')}>To date</FieldLabel>
         <Input id={field('to')} name="to" type="date" defaultValue={filters.to?.slice(0, 10) ?? ''} />
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor={field('minAmount')}>Minimum value</Label>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={field('minAmount')}>Minimum value</FieldLabel>
         <Input id={field('minAmount')} name="minAmount" inputMode="decimal" defaultValue={filters.minAmount ?? ''} />
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor={field('maxAmount')}>Maximum value</Label>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={field('maxAmount')}>Maximum value</FieldLabel>
         <Input id={field('maxAmount')} name="maxAmount" inputMode="decimal" defaultValue={filters.maxAmount ?? ''} />
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor={field('isPlanned')}>Planned</Label>
-        <Select
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={field('isPlanned')}>Planned</FieldLabel>
+        <NativeSelect
           id={field('isPlanned')}
           name="isPlanned"
           defaultValue={filters.isPlanned === undefined ? '' : String(filters.isPlanned)}
         >
-          <option value="">Planned and real</option>
-          <option value="true">Only planned</option>
-          <option value="false">Only real</option>
-        </Select>
-      </div>
+          <NativeSelectOption value="">Planned and real</NativeSelectOption>
+          <NativeSelectOption value="true">Only planned</NativeSelectOption>
+          <NativeSelectOption value="false">Only real</NativeSelectOption>
+        </NativeSelect>
+      </Field>
       <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
         <Button type="submit">Apply filters</Button>
         <Button type="button" variant="outline" onClick={() => onApply({ trashed: filters.trashed })}>

@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { ApiError, apiSend } from '~/lib/api-client';
 
@@ -74,8 +74,8 @@ export function TagsPanel({ tags, onChanged }: Props) {
         </CardHeader>
         <CardContent>
           <form key={editing?.id ?? 'new'} onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-3">
-            <div className="grid gap-2">
-              <Label htmlFor={`${id}-name`}>Name</Label>
+            <Field>
+              <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
               <Input
                 id={`${id}-name`}
                 name="name"
@@ -84,9 +84,9 @@ export function TagsPanel({ tags, onChanged }: Props) {
                 maxLength={100}
                 defaultValue={editing?.name ?? ''}
               />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor={`${id}-color`}>Color</Label>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={`${id}-color`}>Color</FieldLabel>
               <Input
                 id={`${id}-color`}
                 name="color"
@@ -94,7 +94,7 @@ export function TagsPanel({ tags, onChanged }: Props) {
                 defaultValue={editing?.color ?? DEFAULT_COLOR}
                 className="p-1"
               />
-            </div>
+            </Field>
             <div className="flex items-end gap-2">
               <Button type="submit" disabled={pending}>
                 {editing ? 'Save tag' : 'Add tag'}

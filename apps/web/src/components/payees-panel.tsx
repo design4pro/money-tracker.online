@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { parseAliases } from '~/lib/aliases';
 import { ApiError, apiSend } from '~/lib/api-client';
@@ -78,8 +78,8 @@ export function PayeesPanel({ payees, onChanged }: Props) {
         </CardHeader>
         <CardContent>
           <form key={editing?.id ?? 'new'} onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor={`${id}-name`}>Name</Label>
+            <Field>
+              <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
               <Input
                 id={`${id}-name`}
                 name="name"
@@ -88,9 +88,9 @@ export function PayeesPanel({ payees, onChanged }: Props) {
                 maxLength={200}
                 defaultValue={editing?.name ?? ''}
               />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor={`${id}-aliases`}>Aliases</Label>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={`${id}-aliases`}>Aliases</FieldLabel>
               <Input
                 id={`${id}-aliases`}
                 name="aliases"
@@ -100,7 +100,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
               <p id={`${id}-aliases-hint`} className="text-sm text-muted-foreground">
                 Other spellings of the name, separated by commas.
               </p>
-            </div>
+            </Field>
             <div className="flex items-end gap-2">
               <Button type="submit" disabled={pending}>
                 {editing ? 'Save payee' : 'Add payee'}

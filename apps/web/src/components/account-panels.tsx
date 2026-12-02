@@ -1,10 +1,12 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
+import { Checkbox } from '~/components/ui/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { ApiError, apiSend } from '~/lib/api-client';
 import { formatMoney } from '~/lib/money';
 
@@ -68,27 +70,22 @@ export function EditAccountPanel({ account, onDone, onCancel }: PanelProps) {
   return (
     <Panel onCancel={onCancel} title={`Edit account ${account.name}`}>
       <form onSubmit={handleSubmit} className="grid max-w-md gap-4">
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-name`}>Name</Label>
+        <Field>
+          <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
           <Input id={`${id}-name`} name="name" required maxLength={255} defaultValue={account.name} />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-category`}>Account type</Label>
-          <Select id={`${id}-category`} name="category" defaultValue={account.category}>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${id}-category`}>Account type</FieldLabel>
+          <NativeSelect id={`${id}-category`} name="category" defaultValue={account.category}>
             {ACCOUNT_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
+              <NativeSelectOption key={category} value={category}>
                 {category}
-              </option>
+              </NativeSelectOption>
             ))}
-          </Select>
-        </div>
+          </NativeSelect>
+        </Field>
         <div className="flex items-center gap-2">
-          <input
-            id={`${id}-exclude`}
-            name="excludeFromStats"
-            type="checkbox"
-            defaultChecked={account.excludeFromStats}
-          />
+          <Checkbox id={`${id}-exclude`} name="excludeFromStats" defaultChecked={account.excludeFromStats} />
           <Label htmlFor={`${id}-exclude`}>Exclude from statistics</Label>
         </div>
         <FormError message={error} />
@@ -130,8 +127,8 @@ export function AdjustBalancePanel({ account, onDone, onCancel }: PanelProps) {
           Current balance: {formatMoney({ amount: account.currentBalance, currency: account.currencyCode })}. The
           difference is recorded as an income or expense transaction.
         </p>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-balance`}>New balance</Label>
+        <Field>
+          <FieldLabel htmlFor={`${id}-balance`}>New balance</FieldLabel>
           <Input
             id={`${id}-balance`}
             name="balance"
@@ -139,7 +136,7 @@ export function AdjustBalancePanel({ account, onDone, onCancel }: PanelProps) {
             required
             defaultValue={account.currentBalance}
           />
-        </div>
+        </Field>
         <FormError message={error} />
         <div className="flex gap-2">
           <Button type="submit" disabled={pending}>

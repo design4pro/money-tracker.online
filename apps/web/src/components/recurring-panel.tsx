@@ -3,9 +3,11 @@ import { FormError } from '~/components/form-error';
 import { Money } from '~/components/money';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Checkbox } from '~/components/ui/checkbox';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { apiSend } from '~/lib/api-client';
 import { scheduleText } from '~/lib/recurrence-text';
@@ -103,8 +105,8 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
               onSubmit={handleSubmit}
               className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
             >
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-name`}>Payment name</Label>
+              <Field>
+                <FieldLabel htmlFor={`${id}-name`}>Payment name</FieldLabel>
                 <Input
                   id={`${id}-name`}
                   name="name"
@@ -113,9 +115,9 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                   maxLength={200}
                   defaultValue={editing?.name ?? ''}
                 />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-amount`}>Payment amount</Label>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-amount`}>Payment amount</FieldLabel>
                 <Input
                   id={`${id}-amount`}
                   name="amount"
@@ -123,31 +125,36 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                   required
                   defaultValue={editing?.amount ?? ''}
                 />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-account`}>Pay from account</Label>
-                <Select
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-account`}>Pay from account</FieldLabel>
+                <NativeSelect
                   id={`${id}-account`}
                   name="accountId"
                   disabled={!!editing}
                   defaultValue={editing?.accountId ?? accounts[0]?.id}
                 >
                   {accounts.map((account) => (
-                    <option key={account.id} value={account.id}>
+                    <NativeSelectOption key={account.id} value={account.id}>
                       {account.name} ({account.currencyCode})
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-type`}>Payment type</Label>
-                <Select id={`${id}-type`} name="type" disabled={!!editing} defaultValue={editing?.type ?? 'expense'}>
-                  <option value="expense">Expense</option>
-                  <option value="income">Income</option>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-interval`}>Repeat every</Label>
+                </NativeSelect>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-type`}>Payment type</FieldLabel>
+                <NativeSelect
+                  id={`${id}-type`}
+                  name="type"
+                  disabled={!!editing}
+                  defaultValue={editing?.type ?? 'expense'}
+                >
+                  <NativeSelectOption value="expense">Expense</NativeSelectOption>
+                  <NativeSelectOption value="income">Income</NativeSelectOption>
+                </NativeSelect>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-interval`}>Repeat every</FieldLabel>
                 <Input
                   id={`${id}-interval`}
                   name="interval"
@@ -158,19 +165,24 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                   disabled={!!editing}
                   defaultValue={editing?.interval ?? 1}
                 />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-unit`}>Repeat unit</Label>
-                <Select id={`${id}-unit`} name="unit" disabled={!!editing} defaultValue={editing?.unit ?? 'month'}>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-unit`}>Repeat unit</FieldLabel>
+                <NativeSelect
+                  id={`${id}-unit`}
+                  name="unit"
+                  disabled={!!editing}
+                  defaultValue={editing?.unit ?? 'month'}
+                >
                   {RECURRENCE_UNITS.map((unit) => (
-                    <option key={unit} value={unit}>
+                    <NativeSelectOption key={unit} value={unit}>
                       {unit}(s)
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-start`}>First payment date</Label>
+                </NativeSelect>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-start`}>First payment date</FieldLabel>
                 <Input
                   id={`${id}-start`}
                   name="startDate"
@@ -179,26 +191,26 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                   disabled={!!editing}
                   defaultValue={editing?.startDate ?? today()}
                 />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-end`}>Last payment date</Label>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-end`}>Last payment date</FieldLabel>
                 <Input id={`${id}-end`} name="endDate" type="date" defaultValue={editing?.endDate ?? ''} />
-              </div>
+              </Field>
               {selectable.length > 0 && !editing && (
-                <div className="grid gap-2">
-                  <Label htmlFor={`${id}-category`}>Payment category</Label>
-                  <Select id={`${id}-category`} name="categoryId" defaultValue="">
-                    <option value="">No category</option>
+                <Field>
+                  <FieldLabel htmlFor={`${id}-category`}>Payment category</FieldLabel>
+                  <NativeSelect id={`${id}-category`} name="categoryId" defaultValue="">
+                    <NativeSelectOption value="">No category</NativeSelectOption>
                     {selectable.map((category) => (
-                      <option key={category.id} value={category.id}>
+                      <NativeSelectOption key={category.id} value={category.id}>
                         {categoryPath(category.id, categories)}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </Select>
-                </div>
+                  </NativeSelect>
+                </Field>
               )}
               <label className="flex items-center gap-2 self-end pb-2 text-sm">
-                <input type="checkbox" name="autoRecord" defaultChecked={editing?.autoRecord ?? false} />
+                <Checkbox name="autoRecord" defaultChecked={editing?.autoRecord ?? false} />
                 Record automatically when due
               </label>
               <div className="flex items-end gap-2">
@@ -225,18 +237,18 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
             </h2>
             <div className="flex items-center gap-2">
               <Label htmlFor={`${id}-horizon`}>Show the next</Label>
-              <Select
+              <NativeSelect
                 id={`${id}-horizon`}
                 className="w-auto"
                 value={horizon}
                 onChange={(event) => setHorizon(Number(event.target.value) as (typeof HORIZONS)[number])}
               >
                 {HORIZONS.map((days) => (
-                  <option key={days} value={days}>
+                  <NativeSelectOption key={days} value={days}>
                     {days} days
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </Select>
+              </NativeSelect>
             </div>
           </div>
           <UpcomingTable

@@ -2,9 +2,9 @@ import { useId, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
 
 export interface CurrencyOption {
@@ -53,24 +53,24 @@ export function AccountForm({
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-3">
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-name`}>Name</Label>
+          <Field>
+            <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
             <Input id={`${id}-name`} name="name" required maxLength={255} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-currency`}>Currency</Label>
-            <Select id={`${id}-currency`} name="currencyCode" defaultValue="USD" required>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-currency`}>Currency</FieldLabel>
+            <NativeSelect id={`${id}-currency`} name="currencyCode" defaultValue="USD" required>
               {currencies.map((currency) => (
-                <option key={currency.code} value={currency.code}>
+                <NativeSelectOption key={currency.code} value={currency.code}>
                   {currency.code} - {currency.name}
-                </option>
+                </NativeSelectOption>
               ))}
-            </Select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-balance`}>Opening balance</Label>
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-balance`}>Opening balance</FieldLabel>
             <Input id={`${id}-balance`} name="initialBalance" inputMode="decimal" placeholder="0.00" />
-          </div>
+          </Field>
           <div className="grid gap-4 sm:col-span-3">
             <FormError message={error} />
             <Button type="submit" disabled={pending} className="justify-self-start">

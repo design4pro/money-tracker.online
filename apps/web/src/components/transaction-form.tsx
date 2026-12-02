@@ -2,9 +2,10 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Checkbox } from '~/components/ui/checkbox';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
 
 import {
@@ -126,9 +127,9 @@ export function TransactionForm({
 
   const form = (
     <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-account`}>Account</Label>
-        <Select
+      <Field>
+        <FieldLabel htmlFor={`${id}-account`}>Account</FieldLabel>
+        <NativeSelect
           id={`${id}-account`}
           name="accountId"
           value={selectedAccountId}
@@ -136,26 +137,26 @@ export function TransactionForm({
           required
         >
           {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
+            <NativeSelectOption key={account.id} value={account.id}>
               {account.name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </Select>
+        </NativeSelect>
         {currencyChanged && (
           <p className="text-sm text-muted-foreground">
             This account uses {selectedAccount?.currencyCode}. Enter the amount in that currency.
           </p>
         )}
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-type`}>Type</Label>
-        <Select id={`${id}-type`} name="type" defaultValue={transaction?.type ?? 'expense'}>
-          <option value="expense">Expense</option>
-          <option value="income">Income</option>
-        </Select>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-amount`}>Amount</Label>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-type`}>Type</FieldLabel>
+        <NativeSelect id={`${id}-type`} name="type" defaultValue={transaction?.type ?? 'expense'}>
+          <NativeSelectOption value="expense">Expense</NativeSelectOption>
+          <NativeSelectOption value="income">Income</NativeSelectOption>
+        </NativeSelect>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-amount`}>Amount</FieldLabel>
         <Input
           id={`${id}-amount`}
           name="amount"
@@ -171,9 +172,9 @@ export function TransactionForm({
             Remove the split to change the amount.
           </p>
         )}
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-date`}>Date</Label>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-date`}>Date</FieldLabel>
         <Input
           id={`${id}-date`}
           name="date"
@@ -181,46 +182,41 @@ export function TransactionForm({
           required
           defaultValue={transaction?.time.slice(0, 10) ?? today()}
         />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-category`}>Category</Label>
-        <Select id={`${id}-category`} name="categoryId" defaultValue={transaction?.categoryId ?? ''}>
-          <option value="">No category</option>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-category`}>Category</FieldLabel>
+        <NativeSelect id={`${id}-category`} name="categoryId" defaultValue={transaction?.categoryId ?? ''}>
+          <NativeSelectOption value="">No category</NativeSelectOption>
           {selectable.map((category) => (
-            <option key={category.id} value={category.id}>
+            <NativeSelectOption key={category.id} value={category.id}>
               {categoryPath(category.id, categories)}
-            </option>
+            </NativeSelectOption>
           ))}
-        </Select>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-note`}>Note</Label>
+        </NativeSelect>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-note`}>Note</FieldLabel>
         <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transaction?.note ?? ''} />
-      </div>
+      </Field>
       {payees.length > 0 && (
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-payee`}>Payee</Label>
-          <Select id={`${id}-payee`} name="payeeId" defaultValue={transaction?.payeeId ?? ''}>
-            <option value="">No payee</option>
+        <Field>
+          <FieldLabel htmlFor={`${id}-payee`}>Payee</FieldLabel>
+          <NativeSelect id={`${id}-payee`} name="payeeId" defaultValue={transaction?.payeeId ?? ''}>
+            <NativeSelectOption value="">No payee</NativeSelectOption>
             {payees.map((payee) => (
-              <option key={payee.id} value={payee.id}>
+              <NativeSelectOption key={payee.id} value={payee.id}>
                 {payee.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </Select>
-        </div>
+          </NativeSelect>
+        </Field>
       )}
       {tags.length > 0 && (
         <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-6">
           <legend className="mb-1 text-sm font-medium">Tags</legend>
           {tags.map((tag) => (
             <label key={tag.id} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                name="tagId"
-                value={tag.id}
-                defaultChecked={transaction?.tagIds.includes(tag.id) ?? false}
-              />
+              <Checkbox name="tagId" value={tag.id} defaultChecked={transaction?.tagIds.includes(tag.id) ?? false} />
               {tag.name}
             </label>
           ))}

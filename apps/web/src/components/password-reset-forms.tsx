@@ -2,8 +2,8 @@ import { useId, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
 import { authClient } from '~/lib/auth-client';
 
 /** Asks for the account's email. The answer is the same whether or not the address exists. */
@@ -34,10 +34,10 @@ export function ForgotPasswordForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-email`}>Email</Label>
+          <Field>
+            <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
             <Input id={`${id}-email`} name="email" type="email" autoComplete="email" required />
-          </div>
+          </Field>
           <FormError message={error} />
           {sent && (
             <p role="status" className="text-sm text-muted-foreground">
@@ -102,8 +102,8 @@ export function ResetPasswordForm({ token, onDone }: { token: string | undefined
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-password`}>New password</Label>
+          <Field>
+            <FieldLabel htmlFor={`${id}-password`}>New password</FieldLabel>
             <Input
               id={`${id}-password`}
               name="password"
@@ -112,7 +112,7 @@ export function ResetPasswordForm({ token, onDone }: { token: string | undefined
               minLength={8}
               required
             />
-          </div>
+          </Field>
           <FormError message={error} />
           <Button type="submit" disabled={pending}>
             Save new password

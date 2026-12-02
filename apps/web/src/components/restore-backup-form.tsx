@@ -2,8 +2,8 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
 import { ApiError, apiSend } from '~/lib/api-client';
 
 const ERRORS: Record<string, string> = {
@@ -71,10 +71,10 @@ export function RestoreBackupForm({ onRestored }: { onRestored: () => void | Pro
             Loads a full backup (JSON) into this account. It works only while the account has no accounts and no
             transactions, and it replaces the default categories with the ones in the file.
           </p>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-file`}>Backup file</Label>
+          <Field>
+            <FieldLabel htmlFor={`${id}-file`}>Backup file</FieldLabel>
             <Input id={`${id}-file`} ref={input} type="file" accept="application/json,.json" />
-          </div>
+          </Field>
           <FormError message={error} />
           {done && (
             <p role="status" className="text-sm">
