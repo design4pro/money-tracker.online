@@ -382,9 +382,13 @@ describe('refAmount from exchange rates', () => {
     expect((await alice.json('/api/transactions', { body: noRef(account.id, '7') })).body.refAmount).toBe('7');
   });
 
-  it('answers 422 without a base currency or a rate, and changes nothing', async () => {
+  it('mirrors the amount while no base currency is set', async () => {
     const account = await createAccount(alice);
-    expect((await alice.json('/api/transactions', { body: noRef(account.id, '10') })).status).toBe(422);
+    expect((await alice.json('/api/transactions', { body: noRef(account.id, '10') })).body.refAmount).toBe('10');
+  });
+
+  it('answers 422 without a rate, and changes nothing', async () => {
+    const account = await createAccount(alice);
     await setBase('PLN');
     expect(
       (await alice.json('/api/transactions', { body: noRef(account.id, '10', '2025-01-01T00:00:00.000Z') })).status,

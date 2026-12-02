@@ -1,59 +1,87 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { api, signUp } from './helpers';
+import { gotoHydrated, signUp } from './helpers';
 
-const expense = (accountId: string, amount: string, note: string, time: string) => ({
-  accountId,
-  type: 'expense',
-  amount,
-  refAmount: amount,
-  time,
-  note,
-});
+async function addAccount(page: Page, name: string, openingBalance: string) {
+  await page.getByLabel('Name').fill(name);
+  await page.getByLabel('Opening balance').fill(openingBalance);
+  await page.getByRole('button', { name: 'Add account' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
+}
 
-test('accounts and transactions created through the API show up, and edits move the balance', async ({ page }) => {
+async function addTransaction(
+  page: Page,
+  tx: { account: string; amount: string; note: string; date: string; type?: 'Expense' | 'Income' },
+) {
+  const form = page.getByRole('heading', { name: 'Add transaction' }).locator('xpath=ancestor::div[2]');
+  await form.getByLabel('Account').selectOption({ label: tx.account });
+  await form.getByLabel('Type').selectOption({ label: tx.type ?? 'Expense' });
+  await form.getByLabel('Amount').fill(tx.amount);
+  await form.getByLabel('Date').fill(tx.date);
+  await form.getByLabel('Note').fill(tx.note);
+  await form.getByRole('button', { name: 'Add transaction' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(tx.note) })).toBeVisible();
+}
+
+test('accounts and transactions are created and edited through the forms, and balances follow', async ({ page }) => {
   await signUp(page);
-  // `page.request` shares the signed-in cookies of the page.
-  const wallet = await api(page.request, 'POST', '/api/accounts', {
-    name: 'Wallet',
-    currencyCode: 'USD',
-    initialBalance: '100',
-  });
-  await api(page.request, 'POST', '/api/accounts', { name: 'Savings', currencyCode: 'USD', initialBalance: '500' });
-  const coffee = await api(
-    page.request,
-    'POST',
-    '/api/transactions',
-    expense(wallet.id, '12.5', 'Coffee beans', '2026-01-10T12:00:00.000Z'),
-  );
-  await api(
-    page.request,
-    'POST',
-    '/api/transactions',
-    expense(wallet.id, '30', 'Groceries', '2026-01-11T12:00:00.000Z'),
-  );
 
-  await page.goto('/accounts');
   const accounts = page.getByRole('region', { name: 'Accounts' });
-  await expect(accounts.getByRole('row', { name: /Wallet.*\$57\.50/ })).toBeVisible();
-  await expect(accounts.getByRole('row', { name: /Savings.*\$500\.00/ })).toBeVisible();
+  await addAccount(page, 'Wallet', '100');
+  await addAccount(page, 'Savings', '500');
+  await expect(accounts.getByRole('row', { name: /Wallet.*\$100\.00/ })).toBeVisible();
 
   await page.getByRole('link', { name: 'Transactions' }).click();
+  await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
+  await addTransaction(page, { account: 'Wallet', amount: '12.5', note: 'Coffee beans', date: '2026-01-10' });
+  await addTransaction(page, { account: 'Wallet', amount: '30', note: 'Groceries', date: '2026-01-11' });
+
   const table = page.getByRole('region', { name: 'Transactions' });
   await expect(table.getByRole('row', { name: /Groceries.*-\$30\.00/ })).toBeVisible();
   await expect(table.getByRole('row', { name: /Coffee beans.*-\$12\.50/ })).toBeVisible();
 
   // Filtering by account keeps the selection in the URL.
-  await page.getByLabel('Account').selectOption({ label: 'Savings' });
+  await page.getByLabel('Filter by account').selectOption({ label: 'Savings' });
   await expect(page).toHaveURL(/accountId=/);
   await expect(page.getByText('No transactions yet.')).toBeVisible();
-  await page.getByLabel('Account').selectOption({ label: 'All accounts' });
+  await page.getByLabel('Filter by account').selectOption({ label: 'All accounts' });
   await expect(table.getByRole('row', { name: /Coffee beans/ })).toBeVisible();
 
-  // Editing a transaction moves the balance by the difference.
-  await api(page.request, 'PATCH', `/api/transactions/${coffee.id}`, { amount: '20', refAmount: '20' });
-  await page.goto('/accounts');
-  await expect(page.getByRole('row', { name: /Wallet.*\$50\.00/ })).toBeVisible();
-  await page.goto('/transactions');
-  await expect(page.getByRole('row', { name: /Coffee beans.*-\$20\.00/ })).toBeVisible();
+  // Editing moves the balance by the difference and moves focus into the form.
+  await page.getByRole('button', { name: 'Edit transaction Coffee beans' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit transaction' })).toBeVisible();
+  await expect(page.getByLabel('Amount')).toBeFocused();
+  await page.getByLabel('Amount').fill('20');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
+  await expect(table.getByRole('row', { name: /Coffee beans.*-\$20\.00/ })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Accounts' }).click();
+  await expect(accounts.getByRole('row', { name: /Wallet.*\$50\.00/ })).toBeVisible();
+  await expect(accounts.getByRole('row', { name: /Savings.*\$500\.00/ })).toBeVisible();
+});
+
+test('forms announce server-side validation errors and keep the input', async ({ page }) => {
+  await signUp(page);
+  await addAccount(page, 'Wallet', '100');
+
+  await page.getByRole('button', { name: 'Add account' }).click();
+  await expect(page.getByLabel('Name')).toBeFocused(); // native required validation stops the empty submit
+
+  await page.getByLabel('Name').fill('Broken');
+  await page.getByLabel('Opening balance').fill('abc');
+  await page.getByRole('button', { name: 'Add account' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByLabel('Opening balance')).toHaveValue('abc');
+
+  await page.getByRole('link', { name: 'Transactions' }).click();
+  await page.getByLabel('Amount').fill('0');
+  await page.getByRole('button', { name: 'Add transaction' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+});
+
+test('a direct visit to the transactions page without accounts explains what to do', async ({ page }) => {
+  await signUp(page);
+  await gotoHydrated(page, '/transactions');
+  await expect(page.getByText('Add an account first to record transactions.')).toBeVisible();
 });

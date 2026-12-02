@@ -20,7 +20,8 @@ export async function accountCurrency(db: Db, userId: string, accountId: string)
 
 /**
  * The value of `amount` (in `currencyCode`) in the user's base currency on the day of `time`, rounded to the
- * base currency's decimals. Used when the client does not send a `refAmount`.
+ * base currency's decimals (or `amount` itself while no base currency is set). Used when the client does not send
+ * a `refAmount`.
  */
 export async function computeRefAmount(
   db: Db,
@@ -28,7 +29,8 @@ export async function computeRefAmount(
 ): Promise<string> {
   const [settings] = await db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, p.userId));
   const baseCode = settings?.baseCurrencyCode;
-  if (!baseCode) throw new ValidationError('refAmount is required until a base currency is set in settings');
+  // Without a base currency there is nothing to convert to, so the mirror equals the amount itself.
+  if (!baseCode) return normalizeMoney(p.amount);
 
   const [base] = await db.select().from(schema.currencies).where(eq(schema.currencies.code, baseCode));
   const day = p.time.toISOString().slice(0, 10);

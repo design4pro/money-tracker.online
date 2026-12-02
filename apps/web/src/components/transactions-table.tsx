@@ -5,12 +5,14 @@ import { formatMoney } from '~/lib/money';
 import { cn } from '~/lib/utils';
 import { listTransactionsFn } from '~/server/api';
 
-import type { AccountDto, TransactionPageDto } from '@mt/shared';
+import type { AccountDto, TransactionDto, TransactionPageDto } from '@mt/shared';
 
 interface Props {
   accounts: AccountDto[];
   initialPage: TransactionPageDto;
   accountId?: string;
+  /** Shows an Edit button per row when given. */
+  onEdit?: (transaction: TransactionDto) => void;
   /** Fetches the next page; injectable so the component can be tested without a server. */
   loadPage?: (input: { accountId?: string; cursor: string }) => Promise<TransactionPageDto>;
 }
@@ -19,6 +21,7 @@ export function TransactionsTable({
   accounts,
   initialPage,
   accountId,
+  onEdit,
   loadPage = (data) => listTransactionsFn({ data }),
 }: Props) {
   const [items, setItems] = useState(initialPage.items);
@@ -51,6 +54,11 @@ export function TransactionsTable({
             <TableHead scope="col" className="text-right">
               Amount
             </TableHead>
+            {onEdit && (
+              <TableHead scope="col">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -68,6 +76,18 @@ export function TransactionsTable({
                 {transaction.type === 'expense' ? '-' : ''}
                 {formatMoney({ amount: transaction.amount, currency: transaction.currencyCode })}
               </TableCell>
+              {onEdit && (
+                <TableCell>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onEdit(transaction)}
+                    aria-label={`Edit transaction ${transaction.note ?? transaction.id}`}
+                  >
+                    Edit
+                  </Button>
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>

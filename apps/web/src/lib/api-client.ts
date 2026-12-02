@@ -1,0 +1,34 @@
+/** A failed API call, with the message the form should show. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+interface ErrorBody {
+  message?: string;
+  issues?: { path?: (string | number)[]; message?: string }[];
+}
+
+function describe(body: ErrorBody | null, status: number): string {
+  if (body?.issues?.length) {
+    return body.issues.map((i) => [i.path?.join('.'), i.message].filter(Boolean).join(': ')).join('; ');
+  }
+  return body?.message ?? `Request failed (${status})`;
+}
+
+/** Same-origin call to the API (the web Worker forwards `/api/*`), so the session cookie goes along. */
+export async function apiSend<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const payload = (await res.json().catch(() => null)) as (T & ErrorBody) | null;
+  if (!res.ok) throw new ApiError(describe(payload, res.status), res.status);
+  return payload as T;
+}
