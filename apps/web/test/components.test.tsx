@@ -36,6 +36,7 @@ const tx = (over: Partial<TransactionDto>): TransactionDto => ({
   note: 'Coffee',
   isPlanned: false,
   transferId: null,
+  tagIds: [],
   ...over,
 });
 

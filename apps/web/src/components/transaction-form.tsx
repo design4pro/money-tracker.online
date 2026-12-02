@@ -7,11 +7,20 @@ import { Label } from '~/components/ui/label';
 import { Select } from '~/components/ui/select';
 import { apiSend } from '~/lib/api-client';
 
-import { categoryPath, orderTree, type AccountDto, type CategoryDto, type TransactionDto } from '@mt/shared';
+import {
+  categoryPath,
+  orderTree,
+  type AccountDto,
+  type CategoryDto,
+  type TagDto,
+  type TransactionDto,
+} from '@mt/shared';
 
 interface Props {
   accounts: AccountDto[];
   categories: CategoryDto[];
+  /** Tags that can be put on the transaction; the field is hidden without any. */
+  tags?: TagDto[];
   /** When set the form edits this transaction; its account cannot change. */
   transaction?: TransactionDto;
   /** Account preselected in create mode. */
@@ -20,9 +29,19 @@ interface Props {
   onCancel?: () => void;
 }
 
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function TransactionForm({ accounts, categories, transaction, defaultAccountId, onDone, onCancel }: Props) {
+export function TransactionForm({
+  accounts,
+  categories,
+  tags = [],
+  transaction,
+  defaultAccountId,
+  onDone,
+  onCancel,
+}: Props) {
   const id = useId();
   const editing = transaction !== undefined;
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +63,7 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
     const date = String(data.get('date'));
     const categoryId = String(data.get('categoryId')) || null;
     const accountId = String(data.get('accountId'));
+    const tagIds = data.getAll('tagId').map(String);
     const fields = {
       type: String(data.get('type')),
       amount: String(data.get('amount')).trim(),
@@ -62,13 +82,17 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
         if (categoryId !== transaction.categoryId) changed.categoryId = categoryId;
         if (date !== transaction.time.slice(0, 10)) changed.time = `${date}T12:00:00.000Z`;
         if (Object.keys(changed).length > 0) await apiSend('PATCH', `/api/transactions/${transaction.id}`, changed);
+        if (tags.length > 0 && !sameIds(tagIds, transaction.tagIds)) {
+          await apiSend('PUT', `/api/transactions/${transaction.id}/tags`, { tagIds });
+        }
       } else {
-        await apiSend('POST', '/api/transactions', {
+        const created = await apiSend<{ id: string }>('POST', '/api/transactions', {
           accountId,
           ...fields,
           categoryId,
           time: `${date}T12:00:00.000Z`,
         });
+        if (tagIds.length > 0) await apiSend('PUT', `/api/transactions/${created.id}/tags`, { tagIds });
         form.reset();
         setSelectedAccountId(defaultAccountId ?? accounts[0]?.id);
       }
@@ -157,6 +181,22 @@ export function TransactionForm({ accounts, categories, transaction, defaultAcco
             <Label htmlFor={`${id}-note`}>Note</Label>
             <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transaction?.note ?? ''} />
           </div>
+          {tags.length > 0 && (
+            <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-6">
+              <legend className="mb-1 text-sm font-medium">Tags</legend>
+              {tags.map((tag) => (
+                <label key={tag.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    name="tagId"
+                    value={tag.id}
+                    defaultChecked={transaction?.tagIds.includes(tag.id) ?? false}
+                  />
+                  {tag.name}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="grid gap-4 sm:col-span-2 lg:col-span-6">
             <FormError message={error} />
             <div className="flex gap-2">

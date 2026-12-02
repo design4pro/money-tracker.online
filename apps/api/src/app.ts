@@ -10,6 +10,7 @@ import { accountsRoute } from './routes/accounts';
 import { categoriesRoute } from './routes/categories';
 import { currenciesRoute } from './routes/currencies';
 import { ratesRoute } from './routes/rates';
+import { tagsRoute } from './routes/tags';
 import { transactionsRoute } from './routes/transactions';
 
 export const app = new Hono<AppEnv>();
@@ -36,4 +37,5 @@ api.route('/', accountsRoute);
 api.route('/', categoriesRoute);
 api.route('/', transactionsRoute);
 api.route('/', ratesRoute);
+api.route('/', tagsRoute);
 app.route('/api', api);

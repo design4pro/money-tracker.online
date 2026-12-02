@@ -8,6 +8,7 @@ import type {
   CategoryDto,
   SessionUserDto,
   SettingsDto,
+  TagDto,
   TransactionFilters,
   TransactionPageDto,
 } from '@mt/shared';
@@ -41,6 +42,11 @@ export const listCurrenciesFn = createServerFn({ method: 'GET' }).handler(
 
 export const listCategoriesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<CategoryDto[]> => {
   const { data } = await apiGet<CategoryDto[]>('/api/categories');
+  return data ?? [];
+});
+
+export const listTagsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<TagDto[]> => {
+  const { data } = await apiGet<TagDto[]>('/api/tags');
   return data ?? [];
 });
 

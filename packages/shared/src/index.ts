@@ -30,6 +30,15 @@ export interface TransactionDto {
   isPlanned: boolean;
   /** Both legs of a transfer share it; such rows are changed through `/transfers/:transferId`. */
   transferId: string | null;
+  tagIds: string[];
+}
+
+export interface TagDto {
+  id: string;
+  name: string;
+  color: string;
+  /** Number of transactions that carry the tag. */
+  usage: number;
 }
 
 export interface TransactionPageDto {
