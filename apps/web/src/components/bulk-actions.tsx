@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
-import { Select } from '~/components/ui/select';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
 
 import { categoryPath, orderTree } from '@mt/shared';
@@ -81,19 +81,19 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
             <label htmlFor={`${id}-category`} className="text-sm">
               Category
             </label>
-            <Select
+            <NativeSelect
               id={`${id}-category`}
               className="w-auto"
               value={categoryId}
               onChange={(event) => setCategoryId(event.target.value)}
             >
-              <option value="">No category</option>
+              <NativeSelectOption value="">No category</NativeSelectOption>
               {options.map(({ item }) => (
-                <option key={item.id} value={item.id}>
+                <NativeSelectOption key={item.id} value={item.id}>
                   {categoryPath(item.id, categories)}
-                </option>
+                </NativeSelectOption>
               ))}
-            </Select>
+            </NativeSelect>
             <Button
               variant="outline"
               size="sm"

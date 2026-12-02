@@ -2,8 +2,8 @@ import { useId, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
 import { ApiError, apiSend } from '~/lib/api-client';
 
 interface Props {
@@ -52,8 +52,8 @@ export function DeleteUserForm({ email, onDeleted }: Props) {
           <p className="text-sm text-muted-foreground">
             This permanently deletes your account and all its data. Download the full backup first: it cannot be undone.
           </p>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-email`}>{`Type ${email} to confirm`}</Label>
+          <Field>
+            <FieldLabel htmlFor={`${id}-email`}>{`Type ${email} to confirm`}</FieldLabel>
             <Input
               id={`${id}-email`}
               type="email"
@@ -62,7 +62,7 @@ export function DeleteUserForm({ email, onDeleted }: Props) {
               value={confirmEmail}
               onChange={(event) => setConfirmEmail(event.target.value)}
             />
-          </div>
+          </Field>
           <FormError message={error} />
           <div>
             <Button type="submit" variant="destructive" disabled={pending || confirmEmail.trim() === ''}>

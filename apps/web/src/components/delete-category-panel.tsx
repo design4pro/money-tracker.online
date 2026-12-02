@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { Field, FieldLabel } from '~/components/ui/field';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { ApiError, apiGet, apiSend } from '~/lib/api-client';
 
 import { categoryPath, orderTree } from '@mt/shared';
@@ -72,19 +72,19 @@ export function DeleteCategoryPanel({ category, categories, onDone, onCancel }: 
             ) : count === 0 ? (
               <p>No transactions use this category.</p>
             ) : (
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-replace`}>
+              <Field>
+                <FieldLabel htmlFor={`${id}-replace`}>
                   Move {count} {count === 1 ? 'transaction' : 'transactions'} to
-                </Label>
-                <Select id={`${id}-replace`} name="replaceWith" defaultValue="none">
-                  <option value="none">No category</option>
+                </FieldLabel>
+                <NativeSelect id={`${id}-replace`} name="replaceWith" defaultValue="none">
+                  <NativeSelectOption value="none">No category</NativeSelectOption>
                   {replacements.map(({ item }) => (
-                    <option key={item.id} value={item.id}>
+                    <NativeSelectOption key={item.id} value={item.id}>
                       {categoryPath(item.id, categories)}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </Select>
-              </div>
+                </NativeSelect>
+              </Field>
             )}
             <FormError message={error} />
             <div className="flex gap-2">

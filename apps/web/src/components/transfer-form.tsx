@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
 
 import type { AccountDto } from '@mt/shared';
@@ -64,44 +64,44 @@ export function TransferForm({
 
   const form = (
     <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-3">
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-from`}>From account</Label>
-        <Select id={`${id}-from`} ref={firstField} value={fromId} onChange={(e) => setFromId(e.target.value)}>
+      <Field>
+        <FieldLabel htmlFor={`${id}-from`}>From account</FieldLabel>
+        <NativeSelect id={`${id}-from`} ref={firstField} value={fromId} onChange={(e) => setFromId(e.target.value)}>
           {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
+            <NativeSelectOption key={account.id} value={account.id}>
               {account.name} ({account.currencyCode})
-            </option>
+            </NativeSelectOption>
           ))}
-        </Select>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-to`}>To account</Label>
-        <Select id={`${id}-to`} value={toId} onChange={(e) => setToId(e.target.value)}>
+        </NativeSelect>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-to`}>To account</FieldLabel>
+        <NativeSelect id={`${id}-to`} value={toId} onChange={(e) => setToId(e.target.value)}>
           {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
+            <NativeSelectOption key={account.id} value={account.id}>
               {account.name} ({account.currencyCode})
-            </option>
+            </NativeSelectOption>
           ))}
-        </Select>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-date`}>Transfer date</Label>
+        </NativeSelect>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-date`}>Transfer date</FieldLabel>
         <Input id={`${id}-date`} name="date" type="date" required defaultValue={today()} />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-amount`}>Amount sent{from ? ` (${from.currencyCode})` : ''}</Label>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-amount`}>Amount sent{from ? ` (${from.currencyCode})` : ''}</FieldLabel>
         <Input id={`${id}-amount`} name="fromAmount" inputMode="decimal" required />
-      </div>
+      </Field>
       {crossCurrency && (
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-received`}>Amount received{to ? ` (${to.currencyCode})` : ''}</Label>
+        <Field>
+          <FieldLabel htmlFor={`${id}-received`}>Amount received{to ? ` (${to.currencyCode})` : ''}</FieldLabel>
           <Input id={`${id}-received`} name="toAmount" inputMode="decimal" required />
-        </div>
+        </Field>
       )}
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-note`}>Transfer note</Label>
+      <Field>
+        <FieldLabel htmlFor={`${id}-note`}>Transfer note</FieldLabel>
         <Input id={`${id}-note`} name="note" maxLength={2048} />
-      </div>
+      </Field>
       <div className="grid gap-4 sm:col-span-3">
         <FormError message={error} />
         <div className="flex gap-2">

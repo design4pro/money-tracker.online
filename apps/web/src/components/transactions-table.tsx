@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Money } from '~/components/money';
 import { Button } from '~/components/ui/button';
+import { Checkbox } from '~/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { listTransactionsFn } from '~/server/api';
 
@@ -88,15 +89,13 @@ export function TransactionsTable({
           <TableRow>
             {selection && (
               <TableHead scope="col" className="w-10">
-                <input
-                  type="checkbox"
+                <Checkbox
                   aria-label="Select all transactions on this page"
-                  className="size-5"
                   checked={selectable.length > 0 && selectable.every((t) => selection.selected.has(t.id))}
-                  onChange={(event) =>
+                  onCheckedChange={(checked) =>
                     selection.onToggleAll(
                       selectable.map((t) => t.id),
-                      event.target.checked,
+                      checked === true,
                     )
                   }
                 />
@@ -125,12 +124,10 @@ export function TransactionsTable({
                 <TableCell>
                   {/* Transfer legs only change together, so bulk actions never include them. */}
                   {!transaction.transferId && (
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={`Select transaction ${label(transaction)}`}
-                      className="size-5"
                       checked={selection.selected.has(transaction.id)}
-                      onChange={() => selection.onToggle(transaction.id)}
+                      onCheckedChange={() => selection.onToggle(transaction.id)}
                     />
                   )}
                 </TableCell>

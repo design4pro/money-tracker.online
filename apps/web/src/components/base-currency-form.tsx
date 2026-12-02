@@ -3,8 +3,8 @@ import type { CurrencyOption } from '~/components/account-form';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
-import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { Field, FieldLabel } from '~/components/ui/field';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
 
 interface Props {
@@ -50,19 +50,19 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid max-w-md gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-base`}>Currency</Label>
-            <Select id={`${id}-base`} name="baseCurrencyCode" defaultValue={baseCurrencyCode ?? ''} required>
-              <option value="" disabled>
+          <Field>
+            <FieldLabel htmlFor={`${id}-base`}>Currency</FieldLabel>
+            <NativeSelect id={`${id}-base`} name="baseCurrencyCode" defaultValue={baseCurrencyCode ?? ''} required>
+              <NativeSelectOption value="" disabled>
                 Choose a currency
-              </option>
+              </NativeSelectOption>
               {currencies.map((currency) => (
-                <option key={currency.code} value={currency.code}>
+                <NativeSelectOption key={currency.code} value={currency.code}>
                   {currency.code} - {currency.name}
-                </option>
+                </NativeSelectOption>
               ))}
-            </Select>
-          </div>
+            </NativeSelect>
+          </Field>
           <FormError message={error} />
           {/* role=status announces the confirmation politely. */}
           {saved && (

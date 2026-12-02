@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
 
 import { categoryPath, parentOptions } from '@mt/shared';
@@ -77,8 +77,8 @@ export function CategoryForm({ categories, category, onDone, onCancel }: Props) 
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-name`}>Name</Label>
+          <Field>
+            <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
             <Input
               id={`${id}-name`}
               name="name"
@@ -87,9 +87,9 @@ export function CategoryForm({ categories, category, onDone, onCancel }: Props) 
               defaultValue={category?.name}
               ref={nameField}
             />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-color`}>Color</Label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-color`}>Color</FieldLabel>
             <Input
               id={`${id}-color`}
               name="color"
@@ -97,18 +97,18 @@ export function CategoryForm({ categories, category, onDone, onCancel }: Props) 
               defaultValue={category?.color ?? DEFAULT_COLOR}
               className="p-1"
             />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-parent`}>Parent category</Label>
-            <Select id={`${id}-parent`} name="parentId" defaultValue={category?.parentId ?? ''}>
-              <option value="">None (top level)</option>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-parent`}>Parent category</FieldLabel>
+            <NativeSelect id={`${id}-parent`} name="parentId" defaultValue={category?.parentId ?? ''}>
+              <NativeSelectOption value="">None (top level)</NativeSelectOption>
               {parents.map((parent) => (
-                <option key={parent.id} value={parent.id}>
+                <NativeSelectOption key={parent.id} value={parent.id}>
                   {categoryPath(parent.id, categories)}
-                </option>
+                </NativeSelectOption>
               ))}
-            </Select>
-          </div>
+            </NativeSelect>
+          </Field>
           <div className="grid gap-4 sm:col-span-2 lg:col-span-4">
             <FormError message={error} />
             <div className="flex gap-2">

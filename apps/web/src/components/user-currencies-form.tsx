@@ -3,6 +3,7 @@ import type { CurrencyOption } from '~/components/account-form';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { Checkbox } from '~/components/ui/checkbox';
 import { apiSend } from '~/lib/api-client';
 
 interface Props {
@@ -52,8 +53,7 @@ export function UserCurrenciesForm({ currencies, selected, onSaved }: Props) {
             <legend className="sr-only">Currencies I use</legend>
             {currencies.map((currency) => (
               <label key={currency.code} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   name="code"
                   value={currency.code}
                   defaultChecked={selected.includes(currency.code)}

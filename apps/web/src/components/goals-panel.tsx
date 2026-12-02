@@ -3,9 +3,10 @@ import { FormError } from '~/components/form-error';
 import { Money } from '~/components/money';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { ApiError, apiSend } from '~/lib/api-client';
 
 import type { AccountDto, GoalDto } from '@mt/shared';
@@ -112,8 +113,8 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
               onSubmit={handleSubmit}
               className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"
             >
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-name`}>Goal name</Label>
+              <Field>
+                <FieldLabel htmlFor={`${id}-name`}>Goal name</FieldLabel>
                 <Input
                   id={`${id}-name`}
                   name="name"
@@ -122,9 +123,9 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                   maxLength={100}
                   defaultValue={editing?.name ?? ''}
                 />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-target`}>Target amount</Label>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-target`}>Target amount</FieldLabel>
                 <Input
                   id={`${id}-target`}
                   name="targetAmount"
@@ -132,23 +133,23 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                   required
                   defaultValue={editing?.targetAmount ?? ''}
                 />
-              </div>
+              </Field>
               {!editing && (
-                <div className="grid gap-2">
-                  <Label htmlFor={`${id}-currency`}>Goal currency</Label>
-                  <Select id={`${id}-currency`} name="currencyCode">
+                <Field>
+                  <FieldLabel htmlFor={`${id}-currency`}>Goal currency</FieldLabel>
+                  <NativeSelect id={`${id}-currency`} name="currencyCode">
                     {currencies.map((code) => (
-                      <option key={code} value={code}>
+                      <NativeSelectOption key={code} value={code}>
                         {code}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </Select>
-                </div>
+                  </NativeSelect>
+                </Field>
               )}
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-date`}>Target date</Label>
+              <Field>
+                <FieldLabel htmlFor={`${id}-date`}>Target date</FieldLabel>
                 <Input id={`${id}-date`} name="targetDate" type="date" defaultValue={editing?.targetDate ?? ''} />
-              </div>
+              </Field>
               <div className="flex items-end gap-2">
                 <Button type="submit" disabled={pending}>
                   {editing ? 'Save goal' : 'Add goal'}
@@ -213,17 +214,17 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                     <Label htmlFor={`${id}-status-${goal.id}`} className="sr-only">
                       {`Status of ${goal.name}`}
                     </Label>
-                    <Select
+                    <NativeSelect
                       id={`${id}-status-${goal.id}`}
                       className="w-32"
                       value={goal.status}
                       disabled={pending}
                       onChange={(e) => run(() => apiSend('PATCH', `/api/goals/${goal.id}`, { status: e.target.value }))}
                     >
-                      <option value="active">Active</option>
-                      <option value="paused">Paused</option>
-                      <option value="archived">Archived</option>
-                    </Select>
+                      <NativeSelectOption value="active">Active</NativeSelectOption>
+                      <NativeSelectOption value="paused">Paused</NativeSelectOption>
+                      <NativeSelectOption value="archived">Archived</NativeSelectOption>
+                    </NativeSelect>
                     <Button
                       variant="outline"
                       size="sm"
@@ -313,16 +314,16 @@ function LinksForm({
                 <span className="block text-sm text-muted-foreground">{account.currencyCode}</span>
               )}
             </span>
-            <Select
+            <NativeSelect
               name={`mode-${account.id}`}
               aria-label={`How ${account.name} backs ${goal.name}`}
               defaultValue={mode}
               className="w-44"
             >
-              <option value="none">Not used</option>
-              <option value="share">Share of the rest (%)</option>
-              <option value="fixed">Fixed amount</option>
-            </Select>
+              <NativeSelectOption value="none">Not used</NativeSelectOption>
+              <NativeSelectOption value="share">Share of the rest (%)</NativeSelectOption>
+              <NativeSelectOption value="fixed">Fixed amount</NativeSelectOption>
+            </NativeSelect>
             <Input
               name={`value-${account.id}`}
               inputMode="decimal"

@@ -3,9 +3,10 @@ import { FormError } from '~/components/form-error';
 import { Money } from '~/components/money';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Checkbox } from '~/components/ui/checkbox';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { ApiError, apiSend } from '~/lib/api-client';
 import { shiftMonth } from '~/lib/months';
@@ -127,21 +128,20 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
             </div>
             <div className="grid max-w-sm gap-2">
               <Label htmlFor={`${id}-carry`}>Carry over to the next month</Label>
-              <Select id={`${id}-carry`} name="carry" defaultValue={editing?.carry ?? 'none'}>
+              <NativeSelect id={`${id}-carry`} name="carry" defaultValue={editing?.carry ?? 'none'}>
                 {Object.entries(CARRY_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
+                  <NativeSelectOption key={value} value={value}>
                     {label}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </Select>
+              </NativeSelect>
             </div>
             {selectable.length > 0 && (
               <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
                 <legend className="mb-1 text-sm font-medium">Categories counted in this line</legend>
                 {selectable.map((category) => (
                   <label key={category.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       name="categoryId"
                       value={category.id}
                       defaultChecked={editing?.categoryIds.includes(category.id) ?? false}

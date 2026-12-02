@@ -3,9 +3,9 @@ import { FormError } from '~/components/form-error';
 import { Money } from '~/components/money';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
-import { Select } from '~/components/ui/select';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { ApiError, apiSend } from '~/lib/api-client';
 import { splitRemainder } from '~/lib/splits';
 
@@ -97,23 +97,23 @@ export function SplitsEditor({ transaction, categories, onDone }: Props) {
           {rows.map((row, index) => (
             <fieldset key={row.key} className="grid gap-4 sm:grid-cols-4">
               <legend className="mb-1 text-sm font-medium">Part {index + 1}</legend>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-category-${row.key}`}>{`Category of part ${index + 1}`}</Label>
-                <Select
+              <Field>
+                <FieldLabel htmlFor={`${id}-category-${row.key}`}>{`Category of part ${index + 1}`}</FieldLabel>
+                <NativeSelect
                   id={`${id}-category-${row.key}`}
                   value={row.categoryId}
                   onChange={(event) => update(row.key, { categoryId: event.target.value })}
                 >
-                  <option value="">No category</option>
+                  <NativeSelectOption value="">No category</NativeSelectOption>
                   {selectable.map((category) => (
-                    <option key={category.id} value={category.id}>
+                    <NativeSelectOption key={category.id} value={category.id}>
                       {categoryPath(category.id, categories)}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-amount-${row.key}`}>{`Amount of part ${index + 1}`}</Label>
+                </NativeSelect>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-amount-${row.key}`}>{`Amount of part ${index + 1}`}</FieldLabel>
                 <Input
                   id={`${id}-amount-${row.key}`}
                   inputMode="decimal"
@@ -121,16 +121,16 @@ export function SplitsEditor({ transaction, categories, onDone }: Props) {
                   value={row.amount}
                   onChange={(event) => update(row.key, { amount: event.target.value })}
                 />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-note-${row.key}`}>{`Note of part ${index + 1}`}</Label>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-note-${row.key}`}>{`Note of part ${index + 1}`}</FieldLabel>
                 <Input
                   id={`${id}-note-${row.key}`}
                   maxLength={2048}
                   value={row.note}
                   onChange={(event) => update(row.key, { note: event.target.value })}
                 />
-              </div>
+              </Field>
               {rows.length > 2 && (
                 <div className="flex items-end">
                   <Button
