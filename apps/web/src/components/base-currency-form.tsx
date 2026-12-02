@@ -41,8 +41,9 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
       <CardHeader>
         <CardTitle className="text-lg">Base currency</CardTitle>
         <CardDescription>
-          Amounts are mirrored in this currency at the exchange rate of the transaction day. A change applies to new
-          accounts and transactions; existing values are not converted.
+          Amounts are mirrored in this currency at the exchange rate of the transaction day. After a change, existing
+          accounts and transactions are re-expressed in the new currency in the background; their own currency amounts
+          never change.
         </CardDescription>
       </CardHeader>
       <CardContent>

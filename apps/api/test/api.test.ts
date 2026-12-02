@@ -473,6 +473,37 @@ describe('refAmount from exchange rates', () => {
     ]);
   });
 
+  it('re-expresses existing accounts and transactions when the base currency changes', async () => {
+    const account = await createAccount(alice, { initialBalance: '100' });
+    const spend = (await alice.json('/api/transactions', { body: noRef(account.id, '10') })).body;
+    const b = await createAccount(alice, { name: 'Zloty', currencyCode: 'PLN', initialBalance: '0' });
+    const { transferId } = (
+      await alice.json('/api/transfers', {
+        body: {
+          fromAccountId: account.id,
+          toAccountId: b.id,
+          fromAmount: '20',
+          toAmount: '72',
+          time: `${day}T12:00:00.000Z`,
+        },
+      })
+    ).body;
+
+    await setBase('PLN');
+    // 1 USD = 4.5 / 1.25 = 3.6 PLN; the revaluation runs in the background.
+    await expect.poll(async () => (await alice.json(`/api/accounts/${account.id}`)).body.refCurrentBalance).toBe('252');
+
+    const usd = (await alice.json(`/api/accounts/${account.id}`)).body;
+    // Opening 100 -> 360, spending 10 -> 36 and the transfer leg 20 -> 72: 360 - 36 - 72.
+    expect([usd.currentBalance, usd.refInitialBalance]).toEqual(['70', '360']);
+    type Row = { id: string; refAmount: string; transferId: string | null };
+    const items = (await alice.json<{ items: Row[] }>('/api/transactions')).body.items;
+    expect(items.find((t) => t.id === spend.id)?.refAmount).toBe('36');
+    expect(items.filter((t) => t.transferId === transferId).map((t) => t.refAmount)).toEqual(['72', '72']);
+    // The PLN account's own amounts are untouched; its mirror is the same amount.
+    expect((await alice.json(`/api/accounts/${b.id}`)).body.refCurrentBalance).toBe('72');
+  });
+
   it('converts into the base currency at the rate of the day and rounds to its decimals', async () => {
     await setBase('PLN');
     const account = await createAccount(alice);
