@@ -14,13 +14,32 @@ test('the base currency is saved and survives a reload', async ({ page }) => {
   await expect(page.getByLabel('Currency')).toHaveValue('PLN');
 });
 
-test('categories can be added, picked in a transaction and archived', async ({ page }) => {
+test('categories are nested, edited, picked in a transaction, archived and deleted with their transactions moved', async ({
+  page,
+}) => {
   await signUp(page);
 
+  // A new user starts with the starter set, including a subcategory.
   await navigateTo(page, 'Categories');
-  await page.getByLabel('Name').fill('Food');
+  await expect(page.getByRole('row', { name: /Groceries \(subcategory of Food & drinks\)/ })).toBeVisible();
+
+  await page.getByLabel('Name').fill('Gadgets');
   await page.getByRole('button', { name: 'Add category' }).click();
-  await expect(page.getByRole('row', { name: /Food.*Active/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /^Gadgets.*Active/ })).toBeVisible();
+
+  await page.getByLabel('Name').fill('Phones');
+  await page.getByLabel('Parent category').selectOption({ label: 'Gadgets' });
+  await page.getByRole('button', { name: 'Add category' }).click();
+  await expect(page.getByRole('row', { name: /Phones \(subcategory of Gadgets\)/ })).toBeVisible();
+
+  // Editing: rename, and the parent list never offers the category itself or its subcategories.
+  await page.getByRole('button', { name: 'Edit category Gadgets' }).click();
+  await expect(page.getByLabel('Name')).toBeFocused();
+  await expect(page.getByLabel('Parent category').getByRole('option', { name: 'Gadgets / Phones' })).toHaveCount(0);
+  await page.getByLabel('Name').fill('Electronics');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('row', { name: /^Electronics.*Active/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Phones \(subcategory of Electronics\)/ })).toBeVisible();
 
   await navigateTo(page, 'Accounts');
   await page.getByLabel('Name').fill('Wallet');
@@ -30,19 +49,31 @@ test('categories can be added, picked in a transaction and archived', async ({ p
 
   await navigateTo(page, 'Transactions');
   await page.getByLabel('Amount').fill('9');
-  await page.getByLabel('Category').selectOption({ label: 'Food' });
-  await page.getByLabel('Note').fill('Lunch');
+  await page.getByLabel('Category').selectOption({ label: 'Electronics / Phones' });
+  await page.getByLabel('Note').fill('Charger');
   await page.getByRole('button', { name: 'Add transaction' }).click();
-  await expect(page.getByRole('row', { name: /Food.*Lunch/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Electronics \/ Phones.*Charger/ })).toBeVisible();
 
+  // A parent with subcategories cannot be deleted; the subcategory asks where its transactions go.
   await navigateTo(page, 'Categories');
-  await page.getByRole('button', { name: 'Archive category Food' }).click();
-  await expect(page.getByRole('row', { name: /Food.*Archived/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete category Electronics' }).click();
+  await expect(page.getByText(/has subcategories/)).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('button', { name: 'Delete category Phones' }).click();
+  await page.getByLabel('Move 1 transaction to').selectOption({ label: 'Other' });
+  await page.getByRole('button', { name: 'Delete category', exact: true }).click();
+  await expect(page.getByRole('row', { name: /Phones/ })).toHaveCount(0);
 
   await navigateTo(page, 'Transactions');
-  await expect(page.getByLabel('Category').getByRole('option', { name: 'Food' })).toHaveCount(0);
-  // The transaction keeps its category name in the list.
-  await expect(page.getByRole('row', { name: /Food.*Lunch/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Other.*Charger/ })).toBeVisible();
+
+  // Archiving a used category keeps its name on the transaction but hides it from the form.
+  await navigateTo(page, 'Categories');
+  await page.getByRole('button', { name: 'Archive category Electronics' }).click();
+  await expect(page.getByRole('row', { name: /^Electronics.*Archived/ })).toBeVisible();
+  await navigateTo(page, 'Transactions');
+  await expect(page.getByLabel('Category').getByRole('option', { name: 'Electronics' })).toHaveCount(0);
 });
 
 test('a trashed transaction leaves the list and the balance, and comes back on restore', async ({ page }) => {

@@ -7,6 +7,7 @@ import { NotFoundError } from '@mt/ledger';
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
+import { assertOwnCategory } from '../lib/ownership';
 import { accountCurrency, computeRefAmount } from '../lib/ref-amount';
 import { isoDateTime, moneyString, validate } from '../lib/validation';
 
@@ -87,6 +88,7 @@ export const transactionsRoute = new Hono<AppEnv>()
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
     const body = c.req.valid('json');
+    await assertOwnCategory(db, userId, body.categoryId);
     const refAmount =
       body.refAmount ??
       (await computeRefAmount(db, {
@@ -105,6 +107,7 @@ export const transactionsRoute = new Hono<AppEnv>()
     const id = c.req.param('id');
     const body = c.req.valid('json');
     const t = schema.transactions;
+    await assertOwnCategory(db, userId, body.categoryId);
 
     let refAmount = body.refAmount;
     // A new amount or day changes the base-currency value, so it is recomputed unless the client sends one.

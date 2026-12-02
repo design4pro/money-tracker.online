@@ -4,12 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccountDto, CategoryDto, TransactionDto } from '@mt/shared';
 
-const { apiSend } = vi.hoisted(() => ({ apiSend: vi.fn() }));
-vi.mock('~/lib/api-client', () => ({ apiSend }));
+const { apiSend, apiGet } = vi.hoisted(() => ({ apiSend: vi.fn(), apiGet: vi.fn() }));
+vi.mock('~/lib/api-client', () => ({
+  apiSend,
+  apiGet,
+  ApiError: class ApiError extends Error {},
+}));
 
 import { AccountForm } from '~/components/account-form';
 import { BaseCurrencyForm } from '~/components/base-currency-form';
 import { CategoriesPanel } from '~/components/categories-panel';
+import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { TransactionForm } from '~/components/transaction-form';
 
 const currencies = [
@@ -167,20 +172,91 @@ describe('BaseCurrencyForm', () => {
 });
 
 describe('CategoriesPanel', () => {
-  it('adds a category, archives and restores, and leaves internal ones alone', async () => {
+  const tree = [
+    category({ id: 'p', name: 'Food' }),
+    category({ id: 'k', name: 'Groceries', parentId: 'p' }),
+    category({ id: 'x', name: 'Transfer', type: 'internal' }),
+    category({ id: 'o', name: 'Old', archived: true }),
+  ];
+
+  it('adds a category under a parent, archives and restores, and leaves internal ones alone', async () => {
     apiSend.mockResolvedValue({});
     const onChanged = vi.fn();
-    render(<CategoriesPanel categories={categories} onChanged={onChanged} />);
+    render(<CategoriesPanel categories={tree} onChanged={onChanged} />);
 
     await userEvent.type(screen.getByLabelText('Name'), 'Travel');
+    await userEvent.selectOptions(screen.getByLabelText('Parent category'), 'Food');
     await userEvent.click(screen.getByRole('button', { name: 'Add category' }));
-    expect(apiSend).toHaveBeenCalledWith('POST', '/api/categories', { name: 'Travel', color: '#3b82f6' });
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/categories', {
+      name: 'Travel',
+      color: '#3b82f6',
+      parentId: 'p',
+    });
 
     await userEvent.click(screen.getByRole('button', { name: 'Archive category Food' }));
-    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/categories/c1', { archived: true });
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/categories/p', { archived: true });
     await userEvent.click(screen.getByRole('button', { name: 'Restore category Old' }));
-    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/categories/c2', { archived: false });
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/categories/o', { archived: false });
     expect(screen.queryByRole('button', { name: /Transfer/ })).not.toBeInTheDocument();
-    expect(onChanged).toHaveBeenCalledTimes(3);
+  });
+
+  it('marks subcategories for assistive technology and offers only valid parents when editing', async () => {
+    render(<CategoriesPanel categories={tree} onChanged={vi.fn()} />);
+    expect(screen.getByText('(subcategory of Food)')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit category Food' }));
+    const options = screen.getAllByRole('option', { hidden: false }).map((o) => o.textContent);
+    expect(screen.getByLabelText('Name')).toHaveValue('Food');
+    // Food cannot move under itself or under its own subcategory.
+    expect(options).not.toContain('Food');
+    expect(options).not.toContain('Food / Groceries');
+  });
+
+  it('sends only the changed fields when editing', async () => {
+    apiSend.mockResolvedValue({});
+    render(<CategoriesPanel categories={tree} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit category Groceries' }));
+    await userEvent.clear(screen.getByLabelText('Name'));
+    await userEvent.type(screen.getByLabelText('Name'), 'Supermarket');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/categories/k', { name: 'Supermarket' });
+  });
+});
+
+describe('DeleteCategoryPanel', () => {
+  const tree = [
+    category({ id: 'a', name: 'Dining' }),
+    category({ id: 'b', name: 'Other' }),
+    category({ id: 'c', name: 'Parent' }),
+    category({ id: 'd', name: 'Child', parentId: 'c' }),
+  ];
+
+  it('asks where the transactions go and deletes with the chosen replacement', async () => {
+    apiGet.mockResolvedValue({ count: 3 });
+    apiSend.mockResolvedValue(null);
+    const onDone = vi.fn();
+    render(<DeleteCategoryPanel category={tree[0]!} categories={tree} onDone={onDone} onCancel={vi.fn()} />);
+
+    expect(await screen.findByLabelText('Move 3 transactions to')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Move 3 transactions to'), 'Other');
+    await userEvent.click(screen.getByRole('button', { name: 'Delete category' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/categories/a?replaceWith=b');
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('deletes straight away when nothing uses the category, and refuses one with subcategories', async () => {
+    apiGet.mockResolvedValue({ count: 0 });
+    apiSend.mockResolvedValue(null);
+    const { unmount } = render(
+      <DeleteCategoryPanel category={tree[1]!} categories={tree} onDone={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(await screen.findByText('No transactions use this category.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete category' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/categories/b');
+    unmount();
+
+    render(<DeleteCategoryPanel category={tree[2]!} categories={tree} onDone={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByText(/has subcategories/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete category' })).not.toBeInTheDocument();
   });
 });

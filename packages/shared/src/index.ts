@@ -53,3 +53,5 @@ export interface CategoryDto {
 export interface SettingsDto {
   baseCurrencyCode: string | null;
 }
+
+export * from './category-tree';

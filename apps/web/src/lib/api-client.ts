@@ -36,3 +36,10 @@ export async function apiSend<T = unknown>(
   if (!res.ok) throw new ApiError(describe(payload, res.status), res.status);
   return payload as T;
 }
+
+export async function apiGet<T>(path: string): Promise<T> {
+  const res = await fetch(path);
+  const payload = (await res.json().catch(() => null)) as (T & ErrorBody) | null;
+  if (!res.ok) throw new ApiError(describe(payload, res.status), res.status);
+  return payload as T;
+}

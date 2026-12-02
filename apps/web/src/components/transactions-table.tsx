@@ -5,7 +5,13 @@ import { formatMoney } from '~/lib/money';
 import { cn } from '~/lib/utils';
 import { listTransactionsFn } from '~/server/api';
 
-import type { AccountDto, CategoryDto, TransactionDto, TransactionPageDto } from '@mt/shared';
+import {
+  categoryPath,
+  type AccountDto,
+  type CategoryDto,
+  type TransactionDto,
+  type TransactionPageDto,
+} from '@mt/shared';
 
 /** Names a row for assistive technology: its note, or its id when there is none. */
 const label = (transaction: TransactionDto) => transaction.note ?? transaction.id;
@@ -42,7 +48,7 @@ export function TransactionsTable({
   const [nextCursor, setNextCursor] = useState(initialPage.nextCursor);
   const [loading, setLoading] = useState(false);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
-  const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
+  const categoryNames = new Map(categories.map((category) => [category.id, categoryPath(category.id, categories)]));
   const hasActions = Boolean(onEdit || onTrash || onRestore);
 
   async function loadMore() {
