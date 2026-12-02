@@ -28,6 +28,8 @@ export interface TransactionDto {
   time: string;
   note: string | null;
   isPlanned: boolean;
+  /** Both legs of a transfer share it; such rows are changed through `/transfers/:transferId`. */
+  transferId: string | null;
 }
 
 export interface TransactionPageDto {

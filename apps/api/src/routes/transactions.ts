@@ -233,4 +233,13 @@ export const transactionsRoute = new Hono<AppEnv>()
       }));
     const result = await c.env.LEDGER.getByName(userId).createTransfer({ ...body, refAmount });
     return c.json(result, 201);
+  })
+  /** A transfer is trashed and restored as a whole: both legs and both balances move together. */
+  .post('/transfers/:transferId/trash', async (c) => {
+    await c.env.LEDGER.getByName(c.get('userId')).setTransferTrashed(c.req.param('transferId'), true);
+    return c.body(null, 204);
+  })
+  .post('/transfers/:transferId/restore', async (c) => {
+    await c.env.LEDGER.getByName(c.get('userId')).setTransferTrashed(c.req.param('transferId'), false);
+    return c.body(null, 204);
   });

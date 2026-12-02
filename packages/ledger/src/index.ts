@@ -19,4 +19,4 @@ export {
   type CreateTransactionInput,
   type UpdateTransactionInput,
 } from './transactions';
-export { createTransfer, type CreateTransferInput } from './transfers';
+export { createTransfer, setTransferTrashed, type CreateTransferInput } from './transfers';

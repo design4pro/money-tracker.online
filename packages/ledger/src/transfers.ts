@@ -1,7 +1,7 @@
-import { positiveAmount } from './amounts';
+import { positiveAmount, signedAmount, type TransactionType } from './amounts';
 import { rebuildBalances } from './balances';
-import { ledgerStats, readAccount } from './cas';
-import { ConcurrencyError, ValidationError } from './errors';
+import { casBalances, ledgerStats, readAccount, withCasPair } from './cas';
+import { ConcurrencyError, NotFoundError, ValidationError } from './errors';
 
 const MAX_ATTEMPTS = 50;
 
@@ -127,4 +127,74 @@ export async function createTransfer(
     }
   }
   throw new ConcurrencyError('transfer: gave up');
+}
+
+interface TransferLeg {
+  id: string;
+  account_id: string;
+  type: TransactionType;
+  amount: string;
+  ref_amount: string;
+  deleted_at: number | null;
+}
+
+/**
+ * Moves both legs of a transfer to the trash, or back, in one atomic batch: the source and the target balance
+ * change together or not at all. Idempotent when the transfer is already in the wanted state.
+ */
+export async function setTransferTrashed(
+  db: D1Database,
+  p: { userId: string; transferId: string; trashed: boolean },
+): Promise<void> {
+  const { results: legs } = await db
+    .prepare(
+      `SELECT id, account_id, type, amount, ref_amount, deleted_at FROM transactions
+       WHERE transfer_id = ? AND user_id = ?`,
+    )
+    .bind(p.transferId, p.userId)
+    .all<TransferLeg>();
+  const expense = legs.find((leg) => leg.type === 'expense');
+  const income = legs.find((leg) => leg.type === 'income');
+  if (!expense || !income) throw new NotFoundError(`transfer ${p.transferId}`);
+  if (legs.every((leg) => (leg.deleted_at !== null) === p.trashed)) return;
+
+  // Trashing withdraws the legs from the balances; restoring applies them again.
+  const direction = p.trashed ? -1 : 1;
+  const effect = (leg: TransferLeg) => signedAmount(leg.type, leg.amount).times(direction);
+  const refEffect = (leg: TransferLeg) => signedAmount(leg.type, leg.ref_amount).times(direction);
+
+  await withCasPair(db, {
+    userId: p.userId,
+    fromId: expense.account_id,
+    toId: income.account_id,
+    statements: (from, to) => [
+      casBalances(db, {
+        accountId: expense.account_id,
+        userId: p.userId,
+        current: from.currentBalance.plus(effect(expense)),
+        refCurrent: from.refCurrentBalance.plus(refEffect(expense)),
+        expectedVersion: from.version,
+        alsoRequire: { accountId: income.account_id, version: to.version },
+      }),
+      casBalances(db, {
+        accountId: income.account_id,
+        userId: p.userId,
+        current: to.currentBalance.plus(effect(income)),
+        refCurrent: to.refCurrentBalance.plus(refEffect(income)),
+        expectedVersion: to.version,
+        onlyIfPreviousChanged: true,
+      }),
+      db
+        .prepare(
+          `UPDATE transactions
+           SET deleted_at = ${p.trashed ? "unixepoch('subsec') * 1000" : 'NULL'}, updated_at = unixepoch('subsec') * 1000
+           WHERE transfer_id = ? AND user_id = ? AND deleted_at IS ${p.trashed ? '' : 'NOT '}NULL AND changes() = 1`,
+        )
+        .bind(p.transferId, p.userId),
+    ],
+  });
+  await Promise.all([
+    rebuildBalances(db, { accountId: expense.account_id, userId: p.userId }),
+    rebuildBalances(db, { accountId: income.account_id, userId: p.userId }),
+  ]);
 }

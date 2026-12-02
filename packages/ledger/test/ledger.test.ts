@@ -11,6 +11,7 @@ import {
   ledgerStats,
   NotFoundError,
   purgeTrash,
+  setTransferTrashed,
   restoreTransaction,
   restoreTransactions,
   trashTransaction,
@@ -406,5 +407,48 @@ describe('bulk and trash operations', () => {
     ).rejects.toBeInstanceOf(ConcurrencyError);
     expect((await account('adj'))?.c).toBe('125.5');
     expect((await checkInvariant(db, { accountId: 'adj' })).ok).toBe(true);
+  });
+
+  it('trashes and restores both legs of a transfer together, across currencies', async () => {
+    await seedAccount('usd', { initial: '1000' });
+    await seedAccount('pln', { currency: 'PLN', initial: '0', refInitial: '0' });
+    const { transferId } = await createTransfer(db, {
+      userId: USER,
+      fromAccountId: 'usd',
+      toAccountId: 'pln',
+      fromAmount: '100',
+      toAmount: '400',
+      refAmount: '100',
+      time: day('2026-01-10'),
+    });
+
+    await setTransferTrashed(db, { userId: USER, transferId, trashed: true });
+    expect([(await account('usd'))?.c, (await account('pln'))?.c]).toEqual(['1000', '0']);
+    await setTransferTrashed(db, { userId: USER, transferId, trashed: true });
+    expect((await account('usd'))?.c).toBe('1000');
+
+    await setTransferTrashed(db, { userId: USER, transferId, trashed: false });
+    expect([(await account('usd'))?.c, (await account('pln'))?.c]).toEqual(['900', '400']);
+    expect((await checkInvariant(db, { accountId: 'usd' })).ok).toBe(true);
+    expect((await checkInvariant(db, { accountId: 'pln' })).ok).toBe(true);
+
+    await expect(setTransferTrashed(db, { userId: 'other', transferId, trashed: true })).rejects.toThrow(NotFoundError);
+  });
+
+  it('purges a trashed transfer with both of its legs', async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    const { transferId } = await createTransfer(db, {
+      userId: USER,
+      fromAccountId: 'a',
+      toAccountId: 'b',
+      fromAmount: '10',
+      toAmount: '10',
+      refAmount: '10',
+      time: day('2026-01-10'),
+    });
+    await setTransferTrashed(db, { userId: USER, transferId, trashed: true });
+    await db.prepare('UPDATE transactions SET deleted_at = ?').bind(day('2026-01-01').getTime()).run();
+    expect(await purgeTrash(db, { userId: USER, olderThan: day('2026-02-01') })).toBe(2);
   });
 });

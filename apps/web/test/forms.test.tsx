@@ -25,6 +25,7 @@ import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { TransactionForm } from '~/components/transaction-form';
+import { TransferForm } from '~/components/transfer-form';
 import { ApiError } from '~/lib/api-client';
 
 const currencies = [
@@ -355,6 +356,76 @@ describe('DeleteAccountPanel', () => {
     render(<DeleteAccountPanel account={account} onDone={onDone} onCancel={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Delete account' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Archive it instead');
+    expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('TransferForm', () => {
+  const acc = (id: string, name: string, currencyCode: string): AccountDto => ({
+    id,
+    name,
+    category: 'general',
+    status: 'active',
+    currencyCode,
+    initialBalance: '0',
+    currentBalance: '0',
+    refCurrentBalance: '0',
+    excludeFromStats: false,
+  });
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it('sends the same amount for accounts in one currency', async () => {
+    apiSend.mockResolvedValue({});
+    render(
+      <TransferForm
+        accounts={[acc('a', 'Wallet', 'USD'), acc('b', 'Savings', 'USD')]}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText(/Amount received/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Amount sent/), '25');
+    await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    expect(apiSend).toHaveBeenCalledWith(
+      'POST',
+      '/api/transfers',
+      expect.objectContaining({ fromAccountId: 'a', toAccountId: 'b', fromAmount: '25', toAmount: '25' }),
+    );
+  });
+
+  it('asks for the received amount when the currencies differ', async () => {
+    apiSend.mockResolvedValue({});
+    render(
+      <TransferForm
+        accounts={[acc('a', 'Wallet', 'USD'), acc('b', 'Zloty', 'PLN')]}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText(/Amount sent/), '100');
+    await userEvent.type(screen.getByLabelText(/Amount received \(PLN\)/), '400');
+    await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    expect(apiSend).toHaveBeenCalledWith(
+      'POST',
+      '/api/transfers',
+      expect.objectContaining({ fromAmount: '100', toAmount: '400' }),
+    );
+  });
+
+  it('shows the server error and stays open', async () => {
+    apiSend.mockRejectedValue(new Error('a transfer needs two different accounts'));
+    const onDone = vi.fn();
+    render(
+      <TransferForm
+        accounts={[acc('a', 'Wallet', 'USD'), acc('b', 'Savings', 'USD')]}
+        onDone={onDone}
+        onCancel={vi.fn()}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText(/Amount sent/), '1');
+    await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('two different accounts');
     expect(onDone).not.toHaveBeenCalled();
   });
 });
