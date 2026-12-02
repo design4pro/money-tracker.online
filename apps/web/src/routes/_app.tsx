@@ -1,8 +1,13 @@
-import { createFileRoute, Link, Outlet, redirect, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Link, Outlet, redirect, useRouter, useRouterState } from '@tanstack/react-router';
+import { LogOut, Menu, Plus, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AccountsNav, MainNav } from '~/components/app-sidebar';
 import { Logo } from '~/components/logo';
 import { Button } from '~/components/ui/button';
+import { Separator } from '~/components/ui/separator';
 import { authClient } from '~/lib/auth-client';
-import { getSessionFn } from '~/server/api';
+import { cn } from '~/lib/utils';
+import { getSessionFn, listAccountsFn } from '~/server/api';
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ location }) => {
@@ -10,77 +15,79 @@ export const Route = createFileRoute('/_app')({
     if (!user) throw redirect({ to: '/login', search: { redirect: location.href } });
     return { user };
   },
+  loader: async () => ({ accounts: await listAccountsFn() }),
   component: AppLayout,
 });
 
-const linkClass = 'rounded-md px-3 py-2 text-sm font-medium hover:bg-accent';
-const activeClass = { className: 'bg-accent' };
-
 function AppLayout() {
   const { user } = Route.useRouteContext();
+  const { accounts } = Route.useLoaderData();
   const router = useRouter();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // A link in the opened menu navigates away, so the menu closes with it.
+  useEffect(() => setMenuOpen(false), [pathname]);
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-4 py-3">
-          <Link to="/accounts" className="mr-4 rounded-md">
-            <Logo />
-          </Link>
-          <nav aria-label="Main" className="flex flex-wrap gap-1">
-            <Link to="/dashboard" className={linkClass} activeProps={activeClass}>
-              Dashboard
-            </Link>
-            <Link to="/accounts" className={linkClass} activeProps={activeClass}>
-              Accounts
-            </Link>
-            <Link to="/transactions" className={linkClass} activeProps={activeClass}>
-              Transactions
-            </Link>
-            <Link to="/recurring" className={linkClass} activeProps={activeClass}>
-              Recurring
-            </Link>
-            <Link to="/budget" className={linkClass} activeProps={activeClass}>
-              Budget
-            </Link>
-            <Link to="/goals" className={linkClass} activeProps={activeClass}>
-              Goals
-            </Link>
-            <Link to="/categories" className={linkClass} activeProps={activeClass}>
-              Categories
-            </Link>
-            <Link to="/tags" className={linkClass} activeProps={activeClass}>
-              Tags
-            </Link>
-            <Link to="/payees" className={linkClass} activeProps={activeClass}>
-              Payees
-            </Link>
-            <Link to="/data" className={linkClass} activeProps={activeClass}>
-              Import and export
-            </Link>
-            <Link to="/settings" className={linkClass} activeProps={activeClass}>
-              Settings
-            </Link>
-          </nav>
-          <div className="ml-auto flex items-center gap-3">
-            <span className="text-sm text-muted-foreground">{user.email}</span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={async () => {
-                await authClient.signOut();
-                await router.invalidate();
-                await router.navigate({ to: '/login' });
-              }}
-            >
-              Sign out
-            </Button>
-          </div>
+    <div className="min-h-dvh md:flex">
+      <div className="flex items-center justify-between border-b bg-secondary px-4 py-2 md:hidden">
+        <Link to="/dashboard" className="rounded-md">
+          <Logo />
+        </Link>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-expanded={menuOpen}
+          aria-controls="sidebar"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+          Menu
+        </Button>
+      </div>
+      <aside
+        id="sidebar"
+        className={cn(
+          'flex-col gap-4 border-r bg-secondary p-3 md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:overflow-y-auto',
+          menuOpen ? 'flex' : 'hidden',
+        )}
+      >
+        <Link to="/dashboard" className="hidden rounded-md px-2 py-1 md:block">
+          <Logo />
+        </Link>
+        <MainNav />
+        <Separator />
+        <AccountsNav accounts={accounts} />
+        <div className="mt-auto grid gap-2 border-t pt-3">
+          <span className="truncate px-2 text-sm text-muted-foreground">{user.email}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              await authClient.signOut();
+              await router.invalidate();
+              await router.navigate({ to: '/login' });
+            }}
+          >
+            <LogOut aria-hidden="true" />
+            Sign out
+          </Button>
         </div>
-      </header>
-      <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-8">
-        <Outlet />
-      </main>
+      </aside>
+      <div className="min-w-0 flex-1">
+        <div className="sticky top-0 z-10 hidden items-center justify-end border-b bg-background/95 px-8 py-2 backdrop-blur md:flex">
+          <Button asChild size="sm">
+            <Link to="/transactions">
+              <Plus aria-hidden="true" />
+              New transaction
+            </Link>
+          </Button>
+        </div>
+        <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 md:px-8">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
