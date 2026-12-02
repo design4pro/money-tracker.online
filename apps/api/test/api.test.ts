@@ -92,7 +92,7 @@ describe('accounts', () => {
     });
   });
 
-  it('requires the base-currency value for a foreign-currency account', async () => {
+  it('needs a base-currency value for a foreign-currency account when no rate is known', async () => {
     await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } });
     const missing = await alice.json('/api/accounts', {
       body: { name: 'US', currencyCode: 'USD', initialBalance: '100' },
@@ -328,5 +328,102 @@ describe('rates from the provider', () => {
       refreshRates(env.DB, (async () => Response.json({ ...payload, base: 'USD' })) as typeof fetch),
     ).rejects.toThrow('unexpected');
     expect((await env.DB.prepare('SELECT COUNT(*) n FROM exchange_rates').first<{ n: number }>())!.n).toBe(0);
+  });
+});
+
+describe('refAmount from exchange rates', () => {
+  const day = '2026-01-10';
+  const noRef = (accountId: string, amount: string, time = `${day}T12:00:00.000Z`) => ({
+    accountId,
+    type: 'expense',
+    amount,
+    time,
+  });
+  const setBase = (code: string) => alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: code } });
+
+  beforeEach(async () => {
+    await storeRates(getDb(env.DB), 'test', [
+      { baseCode: 'EUR', quoteCode: 'USD', date: day, rate: '1.25' },
+      { baseCode: 'EUR', quoteCode: 'PLN', date: day, rate: '4.5' },
+      { baseCode: 'EUR', quoteCode: 'JPY', date: day, rate: '160' },
+    ]);
+  });
+
+  it('converts into the base currency at the rate of the day and rounds to its decimals', async () => {
+    await setBase('PLN');
+    const account = await createAccount(alice);
+    const res = await alice.json('/api/transactions', { body: noRef(account.id, '10.01') });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ amount: '10.01', refAmount: '36.04' });
+    expect((await alice.json(`/api/accounts/${account.id}`)).body).toMatchObject({
+      currentBalance: '89.99',
+      refCurrentBalance: expect.any(String),
+    });
+
+    await setBase('JPY');
+    expect((await alice.json('/api/transactions', { body: noRef(account.id, '1') })).body.refAmount).toBe('128');
+  });
+
+  it('converts the opening balance of a foreign-currency account at the latest rate', async () => {
+    await setBase('PLN');
+    const account = await createAccount(alice, { initialBalance: '100' });
+    expect(account).toMatchObject({ refInitialBalance: '360', refCurrentBalance: '360' });
+  });
+
+  it('keeps an explicit refAmount and uses 1 for the base currency itself', async () => {
+    await setBase('PLN');
+    const account = await createAccount(alice);
+    expect(
+      (await alice.json('/api/transactions', { body: { ...noRef(account.id, '10'), refAmount: '99' } })).body,
+    ).toMatchObject({
+      refAmount: '99',
+    });
+    await setBase('USD');
+    expect((await alice.json('/api/transactions', { body: noRef(account.id, '7') })).body.refAmount).toBe('7');
+  });
+
+  it('answers 422 without a base currency or a rate, and changes nothing', async () => {
+    const account = await createAccount(alice);
+    expect((await alice.json('/api/transactions', { body: noRef(account.id, '10') })).status).toBe(422);
+    await setBase('PLN');
+    expect(
+      (await alice.json('/api/transactions', { body: noRef(account.id, '10', '2025-01-01T00:00:00.000Z') })).status,
+    ).toBe(422);
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('100');
+  });
+
+  it('recomputes on edit when the amount or day changes, not for other fields', async () => {
+    await setBase('PLN');
+    const account = await createAccount(alice);
+    const tx = (await alice.json('/api/transactions', { body: noRef(account.id, '10') })).body;
+    expect(tx.refAmount).toBe('36');
+
+    const edited = await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { amount: '20' } });
+    expect(edited.body).toMatchObject({ amount: '20', refAmount: '72' });
+    expect(
+      (await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { note: 'x' } })).body.refAmount,
+    ).toBe('72');
+    expect(
+      (await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { amount: '1', refAmount: '5' } })).body
+        .refAmount,
+    ).toBe('5');
+  });
+
+  it('values a transfer by the amount that leaves the source account', async () => {
+    await setBase('PLN');
+    const from = await createAccount(alice);
+    const to = await createAccount(alice, { currencyCode: 'EUR' });
+    const res = await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: from.id,
+        toAccountId: to.id,
+        fromAmount: '10',
+        toAmount: '8',
+        time: `${day}T12:00:00.000Z`,
+      },
+    });
+    expect(res.status).toBe(201);
+    const { items } = (await alice.json('/api/transactions')).body;
+    expect(items.map((i: { refAmount: string }) => i.refAmount)).toEqual(['36', '36']);
   });
 });
