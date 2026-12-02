@@ -1,8 +1,10 @@
+import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
 import { Money } from '~/components/money';
+import { ConfirmDialog, RowActions } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
@@ -10,6 +12,7 @@ import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { ApiError, apiSend } from '~/lib/api-client';
 import { shiftMonth } from '~/lib/months';
+import { cn } from '~/lib/utils';
 
 import { categoryPath, orderTree } from '@mt/shared';
 import type { BudgetDto, BudgetLineDto, CategoryDto } from '@mt/shared';
@@ -27,22 +30,50 @@ const CARRY_LABELS = {
   signed: 'Unspent and overspent amount',
 } as const;
 
+/**
+ * List pattern (DESIGN.md, Tables): below a 48rem container each budget line takes three rows: name and what is
+ * left, then the assigned amount, then carried in and spent. Each cell has a fixed place in that grid.
+ */
+const LIST = {
+  row: '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-1.5 @max-3xl:py-3',
+  name: '@max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:p-0',
+  assigned: '@max-3xl:col-span-2 @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:p-0',
+  carried:
+    '@max-3xl:col-start-1 @max-3xl:row-start-3 @max-3xl:p-0 @max-3xl:text-left @max-3xl:text-xs @max-3xl:text-muted-foreground',
+  spent: '@max-3xl:col-start-2 @max-3xl:row-start-3 @max-3xl:p-0 @max-3xl:text-xs @max-3xl:text-muted-foreground',
+  remaining: '@max-3xl:col-start-2 @max-3xl:row-start-1 @max-3xl:p-0',
+  actions: '@max-3xl:col-start-3 @max-3xl:row-span-3 @max-3xl:row-start-1 @max-3xl:p-0',
+};
+
+/** A column's name, written next to the figure only in the list layout, where the header row is hidden. */
+function ListLabel({ children }: { children: string }) {
+  return <span className="hidden @max-3xl:inline">{children} </span>;
+}
+
 /** A month of the budget: assign amounts to lines, see what is spent and left, add, edit and delete lines. */
 export function BudgetView({ budget, categories, onChanged }: Props) {
   const id = useId();
   const nameField = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<BudgetLineDto | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [confirming, setConfirming] = useState<BudgetLineDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const currency = budget.currencyCode ?? '';
   const selectable = orderTree(categories.filter((c) => c.type === 'custom')).map(({ item }) => item);
+  const formOpen = adding || editing !== null;
 
-  // The form is reused for editing, so focus moves into it when a line is picked (WCAG 2.4.3).
+  function closeForm() {
+    setAdding(false);
+    setEditing(null);
+    setError(null);
+  }
+
+  // The dialog opens with focus in the line's name (WCAG 2.4.3).
   useEffect(() => {
-    if (editing) nameField.current?.focus();
-  }, [editing]);
+    if (formOpen) nameField.current?.focus();
+  }, [formOpen]);
 
   async function run(call: () => Promise<unknown>, after?: () => void) {
     setError(null);
@@ -80,8 +111,8 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
           ? apiSend('PATCH', `/api/budget/lines/${editing.id}`, body)
           : apiSend('POST', '/api/budget/lines', body),
       () => {
-        setEditing(null);
         form.reset();
+        closeForm();
       },
     );
   }
@@ -107,199 +138,207 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
 
   return (
     <>
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2} className="text-lg">
-            {editing ? `Edit line ${editing.name}` : 'Add budget line'}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form key={editing?.id ?? 'new'} onSubmit={handleLineSubmit} className="grid gap-4">
-            <div className="grid max-w-sm gap-2">
-              <Label htmlFor={`${id}-name`}>Line name</Label>
-              <Input
-                id={`${id}-name`}
-                name="name"
-                ref={nameField}
-                required
-                maxLength={200}
-                defaultValue={editing?.name ?? ''}
-              />
-            </div>
-            <div className="grid max-w-sm gap-2">
-              <Label htmlFor={`${id}-carry`}>Carry over to the next month</Label>
-              <NativeSelect id={`${id}-carry`} name="carry" defaultValue={editing?.carry ?? 'none'}>
-                {Object.entries(CARRY_LABELS).map(([value, label]) => (
-                  <NativeSelectOption key={value} value={value}>
-                    {label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </div>
-            {selectable.length > 0 && (
-              <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
-                <legend className="mb-1 text-sm font-medium">Categories counted in this line</legend>
-                {selectable.map((category) => (
-                  <label key={category.id} className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      name="categoryId"
-                      value={category.id}
-                      defaultChecked={editing?.categoryIds.includes(category.id) ?? false}
-                    />
-                    {categoryPath(category.id, categories)}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-            <div className="flex gap-2">
-              <Button type="submit" disabled={pending}>
-                {editing ? 'Save line' : 'Add line'}
-              </Button>
-              {editing && (
-                <Button type="button" variant="outline" onClick={() => setEditing(null)}>
-                  Cancel
-                </Button>
-              )}
-            </div>
-          </form>
-          <FormError message={error} />
-        </CardContent>
-      </Card>
-
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" onClick={() => setAdding(true)}>
+          <Plus aria-hidden="true" />
+          Add line
+        </Button>
         <Button type="button" variant="outline" disabled={pending} onClick={() => void copyFromPreviousMonth()}>
-          Copy assignments from previous month
+          <Copy aria-hidden="true" />
+          Copy previous month
         </Button>
         {notice && (
-          <p role="status" className="text-sm">
+          <p role="status" className="text-sm text-muted-foreground">
             {notice}
           </p>
         )}
       </div>
+      {/* Errors of the line form show inside its dialog; the rest show here. */}
+      {!formOpen && <FormError message={error} />}
+
+      <FormDialog open={formOpen} onClose={closeForm} title={editing ? `Edit line ${editing.name}` : 'Add budget line'}>
+        <form key={editing?.id ?? 'new'} onSubmit={handleLineSubmit} className="grid gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-name`}>Line name</Label>
+            <Input
+              id={`${id}-name`}
+              name="name"
+              ref={nameField}
+              required
+              maxLength={200}
+              defaultValue={editing?.name ?? ''}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-carry`}>Carry over to the next month</Label>
+            <NativeSelect id={`${id}-carry`} name="carry" defaultValue={editing?.carry ?? 'none'}>
+              {Object.entries(CARRY_LABELS).map(([value, label]) => (
+                <NativeSelectOption key={value} value={value}>
+                  {label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+          {selectable.length > 0 && (
+            <fieldset className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+              <legend className="mb-2 text-sm font-medium">Categories counted in this line</legend>
+              {selectable.map((category) => (
+                <label key={category.id} className="flex min-h-9 items-center gap-2 text-sm">
+                  <Checkbox
+                    name="categoryId"
+                    value={category.id}
+                    defaultChecked={editing?.categoryIds.includes(category.id) ?? false}
+                  />
+                  {categoryPath(category.id, categories)}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <FormError message={error} />
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Button type="submit" disabled={pending}>
+              {editing ? 'Save line' : 'Add line'}
+            </Button>
+            <Button type="button" variant="outline" onClick={closeForm}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </FormDialog>
+
+      <ConfirmDialog
+        open={confirming !== null}
+        title={`Delete line ${confirming?.name ?? ''}?`}
+        confirmLabel="Delete line"
+        pending={pending}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => {
+          if (!confirming) return;
+          void run(
+            () => apiSend('DELETE', `/api/budget/lines/${confirming.id}`),
+            () => setConfirming(null),
+          );
+        }}
+      />
+
       {budget.lines.length === 0 ? (
-        <p className="text-muted-foreground">No budget lines yet.</p>
+        <p className="py-6 text-muted-foreground">No budget lines yet.</p>
       ) : (
-        <Table aria-label={`Budget for ${budget.month}`}>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Line</TableHead>
-              <TableHead scope="col">Assigned</TableHead>
-              <TableHead scope="col" className="text-right">
-                Carried in
-              </TableHead>
-              <TableHead scope="col" className="text-right">
-                Spent
-              </TableHead>
-              <TableHead scope="col" className="text-right">
-                Remaining
-              </TableHead>
-              <TableHead scope="col">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {budget.lines.map((line) => (
-              <TableRow key={line.id}>
-                <TableCell>
-                  {line.name}
-                  {line.categoryIds.length > 0 && (
-                    <span className="block text-sm text-muted-foreground">{names(line)}</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  {/* Keyed by the stored amount so the field shows the saved value after a reload. */}
-                  <form key={line.assigned} onSubmit={(event) => handleAssign(event, line)} className="flex gap-2">
-                    <Input
-                      name="amount"
-                      inputMode="decimal"
-                      aria-label={`Assigned for ${line.name}`}
-                      className="w-28"
-                      defaultValue={line.assigned}
-                    />
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      size="sm"
-                      disabled={pending}
-                      aria-label={`Set ${line.name}`}
+        <div className="@container">
+          <Table aria-label={`Budget for ${budget.month}`} className="table-fixed @max-3xl:block">
+            <TableHeader className="@max-3xl:hidden">
+              <TableRow className="hover:bg-transparent">
+                <TableHead scope="col">Line</TableHead>
+                <TableHead scope="col" className="w-48">
+                  Assigned
+                </TableHead>
+                <TableHead scope="col" className="w-36 text-right">
+                  Carried in
+                </TableHead>
+                <TableHead scope="col" className="w-36 text-right">
+                  Spent
+                </TableHead>
+                <TableHead scope="col" className="w-40 text-right">
+                  Remaining
+                </TableHead>
+                <TableHead scope="col" className="w-22">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="@max-3xl:block">
+              {budget.lines.map((line) => (
+                <TableRow key={line.id} className={LIST.row}>
+                  <TableCell className={LIST.name}>
+                    <span className="block truncate font-medium" title={line.name}>
+                      {line.name}
+                    </span>
+                    {line.categoryIds.length > 0 && (
+                      <span className="block truncate text-xs text-muted-foreground" title={names(line)}>
+                        {names(line)}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className={LIST.assigned}>
+                    {/* Keyed by the stored amount so the field shows the saved value after a reload. */}
+                    <form
+                      key={line.assigned}
+                      onSubmit={(event) => handleAssign(event, line)}
+                      className="flex items-center gap-2"
                     >
-                      Set
-                    </Button>
-                  </form>
-                </TableCell>
-                <TableCell className="text-right">
-                  <Money amount={line.carriedIn} currency={currency} />
-                </TableCell>
-                <TableCell className="text-right">
-                  <Money amount={line.spent} currency={currency} />
-                </TableCell>
-                <TableCell className="text-right">
-                  <Money amount={line.remaining} currency={currency} />
-                  {line.remaining.startsWith('-') && <span className="ml-1 text-sm">over</span>}
-                </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Edit line ${line.name}`}
-                    onClick={() => setEditing(line)}
-                  >
-                    Edit
-                  </Button>
-                  {confirming === line.id ? (
-                    <>
+                      <span aria-hidden="true" className="hidden text-sm text-muted-foreground @max-3xl:inline">
+                        Assigned
+                      </span>
+                      <Input
+                        name="amount"
+                        inputMode="decimal"
+                        aria-label={`Assigned for ${line.name}`}
+                        className="w-28 text-right tabular-nums"
+                        defaultValue={line.assigned}
+                      />
                       <Button
-                        variant="destructive"
+                        type="submit"
+                        variant="outline"
                         size="sm"
                         disabled={pending}
-                        aria-label={`Confirm delete line ${line.name}`}
-                        onClick={() =>
-                          run(
-                            () => apiSend('DELETE', `/api/budget/lines/${line.id}`),
-                            () => setConfirming(null),
-                          )
-                        }
+                        aria-label={`Set ${line.name}`}
                       >
-                        Confirm delete
+                        Set
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
-                        Cancel
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Delete line ${line.name}`}
-                      onClick={() => setConfirming(line.id)}
-                    >
-                      Delete
-                    </Button>
-                  )}
+                    </form>
+                  </TableCell>
+                  <TableCell className={cn('text-right', LIST.carried)}>
+                    <ListLabel>Carried in</ListLabel>
+                    <Money amount={line.carriedIn} currency={currency} />
+                  </TableCell>
+                  <TableCell className={cn('text-right', LIST.spent)}>
+                    <ListLabel>Spent</ListLabel>
+                    <Money amount={line.spent} currency={currency} />
+                  </TableCell>
+                  <TableCell className={cn('text-right font-medium', LIST.remaining)}>
+                    <ListLabel>Left</ListLabel>
+                    <Money amount={line.remaining} currency={currency} />
+                    {line.remaining.startsWith('-') && <span className="ml-1 text-sm text-destructive">over</span>}
+                  </TableCell>
+                  <TableCell className={cn('py-1', LIST.actions)}>
+                    <RowActions
+                      name={`line ${line.name}`}
+                      primary={{ label: 'Edit', icon: Pencil, onSelect: () => setEditing(line) }}
+                      items={[
+                        { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => setConfirming(line) },
+                      ]}
+                      collapse
+                    />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+            <TableFooter className="@max-3xl:block">
+              <TableRow className={LIST.row}>
+                <TableHead scope="row" className={cn('h-auto', LIST.name)}>
+                  Total
+                </TableHead>
+                <TableCell className={LIST.assigned}>
+                  <ListLabel>Assigned</ListLabel>
+                  <Money amount={budget.totals.assigned} currency={currency} />
                 </TableCell>
+                <TableCell className={cn('text-right', LIST.carried)}>
+                  <ListLabel>Carried in</ListLabel>
+                  <Money amount={budget.totals.carriedIn} currency={currency} />
+                </TableCell>
+                <TableCell className={cn('text-right', LIST.spent)}>
+                  <ListLabel>Spent</ListLabel>
+                  <Money amount={budget.totals.spent} currency={currency} />
+                </TableCell>
+                <TableCell className={cn('text-right', LIST.remaining)}>
+                  <ListLabel>Left</ListLabel>
+                  <Money amount={budget.totals.remaining} currency={currency} />
+                </TableCell>
+                <TableCell className="@max-3xl:hidden" />
               </TableRow>
-            ))}
-          </TableBody>
-          <TableFooter>
-            <TableRow>
-              <TableHead scope="row">Total</TableHead>
-              <TableCell>
-                <Money amount={budget.totals.assigned} currency={currency} />
-              </TableCell>
-              <TableCell className="text-right">
-                <Money amount={budget.totals.carriedIn} currency={currency} />
-              </TableCell>
-              <TableCell className="text-right">
-                <Money amount={budget.totals.spent} currency={currency} />
-              </TableCell>
-              <TableCell className="text-right">
-                <Money amount={budget.totals.remaining} currency={currency} />
-              </TableCell>
-              <TableCell />
-            </TableRow>
-          </TableFooter>
-        </Table>
+            </TableFooter>
+          </Table>
+        </div>
       )}
       <p className="mt-4 text-sm text-muted-foreground">
         Not in any line: <Money amount={budget.unbudgeted} currency={currency} />

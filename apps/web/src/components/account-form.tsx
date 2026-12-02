@@ -1,7 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
@@ -12,12 +11,15 @@ export interface CurrencyOption {
   name: string;
 }
 
+/** The fields of a new account. The page shows it in a dialog, which supplies the title. */
 export function AccountForm({
   currencies,
   onCreated,
+  onCancel,
 }: {
   currencies: CurrencyOption[];
   onCreated: () => void | Promise<void>;
+  onCancel?: () => void;
 }) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
@@ -45,40 +47,36 @@ export function AccountForm({
   }
 
   return (
-    <Card className="mb-6">
-      <CardHeader>
-        <CardTitle role="heading" aria-level={2} className="text-lg">
+    <form onSubmit={handleSubmit} className="grid gap-4">
+      <Field>
+        <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
+        <Input id={`${id}-name`} name="name" required maxLength={255} />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-currency`}>Currency</FieldLabel>
+        <NativeSelect id={`${id}-currency`} name="currencyCode" defaultValue="USD" required>
+          {currencies.map((currency) => (
+            <NativeSelectOption key={currency.code} value={currency.code}>
+              {currency.code} - {currency.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-balance`}>Opening balance</FieldLabel>
+        <Input id={`${id}-balance`} name="initialBalance" inputMode="decimal" placeholder="0.00" />
+      </Field>
+      <FormError message={error} />
+      <div className="flex flex-wrap gap-2 pt-2">
+        <Button type="submit" disabled={pending}>
           Add account
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-3">
-          <Field>
-            <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-            <Input id={`${id}-name`} name="name" required maxLength={255} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${id}-currency`}>Currency</FieldLabel>
-            <NativeSelect id={`${id}-currency`} name="currencyCode" defaultValue="USD" required>
-              {currencies.map((currency) => (
-                <NativeSelectOption key={currency.code} value={currency.code}>
-                  {currency.code} - {currency.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${id}-balance`}>Opening balance</FieldLabel>
-            <Input id={`${id}-balance`} name="initialBalance" inputMode="decimal" placeholder="0.00" />
-          </Field>
-          <div className="grid gap-4 sm:col-span-3">
-            <FormError message={error} />
-            <Button type="submit" disabled={pending} className="justify-self-start">
-              Add account
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+        </Button>
+        {onCancel && (
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+      </div>
+    </form>
   );
 }

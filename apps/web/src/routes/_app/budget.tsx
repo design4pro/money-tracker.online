@@ -29,7 +29,7 @@ function BudgetPage() {
         <h1 className="mb-6 text-2xl font-semibold">Budget</h1>
         <p>
           Choose a base currency in{' '}
-          <Link to="/settings" className="underline">
+          <Link to="/settings" className="text-link underline underline-offset-4">
             Settings
           </Link>{' '}
           first. Budget amounts are kept in it.
@@ -39,8 +39,8 @@ function BudgetPage() {
   }
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center gap-4">
-        <h1 className="text-2xl font-semibold">Budget</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-2xl">Budget</h1>
         <MonthNav to="/budget" month={budget.month} />
       </div>
       <BudgetView budget={budget} categories={categories} onChanged={() => router.invalidate()} />

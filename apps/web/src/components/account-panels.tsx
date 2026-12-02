@@ -1,14 +1,14 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
-import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog';
 import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { ApiError, apiSend } from '~/lib/api-client';
-import { formatMoney } from '~/lib/money';
+import { formatMoney } from '~/lib/format';
 
 import { ACCOUNT_CATEGORIES } from '@mt/shared';
 import type { AccountDto } from '@mt/shared';
@@ -22,12 +22,9 @@ interface PanelProps {
 /** Modal for one account action; closing it (Escape, the X or outside click) cancels. */
 function Panel({ title, onCancel, children }: { title: string; onCancel: () => void; children: ReactNode }) {
   return (
-    <Dialog open onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent aria-describedby={undefined}>
-        <DialogTitle>{title}</DialogTitle>
-        {children}
-      </DialogContent>
-    </Dialog>
+    <FormDialog open onClose={onCancel} title={title}>
+      {children}
+    </FormDialog>
   );
 }
 
