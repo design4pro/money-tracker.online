@@ -9,6 +9,7 @@ import { Select } from '~/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { apiSend } from '~/lib/api-client';
 import { scheduleText } from '~/lib/recurrence-text';
+import { addDays, upcomingOccurrences } from '~/lib/upcoming';
 
 import { categoryPath, RECURRENCE_UNITS } from '@mt/shared';
 import type { AccountDto, CategoryDto, RecurringPaymentDto } from '@mt/shared';
@@ -21,6 +22,7 @@ interface Props {
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
+const HORIZONS = [30, 90, 365] as const;
 
 /** Adds, edits, records, skips, pauses and deletes recurring payments. */
 export function RecurringPanel({ rules, accounts, categories, onChanged }: Props) {
@@ -30,6 +32,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [horizon, setHorizon] = useState<(typeof HORIZONS)[number]>(30);
   const accountNames = new Map(accounts.map((a) => [a.id, a]));
   const selectable = categories.filter((c) => c.type === 'custom' && !c.archived);
 
@@ -214,6 +217,36 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
         </Card>
       )}
 
+      {rules.length > 0 && (
+        <section aria-labelledby={`${id}-upcoming`} className="mb-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 id={`${id}-upcoming`} className="text-lg font-semibold">
+              Upcoming
+            </h2>
+            <div className="flex items-center gap-2">
+              <Label htmlFor={`${id}-horizon`}>Show the next</Label>
+              <Select
+                id={`${id}-horizon`}
+                className="w-auto"
+                value={horizon}
+                onChange={(event) => setHorizon(Number(event.target.value) as (typeof HORIZONS)[number])}
+              >
+                {HORIZONS.map((days) => (
+                  <option key={days} value={days}>
+                    {days} days
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <UpcomingTable
+            occurrences={upcomingOccurrences(rules, today(), addDays(today(), horizon))}
+            accounts={accountNames}
+            horizon={horizon}
+          />
+        </section>
+      )}
+
       {rules.length === 0 ? (
         <p className="text-muted-foreground">No recurring payments yet.</p>
       ) : (
@@ -340,5 +373,55 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
         </Table>
       )}
     </>
+  );
+}
+
+interface UpcomingProps {
+  occurrences: ReturnType<typeof upcomingOccurrences>;
+  accounts: Map<string, AccountDto>;
+  horizon: number;
+}
+
+/** Occurrences ahead with their dates and amounts; the month a payment falls in is part of its date. */
+function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
+  if (occurrences.length === 0) {
+    return <p className="text-muted-foreground">Nothing is due in the next {horizon} days.</p>;
+  }
+  return (
+    <Table aria-label="Upcoming recurring payments">
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">Date</TableHead>
+          <TableHead scope="col">Name</TableHead>
+          <TableHead scope="col" className="text-right">
+            Amount
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {occurrences.map(({ rule, date, overdue }) => {
+          const account = accounts.get(rule.accountId);
+          return (
+            <TableRow key={`${rule.id}-${date}`}>
+              <TableCell>
+                {date}
+                {overdue && <span className="ml-1 text-sm">overdue</span>}
+              </TableCell>
+              <TableCell>
+                {rule.name}
+                <span className="block text-sm text-muted-foreground">{account?.name}</span>
+              </TableCell>
+              <TableCell className="text-right">
+                <Money
+                  amount={rule.amount}
+                  currency={account?.currencyCode ?? 'USD'}
+                  flow={rule.type === 'income' ? 'in' : 'out'}
+                />
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }

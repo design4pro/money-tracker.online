@@ -788,10 +788,29 @@ describe('RecurringPanel', () => {
 
   it('shows the schedule and flags an overdue payment in words', () => {
     render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
-    const row = screen.getByRole('row', { name: /Rent/ });
+    const row = within(screen.getByRole('table', { name: 'Recurring payments' })).getByRole('row', { name: /Rent/ });
     expect(row).toHaveTextContent('Every month');
     expect(row).toHaveTextContent('2026-02-01');
     expect(row).toHaveTextContent('overdue');
+  });
+
+  it('lists the upcoming occurrences, longer with a wider horizon, and says when nothing is due', async () => {
+    const monthly = { ...rule, nextDate: '2099-01-31', startDate: '2099-01-31', overdue: false };
+    const { rerender } = render(
+      <RecurringPanel rules={[monthly]} accounts={[account]} categories={[]} onChanged={vi.fn()} />,
+    );
+    expect(screen.getByText('Nothing is due in the next 30 days.')).toBeInTheDocument();
+
+    rerender(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
+    const upcoming = screen.getByRole('table', { name: 'Upcoming recurring payments' });
+    expect(within(upcoming).getAllByRole('row').length).toBeGreaterThan(1);
+    expect(within(upcoming).getAllByRole('row')[1]).toHaveTextContent('overdue');
+
+    const before = within(upcoming).getAllByRole('row').length;
+    await userEvent.selectOptions(screen.getByLabelText('Show the next'), '365');
+    expect(
+      within(screen.getByRole('table', { name: 'Upcoming recurring payments' })).getAllByRole('row').length,
+    ).toBeGreaterThan(before);
   });
 
   it('records, skips and pauses through the API', async () => {
@@ -809,7 +828,9 @@ describe('RecurringPanel', () => {
     render(
       <RecurringPanel rules={[{ ...rule, nextDate: null }]} accounts={[account]} categories={[]} onChanged={vi.fn()} />,
     );
-    expect(screen.getByRole('row', { name: /Rent/ })).toHaveTextContent('Ended');
+    expect(
+      within(screen.getByRole('table', { name: 'Recurring payments' })).getByRole('row', { name: /Rent/ }),
+    ).toHaveTextContent('Ended');
     expect(screen.queryByRole('button', { name: 'Record Rent now' })).not.toBeInTheDocument();
   });
 
