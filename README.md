@@ -63,3 +63,18 @@ Needs `apps/api/.dev.vars` (see above). CI runs the same suite in the `e2e` job.
 ## License
 
 AGPL-3.0-only. Users of a hosted instance are entitled to its source (AGPL section 13).
+
+## Email and social sign-in (optional)
+
+Everything below is off until its Worker secrets exist, so the app runs without any of it. Set the values with
+`wrangler secret put <NAME>` on the API Worker; never commit them.
+
+| Feature                                        | Secrets                                                    |
+| ---------------------------------------------- | ---------------------------------------------------------- |
+| Email verification and password reset (Resend) | `RESEND_API_KEY`, `EMAIL_FROM` (domain verified in Resend) |
+| Sign in with Google                            | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                 |
+| Sign in with GitHub                            | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`                 |
+
+With email configured, new accounts must verify their address before signing in. In production set `BASE_URL` to the
+public origin of the web app (it forwards `/api/*`), because that origin is what appears in emailed links and in the
+OAuth callback URL `<BASE_URL>/api/auth/callback/<provider>` to register with the provider.
