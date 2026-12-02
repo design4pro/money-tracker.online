@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+
+import { transactionQuery } from '../src/transaction-filters';
+
+describe('transactionQuery', () => {
+  it('leaves out empty filters and always sets a limit', () => {
+    expect(transactionQuery({ q: '', type: undefined }).toString()).toBe('limit=50');
+  });
+
+  it('turns days into the start and the end of the UTC day', () => {
+    const query = transactionQuery({ from: '2026-01-01', to: '2026-01-31' });
+    expect(query.get('from')).toBe('2026-01-01T00:00:00.000Z');
+    expect(query.get('to')).toBe('2026-01-31T23:59:59.999Z');
+  });
+
+  it('keeps full timestamps and carries the cursor and the planned flag', () => {
+    const query = transactionQuery(
+      { from: '2026-01-01T10:00:00.000Z', isPlanned: false, trashed: true },
+      { cursor: 'c' },
+    );
+    expect(query.get('from')).toBe('2026-01-01T10:00:00.000Z');
+    expect(query.get('isPlanned')).toBe('false');
+    expect(query.get('trashed')).toBe('true');
+    expect(query.get('cursor')).toBe('c');
+  });
+});

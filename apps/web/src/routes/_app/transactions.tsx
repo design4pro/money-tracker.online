@@ -2,20 +2,43 @@ import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { BulkActions } from '~/components/bulk-actions';
 import { FormError } from '~/components/form-error';
+import { TransactionFilterBar } from '~/components/transaction-filter-bar';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
-import { Select } from '~/components/ui/select';
 import { apiSend } from '~/lib/api-client';
 import { listAccountsFn, listCategoriesFn, listTransactionsFn } from '~/server/api';
 
-import type { TransactionDto } from '@mt/shared';
+import type { TransactionDto, TransactionFilters } from '@mt/shared';
+
+/** A hand-typed `?minAmount=10` reaches the router already parsed as a number, so numbers are accepted too. */
+const text = (value: unknown) =>
+  typeof value === 'number' ? String(value) : typeof value === 'string' && value !== '' ? value : undefined;
+
+/** Reads the URL's search params into filters, ignoring anything malformed. */
+function parseFilters(search: Record<string, unknown>): TransactionFilters {
+  const type = text(search.type);
+  return {
+    accountId: text(search.accountId),
+    trashed: search.trashed === true || search.trashed === 'true' ? true : undefined,
+    from: text(search.from),
+    to: text(search.to),
+    type: type === 'income' || type === 'expense' ? type : undefined,
+    categoryId: text(search.categoryId),
+    minAmount: text(search.minAmount),
+    maxAmount: text(search.maxAmount),
+    q: text(search.q),
+    isPlanned:
+      search.isPlanned === true || search.isPlanned === 'true'
+        ? true
+        : search.isPlanned === false || search.isPlanned === 'false'
+          ? false
+          : undefined,
+  };
+}
 
 export const Route = createFileRoute('/_app/transactions')({
-  validateSearch: (search: Record<string, unknown>): { accountId?: string; trashed?: true } => ({
-    accountId: typeof search.accountId === 'string' ? search.accountId : undefined,
-    trashed: search.trashed === true || search.trashed === 'true' ? true : undefined,
-  }),
-  loaderDeps: ({ search }) => ({ accountId: search.accountId, trashed: search.trashed }),
+  validateSearch: parseFilters,
+  loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const [accounts, categories, page] = await Promise.all([
       listAccountsFn(),
@@ -31,7 +54,8 @@ export const Route = createFileRoute('/_app/transactions')({
 
 function TransactionsPage() {
   const { accounts, categories, page, loadedAt } = Route.useLoaderData();
-  const { accountId, trashed } = Route.useSearch();
+  const filters = Route.useSearch();
+  const { accountId, trashed } = filters;
   const navigate = Route.useNavigate();
   const router = useRouter();
   const [editing, setEditing] = useState<TransactionDto | null>(null);
@@ -62,7 +86,7 @@ function TransactionsPage() {
         <h1 className="text-2xl font-semibold">{trashed ? 'Trash' : 'Transactions'}</h1>
         <Link
           to="/transactions"
-          search={{ accountId, trashed: trashed ? undefined : true }}
+          search={{ ...filters, trashed: trashed ? undefined : true }}
           className="text-sm underline underline-offset-4"
         >
           {trashed ? 'Back to transactions' : 'Show trash'}
@@ -82,36 +106,28 @@ function TransactionsPage() {
       ) : (
         <TransactionForm accounts={accounts} categories={categories} defaultAccountId={accountId} onDone={refresh} />
       )}
-      <div className="mb-4 flex items-center gap-2">
-        <label htmlFor="account-filter" className="text-sm font-medium">
-          Filter by account
-        </label>
-        <Select
-          id="account-filter"
-          className="w-auto"
-          value={accountId ?? ''}
-          onChange={(event) => navigate({ search: { accountId: event.target.value || undefined, trashed } })}
-        >
-          <option value="">All accounts</option>
-          {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
-              {account.name}
-            </option>
-          ))}
-        </Select>
-      </div>
+      <TransactionFilterBar
+        key={JSON.stringify(filters)}
+        accounts={accounts}
+        categories={categories}
+        filters={filters}
+        onApply={(next) => navigate({ search: next })}
+      />
       <FormError message={error} />
-      {selected.size > 0 && (
-        <BulkActions ids={[...selected]} trashed={trashed} categories={categories} onDone={refresh} />
-      )}
+      <BulkActions
+        key={String(trashed)}
+        ids={[...selected]}
+        trashed={trashed}
+        categories={categories}
+        onDone={refresh}
+      />
       {/* Keyed by the view and the load time so "load more" state resets when either changes. */}
       <TransactionsTable
-        key={`${accountId ?? 'all'}-${trashed ? 'trash' : 'live'}-${loadedAt}`}
+        key={`${JSON.stringify(filters)}-${loadedAt}`}
         accounts={accounts}
         categories={categories}
         initialPage={page}
-        accountId={accountId}
-        trashed={trashed}
+        filters={filters}
         onEdit={trashed ? undefined : setEditing}
         onTrash={trashed ? undefined : (t) => move(t, 'trash')}
         onRestore={trashed ? (t) => move(t, 'restore') : undefined}

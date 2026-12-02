@@ -49,8 +49,8 @@ test('categories are nested, edited, picked in a transaction, archived and delet
 
   await navigateTo(page, 'Transactions');
   await page.getByLabel('Amount').fill('9');
-  await page.getByLabel('Category').selectOption({ label: 'Electronics / Phones' });
-  await page.getByLabel('Note').fill('Charger');
+  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Electronics / Phones' });
+  await page.getByLabel('Note', { exact: true }).fill('Charger');
   await page.getByRole('button', { name: 'Add transaction' }).click();
   await expect(page.getByRole('row', { name: /Electronics \/ Phones.*Charger/ })).toBeVisible();
 
@@ -73,7 +73,9 @@ test('categories are nested, edited, picked in a transaction, archived and delet
   await page.getByRole('button', { name: 'Archive category Electronics' }).click();
   await expect(page.getByRole('row', { name: /^Electronics.*Archived/ })).toBeVisible();
   await navigateTo(page, 'Transactions');
-  await expect(page.getByLabel('Category').getByRole('option', { name: 'Electronics' })).toHaveCount(0);
+  await expect(page.getByLabel('Category', { exact: true }).getByRole('option', { name: 'Electronics' })).toHaveCount(
+    0,
+  );
 });
 
 test('a trashed transaction leaves the list and the balance, and comes back on restore', async ({ page }) => {
@@ -85,7 +87,7 @@ test('a trashed transaction leaves the list and the balance, and comes back on r
 
   await navigateTo(page, 'Transactions');
   await page.getByLabel('Amount').fill('40');
-  await page.getByLabel('Note').fill('Gadget');
+  await page.getByLabel('Note', { exact: true }).fill('Gadget');
   await page.getByRole('button', { name: 'Add transaction' }).click();
   await expect(page.getByRole('row', { name: /Gadget.*-\$40\.00/ })).toBeVisible();
 

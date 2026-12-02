@@ -105,7 +105,7 @@ describe('TransactionsTable', () => {
       <TransactionsTable
         accounts={[account]}
         categories={[]}
-        accountId="a1"
+        filters={{ accountId: 'a1' }}
         initialPage={{ items: [tx({})], nextCursor: '1:t1' }}
         loadPage={loadPage}
       />,
@@ -140,7 +140,7 @@ describe('TransactionsTable actions', () => {
       <TransactionsTable
         accounts={[account]}
         categories={[]}
-        trashed
+        filters={{ trashed: true }}
         initialPage={{ items: [tx({})], nextCursor: 'x' }}
         onRestore={vi.fn()}
         loadPage={loadPage}
@@ -149,7 +149,7 @@ describe('TransactionsTable actions', () => {
     );
     expect(screen.getByRole('button', { name: 'Restore transaction Coffee' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
-    expect(loadPage).toHaveBeenCalledWith({ accountId: undefined, cursor: 'x', trashed: true });
+    expect(loadPage).toHaveBeenCalledWith({ trashed: true, cursor: 'x' });
   });
 });
 

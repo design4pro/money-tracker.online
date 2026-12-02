@@ -18,7 +18,7 @@ async function addTransaction(
   await form.getByLabel('Type').selectOption({ label: tx.type ?? 'Expense' });
   await form.getByLabel('Amount').fill(tx.amount);
   await form.getByLabel('Date').fill(tx.date);
-  await form.getByLabel('Note').fill(tx.note);
+  await form.getByLabel('Note', { exact: true }).fill(tx.note);
   await form.getByRole('button', { name: 'Add transaction' }).click();
   await expect(page.getByRole('row', { name: new RegExp(tx.note) })).toBeVisible();
 }
@@ -42,9 +42,11 @@ test('accounts and transactions are created and edited through the forms, and ba
 
   // Filtering by account keeps the selection in the URL.
   await page.getByLabel('Filter by account').selectOption({ label: 'Savings' });
+  await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page).toHaveURL(/accountId=/);
   await expect(page.getByText('No transactions yet.')).toBeVisible();
   await page.getByLabel('Filter by account').selectOption({ label: 'All accounts' });
+  await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(table.getByRole('row', { name: /Coffee beans/ })).toBeVisible();
 
   // Editing moves the balance by the difference and moves focus into the form.
@@ -64,6 +66,7 @@ test('accounts and transactions are created and edited through the forms, and ba
   await navigateTo(page, 'Transactions');
   await page.getByRole('button', { name: 'Edit transaction Groceries' }).click();
   await page.getByLabel('Account', { exact: true }).selectOption({ label: 'Savings' });
+  await page.getByRole('button', { name: 'Apply filters' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('heading', { name: 'Add transaction' })).toBeVisible();
   await expect(table.getByRole('row', { name: /Savings.*Groceries/ })).toBeVisible();
