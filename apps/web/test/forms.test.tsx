@@ -13,6 +13,7 @@ vi.mock('~/lib/api-client', () => ({
 
 import { AccountForm } from '~/components/account-form';
 import { BaseCurrencyForm } from '~/components/base-currency-form';
+import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { TransactionForm } from '~/components/transaction-form';
@@ -276,5 +277,52 @@ describe('DeleteCategoryPanel', () => {
     render(<DeleteCategoryPanel category={tree[2]!} categories={tree} onDone={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByText(/has subcategories/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete category' })).not.toBeInTheDocument();
+  });
+});
+
+describe('BulkActions', () => {
+  it('sets a category on the selected rows and reports skipped ones politely', async () => {
+    apiSend.mockResolvedValue({ processed: 2, skipped: ['x'] });
+    const onDone = vi.fn();
+    render(<BulkActions ids={['a', 'b', 'x']} categories={categories} onDone={onDone} />);
+    expect(screen.getByText('3 selected')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Category'), 'Food');
+    await userEvent.click(screen.getByRole('button', { name: 'Set category' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/transactions/bulk-update', {
+      ids: ['a', 'b', 'x'],
+      categoryId: 'c1',
+    });
+    expect(onDone).toHaveBeenCalled();
+    expect(await screen.findByRole('status')).toHaveTextContent('2 changed, 1 skipped.');
+  });
+
+  it('trashes the selection', async () => {
+    apiSend.mockResolvedValue({ processed: 1, skipped: [] });
+    render(<BulkActions ids={['a']} categories={[]} onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Trash selected' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/transactions/bulk-trash', { ids: ['a'] });
+  });
+
+  it('needs a second confirmation before deleting from the trash for good', async () => {
+    apiSend.mockResolvedValue({ processed: 2, skipped: [] });
+    render(<BulkActions ids={['a', 'b']} trashed categories={[]} onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+    expect(apiSend).not.toHaveBeenCalled();
+    expect(screen.getByText(/cannot be undone/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Restore selected' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/transactions/bulk-delete', { ids: ['a', 'b'] });
+  });
+
+  it('shows the error and keeps the selection when the request fails', async () => {
+    apiSend.mockRejectedValue(new Error('boom'));
+    const onDone = vi.fn();
+    render(<BulkActions ids={['a']} trashed categories={[]} onDone={onDone} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Restore selected' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('boom');
+    expect(onDone).not.toHaveBeenCalled();
   });
 });

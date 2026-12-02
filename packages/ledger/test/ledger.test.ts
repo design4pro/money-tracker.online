@@ -5,11 +5,16 @@ import {
   checkInvariant,
   createTransaction,
   createTransfer,
+  deleteTrashedTransactions,
   ledgerStats,
   NotFoundError,
+  purgeTrash,
   restoreTransaction,
+  restoreTransactions,
   trashTransaction,
+  trashTransactions,
   updateTransaction,
+  usersWithExpiredTrash,
   ValidationError,
 } from '../src';
 
@@ -326,5 +331,65 @@ describe('without a Durable Object in front', () => {
     expect((await checkInvariant(db, { accountId: 'a' })).ok).toBe(true);
     expect(ledgerStats.writes).toBe(20);
     expect(ledgerStats.attempts).toBeGreaterThan(ledgerStats.writes);
+  });
+});
+
+describe('bulk and trash operations', () => {
+  it('trashes and restores many rows, skipping unknown ids and other users', async () => {
+    await seedAccount('a');
+    await seedAccount('theirs', { user: 'u2' });
+    const one = await buy('a', '10');
+    const two = await buy('a', '20');
+    const theirs = await createTransaction(db, {
+      userId: 'u2',
+      accountId: 'theirs',
+      type: 'expense',
+      amount: '5',
+      refAmount: '5',
+      time: day('2026-01-10'),
+    });
+
+    const trashed = await trashTransactions(db, { userId: USER, ids: [one, two, theirs, 'missing'] });
+    expect(trashed).toEqual({ processed: 2, skipped: [theirs, 'missing'] });
+    expect((await account('a'))!.c).toBe('100');
+    expect((await account('theirs'))!.c).toBe('95');
+
+    const restored = await restoreTransactions(db, { userId: USER, ids: [one] });
+    expect(restored).toEqual({ processed: 1, skipped: [] });
+    expect((await account('a'))!.c).toBe('90');
+    expect((await checkInvariant(db, { accountId: 'a' })).ok).toBe(true);
+  });
+
+  it('deletes only trashed rows for good, without moving a balance', async () => {
+    await seedAccount('a');
+    const live = await buy('a', '10');
+    const gone = await buy('a', '20');
+    await trashTransaction(db, { userId: USER, id: gone });
+
+    const result = await deleteTrashedTransactions(db, { userId: USER, ids: [live, gone] });
+    expect(result).toEqual({ processed: 1, skipped: [live] });
+    expect((await account('a'))!.c).toBe('90');
+    const left = await db.prepare('SELECT id FROM transactions').all<{ id: string }>();
+    expect(left.results.map((r) => r.id)).toEqual([live]);
+    expect(await deleteTrashedTransactions(db, { userId: USER, ids: [] })).toEqual({ processed: 0, skipped: [] });
+  });
+
+  it('purges only what has been in the trash longer than the cutoff', async () => {
+    await seedAccount('a');
+    const old = await buy('a', '10');
+    const recent = await buy('a', '20');
+    await trashTransaction(db, { userId: USER, id: old });
+    await trashTransaction(db, { userId: USER, id: recent });
+    await db
+      .prepare('UPDATE transactions SET deleted_at = ? WHERE id = ?')
+      .bind(day('2026-01-01').getTime(), old)
+      .run();
+
+    const cutoff = day('2026-02-01');
+    expect(await usersWithExpiredTrash(db, cutoff)).toEqual([USER]);
+    expect(await purgeTrash(db, { userId: USER, olderThan: cutoff })).toBe(1);
+    expect(await usersWithExpiredTrash(db, cutoff)).toEqual([]);
+    const left = await db.prepare('SELECT id FROM transactions').all<{ id: string }>();
+    expect(left.results.map((r) => r.id)).toEqual([recent]);
   });
 });

@@ -28,6 +28,12 @@ interface Props {
   onTrash?: (transaction: TransactionDto) => void;
   onRestore?: (transaction: TransactionDto) => void;
   emptyText?: string;
+  /** Adds a checkbox column; the owner keeps the selected ids. */
+  selection?: {
+    selected: ReadonlySet<string>;
+    onToggle: (id: string) => void;
+    onToggleAll: (ids: string[], checked: boolean) => void;
+  };
   /** Fetches the next page; injectable so the component can be tested without a server. */
   loadPage?: (input: { accountId?: string; cursor: string; trashed?: boolean }) => Promise<TransactionPageDto>;
 }
@@ -42,6 +48,7 @@ export function TransactionsTable({
   onTrash,
   onRestore,
   emptyText = 'No transactions yet.',
+  selection,
   loadPage = (data) => listTransactionsFn({ data }),
 }: Props) {
   const [items, setItems] = useState(initialPage.items);
@@ -70,6 +77,22 @@ export function TransactionsTable({
       <Table aria-label="Transactions">
         <TableHeader>
           <TableRow>
+            {selection && (
+              <TableHead scope="col" className="w-10">
+                <input
+                  type="checkbox"
+                  aria-label="Select all transactions on this page"
+                  className="size-5"
+                  checked={items.length > 0 && items.every((t) => selection.selected.has(t.id))}
+                  onChange={(event) =>
+                    selection.onToggleAll(
+                      items.map((t) => t.id),
+                      event.target.checked,
+                    )
+                  }
+                />
+              </TableHead>
+            )}
             <TableHead scope="col">Date</TableHead>
             <TableHead scope="col">Account</TableHead>
             <TableHead scope="col">Category</TableHead>
@@ -87,6 +110,17 @@ export function TransactionsTable({
         <TableBody>
           {items.map((transaction) => (
             <TableRow key={transaction.id}>
+              {selection && (
+                <TableCell>
+                  <input
+                    type="checkbox"
+                    aria-label={`Select transaction ${label(transaction)}`}
+                    className="size-5"
+                    checked={selection.selected.has(transaction.id)}
+                    onChange={() => selection.onToggle(transaction.id)}
+                  />
+                </TableCell>
+              )}
               <TableCell>
                 <time dateTime={transaction.time}>{new Date(transaction.time).toLocaleDateString()}</time>
               </TableCell>

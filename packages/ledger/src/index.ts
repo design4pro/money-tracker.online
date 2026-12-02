@@ -1,3 +1,11 @@
+export {
+  deleteTrashedTransactions,
+  purgeTrash,
+  restoreTransactions,
+  trashTransactions,
+  usersWithExpiredTrash,
+  type BulkResult,
+} from './bulk';
 export { rebuildBalances } from './balances';
 export { ledgerStats } from './cas';
 export { ConcurrencyError, NotFoundError, ValidationError } from './errors';

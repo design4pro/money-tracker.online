@@ -152,3 +152,40 @@ describe('TransactionsTable actions', () => {
     expect(loadPage).toHaveBeenCalledWith({ accountId: undefined, cursor: 'x', trashed: true });
   });
 });
+
+describe('TransactionsTable selection', () => {
+  const selectionFor = (selected: string[]) => ({
+    selected: new Set(selected),
+    onToggle: vi.fn(),
+    onToggleAll: vi.fn(),
+  });
+
+  it('ticks single rows and all rows of the page', async () => {
+    const selection = selectionFor([]);
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        categories={[]}
+        initialPage={{ items: [tx({}), tx({ id: 't2', note: 'Rent' })], nextCursor: null }}
+        selection={selection}
+      />,
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select transaction Rent' }));
+    expect(selection.onToggle).toHaveBeenCalledWith('t2');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all transactions on this page' }));
+    expect(selection.onToggleAll).toHaveBeenCalledWith(['t1', 't2'], true);
+  });
+
+  it('shows ticked rows as checked, and the header as checked once every row is', () => {
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        categories={[]}
+        initialPage={{ items: [tx({})], nextCursor: null }}
+        selection={selectionFor(['t1'])}
+      />,
+    );
+    expect(screen.getByRole('checkbox', { name: 'Select transaction Coffee' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Select all transactions on this page' })).toBeChecked();
+  });
+});

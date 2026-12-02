@@ -1,18 +1,24 @@
 import { app } from './app';
 import type { Bindings } from './env';
+import { purgeExpiredTrash } from './lib/purge-trash';
 import { refreshRates } from './lib/refresh-rates';
 
 export { LedgerDO } from './ledger-do';
 
 export default {
   fetch: app.fetch,
-  /** Daily Cron Trigger (see wrangler.jsonc). A failure is logged and retried by the next run. */
+  /** Daily Cron Trigger (see wrangler.jsonc). Each job logs its own failure; the next run retries it. */
   async scheduled(_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) {
+    const job = (name: string, run: () => Promise<number>) =>
+      run().then(
+        (count) => console.log(`${name}: ${count}`),
+        (error) => console.error(`${name} failed`, error),
+      );
     ctx.waitUntil(
-      refreshRates(env.DB).then(
-        (count) => console.log(`exchange rates refreshed: ${count} quotes`),
-        (error) => console.error('exchange rate refresh failed', error),
-      ),
+      Promise.all([
+        job('exchange rates refreshed', () => refreshRates(env.DB)),
+        job('trash purged', () => purgeExpiredTrash(env)),
+      ]),
     );
   },
 } satisfies ExportedHandler<Bindings>;
