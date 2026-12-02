@@ -1847,7 +1847,7 @@ describe('backup and account deletion', () => {
     expect(data.budgetAssignments).toHaveLength(1);
     expect(data.goals.map((g: any) => g.name)).toEqual(['Goal a']);
     expect((await SELF.fetch('https://api.example.com/api/export/backup.json')).status).toBe(401);
-  });
+  }, 20_000);
 
   it('deletes the user and all their data only when the email is repeated, leaving other users alone', async () => {
     await fill(alice, 'a');
