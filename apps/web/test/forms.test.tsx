@@ -555,13 +555,15 @@ describe('BudgetView', () => {
         id: 'l1',
         name: 'Groceries',
         categoryIds: ['c1'],
+        carry: 'none' as const,
         assigned: '100',
+        carriedIn: '0',
         spent: '130',
         remaining: '-30',
       },
     ],
     unbudgeted: '7',
-    totals: { assigned: '100', spent: '130', remaining: '-30' },
+    totals: { assigned: '100', carriedIn: '0', spent: '130', remaining: '-30' },
   };
   const cats: CategoryDto[] = [{ ...categories[0]!, id: 'c1', name: 'Food', parentId: null, type: 'custom' }];
   beforeEach(() => vi.clearAllMocks());
@@ -593,11 +595,39 @@ describe('BudgetView', () => {
     await userEvent.type(screen.getByLabelText('Line name'), 'Treats');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Food' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
-    expect(apiSend).toHaveBeenCalledWith('POST', '/api/budget/lines', { name: 'Treats', categoryIds: ['c1'] });
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/budget/lines', {
+      name: 'Treats',
+      categoryIds: ['c1'],
+      carry: 'none',
+    });
 
     await userEvent.type(screen.getByLabelText('Line name'), 'Again');
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('one line only');
+  });
+
+  it('sends the chosen carry mode and shows what a line carried in', async () => {
+    apiSend.mockResolvedValue({});
+    const carrying = { ...budget, lines: [{ ...budget.lines[0]!, carry: 'floor' as const, carriedIn: '25' }] };
+    render(<BudgetView budget={carrying} categories={cats} onChanged={vi.fn()} />);
+    expect(screen.getByRole('row', { name: /Groceries/ })).toHaveTextContent('$25.00');
+
+    await userEvent.type(screen.getByLabelText('Line name'), 'Fun');
+    await userEvent.selectOptions(screen.getByLabelText('Carry over to the next month'), 'signed');
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/budget/lines', {
+      name: 'Fun',
+      categoryIds: [],
+      carry: 'signed',
+    });
+  });
+
+  it('copies the assignments of the previous month and reports how many', async () => {
+    apiSend.mockResolvedValue({ copied: 2 });
+    render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Copy assignments from previous month' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/budget/copy', { from: '2025-12', to: '2026-01' });
+    expect(await screen.findByRole('status')).toHaveTextContent('Copied 2 assignments.');
   });
 
   it('asks for a second click before deleting a line', async () => {

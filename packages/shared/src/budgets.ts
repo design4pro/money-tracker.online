@@ -25,3 +25,17 @@ export function lineForCategory(
   }
   return null;
 }
+
+export type BudgetCarryMode = 'none' | 'floor' | 'signed';
+
+/** The months from `from` up to and including `to`, oldest first; empty when `from` is after `to`. */
+export function monthsFromTo(from: string, to: string): string[] {
+  const result: string[] = [];
+  for (let m = from; m <= to; m = nextMonth(m)) result.push(m);
+  return result;
+}
+
+function nextMonth(month: string): string {
+  const [year, mon] = month.split('-').map(Number) as [number, number];
+  return new Date(Date.UTC(year, mon, 1)).toISOString().slice(0, 7);
+}

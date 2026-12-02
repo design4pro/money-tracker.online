@@ -1,3 +1,4 @@
+import type { BudgetCarryMode } from './budgets';
 /** Contract shared by the API, web and mobile apps. */
 export interface HealthResponse {
   status: 'ok';
@@ -64,8 +65,14 @@ export interface BudgetLineDto {
   id: string;
   name: string;
   categoryIds: string[];
-  /** Decimal strings in the base currency. `spent` is expenses minus refunds (income) in the line's categories. */
+  /** What of a month's leftover moves on: nothing, a surplus only (`floor`), or a surplus and an overspend. */
+  carry: BudgetCarryMode;
+  /**
+   * Decimal strings in the base currency. `spent` is expenses minus refunds (income) in the line's categories;
+   * `remaining` is `assigned` plus `carriedIn` minus `spent`.
+   */
   assigned: string;
+  carriedIn: string;
   spent: string;
   remaining: string;
 }
@@ -76,7 +83,7 @@ export interface BudgetDto {
   lines: BudgetLineDto[];
   /** Spending in categories that no line claims. */
   unbudgeted: string;
-  totals: { assigned: string; spent: string; remaining: string };
+  totals: { assigned: string; carriedIn: string; spent: string; remaining: string };
 }
 
 export interface GoalAccountDto {
