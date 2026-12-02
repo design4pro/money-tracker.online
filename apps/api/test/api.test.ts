@@ -802,3 +802,80 @@ describe('trashing transfers', () => {
     expect((await bob.json(`/api/transfers/${transferId}/trash`, { method: 'POST' })).status).toBe(404);
   });
 });
+
+describe('tags', () => {
+  const tag = async (client: Client, name: string, color?: string) =>
+    (await client.json('/api/tags', { body: { name, ...(color && { color }) } })).body;
+
+  it('creates, renames and deletes tags, refusing a duplicate name per user', async () => {
+    const trip = await tag(alice, 'Trip');
+    expect(trip).toMatchObject({ name: 'Trip', color: '#6b7280', usage: 0 });
+    expect((await alice.json('/api/tags', { body: { name: 'Trip' } })).status).toBe(409);
+    expect((await bob.json('/api/tags', { body: { name: 'Trip' } })).status).toBe(201);
+    expect((await alice.json('/api/tags', { body: { name: 'x', color: 'red' } })).status).toBe(422);
+
+    const renamed = await alice.json(`/api/tags/${trip.id}`, {
+      method: 'PATCH',
+      body: { name: 'Holiday', color: '#ff0000' },
+    });
+    expect(renamed.body).toEqual({ id: trip.id, name: 'Holiday', color: '#ff0000' });
+    expect((await bob.json(`/api/tags/${trip.id}`, { method: 'PATCH', body: { name: 'Mine' } })).status).toBe(404);
+    expect((await alice.json(`/api/tags/${trip.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json<unknown[]>('/api/tags')).body).toEqual([]);
+    expect((await bob.json<unknown[]>('/api/tags')).body).toHaveLength(1);
+  });
+
+  it('puts tags on transactions, lists them, filters by tag and counts usage', async () => {
+    const account = await createAccount(alice);
+    const a = await tag(alice, 'Alpha');
+    const b = await tag(alice, 'Beta');
+    const first = (await alice.json('/api/transactions', { body: { ...expense(account.id, '5'), note: 'one' } })).body;
+    const second = (
+      await alice.json('/api/transactions', {
+        body: { ...expense(account.id, '6', '2026-01-11T12:00:00.000Z'), note: 'two' },
+      })
+    ).body;
+
+    const put = (id: string, tagIds: string[]) =>
+      alice.json(`/api/transactions/${id}/tags`, { method: 'PUT', body: { tagIds } });
+    expect((await put(first.id, [a.id, b.id, a.id])).body.tagIds).toEqual([a.id, b.id]);
+    await put(second.id, [b.id]);
+
+    type Row = { note: string; tagIds: string[] };
+    const list = async (query = '') => (await alice.json<{ items: Row[] }>(`/api/transactions${query}`)).body.items;
+    expect((await list()).map((t) => [t.note, [...t.tagIds].sort()])).toEqual([
+      ['two', [b.id]],
+      ['one', [a.id, b.id].sort()],
+    ]);
+    expect((await list(`?tagId=${a.id}`)).map((t) => t.note)).toEqual(['one']);
+    expect((await list(`?tagId=${b.id}`)).map((t) => t.note)).toEqual(['two', 'one']);
+
+    const usage = (await alice.json<{ name: string; usage: number }[]>('/api/tags')).body;
+    expect(usage.map((t) => [t.name, t.usage])).toEqual([
+      ['Alpha', 1],
+      ['Beta', 2],
+    ]);
+
+    await put(first.id, []);
+    expect(await list(`?tagId=${a.id}`)).toEqual([]);
+    // Deleting a tag removes it from the transactions but keeps them.
+    await alice.json(`/api/tags/${b.id}`, { method: 'DELETE' });
+    expect((await list()).map((t) => t.tagIds)).toEqual([[], []]);
+  });
+
+  it('refuses another user’s tags and transactions', async () => {
+    const account = await createAccount(alice);
+    const mine = await tag(alice, 'Mine');
+    const theirs = await tag(bob, 'Theirs');
+    const tx = (await alice.json('/api/transactions', { body: expense(account.id, '5') })).body;
+    expect(
+      (await alice.json(`/api/transactions/${tx.id}/tags`, { method: 'PUT', body: { tagIds: [theirs.id] } })).status,
+    ).toBe(404);
+    expect(
+      (await bob.json(`/api/transactions/${tx.id}/tags`, { method: 'PUT', body: { tagIds: [theirs.id] } })).status,
+    ).toBe(404);
+    expect(
+      (await alice.json(`/api/transactions/${tx.id}/tags`, { method: 'PUT', body: { tagIds: [mine.id] } })).status,
+    ).toBe(200);
+  });
+});

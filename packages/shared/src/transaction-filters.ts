@@ -11,6 +11,7 @@ export interface TransactionFilters {
   maxAmount?: string;
   q?: string;
   isPlanned?: boolean;
+  tagId?: string;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,6 +37,7 @@ export function transactionQuery(filters: TransactionFilters, extra: { cursor?: 
   set('minAmount', filters.minAmount);
   set('maxAmount', filters.maxAmount);
   set('q', filters.q);
+  set('tagId', filters.tagId);
   if (filters.isPlanned !== undefined) query.set('isPlanned', String(filters.isPlanned));
   return query;
 }

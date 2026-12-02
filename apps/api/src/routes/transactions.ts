@@ -7,7 +7,7 @@ import { NotFoundError } from '@mt/ledger';
 import { descendantIds } from '@mt/shared';
 
 import type { AppEnv } from '../env';
-import { getDb } from '../lib/db';
+import { getDb, type Db } from '../lib/db';
 import { assertOwnCategory } from '../lib/ownership';
 import { accountCurrency, computeRefAmount } from '../lib/ref-amount';
 import { isoDateTime, moneyString, validate } from '../lib/validation';
@@ -70,11 +70,27 @@ const listQuery = z.object({
   maxAmount: moneyString.optional(),
   /** Substring of the note, case-insensitive for ASCII letters (SQLite LIKE). */
   q: z.string().trim().min(1).max(200).optional(),
+  /** Only transactions carrying this tag. */
+  tagId: z.string().optional(),
   isPlanned: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** Cursor from the previous page's `nextCursor`. */
   cursor: z.string().optional(),
 });
+
+/** Tag ids per transaction for one page of rows; the ids are looked up in chunks within D1's bound-parameter limit. */
+async function tagIdsByTransaction(db: Db, ids: string[]): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>();
+  for (let i = 0; i < ids.length; i += MAX_BULK_IDS) {
+    const rows = await db
+      .select()
+      .from(schema.transactionTags)
+      .where(inArray(schema.transactionTags.transactionId, ids.slice(i, i + MAX_BULK_IDS)));
+    for (const { transactionId, tagId } of rows)
+      result.set(transactionId, [...(result.get(transactionId) ?? []), tagId]);
+  }
+  return result;
+}
 
 /** Escapes `%`, `_` and the escape character so user text matches literally in a LIKE pattern. */
 function escapeLike(text: string): string {
@@ -122,6 +138,15 @@ export const transactionsRoute = new Hono<AppEnv>()
           query.maxAmount ? sql`CAST(${t.amount} AS REAL) <= CAST(${query.maxAmount} AS REAL)` : undefined,
           query.q ? sql`${t.note} LIKE ${`%${escapeLike(query.q)}%`} ESCAPE '\\'` : undefined,
           query.isPlanned ? eq(t.isPlanned, query.isPlanned === 'true') : undefined,
+          query.tagId
+            ? inArray(
+                t.id,
+                db
+                  .select({ id: schema.transactionTags.transactionId })
+                  .from(schema.transactionTags)
+                  .where(eq(schema.transactionTags.tagId, query.tagId)),
+              )
+            : undefined,
           query.trashed === 'true' ? isNotNull(t.deletedAt) : isNull(t.deletedAt),
           cursor
             ? or(lt(t.time, new Date(cursor.time)), and(eq(t.time, new Date(cursor.time)), lt(t.id, cursor.id)))
@@ -133,8 +158,12 @@ export const transactionsRoute = new Hono<AppEnv>()
 
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
+    const tagIds = await tagIdsByTransaction(
+      db,
+      page.map((row) => row.id),
+    );
     return c.json({
-      items: page,
+      items: page.map((row) => ({ ...row, tagIds: tagIds.get(row.id) ?? [] })),
       nextCursor: rows.length > query.limit && last ? `${last.time.getTime()}:${last.id}` : null,
     });
   })

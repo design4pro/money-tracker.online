@@ -24,6 +24,7 @@ import { BaseCurrencyForm } from '~/components/base-currency-form';
 import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
+import { TagsPanel } from '~/components/tags-panel';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransferForm } from '~/components/transfer-form';
 import { ApiError } from '~/lib/api-client';
@@ -427,5 +428,38 @@ describe('TransferForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('two different accounts');
     expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('TagsPanel', () => {
+  const tags = [{ id: 't1', name: 'Trip', color: '#ff0000', usage: 2 }];
+  beforeEach(() => vi.clearAllMocks());
+
+  it('adds a tag with its color and says when the name is taken', async () => {
+    apiSend.mockRejectedValueOnce(new ApiError('Request failed (409)', 409));
+    const onChanged = vi.fn();
+    render(<TagsPanel tags={tags} onChanged={onChanged} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Trip');
+    await userEvent.click(screen.getByRole('button', { name: 'Add tag' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/tags', { name: 'Trip', color: '#6b7280' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('renames through the same form and asks twice before deleting', async () => {
+    apiSend.mockResolvedValue({});
+    const onChanged = vi.fn();
+    render(<TagsPanel tags={tags} onChanged={onChanged} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Rename tag Trip' }));
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+    await userEvent.clear(screen.getByLabelText('Name'));
+    await userEvent.type(screen.getByLabelText('Name'), 'Holiday');
+    await userEvent.click(screen.getByRole('button', { name: 'Save tag' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/tags/t1', { name: 'Holiday', color: '#ff0000' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete tag Trip' }));
+    expect(apiSend).not.toHaveBeenCalledWith('DELETE', expect.anything());
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete tag Trip' }));
+    expect(apiSend).toHaveBeenCalledWith('DELETE', '/api/tags/t1');
   });
 });

@@ -9,6 +9,7 @@ import {
   type AccountDto,
   type CategoryDto,
   type TransactionDto,
+  type TagDto,
   type TransactionFilters,
   type TransactionPageDto,
 } from '@mt/shared';
@@ -19,6 +20,8 @@ const label = (transaction: TransactionDto) => transaction.note ?? transaction.i
 interface Props {
   accounts: AccountDto[];
   categories: CategoryDto[];
+  /** Names the tag ids of each row; the column is hidden when empty. */
+  tags?: TagDto[];
   initialPage: TransactionPageDto;
   /** The filters `initialPage` was loaded with; further pages are loaded with the same ones. */
   filters?: TransactionFilters;
@@ -40,6 +43,7 @@ interface Props {
 export function TransactionsTable({
   accounts,
   categories,
+  tags = [],
   initialPage,
   filters = {},
   onEdit,
@@ -54,6 +58,7 @@ export function TransactionsTable({
   const [loading, setLoading] = useState(false);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
   const categoryNames = new Map(categories.map((category) => [category.id, categoryPath(category.id, categories)]));
+  const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const selectable = items.filter((t) => !t.transferId);
   const hasActions = Boolean(onEdit || onTrash || onRestore);
 
@@ -96,6 +101,7 @@ export function TransactionsTable({
             <TableHead scope="col">Account</TableHead>
             <TableHead scope="col">Category</TableHead>
             <TableHead scope="col">Note</TableHead>
+            {tags.length > 0 && <TableHead scope="col">Tags</TableHead>}
             <TableHead scope="col" className="text-right">
               Amount
             </TableHead>
@@ -132,6 +138,14 @@ export function TransactionsTable({
                 {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
                 {transaction.note ?? ''}
               </TableCell>
+              {tags.length > 0 && (
+                <TableCell>
+                  {transaction.tagIds
+                    .map((tagId) => tagNames.get(tagId))
+                    .filter(Boolean)
+                    .join(', ')}
+                </TableCell>
+              )}
               {/* The API stores amounts as positive decimals; the type carries the direction. */}
               <TableCell className="text-right">
                 <Money
