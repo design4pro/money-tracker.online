@@ -8,6 +8,7 @@ export async function resetDatabase() {
   await env.DB.batch(
     [
       'exchange_rates',
+      'user_currencies',
       'balances',
       'transactions',
       'accounts',

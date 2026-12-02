@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { BaseCurrencyForm } from '~/components/base-currency-form';
+import { UserCurrenciesForm } from '~/components/user-currencies-form';
 import { getSettingsFn, listCurrenciesFn } from '~/server/api';
 
 export const Route = createFileRoute('/_app/settings')({
@@ -20,6 +21,11 @@ function SettingsPage() {
       <BaseCurrencyForm
         currencies={currencies}
         baseCurrencyCode={settings.baseCurrencyCode}
+        onSaved={() => router.invalidate()}
+      />
+      <UserCurrenciesForm
+        currencies={currencies}
+        selected={settings.currencyCodes}
         onSaved={() => router.invalidate()}
       />
     </>

@@ -65,16 +65,31 @@ describe('authentication', () => {
 });
 
 describe('currencies and settings', () => {
+  it('stores the currencies a user works with, per user, and replaces the list as a whole', async () => {
+    const put = (client: Client, codes: string[]) =>
+      client.json('/api/settings/currencies', { method: 'PUT', body: { codes } });
+    expect((await put(alice, ['PLN', 'USD', 'PLN'])).body).toEqual({ currencyCodes: ['PLN', 'USD'] });
+    expect((await alice.json('/api/settings')).body.currencyCodes).toEqual(['PLN', 'USD']);
+    expect((await bob.json('/api/settings')).body.currencyCodes).toEqual([]);
+
+    expect((await put(alice, ['EUR'])).status).toBe(200);
+    expect((await alice.json('/api/settings')).body.currencyCodes).toEqual(['EUR']);
+    expect((await put(alice, ['ZZZ'])).status).toBe(422);
+    expect((await alice.json('/api/settings')).body.currencyCodes).toEqual(['EUR']);
+    expect((await put(alice, [])).status).toBe(200);
+    expect((await alice.json('/api/settings')).body.currencyCodes).toEqual([]);
+  });
+
   it('lists the seeded currencies', async () => {
     const { body } = await alice.json<{ code: string }[]>('/api/currencies');
     expect(body.map((c) => c.code)).toEqual(expect.arrayContaining(['USD', 'PLN', 'JPY']));
   });
 
   it('stores the base currency per user', async () => {
-    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: null });
+    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: null, currencyCodes: [] });
     expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } })).status).toBe(200);
-    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: 'PLN' });
-    expect((await bob.json('/api/settings')).body).toEqual({ baseCurrencyCode: null });
+    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: 'PLN', currencyCodes: [] });
+    expect((await bob.json('/api/settings')).body).toEqual({ baseCurrencyCode: null, currencyCodes: [] });
     expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'ZZZ' } })).status).toBe(422);
   });
 });

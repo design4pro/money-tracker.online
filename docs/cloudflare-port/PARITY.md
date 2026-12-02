@@ -65,7 +65,7 @@ Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, rese
 | Waluta bazowa uzytkownika (UI)                                   | Zrobione | -                   |                                                  |
 | Kursy dzienne (Frankfurter/EBC, Cron), kursy krzyzowe przez EUR  | Zrobione | -                   |                                                  |
 | Automatyczny `refAmount`                                         | Zrobione | -                   |                                                  |
-| Waluty wybrane przez uzytkownika (`users-currencies`)            | Brak     | P0 / S              | Ogranicza listy wyboru do uzywanych walut        |
+| Waluty wybrane przez uzytkownika (`users-currencies`)            | Zrobione | -                   | Ogranicza liste przy dodawaniu konta             |
 | Wlasne kursy uzytkownika (`user-exchange-rates`)                 | Brak     | P2 / S              | Nadpisuje kurs dostawcy                          |
 | Krypto i inne zrodla kursow (CoinGecko, HTTP)                    | Brak     | P2 / M              | Zalezy od inwestycji                             |
 | Przeliczenie po zmianie waluty bazowej (`balance-revalue-sweep`) | Brak     | P1 / M              | Cron + Queue; dzis zmiana nie przelicza historii |
