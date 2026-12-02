@@ -69,6 +69,34 @@ export interface BudgetDto {
   totals: { assigned: string; spent: string; remaining: string };
 }
 
+export interface GoalAccountDto {
+  accountId: string;
+  /** Exactly one of `sharePercent` and `fixedAmount` is set. */
+  sharePercent: string | null;
+  fixedAmount: string | null;
+  /** What the account currently backs for this goal, in the goal's currency. */
+  backed: string;
+}
+
+export interface GoalDto {
+  id: string;
+  name: string;
+  currencyCode: string;
+  targetAmount: string;
+  /** `YYYY-MM-DD` or null. */
+  targetDate: string | null;
+  status: 'active' | 'paused' | 'archived';
+  accounts: GoalAccountDto[];
+  backed: string;
+  /** Target minus backed, never below zero. */
+  remaining: string;
+  /** Whole percent of the target, capped at 100. */
+  percent: number;
+  progress: 'no_accounts' | 'in_progress' | 'reached' | 'overdue';
+  /** Remaining divided by the months left until the target date (at least one); null without a date or once reached. */
+  monthlyNeeded: string | null;
+}
+
 export interface TransactionPageDto {
   items: TransactionDto[];
   nextCursor: string | null;

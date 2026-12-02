@@ -151,9 +151,15 @@ Pierwszy wycinek (miesieczny budzet z limitami na kategorie) jest zrobiony: jede
 
 ## 8. Cele
 
-| Funkcja                             | Status | Priorytet / wysilek | Zaleznosci i uwagi         |
-| ----------------------------------- | ------ | ------------------- | -------------------------- |
-| Cele, konta celu, postep, szczegoly | Brak   | P1 / M              | Cron `goals-reached-check` |
+Pierwszy wycinek jest zrobiony: cel w jednej walucie z kwota docelowa i opcjonalna data, wspierany przez konta w tej samej walucie. Konto wspiera cel udzialem procentowym albo kwota stala; kwoty stale sa pobierane z salda najpierw (w kolejnosci tworzenia celow), udzialy dziela reszte, suma udzialow na koncie nie przekracza 100% (cele zarchiwizowane nie trzymaja udzialu). Postep, brakujaca kwota i miesieczna kwota potrzebna do daty sa liczone na zywo.
+
+| Funkcja                                                                | Status   | Priorytet / wysilek | Zaleznosci i uwagi                           |
+| ---------------------------------------------------------------------- | -------- | ------------------- | -------------------------------------------- |
+| Cele, konta celu (udzial lub kwota stala), postep, strona              | Zrobione | -                   | `GET/POST /goals`, `PUT /goals/:id/accounts` |
+| Konta w innej walucie niz cel (przeliczenie po kursie)                 | Brak     | P1 / S              | Dzis konto musi miec walute celu             |
+| Osiagniecie celu: `achievedAt`, okres trzymania, `goals-reached-check` | Brak     | P2 / M              | Cron; dzis "osiagniety" jest liczony na zywo |
+| Planowana wplata miesieczna, status wzgledem planu (ahead/behind)      | Brak     | P2 / M              | Wymaga historii sald                         |
+| Kolejnosc reczna celow, logo celu                                      | Brak     | P3 / S              |                                              |
 
 ## 9. Platnosci cykliczne
 

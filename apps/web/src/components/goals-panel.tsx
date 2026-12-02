@@ -1,0 +1,323 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { FormError } from '~/components/form-error';
+import { Money } from '~/components/money';
+import { Button } from '~/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Input } from '~/components/ui/input';
+import { Label } from '~/components/ui/label';
+import { Select } from '~/components/ui/select';
+import { ApiError, apiSend } from '~/lib/api-client';
+
+import type { AccountDto, GoalDto } from '@mt/shared';
+
+interface Props {
+  goals: GoalDto[];
+  accounts: AccountDto[];
+  onChanged: () => void | Promise<void>;
+}
+
+const PROGRESS_TEXT: Record<GoalDto['progress'], string> = {
+  no_accounts: 'No accounts linked',
+  in_progress: 'In progress',
+  reached: 'Reached',
+  overdue: 'Past the target date',
+};
+
+const ERRORS: Record<string, string> = {
+  share_over_capacity: 'The shares of this account would add up to more than 100% across your goals.',
+  account_currency_mismatch: 'An account must be in the same currency as the goal.',
+};
+
+/** Creates, edits and deletes savings goals and chooses which accounts back each of them. */
+export function GoalsPanel({ goals, accounts, onChanged }: Props) {
+  const id = useId();
+  const nameField = useRef<HTMLInputElement>(null);
+  const [editing, setEditing] = useState<GoalDto | null>(null);
+  const [linking, setLinking] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const currencies = [...new Set(accounts.map((a) => a.currencyCode))].sort();
+
+  // The form is reused for editing, so focus moves into it when a goal is picked (WCAG 2.4.3).
+  useEffect(() => {
+    if (editing) nameField.current?.focus();
+  }, [editing]);
+
+  async function run(call: () => Promise<unknown>, after?: () => void) {
+    setError(null);
+    setPending(true);
+    try {
+      await call();
+      after?.();
+      await onChanged();
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : undefined;
+      setError((code && ERRORS[code]) || (e instanceof Error ? e.message : 'Something went wrong. Try again.'));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const body = {
+      name: String(data.get('name')).trim(),
+      targetAmount: String(data.get('targetAmount')).trim(),
+      targetDate: String(data.get('targetDate')) || null,
+    };
+    void run(
+      () =>
+        editing
+          ? apiSend('PATCH', `/api/goals/${editing.id}`, body)
+          : apiSend('POST', '/api/goals', { ...body, currencyCode: String(data.get('currencyCode')) }),
+      () => {
+        setEditing(null);
+        form.reset();
+      },
+    );
+  }
+
+  function handleLinks(event: FormEvent<HTMLFormElement>, goal: GoalDto) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const links: { accountId: string; sharePercent?: string; fixedAmount?: string }[] = [];
+    for (const account of accounts.filter((a) => a.currencyCode === goal.currencyCode)) {
+      const mode = String(data.get(`mode-${account.id}`));
+      const value = String(data.get(`value-${account.id}`)).trim();
+      if (mode === 'share') links.push({ accountId: account.id, sharePercent: value });
+      if (mode === 'fixed') links.push({ accountId: account.id, fixedAmount: value });
+    }
+    void run(
+      () => apiSend('PUT', `/api/goals/${goal.id}/accounts`, { accounts: links }),
+      () => setLinking(null),
+    );
+  }
+
+  return (
+    <>
+      {accounts.length === 0 ? (
+        <p className="mb-6 text-muted-foreground">Add an account first. A goal is backed by your accounts.</p>
+      ) : (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="text-lg">{editing ? `Edit goal ${editing.name}` : 'Add goal'}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              key={editing?.id ?? 'new'}
+              onSubmit={handleSubmit}
+              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"
+            >
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-name`}>Goal name</Label>
+                <Input
+                  id={`${id}-name`}
+                  name="name"
+                  ref={nameField}
+                  required
+                  maxLength={100}
+                  defaultValue={editing?.name ?? ''}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-target`}>Target amount</Label>
+                <Input
+                  id={`${id}-target`}
+                  name="targetAmount"
+                  inputMode="decimal"
+                  required
+                  defaultValue={editing?.targetAmount ?? ''}
+                />
+              </div>
+              {!editing && (
+                <div className="grid gap-2">
+                  <Label htmlFor={`${id}-currency`}>Goal currency</Label>
+                  <Select id={`${id}-currency`} name="currencyCode">
+                    {currencies.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-date`}>Target date</Label>
+                <Input id={`${id}-date`} name="targetDate" type="date" defaultValue={editing?.targetDate ?? ''} />
+              </div>
+              <div className="flex items-end gap-2">
+                <Button type="submit" disabled={pending}>
+                  {editing ? 'Save goal' : 'Add goal'}
+                </Button>
+                {editing && (
+                  <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+      <FormError message={error} />
+
+      {goals.length === 0 ? (
+        <p className="text-muted-foreground">No goals yet.</p>
+      ) : (
+        <ul className="grid gap-4">
+          {goals.map((goal) => (
+            <li key={goal.id}>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">{goal.name}</CardTitle>
+                </CardHeader>
+                <CardContent className="grid gap-3">
+                  <progress
+                    value={goal.percent}
+                    max={100}
+                    aria-label={`Progress of ${goal.name}`}
+                    className="h-3 w-full"
+                  />
+                  <p>
+                    <Money amount={goal.backed} currency={goal.currencyCode} /> of{' '}
+                    <Money amount={goal.targetAmount} currency={goal.currencyCode} /> ({goal.percent}%)
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {PROGRESS_TEXT[goal.progress]}
+                    {goal.status !== 'active' && `, ${goal.status}`}
+                    {goal.targetDate && `, target ${goal.targetDate}`}
+                    {goal.monthlyNeeded && (
+                      <>
+                        , <Money amount={goal.monthlyNeeded} currency={goal.currencyCode} /> a month needed
+                      </>
+                    )}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Label htmlFor={`${id}-status-${goal.id}`} className="sr-only">
+                      {`Status of ${goal.name}`}
+                    </Label>
+                    <Select
+                      id={`${id}-status-${goal.id}`}
+                      className="w-32"
+                      value={goal.status}
+                      disabled={pending}
+                      onChange={(e) => run(() => apiSend('PATCH', `/api/goals/${goal.id}`, { status: e.target.value }))}
+                    >
+                      <option value="active">Active</option>
+                      <option value="paused">Paused</option>
+                      <option value="archived">Archived</option>
+                    </Select>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Edit goal ${goal.name}`}
+                      onClick={() => setEditing(goal)}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-expanded={linking === goal.id}
+                      aria-label={`Accounts of ${goal.name}`}
+                      onClick={() => setLinking(linking === goal.id ? null : goal.id)}
+                    >
+                      Accounts
+                    </Button>
+                    {confirming === goal.id ? (
+                      <>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          disabled={pending}
+                          aria-label={`Confirm delete goal ${goal.name}`}
+                          onClick={() =>
+                            run(
+                              () => apiSend('DELETE', `/api/goals/${goal.id}`),
+                              () => setConfirming(null),
+                            )
+                          }
+                        >
+                          Confirm delete
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Delete goal ${goal.name}`}
+                        onClick={() => setConfirming(goal.id)}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </div>
+                  {linking === goal.id && (
+                    <LinksForm goal={goal} accounts={accounts} pending={pending} onSubmit={handleLinks} />
+                  )}
+                </CardContent>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** One row per account in the goal's currency: not used, a share of what is left, or a fixed amount. */
+function LinksForm({
+  goal,
+  accounts,
+  pending,
+  onSubmit,
+}: {
+  goal: GoalDto;
+  accounts: AccountDto[];
+  pending: boolean;
+  onSubmit: (event: FormEvent<HTMLFormElement>, goal: GoalDto) => void;
+}) {
+  const matching = accounts.filter((a) => a.currencyCode === goal.currencyCode);
+  return (
+    <form onSubmit={(event) => onSubmit(event, goal)} className="grid gap-3" aria-label={`Accounts of ${goal.name}`}>
+      {matching.map((account) => {
+        const current = goal.accounts.find((a) => a.accountId === account.id);
+        const mode = current ? (current.sharePercent ? 'share' : 'fixed') : 'none';
+        return (
+          <div key={account.id} className="flex flex-wrap items-center gap-2">
+            <span className="w-40">{account.name}</span>
+            <Select
+              name={`mode-${account.id}`}
+              aria-label={`How ${account.name} backs ${goal.name}`}
+              defaultValue={mode}
+              className="w-44"
+            >
+              <option value="none">Not used</option>
+              <option value="share">Share of the rest (%)</option>
+              <option value="fixed">Fixed amount</option>
+            </Select>
+            <Input
+              name={`value-${account.id}`}
+              inputMode="decimal"
+              aria-label={`Value for ${account.name}`}
+              className="w-28"
+              defaultValue={current?.sharePercent ?? current?.fixedAmount ?? ''}
+            />
+          </div>
+        );
+      })}
+      {matching.length === 0 && <p className="text-sm text-muted-foreground">No account in {goal.currencyCode} yet.</p>}
+      <div>
+        <Button type="submit" disabled={pending || matching.length === 0}>
+          Save accounts
+        </Button>
+      </div>
+    </form>
+  );
+}

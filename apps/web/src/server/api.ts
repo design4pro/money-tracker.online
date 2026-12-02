@@ -9,6 +9,7 @@ import type {
   SessionUserDto,
   SettingsDto,
   BudgetDto,
+  GoalDto,
   PayeeDto,
   TagDto,
   TransactionFilters,
@@ -63,6 +64,11 @@ export const getBudgetFn = createServerFn({ method: 'GET' })
     const { data } = await apiGet<BudgetDto>(`/api/budget${input.month ? `?month=${input.month}` : ''}`);
     return data;
   });
+
+export const listGoalsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<GoalDto[]> => {
+  const { data } = await apiGet<GoalDto[]>('/api/goals');
+  return data ?? [];
+});
 
 export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<SettingsDto> => {
   const { data } = await apiGet<SettingsDto>('/api/settings');
