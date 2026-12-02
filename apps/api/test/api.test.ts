@@ -736,3 +736,54 @@ describe('account balance adjustment and deletion', () => {
     expect((await bob.json(`/api/accounts/${used.id}`, { method: 'DELETE' })).status).toBe(404);
   });
 });
+
+describe('trashing transfers', () => {
+  it('moves both legs and both balances together, and lists the legs with their transfer id', async () => {
+    const a = await createAccount(alice, { initialBalance: '100' });
+    const b = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const { transferId } = (
+      await alice.json('/api/transfers', {
+        body: {
+          fromAccountId: a.id,
+          toAccountId: b.id,
+          fromAmount: '25',
+          toAmount: '25',
+          time: '2026-01-10T12:00:00.000Z',
+        },
+      })
+    ).body;
+    const balances = async () => [
+      (await alice.json(`/api/accounts/${a.id}`)).body.currentBalance,
+      (await alice.json(`/api/accounts/${b.id}`)).body.currentBalance,
+    ];
+
+    const listed = (await alice.json<{ items: { transferId: string | null }[] }>('/api/transactions')).body.items;
+    expect(listed.map((t) => t.transferId)).toEqual([transferId, transferId]);
+
+    expect((await alice.json(`/api/transfers/${transferId}/trash`, { method: 'POST' })).status).toBe(204);
+    expect(await balances()).toEqual(['100', '0']);
+    expect((await alice.json<{ items: unknown[] }>('/api/transactions')).body.items).toHaveLength(0);
+    expect((await alice.json<{ items: unknown[] }>('/api/transactions?trashed=true')).body.items).toHaveLength(2);
+
+    expect((await alice.json(`/api/transfers/${transferId}/restore`, { method: 'POST' })).status).toBe(204);
+    expect(await balances()).toEqual(['75', '25']);
+  });
+
+  it('answers 404 for an unknown transfer or another user’s transfer', async () => {
+    const a = await createAccount(alice, { initialBalance: '100' });
+    const b = await createAccount(alice, { name: 'Savings' });
+    const { transferId } = (
+      await alice.json('/api/transfers', {
+        body: {
+          fromAccountId: a.id,
+          toAccountId: b.id,
+          fromAmount: '5',
+          toAmount: '5',
+          time: '2026-01-10T12:00:00.000Z',
+        },
+      })
+    ).body;
+    expect((await alice.json('/api/transfers/missing/trash', { method: 'POST' })).status).toBe(404);
+    expect((await bob.json(`/api/transfers/${transferId}/trash`, { method: 'POST' })).status).toBe(404);
+  });
+});

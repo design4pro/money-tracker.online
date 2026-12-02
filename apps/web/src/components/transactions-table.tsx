@@ -55,6 +55,7 @@ export function TransactionsTable({
   const [loading, setLoading] = useState(false);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
   const categoryNames = new Map(categories.map((category) => [category.id, categoryPath(category.id, categories)]));
+  const selectable = items.filter((t) => !t.transferId);
   const hasActions = Boolean(onEdit || onTrash || onRestore);
 
   async function loadMore() {
@@ -82,10 +83,10 @@ export function TransactionsTable({
                   type="checkbox"
                   aria-label="Select all transactions on this page"
                   className="size-5"
-                  checked={items.length > 0 && items.every((t) => selection.selected.has(t.id))}
+                  checked={selectable.length > 0 && selectable.every((t) => selection.selected.has(t.id))}
                   onChange={(event) =>
                     selection.onToggleAll(
-                      items.map((t) => t.id),
+                      selectable.map((t) => t.id),
                       event.target.checked,
                     )
                   }
@@ -111,13 +112,16 @@ export function TransactionsTable({
             <TableRow key={transaction.id}>
               {selection && (
                 <TableCell>
-                  <input
-                    type="checkbox"
-                    aria-label={`Select transaction ${label(transaction)}`}
-                    className="size-5"
-                    checked={selection.selected.has(transaction.id)}
-                    onChange={() => selection.onToggle(transaction.id)}
-                  />
+                  {/* Transfer legs only change together, so bulk actions never include them. */}
+                  {!transaction.transferId && (
+                    <input
+                      type="checkbox"
+                      aria-label={`Select transaction ${label(transaction)}`}
+                      className="size-5"
+                      checked={selection.selected.has(transaction.id)}
+                      onChange={() => selection.onToggle(transaction.id)}
+                    />
+                  )}
                 </TableCell>
               )}
               <TableCell>
@@ -125,7 +129,10 @@ export function TransactionsTable({
               </TableCell>
               <TableCell>{accountNames.get(transaction.accountId) ?? transaction.accountId}</TableCell>
               <TableCell>{(transaction.categoryId && categoryNames.get(transaction.categoryId)) || ''}</TableCell>
-              <TableCell>{transaction.note ?? ''}</TableCell>
+              <TableCell>
+                {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
+                {transaction.note ?? ''}
+              </TableCell>
               {/* The API stores amounts as positive decimals; the type carries the direction. */}
               <TableCell
                 className={cn('text-right tabular-nums', transaction.type === 'expense' && 'text-destructive')}
@@ -135,7 +142,7 @@ export function TransactionsTable({
               </TableCell>
               {hasActions && (
                 <TableCell className="whitespace-nowrap">
-                  {onEdit && (
+                  {onEdit && !transaction.transferId && (
                     <Button
                       variant="ghost"
                       size="sm"

@@ -75,6 +75,8 @@ test('filters narrow the list, survive a reload and can be reset', async ({ page
   await expect(page.getByRole('row', { name: /Coffee/ })).toHaveCount(0);
 
   await page.reload();
+  // A click before hydration is lost, so wait for the handlers first.
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await expect(filters.getByLabel('Minimum value')).toHaveValue('10');
   await expect(page.getByRole('row', { name: /Coffee/ })).toHaveCount(0);
 
