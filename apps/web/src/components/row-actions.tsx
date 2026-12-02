@@ -1,0 +1,130 @@
+import { Ellipsis, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Button } from '~/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '~/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
+import { cn } from '~/lib/utils';
+
+export interface RowAction {
+  /** Visible text of the menu item, such as "Archive". */
+  label: string;
+  onSelect: () => void;
+  icon?: LucideIcon;
+  destructive?: boolean;
+  disabled?: boolean;
+}
+
+/**
+ * The one pattern for actions on a row: the most frequent action as an icon button, the rest in a "…" menu, with
+ * destructive items last behind a separator. `name` completes the accessible names, e.g. "transaction Coffee".
+ *
+ * With `collapse`, the menu also lists the primary action first, and inside an `@container` narrower than 48rem
+ * (the list layout) the icon button steps aside, so a phone row keeps a single 44px trigger.
+ */
+export function RowActions({
+  name,
+  primary,
+  items = [],
+  collapse = false,
+}: {
+  name: string;
+  primary?: { label: string; icon: LucideIcon; onSelect: () => void; disabled?: boolean };
+  items?: RowAction[];
+  collapse?: boolean;
+}) {
+  const folds = collapse && primary !== undefined && items.length > 0;
+  const regular = [...(folds && primary ? [primary as RowAction] : []), ...items].filter((item) => !item.destructive);
+  const destructive = items.filter((item) => item.destructive);
+  return (
+    <div className="flex items-center justify-end gap-0.5">
+      {primary && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`${primary.label} ${name}`}
+          title={primary.label}
+          className={cn(folds && '@max-3xl:hidden')}
+          disabled={primary.disabled}
+          onClick={primary.onSelect}
+        >
+          <primary.icon aria-hidden="true" />
+        </Button>
+      )}
+      {items.length > 0 && (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label={`More actions for ${name}`} title="More actions">
+              <Ellipsis aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-44">
+            {regular.map((item) => (
+              <MenuItem key={item.label} item={item} />
+            ))}
+            {regular.length > 0 && destructive.length > 0 && <DropdownMenuSeparator />}
+            {destructive.map((item) => (
+              <MenuItem key={item.label} item={item} />
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+}
+
+function MenuItem({ item }: { item: RowAction }) {
+  const Icon = item.icon;
+  return (
+    <DropdownMenuItem
+      variant={item.destructive ? 'destructive' : 'default'}
+      disabled={item.disabled}
+      onSelect={item.onSelect}
+      className="pointer-coarse:min-h-11"
+    >
+      {Icon && <Icon aria-hidden="true" />}
+      {item.label}
+    </DropdownMenuItem>
+  );
+}
+
+/** Asks before an action that cannot be undone. The confirm button names the action, e.g. "Delete payee". */
+export function ConfirmDialog({
+  open,
+  title,
+  children,
+  confirmLabel,
+  pending = false,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  title: string;
+  children?: ReactNode;
+  confirmLabel: string;
+  pending?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
+      <DialogContent className="sm:max-w-md" {...(children ? {} : { 'aria-describedby': undefined })}>
+        <DialogTitle className="pr-10 font-heading text-lg font-semibold">{title}</DialogTitle>
+        {children && <DialogDescription asChild>{<div className="grid gap-2">{children}</div>}</DialogDescription>}
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="destructive" disabled={pending} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
