@@ -184,3 +184,7 @@ packages/docs/scripts/capture/.failures/
 .turbo
 .wrangler
 .dev.vars
+
+# Playwright
+playwright-report
+test-results

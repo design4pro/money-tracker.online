@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/test';
+
+import { openSignUp, PASSWORD, signUp, uniqueEmail } from './helpers';
+
+test('an anonymous visitor is sent to the login page and back after signing in', async ({ page }) => {
+  await page.goto('/transactions');
+  await expect(page).toHaveURL(/\/login\?redirect=%2Ftransactions/);
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
+
+test('sign up lands on the accounts page and sign out returns to login', async ({ page }) => {
+  const email = await signUp(page);
+  await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
+  await expect(page.getByText('No accounts yet.')).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto('/accounts');
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test('sign in rejects a wrong password with an announced error and accepts the right one', async ({
+  page,
+  context,
+}) => {
+  const email = await signUp(page);
+  await context.clearCookies();
+
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('not the password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page).toHaveURL(/\/login/);
+
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/accounts$/);
+});
+
+test('a second account cannot reuse an email', async ({ page, context }) => {
+  const email = uniqueEmail();
+  await signUp(page, email);
+  await context.clearCookies();
+  await page.goto('/login');
+  await openSignUp(page);
+  await page.getByLabel('Name').fill('Again');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+});
