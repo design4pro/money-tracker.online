@@ -683,3 +683,107 @@ describe('transaction filters', () => {
     expect(second.body.nextCursor).toBeNull();
   });
 });
+
+describe('account balance adjustment and deletion', () => {
+  const balance = async (id: string) => (await alice.json(`/api/accounts/${id}`)).body.currentBalance;
+
+  it('adjusts the balance with an income or expense transaction and does nothing when it already matches', async () => {
+    const account = await createAccount(alice);
+    const up = await alice.json(`/api/accounts/${account.id}/adjust-balance`, { body: { balance: '130.25' } });
+    expect(up.status).toBe(201);
+    expect(await balance(account.id)).toBe('130.25');
+
+    const down = await alice.json(`/api/accounts/${account.id}/adjust-balance`, {
+      body: { balance: '100', note: 'Recount' },
+    });
+    expect(down.status).toBe(201);
+    expect(await balance(account.id)).toBe('100');
+
+    const same = await alice.json(`/api/accounts/${account.id}/adjust-balance`, { body: { balance: '100' } });
+    expect(same.body).toEqual({ adjusted: false });
+
+    const items = (await alice.json<{ items: { type: string; amount: string; note: string }[] }>('/api/transactions'))
+      .body.items;
+    expect(items.map((t) => [t.type, t.amount, t.note])).toEqual([
+      ['expense', '30.25', 'Recount'],
+      ['income', '30.25', 'Balance adjustment'],
+    ]);
+  });
+
+  it('refuses a stale adjustment and another user’s account', async () => {
+    const account = await createAccount(alice);
+    await alice.json('/api/transactions', { body: expense(account.id, '10') });
+    const stale = await alice.json(`/api/accounts/${account.id}/adjust-balance`, {
+      body: { balance: '50', expectedBalance: '100' },
+    });
+    expect(stale.status).toBe(409);
+    expect(await balance(account.id)).toBe('90');
+    expect((await bob.json(`/api/accounts/${account.id}/adjust-balance`, { body: { balance: '1' } })).status).toBe(404);
+  });
+
+  it('deletes an empty account, and refuses one that has transactions, trashed ones included', async () => {
+    const empty = await createAccount(alice, { name: 'Empty' });
+    expect((await alice.json(`/api/accounts/${empty.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json(`/api/accounts/${empty.id}`)).status).toBe(404);
+
+    const used = await createAccount(alice, { name: 'Used' });
+    const tx = (await alice.json('/api/transactions', { body: expense(used.id, '10') })).body;
+    await alice.json(`/api/transactions/${tx.id}/trash`, { method: 'POST' });
+    const refused = await alice.json(`/api/accounts/${used.id}`, { method: 'DELETE' });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toEqual({ error: 'account_has_transactions', count: 1 });
+
+    expect((await bob.json(`/api/accounts/${used.id}`, { method: 'DELETE' })).status).toBe(404);
+  });
+});
+
+describe('trashing transfers', () => {
+  it('moves both legs and both balances together, and lists the legs with their transfer id', async () => {
+    const a = await createAccount(alice, { initialBalance: '100' });
+    const b = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const { transferId } = (
+      await alice.json('/api/transfers', {
+        body: {
+          fromAccountId: a.id,
+          toAccountId: b.id,
+          fromAmount: '25',
+          toAmount: '25',
+          time: '2026-01-10T12:00:00.000Z',
+        },
+      })
+    ).body;
+    const balances = async () => [
+      (await alice.json(`/api/accounts/${a.id}`)).body.currentBalance,
+      (await alice.json(`/api/accounts/${b.id}`)).body.currentBalance,
+    ];
+
+    const listed = (await alice.json<{ items: { transferId: string | null }[] }>('/api/transactions')).body.items;
+    expect(listed.map((t) => t.transferId)).toEqual([transferId, transferId]);
+
+    expect((await alice.json(`/api/transfers/${transferId}/trash`, { method: 'POST' })).status).toBe(204);
+    expect(await balances()).toEqual(['100', '0']);
+    expect((await alice.json<{ items: unknown[] }>('/api/transactions')).body.items).toHaveLength(0);
+    expect((await alice.json<{ items: unknown[] }>('/api/transactions?trashed=true')).body.items).toHaveLength(2);
+
+    expect((await alice.json(`/api/transfers/${transferId}/restore`, { method: 'POST' })).status).toBe(204);
+    expect(await balances()).toEqual(['75', '25']);
+  });
+
+  it('answers 404 for an unknown transfer or another user’s transfer', async () => {
+    const a = await createAccount(alice, { initialBalance: '100' });
+    const b = await createAccount(alice, { name: 'Savings' });
+    const { transferId } = (
+      await alice.json('/api/transfers', {
+        body: {
+          fromAccountId: a.id,
+          toAccountId: b.id,
+          fromAmount: '5',
+          toAmount: '5',
+          time: '2026-01-10T12:00:00.000Z',
+        },
+      })
+    ).body;
+    expect((await alice.json('/api/transfers/missing/trash', { method: 'POST' })).status).toBe(404);
+    expect((await bob.json(`/api/transfers/${transferId}/trash`, { method: 'POST' })).status).toBe(404);
+  });
+});

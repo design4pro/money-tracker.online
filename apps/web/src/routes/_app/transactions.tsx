@@ -5,6 +5,8 @@ import { FormError } from '~/components/form-error';
 import { TransactionFilterBar } from '~/components/transaction-filter-bar';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
+import { TransferForm } from '~/components/transfer-form';
+import { Button } from '~/components/ui/button';
 import { apiSend } from '~/lib/api-client';
 import { listAccountsFn, listCategoriesFn, listTransactionsFn } from '~/server/api';
 
@@ -59,6 +61,7 @@ function TransactionsPage() {
   const navigate = Route.useNavigate();
   const router = useRouter();
   const [editing, setEditing] = useState<TransactionDto | null>(null);
+  const [transferring, setTransferring] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
@@ -67,13 +70,16 @@ function TransactionsPage() {
 
   const refresh = async () => {
     setEditing(null);
+    setTransferring(false);
     await router.invalidate();
   };
 
   async function move(transaction: TransactionDto, action: 'trash' | 'restore') {
     setError(null);
     try {
-      await apiSend('POST', `/api/transactions/${transaction.id}/${action}`);
+      // A transfer leg is trashed and restored together with the other leg.
+      const target = transaction.transferId ? `transfers/${transaction.transferId}` : `transactions/${transaction.id}`;
+      await apiSend('POST', `/api/${target}/${action}`);
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
@@ -94,6 +100,8 @@ function TransactionsPage() {
       </div>
       {trashed ? null : accounts.length === 0 ? (
         <p className="mb-6 text-muted-foreground">Add an account first to record transactions.</p>
+      ) : transferring ? (
+        <TransferForm accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
       ) : editing ? (
         <TransactionForm
           key={editing.id}
@@ -104,7 +112,14 @@ function TransactionsPage() {
           onCancel={() => setEditing(null)}
         />
       ) : (
-        <TransactionForm accounts={accounts} categories={categories} defaultAccountId={accountId} onDone={refresh} />
+        <>
+          <TransactionForm accounts={accounts} categories={categories} defaultAccountId={accountId} onDone={refresh} />
+          {accounts.length > 1 && (
+            <Button variant="outline" className="mb-6" onClick={() => setTransferring(true)}>
+              Transfer between accounts
+            </Button>
+          )}
+        </>
       )}
       <TransactionFilterBar
         key={JSON.stringify(filters)}

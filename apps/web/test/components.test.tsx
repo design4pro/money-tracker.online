@@ -35,6 +35,7 @@ const tx = (over: Partial<TransactionDto>): TransactionDto => ({
   time: '2026-01-02T00:00:00.000Z',
   note: 'Coffee',
   isPlanned: false,
+  transferId: null,
   ...over,
 });
 
@@ -187,5 +188,42 @@ describe('TransactionsTable selection', () => {
     );
     expect(screen.getByRole('checkbox', { name: 'Select transaction Coffee' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Select all transactions on this page' })).toBeChecked();
+  });
+});
+
+describe('AccountsTable actions', () => {
+  it('shows the status and reports the clicked action with its account', async () => {
+    const onAction = vi.fn();
+    render(<AccountsTable accounts={[{ ...account, status: 'archived' }]} onAction={onAction} />);
+    expect(screen.getByRole('cell', { name: 'Archived' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Archive account/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Unarchive account Checking' }));
+    expect(onAction).toHaveBeenCalledWith('unarchive', expect.objectContaining({ id: 'a1' }));
+  });
+
+  it('shows no action buttons without a handler', () => {
+    render(<AccountsTable accounts={[account]} />);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('TransactionsTable transfer legs', () => {
+  it('marks transfer legs, offers no edit or bulk selection, and still trashes them', async () => {
+    const onTrash = vi.fn();
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        categories={[]}
+        initialPage={{ items: [tx({ transferId: 'tr1', note: null })], nextCursor: null }}
+        onEdit={vi.fn()}
+        onTrash={onTrash}
+        selection={{ selected: new Set(), onToggle: vi.fn(), onToggleAll: vi.fn() }}
+      />,
+    );
+    expect(screen.getByText('Transfer')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Edit transaction/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Select transaction/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Trash transaction/ }));
+    expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
   });
 });
