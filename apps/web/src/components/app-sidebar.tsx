@@ -91,9 +91,13 @@ export function AccountsNav({ accounts }: { accounts: AccountDto[] }) {
               {active.map((account) => (
                 <SidebarMenuItem key={account.id}>
                   <SidebarMenuButton asChild>
-                    <Link to="/transactions" search={{ accountId: account.id }} className="justify-between gap-3">
-                      <span className="truncate">{account.name}</span>
-                      <Money amount={account.currentBalance} currency={account.currencyCode} className="text-xs" />
+                    {/* The name gives way; the balance never truncates. It sits in a div because the menu
+                        button truncates its last span. */}
+                    <Link to="/transactions" search={{ accountId: account.id }} className="gap-3">
+                      <span className="min-w-0 flex-1 truncate">{account.name}</span>
+                      <div className="shrink-0 text-xs text-muted-foreground">
+                        <Money amount={account.currentBalance} currency={account.currencyCode} />
+                      </div>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
