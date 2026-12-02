@@ -197,6 +197,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@mt/shared':
+        specifier: workspace:*
+        version: link:../shared
       big.js:
         specifier: ^7.0.1
         version: 7.0.1

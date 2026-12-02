@@ -8,15 +8,24 @@ const { apiSend, apiGet } = vi.hoisted(() => ({ apiSend: vi.fn(), apiGet: vi.fn(
 vi.mock('~/lib/api-client', () => ({
   apiSend,
   apiGet,
-  ApiError: class ApiError extends Error {},
+  ApiError: class ApiError extends Error {
+    constructor(
+      message: string,
+      readonly status: number,
+    ) {
+      super(message);
+    }
+  },
 }));
 
 import { AccountForm } from '~/components/account-form';
+import { DeleteAccountPanel } from '~/components/account-panels';
 import { BaseCurrencyForm } from '~/components/base-currency-form';
 import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { TransactionForm } from '~/components/transaction-form';
+import { ApiError } from '~/lib/api-client';
 
 const currencies = [
   { code: 'USD', name: 'US Dollar' },
@@ -323,6 +332,29 @@ describe('BulkActions', () => {
     render(<BulkActions ids={['a']} trashed categories={[]} onDone={onDone} />);
     await userEvent.click(screen.getByRole('button', { name: 'Restore selected' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('boom');
+    expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('DeleteAccountPanel', () => {
+  const account = {
+    id: 'a1',
+    name: 'Wallet',
+    category: 'general' as const,
+    status: 'active' as const,
+    currencyCode: 'USD',
+    initialBalance: '0',
+    currentBalance: '0',
+    refCurrentBalance: '0',
+    excludeFromStats: false,
+  };
+
+  it('explains that an account with transactions is archived instead', async () => {
+    apiSend.mockRejectedValueOnce(new ApiError('Request failed (409)', 409));
+    const onDone = vi.fn();
+    render(<DeleteAccountPanel account={account} onDone={onDone} onCancel={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Archive it instead');
     expect(onDone).not.toHaveBeenCalled();
   });
 });

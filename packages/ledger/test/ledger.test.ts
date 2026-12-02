@@ -2,7 +2,9 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  adjustBalance,
   checkInvariant,
+  ConcurrencyError,
   createTransaction,
   createTransfer,
   deleteTrashedTransactions,
@@ -391,5 +393,18 @@ describe('bulk and trash operations', () => {
     expect(await usersWithExpiredTrash(db, cutoff)).toEqual([]);
     const left = await db.prepare('SELECT id FROM transactions').all<{ id: string }>();
     expect(left.results.map((r) => r.id)).toEqual([recent]);
+  });
+
+  it('records a balance adjustment as a transaction and refuses a stale one', async () => {
+    await seedAccount('adj', { initial: '100' });
+    const base = { userId: USER, accountId: 'adj', time: day('2026-01-01'), note: 'Balance adjustment' };
+    await adjustBalance(db, { ...base, expectedBalance: '100', type: 'income', amount: '25.5', refAmount: '25.5' });
+    expect((await account('adj'))?.c).toBe('125.5');
+
+    await expect(
+      adjustBalance(db, { ...base, expectedBalance: '100', type: 'expense', amount: '10', refAmount: '10' }),
+    ).rejects.toBeInstanceOf(ConcurrencyError);
+    expect((await account('adj'))?.c).toBe('125.5');
+    expect((await checkInvariant(db, { accountId: 'adj' })).ok).toBe(true);
   });
 });
