@@ -111,7 +111,8 @@ export function AccountsNav({ accounts }: { accounts: AccountDto[] }) {
 }
 
 /** The app's sidebar: a sheet on narrow screens, a fixed column from 768px. */
-export function AppSidebar({ email, accounts }: { email: string; accounts: AccountDto[] }) {
+/** Without `accounts` (they failed to load) the accounts list is left out rather than shown as empty. */
+export function AppSidebar({ email, accounts }: { email?: string; accounts?: AccountDto[] }) {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { setOpenMobile } = useSidebar();
@@ -128,11 +129,15 @@ export function AppSidebar({ email, accounts }: { email: string; accounts: Accou
       </SidebarHeader>
       <SidebarContent>
         <MainNav />
-        <SidebarSeparator />
-        <AccountsNav accounts={accounts} />
+        {accounts && (
+          <>
+            <SidebarSeparator />
+            <AccountsNav accounts={accounts} />
+          </>
+        )}
       </SidebarContent>
       <SidebarFooter>
-        <span className="truncate px-2 text-sm text-muted-foreground">{email}</span>
+        {email && <span className="truncate px-2 text-sm text-muted-foreground">{email}</span>}
         <Button
           variant="outline"
           size="sm"

@@ -1,6 +1,6 @@
 import { Link, useRouter, useRouterState, type ErrorComponentProps } from '@tanstack/react-router';
 import { RotateCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Button } from '~/components/ui/button';
 
 /** A dropped connection shows up as a fetch failure; anything else is a server-side problem. */
@@ -11,9 +11,21 @@ function describe(error: unknown): string {
     : 'Something on our side failed while loading this page. Try again in a moment.';
 }
 
+/** True below the app shell's page area. The shell sets it; everything else (sign-in pages, the root) is outside. */
+export const InShell = createContext(false);
+
+/** Inside the app shell the page area already has its padding; outside it the error adds its own. */
+function PageArea({ children }: { children: ReactNode }) {
+  return useContext(InShell) ? (
+    children
+  ) : (
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">{children}</div>
+  );
+}
+
 /**
- * Shown in place of a page whose data failed to load. It renders inside the app shell, so navigation stays
- * usable, and "Try again" reloads only the page's data.
+ * Shown in place of a page whose data failed to load. Inside the app shell navigation stays usable, and
+ * "Try again" reloads only the page's data. Both buttons are outline: the header keeps the one primary action.
  */
 export function RouteError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
@@ -30,21 +42,23 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   }
 
   return (
-    <section role="alert" aria-labelledby="route-error-title" className="max-w-xl py-8">
-      <h1 id="route-error-title" className="text-2xl font-semibold">
-        This page didn’t load
-      </h1>
-      <p className="mt-3 text-muted-foreground">{describe(error)}</p>
-      <div className="mt-6 flex flex-wrap gap-2">
-        <Button onClick={() => void retry()} disabled={retrying}>
-          <RotateCw aria-hidden="true" className={retrying ? 'animate-spin' : undefined} />
-          Try again
-        </Button>
-        <Button variant="outline" asChild>
-          <Link to="/dashboard">Go to the dashboard</Link>
-        </Button>
-      </div>
-    </section>
+    <PageArea>
+      <section role="alert" aria-labelledby="route-error-title" className="max-w-xl py-8">
+        <h1 id="route-error-title" className="text-2xl font-semibold">
+          This page didn’t load
+        </h1>
+        <p className="mt-3 text-muted-foreground">{describe(error)}</p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => void retry()} disabled={retrying}>
+            <RotateCw aria-hidden="true" className={retrying ? 'animate-spin' : undefined} />
+            Try again
+          </Button>
+          <Button variant="outline" asChild>
+            <Link to="/dashboard">Go to the dashboard</Link>
+          </Button>
+        </div>
+      </section>
+    </PageArea>
   );
 }
 
@@ -59,7 +73,7 @@ export function NotFound() {
         Nothing lives at this address. It may have moved, or the link may be mistyped.
       </p>
       <div className="mt-6">
-        <Button asChild>
+        <Button variant="outline" asChild>
           <Link to="/dashboard">Go to the dashboard</Link>
         </Button>
       </div>

@@ -1,5 +1,6 @@
-import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
+import { createRootRoute, HeadContent, Outlet, Scripts, type ErrorComponentProps } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
+import { RouteError } from '~/components/route-status';
 
 import appCss from '../styles.css?url';
 
@@ -21,6 +22,14 @@ export const Route = createRootRoute({
   component: () => (
     <RootDocument>
       <Outlet />
+    </RootDocument>
+  ),
+  // An error above every page still gets the document, the page padding and a link home.
+  errorComponent: (props: ErrorComponentProps) => (
+    <RootDocument>
+      <main id="main" tabIndex={-1}>
+        <RouteError {...props} />
+      </main>
     </RootDocument>
   ),
 });
