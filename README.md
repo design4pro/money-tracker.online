@@ -66,8 +66,8 @@ AGPL-3.0-only. Users of a hosted instance are entitled to its source (AGPL secti
 
 ## Email and social sign-in (optional)
 
-Everything below is off until its Worker secrets exist, so the app runs without any of it. Set the values with
-`wrangler secret put <NAME>` on the API Worker; never commit them.
+Everything below is off until its secrets exist, so the app runs (and CI passes) without any of it. With email
+configured, new accounts must verify their address before signing in.
 
 | Feature                                        | Secrets                                                    |
 | ---------------------------------------------- | ---------------------------------------------------------- |
@@ -75,6 +75,57 @@ Everything below is off until its Worker secrets exist, so the app runs without 
 | Sign in with Google                            | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                 |
 | Sign in with GitHub                            | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`                 |
 
-With email configured, new accounts must verify their address before signing in. In production set `BASE_URL` to the
-public origin of the web app (it forwards `/api/*`), because that origin is what appears in emailed links and in the
-OAuth callback URL `<BASE_URL>/api/auth/callback/<provider>` to register with the provider.
+### Environments
+
+Use separate credentials per environment (local, staging or preview, production). The deciding value is `BASE_URL`:
+it is the public origin of the web app (the web Worker forwards `/api/*` to the API), it appears in emailed links, and
+the OAuth callback is `<BASE_URL>/api/auth/callback/<provider>`.
+
+| Environment | `BASE_URL` and `TRUSTED_ORIGINS`                          | Resend                                                  | Google and GitHub                              |
+| ----------- | --------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------- |
+| Local       | `http://localhost:5173`                                   | Leave unset (verification stays off), or use a test key | Separate OAuth apps with localhost URLs        |
+| Staging     | its own origin, for example `https://staging.example.com` | Own API key, same verified domain, own sender address   | Own OAuth apps, callback on the staging origin |
+| Production  | `https://money-tracker.online`                            | Own API key, verified production domain                 | Own OAuth apps, callback on production         |
+
+GitHub allows exactly one callback URL per OAuth app, so it needs one app per environment. Google allows several redirect
+URIs per client, but one client per environment keeps secrets revocable independently. Resend keys should be per
+environment for the same reason; a domain is verified once per Resend account and can be shared.
+
+### Resend
+
+1. resend.com, **Domains**, **Add domain** (a subdomain such as `mail.money-tracker.online` keeps it apart from other
+   mail). Add the SPF, DKIM and return-path DNS records it lists at your DNS provider and press **Verify**.
+2. **API Keys**, **Create API key**, permission **Sending access**, restricted to that domain. Copy it once.
+3. `EMAIL_FROM` is the sender on that domain, for example `money-tracker <no-reply@mail.money-tracker.online>`.
+   Without a verified domain Resend only delivers from `onboarding@resend.dev` to the account owner's own address.
+
+### Google
+
+1. console.cloud.google.com, create or pick a project, **APIs & Services**, **OAuth consent screen**: user type
+   External, app name, support email. Scopes: `openid`, `email`, `profile` (the defaults used here need no Google
+   review). While the app is in _Testing_ only listed test users can sign in; **Publish app** for everyone.
+2. **Credentials**, **Create credentials**, **OAuth client ID**, type **Web application**. Under **Authorized redirect
+   URIs** add `<BASE_URL>/api/auth/callback/google` (exact match, no wildcards).
+3. Copy the client ID and client secret.
+
+### GitHub
+
+1. github.com, **Settings**, **Developer settings**, **OAuth Apps**, **New OAuth App** (use the organization's settings
+   to own it by the organization).
+2. Homepage URL is the web origin; **Authorization callback URL** is `<BASE_URL>/api/auth/callback/github`.
+3. **Generate a new client secret** and copy the client ID and secret. The requested scopes are `read:user` and
+   `user:email`.
+
+### Where to store the values
+
+| Where                                      | What goes there                                                                                           |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `apps/api/.dev.vars` (git-ignored)         | Local values. Copy `.dev.vars.example` and add the names above; `vite dev` and `wrangler dev` read it.    |
+| `wrangler secret put <NAME>` (API Worker)  | Deployed values, one command per name; the value is prompted for, so it stays out of shell history.       |
+| `wrangler.jsonc` `vars` (per environment)  | Non-secret `BASE_URL` and `TRUSTED_ORIGINS` only.                                                         |
+| Cloudflare Secrets Store (optional, later) | Only worth it to share one secret across several Workers; one API Worker does not need it.                |
+| GitHub Actions secrets                     | Not needed for these values: tests mock the providers and e2e runs without keys. Deploy credentials only. |
+
+Never put a key in the repository, a pull request, an issue, a chat or a log; rotate it at the provider if one leaks.
+Staging and production need their own Worker (or a `[env.<name>]` block in `apps/api/wrangler.jsonc`) so
+`wrangler secret put <NAME> --env <name>` writes to the right place.
