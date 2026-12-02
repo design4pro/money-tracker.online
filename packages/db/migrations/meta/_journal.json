@@ -15,6 +15,13 @@
       "when": 1796160785721,
       "tag": "0001_loud_roxanne_simpson",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796202764903,
+      "tag": "0002_thankful_black_panther",
+      "breakpoints": true
     }
   ]
 }

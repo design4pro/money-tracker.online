@@ -7,7 +7,7 @@ test('the base currency is saved and survives a reload', async ({ page }) => {
   await navigateTo(page, 'Settings');
   await expect(page.getByRole('heading', { name: 'Base currency' })).toBeVisible();
   await page.getByLabel('Currency').selectOption({ label: 'PLN - Polish Zloty' });
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Saved.');
 
   await page.reload();

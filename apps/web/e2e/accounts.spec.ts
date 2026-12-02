@@ -43,3 +43,16 @@ test('an account is renamed, adjusted, archived and deleted only while it has no
   await page.getByRole('button', { name: 'Delete account', exact: true }).click();
   await expect(page.getByRole('row', { name: /Empty/ })).toHaveCount(0);
 });
+
+test('chosen currencies narrow the list offered for a new account', async ({ page }) => {
+  await signUp(page);
+  await navigateTo(page, 'Settings');
+  await page.getByRole('checkbox', { name: /^PLN - / }).check();
+  await page.getByRole('checkbox', { name: /^EUR - / }).check();
+  await page.getByRole('button', { name: 'Save currencies' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Currencies saved.' })).toBeVisible();
+
+  await navigateTo(page, 'Accounts');
+  const options = page.getByLabel('Currency').getByRole('option');
+  await expect(options).toHaveText([/^EUR - /, /^PLN - /]);
+});
