@@ -122,7 +122,7 @@ export function TrendChart({
             }
           />
           <ChartLegend
-            content={
+            content={() => (
               <ul className="flex items-center justify-center gap-4 pt-3">
                 {Object.values(TREND_CONFIG).map((entry) => (
                   <li key={entry.label} className="flex items-center gap-1.5">
@@ -131,7 +131,7 @@ export function TrendChart({
                   </li>
                 ))}
               </ul>
-            }
+            )}
           />
           <Bar dataKey="income" fill="var(--mt-success)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
           <Bar dataKey="expense" fill="url(#expense-hatch)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
