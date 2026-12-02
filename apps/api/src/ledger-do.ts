@@ -20,6 +20,8 @@ import {
 } from '@mt/ledger';
 
 import type { Bindings } from './env';
+import { getDb } from './lib/db';
+import { revalueUser, type RevalueResult } from './lib/revalue';
 
 type WithoutUser<T> = Omit<T, 'userId'>;
 
@@ -53,6 +55,11 @@ export class LedgerDO extends DurableObject<Bindings> {
 
   setTransferTrashed(transferId: string, trashed: boolean): Promise<void> {
     return this.#serial(() => setTransferTrashed(this.env.DB, { userId: this.#userId(), transferId, trashed }));
+  }
+
+  /** Re-expresses every account in the current base currency; call it after the base currency changed. */
+  revalue(): Promise<RevalueResult> {
+    return this.#serial(() => revalueUser(getDb(this.env.DB), this.env.DB, this.#userId()));
   }
 
   adjustBalance(input: WithoutUser<AdjustBalanceInput>): Promise<string> {

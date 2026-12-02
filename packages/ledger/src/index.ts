@@ -1,3 +1,4 @@
+export { applyRevalue, type ApplyRevalueInput } from './revalue';
 export { adjustBalance, type AdjustBalanceInput } from './adjust';
 export {
   deleteTrashedTransactions,
