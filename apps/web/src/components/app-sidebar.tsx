@@ -4,6 +4,7 @@ import { useEffect, useState, type ComponentProps } from 'react';
 import { HideAmountsButton } from '~/components/hide-amounts';
 import { Logo } from '~/components/logo';
 import { AccountsSection } from '~/components/sidebar-accounts';
+import { SidebarResizeHandle } from '~/components/sidebar-resize-handle';
 import { CURRENT_PILL, SIDEBAR_ID } from '~/components/sidebar-parts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import {
@@ -275,6 +276,7 @@ export function AppSidebar({
       <SidebarFooter>
         <UserNav email={email} />
       </SidebarFooter>
+      <SidebarResizeHandle width={width} onWidthChange={onWidthChange} />
     </Sidebar>
   );
 }
