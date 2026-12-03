@@ -59,8 +59,11 @@ interface Props {
   onEdit?: (transaction: TransactionDto) => void;
   onTrash?: (transaction: TransactionDto) => void;
   onRestore?: (transaction: TransactionDto) => void;
-  /** Adds "Delete permanently" to the rows that are transfer legs. */
-  onDeleteTransfer?: (transaction: TransactionDto) => void;
+  /**
+   * Adds "Delete permanently" to the rows that are transfer legs. `legs` holds every leg of that transfer that is
+   * loaded in the table, the picked one included.
+   */
+  onDeleteTransfer?: (transaction: TransactionDto, legs: TransactionDto[]) => void;
   emptyText?: string;
   /** Adds a checkbox column; the owner keeps the selected ids. */
   selection?: {
@@ -181,7 +184,11 @@ export function TransactionsTable({
                 label: 'Delete permanently',
                 icon: Trash2,
                 destructive: true,
-                onSelect: () => onDeleteTransfer(transaction),
+                onSelect: () =>
+                  onDeleteTransfer(
+                    transaction,
+                    items.filter((item) => item.transferId === transaction.transferId),
+                  ),
               });
             return (
               <TableRow
@@ -238,7 +245,8 @@ export function TransactionsTable({
                 {hasActions && (
                   <TableCell className={cn(LIST_CELL, 'py-1', LIST_PLACE.actions[at])}>
                     <RowActions
-                      name={`transaction ${label(transaction)}`}
+                      // A leg's actions act on the whole transfer, so the names say "transfer".
+                      name={`${transaction.transferId ? 'transfer' : 'transaction'} ${label(transaction)}`}
                       primary={
                         onRestore
                           ? { label: 'Restore', icon: RotateCcw, onSelect: () => onRestore(transaction) }

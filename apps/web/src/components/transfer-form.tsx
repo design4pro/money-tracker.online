@@ -5,7 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
+import { Skeleton } from '~/components/ui/skeleton';
 import { apiSend } from '~/lib/api-client';
+import { amountForInput } from '~/lib/format';
 
 import type { AccountDto, TransferDto } from '@mt/shared';
 
@@ -107,7 +109,13 @@ export function TransferForm({
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-amount`}>Amount sent{from ? ` (${from.currencyCode})` : ''}</FieldLabel>
-        <Input id={`${id}-amount`} name="fromAmount" inputMode="decimal" required defaultValue={transfer?.fromAmount} />
+        <Input
+          id={`${id}-amount`}
+          name="fromAmount"
+          inputMode="decimal"
+          required
+          defaultValue={transfer && amountForInput(transfer.fromAmount, transfer.fromCurrencyCode)}
+        />
       </Field>
       {crossCurrency && (
         <Field>
@@ -123,7 +131,7 @@ export function TransferForm({
               transfer &&
               transfer.fromCurrencyCode !== transfer.toCurrencyCode &&
               to?.currencyCode === transfer.toCurrencyCode
-                ? transfer.toAmount
+                ? amountForInput(transfer.toAmount, transfer.toCurrencyCode)
                 : undefined
             }
           />
@@ -157,5 +165,28 @@ export function TransferForm({
       </CardHeader>
       <CardContent>{form}</CardContent>
     </Card>
+  );
+}
+
+/**
+ * Stands in for the edit form while the transfer loads, in the same grid, so the dialog keeps its size when the
+ * fields arrive. Screen readers hear "Loading transfer…".
+ */
+export function TransferFormSkeleton() {
+  return (
+    <div role="status" aria-busy="true" className="grid gap-4 sm:grid-cols-3">
+      <span className="sr-only">Loading transfer…</span>
+      {['w-24', 'w-20', 'w-24', 'w-28', 'w-24'].map((width, index) => (
+        <div key={index} aria-hidden="true" className="grid gap-3">
+          {/* A 16px bar on a 20px line, the height of a field label. */}
+          <Skeleton className={`my-0.5 h-4 ${width}`} />
+          <Skeleton className="h-9 w-full pointer-coarse:h-11" />
+        </div>
+      ))}
+      <div aria-hidden="true" className="flex gap-2 sm:col-span-3">
+        <Skeleton className="h-9 w-28 pointer-coarse:h-11" />
+        <Skeleton className="h-9 w-20 pointer-coarse:h-11" />
+      </div>
+    </div>
   );
 }

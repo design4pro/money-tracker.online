@@ -420,10 +420,11 @@ State changes (colour, background, shadow) take 100ms (`--default-transition-dur
 
 Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one icon button for the most common action (Edit, or Record for a recurring payment), then a "…" menu with the rest. Destructive items come last, after a separator, in `text-danger`; their focused background is `danger-tint`.
 
-- Accessible names: the icon button is "Edit account Savings"; the menu button is "More actions for account Savings"; menu items are named by their label.
+- Accessible names: the icon button is "Edit account Savings"; the menu button is "More actions for account Savings"; menu items are named by their label. A transfer leg's actions act on the whole transfer, so its names say "transfer": "Edit transfer Rainy day", which opens "Edit transfer".
 - With `collapse`, the icon button hides in the list layout (below a 48rem container) and its action appears first in the menu. Use this when the row is short of space.
 - Focus: when the menu is dismissed, focus goes back to the "…" button. When a menu item opens a dialog, focus moves into the dialog, and when the dialog closes it goes back to the "…" button.
 - Every delete opens a `ConfirmDialog` that names the item ("Delete payee Shop?") and says what happens to related data. There are no "click twice to confirm" buttons.
+- An item without a name is named by what identifies it. A transfer uses its note in quotes ("Delete transfer “Rainy day”?"). Without a note it uses the amount sent and both accounts, with the amount formatted like `Money`: "Delete the PLN 2,340.10 transfer from Main current account to Credit card?" (`deleteTransferTitle` in `lib/transfers.ts`).
 - When a `ConfirmDialog` opens, focus starts on "Cancel", so pressing Enter by mistake never deletes anything.
 - If the delete fails, the dialog stays open and shows the error inside it (`error` prop). The page behind a dialog is hidden from screen readers, so an error there would go unseen.
 
@@ -433,6 +434,8 @@ Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one
 
 - **Focus:** it moves to the first field when the dialog opens. When the dialog closes, it goes back to what opened it: the button, or for a row menu item, the row's "…" button. `useReturnFocus` (`hooks/use-return-focus.ts`) does this for `FormDialog` and `ConfirmDialog`. It notes the opener itself, because forms inside the dialog move focus on their own.
 - If the opener is gone by then (say, the row was deleted), focus goes to `returnFocus`, when the dialog names one.
+- **Loading:** when the form needs data first (editing a transfer loads both legs), the dialog opens at once with a `Skeleton` placeholder in the form's own grid, so the user sees the click land and the dialog keeps its size when the fields arrive. The placeholder is a `role="status"` with `aria-busy` and the hidden text "Loading transfer…". When the fields arrive, focus moves to the first one. If loading fails, the dialog closes, focus goes back to the opener, and the error shows above the list.
+- **Amounts in edit forms** start at the currency's precision ("430.00", not "430"), as a plain decimal with no code or grouping (`amountForInput` in `lib/format.ts`). They are never rounded.
 
 - A form in a dialog uses at most three columns side by side, so dates and account names stay readable.
 - **New transaction** is one dialog for the whole app (`NewTransactionProvider` in `components/new-transaction-dialog.tsx`). The header's "New transaction" opens it on any page, without leaving the page. The Transactions page's "Add transaction" opens the same dialog.

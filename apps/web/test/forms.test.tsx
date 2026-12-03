@@ -527,7 +527,8 @@ describe('TransferForm', () => {
       expect(screen.getByLabelText('From account')).toHaveValue('b');
       expect(screen.getByLabelText('To account')).toHaveValue('c');
       expect(screen.getByLabelText('Transfer date')).toHaveValue('2026-01-10');
-      expect(screen.getByLabelText(/Amount sent/)).toHaveValue('30');
+      // Amounts start at the currency's precision: the stored 30 shows as 30.00.
+      expect(screen.getByLabelText(/Amount sent/)).toHaveValue('30.00');
       expect(screen.getByLabelText('Transfer note')).toHaveValue('Rainy day');
       expect(screen.queryByLabelText(/Amount received/)).not.toBeInTheDocument();
 
@@ -569,12 +570,12 @@ describe('TransferForm', () => {
           onCancel={vi.fn()}
         />,
       );
-      expect(screen.getByLabelText(/Amount received \(PLN\)/)).toHaveValue('108');
+      expect(screen.getByLabelText(/Amount received \(PLN\)/)).toHaveValue('108.00');
       await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
       expect(apiSend).toHaveBeenCalledWith(
         'PATCH',
         '/api/transfers/tr1',
-        expect.objectContaining({ fromAmount: '30', toAmount: '108' }),
+        expect.objectContaining({ fromAmount: '30.00', toAmount: '108.00' }),
       );
     });
 
@@ -604,7 +605,7 @@ describe('TransferForm', () => {
       expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', {
         fromAccountId: 'b',
         toAccountId: 'p',
-        fromAmount: '30',
+        fromAmount: '30.00',
         toAmount: '108.5',
         note: 'Rainy day',
       });
@@ -646,7 +647,7 @@ describe('TransferForm', () => {
       expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', {
         fromAccountId: 'a',
         toAccountId: 'e',
-        fromAmount: '30',
+        fromAmount: '30.00',
         toAmount: '25',
         note: 'Rainy day',
       });
@@ -669,7 +670,7 @@ describe('TransferForm', () => {
       expect(apiSend).toHaveBeenCalledWith(
         'PATCH',
         '/api/transfers/tr1',
-        expect.objectContaining({ toAccountId: 'c', fromAmount: '30', toAmount: '30' }),
+        expect.objectContaining({ toAccountId: 'c', fromAmount: '30.00', toAmount: '30.00' }),
       );
     });
 

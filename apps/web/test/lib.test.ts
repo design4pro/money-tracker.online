@@ -4,10 +4,63 @@ import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest, toSlices } from '~/lib/shares';
 import { splitRemainder } from '~/lib/splits';
+import { deleteTransferTitle } from '~/lib/transfers';
 import { addDays, upcomingOccurrences } from '~/lib/upcoming';
 import { cn } from '~/lib/utils';
 
-import type { RecurringPaymentDto } from '@mt/shared';
+import type { RecurringPaymentDto, TransactionDto } from '@mt/shared';
+
+describe('deleteTransferTitle', () => {
+  const leg = (over: Partial<TransactionDto>): TransactionDto => ({
+    id: 'leg',
+    accountId: 'main',
+    categoryId: null,
+    currencyCode: 'PLN',
+    amount: '2340.1',
+    refAmount: '2340.1',
+    type: 'expense',
+    time: '2026-12-02T12:00:00.000Z',
+    note: null,
+    isPlanned: false,
+    transferId: 'tr1',
+    tagIds: [],
+    payeeId: null,
+    splits: [],
+    ...over,
+  });
+  /** formatMoney puts a no-break space between the code and the figure. */
+  const nb = (text: string) => text.replace(/ /g, ' ');
+  const names: Record<string, string> = { main: 'Main current account', card: 'Credit card' };
+  const accountName = (id: string) => names[id] ?? id;
+  const sent = leg({});
+  const received = leg({ id: 'in', accountId: 'card', type: 'income', currencyCode: 'EUR', amount: '540' });
+
+  it('names the transfer by its note when it has one', () => {
+    const withNote = { note: 'Rainy day' };
+    expect(
+      deleteTransferTitle(
+        [
+          { ...sent, ...withNote },
+          { ...received, ...withNote },
+        ],
+        accountName,
+      ),
+    ).toBe('Delete transfer “Rainy day”?');
+  });
+
+  it('otherwise names the amount sent and both accounts, whichever leg comes first', () => {
+    expect(nb(deleteTransferTitle([received, sent], accountName))).toBe(
+      'Delete the PLN 2,340.10 transfer from Main current account to Credit card?',
+    );
+  });
+
+  it('names the one account it knows when only one leg is listed', () => {
+    expect(nb(deleteTransferTitle([sent], accountName))).toBe(
+      'Delete the PLN 2,340.10 transfer from Main current account?',
+    );
+    expect(nb(deleteTransferTitle([received], accountName))).toBe('Delete the EUR 540.00 transfer to Credit card?');
+  });
+});
 
 describe('safeRedirectPath', () => {
   it.each([

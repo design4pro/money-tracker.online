@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeftRight, Plus, SlidersHorizontal } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActiveFilters, describeFilters } from '~/components/active-filters';
 import { BulkActions } from '~/components/bulk-actions';
 import { FormDialog } from '~/components/form-dialog';
@@ -11,10 +11,11 @@ import { SplitsEditor } from '~/components/splits-editor';
 import { TransactionFilterBar } from '~/components/transaction-filter-bar';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
-import { TransferForm } from '~/components/transfer-form';
+import { TransferForm, TransferFormSkeleton } from '~/components/transfer-form';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { apiGet, apiSend } from '~/lib/api-client';
+import { deleteTransferTitle } from '~/lib/transfers';
 import { listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn, listTransactionsFn } from '~/server/api';
 
 import type { TransactionDto, TransactionFilters, TransferDto } from '@mt/shared';
@@ -74,8 +75,13 @@ function TransactionsPage() {
   const navigate = Route.useNavigate();
   const router = useRouter();
   const [editing, setEditing] = useState<TransactionDto | null>(null);
-  const [editingTransfer, setEditingTransfer] = useState<TransferDto | null>(null);
-  const [deletingTransfer, setDeletingTransfer] = useState<TransactionDto | null>(null);
+  /** The transfer in the edit dialog; `transfer` is null while it loads. */
+  const [editingTransfer, setEditingTransfer] = useState<{ transferId: string; transfer: TransferDto | null } | null>(
+    null,
+  );
+  /** The transfer whose request is still running; closing the dialog clears it, so a late answer is dropped. */
+  const loadingTransfer = useRef<string | null>(null);
+  const [deletingTransfer, setDeletingTransfer] = useState<{ transferId: string; title: string } | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [transferring, setTransferring] = useState(false);
@@ -92,21 +98,38 @@ function TransactionsPage() {
 
   const applyFilters = (next: TransactionFilters) => navigate({ search: next });
 
+  const closeTransfer = () => {
+    loadingTransfer.current = null;
+    setEditingTransfer(null);
+  };
+
   const refresh = async () => {
     setEditing(null);
-    setEditingTransfer(null);
+    closeTransfer();
     setDeletingTransfer(null);
     setTransferring(false);
     await router.invalidate();
   };
 
-  /** A transfer leg opens the whole transfer, so both legs are edited together. */
+  /**
+   * A transfer leg opens the whole transfer, so both legs are edited together. The dialog opens at once with a
+   * placeholder, and the form replaces it when the transfer arrives. If loading fails, the dialog closes, focus goes
+   * back to Edit, and the error shows above the table.
+   */
   async function edit(transaction: TransactionDto) {
-    if (!transaction.transferId) return setEditing(transaction);
+    const { transferId } = transaction;
+    if (!transferId) return setEditing(transaction);
     setError(null);
+    loadingTransfer.current = transferId;
+    setEditingTransfer({ transferId, transfer: null });
     try {
-      setEditingTransfer(await apiGet<TransferDto>(`/api/transfers/${transaction.transferId}`));
+      const transfer = await apiGet<TransferDto>(`/api/transfers/${transferId}`);
+      if (loadingTransfer.current !== transferId) return;
+      loadingTransfer.current = null;
+      setEditingTransfer({ transferId, transfer });
     } catch (e) {
+      if (loadingTransfer.current !== transferId) return;
+      closeTransfer();
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
     }
   }
@@ -210,9 +233,16 @@ function TransactionsPage() {
             onRestore={trashed ? (t) => move(t, 'restore') : undefined}
             onDeleteTransfer={
               trashed
-                ? (t) => {
+                ? (t, legs) => {
+                    if (!t.transferId) return;
                     setDeleteError(null);
-                    setDeletingTransfer(t);
+                    setDeletingTransfer({
+                      transferId: t.transferId,
+                      title: deleteTransferTitle(
+                        legs,
+                        (id) => accounts.find((account) => account.id === id)?.name ?? id,
+                      ),
+                    });
                   }
                 : undefined
             }
@@ -255,21 +285,23 @@ function TransactionsPage() {
       <FormDialog open={transferring} onClose={() => setTransferring(false)} title="Transfer between accounts">
         <TransferForm bare accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
       </FormDialog>
-      <FormDialog open={editingTransfer !== null} onClose={() => setEditingTransfer(null)} title="Edit transfer">
-        {editingTransfer && (
+      <FormDialog open={editingTransfer !== null} onClose={closeTransfer} title="Edit transfer">
+        {editingTransfer?.transfer ? (
           <TransferForm
             bare
             key={editingTransfer.transferId}
             accounts={accounts}
-            transfer={editingTransfer}
+            transfer={editingTransfer.transfer}
             onDone={refresh}
-            onCancel={() => setEditingTransfer(null)}
+            onCancel={closeTransfer}
           />
+        ) : (
+          <TransferFormSkeleton />
         )}
       </FormDialog>
       <ConfirmDialog
         open={deletingTransfer !== null}
-        title="Delete this transfer permanently?"
+        title={deletingTransfer?.title ?? ''}
         confirmLabel="Delete transfer"
         pending={deletePending}
         error={deleteError}
