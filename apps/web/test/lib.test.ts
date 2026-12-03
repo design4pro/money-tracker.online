@@ -5,6 +5,7 @@ import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest, toSlices } from '~/lib/shares';
 import { splitRemainder } from '~/lib/splits';
 import { addDays, upcomingOccurrences } from '~/lib/upcoming';
+import { cn } from '~/lib/utils';
 
 import type { RecurringPaymentDto } from '@mt/shared';
 
@@ -140,5 +141,15 @@ describe('upcomingOccurrences', () => {
       ['2026-02-28', false],
       ['2026-03-31', false],
     ]);
+  });
+});
+
+describe('cn', () => {
+  it('treats text-caption as a font size, so it survives next to a text colour', () => {
+    expect(cn('text-caption text-muted-foreground')).toBe('text-caption text-muted-foreground');
+    expect(cn('@max-3xl:text-caption @max-3xl:text-muted-foreground')).toBe(
+      '@max-3xl:text-caption @max-3xl:text-muted-foreground',
+    );
+    expect(cn('text-sm', 'text-caption')).toBe('text-caption');
   });
 });

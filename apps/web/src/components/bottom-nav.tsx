@@ -19,7 +19,7 @@ export function BottomNav() {
         <Link
           key={to}
           to={to}
-          className="flex min-h-12 flex-col items-center justify-center gap-0.5 text-xs [&_svg]:size-5"
+          className="flex min-h-12 flex-col items-center justify-center gap-0.5 text-caption [&_svg]:size-5"
           activeProps={{ className: 'font-semibold text-brand' }}
         >
           <Icon aria-hidden="true" />

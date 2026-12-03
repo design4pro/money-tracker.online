@@ -166,7 +166,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
                   {payee.name}
                   {/* Below 640px the aliases move under the name. */}
                   {payee.aliases.length > 0 && (
-                    <span className="block truncate text-xs font-normal text-muted-foreground sm:hidden">
+                    <span className="block truncate text-caption font-normal text-muted-foreground sm:hidden">
                       {payee.aliases.join(', ')}
                     </span>
                   )}

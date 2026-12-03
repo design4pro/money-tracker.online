@@ -19,7 +19,7 @@ function Bar({ percent, color = 'bg-primary' }: { percent: number; color?: strin
 }
 
 /** The second line of a month in the list layout: quieter, smaller figures. */
-const MONTH_DETAIL = 'text-right @max-md:row-start-2 @max-md:p-0 @max-md:text-xs @max-md:text-muted-foreground';
+const MONTH_DETAIL = 'text-right @max-md:row-start-2 @max-md:p-0 @max-md:text-caption @max-md:text-muted-foreground';
 
 /** Figures of one month: net worth, income and spending, spending by category and the recent months. */
 export function DashboardView({
@@ -155,7 +155,7 @@ export function DashboardView({
                   <li key={t.id} className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{t.note ?? name(t.categoryId)}</span>
-                      <time dateTime={t.time} className="text-xs text-muted-foreground">
+                      <time dateTime={t.time} className="text-caption text-muted-foreground">
                         {formatDate(t.time)}
                       </time>
                     </span>

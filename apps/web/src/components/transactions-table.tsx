@@ -194,7 +194,7 @@ export function TransactionsTable({
                 <TableCell
                   className={cn(
                     LIST_CELL,
-                    'text-muted-foreground tabular-nums @max-3xl:truncate @max-3xl:text-xs',
+                    'text-muted-foreground tabular-nums @max-3xl:truncate @max-3xl:text-caption',
                     LIST_PLACE.date[at],
                   )}
                 >
@@ -208,7 +208,7 @@ export function TransactionsTable({
                 >
                   {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
                   <span className="font-medium">{title}</span>
-                  {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
+                  {detail && <span className="block truncate text-caption text-muted-foreground">{detail}</span>}
                 </TableCell>
                 <TableCell className={cn('truncate', LIST_HIDDEN)} title={account}>
                   {account}

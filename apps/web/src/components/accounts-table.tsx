@@ -68,7 +68,7 @@ export function AccountsTable({ accounts, onAction }: Props) {
                 >
                   {account.name}
                 </TableCell>
-                <TableCell className="truncate text-muted-foreground @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:inline @max-3xl:p-0 @max-3xl:text-xs">
+                <TableCell className="truncate text-muted-foreground @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:inline @max-3xl:p-0 @max-3xl:text-caption">
                   {account.category}
                 </TableCell>
                 <TableCell className="@max-3xl:hidden">
@@ -77,7 +77,9 @@ export function AccountsTable({ accounts, onAction }: Props) {
                 <TableCell className="text-right @max-3xl:col-start-2 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:p-0">
                   <Money amount={account.currentBalance} currency={account.currencyCode} />
                   {/* In the list layout the status moves under the balance, and only when it is not the usual one. */}
-                  {archived && <span className="hidden text-xs text-muted-foreground @max-3xl:block">Archived</span>}
+                  {archived && (
+                    <span className="hidden text-caption text-muted-foreground @max-3xl:block">Archived</span>
+                  )}
                 </TableCell>
                 {onAction && (
                   <TableCell className="py-1 @max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:p-0">

@@ -39,8 +39,8 @@ const LIST = {
   name: '@max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:p-0',
   assigned: '@max-3xl:col-span-2 @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:p-0',
   carried:
-    '@max-3xl:col-start-1 @max-3xl:row-start-3 @max-3xl:p-0 @max-3xl:text-left @max-3xl:text-xs @max-3xl:text-muted-foreground',
-  spent: '@max-3xl:col-start-2 @max-3xl:row-start-3 @max-3xl:p-0 @max-3xl:text-xs @max-3xl:text-muted-foreground',
+    '@max-3xl:col-start-1 @max-3xl:row-start-3 @max-3xl:p-0 @max-3xl:text-left @max-3xl:text-caption @max-3xl:text-muted-foreground',
+  spent: '@max-3xl:col-start-2 @max-3xl:row-start-3 @max-3xl:p-0 @max-3xl:text-caption @max-3xl:text-muted-foreground',
   remaining: '@max-3xl:col-start-2 @max-3xl:row-start-1 @max-3xl:p-0',
   actions: '@max-3xl:col-start-3 @max-3xl:row-span-3 @max-3xl:row-start-1 @max-3xl:p-0',
 };
@@ -261,7 +261,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                       {line.name}
                     </span>
                     {line.categoryIds.length > 0 && (
-                      <span className="block truncate text-xs text-muted-foreground" title={names(line)}>
+                      <span className="block truncate text-caption text-muted-foreground" title={names(line)}>
                         {names(line)}
                       </span>
                     )}

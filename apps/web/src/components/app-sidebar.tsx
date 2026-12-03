@@ -95,7 +95,7 @@ export function AccountsNav({ accounts }: { accounts: AccountDto[] }) {
                         button truncates its last span. */}
                     <Link to="/transactions" search={{ accountId: account.id }} className="gap-3">
                       <span className="min-w-0 flex-1 truncate">{account.name}</span>
-                      <div className="shrink-0 text-xs text-muted-foreground">
+                      <div className="shrink-0 text-caption text-muted-foreground">
                         <Money amount={account.currentBalance} currency={account.currencyCode} />
                       </div>
                     </Link>
