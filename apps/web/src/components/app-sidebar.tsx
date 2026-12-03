@@ -170,7 +170,15 @@ export function MainNav({
 }
 
 /** Settings, then a row with the user menu and the Hide amounts button. */
-function UserNav({ email }: { email?: string }) {
+function UserNav({
+  email,
+  width,
+  onWidthChange,
+}: {
+  email?: string;
+  width: number;
+  onWidthChange: (px: number) => void;
+}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const inSettings = isSettingsPath(pathname);
   return (
@@ -195,7 +203,7 @@ function UserNav({ email }: { email?: string }) {
         </SidebarMenuItem>
       </SidebarMenu>
       <div className="mt-1 flex items-center gap-1">
-        <UserMenu email={email} />
+        <UserMenu email={email} width={width} onWidthChange={onWidthChange} />
         <HideAmountsButton />
       </div>
     </nav>
@@ -274,7 +282,7 @@ export function AppSidebar({
       {/* The separator's own `w-full` would push it 8px past the right padding; `w-auto` keeps both insets equal. */}
       <SidebarSeparator className="data-[orientation=horizontal]:w-auto" />
       <SidebarFooter>
-        <UserNav email={email} />
+        <UserNav email={email} width={width} onWidthChange={onWidthChange} />
       </SidebarFooter>
       <SidebarResizeHandle width={width} onWidthChange={onWidthChange} />
     </Sidebar>

@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('~/lib/auth-client', () => ({ authClient: { signOut: vi.fn() } }));
@@ -18,7 +18,7 @@ import { AppSidebar } from '~/components/app-sidebar';
 import { BottomNav } from '~/components/bottom-nav';
 import { PageDataError } from '~/components/route-status';
 import { GroupTotal } from '~/components/sidebar-accounts';
-import { SidebarProvider } from '~/components/ui/sidebar';
+import { SidebarProvider, useSidebar } from '~/components/ui/sidebar';
 import { authClient } from '~/lib/auth-client';
 import { DEFAULT_SIDEBAR_STATE, type SidebarState } from '~/lib/sidebar-state';
 
@@ -56,21 +56,44 @@ async function renderAt(path: string, ui: () => ReactNode) {
   return router;
 }
 
-function sidebar(props: {
+function sidebar({
+  defaultOpen = true,
+  sheetOpen = false,
+  ...props
+}: {
+  defaultOpen?: boolean;
+  /** Opens the phone sheet once the phone layout applies. */
+  sheetOpen?: boolean;
   email?: string;
   accounts?: AccountDto[];
   baseCurrencyCode?: string | null;
   sidebarState?: SidebarState;
+  width?: number;
+  onWidthChange?: (px: number) => void;
 }) {
   return () => (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={defaultOpen}>
       <AppSidebar email="me@example.com" sidebarState={DEFAULT_SIDEBAR_STATE} {...props} />
+      {sheetOpen && <SheetOpener />}
     </SidebarProvider>
   );
 }
 
+function SheetOpener() {
+  const { isMobile, setOpenMobile } = useSidebar();
+  useEffect(() => {
+    if (isMobile) setOpenMobile(true);
+  }, [isMobile, setOpenMobile]);
+  return null;
+}
+
+const realMatchMedia = window.matchMedia;
+
 afterEach(() => {
   document.cookie = 'mt_sidebar=; path=/; max-age=0';
+  document.cookie = 'sidebar_state=; path=/; max-age=0';
+  window.matchMedia = realMatchMedia;
+  window.innerWidth = 1024;
 });
 
 describe('GroupTotal', () => {
@@ -177,7 +200,7 @@ describe('AppSidebar', () => {
       expect(router.state.location.pathname).toBe('/login');
     });
 
-    it('is named "Account menu" and holds only "Sign out" when the session did not load', async () => {
+    it('is named "Account menu" and holds the width choice and "Sign out" when the session did not load', async () => {
       await renderAt('/dashboard', sidebar({ email: undefined }));
       const user = screen.getByRole('navigation', { name: 'User' });
       const trigger = within(user).getByRole('button', { name: 'Account menu' });
@@ -192,7 +215,57 @@ describe('AppSidebar', () => {
           .getAllByRole('menuitem')
           .map((item) => item.textContent),
       ).toEqual(['Sign out']);
-      expect(within(menu).queryByRole('separator')).not.toBeInTheDocument();
+      expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(3);
+      expect(within(menu).getAllByRole('separator')).toHaveLength(1);
+    });
+
+    describe('Sidebar width', () => {
+      const radios = () => within(screen.getByRole('group', { name: 'Sidebar width' })).getAllByRole('menuitemradio');
+
+      it('offers Narrow, Default and Wide with their widths, and checks the current one', async () => {
+        await renderAt('/dashboard', sidebar({ email: 'ana@example.com', accounts: [], width: 320 }));
+        await userEvent.click(screen.getByRole('button', { name: 'ana@example.com, account menu' }));
+        expect(radios().map((radio) => radio.textContent)).toEqual(['Narrow256 px', 'Default320 px', 'Wide400 px']);
+        expect(screen.getByRole('menuitemradio', { name: /Default/ })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('menuitemradio', { name: /Narrow/ })).toHaveAttribute('aria-checked', 'false');
+      });
+
+      it('checks none after a custom width', async () => {
+        await renderAt('/dashboard', sidebar({ email: 'ana@example.com', accounts: [], width: 333 }));
+        await userEvent.click(screen.getByRole('button', { name: 'ana@example.com, account menu' }));
+        for (const radio of radios()) expect(radio).toHaveAttribute('aria-checked', 'false');
+      });
+
+      it('saves the picked width', async () => {
+        const onWidthChange = vi.fn();
+        await renderAt('/dashboard', sidebar({ email: 'ana@example.com', accounts: [], onWidthChange }));
+        await userEvent.click(screen.getByRole('button', { name: 'ana@example.com, account menu' }));
+        await userEvent.click(screen.getByRole('menuitemradio', { name: /Wide/ }));
+        expect(onWidthChange).toHaveBeenCalledWith(400);
+      });
+
+      it('expands the icon rail when a width is picked there', async () => {
+        const onWidthChange = vi.fn();
+        await renderAt(
+          '/dashboard',
+          sidebar({ defaultOpen: false, email: 'ana@example.com', accounts: [], onWidthChange }),
+        );
+        expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'collapsed');
+        await userEvent.click(screen.getByRole('button', { name: 'ana@example.com, account menu' }));
+        await userEvent.click(screen.getByRole('menuitemradio', { name: /Narrow/ }));
+        expect(onWidthChange).toHaveBeenCalledWith(256);
+        expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'expanded');
+      });
+
+      it('is not offered on a phone', async () => {
+        window.innerWidth = 375;
+        window.matchMedia = (query: string) => ({ ...realMatchMedia(query), matches: true });
+        await renderAt('/dashboard', sidebar({ email: 'ana@example.com', accounts: [], sheetOpen: true }));
+        await userEvent.click(await screen.findByRole('button', { name: 'ana@example.com, account menu' }));
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+        expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
+        expect(screen.queryByText('Sidebar width')).not.toBeInTheDocument();
+      });
     });
   });
 
