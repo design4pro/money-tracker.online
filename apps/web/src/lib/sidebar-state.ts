@@ -15,7 +15,12 @@ export interface SidebarState {
   hideZero: boolean;
 }
 
-export const DEFAULT_SIDEBAR_STATE: SidebarState = { open: true, planningOpen: false, closedGroups: [], hideZero: false };
+export const DEFAULT_SIDEBAR_STATE: SidebarState = {
+  open: true,
+  planningOpen: false,
+  closedGroups: [],
+  hideZero: false,
+};
 
 export const SIDEBAR_COOKIE = 'mt_sidebar';
 const SHADCN_COOKIE = 'sidebar_state';

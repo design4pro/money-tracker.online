@@ -1,0 +1,238 @@
+import { Link, useRouterState } from '@tanstack/react-router';
+import Big from 'big.js';
+import { ChevronRight, Ellipsis, Plus } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { AccountAvatar } from '~/components/account-avatar';
+import { Money } from '~/components/money';
+import { Button } from '~/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from '~/components/ui/sidebar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip';
+import { groupAccounts, type AccountGroup, type GroupTotal as Total } from '~/lib/account-groups';
+import { updateSidebarCookie, type SidebarState } from '~/lib/sidebar-state';
+
+import type { AccountDto } from '@mt/shared';
+
+/** Ghost icon buttons on the recessed sidebar: the default `tint` hover barely shows there (Half Fill Hover Rule). */
+const ICON_BUTTON = 'hover:bg-sidebar-accent/50 data-[state=open]:bg-sidebar-accent/50';
+
+/**
+ * A group's total, in full through `Money`. A converted total starts with "≈", which screen readers hear as
+ * "approximately". A zero total steps back in `text-subtle`; a negative one is red through `Money`.
+ */
+export function GroupTotal({ total }: { total: Total | null }) {
+  if (!total) return null;
+  const zero = new Big(total.amount).eq(0);
+  return (
+    <span className="inline-flex shrink-0 text-caption font-medium whitespace-nowrap text-default tabular-nums">
+      {total.approx && (
+        <>
+          <span aria-hidden="true" className="text-subtle">
+            ≈&nbsp;
+          </span>
+          <span className="sr-only">approximately </span>
+        </>
+      )}
+      <Money amount={total.amount} currency={total.currency} className={zero ? 'text-subtle' : undefined} />
+    </span>
+  );
+}
+
+/** One account type: a trigger row with the type and its total, then the accounts while open. */
+function AccountGroupItem({
+  group,
+  open,
+  onOpenChange,
+  currentAccountId,
+}: {
+  group: AccountGroup;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  currentAccountId: string | undefined;
+}) {
+  return (
+    <Collapsible open={open} onOpenChange={onOpenChange} className="group/collapsible">
+      <SidebarGroup className="p-0">
+        <SidebarGroupLabel
+          asChild
+          className="h-9 w-full gap-2 px-2 text-caption font-medium text-subtle hover:bg-sidebar-accent/50 focus-visible:ring-[3px] pointer-coarse:h-11"
+        >
+          <CollapsibleTrigger>
+            <ChevronRight
+              aria-hidden="true"
+              className="text-subtle motion-safe:transition-transform group-data-[state=open]/collapsible:rotate-90"
+            />
+            <span className="min-w-0 flex-1 truncate text-left" title={group.label}>
+              {group.label}
+            </span>
+            <GroupTotal total={group.total} />
+          </CollapsibleTrigger>
+        </SidebarGroupLabel>
+        <CollapsibleContent>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {group.accounts.map((account) => (
+                <SidebarMenuItem key={account.id}>
+                  <SidebarMenuButton asChild isActive={account.id === currentAccountId}>
+                    <Link to="/transactions" search={{ accountId: account.id }} className="gap-2">
+                      <AccountAvatar id={account.id} name={account.name} />
+                      <span className="min-w-0 flex-1 truncate" title={account.name}>
+                        {account.name}
+                      </span>
+                      {/* A div, because the menu button truncates its last span; the balance never truncates. */}
+                      <div className="shrink-0 text-caption font-normal text-subtle">
+                        <Money amount={account.currentBalance} currency={account.currencyCode} />
+                      </div>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </CollapsibleContent>
+      </SidebarGroup>
+    </Collapsible>
+  );
+}
+
+/** An icon button with a tooltip holding its name. */
+function IconTip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * Active accounts grouped by type, each group with its total in the base currency. The section remembers closed
+ * groups and "Hide zero balances" in the sidebar cookie, so the server renders the same state.
+ */
+export function AccountsSection({
+  accounts,
+  baseCurrencyCode,
+  sidebarState,
+}: {
+  accounts: AccountDto[];
+  baseCurrencyCode: string | null;
+  sidebarState: SidebarState;
+}) {
+  const [closedGroups, setClosedGroups] = useState(sidebarState.closedGroups);
+  const [hideZero, setHideZero] = useState(sidebarState.hideZero);
+  const currentAccountId = useRouterState({
+    select: (state) =>
+      state.location.pathname === '/transactions'
+        ? (state.location.search as { accountId?: string }).accountId
+        : undefined,
+  });
+
+  const { groups, hiddenCount } = groupAccounts({ accounts, baseCurrencyCode, hideZero });
+  const anyActive = accounts.some((account) => account.status === 'active');
+
+  const changeHideZero = (next: boolean) => {
+    setHideZero(next);
+    updateSidebarCookie({ hideZero: next });
+  };
+  const changeGroup = (key: string, open: boolean) => {
+    const next = open ? closedGroups.filter((k) => k !== key) : [...closedGroups, key];
+    setClosedGroups(next);
+    updateSidebarCookie({ closedGroups: next });
+  };
+
+  const showHidden = hiddenCount > 0 && (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="w-full justify-start px-2 text-caption font-normal text-subtle hover:bg-sidebar-accent/50"
+      onClick={() => changeHideZero(false)}
+    >
+      Show {hiddenCount} zero-balance {hiddenCount === 1 ? 'account' : 'accounts'}
+    </Button>
+  );
+
+  return (
+    <SidebarGroup>
+      <nav aria-label="Accounts">
+        <div className="flex h-8 items-center gap-1 pointer-coarse:h-11">
+          {/* The nav's own label names the landmark; a heading here would duplicate the page's "Accounts" heading. */}
+          <SidebarGroupLabel
+            aria-hidden="true"
+            className="flex-1 text-xs font-medium tracking-wider text-subtle uppercase"
+          >
+            Accounts
+          </SidebarGroupLabel>
+          <DropdownMenu>
+            <IconTip label="Account list options">
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="Account list options" className={ICON_BUTTON}>
+                  <Ellipsis aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+            </IconTip>
+            <DropdownMenuContent align="end">
+              <DropdownMenuCheckboxItem
+                checked={hideZero}
+                onCheckedChange={(checked) => changeHideZero(checked === true)}
+              >
+                Hide zero balances
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link to="/accounts">Manage accounts</Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <IconTip label="Add account">
+            <Button asChild variant="ghost" size="icon-sm" className={ICON_BUTTON}>
+              <Link to="/accounts" search={{ add: true }} aria-label="Add account">
+                <Plus aria-hidden="true" />
+              </Link>
+            </Button>
+          </IconTip>
+        </div>
+        <SidebarGroupContent className="mt-2 flex flex-col gap-2">
+          {!anyActive ? (
+            <p className="px-2 text-caption text-subtle">
+              Your accounts show up here.{' '}
+              <Link to="/accounts" search={{ add: true }} className="text-link underline underline-offset-4">
+                Add an account
+              </Link>
+            </p>
+          ) : (
+            <>
+              {groups.length === 0 && (
+                <p className="px-2 text-caption text-subtle">Every account has a zero balance.</p>
+              )}
+              {groups.map((group) => (
+                <AccountGroupItem
+                  key={group.key}
+                  group={group}
+                  open={!closedGroups.includes(group.key)}
+                  onOpenChange={(open) => changeGroup(group.key, open)}
+                  currentAccountId={currentAccountId}
+                />
+              ))}
+              {showHidden}
+            </>
+          )}
+        </SidebarGroupContent>
+      </nav>
+    </SidebarGroup>
+  );
+}

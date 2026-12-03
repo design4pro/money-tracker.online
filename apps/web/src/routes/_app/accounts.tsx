@@ -1,6 +1,6 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccountForm } from '~/components/account-form';
 import { AdjustBalancePanel, DeleteAccountPanel, EditAccountPanel } from '~/components/account-panels';
 import { AccountsTable, type AccountAction } from '~/components/accounts-table';
@@ -14,6 +14,9 @@ import { getSettingsFn, listAccountsFn, listCurrenciesFn } from '~/server/api';
 import type { AccountDto } from '@mt/shared';
 
 export const Route = createFileRoute('/_app/accounts')({
+  // `add` opens the "Add account" dialog, as the sidebar's add link does.
+  validateSearch: (search: Record<string, unknown>): { add?: true } =>
+    search.add === true || search.add === 'true' ? { add: true } : {},
   loader: async () => {
     const [accounts, currencies, settings] = await Promise.all([listAccountsFn(), listCurrenciesFn(), getSettingsFn()]);
     return { accounts, currencies: offeredCurrencies(currencies, settings, accounts) };
@@ -30,6 +33,16 @@ function AccountsPage() {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const { add } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const addButton = useRef<HTMLButtonElement>(null);
+
+  // The parameter only opens the dialog; it is dropped at once, so a reload or Back does not open it again.
+  useEffect(() => {
+    if (!add) return;
+    setAdding(true);
+    void navigate({ search: {}, replace: true });
+  }, [add, navigate]);
 
   const done = async () => {
     setPanel(null);
@@ -57,12 +70,12 @@ function AccountsPage() {
     <>
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-2xl">Accounts</h1>
-        <Button variant="outline" onClick={() => setAdding(true)}>
+        <Button ref={addButton} variant="outline" onClick={() => setAdding(true)}>
           <Plus aria-hidden="true" />
           Add account
         </Button>
       </div>
-      <FormDialog open={adding} onClose={() => setAdding(false)} title="Add account">
+      <FormDialog open={adding} onClose={() => setAdding(false)} title="Add account" returnFocus={addButton}>
         <AccountForm
           currencies={currencies}
           onCreated={async () => {

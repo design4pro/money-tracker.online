@@ -37,26 +37,47 @@ export async function signUp(page: Page, email = uniqueEmail()): Promise<string>
   return email;
 }
 
+type PageName =
+  | 'Dashboard'
+  | 'Accounts'
+  | 'Transactions'
+  | 'Budget'
+  | 'Goals'
+  | 'Recurring'
+  | 'Analytics'
+  | 'Settings'
+  | 'Categories'
+  | 'Tags'
+  | 'Payees'
+  | 'Import and export';
+
+const PLANNING_PAGES: PageName[] = ['Budget', 'Goals', 'Recurring'];
+const SETTINGS_PAGES: PageName[] = ['Categories', 'Tags', 'Payees', 'Import and export'];
+
 /**
- * Follows a main-navigation link and waits for the new page's heading. A client-side navigation keeps showing the
- * old page until its loader finishes, so typing right after the click could land in the old page's form.
+ * Reaches a page the way a user does and waits for its heading: Budget, Goals and Recurring through Planning in
+ * the main navigation (opened first when closed), Settings through the user navigation, and its sub-pages through
+ * Settings' own navigation. A client-side navigation keeps showing the old page until its loader finishes, so
+ * typing right after the click could land in the old page's form.
  */
-export async function navigateTo(
-  page: Page,
-  name:
-    | 'Dashboard'
-    | 'Accounts'
-    | 'Transactions'
-    | 'Categories'
-    | 'Tags'
-    | 'Payees'
-    | 'Budget'
-    | 'Goals'
-    | 'Recurring'
-    | 'Import and export'
-    | 'Settings',
-) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
+export async function navigateTo(page: Page, name: PageName) {
+  const main = page.getByRole('navigation', { name: 'Main' });
+  if (PLANNING_PAGES.includes(name)) {
+    const planning = main.getByRole('button', { name: 'Planning' });
+    // A click before hydration is lost, so it is retried until the section is open.
+    await expect(async () => {
+      if ((await planning.getAttribute('aria-expanded')) !== 'true') await planning.click();
+      await expect(planning).toHaveAttribute('aria-expanded', 'true', { timeout: 1_000 });
+    }).toPass();
+    await main.getByRole('link', { name, exact: true }).click();
+  } else if (name === 'Settings' || SETTINGS_PAGES.includes(name)) {
+    await page.getByRole('navigation', { name: 'User' }).getByRole('link', { name: 'Settings' }).click();
+    if (name !== 'Settings') {
+      await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name, exact: true }).click();
+    }
+  } else {
+    await main.getByRole('link', { name, exact: true }).click();
+  }
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 

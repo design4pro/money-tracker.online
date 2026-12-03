@@ -65,7 +65,12 @@ describe('sidebar state cookie', () => {
     const header = 'a=1; mt_sidebar=planning%3A1%2Chz%3A1; sidebar_state=false; b=2';
     expect(readCookie(header, 'sidebar_state')).toBe('false');
     expect(readCookie(header, 'missing')).toBeUndefined();
-    expect(sidebarStateFromCookies(header)).toEqual({ ...DEFAULT_SIDEBAR_STATE, open: false, planningOpen: true, hideZero: true });
+    expect(sidebarStateFromCookies(header)).toEqual({
+      ...DEFAULT_SIDEBAR_STATE,
+      open: false,
+      planningOpen: true,
+      hideZero: true,
+    });
     expect(sidebarStateFromCookies(null)).toEqual(DEFAULT_SIDEBAR_STATE);
   });
 

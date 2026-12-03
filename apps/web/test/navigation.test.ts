@@ -11,7 +11,13 @@ import {
 
 describe('navigation', () => {
   it('has the five main items in order, with Planning holding Budget, Goals and Recurring', () => {
-    expect(MAIN_NAV.map((item) => item.label)).toEqual(['Dashboard', 'Accounts', 'Transactions', 'Planning', 'Analytics']);
+    expect(MAIN_NAV.map((item) => item.label)).toEqual([
+      'Dashboard',
+      'Accounts',
+      'Transactions',
+      'Planning',
+      'Analytics',
+    ]);
     expect(MAIN_NAV.find((item) => item.label === 'Planning')?.children).toBe(PLANNING_LINKS);
     expect(PLANNING_LINKS.map((link) => link.to)).toEqual(['/budget', '/goals', '/recurring']);
   });
