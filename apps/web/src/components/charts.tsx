@@ -32,7 +32,8 @@ const SWATCH_SHAPES = [
 
 /**
  * Spending structure. The ring is a Recharts pie; the legend beside it names every slice with its percent and
- * amount, so no information rests on colour. Each swatch also differs in shape.
+ * amount, so no information rests on colour. Each swatch also differs in shape. The ring takes no keyboard focus
+ * (no accessibility layer, no tab stop on the pie): the legend carries the same figures.
  */
 export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]; currency: string }) {
   const config: ChartConfig = Object.fromEntries(
@@ -46,8 +47,9 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
         role="img"
         aria-label="Spending structure chart"
       >
-        <PieChart>
+        <PieChart accessibilityLayer={false}>
           <Pie
+            rootTabIndex={-1}
             data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
             dataKey="value"
             nameKey="key"
@@ -91,7 +93,7 @@ const TREND_CONFIG = {
 /**
  * Income and expenses per month as paired bars; expenses are hatched, so the two series differ by pattern as well
  * as colour. Plot values are numbers for geometry only; the tooltip prints the original decimal strings.
- * The table beside the chart holds the same figures.
+ * The table beside the chart holds the same figures, so the chart takes no keyboard focus (no accessibility layer).
  */
 export function TrendChart({
   months,
@@ -118,7 +120,7 @@ export function TrendChart({
         role="img"
         aria-label="Income and expenses by month chart"
       >
-        <BarChart data={data}>
+        <BarChart data={data} accessibilityLayer={false}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} />
           <ChartTooltip

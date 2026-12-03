@@ -35,14 +35,18 @@ const RULES: { name: string; pattern: RegExp; applies: (file: string) => boolean
   {
     name: 'colour function',
     // `bg-[oklch(…)]`, `style={{ color: 'rgb(…)' }}` and the like; `color-mix(in oklab, …)` of tokens stays allowed.
-    pattern: /\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/,
+    // A name after `.` or inside an identifier is a method or function of our own, as in `config.color(` or `hexColor(`.
+    pattern: /(?<![.\w$])(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/,
     applies: () => true,
   },
   { name: 'legacy token', pattern: /--mt-|accent-text/, applies: () => true },
   {
     name: 'hex colour',
-    // 3, 4, 6 and 8 digits: #rgb, #rgba, #rrggbb, #rrggbbaa.
-    pattern: /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/,
+    // 3, 4, 6 and 8 digits: #rgb, #rgba, #rrggbb, #rrggbbaa. Not after `&` (`&#160;` entities) or a word character,
+    // and not in a link target (`href="#add"`, `to="/goals#add"`). Digits alone count only in a colour position,
+    // after a quote, `[`, `:`, `=` or `,` (`fill="#000"`, `bg-[#000]`), so issue numbers such as `#123` pass.
+    pattern:
+      /(?<![&\w]|(?:href|to)=["'][^"']*)#(?:(?=\w*[a-fA-F])|(?<=["'[:=,]\s*#))(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/,
     // shadcn's chart reads Recharts' own attribute colours; the two forms hold a user-chosen default colour.
     applies: (file) =>
       !['apps/web/src/components/ui/chart.tsx', 'category-form.tsx', 'tags-panel.tsx'].some((allowed) =>
@@ -94,12 +98,25 @@ describe('the No Raw Colour Rule', () => {
     expect(colourFunction!.pattern.test("style={{ color: 'rgb(0 0 0)' }}")).toBe(true);
     expect(colourFunction!.pattern.test('text-[hsl(0_0%_40%)]')).toBe(true);
     expect(colourFunction!.pattern.test('bg-[color-mix(in_oklab,var(--fill)_50%,transparent)]')).toBe(false);
+    expect(colourFunction!.pattern.test('const tone = config.color(key);')).toBe(false);
+    expect(colourFunction!.pattern.test('const tone = hexColor(key);')).toBe(false);
+    expect(colourFunction!.pattern.test('fill: color(display-p3 1 0 0)')).toBe(true);
     expect(legacy!.pattern.test('var(--mt-base)')).toBe(true);
     expect(hex!.pattern.test('fill="#ccc"')).toBe(true);
     expect(hex!.pattern.test('bg-[#f6821f]')).toBe(true);
     expect(hex!.pattern.test('#ffff')).toBe(true);
     expect(hex!.pattern.test('#f6821f80')).toBe(true);
+    expect(hex!.pattern.test('fill="#000"')).toBe(true);
+    expect(hex!.pattern.test('bg-[#000]')).toBe(true);
+    expect(hex!.pattern.test('stroke: #333;')).toBe(true);
     expect(hex!.pattern.test('href="#main"')).toBe(false);
+    expect(hex!.pattern.test('href="#add"')).toBe(false);
+    expect(hex!.pattern.test("<Link to='/goals#face'>")).toBe(false);
+    expect(hex!.pattern.test('&#8722;40.00')).toBe(false);
+    expect(hex!.pattern.test('1&#160;000')).toBe(false);
+    expect(hex!.pattern.test('Fixes #123')).toBe(false);
+    expect(hex!.pattern.test('see (#4567)')).toBe(false);
+    expect(hex!.pattern.test('stroke="#cafe"')).toBe(true);
   });
 
   it('checks site files for hex colours too', () => {

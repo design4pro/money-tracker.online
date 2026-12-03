@@ -39,6 +39,25 @@ async function expectMutedChartTicks(page: Page): Promise<void> {
   expect(new Set(fills)).toEqual(new Set([muted]));
 }
 
+/**
+ * Charts are pictures (`role="img"`) whose figures sit in the table or legend beside them, so nothing inside a
+ * chart may be a Tab stop: Recharts' accessibility layer and the pie's root layer would add ones with no visible
+ * focus and no name.
+ */
+async function expectChartsOutOfTabOrder(page: Page): Promise<void> {
+  const charts = page.locator('[role="img"][data-slot="chart"]');
+  await expect(charts).toHaveCount(2);
+  const tabStops = await charts.evaluateAll((elements) =>
+    elements.flatMap((chart) =>
+      [chart, ...chart.querySelectorAll('*')]
+        .filter((element) => element instanceof HTMLElement || element instanceof SVGElement)
+        .filter((element) => (element as HTMLElement | SVGElement).tabIndex >= 0)
+        .map((element) => `${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''}`),
+    ),
+  );
+  expect(tabStops).toEqual([]);
+}
+
 /** Opens a page and waits for its level-1 heading, so axe sees the loaded page rather than the progress state. */
 async function open(page: Page, path: string, heading: string): Promise<void> {
   await gotoHydrated(page, path);
@@ -87,6 +106,7 @@ for (const viewport of viewports) {
         await open(page, '/dashboard', 'Dashboard');
         await expectNoViolations(page, 'dashboard');
         await expectMutedChartTicks(page);
+        await expectChartsOutOfTabOrder(page);
         await open(page, '/transactions', 'Transactions');
         await expectNoViolations(page, 'transactions');
         await open(page, '/accounts', 'Accounts');

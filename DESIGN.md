@@ -306,6 +306,7 @@ Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pi
   - Pie and donut slices are separated by a 2px `var(--card)` stroke.
   - Axis labels are `muted-foreground`. Recharts writes its own grey (#666, 3.3:1 on a dark card) as an inline style, so `chart.tsx` sets the muted colour with `!important`. axe does not check SVG text, so `e2e/a11y.spec.ts` checks the label colour in both modes.
   - A chart's container has `role="img"` and an `aria-label` that names the chart.
+  - A chart is never a Tab stop. Charts set `accessibilityLayer={false}`, and a `Pie` sets `rootTabIndex={-1}`, because Recharts would otherwise add focus stops with no visible ring and no name. The table or list beside the chart carries the same figures. `e2e/a11y.spec.ts` checks that nothing inside a chart can take Tab focus.
   - Legend swatches differ in shape as well as colour.
   - Plot values are numbers only for drawing. Every figure a reader sees (tooltip, legend, the table beside the chart) comes from the original decimal string through `formatMoney`.
 
@@ -315,7 +316,7 @@ Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pi
 
 **The Sign Before Colour Rule.** Money is coloured only to repeat what its sign already says. A reader who cannot see colour gets the same meaning.
 
-**The No Raw Colour Rule.** Components use semantic tokens only: no Tailwind palette classes (`bg-blue-500`, `text-red-600`, `bg-black/50`), no `dark:` colour classes and no hex values in TSX. `dark:` is still fine for things that are not colour, such as swapping the logo image (`dark:hidden`). Colour functions (`bg-[oklch(…)]`, `rgb(…)`, `hsl(…)`) and hex values of 3, 4, 6 or 8 digits count as raw colours too, in the app and on the marketing site. `apps/web/test/colour-rules.test.ts` enforces this.
+**The No Raw Colour Rule.** Components use semantic tokens only: no Tailwind palette classes (`bg-blue-500`, `text-red-600`, `bg-black/50`), no `dark:` colour classes and no hex values in TSX. `dark:` is still fine for things that are not colour, such as swapping the logo image (`dark:hidden`). Colour functions (`bg-[oklch(…)]`, `rgb(…)`, `hsl(…)`) and hex values of 3, 4, 6 or 8 digits count as raw colours too, in the app and on the marketing site. The check skips things that only look like colours: HTML entities (`&#160;`), issue numbers (`#123`), link targets (`href="#add"`) and our own functions named `color` (`config.color(…)`). `apps/web/test/colour-rules.test.ts` enforces this.
 
 **The Text Step Rule.** A status or brand colour used as text takes its `text-*` token, never the solid. `text-success`, `text-danger`, `text-warning` and `text-brand` already point at the step that reaches 4.5:1.
 
@@ -371,7 +372,7 @@ The content column is at most 72rem wide, with 1rem side padding below 768px and
 - A table sits in a table surface: `base`, a 1px `line` ring, `shadow-xs`, rounded 0.75rem, and zebra rows (even rows `elevated`), without row borders. Inside a card the table drops its own surface and keeps the zebra. Cell padding is unchanged, so the fixed column widths hold.
 - A hovered row (and a row whose menu is open) is `fill` at 50%; a selected row is full `fill`. The hover is darker than both stripes in light mode and lighter than both in dark mode, so it never looks like the next stripe. `muted` would not work: in dark mode it falls between the two stripes.
 
-**Controls.** Inputs, selects and buttons are 36px tall (small 32px, large 40px). On a touch screen (`pointer: coarse`) every control and row action grows to 44px.
+**Controls.** Inputs, selects and buttons are 36px tall (small 32px, large 40px). On a touch screen (`pointer: coarse`) every control and row action grows to 44px. The same goes for plain links on the marketing site, such as the header logo and the footer's "Source code": they get `pointer-coarse:min-h-11`.
 
 **Reference widths.** Check every screen at 375px and 1280px, in light and dark mode.
 
@@ -454,7 +455,7 @@ A page that can filter its list has an outline "Filters" button with a count bad
 - Money is a decimal string from the API. It is never turned into a JS number; `Intl.NumberFormat` formats the string directly.
 - **Rounding:** the amount is rounded with big.js to the currency's decimals (2 for USD, 3 for KWD, 0 for JPY) before the sign is chosen. So −0.004 USD shows as "USD 0.00", never as a negative zero. Codes Intl does not know keep every decimal.
 - **Bad input:** a value that is not a decimal shows as "—".
-- **Marketing site:** sample amounts use the same format ("−EUR 48.20", "+EUR 3,200.00"), in Inter with tabular figures.
+- **Marketing site:** sample amounts use the same format ("−EUR 48.20", "+EUR 3,200.00"), in Inter with tabular figures. The hero's sample card is only as tall as its rows and sits centred beside the text at 768px and wider.
 
 ### Dates, percents and counts
 
@@ -478,6 +479,7 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 ### Inputs and native controls
 
 - Inputs and selects: 36px (44px on touch), a `control` background, a `border-input` border and the blue focus ring.
+- A date field keeps the 3px ring while focus is on its calendar button. Chrome does not count that as `:focus-visible` on the input, so `Input` also draws the ring on `:focus-within` for `type="date"`.
 - A select whose chosen value is too long ends in an ellipsis instead of cutting a letter.
 - Checkboxes use the shadcn `Checkbox`. The box is 16px; an invisible area around it takes the tap, 24px wide with a mouse and 44px on a touch screen (`pointer: coarse`). When a checkbox has a visible label, the label is 44px tall on a touch screen too. File inputs style their button with the control border. Any remaining native checkbox, radio or `progress` takes `accent-color: brand`.
 - Progress bars use the shadcn `Progress`: an 8px round track in 20% brand with a brand fill. Its figure is always printed as text next to it. Give it an `aria-label` and an `aria-valuetext` such as "45%".
