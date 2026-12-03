@@ -158,6 +158,21 @@ after an ordinary build would still bind the production API).
 
 The OAuth clients need the callback `https://staging.money-tracker.online/api/auth/callback/<google|github>`.
 
+### Automatic deploys
+
+Pushing to the `staging` branch runs `.github/workflows/deploy-staging.yml`: the gate (`format:check`, `typecheck`,
+`test`), then the D1 migrations, the API, the web app and the site, all with `--env staging`. Promote `main` with
+`git push origin main:staging` (or merge a pull request into `staging`); the workflow can also be started by hand from
+the Actions tab.
+
+The GitHub environment `staging` needs two secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token
+needs these permissions:
+
+- Account: Workers Scripts Edit, D1 Edit, Workers KV Storage Edit, Account Settings Read.
+- Zone `money-tracker.online`: Workers Routes Edit, DNS Edit (for the Custom Domains).
+
+The manual commands above stay the fallback (add `pnpm -F @mt/site deploy:staging` for the site).
+
 ## Marketing site (`apps/site`)
 
 Astro 7 with the Cloudflare adapter and React components copied from shadcn/ui (the same ones as `apps/web`, rendered on the server without client JS). Copy lives in `src/content/home.ts`; the design tokens in `src/styles/global.css` are a copy of `apps/web/src/styles.css` until `packages/ui-tokens` exists.
