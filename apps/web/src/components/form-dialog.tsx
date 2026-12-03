@@ -48,7 +48,7 @@ export function FormDialog({
           onCloseAutoFocus={onCloseAutoFocus}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
-          <SheetTitle className="mb-1 pr-12 font-heading text-lg font-semibold">{title}</SheetTitle>
+          <SheetTitle className="mb-1 pr-12 font-heading text-lg font-semibold wrap-anywhere">{title}</SheetTitle>
           {description && <SheetDescription className="mb-4">{description}</SheetDescription>}
           <div className={cn(!description && 'mt-4')}>{children}</div>
         </SheetContent>
@@ -64,7 +64,7 @@ export function FormDialog({
         onCloseAutoFocus={onCloseAutoFocus}
         {...(description ? {} : { 'aria-describedby': undefined })}
       >
-        <DialogTitle className="pr-10 font-heading text-lg font-semibold">{title}</DialogTitle>
+        <DialogTitle className="pr-10 font-heading text-lg font-semibold wrap-anywhere">{title}</DialogTitle>
         {description && <DialogDescription>{description}</DialogDescription>}
         {children}
       </DialogContent>

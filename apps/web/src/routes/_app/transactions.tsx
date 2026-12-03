@@ -3,9 +3,11 @@ import { ArrowLeftRight, Plus, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ActiveFilters, describeFilters } from '~/components/active-filters';
 import { BulkActions } from '~/components/bulk-actions';
+import { useEditTransfer } from '~/components/edit-transfer-dialog';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
 import { useNewTransaction } from '~/components/new-transaction-dialog';
+import { ConfirmDialog } from '~/components/row-actions';
 import { SplitsEditor } from '~/components/splits-editor';
 import { TransactionFilterBar } from '~/components/transaction-filter-bar';
 import { TransactionForm } from '~/components/transaction-form';
@@ -14,6 +16,7 @@ import { TransferForm } from '~/components/transfer-form';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { apiSend } from '~/lib/api-client';
+import { deleteTransferTitle, listedAsCrossCurrency } from '~/lib/transfers';
 import { listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn, listTransactionsFn } from '~/server/api';
 
 import type { TransactionDto, TransactionFilters } from '@mt/shared';
@@ -73,6 +76,9 @@ function TransactionsPage() {
   const navigate = Route.useNavigate();
   const router = useRouter();
   const [editing, setEditing] = useState<TransactionDto | null>(null);
+  const [deletingTransfer, setDeletingTransfer] = useState<{ transferId: string; title: string } | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [transferring, setTransferring] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,11 +93,37 @@ function TransactionsPage() {
 
   const applyFilters = (next: TransactionFilters) => navigate({ search: next });
 
+  const editTransfer = useEditTransfer({ accounts, onDone: () => refresh(), onError: setError });
+
   const refresh = async () => {
     setEditing(null);
+    editTransfer.close();
+    setDeletingTransfer(null);
     setTransferring(false);
     await router.invalidate();
   };
+
+  /** A transfer leg opens the whole transfer, so both legs are edited together (`useEditTransfer`). */
+  function edit(transaction: TransactionDto, legs: TransactionDto[]) {
+    const { transferId } = transaction;
+    if (!transferId) return setEditing(transaction);
+    setError(null);
+    void editTransfer.open(transferId, listedAsCrossCurrency(legs));
+  }
+
+  async function deleteTransfer() {
+    if (!deletingTransfer?.transferId) return;
+    setDeleteError(null);
+    setDeletePending(true);
+    try {
+      await apiSend('DELETE', `/api/transfers/${deletingTransfer.transferId}`);
+      await refresh();
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    } finally {
+      setDeletePending(false);
+    }
+  }
 
   async function move(transaction: TransactionDto, action: 'trash' | 'restore') {
     setError(null);
@@ -173,9 +205,24 @@ function TransactionsPage() {
             payees={payees}
             initialPage={page}
             filters={filters}
-            onEdit={trashed ? undefined : setEditing}
+            onEdit={trashed ? undefined : edit}
             onTrash={trashed ? undefined : (t) => move(t, 'trash')}
             onRestore={trashed ? (t) => move(t, 'restore') : undefined}
+            onDeleteTransfer={
+              trashed
+                ? (t, legs) => {
+                    if (!t.transferId) return;
+                    setDeleteError(null);
+                    setDeletingTransfer({
+                      transferId: t.transferId,
+                      title: deleteTransferTitle(
+                        legs,
+                        (id) => accounts.find((account) => account.id === id)?.name ?? id,
+                      ),
+                    });
+                  }
+                : undefined
+            }
             emptyText={
               trashed ? 'The trash is empty.' : chips.length > 0 ? 'No transactions match these filters.' : undefined
             }
@@ -215,6 +262,18 @@ function TransactionsPage() {
       <FormDialog open={transferring} onClose={() => setTransferring(false)} title="Transfer between accounts">
         <TransferForm bare accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
       </FormDialog>
+      {editTransfer.dialog}
+      <ConfirmDialog
+        open={deletingTransfer !== null}
+        title={deletingTransfer?.title ?? ''}
+        confirmLabel="Delete transfer"
+        pending={deletePending}
+        error={deleteError}
+        onConfirm={() => void deleteTransfer()}
+        onCancel={() => setDeletingTransfer(null)}
+      >
+        <p>Both legs are removed. This cannot be undone.</p>
+      </ConfirmDialog>
       <FormDialog open={editing !== null} onClose={() => setEditing(null)} title="Edit transaction" wide>
         {editing && (
           <>

@@ -145,7 +145,7 @@ export function ConfirmDialog({
         onCloseAutoFocus={onCloseAutoFocus}
         {...(children ? {} : { 'aria-describedby': undefined })}
       >
-        <DialogTitle className="pr-10 font-heading text-lg font-semibold">{title}</DialogTitle>
+        <DialogTitle className="pr-10 font-heading text-lg font-semibold wrap-anywhere">{title}</DialogTitle>
         {children && <DialogDescription asChild>{<div className="grid gap-2">{children}</div>}</DialogDescription>}
         <FormError message={error} />
         <DialogFooter>

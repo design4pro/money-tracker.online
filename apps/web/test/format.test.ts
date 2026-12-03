@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatCount, formatDate, formatMoney, formatPercent, MINUS, negate, NO_AMOUNT } from '~/lib/format';
+import {
+  amountForInput,
+  formatCount,
+  formatDate,
+  formatMoney,
+  formatPercent,
+  MINUS,
+  negate,
+  NO_AMOUNT,
+} from '~/lib/format';
 
 /** Intl puts a no-break space between the code and the figure. */
 const nb = (text: string) => text.replace(/ /g, ' ');
@@ -94,5 +103,20 @@ describe('formatDate', () => {
 
   it('returns text it cannot read unchanged', () => {
     expect(formatDate('soon')).toBe('soon');
+  });
+});
+
+describe('amountForInput', () => {
+  it("pads a stored amount to the currency's decimals, as a plain decimal", () => {
+    expect(amountForInput('430', 'PLN')).toBe('430.00');
+    expect(amountForInput('2340.1', 'PLN')).toBe('2340.10');
+    expect(amountForInput('1.5', 'KWD')).toBe('1.500');
+    expect(amountForInput('500', 'JPY')).toBe('500');
+  });
+
+  it('keeps extra decimals, custom codes and text it cannot read', () => {
+    expect(amountForInput('0.123', 'USD')).toBe('0.123');
+    expect(amountForInput('0.00012', 'BTC')).toBe('0.00012');
+    expect(amountForInput('abc', 'USD')).toBe('abc');
   });
 });

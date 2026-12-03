@@ -5,20 +5,28 @@ import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
+import { Skeleton } from '~/components/ui/skeleton';
 import { apiSend } from '~/lib/api-client';
+import { amountForInput } from '~/lib/format';
 
-import type { AccountDto } from '@mt/shared';
+import type { AccountDto, TransferDto } from '@mt/shared';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** Moves money between two accounts; the received amount is asked for only when the currencies differ. */
+/**
+ * Moves money between two accounts; the received amount is asked for only when the currencies differ.
+ * With `transfer` it edits that transfer: both legs change together.
+ */
 export function TransferForm({
   accounts,
+  transfer,
   onDone,
   onCancel,
   bare = false,
 }: {
   accounts: AccountDto[];
+  /** The transfer to edit; without it the form creates a new one. */
+  transfer?: TransferDto;
   onDone: () => void | Promise<void>;
   onCancel: () => void;
   /** Renders only the form, for a host (such as a dialog) that supplies the frame and the title. */
@@ -28,8 +36,9 @@ export function TransferForm({
   const firstField = useRef<HTMLSelectElement>(null);
   // The form appears on demand, so focus moves into it (WCAG 2.4.3).
   useEffect(() => firstField.current?.focus(), []);
-  const [fromId, setFromId] = useState(accounts[0]?.id ?? '');
-  const [toId, setToId] = useState(accounts[1]?.id ?? '');
+  const [fromId, setFromId] = useState(transfer?.fromAccountId ?? accounts[0]?.id ?? '');
+  const [toId, setToId] = useState(transfer?.toAccountId ?? accounts[1]?.id ?? '');
+  const initialDate = transfer ? transfer.time.slice(0, 10) : today();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -42,18 +51,28 @@ export function TransferForm({
     const form = event.currentTarget;
     const data = new FormData(form);
     const fromAmount = String(data.get('fromAmount')).trim();
+    const date = String(data.get('date'));
+    const fields = {
+      fromAccountId: fromId,
+      toAccountId: toId,
+      fromAmount,
+      toAmount: crossCurrency ? String(data.get('toAmount')).trim() : fromAmount,
+      note: String(data.get('note')).trim() || null,
+    };
+    const time = `${date}T12:00:00.000Z`;
     setError(null);
     setPending(true);
     try {
-      await apiSend('POST', '/api/transfers', {
-        fromAccountId: fromId,
-        toAccountId: toId,
-        fromAmount,
-        toAmount: crossCurrency ? String(data.get('toAmount')).trim() : fromAmount,
-        time: `${String(data.get('date'))}T12:00:00.000Z`,
-        note: String(data.get('note')).trim() || null,
-      });
-      form.reset();
+      if (transfer) {
+        // An untouched date keeps the transfer's exact time.
+        await apiSend('PATCH', `/api/transfers/${transfer.transferId}`, {
+          ...fields,
+          ...(date !== initialDate && { time }),
+        });
+      } else {
+        await apiSend('POST', '/api/transfers', { ...fields, time });
+        form.reset();
+      }
       await onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
@@ -86,27 +105,47 @@ export function TransferForm({
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-date`}>Transfer date</FieldLabel>
-        <Input id={`${id}-date`} name="date" type="date" required defaultValue={today()} />
+        <Input id={`${id}-date`} name="date" type="date" required defaultValue={initialDate} />
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-amount`}>Amount sent{from ? ` (${from.currencyCode})` : ''}</FieldLabel>
-        <Input id={`${id}-amount`} name="fromAmount" inputMode="decimal" required />
+        <Input
+          id={`${id}-amount`}
+          name="fromAmount"
+          inputMode="decimal"
+          required
+          defaultValue={transfer && amountForInput(transfer.fromAmount, transfer.fromCurrencyCode)}
+        />
       </Field>
       {crossCurrency && (
         <Field>
           <FieldLabel htmlFor={`${id}-received`}>Amount received{to ? ` (${to.currencyCode})` : ''}</FieldLabel>
-          <Input id={`${id}-received`} name="toAmount" inputMode="decimal" required />
+          {/* Keyed by the target currency: a new currency starts the field empty, so the amount is entered in it. */}
+          <Input
+            key={to?.currencyCode}
+            id={`${id}-received`}
+            name="toAmount"
+            inputMode="decimal"
+            required
+            defaultValue={
+              transfer &&
+              transfer.fromCurrencyCode !== transfer.toCurrencyCode &&
+              to?.currencyCode === transfer.toCurrencyCode
+                ? amountForInput(transfer.toAmount, transfer.toCurrencyCode)
+                : undefined
+            }
+          />
         </Field>
       )}
       <Field>
         <FieldLabel htmlFor={`${id}-note`}>Transfer note</FieldLabel>
-        <Input id={`${id}-note`} name="note" maxLength={2048} />
+        <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transfer?.note ?? undefined} />
       </Field>
       <div className="grid gap-4 sm:col-span-3">
         <FormError message={error} />
         <div className="flex gap-2">
           <Button type="submit" disabled={pending} className="justify-self-start">
-            Transfer
+            {transfer ? 'Save transfer' : 'Transfer'}
           </Button>
           <Button type="button" variant="outline" onClick={onCancel} className="justify-self-start">
             Cancel
@@ -126,5 +165,35 @@ export function TransferForm({
       </CardHeader>
       <CardContent>{form}</CardContent>
     </Card>
+  );
+}
+
+/** Label widths of the placeholder fields, in the form's order; the amount received is the fifth when it shows. */
+const SKELETON_LABELS = ['w-24', 'w-20', 'w-24', 'w-28', 'w-32', 'w-24'];
+
+/**
+ * Stands in for the edit form while the transfer loads, in the same grid, so the dialog keeps its size when the
+ * fields arrive. `fields` is 6 when the form will ask for the amount received (the accounts' currencies differ),
+ * otherwise 5. Screen readers hear "Loading transfer…".
+ */
+export function TransferFormSkeleton({ fields = 5 }: { fields?: 5 | 6 }) {
+  const labels = fields === 6 ? SKELETON_LABELS : SKELETON_LABELS.filter((_, index) => index !== 4);
+  return (
+    <div role="status" aria-busy="true" className="grid gap-4 sm:grid-cols-3">
+      <span className="sr-only">Loading transfer…</span>
+      {labels.map((width, index) => (
+        <div key={index} aria-hidden="true" data-slot="skeleton-field" className="grid gap-3">
+          {/* A 16px bar on a line as tall as a field label's: 14px text at `leading-snug`. */}
+          <div className="flex h-[calc(var(--text-sm)*var(--leading-snug))] items-center">
+            <Skeleton className={`h-4 ${width}`} />
+          </div>
+          <Skeleton className="h-9 w-full pointer-coarse:h-11" />
+        </div>
+      ))}
+      <div aria-hidden="true" className="flex gap-2 sm:col-span-3">
+        <Skeleton className="h-9 w-28 pointer-coarse:h-11" />
+        <Skeleton className="h-9 w-20 pointer-coarse:h-11" />
+      </div>
+    </div>
   );
 }

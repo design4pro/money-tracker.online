@@ -39,6 +39,12 @@ export async function readAccount(db: D1Database, accountId: string, userId: str
   };
 }
 
+/** Extra SQL condition appended to a CAS statement, such as "the rows are still as they were read". */
+export interface CasGuard {
+  sql: string;
+  params: (string | number)[];
+}
+
 /**
  * Statement 1 of every balance write. Moves both balances only if nobody changed the account since it was read;
  * every follow-up statement of the batch starts with `WHERE changes() = 1`, so a lost race writes nothing.
@@ -51,21 +57,26 @@ export function casBalances(
     current: Big;
     refCurrent: Big;
     expectedVersion: number;
-    /** Fires only if this other account of the user is also still at `version` (two-account writes). */
-    alsoRequire?: { accountId: string; version: number };
+    /** Fires only if these other accounts of the user are also still at `version` (multi-account writes). */
+    alsoRequire?: readonly { accountId: string; version: number }[];
+    /** Fires only if this condition holds too. */
+    guard?: CasGuard;
     /** Fires only if the previous statement of the batch changed a row. */
     onlyIfPreviousChanged?: boolean;
   },
 ): D1PreparedStatement {
-  const other = p.alsoRequire;
+  const others = p.alsoRequire ?? [];
+  const requireOthers = others
+    .map(() => ' AND (SELECT version FROM accounts WHERE id = ? AND user_id = ?) = ?')
+    .join('');
   return db
     .prepare(
       `UPDATE accounts
        SET current_balance = ?, ref_current_balance = ?, version = version + 1,
            updated_at = unixepoch('subsec') * 1000
-       WHERE id = ? AND user_id = ? AND version = ?${
-         other ? ' AND (SELECT version FROM accounts WHERE id = ? AND user_id = ?) = ?' : ''
-       }${p.onlyIfPreviousChanged ? ' AND changes() = 1' : ''}`,
+       WHERE id = ? AND user_id = ? AND version = ?${requireOthers}${p.guard ? ` AND (${p.guard.sql})` : ''}${
+         p.onlyIfPreviousChanged ? ' AND changes() = 1' : ''
+       }`,
     )
     .bind(
       p.current.toFixed(),
@@ -73,7 +84,8 @@ export function casBalances(
       p.accountId,
       p.userId,
       p.expectedVersion,
-      ...(other ? [other.accountId, p.userId, other.version] : []),
+      ...others.flatMap((other) => [other.accountId, p.userId, other.version]),
+      ...(p.guard?.params ?? []),
     );
 }
 
@@ -135,4 +147,62 @@ export async function withCasPair(
     }
   }
   throw new ConcurrencyError(`accounts ${p.fromId}, ${p.toId}: gave up after ${MAX_ATTEMPTS} attempts`);
+}
+
+export interface CasSetPlan {
+  /** Balance change per account id; an account with no entry still gets a CAS (it is locked, delta 0). */
+  deltas: Map<string, { delta: Big; refDelta: Big }>;
+  /** Extra condition on the first CAS, such as "the transfer legs are as they were read". */
+  guard?: CasGuard;
+  /** Run after the CAS statements in the same batch; each must end with `AND changes() = 1`. */
+  followUps: D1PreparedStatement[];
+}
+
+/**
+ * Commits a write that touches several accounts of one user atomically. The first statement moves the first
+ * account and asserts the version of every other account (and `guard`); each next CAS runs only if the previous
+ * one changed a row; follow-ups come last. Retries when the first CAS loses. Returns `false` when the plan is
+ * `null` (nothing to write), `true` once the batch committed.
+ */
+export async function withCasSet(
+  db: D1Database,
+  p: {
+    userId: string;
+    /** 1 to 4 account ids; duplicates are ignored. */
+    accountIds: readonly string[];
+    plan: (accounts: ReadonlyMap<string, AccountState>) => Promise<CasSetPlan | null>;
+  },
+): Promise<boolean> {
+  const ids = [...new Set(p.accountIds)];
+  const zero = { delta: new Big(0), refDelta: new Big(0) };
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    ledgerStats.attempts++;
+    const read = await Promise.all(ids.map((id) => readAccount(db, id, p.userId)));
+    const states = new Map(ids.map((id, i) => [id, read[i]!]));
+    const plan = await p.plan(states);
+    if (!plan) return false;
+    const cas = ids.map((id, i) => {
+      const state = states.get(id)!;
+      const move = plan.deltas.get(id) ?? zero;
+      return casBalances(db, {
+        accountId: id,
+        userId: p.userId,
+        current: state.currentBalance.plus(move.delta),
+        refCurrent: state.refCurrentBalance.plus(move.refDelta),
+        expectedVersion: state.version,
+        ...(i === 0
+          ? {
+              alsoRequire: ids.slice(1).map((other) => ({ accountId: other, version: states.get(other)!.version })),
+              guard: plan.guard,
+            }
+          : { onlyIfPreviousChanged: true }),
+      });
+    });
+    const results = await db.batch([...cas, ...plan.followUps]);
+    if (results[0]!.meta.changes === 1) {
+      ledgerStats.writes++;
+      return true;
+    }
+  }
+  throw new ConcurrencyError(`accounts ${ids.join(', ')}: gave up after ${MAX_ATTEMPTS} attempts`);
 }
