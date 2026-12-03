@@ -33,25 +33,34 @@ const CARRY_LABELS = {
 
 /**
  * List pattern (DESIGN.md, Tables): below a 48rem container each budget line takes three rows: name and what is
- * left, then the assigned amount, then carried in and spent. Each cell has a fixed place in that grid.
+ * left, then the assigned amount, then carried in and spent. Each cell has a fixed place in that grid. "Spent" takes
+ * at most half the row (`fit-content(50%)`) unless "Left" above it is wider, so the name keeps room.
  */
 const LIST = {
-  row: '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-1.5 @max-3xl:px-3 @max-3xl:py-3',
+  row: '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_fit-content(50%)_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-1.5 @max-3xl:px-3 @max-3xl:py-3',
   name: '@max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:p-0',
   assigned: '@max-3xl:col-span-2 @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:p-0',
+  // Carried in and Spent share the third line. Each breaks after its label, and a still wider amount after its
+  // currency code, so a long amount wraps instead of running into the other one.
   carried:
-    '@max-3xl:col-start-1 @max-3xl:row-start-3 @max-3xl:p-0 @max-3xl:text-left @max-3xl:text-caption @max-3xl:text-muted-foreground',
-  spent: '@max-3xl:col-start-2 @max-3xl:row-start-3 @max-3xl:p-0 @max-3xl:text-caption @max-3xl:text-muted-foreground',
+    '@max-3xl:col-start-1 @max-3xl:row-start-3 @max-3xl:p-0 @max-3xl:text-left @max-3xl:text-caption @max-3xl:whitespace-normal @max-3xl:text-muted-foreground',
+  spent:
+    '@max-3xl:col-start-2 @max-3xl:row-start-3 @max-3xl:p-0 @max-3xl:text-caption @max-3xl:whitespace-normal @max-3xl:text-muted-foreground',
   remaining: '@max-3xl:col-start-2 @max-3xl:row-start-1 @max-3xl:p-0',
   actions: '@max-3xl:col-start-3 @max-3xl:row-span-3 @max-3xl:row-start-1 @max-3xl:p-0',
 };
+
 
 /**
  * A column's name, written next to the figure only in the list layout, where the header row is hidden. It stays
  * quiet (regular weight, muted) in every row, the total included, so only the figures carry weight.
  */
 function ListLabel({ children }: { children: string }) {
-  return <span className="hidden font-normal text-muted-foreground @max-3xl:inline">{children} </span>;
+  return (
+    <>
+      <span className="hidden font-normal whitespace-nowrap text-muted-foreground @max-3xl:inline">{children}</span>{' '}
+    </>
+  );
 }
 
 /**
@@ -335,11 +344,11 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                   )}
                   <TableCell className={cn('text-right', LIST.carried)}>
                     <ListLabel>Carried in</ListLabel>
-                    <Money amount={line.carriedIn} currency={currency} />
+                    <Money amount={line.carriedIn} currency={currency} wrap />
                   </TableCell>
                   <TableCell className={cn('text-right', LIST.spent)}>
                     <ListLabel>Spent</ListLabel>
-                    <Money amount={line.spent} currency={currency} />
+                    <Money amount={line.spent} currency={currency} wrap />
                   </TableCell>
                   <TableCell className={cn('text-right font-medium', LIST.remaining)}>
                     <ListLabel>Left</ListLabel>
@@ -386,11 +395,11 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                 </TableCell>
                 <TableCell className={cn('text-right', LIST.carried)}>
                   <ListLabel>Carried in</ListLabel>
-                  <Money amount={budget.totals.carriedIn} currency={currency} />
+                  <Money amount={budget.totals.carriedIn} currency={currency} wrap />
                 </TableCell>
                 <TableCell className={cn('text-right', LIST.spent)}>
                   <ListLabel>Spent</ListLabel>
-                  <Money amount={budget.totals.spent} currency={currency} />
+                  <Money amount={budget.totals.spent} currency={currency} wrap />
                 </TableCell>
                 <TableCell className={cn('text-right', LIST.remaining)}>
                   <ListLabel>Left</ListLabel>
