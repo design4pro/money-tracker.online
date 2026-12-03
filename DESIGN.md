@@ -304,16 +304,18 @@ Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pi
   - Charts use shadcn Chart (`components/ui/chart.tsx`, Recharts) with `color: 'var(--chart-N)'`, or a semantic `var(--color-chart-income)`, in `ChartConfig`.
   - Never use the `theme` key. shadcn's `.dark` selector does not match our dark mode, and the `light-dark()` tokens switch on their own.
   - Pie and donut slices are separated by a 2px `var(--card)` stroke.
+  - Axis labels are `muted-foreground`. Recharts writes its own grey (#666, 3.3:1 on a dark card) as an inline style, so `chart.tsx` sets the muted colour with `!important`. axe does not check SVG text, so `e2e/a11y.spec.ts` checks the label colour in both modes.
+  - A chart's container has `role="img"` and an `aria-label` that names the chart.
   - Legend swatches differ in shape as well as colour.
   - Plot values are numbers only for drawing. Every figure a reader sees (tooltip, legend, the table beside the chart) comes from the original decimal string through `formatMoney`.
 
 ### Named Rules
 
-**The Orange Means Act Rule.** Orange marks what the user can do next. It is never a background for a section, a heading colour or a decoration.
+**The Orange Means Act Rule.** Orange marks what the user can do next. It is never a background for a section, a heading colour or a decoration. This holds on the marketing site too: feature icons and code samples are neutral.
 
 **The Sign Before Colour Rule.** Money is coloured only to repeat what its sign already says. A reader who cannot see colour gets the same meaning.
 
-**The No Raw Colour Rule.** Components use semantic tokens only: no Tailwind palette classes (`bg-blue-500`, `text-red-600`, `bg-black/50`), no `dark:` colour classes and no hex values in TSX. `dark:` is still fine for things that are not colour, such as swapping the logo image (`dark:hidden`). `apps/web/test/colour-rules.test.ts` enforces this.
+**The No Raw Colour Rule.** Components use semantic tokens only: no Tailwind palette classes (`bg-blue-500`, `text-red-600`, `bg-black/50`), no `dark:` colour classes and no hex values in TSX. `dark:` is still fine for things that are not colour, such as swapping the logo image (`dark:hidden`). Colour functions (`bg-[oklch(…)]`, `rgb(…)`, `hsl(…)`) and hex values of 3, 4, 6 or 8 digits count as raw colours too, in the app and on the marketing site. `apps/web/test/colour-rules.test.ts` enforces this.
 
 **The Text Step Rule.** A status or brand colour used as text takes its `text-*` token, never the solid. `text-success`, `text-danger`, `text-warning` and `text-brand` already point at the step that reaches 4.5:1.
 
@@ -364,7 +366,7 @@ The content column is at most 72rem wide, with 1rem side padding below 768px and
 - Text columns (name, description, category) take the free width and truncate with an ellipsis. The full text goes in a `title`.
 - Number columns have a fixed width, align right, and never wrap. Typical widths: an amount 9 to 11rem, a short number 7rem, the actions column 5.5rem.
 - Tables use `table-fixed`, so the fixed widths hold.
-- Below a 48rem container (`@max-3xl`) a table becomes a list. Each row is a grid with two lines: the main text and the amount on the first line, the details in caption style on the second. Every cell gets an explicit column and row; automatic placement puts cells in the wrong place. The header row is hidden, and labels that the header gave (such as "In", "Out" or "Spent") are shown inline.
+- Below a 48rem container (`@max-3xl`) a table becomes a list. The cells lose their padding, and the row gets 12px on each side (`@max-3xl:px-3`), so text never touches the table's edge. Each row is a grid with two lines: the main text and the amount on the first line, the details in caption style on the second. Every cell gets an explicit column and row; automatic placement puts cells in the wrong place. The header row is hidden, and labels that the header gave (such as "In", "Out" or "Spent") are shown inline.
 - Less important columns hide first at narrower containers (`@max-4xl`, `@max-2xl`, `@max-xl`, `@max-md`).
 - A table sits in a table surface: `base`, a 1px `line` ring, `shadow-xs`, rounded 0.75rem, and zebra rows (even rows `elevated`), without row borders. Inside a card the table drops its own surface and keeps the zebra. Cell padding is unchanged, so the fixed column widths hold.
 - A hovered row (and a row whose menu is open) is `fill` at 50%; a selected row is full `fill`. The hover is darker than both stripes in light mode and lighter than both in dark mode, so it never looks like the next stripe. `muted` would not work: in dark mode it falls between the two stripes.
@@ -406,12 +408,12 @@ State changes (colour, background, shadow) take 100ms (`--default-transition-dur
 ### Buttons
 
 - **Shape:** gently rounded (0.5rem), 36px tall (small 32px, large 40px), 44px on touch screens.
-- **Primary (orange):** one per screen. In the app shell that is the header's "New transaction". Dialogs have their own primary: the submit button, and only that one. Other actions in a dialog are outline, such as "Save split" inside the Edit transaction dialog. Hover uses `brand-hover`.
+- **Primary (orange):** one per screen. In the app shell that is the header's "New transaction". On the marketing site it is the hero's "Deploy to Cloudflare"; the header's "Open the app" is outline. Dialogs have their own primary: the submit button, and only that one. Other actions in a dialog are outline, such as "Save split" inside the Edit transaction dialog. Hover uses `brand-hover`.
 - **Outline:** a page's own "Add …" button and other main toolbar actions. A `control` background with a `border-input` border; hover is `tint`.
 - **Forms on a page** (Settings, Import and export, and the add forms still above lists) submit with an outline button. Only a dialog's submit button is orange.
 - **Secondary / Ghost:** less important actions and links styled as buttons ("Show trash", "Clear all"). Secondary is `fill`; ghost has no background until hover (`tint`).
 - **Destructive:** only inside a confirmation dialog, never directly in a row.
-- **Focus:** a 3px `focus` ring (blue) on every control, also on destructive buttons. Elements without their own ring get a 2px outline offset by 2px.
+- **Focus:** a 3px `focus` ring (blue) on every control, also on destructive buttons, sidebar rows and the marketing site's buttons. shadcn draws 2px in the sidebar; `sidebar.tsx` marks the change. Elements without their own ring get a 2px outline offset by 2px.
 
 ### Row actions
 
@@ -421,6 +423,7 @@ Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one
 - With `collapse`, the icon button hides in the list layout (below a 48rem container) and its action appears first in the menu. Use this when the row is short of space.
 - Focus: when the menu is dismissed, focus goes back to the "…" button. When a menu item opens a dialog, focus moves into the dialog, and when the dialog closes it goes back to the "…" button.
 - Every delete opens a `ConfirmDialog` that names the item ("Delete payee Shop?") and says what happens to related data. There are no "click twice to confirm" buttons.
+- When a `ConfirmDialog` opens, focus starts on "Cancel", so pressing Enter by mistake never deletes anything.
 - If the delete fails, the dialog stays open and shows the error inside it (`error` prop). The page behind a dialog is hidden from screen readers, so an error there would go unseen.
 
 ### Form dialogs
@@ -451,6 +454,7 @@ A page that can filter its list has an outline "Filters" button with a count bad
 - Money is a decimal string from the API. It is never turned into a JS number; `Intl.NumberFormat` formats the string directly.
 - **Rounding:** the amount is rounded with big.js to the currency's decimals (2 for USD, 3 for KWD, 0 for JPY) before the sign is chosen. So −0.004 USD shows as "USD 0.00", never as a negative zero. Codes Intl does not know keep every decimal.
 - **Bad input:** a value that is not a decimal shows as "—".
+- **Marketing site:** sample amounts use the same format ("−EUR 48.20", "+EUR 3,200.00"), in Inter with tabular figures.
 
 ### Dates, percents and counts
 
@@ -468,14 +472,14 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 
 `Card variant="layer"` is the LayerCard: an `elevated` frame with a `hairline` ring, a header strip (title, description, action) on the frame, and the content on a `base` panel with a `fill` ring. The panel is part of the same card, so it does not break "no card inside a card". Dashboard widgets use it; settings sections and goals use the plain card.
 
-- The header strip is tight: 12px above and below, and no empty row when there is no description. A strip with only a title is 44px tall.
+- The header strip is tight: 12px above and below, and no empty row when there is no description. A strip with only a title is 44px tall: the title keeps its size (1.125rem on the dashboard) but its line is 20px, the same as a KPI label.
 - The dashboard's summary cards are LayerCards too: the label ("Net worth") in the strip in `text-subtle`, the KPI figure on the panel.
 
 ### Inputs and native controls
 
 - Inputs and selects: 36px (44px on touch), a `control` background, a `border-input` border and the blue focus ring.
 - A select whose chosen value is too long ends in an ellipsis instead of cutting a letter.
-- Checkboxes use the shadcn `Checkbox`. File inputs style their button with the control border. Any remaining native checkbox, radio or `progress` takes `accent-color: brand`.
+- Checkboxes use the shadcn `Checkbox`. The box is 16px; an invisible area around it takes the tap, 24px wide with a mouse and 44px on a touch screen (`pointer: coarse`). When a checkbox has a visible label, the label is 44px tall on a touch screen too. File inputs style their button with the control border. Any remaining native checkbox, radio or `progress` takes `accent-color: brand`.
 - Progress bars use the shadcn `Progress`: an 8px round track in 20% brand with a brand fill. Its figure is always printed as text next to it. Give it an `aria-label` and an `aria-valuetext` such as "45%".
 
 ### Badges and alerts

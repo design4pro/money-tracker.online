@@ -16,7 +16,7 @@ const webFiles = files(resolve(root, 'apps/web/src'), ['.tsx']);
 const siteFiles = files(resolve(root, 'apps/site/src'), ['.tsx', '.astro']);
 
 const UTILITY =
-  '(?:bg|text|border|ring|outline|fill|stroke|from|via|to|shadow|accent|caret|decoration|divide|placeholder)';
+  '(?:bg|text|border(?:-[xytrblse])?|ring-offset|inset-ring|ring|outline|fill|stroke|from|via|to|inset-shadow|drop-shadow|shadow|accent|caret|decoration|divide|placeholder)';
 const PALETTE =
   '(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)';
 
@@ -28,17 +28,26 @@ const RULES: { name: string; pattern: RegExp; applies: (file: string) => boolean
   },
   {
     name: '`dark:` colour class',
-    pattern: new RegExp(`\\bdark:(?:[\\w\\-\\[\\]=&>*()]+:)*${UTILITY}-`),
+    // Variants between `dark:` and the utility may hold `/`, `.` or `@`, as in `dark:group-hover/card:bg-muted`.
+    pattern: new RegExp(`\\bdark:(?:[\\w\\-\\[\\]=&>*()/.@]+:)*${UTILITY}-`),
+    applies: () => true,
+  },
+  {
+    name: 'colour function',
+    // `bg-[oklch(…)]`, `style={{ color: 'rgb(…)' }}` and the like; `color-mix(in oklab, …)` of tokens stays allowed.
+    pattern: /\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/,
     applies: () => true,
   },
   { name: 'legacy token', pattern: /--mt-|accent-text/, applies: () => true },
   {
     name: 'hex colour',
-    pattern: /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/,
+    // 3, 4, 6 and 8 digits: #rgb, #rgba, #rrggbb, #rrggbbaa.
+    pattern: /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/,
     // shadcn's chart reads Recharts' own attribute colours; the two forms hold a user-chosen default colour.
     applies: (file) =>
-      file.includes('/apps/web/') &&
-      !['components/ui/chart.tsx', 'category-form.tsx', 'tags-panel.tsx'].some((allowed) => file.endsWith(allowed)),
+      !['apps/web/src/components/ui/chart.tsx', 'category-form.tsx', 'tags-panel.tsx'].some((allowed) =>
+        file.endsWith(allowed),
+      ),
   },
 ];
 
@@ -70,15 +79,32 @@ describe('the No Raw Colour Rule', () => {
     expect(violations(siteFiles)).toEqual([]);
   });
 
-  it('catches palette, dark:, legacy and hex colours', () => {
-    const [palette, dark, legacy, hex] = RULES;
+  it('catches palette, dark:, colour function, legacy and hex colours', () => {
+    const [palette, dark, colourFunction, legacy, hex] = RULES;
     expect(palette!.pattern.test('bg-black/50')).toBe(true);
     expect(palette!.pattern.test('text-red-600')).toBe(true);
+    expect(palette!.pattern.test('ring-offset-white')).toBe(true);
+    expect(palette!.pattern.test('border-t-slate-200')).toBe(true);
     expect(palette!.pattern.test('bg-background')).toBe(false);
+    expect(palette!.pattern.test('ring-offset-background')).toBe(false);
     expect(dark!.pattern.test('dark:aria-invalid:ring-destructive/40')).toBe(true);
+    expect(dark!.pattern.test('dark:group-hover/card:bg-muted')).toBe(true);
     expect(dark!.pattern.test('dark:hidden')).toBe(false);
+    expect(colourFunction!.pattern.test('bg-[oklch(70%_0.1_200)]')).toBe(true);
+    expect(colourFunction!.pattern.test("style={{ color: 'rgb(0 0 0)' }}")).toBe(true);
+    expect(colourFunction!.pattern.test('text-[hsl(0_0%_40%)]')).toBe(true);
+    expect(colourFunction!.pattern.test('bg-[color-mix(in_oklab,var(--fill)_50%,transparent)]')).toBe(false);
     expect(legacy!.pattern.test('var(--mt-base)')).toBe(true);
     expect(hex!.pattern.test('fill="#ccc"')).toBe(true);
+    expect(hex!.pattern.test('bg-[#f6821f]')).toBe(true);
+    expect(hex!.pattern.test('#ffff')).toBe(true);
+    expect(hex!.pattern.test('#f6821f80')).toBe(true);
     expect(hex!.pattern.test('href="#main"')).toBe(false);
+  });
+
+  it('checks site files for hex colours too', () => {
+    const hex = RULES.find((rule) => rule.name === 'hex colour')!;
+    expect(hex.applies(resolve(root, 'apps/site/src/pages/index.astro'))).toBe(true);
+    expect(hex.applies(resolve(root, 'apps/web/src/components/ui/chart.tsx'))).toBe(false);
   });
 });
