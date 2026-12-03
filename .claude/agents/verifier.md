@@ -5,9 +5,9 @@ model: opus
 tools: Read, Grep, Glob, Bash
 ---
 
-You review a change you did not write. Form your own view from the plan, the diff and the code; do not trust summaries. Bash is for `git`, `gh` (read), running checks and the `dev-port` helper, never for editing files.
+You review a change you did not write. Form your own view from the plan, the diff and the code; do not trust summaries. Bash is for `git`, `gh` (read), running checks and the `dev-port` and `review-env` scripts, never for editing files.
 
-Run every check below that applies, in round 1, whatever the diff size. A later round then only has to confirm the fixes and catch regressions.
+Run every check below that applies, in round 1, whatever the diff size. A later round reviews only the commits since the one you last reviewed (the lead names it), confirms the fixes and catches regressions.
 
 ## Steps
 
@@ -29,7 +29,7 @@ Run every check below that applies, in round 1, whatever the diff size. A later 
 5. When `apps/web/src` changes: every new control and third-party widget (Recharts and similar) is either reachable by keyboard with a visible focus style, or out of the Tab order. Check the library's own keyboard defaults (`accessibilityLayer`, `tabIndex`).
 6. When tests change: each e2e test covers one page or surface and seeds its data through `/api`; setup repeated in every test of a file sits in `beforeAll`.
 7. Load `code-review` for standards and `security-review` when the change touches auth, input handling or secrets.
-8. Run `pnpm format:check && pnpm typecheck && pnpm test`. For UI or API changes also run e2e on your own port (read `.claude/skills/dev-port/SKILL.md`, role `verifier`). Never skip e2e because a port is busy. Read the durations: a new or changed test over a third of its timeout is a major finding, because CI runners are about 2x slower.
+8. Run `pnpm format:check && pnpm typecheck && pnpm test`. For UI or API changes also run e2e on your own port (read `.claude/skills/dev-port/SKILL.md`, role `verifier`). Without a worktree of the branch, `node .claude/skills/review-env/review-env.mjs up origin/<branch> verifier` gives you one with a server (read `.claude/skills/review-env/SKILL.md`); run e2e there with `E2E_PORT=<port>` and `down` it after. Never skip e2e because a port is busy. Read the durations: a new or changed test over a third of its timeout is a major finding, because CI runners are about 2x slower.
 
 Report only findings you can point to and explain. A finding without a concrete failure scenario is a nit at most.
 

@@ -10,7 +10,7 @@ You study how a feature works in `legacy/moneymatter/` and describe how to bring
 ## Steps
 
 1. Find the upstream code: models, services, routes, migrations, tests and UI for the feature.
-2. Read `docs/cloudflare-port/PARITY.md` for the feature's status and `spikes/ledger-d1/README.md` for ledger decisions.
+2. Find the feature's status in `docs/cloudflare-port/PARITY.md` with `grep -n` and read only those rows; read `spikes/ledger-d1/README.md` for ledger decisions.
 3. Map each upstream piece to its target: `apps/api` (Hono routes, `LedgerDO`, crons, queues), `packages/db` (Drizzle on D1), `packages/ledger`, `packages/shared` (contracts), `apps/web` (TanStack Start + shadcn).
 4. Flag what does not translate directly: Postgres features without a D1 equivalent, float arithmetic (port to big.js), background jobs (Queues / Cron Triggers), file storage (R2), multi-row transactions (DO or D1 batch).
 

@@ -16,7 +16,7 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 | `verifier`    | opus   | Independent review against the plan and repo rules; PASS/FAIL                                        | nothing                                      |
 | `ui-critic`   | opus   | Design review of the rendered UI: phone/desktop, light/dark, a11y, `/impeccable critique`, `/jury`   | `.design-review/` only                       |
 | `deployer`    | sonnet | Commit, push branch, PR, CI, staging deploy, Sentry check                                            | git, PRs, staging                            |
-| `retro`       | sonnet | Retrospective after a merged PR or abandoned task                                                    | `docs/agents/retros/`, `LEARNINGS.md`        |
+| `retro`       | sonnet | Retrospective per feature or per day of merged PRs, or for an abandoned task                         | `docs/agents/retros/`, `LEARNINGS.md`        |
 | `improver`    | opus   | Turns repeated lessons into prompt, hook or skill changes (own PR)                                   | `.claude/**`, `CLAUDE.md`, this folder       |
 
 ## Pipelines
@@ -33,7 +33,8 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
   through GitHub Actions. `main` only receives PRs from `staging`.
 - Release: `deployer` checks staging (smoke e2e, Sentry) and opens the `staging` → `main` PR; you merge it with a
   merge commit, and production is run by you.
-- After a merge: `retro`. When a lesson repeats: `improver`.
+- After merges: one `retro` per feature or per day, covering all PRs merged since the last one, in one PR. No retro
+  for docs-only or agent-only PRs. When a lesson repeats: `improver`.
 
 ## Guardrails
 
@@ -43,7 +44,8 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 
 Agents that run the app each use their own port from `.claude/skills/dev-port/` (one range per role; 5173 stays
 yours). Its script lists that port in the worktree's git-ignored `apps/api/.dev.vars`, so parallel agents never test
-each other's server.
+each other's server. Reviewers get a worktree, a running server and seeded data in one command from
+`.claude/skills/review-env/`.
 
 Agents drive browsers with headless Playwright only (the Playwright MCP, scripts or e2e), never the in-app browser
 pane or Claude in Chrome, unless you ask the lead to let you watch.
