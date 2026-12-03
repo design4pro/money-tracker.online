@@ -8,17 +8,21 @@ import {
   checkInvariant,
   ConcurrencyError,
   createTransaction,
+  ConflictError,
   createTransfer,
   deleteTrashedTransactions,
+  deleteTrashedTransfer,
   ledgerStats,
   NotFoundError,
   purgeTrash,
+  resolveTransferAmounts,
   setTransferTrashed,
   restoreTransaction,
   restoreTransactions,
   trashTransaction,
   trashTransactions,
   updateTransaction,
+  updateTransfer,
   usersWithExpiredTrash,
   ValidationError,
   withCasSet,
@@ -578,5 +582,464 @@ describe('bulk and trash operations', () => {
     ]);
     expect((await history('eur')).at(-1)?.amount).toBe('520');
     expect((await checkInvariant(db, { accountId: 'eur' })).ok).toBe(true);
+  });
+});
+
+describe('resolveTransferAmounts', () => {
+  /** A leg that ends in `currencyCode`; `storedCurrencyCode` is where it was before the edit. */
+  const leg = (currencyCode: string, storedAmount: string, sentAmount?: string, storedCurrencyCode = currencyCode) => ({
+    currencyCode,
+    decimals: currencyCode === 'JPY' ? 0 : 2,
+    storedAmount,
+    storedCurrencyCode,
+    sentAmount,
+  });
+
+  it('mirrors one sent amount onto both legs in one currency', () => {
+    expect(resolveTransferAmounts(leg('USD', '30', '40'), leg('USD', '30'))).toEqual({
+      fromAmount: '40',
+      toAmount: '40',
+    });
+    expect(resolveTransferAmounts(leg('USD', '30'), leg('USD', '30', '40'))).toEqual({
+      fromAmount: '40',
+      toAmount: '40',
+    });
+  });
+
+  it('accepts two equal amounts in one currency and refuses two different ones', () => {
+    expect(resolveTransferAmounts(leg('USD', '30', '40'), leg('USD', '30', '40.00'))).toEqual({
+      fromAmount: '40',
+      toAmount: '40',
+    });
+    expect(() => resolveTransferAmounts(leg('USD', '30', '40'), leg('USD', '30', '41'))).toThrow(
+      'in one currency both legs carry the same amount',
+    );
+  });
+
+  it('needs both amounts to change a pair in two currencies', () => {
+    expect(() => resolveTransferAmounts(leg('USD', '100', '110'), leg('PLN', '400'))).toThrow(
+      'fromAmount and toAmount are both needed',
+    );
+    expect(() => resolveTransferAmounts(leg('USD', '100'), leg('PLN', '400', '440'))).toThrow(ValidationError);
+    expect(resolveTransferAmounts(leg('USD', '100', '110'), leg('PLN', '400', '440'))).toEqual({
+      fromAmount: '110',
+      toAmount: '440',
+    });
+  });
+
+  it('keeps each amount and rounds it half-up when its leg moves to another currency', () => {
+    expect(resolveTransferAmounts(leg('USD', '10.5'), leg('JPY', '10.5', undefined, 'USD'))).toEqual({
+      fromAmount: '10.5',
+      toAmount: '11',
+    });
+    expect(resolveTransferAmounts(leg('USD', '100'), leg('PLN', '400'))).toEqual({
+      fromAmount: '100',
+      toAmount: '400',
+    });
+  });
+
+  it('lets the source amount win when a pair in two currencies ends up in one', () => {
+    expect(resolveTransferAmounts(leg('USD', '10'), leg('USD', '40', undefined, 'PLN'))).toEqual({
+      fromAmount: '10',
+      toAmount: '10',
+    });
+  });
+
+  it('refuses a kept amount that rounds to zero and asks for the amount', () => {
+    expect(() => resolveTransferAmounts(leg('USD', '5'), leg('JPY', '0.4', undefined, 'USD'))).toThrow(
+      'toAmount rounds to zero in JPY; send toAmount',
+    );
+  });
+});
+
+type Price = (p: { currencyCode: string; amount: string; time: Date }) => Promise<string>;
+
+describe('updateTransfer', () => {
+  const legs = async (transferId: string) => {
+    const { results } = await db
+      .prepare(
+        `SELECT id, account_id a, currency_code c, type, amount, ref_amount r, time, note FROM transactions
+         WHERE transfer_id = ? ORDER BY type`,
+      )
+      .bind(transferId)
+      .all<{ id: string; a: string; c: string; type: string; amount: string; r: string; time: number; note: string }>();
+    const [expense, income] = results;
+    // The expense leg is always the source and the income leg the target: an edit never swaps the roles.
+    expect([expense?.type, income?.type]).toEqual(['expense', 'income']);
+    return { expense: expense!, income: income! };
+  };
+  const invariantsOk = async (...ids: string[]) => {
+    for (const accountId of ids) expect((await checkInvariant(db, { accountId })).ok, accountId).toBe(true);
+  };
+  /** Fake pricing: 4 base units per unit of any currency. Records its calls. */
+  const pricing = () => {
+    const calls: Parameters<Price>[0][] = [];
+    const price: Price = async (p) => {
+      calls.push(p);
+      return new Big(p.amount).times(4).toFixed();
+    };
+    return { calls, price };
+  };
+  const transfer = async (
+    fromAccountId: string,
+    toAccountId: string,
+    p: { fromAmount?: string; toAmount?: string; refAmount?: string; note?: string } = {},
+  ) =>
+    (
+      await createTransfer(db, {
+        userId: USER,
+        fromAccountId,
+        toAccountId,
+        fromAmount: p.fromAmount ?? '30',
+        toAmount: p.toAmount ?? p.fromAmount ?? '30',
+        refAmount: p.refAmount ?? '120',
+        time: day('2026-01-10'),
+        note: p.note,
+      })
+    ).transferId;
+
+  it('mirrors a new amount onto both legs, prices it once and rebuilds the history', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '0' });
+    const transferId = await transfer('a', 'b');
+    const { calls, price } = pricing();
+
+    await updateTransfer(db, { userId: USER, transferId, fromAmount: '40', price });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ currencyCode: 'USD', amount: '40' });
+    const { expense, income } = await legs(transferId);
+    expect([expense.amount, income.amount, expense.r, income.r]).toEqual(['40', '40', '160', '160']);
+    expect(await account('a')).toMatchObject({ c: '60', r: '-60' });
+    expect(await account('b')).toMatchObject({ c: '40', r: '160' });
+    expect(await history('a')).toEqual([{ date: '2026-01-10', amount: '-60' }]);
+    expect(await history('b')).toEqual([{ date: '2026-01-10', amount: '160' }]);
+    await invariantsOk('a', 'b');
+  });
+
+  it('needs both amounts across currencies and changes nothing without them', async () => {
+    await seedAccount('usd', { initial: '1000' });
+    await seedAccount('pln', { currency: 'PLN', initial: '0', refInitial: '0' });
+    const transferId = await transfer('usd', 'pln', { fromAmount: '100', toAmount: '400', refAmount: '100' });
+    const before = [await account('usd'), await account('pln'), await legs(transferId)];
+    const { calls, price } = pricing();
+
+    await expect(updateTransfer(db, { userId: USER, transferId, fromAmount: '110', price })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    expect([await account('usd'), await account('pln'), await legs(transferId)]).toEqual(before);
+
+    await updateTransfer(db, { userId: USER, transferId, fromAmount: '110', toAmount: '440', price });
+    expect(calls).toHaveLength(1);
+    expect(await account('usd')).toMatchObject({ c: '890', r: '560' });
+    expect(await account('pln')).toMatchObject({ c: '440', r: '440' });
+    await invariantsOk('usd', 'pln');
+  });
+
+  it('moves both legs to two other accounts in one step', async () => {
+    for (const id of ['a', 'b', 'c', 'd']) await seedAccount(id);
+    const transferId = await transfer('a', 'b');
+    const { price } = pricing();
+
+    await updateTransfer(db, {
+      userId: USER,
+      transferId,
+      fromAccountId: 'c',
+      toAccountId: 'd',
+      fromAmount: '20',
+      price,
+    });
+    expect(await account('a')).toMatchObject({ c: '100', r: '100' });
+    expect(await account('b')).toMatchObject({ c: '100', r: '100' });
+    expect(await account('c')).toMatchObject({ c: '80', r: '20' });
+    expect(await account('d')).toMatchObject({ c: '120', r: '180' });
+    const { expense, income } = await legs(transferId);
+    expect([expense.a, expense.c, income.a, income.c]).toEqual(['c', 'USD', 'd', 'USD']);
+    expect(await history('a')).toEqual([]);
+    expect(await history('b')).toEqual([]);
+    expect(await history('c')).toEqual([{ date: '2026-01-10', amount: '20' }]);
+    expect(await history('d')).toEqual([{ date: '2026-01-10', amount: '180' }]);
+    await invariantsOk('a', 'b', 'c', 'd');
+  });
+
+  it('swaps source and target, keeping the expense leg on the source', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '0' });
+    const transferId = await transfer('a', 'b', { refAmount: '30' });
+    const { calls, price } = pricing();
+
+    await updateTransfer(db, { userId: USER, transferId, fromAccountId: 'b', toAccountId: 'a', price });
+    expect(calls).toHaveLength(0);
+    expect(await account('a')).toMatchObject({ c: '130', r: '130' });
+    expect(await account('b')).toMatchObject({ c: '-30', r: '-30' });
+    const { expense, income } = await legs(transferId);
+    expect([expense.a, income.a]).toEqual(['b', 'a']);
+    await invariantsOk('a', 'b');
+  });
+
+  it('moves the target into another currency and keeps the ref while the source is unchanged', async () => {
+    await seedAccount('usd', { initial: '1000' });
+    await seedAccount('usd2', { initial: '0' });
+    await seedAccount('pln', { currency: 'PLN', initial: '0', refInitial: '0' });
+    const transferId = await transfer('usd', 'usd2', { fromAmount: '100', refAmount: '100' });
+    const { calls, price } = pricing();
+
+    await updateTransfer(db, {
+      userId: USER,
+      transferId,
+      toAccountId: 'pln',
+      fromAmount: '100',
+      toAmount: '400',
+      price,
+    });
+    expect(calls).toHaveLength(0);
+    const { income } = await legs(transferId);
+    expect(income).toMatchObject({ a: 'pln', c: 'PLN', amount: '400', r: '100' });
+    expect(await account('usd2')).toMatchObject({ c: '0', r: '0' });
+    expect(await account('pln')).toMatchObject({ c: '400', r: '100' });
+    await invariantsOk('usd', 'usd2', 'pln');
+  });
+
+  it('keeps the amount, rounded, when the target moves to a currency with fewer decimals', async () => {
+    await db.prepare("INSERT INTO currencies (code, name, decimals) VALUES ('JPY', 'Yen', 0)").run();
+    await seedAccount('usd', { initial: '100' });
+    await seedAccount('usd2', { initial: '0' });
+    await seedAccount('jpy', { currency: 'JPY', initial: '0', refInitial: '0' });
+    const transferId = await transfer('usd', 'usd2', { fromAmount: '10.5', refAmount: '10.5' });
+    const { calls, price } = pricing();
+
+    await updateTransfer(db, { userId: USER, transferId, toAccountId: 'jpy', price });
+    expect(calls).toHaveLength(0);
+    const { expense, income } = await legs(transferId);
+    expect([expense.amount, income.amount, income.c]).toEqual(['10.5', '11', 'JPY']);
+    await invariantsOk('usd', 'usd2', 'jpy');
+  });
+
+  it('moves the history to the new day and prices the new day', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '0' });
+    const transferId = await transfer('a', 'b', { refAmount: '30' });
+    const { calls, price } = pricing();
+
+    await updateTransfer(db, { userId: USER, transferId, time: day('2026-02-10'), price });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.time).toEqual(day('2026-02-10'));
+    expect(await account('a')).toMatchObject({ c: '70', r: '-20' });
+    expect(await account('b')).toMatchObject({ c: '30', r: '120' });
+    expect(await history('a')).toEqual([{ date: '2026-02-10', amount: '-20' }]);
+    expect(await history('b')).toEqual([{ date: '2026-02-10', amount: '120' }]);
+    const { expense, income } = await legs(transferId);
+    expect([expense.time, income.time]).toEqual([day('2026-02-10').getTime(), day('2026-02-10').getTime()]);
+    await invariantsOk('a', 'b');
+  });
+
+  it('changes the note on both legs without pricing or moving a balance', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '0' });
+    const transferId = await transfer('a', 'b', { refAmount: '30', note: 'rent' });
+    const { calls, price } = pricing();
+
+    await updateTransfer(db, { userId: USER, transferId, note: 'savings', price });
+    expect(calls).toHaveLength(0);
+    const { expense, income } = await legs(transferId);
+    expect([expense.note, income.note]).toEqual(['savings', 'savings']);
+    expect(await account('a')).toMatchObject({ c: '70', r: '70' });
+    expect(await account('b')).toMatchObject({ c: '30', r: '30' });
+
+    await updateTransfer(db, { userId: USER, transferId, note: null, price });
+    expect((await legs(transferId)).income.note).toBeNull();
+    await invariantsOk('a', 'b');
+  });
+
+  it('writes nothing when every sent value is already stored', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '0' });
+    const transferId = await transfer('a', 'b', { note: 'rent' });
+    const before = [await account('a'), await account('b'), ledgerStats.writes];
+    const { calls, price } = pricing();
+
+    await updateTransfer(db, {
+      userId: USER,
+      transferId,
+      fromAccountId: 'a',
+      toAccountId: 'b',
+      fromAmount: '30.00',
+      toAmount: '30',
+      time: day('2026-01-10'),
+      note: 'rent',
+      price,
+    });
+    expect([await account('a'), await account('b'), ledgerStats.writes]).toEqual(before);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('uses a sent refAmount as it is', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '0' });
+    const transferId = await transfer('a', 'b');
+    const { calls, price } = pricing();
+
+    await updateTransfer(db, { userId: USER, transferId, fromAmount: '50', refAmount: '7.5', price });
+    expect(calls).toHaveLength(0);
+    const { expense, income } = await legs(transferId);
+    expect([expense.r, income.r]).toEqual(['7.5', '7.5']);
+    await invariantsOk('a', 'b');
+  });
+
+  it('refuses a trashed, unknown, foreign or one-legged transfer, and the same account twice', async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    await seedAccount('theirs', { user: 'u2' });
+    const transferId = await transfer('a', 'b');
+    const { price } = pricing();
+    const edit = (p: { fromAccountId?: string; toAccountId?: string; note?: string }) =>
+      updateTransfer(db, { userId: USER, transferId, price, ...p });
+
+    await expect(edit({ toAccountId: 'a' })).rejects.toThrow('a transfer needs two different accounts');
+    await expect(edit({ fromAccountId: 'b' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(edit({ toAccountId: 'theirs' })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(updateTransfer(db, { userId: 'u2', transferId, note: 'x', price })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    await expect(updateTransfer(db, { userId: USER, transferId: 'missing', note: 'x', price })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+
+    const trashed = await transfer('a', 'b');
+    await setTransferTrashed(db, { userId: USER, transferId: trashed, trashed: true });
+    await expect(updateTransfer(db, { userId: USER, transferId: trashed, note: 'x', price })).rejects.toThrow(
+      'restore it first',
+    );
+
+    const { income } = await legs(transferId);
+    await db.prepare('DELETE FROM transactions WHERE id = ?').bind(income.id).run();
+    await expect(edit({ note: 'x' })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('retries when another writer moved one of the accounts during the edit', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '0' });
+    const transferId = await transfer('a', 'b', { refAmount: '30' });
+    ledgerStats.attempts = 0;
+    ledgerStats.writes = 0;
+    let calls = 0;
+    const price: Price = async (p) => {
+      calls++;
+      if (calls === 1) {
+        await createTransaction(db, {
+          userId: USER,
+          accountId: 'b',
+          type: 'income',
+          amount: '5',
+          refAmount: '5',
+          time: day('2026-01-11'),
+        });
+      }
+      return p.amount;
+    };
+
+    await updateTransfer(db, { userId: USER, transferId, fromAmount: '40', price });
+    // Two attempts for the edit (the first one loses), one for the transaction recorded in between.
+    expect(ledgerStats).toEqual({ attempts: 3, writes: 2 });
+    expect(await account('a')).toMatchObject({ c: '60', r: '60' });
+    expect(await account('b')).toMatchObject({ c: '45', r: '45' });
+    await invariantsOk('a', 'b');
+  });
+
+  it('does not commit when a leg changed behind the version, and retries with the new leg', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '0' });
+    const transferId = await transfer('a', 'b', { refAmount: '30' });
+    const { expense } = await legs(transferId);
+    ledgerStats.attempts = 0;
+    ledgerStats.writes = 0;
+    let calls = 0;
+    const price: Price = async (p) => {
+      calls++;
+      // A writer outside the ledger changes the expense leg and its balance without bumping the version.
+      if (calls === 1) {
+        await db.batch([
+          db.prepare("UPDATE transactions SET amount = '35' WHERE id = ?").bind(expense.id),
+          db.prepare("UPDATE accounts SET current_balance = '65' WHERE id = 'a'"),
+        ]);
+      }
+      return p.amount;
+    };
+
+    await updateTransfer(db, { userId: USER, transferId, fromAmount: '40', price });
+    expect(ledgerStats).toEqual({ attempts: 2, writes: 1 });
+    expect(await account('a')).toMatchObject({ c: '60', r: '60' });
+    expect(await account('b')).toMatchObject({ c: '40', r: '40' });
+    await invariantsOk('a', 'b');
+  });
+
+  it('stays correct when two edits of one transfer race without a Durable Object', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '0' });
+    const transferId = await transfer('a', 'b', { refAmount: '30' });
+    const price: Price = async (p) => p.amount;
+
+    await Promise.all([
+      updateTransfer(db, { userId: USER, transferId, fromAmount: '40', price }),
+      updateTransfer(db, { userId: USER, transferId, note: 'raced', price }),
+    ]);
+    const { expense, income } = await legs(transferId);
+    expect([expense.amount, income.amount, expense.note, income.note]).toEqual(['40', '40', 'raced', 'raced']);
+    expect(await account('a')).toMatchObject({ c: '60' });
+    expect(await account('b')).toMatchObject({ c: '40' });
+    await invariantsOk('a', 'b');
+  });
+});
+
+describe('deleteTrashedTransfer', () => {
+  const create = () =>
+    createTransfer(db, {
+      userId: USER,
+      fromAccountId: 'a',
+      toAccountId: 'b',
+      fromAmount: '30',
+      toAmount: '30',
+      refAmount: '30',
+      time: day('2026-01-10'),
+    });
+
+  it('deletes both trashed legs and their tags without moving a balance', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '0' });
+    await buy('a', '10');
+    const { transferId, fromTransactionId } = await create();
+    await db.batch([
+      db.prepare("INSERT OR IGNORE INTO tags (id, user_id, name) VALUES ('t1', ?, 'trip')").bind(USER),
+      db.prepare("INSERT INTO transaction_tags (transaction_id, tag_id) VALUES (?, 't1')").bind(fromTransactionId),
+    ]);
+    await setTransferTrashed(db, { userId: USER, transferId, trashed: true });
+    const before = [await account('a'), await account('b'), await history('a'), await history('b')];
+
+    await deleteTrashedTransfer(db, { userId: USER, transferId });
+    expect([await account('a'), await account('b'), await history('a'), await history('b')]).toEqual(before);
+    const left = await db
+      .prepare('SELECT COUNT(*) n FROM transactions WHERE transfer_id = ?')
+      .bind(transferId)
+      .first<{ n: number }>();
+    expect(left!.n).toBe(0);
+    const tagged = await db
+      .prepare('SELECT COUNT(*) n FROM transaction_tags WHERE transaction_id = ?')
+      .bind(fromTransactionId)
+      .first<{ n: number }>();
+    expect(tagged!.n).toBe(0);
+    await expect(deleteTrashedTransfer(db, { userId: USER, transferId })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("refuses a live transfer, an unknown one and another user's", async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    const { transferId } = await create();
+    await expect(deleteTrashedTransfer(db, { userId: USER, transferId })).rejects.toBeInstanceOf(ConflictError);
+    await setTransferTrashed(db, { userId: USER, transferId, trashed: true });
+    await expect(deleteTrashedTransfer(db, { userId: 'u2', transferId })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(deleteTrashedTransfer(db, { userId: USER, transferId: 'missing' })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    const count = await db.prepare('SELECT COUNT(*) n FROM transactions').first<{ n: number }>();
+    expect(count!.n).toBe(2);
   });
 });
