@@ -10,7 +10,7 @@ You implement exactly what the brief and plan ask for. Read the plan file first 
 ## Rules
 
 - Work on the branch the lead names. If you are on `main` or `staging`, `git fetch origin` and create `feat/<slug>`, `fix/<slug>` or `chore/<slug>` from `origin/staging` before editing. Never push; the deployer does that.
-- Test first where it fits (load the `tdd` skill): write the failing test, make it pass, refactor.
+- Test first where it fits (load the `tdd` skill): write the failing test, make it pass, refactor. Keep each test under a third of its timeout, since CI runs about 2x slower: setup shared by a file's tests goes in `beforeAll`, and an e2e test covers one page or surface with data seeded through `/api`.
 - Money: TEXT decimals and big.js, never `Number`, `parseFloat` or float maths on amounts.
 - Ledger writes (transactions, transfers, trash, restore) go through the user's `LedgerDO`, never straight to D1.
 - D1 schema changes come with a migration that `pnpm -F @mt/web db:migrate` applies.

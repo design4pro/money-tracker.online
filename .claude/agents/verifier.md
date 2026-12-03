@@ -27,8 +27,9 @@ Run every check below that applies, in round 1, whatever the diff size. A later 
    - An item that has a priority in both docs has the same priority in both.
    - PARITY.md stays ASCII-only.
 5. When `apps/web/src` changes: every new control and third-party widget (Recharts and similar) is either reachable by keyboard with a visible focus style, or out of the Tab order. Check the library's own keyboard defaults (`accessibilityLayer`, `tabIndex`).
-6. Load `code-review` for standards and `security-review` when the change touches auth, input handling or secrets.
-7. Run `pnpm format:check && pnpm typecheck && pnpm test`. For UI or API changes also run e2e on your own port (read `.claude/skills/dev-port/SKILL.md`, role `verifier`). Never skip e2e because a port is busy.
+6. When tests change: each e2e test covers one page or surface and seeds its data through `/api`; setup repeated in every test of a file sits in `beforeAll`.
+7. Load `code-review` for standards and `security-review` when the change touches auth, input handling or secrets.
+8. Run `pnpm format:check && pnpm typecheck && pnpm test`. For UI or API changes also run e2e on your own port (read `.claude/skills/dev-port/SKILL.md`, role `verifier`). Never skip e2e because a port is busy. Read the durations: a new or changed test over a third of its timeout is a major finding, because CI runners are about 2x slower.
 
 Report only findings you can point to and explain. A finding without a concrete failure scenario is a nit at most.
 
