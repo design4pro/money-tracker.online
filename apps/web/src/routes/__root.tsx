@@ -1,6 +1,7 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, type ErrorComponentProps } from '@tanstack/react-router';
-import { useEffect, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { RouteError } from '~/components/route-status';
+import { useMarkHydrated } from '~/hooks/use-mark-hydrated';
 
 import appCss from '../styles.css?url';
 
@@ -25,22 +26,22 @@ export const Route = createRootRoute({
     </RootDocument>
   ),
   // An error above every page still gets the document, the page padding and a link home.
-  errorComponent: (props: ErrorComponentProps) => (
+  errorComponent: RootError,
+});
+
+function RootError(props: ErrorComponentProps) {
+  useMarkHydrated();
+  return (
     <RootDocument>
       <main id="main" tabIndex={-1}>
         <RouteError {...props} />
       </main>
     </RootDocument>
-  ),
-});
+  );
+}
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
-  // Marks the document once React has taken over; the server-rendered forms only submit via JS after this,
-  // and end-to-end tests wait for it before typing.
-  useEffect(() => {
-    document.documentElement.dataset.hydrated = 'true';
-  }, []);
-
+  // `data-hydrated` is set by the page inside, see `useMarkHydrated`.
   return (
     <html lang="en">
       <head>

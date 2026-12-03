@@ -35,11 +35,8 @@ test('on a narrow screen the menu opens and closes with the navigation', async (
 test('Ctrl+K opens a search that jumps to a page', async ({ page }) => {
   await signedIn(page, '/accounts');
   const dialog = page.getByRole('dialog', { name: 'Search' });
-  // The shortcut's listener is attached in an effect that can run just after hydration, so the press is retried.
-  await expect(async () => {
-    if (!(await dialog.isVisible())) await page.keyboard.press('Control+k');
-    await expect(dialog).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  await page.keyboard.press('Control+k');
+  await expect(dialog).toBeVisible();
   await dialog.getByRole('combobox', { name: 'Search pages and accounts' }).fill('budg');
   await expect(dialog.getByRole('option')).toHaveText(['Go to Budget']);
   await page.keyboard.press('Enter');
