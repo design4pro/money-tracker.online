@@ -5,7 +5,15 @@ import { Badge } from '~/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { cn } from '~/lib/utils';
 
+import { ACCOUNT_CATEGORIES, ACCOUNT_CATEGORY_LABELS, type AccountCategory } from '@mt/shared';
 import type { AccountDto } from '@mt/shared';
+
+/** The label of an account type; a type the app does not know shows as stored. */
+function typeLabel(category: string): string {
+  return (ACCOUNT_CATEGORIES as readonly string[]).includes(category)
+    ? ACCOUNT_CATEGORY_LABELS[category as AccountCategory]
+    : category;
+}
 
 export type AccountAction = 'edit' | 'adjust' | 'delete' | 'archive' | 'unarchive';
 
@@ -69,7 +77,7 @@ export function AccountsTable({ accounts, onAction }: Props) {
                   {account.name}
                 </TableCell>
                 <TableCell className="truncate text-muted-foreground @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:inline @max-3xl:p-0 @max-3xl:text-caption">
-                  {account.category}
+                  {typeLabel(account.category)}
                 </TableCell>
                 <TableCell className="@max-3xl:hidden">
                   <Badge variant={archived ? 'secondary' : 'outline'}>{archived ? 'Archived' : 'Active'}</Badge>

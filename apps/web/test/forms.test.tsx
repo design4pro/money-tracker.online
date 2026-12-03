@@ -80,10 +80,12 @@ describe('AccountForm', () => {
     render(<AccountForm currencies={currencies} onCreated={onCreated} />);
     await userEvent.type(screen.getByLabelText('Name'), 'Savings');
     await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Savings');
     await userEvent.type(screen.getByLabelText('Opening balance'), '500');
     await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
     expect(apiSend).toHaveBeenCalledWith('POST', '/api/accounts', {
       name: 'Savings',
+      category: 'saving',
       currencyCode: 'EUR',
       initialBalance: '500',
     });
@@ -96,7 +98,11 @@ describe('AccountForm', () => {
     render(<AccountForm currencies={currencies} onCreated={onCreated} />);
     await userEvent.type(screen.getByLabelText('Name'), 'X');
     await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
-    expect(apiSend).toHaveBeenCalledWith('POST', '/api/accounts', expect.objectContaining({ initialBalance: '0' }));
+    expect(apiSend).toHaveBeenCalledWith(
+      'POST',
+      '/api/accounts',
+      expect.objectContaining({ initialBalance: '0', category: 'general' }),
+    );
     expect(await screen.findByRole('alert')).toHaveTextContent('unknown currency');
     expect(onCreated).not.toHaveBeenCalled();
   });
