@@ -27,6 +27,11 @@ import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTagsRouteImport } from './routes/_app/tags'
 import { Route as AppTransactionsRouteImport } from './routes/_app/transactions'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
+import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
+import { Route as AppSettingsCategoriesRouteImport } from './routes/_app/settings/categories'
+import { Route as AppSettingsDataRouteImport } from './routes/_app/settings/data'
+import { Route as AppSettingsPayeesRouteImport } from './routes/_app/settings/payees'
+import { Route as AppSettingsTagsRouteImport } from './routes/_app/settings/tags'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -117,6 +122,31 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
   path: '/api/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsCategoriesRoute = AppSettingsCategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsDataRoute = AppSettingsDataRouteImport.update({
+  id: '/data',
+  path: '/data',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsPayeesRoute = AppSettingsPayeesRouteImport.update({
+  id: '/payees',
+  path: '/payees',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsTagsRoute = AppSettingsTagsRouteImport.update({
+  id: '/tags',
+  path: '/tags',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -132,10 +162,15 @@ export interface FileRoutesByFullPath {
   '/goals': typeof AppGoalsRoute
   '/payees': typeof AppPayeesRoute
   '/recurring': typeof AppRecurringRoute
-  '/settings': typeof AppSettingsRoute
+  '/settings': typeof AppSettingsRouteWithChildren
   '/tags': typeof AppTagsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
+  '/settings/categories': typeof AppSettingsCategoriesRoute
+  '/settings/data': typeof AppSettingsDataRoute
+  '/settings/payees': typeof AppSettingsPayeesRoute
+  '/settings/tags': typeof AppSettingsTagsRoute
+  '/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -151,10 +186,14 @@ export interface FileRoutesByTo {
   '/goals': typeof AppGoalsRoute
   '/payees': typeof AppPayeesRoute
   '/recurring': typeof AppRecurringRoute
-  '/settings': typeof AppSettingsRoute
   '/tags': typeof AppTagsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
+  '/settings/categories': typeof AppSettingsCategoriesRoute
+  '/settings/data': typeof AppSettingsDataRoute
+  '/settings/payees': typeof AppSettingsPayeesRoute
+  '/settings/tags': typeof AppSettingsTagsRoute
+  '/settings': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -172,10 +211,15 @@ export interface FileRoutesById {
   '/_app/goals': typeof AppGoalsRoute
   '/_app/payees': typeof AppPayeesRoute
   '/_app/recurring': typeof AppRecurringRoute
-  '/_app/settings': typeof AppSettingsRoute
+  '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/tags': typeof AppTagsRoute
   '/_app/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
+  '/_app/settings/categories': typeof AppSettingsCategoriesRoute
+  '/_app/settings/data': typeof AppSettingsDataRoute
+  '/_app/settings/payees': typeof AppSettingsPayeesRoute
+  '/_app/settings/tags': typeof AppSettingsTagsRoute
+  '/_app/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -197,6 +241,11 @@ export interface FileRouteTypes {
     | '/tags'
     | '/transactions'
     | '/api/$'
+    | '/settings/categories'
+    | '/settings/data'
+    | '/settings/payees'
+    | '/settings/tags'
+    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -212,10 +261,14 @@ export interface FileRouteTypes {
     | '/goals'
     | '/payees'
     | '/recurring'
-    | '/settings'
     | '/tags'
     | '/transactions'
     | '/api/$'
+    | '/settings/categories'
+    | '/settings/data'
+    | '/settings/payees'
+    | '/settings/tags'
+    | '/settings'
   id:
     | '__root__'
     | '/'
@@ -236,6 +289,11 @@ export interface FileRouteTypes {
     | '/_app/tags'
     | '/_app/transactions'
     | '/api/$'
+    | '/_app/settings/categories'
+    | '/_app/settings/data'
+    | '/_app/settings/payees'
+    | '/_app/settings/tags'
+    | '/_app/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -375,8 +433,63 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/settings/': {
+      id: '/_app/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/categories': {
+      id: '/_app/settings/categories'
+      path: '/categories'
+      fullPath: '/settings/categories'
+      preLoaderRoute: typeof AppSettingsCategoriesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/data': {
+      id: '/_app/settings/data'
+      path: '/data'
+      fullPath: '/settings/data'
+      preLoaderRoute: typeof AppSettingsDataRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/payees': {
+      id: '/_app/settings/payees'
+      path: '/payees'
+      fullPath: '/settings/payees'
+      preLoaderRoute: typeof AppSettingsPayeesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/tags': {
+      id: '/_app/settings/tags'
+      path: '/tags'
+      fullPath: '/settings/tags'
+      preLoaderRoute: typeof AppSettingsTagsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
   }
 }
+
+interface AppSettingsRouteChildren {
+  AppSettingsCategoriesRoute: typeof AppSettingsCategoriesRoute
+  AppSettingsDataRoute: typeof AppSettingsDataRoute
+  AppSettingsPayeesRoute: typeof AppSettingsPayeesRoute
+  AppSettingsTagsRoute: typeof AppSettingsTagsRoute
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+}
+
+const AppSettingsRouteChildren: AppSettingsRouteChildren = {
+  AppSettingsCategoriesRoute: AppSettingsCategoriesRoute,
+  AppSettingsDataRoute: AppSettingsDataRoute,
+  AppSettingsPayeesRoute: AppSettingsPayeesRoute,
+  AppSettingsTagsRoute: AppSettingsTagsRoute,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
+}
+
+const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
+  AppSettingsRouteChildren,
+)
 
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
@@ -388,7 +501,7 @@ interface AppRouteChildren {
   AppGoalsRoute: typeof AppGoalsRoute
   AppPayeesRoute: typeof AppPayeesRoute
   AppRecurringRoute: typeof AppRecurringRoute
-  AppSettingsRoute: typeof AppSettingsRoute
+  AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppTagsRoute: typeof AppTagsRoute
   AppTransactionsRoute: typeof AppTransactionsRoute
 }
@@ -403,7 +516,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppGoalsRoute: AppGoalsRoute,
   AppPayeesRoute: AppPayeesRoute,
   AppRecurringRoute: AppRecurringRoute,
-  AppSettingsRoute: AppSettingsRoute,
+  AppSettingsRoute: AppSettingsRouteWithChildren,
   AppTagsRoute: AppTagsRoute,
   AppTransactionsRoute: AppTransactionsRoute,
 }
