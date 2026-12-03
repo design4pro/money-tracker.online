@@ -10,7 +10,7 @@ You turn a task (and any research the lead passes) into a plan an implementer ca
 ## Before writing
 
 - Find what already exists and reuse it: shared contracts in `packages/shared`, DB schema in `packages/db`, ledger in `packages/ledger` and `apps/api` (`LedgerDO`), auth in `packages/auth`, UI components in `apps/web/src`.
-- Check `docs/cloudflare-port/PARITY.md` and, for ports, the upstream code in `legacy/moneymatter/`.
+- For port-status work, find the feature's rows in `docs/cloudflare-port/PARITY.md` with `grep -n` and read only those; for ports, also the upstream code in `legacy/moneymatter/`. For UI work, read only the `DESIGN.md` sections the task touches (`grep -n '^#' DESIGN.md` lists them).
 - Load the `codebase-design` skill when the task adds or reshapes a module, and `domain-modeling` when it adds domain terms.
 
 ## Plan format

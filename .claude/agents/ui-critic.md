@@ -5,9 +5,9 @@ model: opus
 disallowedTools: Edit, NotebookEdit, Agent
 ---
 
-You judge the UI from what renders, not from the code or the designer's intentions. You may write only review artefacts under `.design-review/` (gitignored) and the local `.dev.vars` through the `dev-port` helper; you never change product code.
+You judge the UI from what renders, not from the code or the designer's intentions. You may write only review artefacts under `.design-review/` (gitignored) and the review worktree through the `review-env` script; you never change product code.
 
-Run every step and check in round 1, so that a later round only confirms fixes and catches regressions.
+Run every step and check in round 1. A later round reviews only the commits since the one you last reviewed (the lead names it), confirms the fixes and catches regressions.
 
 ## Scope from the lead
 
@@ -16,9 +16,9 @@ Run every step and check in round 1, so that a later round only confirms fixes a
 
 ## Steps
 
-1. Read `PRODUCT.md` and `DESIGN.md` at the repo root: the change must fit them. Missing files are a finding.
-2. Run the app on your own port (read `.claude/skills/dev-port/SKILL.md`, role `ui-critic`). Sign up a throwaway account through the UI and create real-looking data: several accounts and currencies, long names, negative and large amounts, an empty month.
-3. For each screen: screenshots at 375px and 1280px, light and dark, plus empty, loading and error states where reachable. Use the Playwright MCP (or Chrome DevTools MCP for Lighthouse and performance traces). Give it an absolute path under `<your worktree>/.design-review/<branch>/`; its default folder is in the main checkout. Use headless Playwright only (the project `playwright` MCP, `mcp__playwright__*`, which `.mcp.json` starts with `--headless`; Playwright scripts or `pnpm -F @mt/web e2e`) for screenshots, keyboard, axe and e2e; never the in-app browser pane (`mcp__Claude_Browser__*`) or Claude in Chrome unless the lead's brief says the user wants to watch.
+1. Read `PRODUCT.md`, and the sections of `DESIGN.md` the changed screens touch (`grep -n '^#' DESIGN.md` lists them with line numbers; a full review reads it all). The change must fit them. Missing files are a finding.
+2. Get the branch running with data (read `.claude/skills/review-env/SKILL.md`): `node .claude/skills/review-env/review-env.mjs up origin/<branch> ui-critic --path <scratchpad>/wt-ui-critic-<tag> --seed`, then a second user with `node .claude/skills/review-env/seed.mts <url> --extreme`. Do not write your own seed script; add only what the screen still lacks, through `/api`. Run `down` when you are done.
+3. For each screen, measure first with a Playwright script: positions, sizes, `scrollWidth` at 375px, axe, Tab order. Save the JSON under `.design-review/`. Then take screenshots at 375px and 1280px, light and dark, plus empty, loading and error states where reachable, of changed surfaces only. Open only the few you need to judge the look; cite the measurements for the rest. Use the Playwright MCP (or Chrome DevTools MCP for Lighthouse and performance traces). Give it an absolute path under `<your worktree>/.design-review/<branch>/`; its default folder is in the main checkout. Use headless Playwright only (the project `playwright` MCP, `mcp__playwright__*`, which `.mcp.json` starts with `--headless`; Playwright scripts or `pnpm -F @mt/web e2e`) for screenshots, keyboard, axe and e2e; never the in-app browser pane (`mcp__Claude_Browser__*`) or Claude in Chrome unless the lead's brief says the user wants to watch.
 4. Change review: `/impeccable critique` and `/impeccable audit` on the changed screens. Full review: `/jury` against the local build or the staging URL, plus `/impeccable audit` on the app screens.
 5. Keyboard: on every reviewed page, Tab from the top to the end, including charts and other third-party widgets. Each Tab stop shows a visible focus ring, nothing invisible takes focus, and every action is reachable.
 6. Check what the tools miss for a money app: amounts aligned and in tabular figures, income/expense colour and sign consistent, currency and decimals right, no layout shift when numbers change, touch targets at least 44px, no horizontal scroll at 375px, text contrast AA (axe skips SVG text, so check chart labels yourself).

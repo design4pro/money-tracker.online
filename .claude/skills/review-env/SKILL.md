@@ -1,0 +1,52 @@
+---
+name: review-env
+description: One command that gives a reviewer or designer a running copy of a branch with realistic data. It makes a detached worktree, copies `.dev.vars`, installs, picks your port, starts the dev server and seeds a throwaway user. Use it instead of building the environment by hand or writing your own seed script.
+---
+
+# Review environment
+
+From any checkout of this repo:
+
+```sh
+node .claude/skills/review-env/review-env.mjs up <ref> <role> --path <scratchpad>/wt-<role>-<tag> --seed [--extreme]
+```
+
+- `<ref>`: what to run, e.g. `origin/feat/budget`. `<role>`: `designer`, `ui-critic`, `tester`, `verifier` (picks the port range, see `dev-port`). `--port <n>` when the lead gave you one.
+- Without `--path` the worktree goes under the system temp folder.
+- It prints `WORKTREE`, `URL`, and, with `--seed`, JSON with `email`, `password` and `storageState`. The password is throwaway.
+- Run `up` again on the same path for a follow-up round. It moves the worktree to the new commit and restarts the server, and the install is quick.
+- When you are done: `node .claude/skills/review-env/review-env.mjs down <path>`. This stops the server and removes the worktree. Add `--keep-worktree` to stop only the server.
+
+What it does, so you do not repeat it by hand: `git worktree add --detach`, copies the main checkout's `apps/api/.dev.vars` (never printed) and lists every agent port 5180-5229 in its `TRUSTED_ORIGINS`, `pnpm install --frozen-lockfile`, `db:migrate`, `vite dev --port <port> --strictPort`, and waits for `/login`. Logs are in `<path>/.design-review/env/`.
+
+## Seed data
+
+`--seed` runs `seed.mts`. You can also run it alone against any server you started:
+
+```sh
+node .claude/skills/review-env/seed.mts <url> [--out <dir>] [--extreme]
+```
+
+It signs up through `/api/auth`, with no browser, and creates data with PLN as the base currency:
+
+- an account of every type, including zero-balance accounts, one in EUR and one in USD
+- six months of transactions
+- two transfers, one between currencies
+- budget lines, with Transport overspent this month
+- goals: in progress, reached with a date, reached without a date, overdue, and one with no accounts
+- recurring payments, tags and payees
+
+`--extreme` adds:
+
+- an 83-character email
+- long and unbroken names
+- 11-digit and negative amounts
+
+Signed in, headless:
+
+- Playwright script: `browser.newContext({ storageState })`.
+- Playwright MCP: sign in at `/login` with the printed email and password.
+
+After you change `seed.mts`, typecheck it from `apps/web`: `pnpm exec tsc --noEmit --strict --noUncheckedIndexedAccess --target es2022 --module nodenext --moduleResolution nodenext --types node --skipLibCheck ../../.claude/skills/review-env/seed.mts`.
+
+Add your own data on top through `/api` only if the surface needs more. There are no exchange rates in local D1, so send `refAmount` or `refInitialBalance` for amounts that are not in PLN.

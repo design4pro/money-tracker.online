@@ -30,7 +30,7 @@ change covers them.
 
 ## designer
 
-- Run the app on its own port (`pnpm -F @mt/web dev --port 518x --strictPort`) and add that origin to the local `apps/api/.dev.vars` `TRUSTED_ORIGINS`; 5173 is often another session's. (design pass, 2026-12-02) Addressed in #72.
+- Run the app on its own port (`pnpm -F @mt/web dev --port 518x --strictPort`) and add that origin to the local `apps/api/.dev.vars` `TRUSTED_ORIGINS`; 5173 is often another session's. (design pass, 2026-12-02) Addressed in `chore/agents-token-budget` (`review-env` skill). Addressed in #72.
 - Restyling a shared `ui/` component: check every consumer at phone width in light and dark. (2026-12-03-kumo-foundation)
 - Style third-party SVG (Recharts) against its rendered DOM (inline styles beat attribute selectors) and Tab through it to catch keyboard defaults (`accessibilityLayer`, `tabIndex`). (2026-12-03-kumo-foundation)
 - Save screenshots under your own worktree (`.design-review/` or the scratchpad), never `.playwright-mcp/` in the main checkout. (2026-12-03-kumo-foundation)
@@ -57,7 +57,7 @@ change covers them.
 
 ## ui-critic
 
-- Sign up through the UI on a port listed in `TRUSTED_ORIGINS` instead of forging the origin; there are no exchange rates in local D1, so remove any test rates you insert. (design pass, 2026-12-02)
+- Sign up through the UI on a port listed in `TRUSTED_ORIGINS` instead of forging the origin; there are no exchange rates in local D1, so remove any test rates you insert. (design pass, 2026-12-02) Addressed in `chore/agents-token-budget` (`review-env` skill).
 - In round 1, Tab through every page, including charts and other third-party widgets, and check that each Tab stop shows a focus ring. (2026-12-03-kumo-foundation) Addressed in #72.
 - In round 1, test extreme content: long unbreakable notes, cross-currency transfers, account-filtered and trash views, at phone width, and loading placeholders against the loaded layout. (2026-12-03-transfer-edit)
 - Run browser checks in headless Playwright, never the in-app browser pane (`mcp__Claude_Browser__*`) or Claude in Chrome unless the user wants to watch; applies to designer and tester too. (user request, 2026-12-03; 2026-12-03-transfer-edit) Addressed in #75.
