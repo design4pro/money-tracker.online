@@ -3,6 +3,8 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 import { cn } from '~/lib/utils';
 
+// Deviation from shadcn: the focus ring is 3px wide (`ring-[3px]`) in the blue `ring` token, as in the app, because a
+// thinner ring fails WCAG 2.4.11 (DESIGN.md, Focus).
 export const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
