@@ -4,7 +4,7 @@ import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest, toSlices } from '~/lib/shares';
 import { splitRemainder } from '~/lib/splits';
-import { deleteTransferTitle } from '~/lib/transfers';
+import { deleteTransferTitle, listedAsCrossCurrency, NOTE_LIMIT, shortenNote, transferName } from '~/lib/transfers';
 import { addDays, upcomingOccurrences } from '~/lib/upcoming';
 import { cn } from '~/lib/utils';
 
@@ -48,17 +48,97 @@ describe('deleteTransferTitle', () => {
     ).toBe('Delete transfer “Rainy day”?');
   });
 
-  it('otherwise names the amount sent and both accounts, whichever leg comes first', () => {
-    expect(nb(deleteTransferTitle([received, sent], accountName))).toBe(
-      'Delete the PLN 2,340.10 transfer from Main current account to Credit card?',
+  it('shortens a long note', () => {
+    const note = 'Monthly savings for the rainy day fund, moved after payday as agreed with the bank adviser';
+    expect(deleteTransferTitle([{ ...sent, note }], accountName)).toBe(
+      'Delete transfer “Monthly savings for the rainy day fund, moved after payday…”?',
     );
   });
 
-  it('names the one account it knows when only one leg is listed', () => {
-    expect(nb(deleteTransferTitle([sent], accountName))).toBe(
-      'Delete the PLN 2,340.10 transfer from Main current account?',
+  it('otherwise names the amount sent and both accounts, whichever leg comes first', () => {
+    expect(nb(deleteTransferTitle([received, sent], accountName))).toBe(
+      'Delete the transfer of PLN 2,340.10 from Main current account to Credit card?',
     );
-    expect(nb(deleteTransferTitle([received], accountName))).toBe('Delete the EUR 540.00 transfer to Credit card?');
+  });
+
+  it('says which way the one listed leg moved, with the amount that leg holds', () => {
+    expect(nb(deleteTransferTitle([sent], accountName))).toBe(
+      'Delete the transfer of PLN 2,340.10 sent from Main current account?',
+    );
+    expect(nb(deleteTransferTitle([received], accountName))).toBe(
+      'Delete the transfer of EUR 540.00 received in Credit card?',
+    );
+  });
+});
+
+describe('transferName', () => {
+  const leg = (over: Partial<TransactionDto>): TransactionDto => ({
+    id: 'leg',
+    accountId: 'main',
+    categoryId: null,
+    currencyCode: 'USD',
+    amount: '2340.1',
+    refAmount: '2340.1',
+    type: 'expense',
+    time: '2026-12-02T12:00:00.000Z',
+    note: null,
+    isPlanned: false,
+    transferId: 'a7dec0ffee0000000000000000000000',
+    tagIds: [],
+    payeeId: null,
+    splits: [],
+    ...over,
+  });
+  const nb = (text: string) => text.replace(/\u00a0/g, ' ');
+  const accountName = (id: string) => ({ main: 'Main current account', card: 'Credit card' })[id] ?? id;
+  const sent = leg({});
+  const received = leg({ id: 'in', accountId: 'card', type: 'income' });
+
+  it('names a transfer by its note, then by its amount and accounts, never by its id', () => {
+    expect(transferName([{ ...sent, note: 'Rent' }], accountName)).toBe('transfer Rent');
+    expect(nb(transferName([received, sent], accountName))).toBe(
+      'transfer USD 2,340.10 from Main current account to Credit card',
+    );
+    expect(nb(transferName([received], accountName))).toBe('transfer USD 2,340.10 received in Credit card');
+  });
+
+  it('tells a two-currency transfer from its listed legs', () => {
+    expect(listedAsCrossCurrency([sent, received])).toBe(false);
+    expect(listedAsCrossCurrency([sent, { ...received, currencyCode: 'EUR' }])).toBe(true);
+    // With one leg the other currency is unknown.
+    expect(listedAsCrossCurrency([{ ...received, currencyCode: 'EUR' }])).toBe(false);
+  });
+});
+
+describe('shortenNote', () => {
+  it('keeps a short note', () => {
+    expect(shortenNote('Rainy day')).toBe('Rainy day');
+  });
+
+  it('keeps a note of exactly the limit', () => {
+    const note = 'a'.repeat(NOTE_LIMIT - 5) + ' word';
+    expect(note).toHaveLength(NOTE_LIMIT);
+    expect(shortenNote(note)).toBe(note);
+  });
+
+  it('cuts a long note at the last word break and ends it with an ellipsis', () => {
+    const note = 'Savings for the summer holiday in Portugal, booked with the travel agent in March 2026';
+    const short = shortenNote(note);
+    expect(short).toBe('Savings for the summer holiday in Portugal, booked with the…');
+    expect(short.length).toBeLessThanOrEqual(NOTE_LIMIT + 1);
+  });
+
+  it('keeps the last whole word when the limit falls just before a space', () => {
+    const note = 'a'.repeat(NOTE_LIMIT - 5) + ' word and more';
+    expect(shortenNote(note)).toBe('a'.repeat(NOTE_LIMIT - 5) + ' word…');
+  });
+
+  it('cuts a long single word inside the word', () => {
+    expect(shortenNote('x'.repeat(2048))).toBe('x'.repeat(NOTE_LIMIT) + '…');
+  });
+
+  it('puts line breaks and runs of spaces on one line', () => {
+    expect(shortenNote('Rent\n\n  for   March')).toBe('Rent for March');
   });
 });
 

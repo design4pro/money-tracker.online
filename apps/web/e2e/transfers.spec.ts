@@ -109,7 +109,12 @@ test('a transfer without a note shows a loading form, and its delete names the a
     if (route.request().method() === 'GET') await held;
     await route.continue();
   });
-  const dialog = await openDialog(page, legName.getByRole('button', { name: /^Edit transfer/ }), 'Edit transfer');
+  // With no note, the leg's buttons name the amount and both accounts, never the transfer's id.
+  const dialog = await openDialog(
+    page,
+    legName.getByRole('button', { name: /^Edit transfer USD\s30\.00 from Wallet to Savings$/ }),
+    'Edit transfer',
+  );
   await expect(dialog.getByRole('status')).toHaveText('Loading transfer…');
   await expect(dialog.getByLabel('Amount sent')).toHaveCount(0);
   release();
@@ -135,7 +140,7 @@ test('a transfer without a note shows a loading form, and its delete names the a
     await page.getByRole('menuitem', { name: 'Delete permanently', exact: true }).click({ timeout: 2_000 });
   }).toPass();
   // With no note, the title names the amount sent and both accounts.
-  const confirm = page.getByRole('dialog', { name: /^Delete the USD\s30\.00 transfer from Wallet to Savings\?$/ });
+  const confirm = page.getByRole('dialog', { name: /^Delete the transfer of USD\s30\.00 from Wallet to Savings\?$/ });
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: 'Delete transfer' }).click();
   await expect(page.getByText('The trash is empty.')).toBeVisible();

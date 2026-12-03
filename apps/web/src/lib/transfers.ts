@@ -2,23 +2,74 @@ import { formatMoney } from '~/lib/format';
 
 import type { TransactionDto } from '@mt/shared';
 
+/** How many characters of a note a title or an accessible name shows before it is cut. */
+export const NOTE_LIMIT = 60;
+
 /**
- * The title of the dialog that deletes a transfer for good. It names the transfer as every delete does (DESIGN.md,
- * Row actions): by its note when it has one, otherwise by the amount sent and both accounts.
- *
- * `legs` are the transfer's legs that are on screen. The sending leg is the expense, the receiving leg the income.
- * Both legs are usually listed together; when only one is, the title names the account that one knows.
+ * Shortens a note for a title or an accessible name. Notes can be 2048 characters long, so a long one is cut at the
+ * last word break within `limit` characters and ends with "…". A single word longer than the limit is cut inside the
+ * word. Line breaks and runs of spaces become one space.
  */
-export function deleteTransferTitle(legs: TransactionDto[], accountName: (accountId: string) => string): string {
+export function shortenNote(note: string, limit = NOTE_LIMIT): string {
+  const chars = Array.from(note.trim().replace(/\s+/g, ' '));
+  if (chars.length <= limit) return chars.join('');
+  const head = chars.slice(0, limit).join('');
+  // A break right after the limit means the head already ends on a whole word.
+  const space = chars[limit] === ' ' ? head.length : head.lastIndexOf(' ');
+  const cut = space > 0 ? head.slice(0, space) : head;
+  return `${cut.replace(/[\s,;:.–—-]+$/u, '')}…`;
+}
+
+/**
+ * Describes a transfer that has no note by what is on screen, e.g. "USD 2,340.10 from Main current account to Credit
+ * card". `legs` are the transfer's legs that are listed: the sending leg is the expense, the receiving leg the income.
+ * When only one is listed (a list filtered by one account), it says which way that one moved: "USD 2,340.10 sent from
+ * Main current account", "EUR 540.00 received in Credit card". The amount is the one that leg holds.
+ */
+function describeLegs(legs: TransactionDto[], accountName: (accountId: string) => string): string | null {
   const from = legs.find((leg) => leg.type === 'expense');
   const to = legs.find((leg) => leg.type === 'income');
-  const note = (from ?? to)?.note;
+  const amount = (leg: TransactionDto) => formatMoney({ amount: leg.amount, currency: leg.currencyCode });
+  if (from && to) return `${amount(from)} from ${accountName(from.accountId)} to ${accountName(to.accountId)}`;
+  if (from) return `${amount(from)} sent from ${accountName(from.accountId)}`;
+  if (to) return `${amount(to)} received in ${accountName(to.accountId)}`;
+  return null;
+}
+
+/** The note the transfer is named by, shortened, or null when it has none. */
+function transferNote(legs: TransactionDto[]): string | null {
+  const note = (legs.find((leg) => leg.type === 'expense') ?? legs[0])?.note?.trim();
+  return note ? shortenNote(note) : null;
+}
+
+/**
+ * Completes the accessible names of a transfer leg's row actions: "Edit transfer Rainy day", "More actions for
+ * transfer USD 2,340.10 from Main current account to Credit card", "Restore transfer EUR 540.00 received in Credit
+ * card". A leg's actions act on the whole transfer, so the name describes the transfer (DESIGN.md, Row actions).
+ */
+export function transferName(legs: TransactionDto[], accountName: (accountId: string) => string): string {
+  const name = transferNote(legs) ?? describeLegs(legs, accountName);
+  return name ? `transfer ${name}` : 'transfer';
+}
+
+/**
+ * The title of the dialog that deletes a transfer for good. It names the transfer as every delete does (DESIGN.md,
+ * Row actions): by its note in quotes when it has one, otherwise by its amount and accounts. See `describeLegs` for
+ * the wording when only one leg is listed.
+ */
+export function deleteTransferTitle(legs: TransactionDto[], accountName: (accountId: string) => string): string {
+  const note = transferNote(legs);
   if (note) return `Delete transfer “${note}”?`;
-  const shown = from ?? to;
-  if (!shown) return 'Delete this transfer?';
-  const amount = formatMoney({ amount: shown.amount, currency: shown.currencyCode });
-  const route = [from && `from ${accountName(from.accountId)}`, to && `to ${accountName(to.accountId)}`]
-    .filter(Boolean)
-    .join(' ');
-  return `Delete the ${amount} transfer ${route}?`;
+  const described = describeLegs(legs, accountName);
+  return described ? `Delete the transfer of ${described}?` : 'Delete this transfer?';
+}
+
+/**
+ * Whether a transfer's edit form will ask for the amount received, judged from its listed legs: true when the two
+ * legs are in different currencies. With one leg listed the other currency is unknown, so it says false.
+ */
+export function listedAsCrossCurrency(legs: TransactionDto[]): boolean {
+  const from = legs.find((leg) => leg.type === 'expense');
+  const to = legs.find((leg) => leg.type === 'income');
+  return Boolean(from && to && from.currencyCode !== to.currencyCode);
 }

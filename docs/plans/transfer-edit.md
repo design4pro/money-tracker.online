@@ -243,7 +243,7 @@ All three methods run inside `#serial`:
   - Include the new prop in `hasActions`.
   - Bulk checkboxes stay hidden for legs.
 - `routes/_app/transactions.tsx`:
-  - `onEdit`: a leg opens a `FormDialog` titled "Edit transfer" at once, showing `TransferFormSkeleton`. It then calls `apiGet<TransferDto>('/api/transfers/' + transferId)` and swaps in `<TransferForm bare transfer={...} />`. A fetch error closes the dialog and goes to the page's `FormError`. Other rows behave as now. A leg's row actions are named "transfer …" ("Edit transfer Rainy day").
+  - `onEdit`: a leg opens a `FormDialog` titled "Edit transfer" at once, showing `TransferFormSkeleton` with 5 fields, or 6 when the listed legs are in two currencies (`useEditTransfer` in `components/edit-transfer-dialog.tsx`). It then calls `apiGet<TransferDto>('/api/transfers/' + transferId)` and swaps in `<TransferForm bare transfer={...} />`. A fetch error closes the dialog and goes to the page's `FormError`. Other rows behave as now. A leg's row actions are named "transfer …" ("Edit transfer Rainy day"; without a note "Edit transfer USD 2,340.10 from Main current account to Credit card", via `transferName`).
   - In the trash view, pass `onDeleteTransfer`. It opens `ConfirmDialog` with a title that names the transfer (`deleteTransferTitle`): the note when there is one, otherwise the amount sent and both accounts. The body is "Both legs are removed. This cannot be undone." and the confirm label "Delete transfer". On confirm, send `apiSend('DELETE', ...)` and then `refresh()`. Errors show inside the dialog.
   - `refresh()` also clears the transfer being edited or deleted.
 

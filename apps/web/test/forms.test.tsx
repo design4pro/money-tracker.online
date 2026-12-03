@@ -1,5 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccountDto, CategoryDto, TransactionDto, TransferDto } from '@mt/shared';
@@ -28,6 +29,8 @@ import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { DeleteUserForm } from '~/components/delete-user-form';
+import { useEditTransfer } from '~/components/edit-transfer-dialog';
+import { FormError } from '~/components/form-error';
 import { GoalsPanel } from '~/components/goals-panel';
 import { ImportExportPanel } from '~/components/import-export-panel';
 import { PayeesPanel } from '~/components/payees-panel';
@@ -1348,5 +1351,112 @@ describe('RestoreBackupForm', () => {
     await user.upload(screen.getByLabelText('Backup file'), file('{}'));
     await user.click(screen.getByRole('button', { name: 'Restore backup' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('without accounts and transactions');
+  });
+});
+
+describe('useEditTransfer', () => {
+  const accounts = [
+    { id: 'a', name: 'Wallet', currencyCode: 'USD' },
+    { id: 'b', name: 'Savings', currencyCode: 'EUR' },
+  ] as AccountDto[];
+  const transfer: TransferDto = {
+    transferId: 'tr1',
+    fromTransactionId: 'l1',
+    toTransactionId: 'l2',
+    fromAccountId: 'a',
+    toAccountId: 'b',
+    fromCurrencyCode: 'USD',
+    toCurrencyCode: 'EUR',
+    fromAmount: '30',
+    toAmount: '27.5',
+    refAmount: '30',
+    time: '2026-01-10T08:15:00.000Z',
+    note: 'Rainy day',
+    trashed: false,
+  };
+
+  /** A page in small: an Edit button, the error line above the list, and the dialog. */
+  function Page({ crossCurrency = true }: { crossCurrency?: boolean }) {
+    const [error, setError] = useState<string | null>(null);
+    const editor = useEditTransfer({ accounts, onDone: vi.fn(), onError: setError });
+    return (
+      <>
+        <button onClick={() => void editor.open('tr1', crossCurrency)}>Edit</button>
+        <FormError message={error} />
+        {editor.dialog}
+      </>
+    );
+  }
+
+  /** Holds the request for the transfer until the test answers it. */
+  function holdRequest() {
+    const held: { resolve: (value: TransferDto) => void; reject: (error: Error) => void } = {
+      resolve: () => {},
+      reject: () => {},
+    };
+    apiGet.mockReturnValue(
+      new Promise<TransferDto>((resolve, reject) => {
+        held.resolve = resolve;
+        held.reject = reject;
+      }),
+    );
+    return held;
+  }
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it('opens at once with a placeholder the size of the form, then shows the form', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit transfer' });
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Loading transfer…');
+    // A two-currency transfer has six fields, "Amount received" included.
+    expect(dialog.querySelectorAll('[data-slot="skeleton-field"]')).toHaveLength(6);
+    expect(apiGet).toHaveBeenCalledWith('/api/transfers/tr1');
+    await act(async () => held.resolve(transfer));
+    expect(within(dialog).getByLabelText('Amount received (EUR)')).toHaveValue('27.50');
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('gives a one-currency transfer a five-field placeholder', async () => {
+    holdRequest();
+    render(<Page crossCurrency={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit transfer' });
+    expect(dialog.querySelectorAll('[data-slot="skeleton-field"]')).toHaveLength(5);
+  });
+
+  it('stays closed when the dialog is closed before the transfer arrives', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('dialog', { name: 'Edit transfer' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await act(async () => held.resolve(transfer));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('closes the dialog when loading fails and shows the error on the page', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('dialog', { name: 'Edit transfer' })).toBeInTheDocument();
+    await act(async () => held.reject(new Error('Transfer not found')));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('alert')).toHaveTextContent('Transfer not found');
+    // Focus goes back to what opened the dialog.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus());
+  });
+
+  it('drops a late failure after the dialog was closed', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await userEvent.keyboard('{Escape}');
+    await act(async () => held.reject(new Error('Transfer not found')));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

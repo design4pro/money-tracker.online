@@ -168,18 +168,25 @@ export function TransferForm({
   );
 }
 
+/** Label widths of the placeholder fields, in the form's order; the amount received is the fifth when it shows. */
+const SKELETON_LABELS = ['w-24', 'w-20', 'w-24', 'w-28', 'w-32', 'w-24'];
+
 /**
  * Stands in for the edit form while the transfer loads, in the same grid, so the dialog keeps its size when the
- * fields arrive. Screen readers hear "Loading transfer…".
+ * fields arrive. `fields` is 6 when the form will ask for the amount received (the accounts' currencies differ),
+ * otherwise 5. Screen readers hear "Loading transfer…".
  */
-export function TransferFormSkeleton() {
+export function TransferFormSkeleton({ fields = 5 }: { fields?: 5 | 6 }) {
+  const labels = fields === 6 ? SKELETON_LABELS : SKELETON_LABELS.filter((_, index) => index !== 4);
   return (
     <div role="status" aria-busy="true" className="grid gap-4 sm:grid-cols-3">
       <span className="sr-only">Loading transfer…</span>
-      {['w-24', 'w-20', 'w-24', 'w-28', 'w-24'].map((width, index) => (
-        <div key={index} aria-hidden="true" className="grid gap-3">
-          {/* A 16px bar on a 20px line, the height of a field label. */}
-          <Skeleton className={`my-0.5 h-4 ${width}`} />
+      {labels.map((width, index) => (
+        <div key={index} aria-hidden="true" data-slot="skeleton-field" className="grid gap-3">
+          {/* A 16px bar on a line as tall as a field label's: 14px text at `leading-snug`. */}
+          <div className="flex h-[calc(var(--text-sm)*var(--leading-snug))] items-center">
+            <Skeleton className={`h-4 ${width}`} />
+          </div>
           <Skeleton className="h-9 w-full pointer-coarse:h-11" />
         </div>
       ))}

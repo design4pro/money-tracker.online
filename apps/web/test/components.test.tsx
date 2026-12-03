@@ -342,10 +342,15 @@ describe('TransactionsTable transfer legs', () => {
     );
     expect(screen.getByText('Transfer')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /Select transaction/ })).not.toBeInTheDocument();
-    // The leg opens the "Edit transfer" dialog, so its button says "transfer".
-    await userEvent.click(screen.getByRole('button', { name: 'Edit transfer t1' }));
-    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
-    await userEvent.click(screen.getByRole('button', { name: 'More actions for transfer t1' }));
+    // The leg opens the "Edit transfer" dialog, so its button says "transfer". With no note it is named by what is
+    // on screen: only the sending leg is listed here.
+    await userEvent.click(screen.getByRole('button', { name: 'Edit transfer USD\u00a012.50 sent from Checking' }));
+    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }), [
+      expect.objectContaining({ transferId: 'tr1' }),
+    ]);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More actions for transfer USD\u00a012.50 sent from Checking' }),
+    );
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Move to trash' }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
   });
@@ -368,6 +373,51 @@ describe('TransactionsTable transfer legs', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'More actions for transfer Rent' })[0]!);
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete permanently' }));
     expect(onDeleteTransfer).toHaveBeenCalledWith(sent, [sent, received]);
+  });
+
+  it('names legs without a note by the amount and both accounts, the same on every action', async () => {
+    const card: AccountDto = { ...account, id: 'a2', name: 'Credit card', currencyCode: 'EUR' };
+    const sent = tx({ id: 'sent', transferId: 'tr1', note: null, type: 'expense', amount: '2340.1' });
+    const received = tx({
+      id: 'received',
+      transferId: 'tr1',
+      note: null,
+      type: 'income',
+      accountId: 'a2',
+      currencyCode: 'EUR',
+      amount: '540',
+    });
+    const onEdit = vi.fn();
+    const { unmount } = render(
+      <TransactionsTable
+        accounts={[account, card]}
+        categories={[]}
+        initialPage={{ items: [received, sent], nextCursor: null }}
+        onEdit={onEdit}
+        onTrash={vi.fn()}
+      />,
+    );
+    // Amounts carry a no-break space between the code and the figure, as `Money` shows them.
+    const name = 'transfer USD\u00a02,340.10 from Checking to Credit card';
+    expect(screen.getAllByRole('button', { name: `Edit ${name}` })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: `More actions for ${name}` })).toHaveLength(2);
+    await userEvent.click(screen.getAllByRole('button', { name: `Edit ${name}` })[0]!);
+    expect(onEdit).toHaveBeenCalledWith(received, [received, sent]);
+    unmount();
+
+    render(
+      <TransactionsTable
+        accounts={[account, card]}
+        categories={[]}
+        filters={{ trashed: true }}
+        initialPage={{ items: [received], nextCursor: null }}
+        onRestore={vi.fn()}
+        onDeleteTransfer={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Restore transfer EUR\u00a0540.00 received in Credit card' }),
+    ).toBeVisible();
   });
 });
 
