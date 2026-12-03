@@ -625,6 +625,33 @@ describe('bulk operations on transactions', () => {
     expect((await listed()).every((r) => r.categoryId === null)).toBe(true);
   });
 
+  it('skips transfer legs, so the note stays the same on both legs', async () => {
+    const { account, ids } = await setup();
+    const savings = await createAccount(alice, { name: 'Savings' });
+    const created = await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: account.id,
+        toAccountId: savings.id,
+        fromAmount: '5',
+        toAmount: '5',
+        refAmount: '5',
+        time: '2026-01-10T12:00:00.000Z',
+        note: 'rent',
+      },
+    });
+    expect(created.status).toBe(201);
+    const legIds = (await listed()).filter((r) => r.note === 'rent').map((r) => r.id);
+    expect(legIds).toHaveLength(2);
+
+    const res = await alice.json('/api/transactions/bulk-update', {
+      body: { ids: [ids[0], ...legIds], note: 'batch', excludeFromStats: true },
+    });
+    expect(res.body).toEqual({ processed: 1, skipped: legIds });
+    const rows = await listed();
+    expect(rows.filter((r) => legIds.includes(r.id)).map((r) => r.note)).toEqual(['rent', 'rent']);
+    expect(rows.find((r) => r.id === ids[0])?.note).toBe('batch');
+  });
+
   it('validates the body and never touches another user or a foreign category', async () => {
     const { ids } = await setup();
     const bobsCategory = (await bob.json<{ id: string }[]>('/api/categories')).body[0]!;

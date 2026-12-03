@@ -236,6 +236,10 @@ export const transactionsRoute = new Hono<AppEnv>()
     const [row] = await db.select().from(t).where(eq(t.id, id));
     return c.json(row);
   })
+  /**
+   * Sets a category, a note or the stats flag on many rows. Transfer legs are skipped: a transfer is changed only
+   * through `/transfers/:transferId`, which keeps both legs in step.
+   */
   .post('/transactions/bulk-update', validate('json', bulkUpdateBody), async (c) => {
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
@@ -250,7 +254,7 @@ export const transactionsRoute = new Hono<AppEnv>()
         ...(excludeFromStats !== undefined && { excludeFromStats }),
         updatedAt: new Date(),
       })
-      .where(and(eq(t.userId, userId), inArray(t.id, ids)))
+      .where(and(eq(t.userId, userId), inArray(t.id, ids), isNull(t.transferId)))
       .returning({ id: t.id });
     const done = new Set(updated.map((row) => row.id));
     return c.json({ processed: done.size, skipped: ids.filter((id) => !done.has(id)) });

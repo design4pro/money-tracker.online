@@ -258,6 +258,7 @@ export interface UpdateTransferInput {
   /** The source amount in the base currency, the same on both legs. */
   refAmount?: string;
   time?: Date;
+  /** Written to both legs. Nothing else changes a leg's note, so both legs always carry the same one. */
   note?: string | null;
   /** Prices the source amount in the base currency; called only when the ref must change and none was sent. */
   price: (p: { currencyCode: string; amount: string; time: Date }) => Promise<string>;
