@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { HideAmountsButton } from '~/components/hide-amounts';
 import { Logo, LogoMark } from '~/components/logo';
-import { AccountsSection } from '~/components/sidebar-accounts';
+import { AccountsRail, AccountsSection } from '~/components/sidebar-accounts';
 import { CURRENT_PILL, RAIL_BUTTON, SIDEBAR_ID, useInRail } from '~/components/sidebar-parts';
 import { SidebarResizeHandle } from '~/components/sidebar-resize-handle';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
@@ -176,7 +176,8 @@ const RAIL_MENU = 'group-data-[collapsible=icon]:items-center';
  *
  * On Transactions filtered to an account whose row is on screen (`shownAccountIds`), the account row is the current
  * page. Transactions is then its section, as Planning is for Goals: `aria-current="true"`, a brand icon and no pill.
- * When the row is not on screen (closed group, hidden as zero, archived), Transactions keeps the pill.
+ * When the row is not on screen (closed group, hidden as zero, archived), Transactions keeps the pill. In the icon
+ * rail the account's group button stands in for its row, so `AppSidebar` counts every account of a shown group.
  */
 export function MainNav({
   planningOpen = false,
@@ -297,8 +298,8 @@ const LogoLink = createLink((props: ComponentProps<'a'>) => <a {...props} aria-c
  * (Ctrl/Cmd+B or the header's sidebar button) and whose right edge resizes it. Without `accounts` (they failed to
  * load) the accounts section is left out rather than shown as empty.
  *
- * The rail swaps a few parts for their rail form (the logo mark, Planning's menu, the stacked footer) and leaves the
- * expanded accounts section out. The swap reads the open state from the cookie and `isMobile`, which starts `false`
+ * The rail swaps a few parts for their rail form (the logo mark, Planning's menu, a button per account group, the
+ * stacked footer). The swap reads the open state from the cookie and `isMobile`, which starts `false`
  * on the server and on the first client render, so both render the same HTML. The lifted state (closed groups,
  * "Hide zero balances", Planning) lives above the swapped parts and survives a toggle.
  */
@@ -353,7 +354,8 @@ export function AppSidebar({
   };
   // Active accounts only, so an archived account has no row to mark current.
   const grouped = accounts ? groupAccounts({ accounts, baseCurrencyCode, hideZero }) : undefined;
-  const shownIds = grouped ? shownAccountIds(grouped.groups, closedGroups) : undefined;
+  // In the rail every shown group has a button, closed or not, so its accounts count as on screen there.
+  const shownIds = grouped ? shownAccountIds(grouped.groups, inRail ? [] : closedGroups) : undefined;
 
   return (
     <Sidebar variant="inset" collapsible="icon" id={SIDEBAR_ID}>
@@ -370,6 +372,7 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <MainNav planningOpen={sidebarState.planningOpen} shownAccountIds={shownIds} />
+        {inRail && grouped && <AccountsRail groups={grouped.groups} />}
         {!inRail && accounts && grouped && (
           <AccountsSection
             accounts={accounts}

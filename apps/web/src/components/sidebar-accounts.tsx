@@ -1,11 +1,11 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import Big from 'big.js';
 import { ChevronRight, ChevronsUpDown, Ellipsis, Plus } from 'lucide-react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
-import { CURRENT_PILL, ICON_BUTTON, SidebarTip } from '~/components/sidebar-parts';
+import { CURRENT_PILL, ICON_BUTTON, RAIL_BUTTON, SidebarTip } from '~/components/sidebar-parts';
 import { Button } from '~/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import {
@@ -16,6 +16,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover';
+import { Separator } from '~/components/ui/separator';
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -26,6 +28,7 @@ import {
 } from '~/components/ui/sidebar';
 import { ACCOUNT_GROUP_ICONS } from '~/lib/account-group-icons';
 import type { AccountGroup, GroupTotal as Total } from '~/lib/account-groups';
+import { cn } from '~/lib/utils';
 
 import type { AccountDto } from '@mt/shared';
 
@@ -310,6 +313,95 @@ export function AccountsSection({
             </>
           )}
         </SidebarGroupContent>
+      </nav>
+    </SidebarGroup>
+  );
+}
+
+/**
+ * One account group in the icon rail: its type icon as a button that opens a popover on its right with the group's
+ * name, total and accounts, then "Manage accounts". A click popover rather than a hover card, so keyboard and touch
+ * reach it (WCAG 2.1.1, 1.4.13). On `bg-sidebar` the rows, hover and pill keep the sidebar's tokens; balances go
+ * through `Money`, so Hide amounts masks them. The popover closes on any navigation.
+ *
+ * While the filtered account belongs to the group, the button carries the pill and `aria-current="true"`, since the
+ * account's own row is not on screen; inside the popover that row is the current page.
+ */
+function AccountGroupRailItem({ group, currentAccountId }: { group: AccountGroup; currentAccountId: string | undefined }) {
+  const [open, setOpen] = useState(false);
+  const href = useRouterState({ select: (state) => state.location.href });
+  useEffect(() => setOpen(false), [href]);
+  const titleId = useId();
+  const TypeIcon = ACCOUNT_GROUP_ICONS[group.key];
+  const current = currentAccountId !== undefined && group.accounts.some((account) => account.id === currentAccountId);
+  return (
+    <SidebarMenuItem>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <SidebarMenuButton
+            tooltip={group.label}
+            isActive={current}
+            aria-current={current ? 'true' : undefined}
+            className={cn(
+              RAIL_BUTTON,
+              'data-[state=open]:bg-sidebar-accent/50 data-[state=open]:hover:bg-sidebar-accent/50',
+              CURRENT_PILL,
+            )}
+          >
+            <TypeIcon aria-hidden="true" className={cn(current && 'text-brand')} />
+            <span>{group.label}</span>
+          </SidebarMenuButton>
+        </PopoverTrigger>
+        <PopoverContent
+          side="right"
+          align="start"
+          sideOffset={8}
+          aria-labelledby={titleId}
+          className="flex max-h-(--radix-popover-content-available-height) w-72 flex-col gap-1 overflow-y-auto bg-sidebar p-2 text-sidebar-foreground"
+        >
+          <div className="flex h-9 shrink-0 items-center gap-2 px-2 text-caption font-medium text-subtle pointer-coarse:h-11">
+            <TypeIcon aria-hidden="true" className="size-4 shrink-0" />
+            <span id={titleId} className="min-w-0 flex-1 truncate" title={group.label}>
+              {group.label}
+            </span>
+            <GroupTotal total={group.total} />
+          </div>
+          <AccountRows accounts={group.accounts} currentAccountId={currentAccountId} />
+          <Separator className="my-1" />
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start px-2 text-caption font-normal text-subtle hover:bg-sidebar-accent/50 pointer-coarse:h-11"
+          >
+            <Link to="/accounts">Manage accounts</Link>
+          </Button>
+        </PopoverContent>
+      </Popover>
+    </SidebarMenuItem>
+  );
+}
+
+/**
+ * The accounts in the icon rail: one button per shown group (a group hidden whole by "Hide zero balances" gets
+ * none), each opening its popover of balances. A group closed in the expanded sidebar still has its button.
+ */
+export function AccountsRail({ groups }: { groups: AccountGroup[] }) {
+  const currentAccountId = useRouterState({
+    select: (state) =>
+      state.location.pathname === '/transactions'
+        ? (state.location.search as { accountId?: string }).accountId
+        : undefined,
+  });
+  if (groups.length === 0) return null;
+  return (
+    <SidebarGroup className="px-0">
+      <nav aria-label="Accounts">
+        <SidebarMenu className="items-center">
+          {groups.map((group) => (
+            <AccountGroupRailItem key={group.key} group={group} currentAccountId={currentAccountId} />
+          ))}
+        </SidebarMenu>
       </nav>
     </SidebarGroup>
   );

@@ -15,6 +15,7 @@ vi.mock('~/lib/auth-client', () => ({ authClient: { signOut: vi.fn() } }));
 
 import { AccountAvatar, avatarLetter, avatarTint } from '~/components/account-avatar';
 import { AppSidebar } from '~/components/app-sidebar';
+import { HideAmountsProvider } from '~/components/hide-amounts';
 import { BottomNav } from '~/components/bottom-nav';
 import { PageDataError } from '~/components/route-status';
 import { GroupTotal } from '~/components/sidebar-accounts';
@@ -550,10 +551,110 @@ describe('AppSidebar', () => {
       ]);
     });
 
-    it('leaves the expanded accounts section out', async () => {
+    it('leaves the expanded accounts section out, and shows no group buttons without accounts', async () => {
       await renderAt('/dashboard', rail({ accounts: [] }));
       expect(screen.queryByRole('button', { name: 'Account list options' })).not.toBeInTheDocument();
       expect(screen.queryByText('Your accounts show up here.')).not.toBeInTheDocument();
+      const nav = screen.queryByRole('navigation', { name: 'Accounts' });
+      expect(nav === null || within(nav).queryAllByRole('button').length === 0).toBe(true);
+    });
+
+    const twoGroups = () => [
+      account({ id: 'a1', name: 'Wallet', category: 'cash', currentBalance: '250', refCurrentBalance: '250' }),
+      account({ id: 'a2', name: 'Main', category: 'current-account', currentBalance: '0', refCurrentBalance: '0' }),
+    ];
+
+    it('shows one button per group that opens a popover with its total and accounts', async () => {
+      await renderAt('/dashboard', rail({ accounts: twoGroups(), baseCurrencyCode: 'PLN' }));
+      const nav = screen.getByRole('navigation', { name: 'Accounts' });
+      const buttons = within(nav).getAllByRole('button');
+      expect(buttons.map((button) => button.textContent)).toEqual(['Cash', 'Current accounts']);
+      const cash = within(nav).getByRole('button', { name: 'Cash' });
+      expect(cash).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(cash).toHaveAttribute('data-active', 'false');
+
+      await userEvent.click(cash);
+      const dialog = screen.getByRole('dialog', { name: 'Cash' });
+      expect(dialog).toHaveTextContent(/PLN\s?250\.00.*Wallet.*PLN\s?250\.00/);
+      const wallet = within(dialog).getByRole('link', { name: /Wallet/ });
+      expect(wallet).toHaveAttribute('href', '/transactions?accountId=a1');
+      expect(within(dialog).getByRole('link', { name: 'Manage accounts' })).toHaveAttribute('href', '/accounts');
+    });
+
+    it('closes the popover on navigation', async () => {
+      await renderAt('/dashboard', rail({ accounts: twoGroups(), baseCurrencyCode: 'PLN' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Cash' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Cash' })).getByRole('link', { name: /Wallet/ }));
+      expect(screen.queryByRole('dialog', { name: 'Cash' })).not.toBeInTheDocument();
+    });
+
+    it('masks the popover amounts while amounts are hidden', async () => {
+      await renderAt('/dashboard', () => (
+        <HideAmountsProvider initialHidden>
+          {sidebar({ defaultOpen: false, accounts: twoGroups(), baseCurrencyCode: 'PLN' })()}
+        </HideAmountsProvider>
+      ));
+      await userEvent.click(screen.getByRole('button', { name: 'Cash' }));
+      const dialog = screen.getByRole('dialog', { name: 'Cash' });
+      expect(dialog).toHaveTextContent('amount hidden');
+      expect(dialog.textContent).not.toMatch(/\d/);
+    });
+
+    it('gives a group hidden as zero no button', async () => {
+      const sidebarState = { ...DEFAULT_SIDEBAR_STATE, hideZero: true };
+      await renderAt('/dashboard', rail({ accounts: twoGroups(), baseCurrencyCode: 'PLN', sidebarState }));
+      const nav = screen.getByRole('navigation', { name: 'Accounts' });
+      expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cash']);
+    });
+
+    describe('the pill', () => {
+      const transactions = () =>
+        within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Transactions' });
+
+      it("goes to the account's group button on its Transactions page, with the account current in the popover", async () => {
+        await renderAt('/transactions?accountId=a1', rail({ accounts: twoGroups() }));
+        const cash = screen.getByRole('button', { name: 'Cash' });
+        expect(cash).toHaveAttribute('data-active', 'true');
+        expect(cash).toHaveAttribute('aria-current', 'true');
+        expect(transactions()).toHaveAttribute('aria-current', 'true');
+        expect(transactions()).toHaveAttribute('data-active', 'false');
+        expect(document.querySelectorAll('[data-active="true"]')).toHaveLength(1);
+
+        await userEvent.click(cash);
+        const wallet = within(screen.getByRole('dialog', { name: 'Cash' })).getByRole('link', { name: /Wallet/ });
+        expect(wallet).toHaveAttribute('aria-current', 'page');
+        expect(wallet).toHaveAttribute('data-active', 'true');
+      });
+
+      it('stays on the group button while the group is closed in the expanded sidebar', async () => {
+        const sidebarState = { ...DEFAULT_SIDEBAR_STATE, closedGroups: ['cash'] };
+        await renderAt('/transactions?accountId=a1', rail({ accounts: twoGroups(), sidebarState }));
+        expect(screen.getByRole('button', { name: 'Cash' })).toHaveAttribute('data-active', 'true');
+        expect(transactions()).toHaveAttribute('aria-current', 'true');
+        expect(transactions()).toHaveAttribute('data-active', 'false');
+      });
+
+      it('stays on Transactions when the account has no group button', async () => {
+        const sidebarState = { ...DEFAULT_SIDEBAR_STATE, hideZero: true };
+        await renderAt('/transactions?accountId=a2', rail({ accounts: twoGroups(), sidebarState }));
+        expect(screen.getByRole('button', { name: 'Cash' })).toHaveAttribute('data-active', 'false');
+        expect(transactions()).toHaveAttribute('aria-current', 'page');
+        expect(transactions()).toHaveAttribute('data-active', 'true');
+      });
+
+      it('goes back to Transactions when expanded with the group closed', async () => {
+        const sidebarState = { ...DEFAULT_SIDEBAR_STATE, closedGroups: ['cash'] };
+        await renderAt('/transactions?accountId=a1', () => (
+          <SidebarProvider defaultOpen={false}>
+            <AppSidebar sidebarState={sidebarState} accounts={twoGroups()} />
+            <Toggle />
+          </SidebarProvider>
+        ));
+        expect(transactions()).toHaveAttribute('data-active', 'false');
+        await userEvent.click(screen.getByTestId('toggle'));
+        expect(transactions()).toHaveAttribute('aria-current', 'page');
+        expect(transactions()).toHaveAttribute('data-active', 'true');
+      });
     });
 
     it('opens Planning as a menu of its pages', async () => {
