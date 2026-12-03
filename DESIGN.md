@@ -2,32 +2,69 @@
 name: money-tracker.online
 description: A calm, precise personal finance app. The numbers lead; everything else stays out of their way.
 colors:
-  canvas: 'light-dark(#fffefd, #121110)'
-  base: 'light-dark(#ffffff, #181716)'
-  recessed: 'light-dark(#f6f4f1, #0d0c0b)'
-  elevated: 'light-dark(#ffffff, #1f1d1b)'
-  hairline: 'light-dark(#e6e3de, #2b2825)'
-  line: 'light-dark(#d3cfc8, #3a3631)'
-  border-control: 'light-dark(#8a847b, #77706a)'
-  text: 'light-dark(#1d1b18, #f3f1ee)'
-  text-subtle: 'light-dark(#6a655d, #a39d94)'
-  accent: 'light-dark(#e56a07, #f6821f)'
-  accent-hover: 'light-dark(#cc5c00, #ff9640)'
-  accent-fg: '#1d0f03'
-  accent-text: 'light-dark(#b04a00, #ff9a45)'
-  link: 'light-dark(#2a5fe0, #7ea2ff)'
-  success: 'light-dark(#0f7a4a, #4cc38a)'
-  warning: 'light-dark(#8f4e00, #f0a43c)'
-  danger: 'light-dark(#c42b1c, #ff6b5c)'
-  focus-ring: 'light-dark(#2a5fe0, #7ea2ff)'
-  chart-1: 'light-dark(#e56a07, #f6821f)'
-  chart-2: 'light-dark(#2a5fe0, #5b8cff)'
-  chart-3: 'light-dark(#0b7f5a, #3fc28f)'
-  chart-4: 'light-dark(#7b3fb0, #d9a6ff)'
-  chart-5: 'light-dark(#b0206a, #ff7aa8)'
-  chart-6: 'light-dark(#0a86a8, #59d0ee)'
-  chart-7: 'light-dark(#8a6a00, #e6c34a)'
-  chart-other: 'light-dark(#6a655d, #a39d94)'
+  # Surfaces
+  canvas: 'light-dark(oklch(98.75% 0 0), oklch(10% 0 0))' # ≈ #fbfbfb / #030303
+  base: 'light-dark(#fff, oklch(17% 0 0))' # #ffffff / ≈ #0f0f0f
+  elevated: 'light-dark(oklch(98% 0 0), oklch(12% 0 0))' # ≈ #f8f8f8 / #060606
+  recessed: 'light-dark(oklch(96% 0 0), oklch(15% 0 0))' # ≈ #f2f2f2 / #0b0b0b
+  tint: 'light-dark(oklch(97% 0 0), oklch(26.9% 0 0))' # ≈ #f5f5f5 / #262626
+  fill: 'light-dark(oklch(92.2% 0 0), oklch(26.9% 0 0))' # ≈ #e5e5e5 / #262626
+  fill-hover: 'light-dark(oklch(96.5% 0 0), oklch(26.9% 0 0))' # ≈ #f3f3f3 / #262626
+  interact: 'light-dark(oklch(87% 0 0), oklch(37.1% 0 0))' # ≈ #d4d4d4 / #404040
+  overlay: 'light-dark(oklch(97.5% 0 0), oklch(26.9% 0 0))' # ≈ #f7f7f7 / #262626
+  control: 'light-dark(#fff, oklch(20.5% 0 0))' # #ffffff / ≈ #171717
+  contrast: 'light-dark(oklch(8.5% 0 0), oklch(98.5% 0 0))' # ≈ #020202 / #fafafa
+  # Lines
+  hairline: 'light-dark(oklch(93.5% 0 0), oklch(26.9% 0 0))' # ≈ #e9e9e9 / #262626
+  line: 'light-dark(oklch(14.5% 0 0 / 0.1), oklch(32% 0 0))' # black at 10% / ≈ #333333
+  line-control: 'light-dark(oklch(60% 0 0), oklch(55.6% 0 0))' # ≈ #808080 / #737373
+  focus: 'light-dark(#2a5fe0, #7ea2ff)'
+  # Brand
+  brand: '#f6821f'
+  brand-hover: 'color-mix(in oklch, #f6821f, black 10%)'
+  brand-foreground: '#1d0f03'
+  # Status solids and tints
+  info: 'oklch(62.3% 0.214 259.815)' # ≈ #2b7fff
+  info-tint: 'light-dark(oklch(93.2% 0.032 255.6 / 0.45), oklch(38% 0.145 265.5 / 0.22))'
+  success: 'light-dark(oklch(59.6% 0.145 163.225), oklch(76.5% 0.177 163.223))' # ≈ #009966 / #00d492
+  success-tint: 'light-dark(oklch(96.2% 0.043 156.7 / 0.57), oklch(39.3% 0.096 152.3 / 0.2))'
+  warning: 'light-dark(oklch(73.9% 0.177 58.2), oklch(64.5% 0.168 50))' # ≈ #fa8900 / #db6809
+  warning-tint: 'light-dark(oklch(93.1% 0.107 94.6 / 0.2), oklch(35.3% 0.079 65 / 0.37))'
+  danger: 'light-dark(oklch(63.7% 0.237 25.331), oklch(57.7% 0.245 27.325))' # ≈ #fb2c36 / #e7000b
+  danger-tint: 'light-dark(oklch(93.6% 0.032 17.7 / 0.42), oklch(42.9% 0.176 28.7 / 0.17))'
+  # Text
+  text-default: 'light-dark(oklch(20.5% 0 0), oklch(97% 0 0))' # ≈ #171717 / #f5f5f5
+  text-strong: 'light-dark(oklch(14.5% 0 0), oklch(98.5% 0 0))' # ≈ #0a0a0a / #fafafa
+  text-subtle: 'light-dark(oklch(51% 0 0), oklch(70.8% 0 0))' # ≈ #666666 / #a1a1a1
+  text-inactive: 'light-dark(oklch(87% 0 0), oklch(43.9% 0 0))' # ≈ #d4d4d4 / #525252
+  text-placeholder: 'light-dark(oklch(51% 0 0), oklch(70.8% 0 0))' # ≈ #666666 / #a1a1a1
+  text-link: 'light-dark(oklch(42.4% 0.199 265.638), oklch(70.7% 0.165 254.624))' # ≈ #193cb8 / #51a2ff
+  text-info: 'light-dark(oklch(42.4% 0.199 265.638), oklch(70.7% 0.165 254.624))' # ≈ #193cb8 / #51a2ff
+  text-brand: 'light-dark(#b04a00, #f6821f)'
+  text-success: 'light-dark(oklch(43.2% 0.095 166.913), oklch(90.5% 0.093 164.15))' # ≈ #006045 / #a4f4cf
+  text-danger: 'light-dark(oklch(50.5% 0.213 27.518), oklch(70.4% 0.191 22.216))' # ≈ #c10007 / #ff6467
+  text-warning: 'light-dark(oklch(52% 0.14 57.5), oklch(75% 0.183 55.934))' # ≈ #a24f00 / #ff8904
+  # Charts: categorical
+  chart-1: '#4290f0'
+  chart-2: 'light-dark(#f5b647, #eeb720)'
+  chart-3: '#e8649d'
+  chart-4: '#8d58ee'
+  chart-5: '#50c3b6'
+  chart-6: '#d37536'
+  chart-other: 'light-dark(#cbcbcb, #878787)'
+  # Charts: semantic
+  chart-income: '#00a63e'
+  chart-expense: '#fc574a'
+  chart-warning: '#f8a054'
+  chart-neutral: 'light-dark(#b9d6ff, #8ec5ff)'
+  chart-disabled: 'light-dark(#cbcbcb, #878787)'
+  chart-skeleton: 'light-dark(#dddddd, #5c5c5c)'
+  # Charts: sequential, low to high
+  chart-seq-1: 'light-dark(#e1eaf4, #03254f)'
+  chart-seq-2: 'light-dark(#8ebcf6, #0e58b4)'
+  chart-seq-3: '#4290f0'
+  chart-seq-4: 'light-dark(#0e58b4, #a6bfdd)'
+  chart-seq-5: 'light-dark(#03254f, #e1eaf4)'
 typography:
   page-title:
     fontFamily: 'Sora Variable, Inter Variable, ui-sans-serif, system-ui, sans-serif'
@@ -70,9 +107,9 @@ typography:
     lineHeight: 1
   caption:
     fontFamily: 'Inter Variable, ui-sans-serif, system-ui, sans-serif'
-    fontSize: '0.75rem'
+    fontSize: '0.8125rem'
     fontWeight: 400
-    lineHeight: 1.33
+    lineHeight: 1.38
   code:
     fontFamily: 'JetBrains Mono Variable, ui-monospace, monospace'
     fontSize: '0.8125rem'
@@ -89,53 +126,64 @@ spacing:
   page-max: '72rem'
   stack: '1.5rem'
   field-gap: '1rem'
-  control: '2.5rem'
-  control-sm: '2.25rem'
+  control: '2.25rem'
+  control-sm: '2rem'
   touch: '2.75rem'
 components:
   button-primary:
-    backgroundColor: '{colors.accent}'
-    textColor: '{colors.accent-fg}'
+    backgroundColor: '{colors.brand}'
+    textColor: '{colors.brand-foreground}'
     rounded: '{rounded.md}'
     height: '{spacing.control}'
     padding: '0 1rem'
   button-outline:
-    backgroundColor: '{colors.canvas}'
-    textColor: '{colors.text}'
+    backgroundColor: '{colors.control}'
+    textColor: '{colors.text-default}'
+    borderColor: '{colors.line-control}'
     rounded: '{rounded.md}'
     height: '{spacing.control}'
     padding: '0 1rem'
   button-ghost:
-    textColor: '{colors.text}'
+    textColor: '{colors.text-default}'
     rounded: '{rounded.md}'
     height: '{spacing.control}'
   button-destructive:
-    backgroundColor: '{colors.danger}'
+    backgroundColor: '{colors.text-danger}'
     rounded: '{rounded.md}'
     height: '{spacing.control}'
   input:
-    backgroundColor: '{colors.canvas}'
-    textColor: '{colors.text}'
+    backgroundColor: '{colors.control}'
+    textColor: '{colors.text-default}'
+    borderColor: '{colors.line-control}'
     rounded: '{rounded.md}'
     height: '{spacing.control}'
     padding: '0 0.75rem'
   card:
     backgroundColor: '{colors.base}'
-    textColor: '{colors.text}'
+    textColor: '{colors.text-default}'
     rounded: '{rounded.xl}'
     padding: '1.5rem'
+  layer-card:
+    backgroundColor: '{colors.elevated}'
+    panelColor: '{colors.base}'
+    textColor: '{colors.text-default}'
+    rounded: '{rounded.xl}'
+  table:
+    backgroundColor: '{colors.base}'
+    stripeColor: '{colors.elevated}'
+    rounded: '{rounded.xl}'
   filter-chip:
     backgroundColor: '{colors.recessed}'
-    textColor: '{colors.text}'
+    textColor: '{colors.text-default}'
     rounded: '{rounded.full}'
     height: '{spacing.control-sm}'
   progress:
-    backgroundColor: '{colors.accent}'
+    backgroundColor: '{colors.brand}'
     rounded: '{rounded.full}'
     height: '0.5rem'
   sidebar:
     backgroundColor: '{colors.recessed}'
-    textColor: '{colors.text}'
+    textColor: '{colors.text-default}'
 ---
 
 # Design System: money-tracker.online
@@ -144,62 +192,124 @@ components:
 
 **Creative North Star: "The Quiet Ledger"**
 
-The app is a ledger you can trust at a glance. Surfaces are warm off-whites (or warm near-blacks in dark mode), lines are thin, and colour is rare. Orange appears where the user acts, never as decoration. Numbers carry the screen: they line up in columns, they always show their sign, and they look the same everywhere.
+The app is a ledger you can trust at a glance. Surfaces are neutral greys from Cloudflare's Kumo system, layered by tone: a canvas page, white (or near-black) cards, a recessed sidebar. Lines are thin, and colour is rare. Orange appears where the user acts, never as decoration. Numbers carry the screen: they line up in columns, they always show their sign, and they look the same everywhere.
 
 Density is medium. A month of transactions fits on a laptop screen without feeling packed, and on a phone each row becomes a two-line list item. Motion is short and functional: a dialog fades in, a progress bar sweeps across the top while a page loads, and nothing moves for its own sake.
 
-The source of truth for tokens is `apps/web/src/styles.css`. Each colour is one `light-dark()` declaration, so light and dark mode never drift apart. Components use the shadcn names (`primary`, `muted-foreground`, `border`, `input`, `ring`), never raw colours.
+The source of truth for colour tokens is `apps/web/src/tokens.css`; `apps/web/src/styles.css` and the marketing site (`apps/site/src/styles/global.css`) both import it. Each colour is one `light-dark()` declaration, so light and dark mode never drift apart. Components use the token names (`bg-elevated`, `text-subtle`) or the shadcn names (`primary`, `muted-foreground`, `border`, `input`, `ring`), never raw colours.
 
 **Key Characteristics:**
 
-- Warm neutral surfaces with one orange accent.
+- Kumo neutral surfaces with one orange brand colour.
 - Sora headings, Inter for everything else, tabular figures for money.
-- Flat, hairline-bordered surfaces; cards only where they group things.
+- Surfaces separated by tone and a 1px ring, not by borders or large shadows.
+- Cards where they group things; a header-strip card (LayerCard) for dashboard widgets.
 - One primary action per screen.
 - The same page shape everywhere: title, toolbar, list.
+- Short state changes: 100ms.
 
 ## Colors
 
-Warm, paper-like neutrals with a single orange accent and three status colours.
+Colours are Kumo's semantic tokens (https://kumo-ui.com/colors/, MIT; see NOTICE.md) with Cloudflare orange as the brand. Names say what a colour is for, never what hue it is.
 
-### Primary
+### Tokens
 
-- **Ledger Orange** (`accent`): the one primary action on a screen (the header's "New transaction"), the selected state, the progress bar and the goal bars. Its text colour is the dark `accent-fg`, which keeps 4.5:1 on orange in both modes.
-- **Deep Orange Text** (`accent-text`): orange used as text, such as a highlighted word. It is darker than `accent` so it passes contrast on the canvas.
+Light and dark values below are rounded to hex; `tokens.css` holds the exact oklch values. A shadcn name in brackets points at the same token.
 
-### Secondary
+| Token                             | Utility (shadcn name)                                                  | Light                                 | Dark                                  | Use                                                               |
+| --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| canvas                            | `bg-canvas` (`bg-background`)                                          | ≈ #fbfbfb                             | ≈ #030303                             | the page                                                          |
+| base                              | `bg-base` (`bg-card`, `bg-popover`)                                    | #ffffff                               | ≈ #0f0f0f                             | cards, tables, menus, dialogs, sheets                             |
+| elevated                          | `bg-elevated`                                                          | ≈ #f8f8f8                             | ≈ #060606                             | LayerCard frame and header strip, even table rows                 |
+| recessed                          | `bg-recessed` (`bg-muted`, `bg-sidebar`)                               | ≈ #f2f2f2                             | ≈ #0b0b0b                             | sidebar, muted fills, tab lists, filter chips, dialog veil        |
+| tint                              | `bg-tint` (`bg-accent`)                                                | ≈ #f5f5f5                             | ≈ #262626                             | hover on ghost and outline controls and menu items                |
+| fill                              | `bg-fill` (`bg-secondary`, `bg-sidebar-accent`)                        | ≈ #e5e5e5                             | ≈ #262626                             | secondary buttons, selected rows, current sidebar page, skeletons |
+| fill-hover                        | `bg-fill-hover`                                                        | ≈ #f3f3f3                             | ≈ #262626                             | hover on a fill                                                   |
+| interact                          | `bg-interact`                                                          | ≈ #d4d4d4                             | ≈ #404040                             | pressed state                                                     |
+| overlay                           | `bg-overlay`                                                           | ≈ #f7f7f7                             | ≈ #262626                             | reserved                                                          |
+| control                           | `bg-control`                                                           | #ffffff                               | ≈ #171717                             | inside of inputs, selects, checkboxes, outline buttons            |
+| contrast                          | `bg-contrast`                                                          | ≈ #020202                             | ≈ #fafafa                             | reserved (inverted highlight)                                     |
+| hairline                          | `ring-hairline`                                                        | ≈ #e9e9e9                             | ≈ #262626                             | LayerCard frame, light dividers                                   |
+| line                              | `ring-border`, `border-border`                                         | black at 10%                          | ≈ #333333                             | decorative rings and separators                                   |
+| line-control                      | `border-input`                                                         | ≈ #808080                             | ≈ #737373                             | the boundary of every control; 3:1 on every surface               |
+| focus                             | `ring-ring`                                                            | #2a5fe0                               | #7ea2ff                               | the 3px focus ring                                                |
+| brand                             | `bg-brand` (`bg-primary`)                                              | #f6821f                               | #f6821f                               | the one primary action, selected state, progress                  |
+| brand-hover                       | `bg-brand-hover`                                                       | brand, 10% darker                     | brand, 10% darker                     | hover on brand                                                    |
+| brand-foreground                  | `text-brand-foreground` (`text-primary-foreground`)                    | #1d0f03                               | #1d0f03                               | text on brand (white fails 4.5:1)                                 |
+| info / success / warning / danger | `bg-info`, `bg-success`, `bg-warning`, `bg-danger`                     | #2b7fff / #009966 / #fa8900 / #fb2c36 | #2b7fff / #00d492 / #db6809 / #e7000b | icons, dots, small bars; never text                               |
+| status tints                      | `bg-info-tint`, `bg-success-tint`, `bg-warning-tint`, `bg-danger-tint` | Kumo tints                            | Kumo tints                            | Badge and Alert backgrounds                                       |
+| text-default                      | `text-default` (`text-foreground`)                                     | ≈ #171717                             | ≈ #f5f5f5                             | body text                                                         |
+| text-strong                       | `text-strong`                                                          | ≈ #0a0a0a                             | ≈ #fafafa                             | emphasis                                                          |
+| text-subtle                       | `text-subtle` (`text-muted-foreground`)                                | ≈ #666666                             | ≈ #a1a1a1                             | secondary text, captions                                          |
+| text-placeholder                  | `placeholder:text-placeholder`                                         | ≈ #666666                             | ≈ #a1a1a1                             | placeholder text in inputs                                        |
+| text-inactive                     | `text-inactive`                                                        | ≈ #d4d4d4                             | ≈ #525252                             | disabled text only                                                |
+| text-link / text-info             | `text-link`, `text-info`                                               | ≈ #193cb8                             | ≈ #51a2ff                             | links, info text                                                  |
+| text-brand                        | `text-brand`                                                           | #b04a00                               | #f6821f                               | orange as text                                                    |
+| text-success                      | `text-success`                                                         | ≈ #006045                             | ≈ #a4f4cf                             | income, positive change                                           |
+| text-danger                       | `text-danger` (`text-destructive`)                                     | ≈ #c10007                             | ≈ #ff6467                             | negative level, overdue, destructive                              |
+| text-warning                      | `text-warning`                                                         | ≈ #a24f00                             | ≈ #ff8904                             | notices                                                           |
 
-- **Link Blue** (`link`): inline links and the focus ring (`focus-ring` uses the same value). Blue is kept for "this goes somewhere" and "this has focus", so the orange stays for actions.
+Where we differ from Kumo, and why:
 
-### Neutral
+- **Darker light-mode text steps,** so all text reaches 4.5:1 on every surface:
+  - `text-subtle` is #666666. Kumo's #737373 is only 3.8:1 on `fill`.
+  - `text-warning` is ≈ #a24f00. Kumo's ≈ #bd6500 is only 4.0:1 on the canvas.
+  - `text-brand` is #b04a00. Kumo's #f6821f is only 2.5:1 on the canvas.
+  - `text-placeholder` equals `text-subtle` in both modes. Kumo's placeholder greys are 2.6:1 (light) and 3.8:1 (dark).
+- **Brand:** Cloudflare orange in both modes (Kumo's own brand is blue). Text on it is the dark `brand-foreground`, because white on orange is only 2.6:1.
+- **`line-control`:** a mid grey, so every control boundary reaches 3:1. Kumo uses the 10% black `line`, about 1.2:1.
+- **`focus`:** a blue ring drawn 3px wide. Kumo's thin neutral ring is too small for WCAG 2.4.11.
+- **shadcn `destructive`** points at `text-danger`, not the `danger` solid, because it is used both as text and as a button fill. Button text on it is white in light mode (6.4:1) and #1d0f03 in dark mode (6.5:1).
 
-- **Canvas** (`canvas`): the page background.
-- **Base** (`base`): cards and table surfaces.
-- **Recessed** (`recessed`): the sidebar, muted fills, secondary buttons and filter chips.
-- **Elevated** (`elevated`): menus and popovers.
-- **Hairline** (`hairline`): hover and active fills.
-- **Line** (`line`): decorative borders such as card edges and table rows.
-- **Control Border** (`border-control`): the border of inputs, selects, checkboxes and outline buttons. It reaches 3:1 against canvas, base and recessed (`test/tokens.test.ts` checks this).
-- **Ink** (`text`) and **Subtle Ink** (`text-subtle`): body text and secondary text.
+`apps/web/test/tokens.test.ts` checks these pairs in both modes:
 
-### Status
-
-- **Success** (`success`): income and positive changes.
-- **Danger** (`danger`): negative balances, negative changes, overdue dates and destructive actions.
-- **Warning** (`warning`): notices that need attention but are not errors.
-- Tints (`success-tint`, `warning-tint`, `danger-tint`, `info-tint`) are 12% of the status colour over the canvas, for pills and banners.
+- Every text token reaches 4.5:1 on canvas, base, elevated, recessed, tint and fill (`text-brand` on all but `fill`).
+- Each status text reaches 4.5:1 on its own tint.
+- `brand-foreground` reaches 4.5:1 on `brand` and `brand-hover`.
+- `line-control` and `focus` reach 3:1 on every surface.
 
 ### Chart
 
-`chart-1` to `chart-7` are categorical colours in a fixed order. The 8th series and later are grouped as "Other" in `chart-other`.
+Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pick the palette by what the colour has to say.
 
-Charts are drawn with shadcn Chart (`components/ui/chart.tsx`, Recharts). Plot values are numbers only for drawing; every figure a reader sees (tooltip, legend, the table beside the chart) comes from the original decimal string through `formatMoney`. Each chart has a table or list with the same figures, so nothing rests on the chart alone.
+- **Categorical** `chart-1` to `chart-6`, always in this order: `#4290F0`, `#F5B647` (dark `#EEB720`), `#E8649D`, `#8D58EE`, `#50C3B6`, `#D37536`.
+  - Use them for series that mean nothing on their own, such as categories and accounts.
+  - The 7th series and later are grouped into "Other" (`chart-other`: `#CBCBCB`, dark `#878787`). Two categories never share a colour.
+- **Semantic**, for gain, loss and state. Use these whenever the colour means something.
+  - `chart-income` `#00A63E`: income, positive.
+  - `chart-expense` `#FC574A`: expenses, over a limit.
+  - `chart-warning` `#F8A054`: near a limit, a recurring payment that is due.
+  - `chart-neutral` `#B9D6FF` (dark `#8EC5FF`): a target or a comparison.
+  - `chart-disabled` (same as `chart-other`): no data.
+  - `chart-skeleton` `#DDDDDD` (dark `#5C5C5C`): loading.
+  - Cash flow, budget, credit utilization and recurring "due" use these, not the categorical colours.
+- **Sequential** `chart-seq-1` to `chart-seq-5`, from low to high. Use it for heatmaps such as spending by day.
+  - Light: `#E1EAF4 → #8EBCF6 → #4290F0 → #0E58B4 → #03254F`.
+  - Dark: `#03254F → #0E58B4 → #4290F0 → #A6BFDD → #E1EAF4`, so high values are bright on a dark card.
+- **Contrast:**
+  - In dark mode every categorical and semantic colour reaches 3:1 on `base`.
+  - In light mode five values are below 3:1 on white, on purpose: `chart-2` `#F5B647` (1.8:1), `chart-5` `#50C3B6` (2.1:1), `chart-other` and `chart-disabled` `#CBCBCB` (1.6:1), `chart-warning` `#F8A054` (2.1:1) and `chart-neutral` `#B9D6FF` (1.5:1).
+  - We keep Kumo's exact values because of the Chart Text Rule: the same figures are printed as text next to every chart, so no one needs the marks to read it (WCAG 1.4.11).
+  - `tokens.test.ts` lists these exceptions by name. It fails if a listed token starts to pass or an unlisted one starts to fail.
+  - `chart-skeleton` is decorative (loading), and the sequential ramp is always labelled.
+- **Drawing:**
+  - Charts use shadcn Chart (`components/ui/chart.tsx`, Recharts) with `color: 'var(--chart-N)'`, or a semantic `var(--color-chart-income)`, in `ChartConfig`.
+  - Never use the `theme` key. shadcn's `.dark` selector does not match our dark mode, and the `light-dark()` tokens switch on their own.
+  - Pie and donut slices are separated by a 2px `var(--card)` stroke.
+  - Legend swatches differ in shape as well as colour.
+  - Plot values are numbers only for drawing. Every figure a reader sees (tooltip, legend, the table beside the chart) comes from the original decimal string through `formatMoney`.
 
 ### Named Rules
 
 **The Orange Means Act Rule.** Orange marks what the user can do next. It is never a background for a section, a heading colour or a decoration.
 
 **The Sign Before Colour Rule.** Money is coloured only to repeat what its sign already says. A reader who cannot see colour gets the same meaning.
+
+**The No Raw Colour Rule.** Components use semantic tokens only: no Tailwind palette classes (`bg-blue-500`, `text-red-600`, `bg-black/50`), no `dark:` colour classes and no hex values in TSX. `dark:` is still fine for things that are not colour, such as swapping the logo image (`dark:hidden`). `apps/web/test/colour-rules.test.ts` enforces this.
+
+**The Text Step Rule.** A status or brand colour used as text takes its `text-*` token, never the solid. `text-success`, `text-danger`, `text-warning` and `text-brand` already point at the step that reaches 4.5:1.
+
+**The Chart Text Rule.** Every chart has a table or list with the same figures beside it, and every progress bar prints its figure as text. This is what allows chart colours below 3:1.
 
 ## Typography
 
@@ -216,14 +326,18 @@ Charts are drawn with shadcn Chart (`components/ui/chart.tsx`, Recharts). Plot v
 - **Card title** (Sora 600, 1rem): the title of a card. Every heading, card titles included, uses Sora; a global rule in `styles.css` applies it to `h1`, `h2`, `h3` and `[data-slot='card-title']`.
 - **Body** (Inter 400, 0.875rem): table cells, paragraphs and form text. Inputs use 1rem below 768px so iOS does not zoom.
 - **Label** (Inter 500, 0.875rem): form labels and button text.
-- **Caption** (Inter 400, 0.75rem, `text-subtle`): the second line of a list row, hints and meta text.
+- **Caption** (Inter 400, 0.8125rem = 13px, `text-caption`, `text-subtle`): the second line of a list row, dates, hints, sidebar balances and meta text such as "overdue".
 - **KPI value** (Inter 600, `clamp(1.125rem, 8cqi, 1.75rem)`, tabular): the big number on a dashboard card. It scales with its card (a container query unit), so it always fits on one line.
+
+Badges, keyboard hints and chart ticks stay at 12px (`text-xs`). Body text is 14px (`text-sm`); inputs are 16px below 768px so iOS does not zoom.
 
 ### Named Rules
 
 **The Tabular Money Rule.** Money uses Inter with tabular figures (`tabular-nums`), never the mono font. Digits then line up in columns and still look like the rest of the text.
 
 **The One Scale Rule.** Use only the sizes above. A new heading size or a heading in another family is a bug.
+
+**The Tailwind Scale Rule.** We keep Tailwind's type scale; Kumo's smaller one is not used. Body text is `text-sm` (14px) and the 13px size is the extra `text-caption`. `text-base` stays 16px: do not redefine it, because inputs need 16px on phones and every shadcn component sizes its text from `text-sm`. For the same reason, never add a colour token named `--color-base`: Tailwind would turn `text-base` into a colour and drop its size. `base` is registered as `--background-color-base`, so only `bg-base` exists.
 
 ## Layout
 
@@ -235,7 +349,7 @@ Charts are drawn with shadcn Chart (`components/ui/chart.tsx`, Recharts). Plot v
 
 The content column is at most 72rem wide, with 1rem side padding below 768px and 2rem above.
 
-**Grids.** Grid tracks that hold text use `minmax(0, 1fr)`, and grid or flex children that hold long text get `min-w-0`. Without these, a long name or a nowrap amount widens the whole page and it scrolls sideways.
+**Grids.** Grid tracks that hold text use `minmax(0, 1fr)`, and grid or flex children that hold long text get `min-w-0`. Without these, a long name or a nowrap amount widens the whole page and it scrolls sideways. Widget grids use `grid-cols-1 md:grid-cols-2 xl:grid-cols-3` with `gap-4`.
 
 **Tables and lists.** Tables sit in a `@container` wrapper and respond to its width, not the window's:
 
@@ -244,8 +358,9 @@ The content column is at most 72rem wide, with 1rem side padding below 768px and
 - Tables use `table-fixed`, so the fixed widths hold.
 - Below a 48rem container (`@max-3xl`) a table becomes a list. Each row is a grid with two lines: the main text and the amount on the first line, the details in caption style on the second. Every cell gets an explicit column and row; automatic placement puts cells in the wrong place. The header row is hidden, and labels that the header gave (such as "In", "Out" or "Spent") are shown inline.
 - Less important columns hide first at narrower containers (`@max-4xl`, `@max-2xl`, `@max-xl`, `@max-md`).
+- A table sits in a table surface: `base`, a 1px `line` ring, `shadow-xs`, rounded 0.75rem, and zebra rows (even rows `elevated`), without row borders. Hover is `muted`; a selected row is `fill`. Inside a card the table drops its own surface and keeps the zebra. Cell padding is unchanged, so the fixed column widths hold.
 
-**Controls.** Inputs, selects and buttons are 40px tall (small buttons 36px). On a touch screen (`pointer: coarse`) every control and row action grows to 44px.
+**Controls.** Inputs, selects and buttons are 36px tall (small 32px, large 40px). On a touch screen (`pointer: coarse`) every control and row action grows to 44px.
 
 **Reference widths.** Check every screen at 375px and 1280px, in light and dark mode.
 
@@ -259,30 +374,34 @@ Transactions, Accounts and Budget follow this rule. Categories, Payees, Tags, Go
 
 ## Elevation & Depth
 
-The system is flat. Depth comes from tone: the recessed sidebar, the canvas page, base-colour cards and elevated menus. Borders are hairlines. Shadows are the small shadcn defaults and only appear on cards (`shadow-sm`), outline controls (`shadow-xs`) and floating layers (dialogs, sheets, menus).
+Depth comes from tone and a 1px ring. Surfaces (cards, tables, menus, popovers, dialogs, alerts) draw a 1px `line` ring plus `shadow-xs`; floating layers (menus, popovers, dialogs, sheets) use `shadow-md` or `shadow-lg`. Behind a dialog or sheet the page is covered by a veil of `recessed` at 80%. Controls keep a real 1px `border-input` border, because a ring would be replaced by the focus ring and the boundary must reach 3:1.
 
 ### Named Rules
 
-**The Tone Over Shadow Rule.** To separate a surface, change its tone or add a hairline. Do not add a larger shadow.
+**The Ring Over Border Rule.** Separate a surface by tone or a 1px ring. Do not add a border or a larger shadow.
 
 ## Shapes
 
-Corners are gently rounded: controls 0.5rem, cards and dialogs 0.75rem, small parts such as checkboxes 0.25rem. Filter chips, badges and progress bars are fully round. Mobile sheets round only their top corners.
+Corners are gently rounded: controls 0.5rem, cards, tables and dialogs 0.75rem, small parts such as checkboxes 0.25rem. Filter chips, badges and progress bars are fully round. Mobile sheets round only their top corners. Cards keep 0.75rem even though Kumo's cards use 0.5rem.
+
+## Motion
+
+State changes (colour, background, shadow) take 100ms (`--default-transition-duration`). Layout motion keeps its own timing: sidebar collapse 200ms, dialog fade 200ms, sheet slide 500ms in and 300ms out. With reduced motion everything is instant.
 
 ## Components
 
 ### Buttons
 
-- **Shape:** gently rounded (0.5rem), 40px tall, 44px on touch screens.
-- **Primary (orange):** one per screen. In the app shell that is the header's "New transaction". Dialogs have their own primary: the submit button, and only that one. Other actions in a dialog are outline, such as "Save split" inside the Edit transaction dialog.
-- **Outline:** a page's own "Add …" button and other main toolbar actions. The border uses `border-control`.
-- **Secondary / Ghost:** less important actions and links styled as buttons ("Show trash", "Clear all").
+- **Shape:** gently rounded (0.5rem), 36px tall (small 32px, large 40px), 44px on touch screens.
+- **Primary (orange):** one per screen. In the app shell that is the header's "New transaction". Dialogs have their own primary: the submit button, and only that one. Other actions in a dialog are outline, such as "Save split" inside the Edit transaction dialog. Hover uses `brand-hover`.
+- **Outline:** a page's own "Add …" button and other main toolbar actions. A `control` background with a `border-input` border; hover is `tint`.
+- **Secondary / Ghost:** less important actions and links styled as buttons ("Show trash", "Clear all"). Secondary is `fill`; ghost has no background until hover (`tint`).
 - **Destructive:** only inside a confirmation dialog, never directly in a row.
-- **Focus:** a 3px ring in `focus-ring` blue on every control. Elements without their own ring get a 2px outline offset by 2px.
+- **Focus:** a 3px `focus` ring (blue) on every control, also on destructive buttons. Elements without their own ring get a 2px outline offset by 2px.
 
 ### Row actions
 
-Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one icon button for the most common action (Edit, or Record for a recurring payment), then a "…" menu with the rest. Destructive items come last, after a separator, in the danger colour.
+Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one icon button for the most common action (Edit, or Record for a recurring payment), then a "…" menu with the rest. Destructive items come last, after a separator, in `text-danger`; their focused background is `danger-tint`.
 
 - Accessible names: the icon button is "Edit account Savings"; the menu button is "More actions for account Savings"; menu items are named by their label.
 - With `collapse`, the icon button hides in the list layout (below a 48rem container) and its action appears first in the menu. Use this when the row is short of space.
@@ -331,17 +450,27 @@ A page that can filter its list has an outline "Filters" button with a count bad
 
 A card groups things that belong together and stand apart from the rest of the page: dashboard KPIs and charts, a settings section, a goal. A page's main list does not sit in a card; it sits on the canvas under the toolbar. Do not put a card inside a card.
 
+A plain card is `base` with a 1px `line` ring and `shadow-xs`.
+
+`Card variant="layer"` is the LayerCard: an `elevated` frame with a `hairline` ring, a header strip (title, description, action) on the frame, and the content on a `base` panel with a `fill` ring. The panel is part of the same card, so it does not break "no card inside a card". Dashboard widgets use it; settings sections and goals use the plain card.
+
 ### Inputs and native controls
 
-- Inputs and selects: 40px (44px on touch), `border-control` border, transparent background (a light tint in dark mode), blue focus ring.
+- Inputs and selects: 36px (44px on touch), a `control` background, a `border-input` border and the blue focus ring.
 - A select whose chosen value is too long ends in an ellipsis instead of cutting a letter.
-- Checkboxes use the shadcn `Checkbox`. File inputs style their button with the control border. Any remaining native checkbox, radio or `progress` takes `accent-color: accent`.
-- Progress bars use the shadcn `Progress`: an 8px round track in 20% orange with an orange fill. Give it an `aria-label` and an `aria-valuetext` such as "45%".
+- Checkboxes use the shadcn `Checkbox`. File inputs style their button with the control border. Any remaining native checkbox, radio or `progress` takes `accent-color: brand`.
+- Progress bars use the shadcn `Progress`: an 8px round track in 20% brand with a brand fill. Its figure is always printed as text next to it. Give it an `aria-label` and an `aria-valuetext` such as "45%".
+
+### Badges and alerts
+
+- Status variants `info`, `success`, `warning` and `danger` use the `-tint` background with the matching `text-*` colour, and no ring.
+- Destructive alerts use `danger`.
+- Description text inside an alert takes the alert's own text colour, never a faded one, so it keeps 4.5:1.
 
 ### Navigation
 
-- **Sidebar** (desktop): shadcn `Sidebar` on the recessed surface. The current page uses the hairline fill. Account balances in the sidebar truncate the name and keep the amount whole.
-- **Bottom navigation** (below 768px): four main destinations, each at least 48px tall, above the safe area. The current page is bold in `accent-text`.
+- **Sidebar** (desktop): shadcn `Sidebar` on the `recessed` surface. The current page uses `fill`. Account balances in the sidebar truncate the name and keep the amount whole.
+- **Bottom navigation** (below 768px): four main destinations, each at least 48px tall, above the safe area. The current page is bold in `text-brand`.
 - **Header:** sticky, translucent canvas with a hairline under it. It holds the sidebar toggle, the search (Command palette) and "New transaction", which shortens to its icon below 768px.
 
 ### Page states
@@ -372,4 +501,5 @@ A card groups things that belong together and stand apart from the rest of the p
 - **Don't** put a form above a list, or a card inside a card.
 - **Don't** put a destructive button straight in a row.
 - **Don't** let anything scroll the page sideways at 375px.
-- **Don't** add new colours, font sizes or shadows outside this file; add the token here and in `styles.css` first.
+- **Don't** add colours, font sizes or shadows outside this file and `apps/web/src/tokens.css`; add the token in both first.
+- **Don't** use a palette class, a hex value or a `dark:` colour class in a component.
