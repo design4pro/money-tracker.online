@@ -106,7 +106,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
               </p>
             </Field>
             <div className="flex items-end gap-2">
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" variant="outline" disabled={pending}>
                 {editing ? 'Save payee' : 'Add payee'}
               </Button>
               {editing && (

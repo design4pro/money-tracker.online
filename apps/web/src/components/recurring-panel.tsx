@@ -218,7 +218,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                 Record automatically when due
               </label>
               <div className="flex items-end gap-2">
-                <Button type="submit" disabled={pending}>
+                <Button type="submit" variant="outline" disabled={pending}>
                   {editing ? 'Save payment' : 'Add payment'}
                 </Button>
                 {editing && (
