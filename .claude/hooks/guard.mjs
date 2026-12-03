@@ -50,7 +50,7 @@ function checkGit(s) {
       .split(/\s+/)
       .slice(s.split(/\s+/).indexOf('push') + 1)
       .filter((a) => !a.startsWith('-'));
-    if (args.some((a) => /(^|:)main$/.test(a)))
+    if (args.some((a) => /(^|:)(refs\/heads\/)?main$/.test(a)))
       return 'Pushing to main is blocked. Push the feature branch and open a PR.';
     if (args.length < 2 && currentBranch() === 'main') return 'You are on main. Create a branch and push that instead.';
   }
