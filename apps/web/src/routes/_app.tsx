@@ -22,8 +22,8 @@ interface ShellData extends NewTransactionData {
   sidebarState: SidebarState;
 }
 
-/** 18rem on desktop, as wide as the phone sheet, so account names and full balances fit side by side. */
-const SIDEBAR_STYLE = { '--sidebar-width': '18rem' } as CSSProperties;
+/** 20rem on desktop, so account names fit next to their full balances. The phone sheet keeps shadcn's 18rem. */
+const SIDEBAR_STYLE = { '--sidebar-width': '20rem' } as CSSProperties;
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ location }) => {

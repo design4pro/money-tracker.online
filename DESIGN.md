@@ -495,7 +495,7 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 ### Navigation
 
 - **Sidebar**
-  - shadcn `Sidebar variant="inset"`, 18rem wide on desktop and as a phone sheet. No icon rail: Ctrl/Cmd+B hides it.
+  - shadcn `Sidebar variant="inset"`, 20rem wide on desktop, so account names fit next to their balances; the phone sheet keeps shadcn's 18rem. No icon rail: Ctrl/Cmd+B hides it.
   - The frame is `recessed`. The page panel stays `canvas` (not shadcn's `base`), rounded 0.75rem, with a `line` ring and `shadow-xs`.
   - Order: logo; Main (Dashboard, Accounts, Transactions, Planning ▸ Budget/Goals/Recurring, Analytics); ACCOUNTS; a separator; footer with Settings and the user row.
   - Rows are 36px (44px on touch), sub-items and group triggers included.

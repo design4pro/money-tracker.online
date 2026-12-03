@@ -468,7 +468,7 @@ Widths below were measured in a browser with Inter, not guessed. Contrast figure
 
 ### Frame
 
-- **Width:** 18rem (288px) on desktop, the same as the phone sheet. Set it on the provider: `<SidebarProvider style={{ '--sidebar-width': '18rem' }}>`, which is shadcn's own way to change it. At today's 16rem, "Main current account" already shows as "Main current ac…". The avatar takes another 28px, so the extra 32px goes to names.
+- **Width:** 20rem (320px) on desktop (owner's decision; 18rem was the first proposal). Set it on the provider: `<SidebarProvider style={{ '--sidebar-width': '20rem' }}>`, which is shadcn's own way to change it. The avatar takes 28px, and the rest goes to names. With the seed data, 18rem cut 5 of 9 account names (by 20–48px) and the "Current accounts" group label. 20rem cuts 2: "Main current account" by 8px and "USD brokerage savings" by 16px, both next to six-figure balances. The page panel is 440px wide at 768px and does not scroll sideways.
 - **No icon rail.** Keep `collapsible="offcanvas"` (the default). Ctrl/Cmd+B hides the sidebar completely. A 48px rail cannot show balances, and balances are why the section exists.
 - **Inset:** `Sidebar variant="inset"`. The frame around the page is `recessed`, 8px wide (shadcn `p-2`). The page panel has 12px corners (`rounded-xl`), a 1px `line` ring and `shadow-xs`.
 - **The panel stays `canvas`, not `base`.** shadcn's inset panel is `bg-card` (= `base`, white). Cards and tables are `base` too, so they would sit white on white and only their ring would show. Pass `className="min-w-0 md:peer-data-[variant=inset]:bg-background"` to `SidebarInset`. Every page then keeps the tones it has today.
@@ -536,9 +536,9 @@ Icon buttons in the ACCOUNTS header and the footer use `Button size="icon-sm"`: 
   4. **Zero:** test the sum with `new Big(amount).eq(0)`, never with `Number`. A zero total prints "PLN 0.00" in `text-subtle`. It carries no information, so it steps back, but it is still there, so an empty group never looks broken.
   5. **Negative:** `Money` adds "−" and `text-danger` by itself (the Level rule). Do not add a colour.
   6. **No total** (no base currency, mixed currencies): print nothing. The group's name is then just "Cash". The dashboard already asks for a base currency.
-- **How much space:** at 288px a row has 240px inside its padding.
-  - Account row: 20px avatar + 8px gap + name + 8px gap + balance. "PLN 19,522.43" is 95px at 13px, so the name gets about 109px.
-  - Group row: chevron 16 + 8 + label + 8 + total. "≈ PLN 61,123.45" is 124px, so the label gets about 84px. "Current accounts" (108px) then truncates, but only next to an approximate total of 10,000 or more.
+- **How much space:** at 320px a row has 272px inside its padding.
+  - Account row: 20px avatar + 8px gap + name + 8px gap + balance. "PLN 19,522.43" is 95px at 13px, so the name gets about 141px.
+  - Group row: chevron 16 + 8 + label + 8 + total. "≈ PLN 61,123.45" is 124px, so the label gets about 116px, and "Current accounts" (108px) fits.
 
 ### Account avatar
 
@@ -679,7 +679,7 @@ These are measured widths of the five labels in Inter:
 
 ### Phone sheet
 
-- 18rem (shadcn's mobile width), the same tree as desktop, every row 44px.
+- 18rem (shadcn's mobile width, narrower than desktop so a 320px phone keeps a strip of page beside it), the same tree as desktop, every row 44px.
 - `SidebarContent` scrolls. The footer stays pinned above the home indicator.
 - The sheet closes on any navigation (`location.href`, fact 7).
 - Collapse state is shared with desktop through the same cookie.
@@ -721,7 +721,7 @@ No new components.
 Replace "Navigation" with:
 
 - **Sidebar**
-  - shadcn `Sidebar variant="inset"`, 18rem wide on desktop and as a phone sheet. No icon rail: Ctrl/Cmd+B hides it.
+  - shadcn `Sidebar variant="inset"`, 20rem wide on desktop, so account names fit next to their balances; the phone sheet keeps shadcn's 18rem. No icon rail: Ctrl/Cmd+B hides it.
   - The frame is `recessed`. The page panel stays `canvas` (not shadcn's `base`), rounded 0.75rem, with a `line` ring and `shadow-xs`.
   - Order: logo; Main (Dashboard, Accounts, Transactions, Planning ▸ Budget/Goals/Recurring, Analytics); ACCOUNTS; a separator; footer with Settings and the user row.
   - Rows are 36px (44px on touch), sub-items and group triggers included.
@@ -769,7 +769,7 @@ Replace "Navigation" with:
 6. **Zero totals** show, but in `text-subtle`.
 7. **No separator** between Main and ACCOUNTS; one above the footer.
 8. **Sub-items** render without icons.
-9. **Not in the plan before:** sidebar width 18rem; the inset panel stays `canvas`; `AccountAvatar`.
+9. **Not in the plan before:** sidebar width 20rem on desktop; the inset panel stays `canvas`; `AccountAvatar`.
 10. **Focus ring:** `components/ui/sidebar.tsx` on `feat/kumo-foundation` draws a 2px ring on menu buttons, sub-buttons and group labels. CLAUDE.md lists "focus ring strength" as a marked deviation in `components/ui`, so the right fix is there: `ring-2` → `ring-[3px]`, marked, before kumo-foundation merges. If it merges without it, this branch adds `focus-visible:ring-[3px]` to every sidebar control at the use site. "No edits to `components/ui/*`" still holds.
 
 ## Owner decisions
@@ -779,7 +779,7 @@ Replace "Navigation" with:
 3. **Excluded-from-statistics accounts** count in group totals. The dashboard's net worth still leaves them out.
 4. **Order within a group:** by name.
 5. **Where the "Design (designer)" section disagrees with the earlier text, the designer section wins:**
-   - the sidebar is 18rem wide, with no icon rail;
+   - the sidebar is 20rem wide on desktop (18rem as a phone sheet), with no icon rail;
    - the bottom bar is a flex row with 12px labels that fits at 320px;
    - "Show N zero-balance accounts" appears whenever any account is hidden, and `groupAccounts` returns `hiddenCount`;
    - the footer has a "Sign out" icon button, not a user menu;
