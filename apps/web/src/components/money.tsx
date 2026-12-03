@@ -6,6 +6,19 @@ import { cn } from '~/lib/utils';
 const NBSP = '\u00a0';
 
 /**
+ * The width of a table column that holds amounts, and the width of the amount's box inside it (the column less the
+ * cell's padding). 11 digits with sign and code ("−PLN 98,765,432,109.87") fit the box at the 12px floor of `fit`.
+ */
+export const AMOUNT_COLUMN = 'w-42';
+export const AMOUNT_BOX = '9.5rem';
+
+/**
+ * About the widest an amount's character is in Inter with tabular figures, in em. Measured: 0.56 for an 11-digit
+ * amount, up to 0.57 with fewer group separators.
+ */
+const CHAR_EM = 0.57;
+
+/**
  * An amount in Inter with tabular figures, so digits line up in columns. Meaning never rests on colour alone:
  * the sign is always printed.
  *
@@ -14,32 +27,38 @@ const NBSP = '\u00a0';
  * - `change` is for a difference such as a net result: always signed, coloured by its sign.
  * - Without either the amount is a level (a balance, a total): plain, and red only when it is below zero.
  *
- * `wrap` is for an amount in a narrow column: when the amount is wider than the column (11 digits and more), it
- * breaks onto a second line after the currency code instead of being cut off. It is an inline block, so next to a
- * label ("Spent") the line breaks after the label first, and the amount itself breaks only if it is still too wide.
+ * Long amounts (DESIGN.md, Money): an amount sits in a box whose width never depends on the amount, so hiding
+ * amounts moves nothing.
  *
- * `fit` puts the number of characters in the CSS variable `--money-chars` (only while the amount shows), so a
- * caller's font size can shrink a long amount to fit its box on one line (the dashboard's KPI cards).
+ * - `fit` is that box's width, a CSS length. An amount too long for it at the size of the text around it shrinks by
+ *   its length (about 0.57em a character) to fit on one line, never below `fitMin` (12px by default). The size comes
+ *   from the parent, so a caller sets the text size on the parent, not in `className`. The amount keeps the
+ *   parent's line height and sits at the top of the line, so a smaller amount never makes its line taller.
+ * - `wrap` lets an amount that is still too long break after the currency code. Only for a box that keeps room for
+ *   two lines whatever the amount (a list row that always has two lines, the KPI card), so the break moves nothing.
  *
  * While amounts are hidden ("Hide amounts" in the sidebar footer) the whole output is replaced: "••••" in
- * `text-subtle` for the eye and "amount hidden" for screen readers, with no figure, sign, currency or colour.
- * `formatMoney` is not called then, so no figure reaches the page. The caller's layout classes stay.
+ * `text-subtle` for the eye and "amount hidden" for screen readers, with no figure, sign, currency or colour, at the
+ * size of the text around it. `formatMoney` is not called then, so no figure reaches the page. The caller's layout
+ * classes stay.
  */
 export function Money({
   amount,
   currency,
   flow,
   change = false,
+  fit,
+  fitMin = '12px',
   wrap = false,
-  fit = false,
   className,
 }: {
   amount: string;
   currency: string;
   flow?: 'in' | 'out';
   change?: boolean;
+  fit?: string;
+  fitMin?: string;
   wrap?: boolean;
-  fit?: boolean;
   className?: string;
 }) {
   const hidden = useAmountsHidden();
@@ -58,18 +77,25 @@ export function Money({
   const positive = text.startsWith('+');
   // With `wrap` the no-break space after the code becomes a plain one, the only place the amount can break.
   const space = wrap ? text.indexOf(NBSP) : -1;
+  const style = fit
+    ? ({
+        '--money-fit': `calc(${fit} / ${(text.length * CHAR_EM).toFixed(2)})`,
+        '--money-min': fitMin,
+      } as CSSProperties)
+    : undefined;
   return (
     <span
       data-slot="money"
       className={cn(
         'whitespace-nowrap tabular-nums',
-        space > 0 && 'inline-block whitespace-normal',
+        space > 0 && 'whitespace-normal',
         flow === 'in' && 'text-success',
         change && positive && 'text-success',
         !flow && negative && 'text-destructive',
         className,
+        fit && 'text-[length:max(var(--money-min),min(1em,var(--money-fit)))] align-top leading-[1lh]',
       )}
-      style={fit ? ({ '--money-chars': text.length } as CSSProperties) : undefined}
+      style={style}
     >
       {space > 0 ? `${text.slice(0, space)} ${text.slice(space + 1)}` : text}
     </span>

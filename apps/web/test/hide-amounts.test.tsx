@@ -76,33 +76,39 @@ describe('Money while amounts are hidden', () => {
   });
 });
 
-describe('Money in a narrow column', () => {
+describe('Money in a narrow box', () => {
   const money = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-slot="money"]')!;
 
   it('keeps the code and the figure together by default', () => {
     const { container } = render(<Money amount="97777813146.39" currency="USD" />);
-    expect(money(container).textContent).toBe('USD 97,777,813,146.39');
-    expect(money(container)).not.toHaveClass('inline-block');
+    expect(money(container).textContent).toBe('USD\u00a097,777,813,146.39');
+    expect(money(container)).toHaveClass('whitespace-nowrap');
+    expect(money(container).getAttribute('style')).toBeNull();
   });
 
   it('with wrap, can break only after the currency code', () => {
     const { container } = render(<Money amount="97777813146.39" currency="USD" wrap />);
     expect(money(container).textContent).toBe('USD 97,777,813,146.39');
-    expect(money(container)).toHaveClass('inline-block', 'whitespace-normal');
+    expect(money(container)).toHaveClass('whitespace-normal');
   });
 
-  it('with fit, passes its length to CSS while it shows, and nothing while hidden', () => {
-    const { container } = render(<Money amount="-1234.5" currency="USD" fit />);
-    // "−USD 1,234.50" is 13 characters.
-    expect(money(container).style.getPropertyValue('--money-chars')).toBe('13');
+  it('with fit, sizes the amount by its length and the box, with a floor, and leaves a hidden amount alone', () => {
+    const { container } = render(<Money amount="-1234.5" currency="USD" fit="9.5rem" />);
+    // "−USD 1,234.50" is 13 characters of about 0.57em.
+    expect(money(container).style.getPropertyValue('--money-fit')).toBe('calc(9.5rem / 7.41)');
+    expect(money(container).style.getPropertyValue('--money-min')).toBe('12px');
+
+    const kpi = render(<Money amount="1" currency="USD" fit="calc(100cqi - 2rem)" fitMin="14px" />);
+    expect(money(kpi.container).style.getPropertyValue('--money-min')).toBe('14px');
 
     const hidden = render(
       <Hidden>
-        <Money amount="-1234.5" currency="USD" fit wrap />
+        <Money amount="-1234.5" currency="USD" fit="9.5rem" wrap />
       </Hidden>,
     );
-    expect(money(hidden.container).style.getPropertyValue('--money-chars')).toBe('');
-    expect(money(hidden.container)).not.toHaveClass('inline-block');
+    expect(money(hidden.container).getAttribute('style')).toBeNull();
+    expect(money(hidden.container)).toHaveClass('whitespace-nowrap');
+    expect(money(hidden.container)).not.toHaveClass('whitespace-normal');
   });
 });
 
