@@ -2,6 +2,11 @@ import { formatMoney } from '~/lib/format';
 
 import type { TransactionDto } from '@mt/shared';
 
+/** `amountsHidden`: "Hide amounts" is on, so a name leaves the amount out. */
+export interface NameOptions {
+  amountsHidden?: boolean;
+}
+
 /** How many characters of a note a title or an accessible name shows before it is cut. */
 export const NOTE_LIMIT = 60;
 
@@ -41,15 +46,21 @@ export function shortenNote(note: string, limit = NOTE_LIMIT): string {
  * Describes a transfer that has no note by what is on screen, e.g. "USD 2,340.10 from Main current account to Credit
  * card". `legs` are the transfer's legs that are listed: the sending leg is the expense, the receiving leg the income.
  * When only one is listed (a list filtered by one account), it says which way that one moved: "USD 2,340.10 sent from
- * Main current account", "EUR 540.00 received in Credit card". The amount is the one that leg holds.
+ * Main current account", "EUR 540.00 received in Credit card". The amount is the one that leg holds. While amounts
+ * are hidden it is left out: "from Main current account to Credit card", "sent from Main current account".
  */
-function describeLegs(legs: TransactionDto[], accountName: (accountId: string) => string): string | null {
+function describeLegs(
+  legs: TransactionDto[],
+  accountName: (accountId: string) => string,
+  { amountsHidden = false }: NameOptions,
+): string | null {
   const from = legs.find((leg) => leg.type === 'expense');
   const to = legs.find((leg) => leg.type === 'income');
-  const amount = (leg: TransactionDto) => formatMoney({ amount: leg.amount, currency: leg.currencyCode });
-  if (from && to) return `${amount(from)} from ${accountName(from.accountId)} to ${accountName(to.accountId)}`;
-  if (from) return `${amount(from)} sent from ${accountName(from.accountId)}`;
-  if (to) return `${amount(to)} received in ${accountName(to.accountId)}`;
+  const amount = (leg: TransactionDto) =>
+    amountsHidden ? '' : `${formatMoney({ amount: leg.amount, currency: leg.currencyCode })} `;
+  if (from && to) return `${amount(from)}from ${accountName(from.accountId)} to ${accountName(to.accountId)}`;
+  if (from) return `${amount(from)}sent from ${accountName(from.accountId)}`;
+  if (to) return `${amount(to)}received in ${accountName(to.accountId)}`;
   return null;
 }
 
@@ -64,21 +75,31 @@ function transferNote(legs: TransactionDto[]): string | null {
  * transfer USD 2,340.10 from Main current account to Credit card", "Restore transfer EUR 540.00 received in Credit
  * card". A leg's actions act on the whole transfer, so the name describes the transfer (DESIGN.md, Row actions).
  */
-export function transferName(legs: TransactionDto[], accountName: (accountId: string) => string): string {
-  const name = transferNote(legs) ?? describeLegs(legs, accountName);
+export function transferName(
+  legs: TransactionDto[],
+  accountName: (accountId: string) => string,
+  options: NameOptions = {},
+): string {
+  const name = transferNote(legs) ?? describeLegs(legs, accountName, options);
   return name ? `transfer ${name}` : 'transfer';
 }
 
 /**
  * The title of the dialog that deletes a transfer for good. It names the transfer as every delete does (DESIGN.md,
  * Row actions): by its note in quotes when it has one, otherwise by its amount and accounts. See `describeLegs` for
- * the wording when only one leg is listed.
+ * the wording when only one leg is listed. While amounts are hidden it names only the accounts: "Delete the transfer
+ * from Main current account to Credit card?".
  */
-export function deleteTransferTitle(legs: TransactionDto[], accountName: (accountId: string) => string): string {
+export function deleteTransferTitle(
+  legs: TransactionDto[],
+  accountName: (accountId: string) => string,
+  options: NameOptions = {},
+): string {
   const note = transferNote(legs);
   if (note) return `Delete transfer “${note}”?`;
-  const described = describeLegs(legs, accountName);
-  return described ? `Delete the transfer of ${described}?` : 'Delete this transfer?';
+  const described = describeLegs(legs, accountName, options);
+  if (!described) return 'Delete this transfer?';
+  return options.amountsHidden ? `Delete the transfer ${described}?` : `Delete the transfer of ${described}?`;
 }
 
 /**

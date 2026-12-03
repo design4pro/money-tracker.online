@@ -1,6 +1,7 @@
 import { createLink, Link, useRouterState } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useState, type ComponentProps } from 'react';
+import { HideAmountsButton } from '~/components/hide-amounts';
 import { Logo } from '~/components/logo';
 import { AccountsSection } from '~/components/sidebar-accounts';
 import { CURRENT_PILL } from '~/components/sidebar-parts';
@@ -166,7 +167,7 @@ export function MainNav({
   );
 }
 
-/** Settings, then a row with the user menu. */
+/** Settings, then a row with the user menu and the Hide amounts button. */
 function UserNav({ email }: { email?: string }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const inSettings = isSettingsPath(pathname);
@@ -193,6 +194,7 @@ function UserNav({ email }: { email?: string }) {
       </SidebarMenu>
       <div className="mt-1 flex items-center gap-1">
         <UserMenu email={email} />
+        <HideAmountsButton />
       </div>
     </nav>
   );

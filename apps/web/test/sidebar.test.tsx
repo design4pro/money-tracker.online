@@ -155,6 +155,7 @@ describe('AppSidebar', () => {
       const user = screen.getByRole('navigation', { name: 'User' });
       expect(within(user).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
       expect(within(user).queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+      expect(within(user).getByRole('button', { name: 'Hide amounts' })).toBeInTheDocument();
       const trigger = within(user).getByRole('button', { name: 'ana@example.com, account menu' });
       expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
       expect(trigger).toHaveAttribute('aria-expanded', 'false');

@@ -1,11 +1,24 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AdjustBalancePanel } from '~/components/account-panels';
+import { BudgetView } from '~/components/budget-view';
+import { trendTooltipFormatter } from '~/components/charts';
 import { HideAmountsButton, HideAmountsProvider, useHideAmounts } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
 import { GroupTotal } from '~/components/sidebar-accounts';
+import { SplitsEditor } from '~/components/splits-editor';
+import { ChartContainer, ChartTooltipContent } from '~/components/ui/chart';
 import { SidebarProvider } from '~/components/ui/sidebar';
+
+import type { AccountDto, BudgetDto, TransactionDto } from '@mt/shared';
+
+// jsdom has no layout, so Recharts' ResponsiveContainer would never render the tooltip it holds.
+vi.mock('recharts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('recharts')>()),
+  ResponsiveContainer: ({ children }: { children: ReactNode }) => children,
+}));
 
 function Hidden({ children }: { children: ReactNode }) {
   return <HideAmountsProvider initialHidden>{children}</HideAmountsProvider>;
@@ -116,5 +129,125 @@ describe('HideAmountsButton', () => {
     expect(button).toHaveAccessibleName('Hide amounts');
     expect(container.textContent).toMatch(/USD\s12\.50/);
     expect(document.cookie).toContain('ha%3A0');
+  });
+});
+
+describe('the trend tooltip', () => {
+  const payload = [
+    { name: 'income', dataKey: 'income', value: 1234.5, payload: { text: { income: '1234.5', expense: '40' } } },
+    { name: 'expense', dataKey: 'expense', value: 40, payload: { text: { income: '1234.5', expense: '40' } } },
+  ];
+  const tooltip = (
+    <ChartContainer config={{ income: { label: 'Income' }, expense: { label: 'Expenses' } }}>
+      {/* @ts-expect-error A partial Recharts payload is enough for the tooltip content. */}
+      <ChartTooltipContent formatter={trendTooltipFormatter('USD')} active payload={payload} />
+    </ChartContainer>
+  );
+
+  it('prints the figures through Money', () => {
+    const { container } = render(tooltip);
+    expect(container.textContent).toMatch(/USD\s1,234\.50/);
+  });
+
+  it('masks them while amounts are hidden', () => {
+    const { container } = render(<Hidden>{tooltip}</Hidden>);
+    expect(container.textContent).toContain('Income');
+    expect(container.textContent).toContain('amount hidden');
+    expect(container.textContent).not.toMatch(/\d/);
+  });
+});
+
+describe('the Adjust balance panel', () => {
+  const account: AccountDto = {
+    id: 'a1',
+    name: 'Wallet',
+    category: 'cash',
+    status: 'active',
+    currencyCode: 'USD',
+    initialBalance: '0',
+    currentBalance: '-250.5',
+    refCurrentBalance: '-250.5',
+    excludeFromStats: false,
+  };
+  const panel = <AdjustBalancePanel account={account} onDone={() => {}} onCancel={() => {}} />;
+
+  it('says the current balance through Money', () => {
+    render(panel);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(/Current balance: −USD\s250\.50\. The difference is recorded/);
+  });
+
+  it('leaves the current balance out while amounts are hidden, and keeps the field', () => {
+    render(<Hidden>{panel}</Hidden>);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).not.toHaveTextContent('Current balance');
+    expect(dialog).not.toHaveTextContent('amount hidden');
+    expect(within(dialog).getByText(/^The difference is recorded/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: 'New balance' })).toHaveValue('-250.5');
+  });
+});
+
+describe('the Budget "Assigned" cell', () => {
+  const budget: BudgetDto = {
+    month: '2026-12',
+    currencyCode: 'USD',
+    lines: [
+      {
+        id: 'l1',
+        name: 'Food',
+        categoryIds: [],
+        carry: 'none',
+        assigned: '300',
+        carriedIn: '0',
+        spent: '120',
+        remaining: '180',
+      },
+    ],
+    unbudgeted: '0',
+    totals: { assigned: '300', carriedIn: '0', spent: '120', remaining: '180' },
+  };
+  const view = <BudgetView budget={budget} categories={[]} onChanged={() => {}} />;
+
+  it('is a field with a "Set" button while amounts show', () => {
+    render(view);
+    expect(screen.getByRole('textbox', { name: 'Assigned for Food' })).toHaveValue('300');
+    expect(screen.getByRole('button', { name: 'Set Food' })).toBeInTheDocument();
+  });
+
+  it('is a masked amount without the field while amounts are hidden', () => {
+    render(<Hidden>{view}</Hidden>);
+    expect(screen.queryByRole('textbox', { name: 'Assigned for Food' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Set Food' })).not.toBeInTheDocument();
+    const row = screen.getByRole('row', { name: /^Food/ });
+    expect(row.querySelectorAll('[data-masked]').length).toBeGreaterThanOrEqual(4);
+    expect(row.textContent).not.toMatch(/\d/);
+  });
+});
+
+describe('"Left to assign" in the splits editor', () => {
+  it('keeps its figure while amounts are hidden', () => {
+    const transaction: TransactionDto = {
+      id: 't1',
+      accountId: 'a1',
+      categoryId: null,
+      currencyCode: 'USD',
+      amount: '100',
+      refAmount: '100',
+      type: 'expense',
+      time: '2026-12-02T12:00:00.000Z',
+      note: null,
+      isPlanned: false,
+      transferId: null,
+      transferCurrencyCode: null,
+      tagIds: [],
+      payeeId: null,
+      splits: [{ id: 's1', categoryId: null, amount: '60', note: null }],
+    };
+    render(
+      <Hidden>
+        <SplitsEditor transaction={transaction} categories={[]} onDone={() => {}} />
+      </Hidden>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(/^Left to assign: USD\s40\.00$/);
   });
 });

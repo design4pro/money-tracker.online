@@ -8,7 +8,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '~/components/ui/chart';
-import { formatMoney, formatPercent } from '~/lib/format';
+import { formatPercent } from '~/lib/format';
 import { MAX_SLICES, type Slice } from '~/lib/shares';
 import { cn } from '~/lib/utils';
 
@@ -96,6 +96,23 @@ const TREND_CONFIG = {
  * as colour. Plot values are numbers for geometry only; the tooltip prints the original decimal strings.
  * The table beside the chart holds the same figures, so the chart takes no keyboard focus (no accessibility layer).
  */
+/**
+ * The trend tooltip's row: the series name, then its amount from the original decimal string (the bars are drawn
+ * from numbers) through `Money`, so Hide amounts masks it.
+ */
+export function trendTooltipFormatter(currency: string) {
+  return (_value: unknown, name: unknown, item: { payload?: unknown }) => {
+    const key = name === 'income' ? 'income' : 'expense';
+    const text = (item.payload as { text: { income: string; expense: string } }).text;
+    return (
+      <span className="flex w-full justify-between gap-4">
+        <span>{TREND_CONFIG[key].label}</span>
+        <Money amount={text[key]} currency={currency} />
+      </span>
+    );
+  };
+}
+
 export function TrendChart({
   months,
   currency,
@@ -128,26 +145,7 @@ export function TrendChart({
           <CartesianGrid vertical={false} />
           {/* When labels do not all fit, every second (or third) month shows, evenly spaced from the first. */}
           <XAxis dataKey="label" tickLine={false} axisLine={false} interval="equidistantPreserveStart" />
-          <ChartTooltip
-            content={
-              <ChartTooltipContent
-                formatter={(_value, name, item) => {
-                  const key = name === 'income' ? 'income' : 'expense';
-                  return (
-                    <span className="flex w-full justify-between gap-4">
-                      <span>{TREND_CONFIG[key].label}</span>
-                      <span className="tabular-nums">
-                        {formatMoney({
-                          amount: (item.payload as { text: { income: string; expense: string } }).text[key],
-                          currency,
-                        })}
-                      </span>
-                    </span>
-                  );
-                }}
-              />
-            }
-          />
+          <ChartTooltip content={<ChartTooltipContent formatter={trendTooltipFormatter(currency)} />} />
           <ChartLegend
             content={() => (
               <ul className="flex items-center justify-center gap-4 pt-3">

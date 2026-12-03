@@ -62,6 +62,20 @@ describe('deleteTransferTitle', () => {
     );
   });
 
+  it('leaves the amount out while amounts are hidden', () => {
+    const hidden = { amountsHidden: true };
+    expect(deleteTransferTitle([received, sent], accountName, hidden)).toBe(
+      'Delete the transfer from Main current account to Credit card?',
+    );
+    expect(deleteTransferTitle([sent], accountName, hidden)).toBe(
+      'Delete the transfer sent from Main current account?',
+    );
+    expect(deleteTransferTitle([received], accountName, hidden)).toBe('Delete the transfer received in Credit card?');
+    expect(deleteTransferTitle([{ ...sent, note: 'Rainy day' }], accountName, hidden)).toBe(
+      'Delete transfer “Rainy day”?',
+    );
+  });
+
   it('says which way the one listed leg moved, with the amount that leg holds', () => {
     expect(nb(deleteTransferTitle([sent], accountName))).toBe(
       'Delete the transfer of PLN 2,340.10 sent from Main current account?',
@@ -102,6 +116,17 @@ describe('transferName', () => {
       'transfer USD 2,340.10 from Main current account to Credit card',
     );
     expect(nb(transferName([received], accountName))).toBe('transfer USD 2,340.10 received in Credit card');
+  });
+
+  it('leaves the amount out while amounts are hidden', () => {
+    const hidden = { amountsHidden: true };
+    expect(transferName([received, sent], accountName, hidden)).toBe(
+      'transfer from Main current account to Credit card',
+    );
+    expect(transferName([sent], accountName, hidden)).toBe('transfer sent from Main current account');
+    expect(transferName([received], accountName, hidden)).toBe('transfer received in Credit card');
+    expect(transferName([{ ...sent, note: 'Rent' }], accountName, hidden)).toBe('transfer Rent');
+    expect(transferName([received, sent], accountName, { amountsHidden: false })).toMatch(/2,340\.10/);
   });
 
   it('tells a two-currency transfer from both listed legs', () => {
