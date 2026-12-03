@@ -164,6 +164,41 @@ test.describe('on a desktop', () => {
       await expect(amount).toHaveValue('12.50');
     });
 
+    test('the dashboard tables keep their columns in place when amounts are hidden', async ({ page }) => {
+      const main = page.locator('#main');
+      // The left edge and width of every table cell on the page, rounded to whole pixels.
+      const cells = () =>
+        main.locator('table').evaluateAll((tables) =>
+          tables.map((table) =>
+            [...table.querySelectorAll('th, td')]
+              .map((cell) => cell.getBoundingClientRect())
+              .filter((rect) => rect.width > 0)
+              .map((rect) => [Math.round(rect.x), Math.round(rect.width)]),
+          ),
+        );
+      const toggle = async (name: 'Hide amounts' | 'Show amounts', phone: boolean) => {
+        if (phone) await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+        await page.getByRole('navigation', { name: 'User' }).getByRole('button', { name }).click();
+        if (phone) {
+          await page.keyboard.press('Escape');
+          await expect(page.getByRole('dialog', { name: 'Sidebar' })).toBeHidden();
+        }
+        await (name === 'Hide amounts' ? expect(main) : expect(main).not).toContainText('••••');
+      };
+
+      await gotoHydrated(page, '/dashboard');
+      await expect(main.getByRole('table')).toHaveCount(2);
+      const shown = await cells();
+      await toggle('Hide amounts', false);
+      expect(await cells(), 'desktop').toEqual(shown);
+
+      // On a phone the cash flow table is a list and the spending table keeps two columns.
+      await page.setViewportSize({ width: 375, height: 812 });
+      const hidden = await cells();
+      await toggle('Show amounts', true);
+      expect(await cells(), 'phone').toEqual(hidden);
+    });
+
     for (const pages of [
       [
         ['/accounts', 'Accounts'],

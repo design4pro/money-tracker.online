@@ -41,10 +41,15 @@ export function UserMenu({ email, className }: { email?: string; className?: str
             >
               {email ? (
                 <>
+                  {/*
+                    The letter is drawn by CSS from `data-letter`, not written as text: as text it would count as
+                    visible text missing from the name (WCAG 2.5.3, Label in Name).
+                  */}
                   <Avatar aria-hidden="true" className="size-5">
-                    <AvatarFallback className="bg-fill text-xs font-medium text-default">
-                      {avatarLetter(email)}
-                    </AvatarFallback>
+                    <AvatarFallback
+                      data-letter={avatarLetter(email)}
+                      className="bg-fill text-xs font-medium text-default before:content-[attr(data-letter)]"
+                    />
                   </Avatar>
                   <span className="min-w-0 flex-1 truncate text-default" title={email}>
                     {email}
