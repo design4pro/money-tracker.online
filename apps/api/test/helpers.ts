@@ -11,6 +11,8 @@ const API = 'https://api.example.com';
  * `SELF.fetch` reaches the same handler, but in @cloudflare/vitest-pool-workers 0.23 every call costs more than the
  * one before it within a test file (500 calls to /health: 0.04 s for the first hundred, 0.8 s for the fifth), so a
  * file with a hundred tests spent most of its time there. The few unauthenticated checks still go through `SELF`.
+ * Because `waitOnExecutionContext` holds each request until its `waitUntil` work is done, these tests do not catch
+ * races with work that runs after the response.
  */
 export async function fetchWorker(url: string, init?: RequestInit): Promise<Response> {
   const ctx = createExecutionContext();
