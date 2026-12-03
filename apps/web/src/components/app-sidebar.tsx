@@ -24,6 +24,7 @@ import {
   SidebarSeparator,
   useSidebar,
 } from '~/components/ui/sidebar';
+import { groupAccounts, shownAccountIds } from '~/lib/account-groups';
 import { authClient } from '~/lib/auth-client';
 import {
   isPathActive,
@@ -106,10 +107,18 @@ function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname
  * Primary navigation: five items, Planning holding Budget, Goals and Recurring. The router sets `aria-current` on
  * the open page; `isActive` raises its row as a pill and turns its icon brand orange, as in the bottom navigation.
  *
- * On Transactions filtered to an account listed in the sidebar (`accountIds`), the account row is the current page.
- * Transactions is then its section, as Planning is for Goals: `aria-current="true"`, a brand icon and no pill.
+ * On Transactions filtered to an account whose row is on screen (`shownAccountIds`), the account row is the current
+ * page. Transactions is then its section, as Planning is for Goals: `aria-current="true"`, a brand icon and no pill.
+ * When the row is not on screen (closed group, hidden as zero, archived), Transactions keeps the pill.
  */
-export function MainNav({ planningOpen = false, accountIds = [] }: { planningOpen?: boolean; accountIds?: string[] }) {
+export function MainNav({
+  planningOpen = false,
+  shownAccountIds = [],
+}: {
+  planningOpen?: boolean;
+  /** The accounts whose row is on screen. */
+  shownAccountIds?: string[];
+}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const accountId = useRouterState({
     select: (state) =>
@@ -117,7 +126,7 @@ export function MainNav({ planningOpen = false, accountIds = [] }: { planningOpe
         ? (state.location.search as { accountId?: string }).accountId
         : undefined,
   });
-  const onAccount = accountId !== undefined && accountIds.includes(accountId);
+  const onAccount = accountId !== undefined && shownAccountIds.includes(accountId);
   return (
     <SidebarGroup>
       <SidebarGroupContent>
@@ -248,8 +257,20 @@ export function AppSidebar({
   const href = useRouterState({ select: (state) => state.location.href });
   const { setOpenMobile } = useSidebar();
   useEffect(() => setOpenMobile(false), [href, setOpenMobile]);
-  // The accounts section lists active accounts only; an archived one has no row to mark current.
-  const accountIds = accounts?.filter((account) => account.status === 'active').map((account) => account.id);
+  // The main nav and the accounts section both need these, to agree on whether the current account's row shows.
+  const [closedGroups, setClosedGroups] = useState(sidebarState.closedGroups);
+  const [hideZero, setHideZero] = useState(sidebarState.hideZero);
+  const changeClosedGroups = (next: string[]) => {
+    setClosedGroups(next);
+    updateSidebarCookie({ closedGroups: next });
+  };
+  const changeHideZero = (next: boolean) => {
+    setHideZero(next);
+    updateSidebarCookie({ hideZero: next });
+  };
+  // Active accounts only, so an archived account has no row to mark current.
+  const grouped = accounts ? groupAccounts({ accounts, baseCurrencyCode, hideZero }) : undefined;
+  const shownIds = grouped ? shownAccountIds(grouped.groups, closedGroups) : undefined;
 
   return (
     <Sidebar variant="inset">
@@ -264,9 +285,17 @@ export function AppSidebar({
         </LogoLink>
       </SidebarHeader>
       <SidebarContent>
-        <MainNav planningOpen={sidebarState.planningOpen} accountIds={accountIds} />
-        {accounts && (
-          <AccountsSection accounts={accounts} baseCurrencyCode={baseCurrencyCode} sidebarState={sidebarState} />
+        <MainNav planningOpen={sidebarState.planningOpen} shownAccountIds={shownIds} />
+        {accounts && grouped && (
+          <AccountsSection
+            accounts={accounts}
+            groups={grouped.groups}
+            hiddenCount={grouped.hiddenCount}
+            closedGroups={closedGroups}
+            onClosedGroupsChange={changeClosedGroups}
+            hideZero={hideZero}
+            onHideZeroChange={changeHideZero}
+          />
         )}
       </SidebarContent>
       {/* The separator's own `w-full` would push it 8px past the right padding; `w-auto` keeps both insets equal. */}

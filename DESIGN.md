@@ -515,7 +515,7 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
     - The edge is an inset ring, so the 3px focus ring still draws outside it in the focus colour.
     - Cues that do not rely on colour: the pill's edge and lift, medium weight, and `aria-current`. Top-level icons turn `brand`.
     - A section whose child is current (Planning, Settings): its trigger carries the pill while closed. While open, only its icon is `brand` and the child carries the pill.
-    - Transactions filtered to an account: the account row carries the pill and `aria-current="page"`; Transactions gets `aria-current="true"`, a `brand` icon and no pill. If that account has no row (archived, or the accounts did not load), Transactions keeps the pill.
+    - Transactions filtered to an account: while the account's row is on screen, the row carries the pill and `aria-current="page"`, and Transactions gets `aria-current="true"`, a `brand` icon and no pill. When the row is not on screen (its group is closed, "Hide zero balances" hides it, it is archived, or the accounts did not load), Transactions keeps the pill and `aria-current="page"`. So exactly one item in the sidebar carries the pill.
   - Sub-items have no icons.
   - Focus ring 3px, the logo link included. The logo link is 36px tall, 44px on touch. It never sets `aria-current`: it leads to the dashboard but is not its navigation item.
   - **Phone sheet focus:** it opens with focus on its first item, the logo link (Radix would skip links and start on Planning). When it closes, by Escape, a tap outside or a link, focus goes back to what opened it, or else to the sidebar toggle.

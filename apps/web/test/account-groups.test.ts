@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupAccounts } from '~/lib/account-groups';
+import { groupAccounts, shownAccountIds } from '~/lib/account-groups';
 
 import type { AccountDto } from '@mt/shared';
 
@@ -148,5 +148,45 @@ describe('groupAccounts', () => {
       expect(hidden.groups[0]!.total).toEqual(shown.groups[0]!.total);
       expect(shown.hiddenCount).toBe(0);
     });
+  });
+});
+
+describe('shownAccountIds', () => {
+  it('lists every account while all groups are open', () => {
+    const { groups } = groupAccounts({
+      accounts: [
+        account({ id: 'c1', category: 'cash' }),
+        account({ id: 'k1', category: 'credit-card' }),
+        account({ id: 'c2', category: 'cash' }),
+      ],
+      baseCurrencyCode: 'PLN',
+      hideZero: false,
+    });
+    expect(shownAccountIds(groups, []).sort()).toEqual(['c1', 'c2', 'k1']);
+  });
+
+  it('leaves out the accounts of a closed group', () => {
+    const { groups } = groupAccounts({
+      accounts: [account({ id: 'c1', category: 'cash' }), account({ id: 'k1', category: 'credit-card' })],
+      baseCurrencyCode: 'PLN',
+      hideZero: false,
+    });
+    expect(shownAccountIds(groups, ['cash'])).toEqual(['k1']);
+  });
+
+  it('leaves out zero-balance accounts hidden by "Hide zero balances"', () => {
+    const { groups } = groupAccounts({
+      accounts: [
+        account({ id: 'c1', category: 'cash', currentBalance: '0' }),
+        account({ id: 'c2', category: 'cash', currentBalance: '5' }),
+      ],
+      baseCurrencyCode: 'PLN',
+      hideZero: true,
+    });
+    expect(shownAccountIds(groups, [])).toEqual(['c2']);
+  });
+
+  it('gives no ids for no groups', () => {
+    expect(shownAccountIds([], [])).toEqual([]);
   });
 });

@@ -261,6 +261,48 @@ describe('AppSidebar', () => {
     expect(transactions).toHaveAttribute('data-active', 'true');
   });
 
+  it('keeps Transactions current while the account sits in a closed group, and moves the pill as it opens', async () => {
+    const sidebarState = { ...DEFAULT_SIDEBAR_STATE, closedGroups: ['cash'] };
+    await renderAt('/transactions?accountId=a1', sidebar({ accounts: [account({})], sidebarState }));
+    const main = screen.getByRole('navigation', { name: 'Main' });
+    const nav = screen.getByRole('navigation', { name: 'Accounts' });
+    const transactions = within(main).getByRole('link', { name: 'Transactions' });
+    expect(transactions).toHaveAttribute('aria-current', 'page');
+    expect(transactions).toHaveAttribute('data-active', 'true');
+    expect(nav.querySelector('[data-active="true"]')).toBeNull();
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+
+    const group = within(nav).getByRole('button', { name: /^Cash/ });
+    await userEvent.click(group);
+    const wallet = within(nav).getByRole('link', { name: /Wallet/ });
+    expect(wallet).toHaveAttribute('aria-current', 'page');
+    expect(wallet).toHaveAttribute('data-active', 'true');
+    expect(transactions).toHaveAttribute('aria-current', 'true');
+    expect(transactions).toHaveAttribute('data-active', 'false');
+
+    await userEvent.click(group);
+    expect(transactions).toHaveAttribute('aria-current', 'page');
+    expect(transactions).toHaveAttribute('data-active', 'true');
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  });
+
+  it('keeps Transactions current while "Hide zero balances" hides the account', async () => {
+    const sidebarState = { ...DEFAULT_SIDEBAR_STATE, hideZero: true };
+    const accounts = [account({}), account({ id: 'a2', name: 'Main', currentBalance: '5' })];
+    await renderAt('/transactions?accountId=a1', sidebar({ accounts, sidebarState }));
+    const transactions = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+      name: 'Transactions',
+    });
+    expect(transactions).toHaveAttribute('aria-current', 'page');
+    expect(transactions).toHaveAttribute('data-active', 'true');
+
+    const nav = screen.getByRole('navigation', { name: 'Accounts' });
+    await userEvent.click(within(nav).getByRole('button', { name: 'Show 1 zero-balance account' }));
+    expect(within(nav).getByRole('link', { name: /Wallet/ })).toHaveAttribute('aria-current', 'page');
+    expect(transactions).toHaveAttribute('aria-current', 'true');
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  });
+
   it('marks Transactions current without an account filter', async () => {
     await renderAt('/transactions', sidebar({ accounts: [account({})] }));
     const transactions = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {

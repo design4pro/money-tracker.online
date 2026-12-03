@@ -87,3 +87,13 @@ export function groupAccounts({
   }
   return { groups, hiddenCount };
 }
+
+/**
+ * The accounts whose row is on screen: every account in `groups` (which already leaves out rows hidden as zero)
+ * whose group is not closed.
+ */
+export function shownAccountIds(groups: AccountGroup[], closedGroups: readonly string[]): string[] {
+  return groups
+    .filter((group) => !closedGroups.includes(group.key))
+    .flatMap((group) => group.accounts.map((account) => account.id));
+}

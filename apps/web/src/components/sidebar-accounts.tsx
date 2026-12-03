@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import Big from 'big.js';
 import { ChevronRight, Ellipsis, Plus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
 import { Money } from '~/components/money';
 import { CURRENT_PILL, SidebarTip } from '~/components/sidebar-parts';
@@ -23,8 +23,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '~/components/ui/sidebar';
-import { groupAccounts, type AccountGroup, type GroupTotal as Total } from '~/lib/account-groups';
-import { updateSidebarCookie, type SidebarState } from '~/lib/sidebar-state';
+import type { AccountGroup, GroupTotal as Total } from '~/lib/account-groups';
 
 import type { AccountDto } from '@mt/shared';
 
@@ -116,23 +115,31 @@ function AccountGroupItem({
 }
 
 /**
- * Active accounts grouped by type, each group with its total in the base currency. The section remembers closed
- * groups and "Hide zero balances" in the sidebar cookie, so the server renders the same state.
+ * Active accounts grouped by type, each group with its total in the base currency. `AppSidebar` owns the closed
+ * groups and "Hide zero balances" (saved in the sidebar cookie, so the server renders the same state), because the
+ * main nav needs them to know whether the current account's row is on screen.
  *
  * "Show N zero-balance accounts" disappears once pressed, so focus moves on: to the first account it brought back,
  * or, when that one sits in a closed group, to "Account list options", where the setting lives.
  */
 export function AccountsSection({
   accounts,
-  baseCurrencyCode,
-  sidebarState,
+  groups,
+  hiddenCount,
+  closedGroups,
+  onClosedGroupsChange,
+  hideZero,
+  onHideZeroChange,
 }: {
   accounts: AccountDto[];
-  baseCurrencyCode: string | null;
-  sidebarState: SidebarState;
+  /** The groups from `groupAccounts`, with rows hidden as zero already left out. */
+  groups: AccountGroup[];
+  hiddenCount: number;
+  closedGroups: string[];
+  onClosedGroupsChange: (next: string[]) => void;
+  hideZero: boolean;
+  onHideZeroChange: (next: boolean) => void;
 }) {
-  const [closedGroups, setClosedGroups] = useState(sidebarState.closedGroups);
-  const [hideZero, setHideZero] = useState(sidebarState.hideZero);
   const navRef = useRef<HTMLElement>(null);
   const optionsRef = useRef<HTMLButtonElement>(null);
   // The accounts listed before "Show N zero-balance accounts" was pressed; null when there is no focus to move.
@@ -144,17 +151,12 @@ export function AccountsSection({
         : undefined,
   });
 
-  const { groups, hiddenCount } = groupAccounts({ accounts, baseCurrencyCode, hideZero });
   const anyActive = accounts.some((account) => account.status === 'active');
 
-  const changeHideZero = (next: boolean) => {
-    setHideZero(next);
-    updateSidebarCookie({ hideZero: next });
-  };
   const showZero = () => {
     const links = navRef.current?.querySelectorAll<HTMLElement>('[data-account-id]') ?? [];
     shownBefore.current = new Set(Array.from(links, (link) => link.dataset.accountId ?? ''));
-    changeHideZero(false);
+    onHideZeroChange(false);
   };
   useEffect(() => {
     const before = shownBefore.current;
@@ -165,9 +167,7 @@ export function AccountsSection({
     (revealed ?? optionsRef.current)?.focus();
   }, [hideZero]);
   const changeGroup = (key: string, open: boolean) => {
-    const next = open ? closedGroups.filter((k) => k !== key) : [...closedGroups, key];
-    setClosedGroups(next);
-    updateSidebarCookie({ closedGroups: next });
+    onClosedGroupsChange(open ? closedGroups.filter((k) => k !== key) : [...closedGroups, key]);
   };
 
   const showHidden = hiddenCount > 0 && (
@@ -209,7 +209,7 @@ export function AccountsSection({
             <DropdownMenuContent align="end">
               <DropdownMenuCheckboxItem
                 checked={hideZero}
-                onCheckedChange={(checked) => changeHideZero(checked === true)}
+                onCheckedChange={(checked) => onHideZeroChange(checked === true)}
               >
                 Hide zero balances
               </DropdownMenuCheckboxItem>

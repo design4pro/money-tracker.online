@@ -108,6 +108,17 @@ test('on a filtered Transactions page the account row is the current page and Tr
   await expect(page.locator('[aria-current="page"]:visible')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'Quick links' })).toBeHidden();
 
+  // With its group closed the row is off screen, so Transactions takes the pill until the group opens again.
+  const cash = accounts.getByRole('button', { name: /^Cash/ });
+  await cash.click();
+  await expect(transactions).toHaveAttribute('aria-current', 'page');
+  await expect(transactions).toHaveAttribute('data-active', 'true');
+  await expect(page.locator('[aria-current="page"]:visible')).toHaveCount(1);
+  await cash.click();
+  await expect(accounts.getByRole('link', { name: /Wallet/ })).toHaveAttribute('aria-current', 'page');
+  await expect(transactions).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('[aria-current="page"]:visible')).toHaveCount(1);
+
   await transactions.click();
   await expect(page).not.toHaveURL(/accountId=/);
   await expect(transactions).toHaveAttribute('aria-current', 'page');
