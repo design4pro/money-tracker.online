@@ -340,7 +340,7 @@ Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pi
 - **Caption** (Inter 400, 0.8125rem = 13px, `text-caption`, `text-subtle`): the second line of a list row, dates, hints, sidebar balances and meta text such as "overdue".
 - **KPI value** (Inter 600, `clamp(1.125rem, 8cqi, 1.75rem)`, tabular): the big number on a dashboard card. It scales with its card (a container query unit), so it always fits on one line.
 
-Badges, keyboard hints and chart ticks stay at 12px (`text-xs`). Body text is 14px (`text-sm`); inputs are 16px below 768px so iOS does not zoom.
+Badges, keyboard hints, chart ticks, the sidebar section label and bottom-bar labels stay at 12px (`text-xs`). Body text is 14px (`text-sm`); inputs are 16px below 768px so iOS does not zoom.
 
 ### Named Rules
 
@@ -384,7 +384,7 @@ The content column is at most 72rem wide, with 1rem side padding below 768px and
 
 **The List First Rule.** A page opens with its data. Forms for adding live in a dialog, and filters live behind a "Filters" button. Do not put a form above the list.
 
-Transactions, Accounts and Budget follow this rule. Categories, Payees, Tags, Goals and Recurring still show their add form in a card above the list and should move to the same pattern. Settings and Import and export are form pages by nature, so their forms stay on the page.
+Transactions, Accounts and Budget follow this rule. Categories, Payees, Tags, Goals and Recurring still show their add form in a card above the list and should move to the same pattern. Settings now holds Categories, Tags, Payees and Import and export as sub-pages. Settings' own page and Import and export are form pages by nature, so their forms stay on the page.
 
 ## Elevation & Depth
 
@@ -492,8 +492,42 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 
 ### Navigation
 
-- **Sidebar** (desktop): shadcn `Sidebar` on the `recessed` surface. The current page is full `fill`, medium weight, with its icon in `brand`, so it shows the same orange marker as the bottom navigation. A hovered row is `fill` at 50% (The Half Fill Hover Rule). Account balances in the sidebar truncate the name and keep the amount whole.
-- **Bottom navigation** (below 768px): four main destinations, each at least 48px tall, above the safe area. Labels are 13px (`text-caption`); the current page is semibold in `text-brand`, icon included. The longest label, "Transactions", fits its 94px column at 375px.
+- **Sidebar**
+  - shadcn `Sidebar variant="inset"`, 18rem wide on desktop and as a phone sheet. No icon rail: Ctrl/Cmd+B hides it.
+  - The frame is `recessed`. The page panel stays `canvas` (not shadcn's `base`), rounded 0.75rem, with a `line` ring and `shadow-xs`.
+  - Order: logo; Main (Dashboard, Accounts, Transactions, Planning ▸ Budget/Goals/Recurring, Analytics); ACCOUNTS; a separator; footer with Settings and the user row.
+  - Rows are 36px (44px on touch), sub-items and group triggers included.
+  - Half Fill Hover Rule on every row and sidebar icon button, also on an open Planning trigger.
+  - The current page is `fill`, medium, with its icon in `brand`. A section whose child is current (Planning, Settings): its trigger is `fill` while closed; while open, only its icon is `brand` and the child carries the fill.
+  - Sub-items have no icons.
+  - Focus ring 3px.
+- **ACCOUNTS section**
+  - Section label: 12px, medium, uppercase, `tracking-wider`, `text-subtle`.
+  - Header controls: "…" options and "+" add, ghost `icon-sm`, with tooltips.
+  - One collapsible group per account type, in `ACCOUNT_CATEGORIES` order, open by default, remembered per browser.
+  - Group row: a leading chevron (rotates 90°, 100ms, instant with reduced motion); the plural type name in 13px medium `text-subtle` (truncates); the total in 13px medium tabular `text-default` (never truncates).
+  - Account row: `AccountAvatar`, the name in 14px (truncates, `title`), the balance in 13px `text-subtle` through `Money`.
+  - Empty: "Your accounts show up here. Add an account". Hidden zeros: "Show N zero-balance accounts".
+- **Group totals**
+  - Always full figures through `Money`. Never compact ("61.1K").
+  - Sum exact decimals with big.js, and round once, in `formatMoney`.
+  - "≈" (`text-subtle`, no-break space) before the figure when any account was converted. Screen readers hear "approximately".
+  - A zero total is shown in `text-subtle`. No total when there is no base currency and the group mixes currencies.
+  - Negative totals follow the Money Level rule.
+- **Account avatar** (`components/account-avatar.tsx`)
+  - shadcn `Avatar`, 20px, one upper-case letter in `text-xs font-medium text-strong`, on `bg-chart-N/25`.
+  - N = 1 + (sum of the account id's UTF-16 code units mod 6).
+  - Always `aria-hidden`. Colour helps scanning; it never identifies an account.
+  - Reuse it wherever an account is listed.
+- **Section nav (Settings, Planning)**
+  - A wrapping row of ghost `sm` links above the page heading. Hover is `fill` at 50%. The current link (`aria-current="page"`) is `fill`, medium.
+  - Not shadcn `Tabs`, because each item is its own page. Not a segmented track, because it must wrap.
+- **Bottom navigation** (below 768px)
+  - The same five destinations as the sidebar's Main. Planning opens Budget.
+  - A flex row of `flex-auto` items, at least 48px tall, above the safe area.
+  - Labels are 12px and never wrap. The width of the bold current label is reserved, so nothing shifts.
+  - The current item is semibold `text-brand`, icon included. Planning is current on all three Planning pages.
+  - Fits at 320px.
 - **Header:** sticky, translucent canvas with a hairline under it. It holds the sidebar toggle, the search (Command palette) and "New transaction", which shortens to its icon below 768px.
 
 ### Page states
