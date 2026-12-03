@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, redirect, type ErrorComponentProps } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { AppSidebar } from '~/components/app-sidebar';
 import { BottomNav } from '~/components/bottom-nav';
 import { CommandPalette } from '~/components/command-palette';
@@ -11,10 +11,12 @@ import {
   type NewTransactionData,
 } from '~/components/new-transaction-dialog';
 import { InShell, RouteError, RouteProgress } from '~/components/route-status';
+import { ShellSidebarTrigger } from '~/components/sidebar-parts';
 import { Button } from '~/components/ui/button';
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
+import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar';
 import { readSidebarState } from '~/lib/read-sidebar-state';
-import { DEFAULT_SIDEBAR_STATE, type SidebarState } from '~/lib/sidebar-state';
+import { DEFAULT_SIDEBAR_STATE, updateSidebarCookie, type SidebarState } from '~/lib/sidebar-state';
+import { sidebarWidthCss } from '~/lib/sidebar-width';
 import { getSessionFn, getSettingsFn, listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn } from '~/server/api';
 
 /** The shell's data: what "New transaction" offers, the base currency for the sidebar totals, the sidebar state. */
@@ -23,8 +25,24 @@ interface ShellData extends NewTransactionData {
   sidebarState: SidebarState;
 }
 
-/** 20rem on desktop, so account names fit next to their full balances. The phone sheet keeps shadcn's 18rem. */
-const SIDEBAR_STYLE = { '--sidebar-width': '20rem' } as CSSProperties;
+/**
+ * The sidebar's CSS variables: the saved width on desktop (20rem by default, so account names fit next to their full
+ * balances), never leaving the page panel under 440px, and a 64px icon rail. The phone sheet keeps shadcn's 18rem.
+ */
+function sidebarStyle(width: number): CSSProperties {
+  return { '--sidebar-width': sidebarWidthCss(width), '--sidebar-width-icon': '3rem' } as CSSProperties;
+}
+
+/**
+ * No width animation while the edge is dragged (`data-resizing`, set by the resize hook) or with reduced motion. Each
+ * selector outranks shadcn's single-class `transition-[width]`.
+ */
+const SIDEBAR_MOTION = [
+  'data-[resizing]:**:data-[slot=sidebar-gap]:transition-none',
+  'data-[resizing]:**:data-[slot=sidebar-container]:transition-none',
+  'motion-reduce:**:data-[slot=sidebar-gap]:transition-none',
+  'motion-reduce:**:data-[slot=sidebar-container]:transition-none',
+].join(' ');
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ location }) => {
@@ -98,14 +116,27 @@ function Shell({
   sidebarState: SidebarState;
   children: ReactNode;
 }) {
+  // The desktop sidebar's state, saved in `mt_sidebar`, which outlives shadcn's own 7-day cookie.
+  const [open, setOpen] = useState(sidebarState.open);
+  const [width, setWidth] = useState(sidebarState.width);
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    updateSidebarCookie({ open: next });
+  };
+  const changeWidth = (px: number) => {
+    setWidth(px);
+    updateSidebarCookie({ width: px });
+  };
   const shell = (
-    <SidebarProvider defaultOpen={sidebarState.open} style={SIDEBAR_STYLE}>
+    <SidebarProvider open={open} onOpenChange={changeOpen} style={sidebarStyle(width)} className={SIDEBAR_MOTION}>
       <RouteProgress />
       <AppSidebar
         email={email}
         accounts={data?.accounts}
         baseCurrencyCode={data?.baseCurrencyCode}
         sidebarState={sidebarState}
+        width={width}
+        onWidthChange={changeWidth}
       />
       {/* The page panel stays `canvas`, so cards and tables (`base`) keep standing out from it. */}
       <SidebarInset className="min-w-0 md:peer-data-[variant=inset]:bg-background">
@@ -115,7 +146,7 @@ function Shell({
           scrolled content never shows above the panel.
         */}
         <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:top-2 md:rounded-t-xl md:border-b-0 md:px-8 md:shadow-[0_0_0_1px_var(--color-border),0_-8px_0_8px_var(--color-sidebar)]">
-          <SidebarTrigger />
+          <ShellSidebarTrigger />
           <div className="ml-auto flex items-center gap-2">
             <CommandPalette accounts={data?.accounts ?? []} />
             {data && <NewTransactionButton />}

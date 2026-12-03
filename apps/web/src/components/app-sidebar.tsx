@@ -4,7 +4,7 @@ import { useEffect, useState, type ComponentProps } from 'react';
 import { HideAmountsButton } from '~/components/hide-amounts';
 import { Logo } from '~/components/logo';
 import { AccountsSection } from '~/components/sidebar-accounts';
-import { CURRENT_PILL } from '~/components/sidebar-parts';
+import { CURRENT_PILL, SIDEBAR_ID } from '~/components/sidebar-parts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import {
   Sidebar,
@@ -33,6 +33,7 @@ import {
   type NavItem,
 } from '~/lib/navigation';
 import { updateSidebarCookie, type SidebarState } from '~/lib/sidebar-state';
+import { SIDEBAR_WIDTH } from '~/lib/sidebar-width';
 import { cn } from '~/lib/utils';
 
 import type { AccountDto } from '@mt/shared';
@@ -212,11 +213,17 @@ export function AppSidebar({
   accounts,
   baseCurrencyCode = null,
   sidebarState,
+  width = SIDEBAR_WIDTH.default,
+  onWidthChange = () => {},
 }: {
   email?: string;
   accounts?: AccountDto[];
   baseCurrencyCode?: string | null;
   sidebarState: SidebarState;
+  /** The saved desktop width in pixels. */
+  width?: number;
+  /** Saves a new desktop width; the resize handle and the user menu call it. */
+  onWidthChange?: (px: number) => void;
 }) {
   // Any navigation closes the opened sheet, including one that only changes the search (another account).
   const href = useRouterState({ select: (state) => state.location.href });
@@ -238,7 +245,7 @@ export function AppSidebar({
   const shownIds = grouped ? shownAccountIds(grouped.groups, closedGroups) : undefined;
 
   return (
-    <Sidebar variant="inset">
+    <Sidebar variant="inset" id={SIDEBAR_ID}>
       <SidebarHeader>
         {/* The same 3px focus ring as the sidebar rows, instead of the browser's outline. */}
         <LogoLink
