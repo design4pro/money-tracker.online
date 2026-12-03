@@ -224,6 +224,39 @@ describe('the Budget "Assigned" cell', () => {
   });
 });
 
+describe('an overspent Budget line', () => {
+  const line = { id: 'l', categoryIds: [], carry: 'none' as const, assigned: '100', carriedIn: '0' };
+  const budget: BudgetDto = {
+    month: '2026-12',
+    currencyCode: 'USD',
+    lines: [
+      { ...line, id: 'l1', name: 'Food', spent: '140', remaining: '-40' },
+      { ...line, id: 'l2', name: 'Fuel', spent: '60', remaining: '40' },
+    ],
+    unbudgeted: '0',
+    totals: { assigned: '200', carriedIn: '0', spent: '200', remaining: '0' },
+  };
+  const view = <BudgetView budget={budget} categories={[]} onChanged={() => {}} />;
+  const leftCell = (name: string) =>
+    screen.getByRole('row', { name: new RegExp(`^${name}`) }).querySelectorAll('td')[4]!;
+
+  it('says "over" in the danger colour while amounts show', () => {
+    render(view);
+    expect(within(leftCell('Food')).getByText('over')).toHaveClass('text-destructive');
+    expect(within(leftCell('Fuel')).queryByText('over')).not.toBeInTheDocument();
+  });
+
+  it('looks like any other line while amounts are hidden', () => {
+    render(<Hidden>{view}</Hidden>);
+    const food = leftCell('Food');
+    const fuel = leftCell('Fuel');
+    expect(within(food).queryByText('over')).not.toBeInTheDocument();
+    expect(food.querySelector('.text-destructive')).toBeNull();
+    expect(food.innerHTML).toBe(fuel.innerHTML);
+    expect(food.className).toBe(fuel.className);
+  });
+});
+
 describe('"Left to assign" in the splits editor', () => {
   it('keeps its figure while amounts are hidden', () => {
     const transaction: TransactionDto = {

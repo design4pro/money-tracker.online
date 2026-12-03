@@ -172,3 +172,33 @@ test('on a phone the sheet footer has Hide amounts, and it masks the page', asyn
   await expect(sheet).toBeHidden();
   await expectMasked(page.locator('#main'));
 });
+
+test('on a phone an overspent budget line hides "over" and its colour with the amounts', async ({ page }) => {
+  await signUp(page);
+  await seed(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await gotoHydrated(page, '/budget');
+  // The seeded line has nothing assigned and a 40 expense, so it is overspent.
+  const food = page.getByRole('row', { name: /^Food/ });
+  const over = food.getByText('over', { exact: true });
+  const danger = food.locator('.text-destructive');
+  await expect(over).toBeVisible();
+  await expect(danger).toHaveCount(2);
+
+  const toggle = async (name: 'Hide amounts' | 'Show amounts') => {
+    await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Sidebar' });
+    await sheet.getByRole('navigation', { name: 'User' }).getByRole('button', { name }).click();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  };
+
+  await toggle('Hide amounts');
+  await expectMasked(food);
+  await expect(over).toHaveCount(0);
+  await expect(danger).toHaveCount(0);
+
+  await toggle('Show amounts');
+  await expect(over).toBeVisible();
+  await expect(danger).toHaveCount(2);
+});

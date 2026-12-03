@@ -316,8 +316,11 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                   <TableCell className={cn('text-right font-medium', LIST.remaining)}>
                     <ListLabel>Left</ListLabel>
                     <Money amount={line.remaining} currency={currency} />
-                    {/* In the table the minus and the danger colour say it; the list spells it out. */}
-                    {line.remaining.startsWith('-') && (
+                    {/*
+                      In the table the minus and the danger colour say it; the list spells it out. While amounts are
+                      hidden the word goes too, so an overspent line looks like any other.
+                    */}
+                    {!amountsHidden && line.remaining.startsWith('-') && (
                       <span className="ml-1 hidden text-sm text-destructive @max-3xl:inline">over</span>
                     )}
                   </TableCell>

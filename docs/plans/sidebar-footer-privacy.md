@@ -209,8 +209,9 @@ Earlier decisions, still in force:
 **Not covered** (stays visible)
 
 - Fields in dialogs and panels the user opens to add or edit something. The user is typing there, and a masked field could not be used.
-- Text that is not an amount: percentages, progress bars, the Budget list's "over" word, the zero-balance count ("Show 3 zero-balance accounts"), and the filter chips "At least 100" / "At most 500" (the user's own filter, with no currency).
+- Text that is not an amount: percentages, progress bars, the zero-balance count ("Show 3 zero-balance accounts"), and the filter chips "At least 100" / "At most 500" (the user's own filter, with no currency).
 - The rule: the mask replaces what `Money` prints (and the amount in transfer names), nothing else.
+- One exception: the Budget list's "over" word goes while amounts are hidden (`budget-view.tsx`, the Left cell). Its danger colour comes from `Money` and is masked already, so an overspent line looks like any other: the same "••••" in `text-subtle`, no extra word.
 
 **Guard test** (`test/amount-output.test.ts`). It reads `src/**/*.{ts,tsx}` as text, the same way `test/colour-rules.test.ts` does, and fails when:
 
@@ -353,7 +354,7 @@ Rendered headless from the real tokens (`tokens.css`), Inter and lucide icons, w
 | Dashboard             | the four KPI values; the cash-flow table; recent transaction amounts; spending list amounts        | KPI labels, chart bars, the pie, spending percentages, dates                         |
 | Accounts              | the balance column                                                                                 | names, types, status                                                                 |
 | Transactions          | the amount column, without "+"/"−" or green; transfer names and the delete title lose the amount   | everything else, filter chips                                                        |
-| Budget                | Carried in, Spent, Left, the totals row, "Not in any line", and "Assigned" (the field is replaced) | line names, "over" in the list layout, month switcher                                |
+| Budget                | Carried in, Spent, Left, the totals row, "Not in any line", and "Assigned" (the field is replaced) | line names, month switcher ("over" goes with the Left amount)                        |
 | Goals                 | "•••• of ••••", "•••• a month needed"                                                              | percentage, progress bar, dates                                                      |
 | Recurring             | amounts                                                                                            | names, dates, schedule                                                               |
 | Analytics             | tooltip values, and the figures in the table and list beside each chart                            | bars, the pie, percentages, month labels                                             |
@@ -585,7 +586,7 @@ Checked against `DESIGN.md` on `origin/staging` (`03ff40d`). Part A conflicts wi
 > - **Hide amounts:** the eye button in the sidebar footer replaces every `Money` with "••••".
 >   - The whole output goes: no figure, sign, currency code, "≈", or success or danger colour. The dots are `text-subtle`, at the size and weight of the place they sit in. Screen readers hear "amount hidden".
 >   - No letter spacing and no minimum width. Number columns keep their fixed widths, so nothing moves in a table.
->   - Text outside `Money` stays: percentages, progress bars, chart bars and words such as "over".
+>   - Text outside `Money` stays: percentages, progress bars and chart bars. One exception: Budget's "over" word goes too, so an overspent line looks like any other.
 >   - Fields in dialogs and panels stay usable. Three exceptions: Budget's "Assigned" field shows a saved amount at rest, so while hidden it becomes the masked `Money`; "Adjust balance" leaves out its "Current balance" sentence; "Left to assign" in the splits editor stays visible (`AmountsShown`), because the user is working with it.
 >   - The choice is saved in `mt_sidebar` (`ha`), so the server renders the masked state on first paint.
 >

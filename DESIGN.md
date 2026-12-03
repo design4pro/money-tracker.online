@@ -469,7 +469,7 @@ A page that can filter its list has an outline "Filters" button with a count bad
 - **Hide amounts:** the eye button in the sidebar footer replaces every `Money` with "••••".
   - The whole output goes: no figure, sign, currency code, "≈", or success or danger colour. The dots are `text-subtle`, at the size and weight of the place they sit in. Screen readers hear "amount hidden".
   - No letter spacing and no minimum width. Number columns keep their fixed widths, so nothing moves in a table.
-  - Text outside `Money` stays: percentages, progress bars, chart bars and words such as "over".
+  - Text outside `Money` stays: percentages, progress bars and chart bars. One exception: Budget's "over" word goes too, so an overspent line looks like any other (same "••••", same colour, no extra word).
   - Fields in dialogs and panels stay usable. Three exceptions: Budget's "Assigned" field shows a saved amount at rest, so while hidden it becomes the masked `Money`; "Adjust balance" leaves out its "Current balance" sentence; "Left to assign" in the splits editor stays visible (`AmountsShown`), because the user is working with it.
   - The choice is saved in `mt_sidebar` (`ha`), so the server renders the masked state on first paint.
 - **Marketing site:** sample amounts use the same format ("−EUR 48.20", "+EUR 3,200.00"), in Inter with tabular figures. The hero's sample card is only as tall as its rows and sits centred beside the text at 768px and wider.
