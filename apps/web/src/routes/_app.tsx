@@ -98,7 +98,12 @@ function Shell({
       />
       {/* The page panel stays `canvas`, so cards and tables (`base`) keep standing out from it. */}
       <SidebarInset className="min-w-0 md:peer-data-[variant=inset]:bg-background">
-        <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:rounded-t-xl md:px-8">
+        {/*
+          From 768px the page scrolls under a fixed frame: the header sticks 8px down, and its two shadows draw the
+          panel's 1px edge and fill the frame band above it (and its rounded corners) with the sidebar colour, so
+          scrolled content never shows above the panel.
+        */}
+        <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:top-2 md:rounded-t-xl md:border-b-0 md:px-8 md:shadow-[0_0_0_1px_var(--color-border),0_-8px_0_8px_var(--color-sidebar)]">
           <SidebarTrigger />
           <div className="ml-auto flex items-center gap-2">
             <CommandPalette accounts={data?.accounts ?? []} />

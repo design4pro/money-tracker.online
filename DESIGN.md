@@ -500,7 +500,9 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
   - Half Fill Hover Rule on every row and sidebar icon button, also on an open Planning trigger.
   - The current page is `fill`, medium, with its icon in `brand`. A section whose child is current (Planning, Settings): its trigger is `fill` while closed; while open, only its icon is `brand` and the child carries the fill.
   - Sub-items have no icons.
-  - Focus ring 3px.
+  - Focus ring 3px, the logo link included.
+  - The logo's mark, the row icons, the group chevrons and the avatars all start 24px from the sidebar's left edge.
+  - The separator above the footer has the same 8px inset on both sides.
 - **ACCOUNTS section**
   - Section label: 12px, medium, uppercase, `tracking-wider`, `text-subtle`.
   - Header controls: "…" options and "+" add, ghost `icon-sm`, with tooltips.
@@ -531,6 +533,7 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 - **Header:** sticky, translucent canvas with a hairline under it. It holds the sidebar toggle, the search (Command palette) and "New transaction", which shortens to its icon below 768px.
 
 ### Page states
+  - From 768px the frame stays put while the page scrolls. The header sticks 8px from the top and keeps its rounded top corners and the panel's 1px edge. Above it, an 8px band in the sidebar colour hides the content scrolling past.
 
 - **Loading:** a 2px orange bar sweeps across the top edge while a page loads (`RouteProgress`), with a screen-reader status. With reduced motion it stays still and pulses.
 - **Error:** `RouteError` renders inside the app shell, so the navigation still works. It says what failed in plain words and offers "Try again", which reloads only that page's data, and a link to the dashboard. If the shell's own data fails to load, the shell still renders, without the accounts list. Outside the shell (sign-in pages, the root), the error gets the page padding itself.

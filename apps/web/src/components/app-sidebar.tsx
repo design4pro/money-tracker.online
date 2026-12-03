@@ -215,8 +215,13 @@ export function AppSidebar({
   return (
     <Sidebar variant="inset">
       <SidebarHeader>
-        <Link to="/dashboard" className="flex h-9 items-center rounded-md px-2">
-          <Logo />
+        {/* The same 3px focus ring as the sidebar rows, instead of the browser's outline. */}
+        <Link
+          to="/dashboard"
+          className="flex h-9 items-center rounded-md px-2 ring-sidebar-ring outline-hidden focus-visible:ring-[3px]"
+        >
+          {/* The mark's ring starts 3px inside the lockup; pulled back, it lines up with the row icons at 24px. */}
+          <Logo className="-ml-0.75" />
         </Link>
       </SidebarHeader>
       <SidebarContent>
@@ -225,7 +230,8 @@ export function AppSidebar({
           <AccountsSection accounts={accounts} baseCurrencyCode={baseCurrencyCode} sidebarState={sidebarState} />
         )}
       </SidebarContent>
-      <SidebarSeparator />
+      {/* The separator's own `w-full` would push it 8px past the right padding; `w-auto` keeps both insets equal. */}
+      <SidebarSeparator className="data-[orientation=horizontal]:w-auto" />
       <SidebarFooter>
         <UserNav email={email} />
       </SidebarFooter>
