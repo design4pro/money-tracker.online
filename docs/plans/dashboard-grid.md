@@ -1,7 +1,7 @@
 # Dashboard widget grid
 
-| Branch                | Cut from                                           | PR into   | Roadmap                                                |
-| --------------------- | -------------------------------------------------- | --------- | ------------------------------------------------------ |
+| Branch                | Cut from                                          | PR into   | Roadmap                                              |
+| --------------------- | ------------------------------------------------- | --------- | ---------------------------------------------------- |
 | `feat/dashboard-grid` | `origin/staging`, after `fix/ui-followups` merges | `staging` | Phase 1.2 in `docs/plans/moneymatter-gap-roadmap.md` |
 
 ## Goal
@@ -80,14 +80,15 @@ These are made in this plan. The owner may overrule them (see "Questions for the
   - Net worth would otherwise vanish from the dashboard, so it gets its own widget.
 - **Columns follow the content width, not the window.** The sidebar can be resized up to 800px, so the window width says little about the space left for the grid. The grid is a named container (`@container/dashboard`) and gains columns at fixed content widths:
 
-  | Content width          | Columns | Typical window (default 20rem sidebar) |
-  | ---------------------- | ------- | -------------------------------------- |
-  | under 48rem            | 1       | phone, tablet                          |
-  | 48rem (768px)          | 2       | 1280px                                 |
-  | 72rem (1152px)         | 3       | 1920px                                 |
-  | 120rem (1920px)        | 4       | 2560px                                 |
+  | Content width   | Columns | Typical window (default 20rem sidebar) |
+  | --------------- | ------- | -------------------------------------- |
+  | under 48rem     | 1       | phone, tablet                          |
+  | 48rem (768px)   | 2       | 1280px                                 |
+  | 72rem (1152px)  | 3       | 1920px                                 |
+  | 120rem (1920px) | 4       | 2560px                                 |
 
   At 1280px we show 2 columns where the demo shows 3. Three columns would leave each card about 290px wide: too narrow for a 4-column table and 11-digit amounts. The demo shows the cost, with titles wrapping and names cut off.
+
 - **Spans** come from one table in `dashboard-grid.tsx`, so that later widgets only add a row to it. The grid has no gaps at any column count:
 
   | Widget              | 1 col | 2 cols | 3 cols | 4 cols |
@@ -98,6 +99,7 @@ These are made in this plan. The owner may overrule them (see "Questions for the
   | Expenses structure  | 1     | 2      | 2      | 4      |
 
   The rows are: 2 columns: NW | LT CF | ES. 3 columns: NW LT | CF ES. 4 columns: NW LT CF | ES (full width; the ring and the table sit side by side, as on Analytics).
+
 - **Cards in a row share a height** (the grid's default stretch). Each card's panel (`CardContent`) gets `flex-1`, so the panel fills the card.
 - **No income/expense split bar.** The demo has one, but `Progress` is orange, and orange means "act" here (The Orange Means Act Rule). The Income, Expenses and Saved figures already say the same thing as text.
 - **Analytics stays the same.** Its two cards move out of `dashboard-view.tsx` into their own file, and their output does not change.
@@ -198,13 +200,14 @@ Pure functions, using big.js, with no React.
   - It is HTML, not SVG text, so it goes through `Money` and Hide amounts masks it.
 - **Table:** "Spending by category", with the slices from `toSlices` (6 categories and "Other"). It is `table-fixed`, with these columns:
 
-  | Column       | Width                   | Content                                                    |
-  | ------------ | ----------------------- | ---------------------------------------------------------- |
-  | Category     | free width, row header  | `ChartSwatch`, then the name, cut short with a `title`     |
-  | Share        | `w-16`, right           | percent, with "<0.1%" as `SpendingStructure` does          |
-  | Spent        | `w-36`, right           | `Money`                                                    |
+  | Column   | Width                  | Content                                                |
+  | -------- | ---------------------- | ------------------------------------------------------ |
+  | Category | free width, row header | `ChartSwatch`, then the name, cut short with a `title` |
+  | Share    | `w-16`, right          | percent, with "<0.1%" as `SpendingStructure` does      |
+  | Spent    | `w-36`, right          | `Money`                                                |
 
   The swatch replaces the legend: this table is both the legend and the Chart Text Rule table.
+
 - **Layout:** the card is a `@container/expenses`. The ring sits above the table. From an 80rem card (`@7xl/expenses`) they sit side by side, the same rule as `SpendingCard`.
 - **Empty:** "No spending this month." (the same words as today; the e2e test uses them).
 
@@ -278,12 +281,12 @@ Pure functions, using big.js, with no React.
 
 After rebasing, check that each fix still holds in its new home:
 
-| Fix in `fix/ui-followups`              | Where it lives after this branch                                           |
-| -------------------------------------- | -------------------------------------------------------------------------- |
-| KPI overflow with 11-digit amounts     | Net worth headline, Cash flow headline and its three figures               |
-| Recent transactions card height        | Latest transactions widget (count and row height)                          |
-| Income/expense bar width at 2560px     | `TrendChart` (unchanged by this plan, so it holds on both pages)           |
-| Phone legend wrapping                  | `TrendChart` legend (unchanged)                                            |
+| Fix in `fix/ui-followups`          | Where it lives after this branch                                 |
+| ---------------------------------- | ---------------------------------------------------------------- |
+| KPI overflow with 11-digit amounts | Net worth headline, Cash flow headline and its three figures     |
+| Recent transactions card height    | Latest transactions widget (count and row height)                |
+| Income/expense bar width at 2560px | `TrendChart` (unchanged by this plan, so it holds on both pages) |
+| Phone legend wrapping              | `TrendChart` legend (unchanged)                                  |
 
 ## Steps
 
