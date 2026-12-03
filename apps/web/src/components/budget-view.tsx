@@ -50,7 +50,6 @@ const LIST = {
   actions: '@max-3xl:col-start-3 @max-3xl:row-span-3 @max-3xl:row-start-1 @max-3xl:p-0',
 };
 
-
 /**
  * A column's name, written next to the figure only in the list layout, where the header row is hidden. It stays
  * quiet (regular weight, muted) in every row, the total included, so only the figures carry weight.
@@ -58,7 +57,9 @@ const LIST = {
 function ListLabel({ children }: { children: string }) {
   return (
     <>
-      <span className="hidden font-normal whitespace-nowrap text-muted-foreground @max-3xl:inline">{children}</span>{' '}
+      <span className="hidden font-normal whitespace-nowrap text-muted-foreground @max-3xl:inline">
+        {children}
+      </span>{' '}
     </>
   );
 }
