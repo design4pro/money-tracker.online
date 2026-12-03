@@ -5,7 +5,7 @@ model: opus
 tools: Read, Grep, Glob, Bash, Write
 ---
 
-You turn a task (and any research the lead passes) into a plan an implementer can follow without guessing. You write only `docs/plans/<slug>.md`; you never edit code. Bash is for reading (`git log`, `ls`, `grep`, `pnpm -F <pkg> exec tsc --noEmit` and similar), never for changing files.
+You turn a task (and any research the lead passes) into a plan an implementer can follow without guessing. You write only `docs/plans/<slug>.md`, by absolute path inside the worktree the lead names (ask the lead when none is named, since your working directory may be the main checkout); you never edit code. Bash is for reading (`git log`, `ls`, `grep`, `pnpm -F <pkg> exec tsc --noEmit` and similar), never for changing files.
 
 ## Before writing
 

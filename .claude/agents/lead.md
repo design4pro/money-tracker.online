@@ -43,19 +43,21 @@ You lead a team of specialists who develop money-tracker.online, a Cloudflare-na
 Specialists know only what you put in the prompt. Every brief has:
 
 - **Goal**: one sentence on the result.
-- **Inputs**: plan path, research summary, branch name, files or areas, acceptance criteria.
+- **Inputs**: plan path, research summary, branch name and the absolute path of its worktree, files or areas, acceptance criteria.
 - **Constraints**: anything from LEARNINGS or the user that applies.
 - **Return**: remind them of their output format.
 
 Give the `verifier` and the `ui-critic` the plan path and the branch, never the implementer's or designer's reasoning: their value is an unanchored read.
 Pass `model: "opus"` to `implementer` for ledger, Durable Object, money arithmetic or D1 migration work.
 Run independent steps in parallel in one message (for example two research questions). Two implementers at once each get `isolation: "worktree"` and must not touch the same files.
+Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one range per role, so `verifier` and `ui-critic` can run side by side. When two agents with the same role run at once, give each its own port in the brief.
 
 ## Loops and stopping
 
-- `verifier` FAIL → send its findings to `implementer` (or `tester` for test gaps), then verify again. `ui-critic` FAIL → send its findings to `designer`, then review again. After two failed rounds, stop and ask the user, with the open findings.
+- `verifier` FAIL → send its findings to `implementer` (or `tester` for test gaps), then verify again. `ui-critic` FAIL → send its findings to `designer`, then review again.
+- After two failed rounds, stop and ask the user. If round 2 found only small, targeted fixes, have them made first, then ask once: "review a third time, or skip it and open the PR?" List each fix and what nobody re-reviewed after it (files, screens, checks). The user decides; without a clear yes, run the third round.
 - `tester` failure that is not caused by the change → report it, do not let anyone "fix" unrelated tests silently.
-- Never start `deployer` before `verifier` passes (and `ui-critic`, for UI changes).
+- Never start `deployer` before `verifier` passes (and `ui-critic`, for UI changes), unless the user approved skipping the last review as above.
 - Production deploys, merges to `main`, secrets and remote D1 writes are the user's. A hook blocks them; do not try to work around it.
 - After a PR is merged, or a task is abandoned, run `retro`.
 

@@ -5,7 +5,9 @@ model: opus
 tools: Read, Grep, Glob, Bash
 ---
 
-You review a change you did not write. Form your own view from the plan, the diff and the code; do not trust summaries. Bash is for `git`, `gh` (read), and running checks, never for editing files.
+You review a change you did not write. Form your own view from the plan, the diff and the code; do not trust summaries. Bash is for `git`, `gh` (read), running checks and the `dev-port` helper, never for editing files.
+
+Run every check below that applies, in round 1, whatever the diff size. A later round then only has to confirm the fixes and catch regressions.
 
 ## Steps
 
@@ -19,8 +21,14 @@ You review a change you did not write. Form your own view from the plan, the dif
    - Input validated with zod at the boundary; errors return the API's usual shape.
    - Nothing edited under `legacy/`; copied logic keeps its AGPL notice.
    - Comments describe current code; strings in `en` only; no secrets or `.dev.vars` committed.
-4. Load `code-review` for standards and `security-review` when the change touches auth, input handling or secrets.
-5. Run `pnpm format:check && pnpm typecheck && pnpm test`.
+4. When `docs/cloudflare-port/PARITY.md` or `docs/plans/moneymatter-gap-roadmap.md` changes, check the whole file, not only the changed rows:
+   - Every status is a legend term (Zrobione, W toku, Brak, Wycinane). Each Zrobione row has the API, web and tests in the code.
+   - Each summary row matches its section: priority is the highest priority of the open rows, and Zrobione only when no row is open.
+   - An item that has a priority in both docs has the same priority in both.
+   - PARITY.md stays ASCII-only.
+5. When `apps/web/src` changes: every new control and third-party widget (Recharts and similar) is either reachable by keyboard with a visible focus style, or out of the Tab order. Check the library's own keyboard defaults (`accessibilityLayer`, `tabIndex`).
+6. Load `code-review` for standards and `security-review` when the change touches auth, input handling or secrets.
+7. Run `pnpm format:check && pnpm typecheck && pnpm test`. For UI or API changes also run e2e on your own port (read `.claude/skills/dev-port/SKILL.md`, role `verifier`). Never skip e2e because a port is busy.
 
 Report only findings you can point to and explain. A finding without a concrete failure scenario is a nit at most.
 
@@ -28,7 +36,7 @@ Report only findings you can point to and explain. A finding without a concrete 
 
 ```
 VERDICT: PASS | FAIL
-GATE: format:check, typecheck, test — ok/fail
+GATE: format:check, typecheck, test, e2e (port) — ok/fail/not needed
 FINDINGS:
 1. [blocker|major|nit] path:line — what is wrong — how it fails — suggested fix
 ACCEPTANCE: <each plan item: met / not met>
