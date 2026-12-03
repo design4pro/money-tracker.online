@@ -326,6 +326,122 @@ test.describe('on a desktop', () => {
   });
 });
 
+test.describe('with 11-digit amounts', () => {
+  let auth: Cookie[] = [];
+
+  /**
+   * One USD account with an 11-digit income and an 11-digit expense today, and a budget line over the expense with an
+   * 11-digit amount assigned. Every figure is then as long as the layouts are built for: "−USD 98,765,432,109.87".
+   */
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await signUp(page);
+      const send = async <T>(method: 'POST' | 'PUT', url: string, data: unknown): Promise<T> => {
+        const response = await page.request.fetch(url, { method, data });
+        expect(response.ok(), `${method} ${url}: ${response.status()}`).toBe(true);
+        return (await response.json()) as T;
+      };
+      await send('PUT', '/api/settings', { baseCurrencyCode: 'USD' });
+      const account = await send<{ id: string }>('POST', '/api/accounts', {
+        name: 'Fortune',
+        currencyCode: 'USD',
+        initialBalance: '0',
+      });
+      const categories = (await (await page.request.get('/api/categories')).json()) as { id: string; name: string }[];
+      const housing = categories.find((category) => category.name === 'Housing');
+      const time = `${new Date().toISOString().slice(0, 10)}T12:00:00.000Z`;
+      const base = { accountId: account.id, time };
+      await send('POST', '/api/transactions', { ...base, type: 'income', amount: '12345678901.23' });
+      await send('POST', '/api/transactions', {
+        ...base,
+        type: 'expense',
+        amount: '98765432109.87',
+        categoryId: housing?.id,
+      });
+      const line = await send<{ id: string }>('POST', '/api/budget/lines', {
+        name: 'Home',
+        categoryIds: [housing?.id],
+      });
+      await send('PUT', `/api/budget/lines/${line.id}/assignments/${time.slice(0, 7)}`, { amount: '12345678901.23' });
+      auth = await context.cookies();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test.beforeEach(async ({ context }) => {
+    await context.addCookies(auth);
+  });
+
+  /**
+   * The position and size of every box in a region (rows, cells, cards, list items), rounded to whole pixels, and how
+   * far any amount reaches past its cell. Hiding amounts must leave the boxes exactly where they were.
+   */
+  const layout = (region: Locator) =>
+    region.evaluate((root) => {
+      const boxes = [...root.querySelectorAll('tr, td, th, li, [data-slot="card-content"]')].map((box) => {
+        const rect = box.getBoundingClientRect();
+        return [rect.x, rect.y, rect.width, rect.height].map(Math.round);
+      });
+      const spill = Math.max(
+        0,
+        ...[...root.querySelectorAll('[data-slot="money"]')].map((money) => {
+          const cell = money.closest('td, th, li, [data-slot="card-content"]');
+          if (!cell) return 0;
+          const inner = money.getBoundingClientRect();
+          const outer = cell.getBoundingClientRect();
+          return Math.round(Math.max(inner.right - outer.right, outer.left - inner.left));
+        }),
+      );
+      return { boxes, spill };
+    });
+
+  /** Loads a page with amounts shown, then hidden (the saved choice in `mt_sidebar`), and compares the layouts. */
+  async function expectSameLayout(page: Page, path: string, region: Locator, name: string): Promise<void> {
+    await page.context().addCookies([{ name: 'mt_sidebar', value: 'ha:0', url: page.url() }]);
+    await gotoHydrated(page, path);
+    await expect(region).not.toContainText('••••');
+    const shown = await layout(region);
+    expect(shown.spill, `${name}: an amount reaches past its cell`).toBeLessThanOrEqual(0);
+    await page.context().addCookies([{ name: 'mt_sidebar', value: 'ha:1', url: page.url() }]);
+    await gotoHydrated(page, path);
+    await expect(region).toContainText('••••');
+    expect((await layout(region)).boxes, name).toEqual(shown.boxes);
+  }
+
+  for (const width of [375, 1440]) {
+    test(`the dashboard keeps its layout at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoHydrated(page, '/dashboard');
+      const main = page.locator('#main');
+      await expectSameLayout(page, '/dashboard', main, `dashboard at ${width}px`);
+      // The KPI figure never goes below 14px.
+      await page.context().addCookies([{ name: 'mt_sidebar', value: 'ha:0', url: page.url() }]);
+      await gotoHydrated(page, '/dashboard');
+      const sizes = await main
+        .locator('section[aria-label="Summary"] [data-slot="money"]')
+        .evaluateAll((figures) => figures.map((figure) => parseFloat(getComputedStyle(figure).fontSize)));
+      expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
+    });
+  }
+
+  test('a budget line keeps its height at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await gotoHydrated(page, '/budget');
+    await expectSameLayout(page, '/budget', page.getByRole('row', { name: /^Home/ }), 'budget line');
+  });
+
+  for (const width of [375, 1280]) {
+    test(`a transaction's amount cell keeps its place at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoHydrated(page, '/transactions');
+      await expectSameLayout(page, '/transactions', page.getByRole('table', { name: 'Transactions' }), 'transactions');
+    });
+  }
+});
+
 test('on a phone the sheet footer has Hide amounts, and it masks the page', async ({ page }) => {
   await signUp(page);
   await seed(page);
