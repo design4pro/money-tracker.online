@@ -162,11 +162,10 @@ The OAuth clients need the callback `https://staging.money-tracker.online/api/au
 ### Automatic deploys
 
 Pushing to the `staging` branch runs `.github/workflows/deploy-staging.yml`: the gate (`format:check`, `typecheck`,
-`test`), then the D1 migrations, the API, the web app and the site, all against the staging environment. Promote `main` with
-`git fetch origin && git push origin origin/main:refs/heads/staging` (this pushes GitHub's `main`, not your local one),
-or merge a pull request into `staging`. The workflow can also be started by hand from the Actions tab; the deploy job
-only runs for the `staging` branch. Limit the deployment branches of the GitHub environment `staging` to `staging`
-(Settings, Environments) so no other branch can read its secrets.
+`test`) and the e2e tests, then the D1 migrations, the API, the web app and the site, all against the staging
+environment. The workflow can also be started by hand from the Actions tab; the deploy job only runs for the `staging`
+branch. Limit the deployment branches of the GitHub environment `staging` to `staging` (Settings, Environments) so no
+other branch can read its secrets.
 
 The GitHub environment `staging` needs two secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token
 needs these permissions:
@@ -175,6 +174,16 @@ needs these permissions:
 - Zone `money-tracker.online`: Workers Routes Edit, DNS Edit (for the Custom Domains).
 
 The manual commands above stay the fallback (add `pnpm -F @mt/site deploy:staging` for the site).
+
+### Branches and releases
+
+`staging` is the default branch. Cut feature branches from `origin/staging` and open their pull requests against
+`staging`; merging one deploys staging. Direct pushes to `staging` stay possible for quick work.
+
+A release to `main` is a pull request from `staging` into `main`, merged with a merge commit (no squash or rebase, so
+the two branches don't diverge). It needs the `check`, `e2e` and `source-branch` checks to pass; `source-branch`
+(`.github/workflows/source-branch.yml`) fails any pull request into `main` that does not come from this repository's
+`staging` branch, and runs again when a pull request is retargeted.
 
 ## Marketing site (`apps/site`)
 

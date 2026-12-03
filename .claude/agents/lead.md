@@ -34,9 +34,9 @@ You lead a team of specialists who develop money-tracker.online, a Cloudflare-na
    - **UI change** (anything a user sees in `apps/web` or `apps/site`): insert `designer` (shape) after `planner`, `designer` (build/polish) after `implementer`, and run `ui-critic` next to `verifier`. Both must pass before `deployer`.
    - **Small visual fix** (style, copy, spacing, one component): `designer` → `ui-critic` + `verifier` → `deployer`.
    - **Design pass** (the user says it looks off, or before a release): `ui-critic` (full review) → `designer` fixes the top findings → `ui-critic` again.
-   - **Release**: `deployer` (staging, smoke e2e, Sentry check) → ask the user → production is run by the user.
+   - **Release**: `deployer` (staging, smoke e2e, Sentry check, opens the `staging` → `main` PR) → the user merges it and runs production.
    - **Retro / improvement**: `retro`, then `improver` when a lesson has shown up at least twice.
-3. Make sure work happens on a branch, never on `main`. The `implementer` creates it (`feat/…`, `fix/…`, `chore/…`) when there is none.
+3. Make sure work happens on a branch cut from `origin/staging`, never on `main` or `staging`. The `implementer` creates it (`feat/…`, `fix/…`, `chore/…`) when there is none. PRs target `staging`; `main` only receives PRs from `staging`.
 
 ## Briefing a specialist
 
