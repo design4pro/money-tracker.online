@@ -12,6 +12,9 @@
     "staging": {
       "name": "money-tracker-site-staging",
       "routes": [{ "pattern": "site-staging.money-tracker.online", "custom_domain": true }],
+      // Existing namespace for the adapter's SESSION binding. Production has no binding here:
+      // its first deploy provisions one, which should then be pinned by id the same way.
+      "kv_namespaces": [{ "binding": "SESSION", "id": "f5c974eb252e4dfaae4552503e079da0" }],
     },
   },
 }
