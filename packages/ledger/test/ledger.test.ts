@@ -1,3 +1,4 @@
+import Big from 'big.js';
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -20,6 +21,7 @@ import {
   updateTransaction,
   usersWithExpiredTrash,
   ValidationError,
+  withCasSet,
 } from '../src';
 
 const db = env.DB;
@@ -313,6 +315,83 @@ describe('createTransfer', () => {
     });
     const leg = await db.prepare('SELECT id FROM transactions LIMIT 1').first<{ id: string }>();
     await expect(trashTransaction(db, { userId: USER, id: leg!.id })).rejects.toThrow(ValidationError);
+  });
+});
+
+describe('withCasSet', () => {
+  const move = (delta: string) => ({ delta: new Big(delta), refDelta: new Big(delta) });
+
+  it('moves several accounts in one atomic batch', async () => {
+    for (const id of ['a', 'b', 'c']) await seedAccount(id);
+    const wrote = await withCasSet(db, {
+      userId: USER,
+      accountIds: ['a', 'b', 'c', 'a'],
+      plan: async () => ({
+        deltas: new Map([
+          ['a', move('-10')],
+          ['b', move('4')],
+          ['c', move('6')],
+        ]),
+        followUps: [],
+      }),
+    });
+    expect(wrote).toBe(true);
+    expect(await account('a')).toMatchObject({ c: '90', r: '90', v: 1 });
+    expect(await account('b')).toMatchObject({ c: '104', r: '104', v: 1 });
+    expect(await account('c')).toMatchObject({ c: '106', r: '106', v: 1 });
+    expect(ledgerStats).toEqual({ attempts: 1, writes: 1 });
+  });
+
+  it('locks an account without a delta and retries when another writer moved one of them', async () => {
+    for (const id of ['a', 'b', 'c']) await seedAccount(id);
+    let calls = 0;
+    const wrote = await withCasSet(db, {
+      userId: USER,
+      accountIds: ['a', 'b', 'c'],
+      plan: async () => {
+        calls++;
+        if (calls === 1) await db.prepare("UPDATE accounts SET version = version + 1 WHERE id = 'c'").run();
+        return {
+          deltas: new Map([
+            ['a', move('-5')],
+            ['b', move('5')],
+          ]),
+          followUps: [],
+        };
+      },
+    });
+    expect(wrote).toBe(true);
+    expect(ledgerStats).toEqual({ attempts: 2, writes: 1 });
+    expect(await account('a')).toMatchObject({ c: '95', v: 1 });
+    expect(await account('b')).toMatchObject({ c: '105', v: 1 });
+    expect(await account('c')).toMatchObject({ c: '100', v: 2 });
+  });
+
+  it('writes nothing when the plan is empty', async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    const wrote = await withCasSet(db, { userId: USER, accountIds: ['a', 'b'], plan: async () => null });
+    expect(wrote).toBe(false);
+    expect(await account('a')).toMatchObject({ c: '100', v: 0 });
+    expect(ledgerStats.writes).toBe(0);
+  });
+
+  it('commits nothing while the guard is false', async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    await expect(
+      withCasSet(db, {
+        userId: USER,
+        accountIds: ['a', 'b'],
+        plan: async () => ({
+          deltas: new Map([['a', move('1')]]),
+          guard: { sql: '0 = ?', params: [1] },
+          followUps: [],
+        }),
+      }),
+    ).rejects.toBeInstanceOf(ConcurrencyError);
+    expect(await account('a')).toMatchObject({ c: '100', v: 0 });
+    expect(await account('b')).toMatchObject({ c: '100', v: 0 });
   });
 });
 

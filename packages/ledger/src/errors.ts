@@ -12,3 +12,7 @@ export class ValidationError extends Error {
 export class ConcurrencyError extends Error {
   override name = 'ConcurrencyError';
 }
+/** The request conflicts with the current state of the data, such as deleting a transfer that is not in the trash. */
+export class ConflictError extends Error {
+  override name = 'ConflictError';
+}

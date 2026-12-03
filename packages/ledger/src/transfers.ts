@@ -174,7 +174,7 @@ export async function setTransferTrashed(
         current: from.currentBalance.plus(effect(expense)),
         refCurrent: from.refCurrentBalance.plus(refEffect(expense)),
         expectedVersion: from.version,
-        alsoRequire: { accountId: income.account_id, version: to.version },
+        alsoRequire: [{ accountId: income.account_id, version: to.version }],
       }),
       casBalances(db, {
         accountId: income.account_id,
