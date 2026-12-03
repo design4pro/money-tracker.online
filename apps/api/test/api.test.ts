@@ -841,6 +841,260 @@ describe('trashing transfers', () => {
   });
 });
 
+describe('editing transfers', () => {
+  const day = '2026-01-10';
+  const at = `${day}T12:00:00.000Z`;
+  const setBase = (code: string) => alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: code } });
+  const balance = async (id: string) => (await alice.json(`/api/accounts/${id}`)).body.currentBalance;
+  const send = async (from: { id: string }, to: { id: string }, fromAmount: string, toAmount = fromAmount) => {
+    const res = await alice.json('/api/transfers', {
+      body: { fromAccountId: from.id, toAccountId: to.id, fromAmount, toAmount, time: at, note: 'rent' },
+    });
+    expect(res.status).toBe(201);
+    return res.body.transferId as string;
+  };
+  const patch = (transferId: string, body: Record<string, unknown>, client: Client = alice) =>
+    client.json(`/api/transfers/${transferId}`, { method: 'PATCH', body });
+  type Leg = { id: string; accountId: string; currencyCode: string; type: string; amount: string; refAmount: string };
+  const legs = async (transferId: string) => {
+    const query = '/api/transactions?trashed=false';
+    const items = (await alice.json<{ items: (Leg & { transferId: string })[] }>(query)).body.items;
+    const pair = items.filter((t) => t.transferId === transferId);
+    return { expense: pair.find((t) => t.type === 'expense')!, income: pair.find((t) => t.type === 'income')! };
+  };
+
+  beforeEach(async () => {
+    await storeRates(getDb(env.DB), 'test', [
+      { baseCode: 'EUR', quoteCode: 'USD', date: day, rate: '1.25' },
+      { baseCode: 'EUR', quoteCode: 'PLN', date: day, rate: '4.5' },
+      { baseCode: 'EUR', quoteCode: 'JPY', date: day, rate: '160' },
+      { baseCode: 'EUR', quoteCode: 'UAH', date: day, rate: '45' },
+    ]);
+  });
+
+  it('answers the whole transfer after an edit', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const transferId = await send(wallet, savings, '30');
+    const { expense, income } = await legs(transferId);
+
+    const res = await patch(transferId, { fromAmount: '45', note: 'savings' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      transferId,
+      fromTransactionId: expense.id,
+      toTransactionId: income.id,
+      fromAccountId: wallet.id,
+      toAccountId: savings.id,
+      fromCurrencyCode: 'USD',
+      toCurrencyCode: 'USD',
+      fromAmount: '45',
+      toAmount: '45',
+      refAmount: '45',
+      time: at,
+      note: 'savings',
+      trashed: false,
+    });
+    expect(await balance(wallet.id)).toBe('55');
+    expect(await balance(savings.id)).toBe('45');
+  });
+
+  it('moves the target to another account in another currency (upstream 92)', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const zloty = await createAccount(alice, { name: 'Zloty', currencyCode: 'PLN', initialBalance: '0' });
+    const transferId = await send(wallet, savings, '30');
+
+    const res = await patch(transferId, { toAccountId: zloty.id, fromAmount: '30', toAmount: '108' });
+    expect(res.status).toBe(200);
+    expect([await balance(wallet.id), await balance(savings.id), await balance(zloty.id)]).toEqual(['70', '0', '108']);
+    expect((await legs(transferId)).income).toMatchObject({ accountId: zloty.id, currencyCode: 'PLN', amount: '108' });
+  });
+
+  it('keeps the source-leg ref when the target moves to the base currency (diverges from upstream 192)', async () => {
+    await setBase('USD');
+    const euro = await createAccount(alice, { currencyCode: 'EUR', initialBalance: '100' });
+    const hryvnia = await createAccount(alice, { name: 'Hryvnia', currencyCode: 'UAH', initialBalance: '0' });
+    const dollar = await createAccount(alice, { name: 'Dollar', currencyCode: 'USD', initialBalance: '0' });
+    const transferId = await send(euro, hryvnia, '10', '450');
+    expect((await legs(transferId)).expense.refAmount).toBe('12.5');
+
+    const res = await patch(transferId, { toAccountId: dollar.id, fromAmount: '10', toAmount: '13' });
+    expect(res.status).toBe(200);
+    // Upstream takes the USD leg's own amount (13). Here the ref stays the source amount at the day's rate.
+    expect(res.body).toMatchObject({ toCurrencyCode: 'USD', toAmount: '13', refAmount: '12.5' });
+    const { expense, income } = await legs(transferId);
+    expect([expense.refAmount, income.refAmount]).toEqual(['12.5', '12.5']);
+  });
+
+  it('prices a source moved to the base currency at its own amount (upstream 226)', async () => {
+    await setBase('USD');
+    const hryvnia = await createAccount(alice, { name: 'Hryvnia', currencyCode: 'UAH', initialBalance: '1000' });
+    const euro = await createAccount(alice, { currencyCode: 'EUR', initialBalance: '0' });
+    const dollar = await createAccount(alice, { name: 'Dollar', currencyCode: 'USD', initialBalance: '100' });
+    const transferId = await send(hryvnia, euro, '450', '10');
+
+    const res = await patch(transferId, { fromAccountId: dollar.id, fromAmount: '13', toAmount: '10' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ fromCurrencyCode: 'USD', fromAmount: '13', refAmount: '13' });
+    expect([await balance(hryvnia.id), await balance(dollar.id), await balance(euro.id)]).toEqual(['1000', '87', '10']);
+  });
+
+  it('mirrors one amount onto both legs in one currency (upstream 268/269)', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const transferId = await send(wallet, savings, '30');
+
+    expect((await patch(transferId, { fromAmount: '40' })).status).toBe(200);
+    const { expense, income } = await legs(transferId);
+    expect([expense.amount, income.amount]).toEqual(['40', '40']);
+    expect(expense.refAmount).toBe(income.refAmount);
+  });
+
+  it('needs both amounts across currencies and changes nothing without them (upstream 304)', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const zloty = await createAccount(alice, { name: 'Zloty', currencyCode: 'PLN', initialBalance: '0' });
+    const transferId = await send(wallet, zloty, '30', '108');
+    const before = await legs(transferId);
+
+    const res = await patch(transferId, { fromAmount: '40' });
+    expect(res.status).toBe(422);
+    expect(res.body.message).toContain('fromAmount and toAmount are both needed');
+    expect(await legs(transferId)).toEqual(before);
+    expect([await balance(wallet.id), await balance(zloty.id)]).toEqual(['70', '108']);
+  });
+
+  it('accepts both amounts across currencies and prices the source again (upstream 339)', async () => {
+    await setBase('PLN');
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const euro = await createAccount(alice, { name: 'Euro', currencyCode: 'EUR', initialBalance: '0' });
+    const transferId = await send(wallet, euro, '10', '8');
+    expect((await legs(transferId)).expense.refAmount).toBe('36');
+
+    const res = await patch(transferId, { fromAmount: '20', toAmount: '16' });
+    expect(res.status).toBe(200);
+    const { expense, income } = await legs(transferId);
+    expect([expense.refAmount, income.refAmount]).toEqual(['72', '72']);
+    expect([await balance(wallet.id), await balance(euro.id)]).toEqual(['80', '16']);
+  });
+
+  it('keeps the expense and income roles when the edit starts from the income leg (upstream 1291/1378)', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const transferId = await send(wallet, savings, '30');
+    const { income } = await legs(transferId);
+    const fromIncomeRow = (
+      await alice.json<{ items: { id: string; transferId: string }[] }>('/api/transactions')
+    ).body.items.find((t) => t.id === income.id)!.transferId;
+
+    expect((await patch(fromIncomeRow, { fromAmount: '35', note: 'x' })).status).toBe(200);
+    const after = await legs(transferId);
+    expect(after.expense).toMatchObject({ accountId: wallet.id, type: 'expense', amount: '35' });
+    expect(after.income).toMatchObject({ accountId: savings.id, type: 'income', amount: '35' });
+  });
+
+  it('keeps the amount, rounded half-up, when the target moves to JPY without amounts', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const yen = await createAccount(alice, { name: 'Yen', currencyCode: 'JPY', initialBalance: '0' });
+    const transferId = await send(wallet, savings, '10.5');
+
+    const res = await patch(transferId, { toAccountId: yen.id });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ fromAmount: '10.5', toAmount: '11', toCurrencyCode: 'JPY' });
+    expect(await balance(yen.id)).toBe('11');
+  });
+
+  it('answers 422 for an empty body, the same account twice, a trashed transfer or a missing rate', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const transferId = await send(wallet, savings, '30');
+
+    expect((await patch(transferId, {})).status).toBe(422);
+    expect((await patch(transferId, { fromAccountId: wallet.id, toAccountId: wallet.id })).status).toBe(422);
+    const sameAsSource = await patch(transferId, { toAccountId: wallet.id });
+    expect(sameAsSource.status).toBe(422);
+    expect(sameAsSource.body.message).toBe('a transfer needs two different accounts');
+
+    await setBase('PLN');
+    const noRate = await patch(transferId, { time: '2025-01-01T12:00:00.000Z' });
+    expect(noRate.status).toBe(422);
+    expect(noRate.body.message).toContain('send refAmount');
+
+    await alice.json(`/api/transfers/${transferId}/trash`, { method: 'POST' });
+    const trashed = await patch(transferId, { note: 'x' });
+    expect(trashed.status).toBe(422);
+    expect(trashed.body.message).toContain('restore it first');
+    expect([await balance(wallet.id), await balance(savings.id)]).toEqual(['100', '0']);
+  });
+
+  it("answers 404 for another user's transfer, an unknown one and another user's account", async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const bobs = await createAccount(bob);
+    const transferId = await send(wallet, savings, '30');
+
+    expect((await patch(transferId, { note: 'x' }, bob)).status).toBe(404);
+    expect((await patch('missing', { note: 'x' })).status).toBe(404);
+    expect((await patch(transferId, { toAccountId: bobs.id })).status).toBe(404);
+    expect(await balance(savings.id)).toBe('30');
+  });
+
+  it('reads a transfer, also from the trash', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const transferId = await send(wallet, savings, '30');
+
+    const live = await alice.json(`/api/transfers/${transferId}`);
+    expect(live.status).toBe(200);
+    expect(live.body).toMatchObject({
+      fromAccountId: wallet.id,
+      toAccountId: savings.id,
+      note: 'rent',
+      trashed: false,
+    });
+    await alice.json(`/api/transfers/${transferId}/trash`, { method: 'POST' });
+    expect((await alice.json(`/api/transfers/${transferId}`)).body.trashed).toBe(true);
+    expect((await bob.json(`/api/transfers/${transferId}`)).status).toBe(404);
+    expect((await alice.json('/api/transfers/missing')).status).toBe(404);
+  });
+});
+
+describe('deleting transfers', () => {
+  it('deletes a trashed transfer for good and refuses a live one', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const { transferId } = (
+      await alice.json('/api/transfers', {
+        body: {
+          fromAccountId: wallet.id,
+          toAccountId: savings.id,
+          fromAmount: '30',
+          toAmount: '30',
+          time: '2026-01-10T12:00:00.000Z',
+        },
+      })
+    ).body;
+    const remove = (client: Client = alice) => client.json(`/api/transfers/${transferId}`, { method: 'DELETE' });
+
+    const live = await remove();
+    expect(live.status).toBe(409);
+    expect(live.body).toMatchObject({ error: 'ConflictError', message: 'only a transfer in the trash can be deleted' });
+
+    await alice.json(`/api/transfers/${transferId}/trash`, { method: 'POST' });
+    expect((await remove(bob)).status).toBe(404);
+    expect((await remove()).status).toBe(204);
+    expect((await alice.json(`/api/transfers/${transferId}`)).status).toBe(404);
+    expect((await alice.json<{ items: unknown[] }>('/api/transactions?trashed=true')).body.items).toHaveLength(0);
+    expect((await alice.json(`/api/accounts/${wallet.id}`)).body.currentBalance).toBe('100');
+    expect((await alice.json(`/api/accounts/${savings.id}`)).body.currentBalance).toBe('0');
+  });
+
+  it('answers 404 for an unknown transfer', async () => {
+    expect((await alice.json('/api/transfers/missing', { method: 'DELETE' })).status).toBe(404);
+  });
+});
+
 describe('tags', () => {
   const tag = async (client: Client, name: string, color?: string) =>
     (await client.json('/api/tags', { body: { name, ...(color && { color }) } })).body;

@@ -4,14 +4,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 const db = env.DB;
 const day = new Date('2026-01-10T12:00:00.000Z');
 
-async function seedAccount(id: string, userId: string, initial = '0') {
+async function seedAccount(id: string, userId: string, initial = '0', currency = 'USD') {
   await db
     .prepare(
       `INSERT INTO accounts (id, user_id, name, currency_code, initial_balance, ref_initial_balance,
                              current_balance, ref_current_balance)
-       VALUES (?, ?, 'acc', 'USD', ?, ?, ?, ?)`,
+       VALUES (?, ?, 'acc', ?, ?, ?, ?, ?)`,
     )
-    .bind(id, userId, initial, initial, initial, initial)
+    .bind(id, userId, currency, initial, initial, initial, initial)
     .run();
 }
 const balance = async (id: string) =>
@@ -22,9 +22,13 @@ beforeEach(async () => {
     db.prepare('DELETE FROM balances'),
     db.prepare('DELETE FROM transactions'),
     db.prepare('DELETE FROM accounts'),
+    db.prepare('DELETE FROM exchange_rates'),
+    db.prepare('DELETE FROM user_settings'),
     db.prepare('DELETE FROM currencies'),
   ]);
-  await db.prepare("INSERT INTO currencies (code, name) VALUES ('USD', 'US Dollar')").run();
+  await db
+    .prepare("INSERT INTO currencies (code, name) VALUES ('USD', 'US Dollar'), ('EUR', 'Euro'), ('PLN', 'Zloty')")
+    .run();
 });
 
 describe('LedgerDO', () => {
@@ -74,6 +78,75 @@ describe('LedgerDO', () => {
     });
     expect(await balance('a')).toBe('50');
     expect(await balance('b')).toBe('20');
+  });
+
+  it('runs transfer edits and deletes through the same queue: no CAS retries under parallel load', async () => {
+    await seedAccount('a', 'alice', '100');
+    await seedAccount('b', 'alice', '0');
+    const ledger = env.LEDGER.getByName('alice');
+    const { transferId } = await ledger.createTransfer({
+      fromAccountId: 'a',
+      toAccountId: 'b',
+      fromAmount: '1',
+      toAmount: '1',
+      time: day,
+    });
+    const before = await ledger.stats();
+
+    await Promise.all([
+      ...Array.from({ length: 10 }, (_, i) =>
+        ledger.updateTransfer(transferId, { fromAmount: String(i + 2), refAmount: String(i + 2) }),
+      ),
+      ...Array.from({ length: 10 }, () =>
+        ledger.createTransaction({ accountId: 'b', type: 'income', amount: '1', refAmount: '1', time: day }),
+      ),
+    ]);
+    const after = await ledger.stats();
+    expect(after.writes - before.writes).toBe(20);
+    expect(after.attempts - before.attempts).toBe(20);
+    expect(await balance('a')).toBe('89');
+    expect(await balance('b')).toBe('21');
+
+    await ledger.setTransferTrashed(transferId, true);
+    await ledger.deleteTransfer(transferId);
+    expect(await balance('a')).toBe('100');
+    expect(await balance('b')).toBe('10');
+    const legs = await db.prepare('SELECT COUNT(*) c FROM transactions WHERE transfer_id = ?').bind(transferId).first();
+    expect(legs).toEqual({ c: 0 });
+  });
+
+  it('prices a transfer inside the queue when no refAmount is sent', async () => {
+    await db.batch([
+      db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'PLN')"),
+      db.prepare(
+        `INSERT INTO exchange_rates (base_code, quote_code, date, rate)
+         VALUES ('EUR', 'USD', '2026-01-10', '1.25'), ('EUR', 'PLN', '2026-01-10', '4.5')`,
+      ),
+    ]);
+    await seedAccount('a', 'alice', '100');
+    await seedAccount('e', 'alice', '0', 'EUR');
+    const ledger = env.LEDGER.getByName('alice');
+
+    const { transferId } = await ledger.createTransfer({
+      fromAccountId: 'a',
+      toAccountId: 'e',
+      fromAmount: '10',
+      toAmount: '8',
+      time: day,
+    });
+    const { results } = await db
+      .prepare('SELECT ref_amount r FROM transactions WHERE transfer_id = ?')
+      .bind(transferId)
+      .all<{ r: string }>();
+    // 10 USD at 4.5 / 1.25 = 3.6 PLN per USD.
+    expect(results.map((row) => row.r)).toEqual(['36', '36']);
+
+    await ledger.updateTransfer(transferId, { fromAmount: '20', toAmount: '16' });
+    const edited = await db
+      .prepare('SELECT ref_amount r FROM transactions WHERE transfer_id = ?')
+      .bind(transferId)
+      .all<{ r: string }>();
+    expect(edited.results.map((row) => row.r)).toEqual(['72', '72']);
   });
 
   it("cannot write to another user's account", async () => {

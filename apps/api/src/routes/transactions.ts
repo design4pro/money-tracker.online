@@ -5,12 +5,14 @@ import { z } from 'zod';
 import { schema } from '@mt/db';
 import { NotFoundError } from '@mt/ledger';
 import { descendantIds } from '@mt/shared';
+import { updateTransferBody } from '@mt/shared/transfers';
 
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
 import { assertOwnCategory } from '../lib/ownership';
 import { accountCurrency, computeRefAmount } from '../lib/ref-amount';
 import { hasSplits, splitsByTransaction } from '../lib/splits';
+import { readTransferDto } from '../lib/transfers';
 import { isoDateTime, moneyString, validate } from '../lib/validation';
 
 /** Keeps the `IN (...)` list within D1's bound-parameter limit. */
@@ -270,20 +272,29 @@ export const transactionsRoute = new Hono<AppEnv>()
     await c.env.LEDGER.getByName(c.get('userId')).restoreTransaction(c.req.param('id'));
     return c.body(null, 204);
   })
+  /** Without `refAmount` the ledger prices the source amount itself, in the base currency current at write time. */
   .post('/transfers', validate('json', transferBody), async (c) => {
-    const db = getDb(c.env.DB);
-    const userId = c.get('userId');
-    const body = c.req.valid('json');
-    const refAmount =
-      body.refAmount ??
-      (await computeRefAmount(db, {
-        userId,
-        currencyCode: await accountCurrency(db, userId, body.fromAccountId),
-        amount: body.fromAmount,
-        time: body.time,
-      }));
-    const result = await c.env.LEDGER.getByName(userId).createTransfer({ ...body, refAmount });
+    const result = await c.env.LEDGER.getByName(c.get('userId')).createTransfer(c.req.valid('json'));
     return c.json(result, 201);
+  })
+  .get('/transfers/:transferId', async (c) => {
+    return c.json(await readTransferDto(getDb(c.env.DB), c.get('userId'), c.req.param('transferId')));
+  })
+  /** Edits both legs and every affected account balance in one atomic step; answers the whole transfer. */
+  .patch('/transfers/:transferId', validate('json', updateTransferBody), async (c) => {
+    const userId = c.get('userId');
+    const transferId = c.req.param('transferId');
+    const { time, ...body } = c.req.valid('json');
+    await c.env.LEDGER.getByName(userId).updateTransfer(transferId, {
+      ...body,
+      ...(time !== undefined && { time: new Date(time) }),
+    });
+    return c.json(await readTransferDto(getDb(c.env.DB), userId, transferId));
+  })
+  /** Deletes a transfer for good; only a transfer in the trash qualifies (409 otherwise). */
+  .delete('/transfers/:transferId', async (c) => {
+    await c.env.LEDGER.getByName(c.get('userId')).deleteTransfer(c.req.param('transferId'));
+    return c.body(null, 204);
   })
   /** A transfer is trashed and restored as a whole: both legs and both balances move together. */
   .post('/transfers/:transferId/trash', async (c) => {
