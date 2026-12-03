@@ -380,8 +380,9 @@ function declaration(sf: ts.SourceFile, name: string): { sf: ts.SourceFile; node
 
 /**
  * How `sf` refers to React's boundaries: the local names of `Suspense` and `Activity` imported from 'react' (aliases
- * included), and the names bound to the whole 'react' module (`import * as React`, `import React`), whose
- * `.Suspense` and `.Activity` count too.
+ * included) or destructured from the module at the top level (`const { Suspense: S } = React`), and the names bound to
+ * the whole 'react' module (`import * as React`, `import React`, `const R = React`), whose `.Suspense` and `.Activity`
+ * count too.
  */
 function reactBoundaryBindings(sf: ts.SourceFile): { names: Set<string>; modules: Set<string> } {
   const names = new Set<string>();
@@ -400,17 +401,44 @@ function reactBoundaryBindings(sf: ts.SourceFile): { names: Set<string>; modules
       }
     }
   }
+  const declarations = sf.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => [...statement.declarationList.declarations]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const decl of declarations) {
+      const init = decl.initializer && unwrapParentheses(decl.initializer);
+      if (!init || !ts.isIdentifier(init) || !modules.has(init.text)) continue;
+      if (ts.isIdentifier(decl.name) && !modules.has(decl.name.text)) {
+        modules.add(decl.name.text);
+        grew = true;
+      } else if (ts.isObjectBindingPattern(decl.name)) {
+        for (const el of decl.name.elements) {
+          const key = el.propertyName ?? el.name;
+          if (!ts.isIdentifier(key) || !ts.isIdentifier(el.name) || !BOUNDARIES.has(key.text)) continue;
+          if (!names.has(el.name.text)) {
+            names.add(el.name.text);
+            grew = true;
+          }
+        }
+      }
+    }
+  }
   return { names, modules };
+}
+
+function unwrapParentheses(node: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(node) ? unwrapParentheses(node.expression) : node;
 }
 
 /**
  * Walks every top-level declaration `start` refers to, transitively, and returns where it first meets React's
  * `<Suspense>` or `<Activity>` (as a tag, `React.Suspense`, an alias or `createElement(Suspense)`). Only names bound to
- * an import from 'react' count, so an icon or a component of the app that happens to be called `Activity` does not.
- * It follows named, default and
- * namespace imports and re-exports of the app's own modules (`~/`, relative paths). It does not look inside packages
- * (`@mt/shared`, Radix and the rest of node_modules) or modules loaded with a dynamic `import()`, so a boundary
- * rendered there goes unnoticed.
+ * 'react' in the same file count, so an icon or a component of the app that happens to be called `Activity` does not.
+ * It follows named, default and namespace imports and re-exports of the app's own modules (`~/`, relative paths). It
+ * does not look inside packages (`@mt/shared`, Radix and the rest of node_modules) or modules loaded with a dynamic
+ * `import()`, so a boundary rendered there goes unnoticed. One gap is accepted: an app module that re-exports React's
+ * boundary (`export { Suspense } from 'react'`) and a component that imports it from there is not flagged.
  */
 function findBoundary(start: { sf: ts.SourceFile; node: ts.Node }): string | undefined {
   const seen = new Set<ts.Node>();
@@ -429,14 +457,12 @@ function findBoundary(start: { sf: ts.SourceFile; node: ts.Node }): string | und
         if (file) queue.push({ sf: parse(file), node: parse(file) });
         return;
       }
-      if (
-        ts.isPropertyAccessExpression(child) &&
-        ts.isIdentifier(child.expression) &&
-        react.modules.has(child.expression.text) &&
-        BOUNDARIES.has(child.name.text)
-      ) {
-        hit = `${relative(src, sf.fileName)} uses ${child.expression.text}.${child.name.text}`;
-        return;
+      if (ts.isPropertyAccessExpression(child) && BOUNDARIES.has(child.name.text)) {
+        const object = unwrapParentheses(child.expression);
+        if (ts.isIdentifier(object) && react.modules.has(object.text)) {
+          hit = `${relative(src, sf.fileName)} uses ${object.text}.${child.name.text}`;
+          return;
+        }
       }
       if (ts.isIdentifier(child)) {
         const parent = child.parent;
