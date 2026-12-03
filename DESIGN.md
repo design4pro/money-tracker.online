@@ -312,7 +312,7 @@ Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pi
   - Legend swatches differ in shape as well as colour.
   - The cash-flow chart is 12rem tall. On Analytics, where its card spans the page, it is 18rem from 768px, so the bars do not look flat.
   - When month labels do not all fit, every second (or third) one shows, evenly spaced from the first month (`interval="equidistantPreserveStart"`).
-  - Plot values are numbers only for drawing. Every figure a reader sees (tooltip, legend, the table beside the chart) comes from the original decimal string through `formatMoney`.
+  - Plot values are numbers only for drawing. Every figure a reader sees (tooltip, legend, the table beside the chart) comes from the original decimal string through `Money`, so Hide amounts masks it.
 
 ### Named Rules
 
@@ -417,7 +417,7 @@ State changes (colour, background, shadow) take 100ms (`--default-transition-dur
 - **Outline:** a page's own "Add …" button and other main toolbar actions. A `control` background with a `border-input` border; hover is `tint`.
 - **Forms on a page** (Settings, Import and export, and the add forms still above lists) submit with an outline button. Only a dialog's submit button is orange.
 - **Secondary / Ghost:** less important actions and links styled as buttons ("Show trash", "Clear all"). Secondary is `fill`; ghost has no background until hover (`tint`).
-- **Destructive:** only inside a confirmation dialog, never directly in a row.
+- **Destructive:** as a button, only inside a confirmation dialog, never directly in a row. In a menu, a destructive item (Delete in `RowActions`, Sign out in the account menu) is `text-danger`, comes last after a separator, and is highlighted with `danger-tint`. Sign out asks for no confirmation, because nothing is lost.
 - **Focus:** a 3px `focus` ring (blue) on every control, also on destructive buttons, sidebar rows and the marketing site's buttons. shadcn draws 2px in the sidebar; `sidebar.tsx` marks the change. Elements without their own ring get a 2px outline offset by 2px.
 
 ### Row actions
@@ -425,6 +425,7 @@ State changes (colour, background, shadow) take 100ms (`--default-transition-dur
 Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one icon button for the most common action (Edit, or Record for a recurring payment), then a "…" menu with the rest. Destructive items come last, after a separator, in `text-danger`; their focused background is `danger-tint`.
 
 - Accessible names: the icon button is "Edit account Savings"; the menu button is "More actions for account Savings"; menu items are named by their label. A transfer leg's actions act on the whole transfer, so its names say "transfer": "Edit transfer Rainy day", which opens "Edit transfer". A transfer with no note is named by its amount and accounts, the same way as its delete title: "Edit transfer USD 2,340.10 from Main current account to Credit card". It is never named by its id. One helper, `transferName` in `lib/transfers.ts`, names the Edit, More actions and Restore buttons.
+- While amounts are hidden, a transfer named by its amount drops the amount: "Edit transfer from Main current account to Credit card", "Delete the transfer sent from Main current account?".
 - A note in a name or a title is cut to 60 characters at a word break and ends with "…" (`shortenNote`). Characters count as they read (grapheme clusters), so a flag or a family emoji is never split. Trailing spaces and punctuation before the "…" are dropped, unless the note is nothing else. Notes can be 2048 characters long; a full one would fill the dialog title, and screen readers would read all of it.
 - Dialog and sheet titles (`ConfirmDialog`, `FormDialog`) use `wrap-anywhere`, so a long word with no spaces (a pasted URL, a bank reference, a row of dots) breaks inside the word and never pushes the buttons off the dialog or the screen.
 - With `collapse`, the icon button hides in the list layout (below a 48rem container) and its action appears first in the menu. Use this when the row is short of space.
@@ -465,7 +466,15 @@ A page that can filter its list has an outline "Filters" button with a count bad
 - Money is a decimal string from the API. It is never turned into a JS number; `Intl.NumberFormat` formats the string directly.
 - **Rounding:** the amount is rounded with big.js to the currency's decimals (2 for USD, 3 for KWD, 0 for JPY) before the sign is chosen. So −0.004 USD shows as "USD 0.00", never as a negative zero. Codes Intl does not know keep every decimal.
 - **Bad input:** a value that is not a decimal shows as "—".
+- **Hide amounts:** the eye button in the sidebar footer replaces every `Money` with "••••".
+  - The whole output goes: no figure, sign, currency code, "≈", or success or danger colour. The dots are `text-subtle`, at the size and weight of the place they sit in. Screen readers hear "amount hidden".
+  - No letter spacing and no minimum width. Number columns keep their fixed widths, so nothing moves in a table.
+  - Text outside `Money` stays: percentages, progress bars, chart bars and words such as "over".
+  - Fields in dialogs and panels stay usable. Three exceptions: Budget's "Assigned" field shows a saved amount at rest, so while hidden it becomes the masked `Money`; "Adjust balance" leaves out its "Current balance" sentence; "Left to assign" in the splits editor stays visible (`AmountsShown`), because the user is working with it.
+  - The choice is saved in `mt_sidebar` (`ha`), so the server renders the masked state on first paint.
 - **Marketing site:** sample amounts use the same format ("−EUR 48.20", "+EUR 3,200.00"), in Inter with tabular figures. The hero's sample card is only as tall as its rows and sits centred beside the text at 768px and wider.
+
+**The Whole Mask Rule.** A hidden amount hides its figure, sign, currency and colour together. Masking happens only in `Money` (and in transfer names), so an amount printed any other way would leak. `test/amount-output.test.ts` keeps `formatMoney` and `toLocaleString` out of components and a `formatter` on every chart tooltip.
 
 ### Dates, percents and counts
 
@@ -505,7 +514,7 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 - **Sidebar**
   - shadcn `Sidebar variant="inset"`, 20rem wide on desktop, so account names fit next to their balances; the phone sheet keeps shadcn's 18rem. No icon rail: Ctrl/Cmd+B hides it.
   - The frame is `recessed`. The page panel stays `canvas` (not shadcn's `base`), rounded 0.75rem, with a `line` ring and `shadow-xs`.
-  - Order: logo; Main (Dashboard, Accounts, Transactions, Planning ▸ Budget/Goals/Recurring, Analytics); ACCOUNTS; a separator; footer with Settings and the user row.
+  - Order: logo; Main (Dashboard, Accounts, Transactions, Planning ▸ Budget/Goals/Recurring, Analytics); ACCOUNTS; a separator; footer with the Settings row, then the account menu and the Hide amounts button.
   - Rows are 36px (44px on touch), sub-items and group triggers included.
   - Half Fill Hover Rule on every row and sidebar icon button, also on an open Planning trigger.
   - **The current page is a raised pill** (`CURRENT_PILL` in `components/sidebar-parts.tsx`), on top-level items, Planning sub-items, account rows and Settings alike:
@@ -520,14 +529,17 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
   - Focus ring 3px, the logo link included. The logo link is 36px tall, 44px on touch. It never sets `aria-current`: it leads to the dashboard but is not its navigation item.
   - **Phone sheet focus:** it opens with focus on its first item, the logo link (Radix would skip links and start on Planning). When it closes, by Escape, a tap outside or a link, focus goes back to what opened it, or else to the sidebar toggle.
   - Icon-button tooltips in the sidebar use `SidebarTip`. In the phone sheet, one Escape closes the tooltip and the sheet together.
-  - Footer: Settings, then the user row (avatar, email, "Sign out" icon button). When the session did not load there is no email, so "Sign out" becomes a full row with its label.
+  - **Footer:** the Settings row, then one row with the account menu (fills the width) and the Hide amounts button. The eye button lines up with the "+" (Add account) button above it.
+  - **Account menu:** a sidebar row with the avatar, the email (`text-default`, truncates) and a `ChevronUp` in `text-subtle`. Its name is "{email}, account menu"; without a session it shows a `UserRound` icon and "Account" and is named "Account menu". The name is an `aria-label` built from the visible text, so it always starts with it (WCAG 2.5.3); a visually hidden span would be read as a block, with a space before the comma. It opens a `DropdownMenu` above itself, as wide as the row (at least 14rem): the full email (wraps), a separator, then "Sign out" (destructive). The menu is not modal, as in `RowActions`. Hover and open: `fill` at 50%. It never takes the current pill. Settings stays a row, because it has sub-pages and a current state. Items are added only when their page exists.
+  - **Hide amounts button:** a ghost `icon-sm` button with the Half Fill hover. The icon shows the state (`Eye` while amounts show, `EyeOff` while hidden); the name and tooltip say what a click does ("Hide amounts" / "Show amounts"). No `aria-pressed`. On phones it is in the sheet's footer only.
   - The logo's mark, the row icons, the group chevrons and the avatars all start 24px from the sidebar's left edge.
   - The separator above the footer has the same 8px inset on both sides.
 - **ACCOUNTS section**
-  - Section label: 12px, medium, uppercase, `tracking-wider`, `text-subtle`.
+  - Section label: "Accounts", 12px, medium, uppercase, `tracking-wider`, `text-subtle`. With at least one group shown it is a button that collapses every shown group when any is open, and expands them all otherwise. It hugs its text and a 14px `ChevronsUpDown` (no full-width fill, so it does not look like a nav row); hover is `fill` at 50% with `text-default`; 32px tall (44px on touch); 3px focus ring. Its name starts with the visible word: "Accounts, collapse all groups" / "Accounts, expand all groups" (an `aria-label` built from the same word), with `aria-expanded`. One cookie write per click. No tooltip. With no groups it is plain text.
   - Header controls: "…" options and "+" add, ghost `icon-sm`, with tooltips.
   - One collapsible group per account type, in `ACCOUNT_CATEGORIES` order, open by default, remembered per browser.
-  - Group row: a leading chevron (rotates 90°, 100ms, instant with reduced motion); the plural type name in 13px medium `text-subtle` (truncates); the total in 13px medium tabular `text-default` (never truncates).
+  - Group row: a leading chevron (rotates 90°, 100ms, instant with reduced motion) at the 24px edge; the type icon (16px, `text-subtle`, `aria-hidden`) 8px after it; the plural type name in 13px medium `text-subtle` (truncates); the total in 13px medium tabular `text-default` (never truncates).
+  - Type icons: `ACCOUNT_GROUP_ICONS` (`lib/account-group-icons.ts`), one lucide icon per type plus "Other". Never a nav icon or an icon a sidebar control uses.
   - Account row: `AccountAvatar`, the name in 14px (truncates, `title`), the balance in 13px `text-subtle` through `Money`.
   - Empty: "Your accounts show up here. Add an account". Hidden zeros: "Show N zero-balance accounts". Pressing it removes the button, so focus moves to the first account it brought back, or to "Account list options" when that account sits in a closed group.
 - **Group totals**
@@ -536,11 +548,13 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
   - "≈" (`text-subtle`, no-break space) before the figure when any account was converted. Screen readers hear "approximately".
   - A zero total is shown in `text-subtle`. No total when there is no base currency and the group mixes currencies.
   - Negative totals follow the Money Level rule.
+  - While amounts are hidden: "••••" in `text-subtle`, without "≈".
 - **Account avatar** (`components/account-avatar.tsx`)
   - shadcn `Avatar`, 20px, one upper-case letter in `text-xs font-medium text-strong`, on `bg-chart-N/25`.
   - N = 1 + (sum of the account id's UTF-16 code units mod 6).
   - Always `aria-hidden`. Colour helps scanning; it never identifies an account.
   - Only the sidebar uses it today. Any new list of accounts uses it too, so an account keeps the same tint everywhere.
+- **Nav growth rule:** a nav item gets sub-items only when it has 2 or more real pages. Never a dead link or a "coming soon" item. The section has no page of its own; the bottom bar goes to its first child; it uses the same `children` pattern as Planning. Each section opens on its own (not an accordion) and remembers its state in `mt_sidebar`.
 - **Section nav (Settings, Planning)**
   - A wrapping row of ghost `sm` links above the page heading. Hover is `fill` at 50%. The current link (`aria-current="page"`) is `fill`, medium.
   - Not shadcn `Tabs`, because each item is its own page. Not a segmented track, because it must wrap.
@@ -574,6 +588,7 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 - **Do** put add and edit forms in a `FormDialog`, and confirm every delete in a `ConfirmDialog`.
 - **Do** use `RowActions` for row actions: one icon button plus a "…" menu.
 - **Do** check every changed screen at 375px and 1280px, in light and dark mode.
+- **Do** give every `ChartTooltipContent` a `formatter` that prints amounts through `Money`.
 
 ### Don't:
 
@@ -584,3 +599,4 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 - **Don't** let anything scroll the page sideways at 375px.
 - **Don't** add colours, font sizes or shadows outside this file and `apps/web/src/tokens.css`; add the token in both first.
 - **Don't** use a palette class, a hex value or a `dark:` colour class in a component.
+- **Don't** call `formatMoney` outside `Money`; Hide amounts cannot mask it.
