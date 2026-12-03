@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { addAccount, navigateTo, openDialog, rowAction, signUp } from './helpers';
 
-test('a transfer moves money between accounts and is trashed and restored as a pair', async ({ page }) => {
+/** Signs up, adds Wallet (100) and Savings (0), and moves 30 from Wallet to Savings with the note "Rainy day". */
+async function setUpTransfer(page: Page) {
   await signUp(page);
   await addAccount(page, 'Wallet', '100');
   await addAccount(page, 'Savings', '0');
@@ -20,16 +21,22 @@ test('a transfer moves money between accounts and is trashed and restored as a p
   await dialog.getByLabel('Transfer note').fill('Rainy day');
   await dialog.getByRole('button', { name: 'Transfer', exact: true }).click();
   await expect(dialog).toBeHidden();
+}
+
+async function expectBalances(page: Page, wallet: string, savings: string) {
+  await navigateTo(page, 'Accounts');
+  await expect(page.getByRole('row', { name: new RegExp(`Wallet.*USD\\s${wallet}`) })).toBeVisible();
+  await expect(page.getByRole('row', { name: new RegExp(`Savings.*USD\\s${savings}`) })).toBeVisible();
+}
+
+test('a transfer moves money between accounts and is trashed and restored as a pair', async ({ page }) => {
+  await setUpTransfer(page);
 
   // Each leg shows the "Transfer" label, its own account and a signed amount: out of Wallet, into Savings.
   await expect(page.getByRole('row', { name: /Transfer Rainy day Wallet −USD\s30\.00/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Transfer Rainy day Savings \+USD\s30\.00/ })).toBeVisible();
-  // A transfer leg has no Edit button, no Edit item in its menu and no bulk checkbox.
-  await expect(page.getByRole('button', { name: /Edit transaction Rainy day/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'More actions for transaction Rainy day' }).first().click();
-  await expect(page.getByRole('menuitem', { name: 'Move to trash' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  // A transfer leg can be edited, but has no bulk checkbox: its legs only change together.
+  await expect(page.getByRole('button', { name: 'Edit transaction Rainy day' })).toHaveCount(2);
   await expect(page.getByRole('checkbox', { name: /Select transaction Rainy day/ })).toHaveCount(0);
 
   await rowAction(page, 'transaction Rainy day', 'Move to trash');
@@ -41,7 +48,49 @@ test('a transfer moves money between accounts and is trashed and restored as a p
   await page.getByRole('link', { name: 'Show trash' }).click();
   await page.getByRole('button', { name: 'Restore transaction Rainy day' }).first().click();
   await expect(page.getByText('The trash is empty.')).toBeVisible();
-  await navigateTo(page, 'Accounts');
-  await expect(page.getByRole('row', { name: /Wallet.*USD\s70\.00/ })).toBeVisible();
-  await expect(page.getByRole('row', { name: /Savings.*USD\s30\.00/ })).toBeVisible();
+  await expectBalances(page, '70\\.00', '30\\.00');
+});
+
+test('a transfer is edited as a pair', async ({ page }) => {
+  await setUpTransfer(page);
+
+  const dialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Edit transaction Rainy day' }).first(),
+    'Edit transfer',
+  );
+  await expect(dialog.getByLabel('Amount sent')).toHaveValue('30');
+  await expect(dialog.getByLabel('Transfer note')).toHaveValue('Rainy day');
+
+  // The same account on both sides is refused by the API, and the dialog shows why.
+  await dialog.getByLabel('To account').selectOption({ label: 'Wallet (USD)' });
+  await dialog.getByRole('button', { name: 'Save transfer' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('a transfer needs two different accounts');
+
+  await dialog.getByLabel('To account').selectOption({ label: 'Savings (USD)' });
+  await dialog.getByLabel('Amount sent').fill('45');
+  await dialog.getByLabel('Transfer note').fill('Emergency fund');
+  await dialog.getByRole('button', { name: 'Save transfer' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(page.getByRole('row', { name: /Transfer Emergency fund Wallet −USD\s45\.00/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Transfer Emergency fund Savings \+USD\s45\.00/ })).toBeVisible();
+  await expectBalances(page, '55\\.00', '45\\.00');
+});
+
+test('a trashed transfer is deleted for good', async ({ page }) => {
+  await setUpTransfer(page);
+  await rowAction(page, 'transaction Rainy day', 'Move to trash');
+  await expect(page.getByText('No transactions yet.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Show trash' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Trash' })).toBeVisible();
+  await rowAction(page, 'transaction Rainy day', 'Delete permanently');
+  const confirm = page.getByRole('dialog', { name: 'Delete this transfer permanently?' });
+  await expect(confirm).toContainText('Both legs are removed. This cannot be undone.');
+  await confirm.getByRole('button', { name: 'Delete transfer' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(page.getByText('The trash is empty.')).toBeVisible();
+
+  await expectBalances(page, '100\\.00', '0\\.00');
 });

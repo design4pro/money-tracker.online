@@ -7,18 +7,24 @@ import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
 
-import type { AccountDto } from '@mt/shared';
+import type { AccountDto, TransferDto } from '@mt/shared';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** Moves money between two accounts; the received amount is asked for only when the currencies differ. */
+/**
+ * Moves money between two accounts; the received amount is asked for only when the currencies differ.
+ * With `transfer` it edits that transfer: both legs change together.
+ */
 export function TransferForm({
   accounts,
+  transfer,
   onDone,
   onCancel,
   bare = false,
 }: {
   accounts: AccountDto[];
+  /** The transfer to edit; without it the form creates a new one. */
+  transfer?: TransferDto;
   onDone: () => void | Promise<void>;
   onCancel: () => void;
   /** Renders only the form, for a host (such as a dialog) that supplies the frame and the title. */
@@ -28,8 +34,9 @@ export function TransferForm({
   const firstField = useRef<HTMLSelectElement>(null);
   // The form appears on demand, so focus moves into it (WCAG 2.4.3).
   useEffect(() => firstField.current?.focus(), []);
-  const [fromId, setFromId] = useState(accounts[0]?.id ?? '');
-  const [toId, setToId] = useState(accounts[1]?.id ?? '');
+  const [fromId, setFromId] = useState(transfer?.fromAccountId ?? accounts[0]?.id ?? '');
+  const [toId, setToId] = useState(transfer?.toAccountId ?? accounts[1]?.id ?? '');
+  const initialDate = transfer ? transfer.time.slice(0, 10) : today();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -42,18 +49,28 @@ export function TransferForm({
     const form = event.currentTarget;
     const data = new FormData(form);
     const fromAmount = String(data.get('fromAmount')).trim();
+    const date = String(data.get('date'));
+    const fields = {
+      fromAccountId: fromId,
+      toAccountId: toId,
+      fromAmount,
+      toAmount: crossCurrency ? String(data.get('toAmount')).trim() : fromAmount,
+      note: String(data.get('note')).trim() || null,
+    };
+    const time = `${date}T12:00:00.000Z`;
     setError(null);
     setPending(true);
     try {
-      await apiSend('POST', '/api/transfers', {
-        fromAccountId: fromId,
-        toAccountId: toId,
-        fromAmount,
-        toAmount: crossCurrency ? String(data.get('toAmount')).trim() : fromAmount,
-        time: `${String(data.get('date'))}T12:00:00.000Z`,
-        note: String(data.get('note')).trim() || null,
-      });
-      form.reset();
+      if (transfer) {
+        // An untouched date keeps the transfer's exact time.
+        await apiSend('PATCH', `/api/transfers/${transfer.transferId}`, {
+          ...fields,
+          ...(date !== initialDate && { time }),
+        });
+      } else {
+        await apiSend('POST', '/api/transfers', { ...fields, time });
+        form.reset();
+      }
       await onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
@@ -86,27 +103,35 @@ export function TransferForm({
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-date`}>Transfer date</FieldLabel>
-        <Input id={`${id}-date`} name="date" type="date" required defaultValue={today()} />
+        <Input id={`${id}-date`} name="date" type="date" required defaultValue={initialDate} />
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-amount`}>Amount sent{from ? ` (${from.currencyCode})` : ''}</FieldLabel>
-        <Input id={`${id}-amount`} name="fromAmount" inputMode="decimal" required />
+        <Input id={`${id}-amount`} name="fromAmount" inputMode="decimal" required defaultValue={transfer?.fromAmount} />
       </Field>
       {crossCurrency && (
         <Field>
           <FieldLabel htmlFor={`${id}-received`}>Amount received{to ? ` (${to.currencyCode})` : ''}</FieldLabel>
-          <Input id={`${id}-received`} name="toAmount" inputMode="decimal" required />
+          <Input
+            id={`${id}-received`}
+            name="toAmount"
+            inputMode="decimal"
+            required
+            defaultValue={
+              transfer && transfer.fromCurrencyCode !== transfer.toCurrencyCode ? transfer.toAmount : undefined
+            }
+          />
         </Field>
       )}
       <Field>
         <FieldLabel htmlFor={`${id}-note`}>Transfer note</FieldLabel>
-        <Input id={`${id}-note`} name="note" maxLength={2048} />
+        <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transfer?.note ?? undefined} />
       </Field>
       <div className="grid gap-4 sm:col-span-3">
         <FormError message={error} />
         <div className="flex gap-2">
           <Button type="submit" disabled={pending} className="justify-self-start">
-            Transfer
+            {transfer ? 'Save transfer' : 'Transfer'}
           </Button>
           <Button type="button" variant="outline" onClick={onCancel} className="justify-self-start">
             Cancel

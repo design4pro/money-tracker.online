@@ -59,6 +59,8 @@ interface Props {
   onEdit?: (transaction: TransactionDto) => void;
   onTrash?: (transaction: TransactionDto) => void;
   onRestore?: (transaction: TransactionDto) => void;
+  /** Adds "Delete permanently" to the rows that are transfer legs. */
+  onDeleteTransfer?: (transaction: TransactionDto) => void;
   emptyText?: string;
   /** Adds a checkbox column; the owner keeps the selected ids. */
   selection?: {
@@ -80,6 +82,7 @@ export function TransactionsTable({
   onEdit,
   onTrash,
   onRestore,
+  onDeleteTransfer,
   emptyText = 'No transactions yet.',
   selection,
   loadPage = (data) => listTransactionsFn({ data }),
@@ -92,7 +95,7 @@ export function TransactionsTable({
   const payeeNames = new Map(payees.map((payee) => [payee.id, payee.name]));
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const selectable = items.filter((t) => !t.transferId);
-  const hasActions = Boolean(onEdit || onTrash || onRestore);
+  const hasActions = Boolean(onEdit || onTrash || onRestore || onDeleteTransfer);
   const at = selection ? 1 : 0;
 
   async function loadMore() {
@@ -173,6 +176,13 @@ export function TransactionsTable({
                 destructive: true,
                 onSelect: () => onTrash(transaction),
               });
+            if (onDeleteTransfer && transaction.transferId)
+              actions.push({
+                label: 'Delete permanently',
+                icon: Trash2,
+                destructive: true,
+                onSelect: () => onDeleteTransfer(transaction),
+              });
             return (
               <TableRow
                 key={transaction.id}
@@ -232,7 +242,7 @@ export function TransactionsTable({
                       primary={
                         onRestore
                           ? { label: 'Restore', icon: RotateCcw, onSelect: () => onRestore(transaction) }
-                          : onEdit && !transaction.transferId
+                          : onEdit
                             ? { label: 'Edit', icon: Pencil, onSelect: () => onEdit(transaction) }
                             : undefined
                       }

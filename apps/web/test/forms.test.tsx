@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccountDto, CategoryDto, TransactionDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, TransactionDto, TransferDto } from '@mt/shared';
 
 const { apiSend, apiGet } = vi.hoisted(() => ({ apiSend: vi.fn(), apiGet: vi.fn() }));
 vi.mock('~/lib/api-client', () => ({
@@ -463,6 +463,83 @@ describe('TransferForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('two different accounts');
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  describe('editing', () => {
+    const transfer: TransferDto = {
+      transferId: 'tr1',
+      fromTransactionId: 'l1',
+      toTransactionId: 'l2',
+      fromAccountId: 'b',
+      toAccountId: 'c',
+      fromCurrencyCode: 'USD',
+      toCurrencyCode: 'USD',
+      fromAmount: '30',
+      toAmount: '30',
+      refAmount: '30',
+      time: '2026-01-10T08:15:00.000Z',
+      note: 'Rainy day',
+      trashed: false,
+    };
+    const accounts = [acc('a', 'Wallet', 'USD'), acc('b', 'Savings', 'USD'), acc('c', 'Cash', 'USD')];
+
+    it('starts with the transfer and saves both legs with PATCH', async () => {
+      apiSend.mockResolvedValue({});
+      const onDone = vi.fn();
+      render(<TransferForm accounts={accounts} transfer={transfer} onDone={onDone} onCancel={vi.fn()} />);
+      expect(screen.getByLabelText('From account')).toHaveValue('b');
+      expect(screen.getByLabelText('To account')).toHaveValue('c');
+      expect(screen.getByLabelText('Transfer date')).toHaveValue('2026-01-10');
+      expect(screen.getByLabelText(/Amount sent/)).toHaveValue('30');
+      expect(screen.getByLabelText('Transfer note')).toHaveValue('Rainy day');
+      expect(screen.queryByLabelText(/Amount received/)).not.toBeInTheDocument();
+
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'a');
+      await userEvent.clear(screen.getByLabelText(/Amount sent/));
+      await userEvent.type(screen.getByLabelText(/Amount sent/), '45');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', {
+        fromAccountId: 'b',
+        toAccountId: 'a',
+        fromAmount: '45',
+        toAmount: '45',
+        note: 'Rainy day',
+      });
+      expect(onDone).toHaveBeenCalled();
+      expect(screen.getByLabelText(/Amount sent/)).toHaveValue('45');
+    });
+
+    it('sends the time only when the date changed', async () => {
+      apiSend.mockResolvedValue({});
+      render(<TransferForm accounts={accounts} transfer={transfer} onDone={vi.fn()} onCancel={vi.fn()} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend.mock.calls[0]![2]).not.toHaveProperty('time');
+
+      const date = screen.getByLabelText('Transfer date');
+      await userEvent.clear(date);
+      await userEvent.type(date, '2026-02-03');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend.mock.calls[1]![2]).toMatchObject({ time: '2026-02-03T12:00:00.000Z' });
+    });
+
+    it('shows the received amount only for two currencies', async () => {
+      apiSend.mockResolvedValue({});
+      render(
+        <TransferForm
+          accounts={[acc('a', 'Wallet', 'USD'), acc('p', 'Zloty', 'PLN')]}
+          transfer={{ ...transfer, fromAccountId: 'a', toAccountId: 'p', toCurrencyCode: 'PLN', toAmount: '108' }}
+          onDone={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.getByLabelText(/Amount received \(PLN\)/)).toHaveValue('108');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith(
+        'PATCH',
+        '/api/transfers/tr1',
+        expect.objectContaining({ fromAmount: '30', toAmount: '108' }),
+      );
+    });
   });
 });
 

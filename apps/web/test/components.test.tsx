@@ -325,25 +325,44 @@ describe('AccountsTable actions', () => {
 });
 
 describe('TransactionsTable transfer legs', () => {
-  it('marks transfer legs, offers no edit or bulk selection, and still trashes them', async () => {
+  it('marks transfer legs, offers edit but no bulk selection, and still trashes them', async () => {
+    const onEdit = vi.fn();
     const onTrash = vi.fn();
     render(
       <TransactionsTable
         accounts={[account]}
         categories={[]}
         initialPage={{ items: [tx({ transferId: 'tr1', note: null })], nextCursor: null }}
-        onEdit={vi.fn()}
+        onEdit={onEdit}
         onTrash={onTrash}
         selection={{ selected: new Set(), onToggle: vi.fn(), onToggleAll: vi.fn() }}
       />,
     );
     expect(screen.getByText('Transfer')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /Select transaction/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Edit transaction/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit transaction t1' }));
+    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
     await userEvent.click(screen.getByRole('button', { name: /More actions for transaction/ }));
-    expect(screen.queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Move to trash' }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
+  });
+
+  it('offers Delete permanently for a trashed leg only', async () => {
+    const onDeleteTransfer = vi.fn();
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        categories={[]}
+        filters={{ trashed: true }}
+        initialPage={{ items: [tx({ id: 'leg', transferId: 'tr1', note: 'Rent' }), tx({})], nextCursor: null }}
+        onRestore={vi.fn()}
+        onDeleteTransfer={onDeleteTransfer}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'More actions for transaction Coffee' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for transaction Rent' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete permanently' }));
+    expect(onDeleteTransfer).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
   });
 });
 
