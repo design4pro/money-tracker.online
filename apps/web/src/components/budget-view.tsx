@@ -40,8 +40,10 @@ const LIST = {
   row: '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_fit-content(50%)_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-1.5 @max-3xl:px-3 @max-3xl:py-3',
   name: '@max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:p-0',
   assigned: '@max-3xl:col-span-2 @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:p-0',
-  // Carried in and Spent share the third line. Each breaks after its label, and a still wider amount after its
-  // currency code, so a long amount wraps instead of running into the other one.
+  // Carried in and Spent share the third line. Below a 30rem container each label sits above its amount, while
+  // amounts show and while hidden alike, so the row's height does not depend on how wide the amounts are. Wider, each
+  // breaks after its label if it must. An amount still wider than its column breaks after its currency code, so it
+  // wraps instead of running into the other one.
   carried:
     '@max-3xl:col-start-1 @max-3xl:row-start-3 @max-3xl:p-0 @max-3xl:text-left @max-3xl:text-caption @max-3xl:whitespace-normal @max-3xl:text-muted-foreground',
   spent:
@@ -52,12 +54,18 @@ const LIST = {
 
 /**
  * A column's name, written next to the figure only in the list layout, where the header row is hidden. It stays
- * quiet (regular weight, muted) in every row, the total included, so only the figures carry weight.
+ * quiet (regular weight, muted) in every row, the total included, so only the figures carry weight. With `stack` it
+ * sits on its own line above the figure below a 30rem container.
  */
-function ListLabel({ children }: { children: string }) {
+function ListLabel({ children, stack = false }: { children: string; stack?: boolean }) {
   return (
     <>
-      <span className="hidden font-normal whitespace-nowrap text-muted-foreground @max-3xl:inline">
+      <span
+        className={cn(
+          'hidden font-normal whitespace-nowrap text-muted-foreground @max-3xl:inline',
+          stack && '@max-[30rem]:block',
+        )}
+      >
         {children}
       </span>{' '}
     </>
@@ -344,11 +352,11 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                     </TableCell>
                   )}
                   <TableCell className={cn('text-right', LIST.carried)}>
-                    <ListLabel>Carried in</ListLabel>
+                    <ListLabel stack>Carried in</ListLabel>
                     <Money amount={line.carriedIn} currency={currency} wrap />
                   </TableCell>
                   <TableCell className={cn('text-right', LIST.spent)}>
-                    <ListLabel>Spent</ListLabel>
+                    <ListLabel stack>Spent</ListLabel>
                     <Money amount={line.spent} currency={currency} wrap />
                   </TableCell>
                   <TableCell className={cn('text-right font-medium', LIST.remaining)}>
@@ -395,11 +403,11 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                   </AssignedFigure>
                 </TableCell>
                 <TableCell className={cn('text-right', LIST.carried)}>
-                  <ListLabel>Carried in</ListLabel>
+                  <ListLabel stack>Carried in</ListLabel>
                   <Money amount={budget.totals.carriedIn} currency={currency} wrap />
                 </TableCell>
                 <TableCell className={cn('text-right', LIST.spent)}>
-                  <ListLabel>Spent</ListLabel>
+                  <ListLabel stack>Spent</ListLabel>
                   <Money amount={budget.totals.spent} currency={currency} wrap />
                 </TableCell>
                 <TableCell className={cn('text-right', LIST.remaining)}>
