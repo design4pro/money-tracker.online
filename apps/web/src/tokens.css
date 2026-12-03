@@ -148,7 +148,8 @@
   --chart-6: var(--color-chart-6);
   /*
    * The sidebar sits on recessed; hover is fill at 50%. The current page is a raised pill: base in light mode, and
-   * fill in dark mode, where base is barely lighter than recessed and a hovered row would outshine it.
+   * fill in dark mode, where base is barely lighter than recessed and a hovered row would outshine it. Its edge is
+   * `line` in light mode and the stronger `interact` in dark mode, where a hovered row is close to the pill in tone.
    */
   --sidebar: var(--color-recessed);
   --sidebar-foreground: var(--text-color-default);
@@ -157,6 +158,7 @@
   --sidebar-accent: var(--color-fill);
   --sidebar-accent-foreground: var(--text-color-default);
   --sidebar-current: light-dark(var(--background-color-base), var(--color-fill));
+  --sidebar-current-edge: light-dark(var(--color-line), var(--color-interact));
   --sidebar-border: var(--color-line);
   --sidebar-ring: var(--color-focus);
 }
@@ -197,6 +199,7 @@
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-current: var(--sidebar-current);
+  --color-sidebar-current-edge: var(--sidebar-current-edge);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 }

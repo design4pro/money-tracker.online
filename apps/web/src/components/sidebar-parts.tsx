@@ -4,12 +4,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip
 
 /**
  * The current page in the sidebar: a pill raised off the recessed frame, as a small card is. It is `sidebar-current`
- * (`base` in light mode, `fill` in dark mode) with a 1px `line` edge and `shadow-xs`, and it keeps its tone on hover.
+ * (`base` in light mode, `fill` in dark mode) with a 1px `sidebar-current-edge` (`line` in light mode, `interact` in
+ * dark mode) and `shadow-xs`, and it keeps its tone on hover.
  * The edge is an inset ring, so the 3px focus ring still draws outside it in the focus colour. Pass it to every
  * `SidebarMenuButton` and `SidebarMenuSubButton` that takes `isActive`.
  */
 export const CURRENT_PILL =
-  'data-[active=true]:bg-sidebar-current data-[active=true]:shadow-xs data-[active=true]:inset-ring data-[active=true]:inset-ring-line data-[active=true]:hover:bg-sidebar-current';
+  'data-[active=true]:bg-sidebar-current data-[active=true]:shadow-xs data-[active=true]:inset-ring data-[active=true]:inset-ring-sidebar-current-edge data-[active=true]:hover:bg-sidebar-current';
 
 /**
  * A tooltip holding an icon button's name. In the phone sheet, Escape closes the sheet together with the tooltip, so

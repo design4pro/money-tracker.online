@@ -239,10 +239,42 @@ describe('AppSidebar', () => {
     expect(within(nav).getByRole('button', { name: 'Show 2 zero-balance accounts' })).toBeInTheDocument();
   });
 
-  it('marks the open account current', async () => {
+  it('marks the open account as the current page and Transactions as its section', async () => {
     await renderAt('/transactions?accountId=a1', sidebar({ accounts: [account({})] }));
-    const nav = screen.getByRole('navigation', { name: 'Accounts' });
-    expect(within(nav).getByRole('link', { name: /Wallet/ })).toHaveAttribute('data-active', 'true');
+    const wallet = within(screen.getByRole('navigation', { name: 'Accounts' })).getByRole('link', { name: /Wallet/ });
+    expect(wallet).toHaveAttribute('aria-current', 'page');
+    expect(wallet).toHaveAttribute('data-active', 'true');
+    const transactions = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+      name: 'Transactions',
+    });
+    expect(transactions).toHaveAttribute('aria-current', 'true');
+    expect(transactions).toHaveAttribute('data-active', 'false');
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  });
+
+  it('keeps Transactions current when the filtered account has no row in the sidebar', async () => {
+    await renderAt('/transactions?accountId=a1', sidebar({ accounts: [account({ status: 'archived' })] }));
+    const transactions = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+      name: 'Transactions',
+    });
+    expect(transactions).toHaveAttribute('aria-current', 'page');
+    expect(transactions).toHaveAttribute('data-active', 'true');
+  });
+
+  it('marks Transactions current without an account filter', async () => {
+    await renderAt('/transactions', sidebar({ accounts: [account({})] }));
+    const transactions = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+      name: 'Transactions',
+    });
+    expect(transactions).toHaveAttribute('aria-current', 'page');
+    expect(transactions).toHaveAttribute('data-active', 'true');
+  });
+
+  it('leaves aria-current off the logo link on the dashboard', async () => {
+    await renderAt('/dashboard', sidebar({ accounts: [] }));
+    expect(screen.getByRole('link', { name: /money-tracker\.online/ })).not.toHaveAttribute('aria-current');
+    const dashboard = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Dashboard' });
+    expect(dashboard).toHaveAttribute('aria-current', 'page');
   });
 });
 
@@ -255,8 +287,18 @@ describe('PageDataError', () => {
     ));
     expect(screen.getByRole('alert')).toHaveAccessibleName('This page didn’t load');
     expect(screen.getByText('Analytics could not be loaded. Try again in a moment.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to the dashboard' })).toHaveAttribute('href', '/dashboard');
+  });
+
+  it('reloads the page data when "Try again" is pressed', async () => {
+    const router = await renderAt('/analytics', () => (
+      <nav aria-label="Main">
+        <PageDataError what="Analytics" />
+      </nav>
+    ));
+    const invalidate = vi.spyOn(router, 'invalidate');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(invalidate).toHaveBeenCalledTimes(1);
   });
 
   it('leaves out the dashboard link on the dashboard itself', async () => {

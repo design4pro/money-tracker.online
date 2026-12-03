@@ -1,6 +1,6 @@
-import { Link, useRouter, useRouterState } from '@tanstack/react-router';
+import { createLink, Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronRight, LogOut } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { avatarLetter } from '~/components/account-avatar';
 import { Logo } from '~/components/logo';
 import { AccountsSection } from '~/components/sidebar-accounts';
@@ -105,32 +105,54 @@ function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname
 /**
  * Primary navigation: five items, Planning holding Budget, Goals and Recurring. The router sets `aria-current` on
  * the open page; `isActive` raises its row as a pill and turns its icon brand orange, as in the bottom navigation.
+ *
+ * On Transactions filtered to an account listed in the sidebar (`accountIds`), the account row is the current page.
+ * Transactions is then its section, as Planning is for Goals: `aria-current="true"`, a brand icon and no pill.
  */
-export function MainNav({ planningOpen = false }: { planningOpen?: boolean }) {
+export function MainNav({ planningOpen = false, accountIds = [] }: { planningOpen?: boolean; accountIds?: string[] }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const accountId = useRouterState({
+    select: (state) =>
+      state.location.pathname === '/transactions'
+        ? (state.location.search as { accountId?: string }).accountId
+        : undefined,
+  });
+  const onAccount = accountId !== undefined && accountIds.includes(accountId);
   return (
     <SidebarGroup>
       <SidebarGroupContent>
         <nav aria-label="Main">
           <SidebarMenu>
-            {MAIN_NAV.map((item) =>
-              item.children ? (
-                <PlanningItem key={item.label} item={item} pathname={pathname} initialOpen={planningOpen} />
-              ) : (
+            {MAIN_NAV.map((item) => {
+              if (item.children) {
+                return <PlanningItem key={item.label} item={item} pathname={pathname} initialOpen={planningOpen} />;
+              }
+              const section = onAccount && item.to === '/transactions';
+              return (
                 <SidebarMenuItem key={item.to}>
                   <SidebarMenuButton
                     asChild
-                    isActive={isPathActive(item.to, pathname)}
-                    className={cn('data-[active=true]:[&>svg]:text-brand', CURRENT_PILL)}
+                    isActive={!section && isPathActive(item.to, pathname)}
+                    className={cn(
+                      'data-[active=true]:[&>svg]:text-brand',
+                      CURRENT_PILL,
+                      section && 'font-medium [&>svg]:text-brand',
+                    )}
                   >
-                    <Link to={item.to}>
+                    {/* With `exact`, the router no longer sees the filtered page as this link's own, so it keeps
+                        `aria-current="true"` instead of setting "page". */}
+                    <Link
+                      to={item.to}
+                      activeOptions={section ? { exact: true } : undefined}
+                      aria-current={section ? 'true' : undefined}
+                    >
                       <item.icon aria-hidden="true" />
                       {item.label}
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
-              ),
-            )}
+              );
+            })}
           </SidebarMenu>
         </nav>
       </SidebarGroupContent>
@@ -204,6 +226,9 @@ function UserNav({ email }: { email?: string }) {
   );
 }
 
+/** A router link that never sets `aria-current`: the logo leads to the dashboard but is not its navigation item. */
+const LogoLink = createLink((props: ComponentProps<'a'>) => <a {...props} aria-current={undefined} />);
+
 /**
  * The app's sidebar: a sheet on narrow screens, an inset column from 768px. Without `accounts` (they failed to load)
  * the accounts section is left out rather than shown as empty.
@@ -223,21 +248,23 @@ export function AppSidebar({
   const href = useRouterState({ select: (state) => state.location.href });
   const { setOpenMobile } = useSidebar();
   useEffect(() => setOpenMobile(false), [href, setOpenMobile]);
+  // The accounts section lists active accounts only; an archived one has no row to mark current.
+  const accountIds = accounts?.filter((account) => account.status === 'active').map((account) => account.id);
 
   return (
     <Sidebar variant="inset">
       <SidebarHeader>
         {/* The same 3px focus ring as the sidebar rows, instead of the browser's outline. */}
-        <Link
+        <LogoLink
           to="/dashboard"
           className="flex h-9 items-center rounded-md px-2 ring-sidebar-ring outline-hidden focus-visible:ring-[3px] pointer-coarse:h-11"
         >
           {/* The mark's ring starts 3px inside the lockup; pulled back, it lines up with the row icons at 24px. */}
           <Logo className="-ml-0.75" />
-        </Link>
+        </LogoLink>
       </SidebarHeader>
       <SidebarContent>
-        <MainNav planningOpen={sidebarState.planningOpen} />
+        <MainNav planningOpen={sidebarState.planningOpen} accountIds={accountIds} />
         {accounts && (
           <AccountsSection accounts={accounts} baseCurrencyCode={baseCurrencyCode} sidebarState={sidebarState} />
         )}

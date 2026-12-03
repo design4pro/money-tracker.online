@@ -87,6 +87,46 @@ test('accounts are grouped by type with exact totals, and a closed group stays c
   expect(hydration).toEqual([]);
 });
 
+test('on a filtered Transactions page the account row is the current page and Transactions its section', async ({
+  page,
+}) => {
+  await signUpWithAccounts(page);
+  await gotoHydrated(page, '/dashboard');
+  // The logo leads to the dashboard but is not its navigation item.
+  await expect(page.getByRole('link', { name: 'money-tracker.online' })).not.toHaveAttribute('aria-current');
+
+  const main = page.getByRole('navigation', { name: 'Main' });
+  const accounts = page.getByRole('navigation', { name: 'Accounts' });
+  const transactions = main.getByRole('link', { name: 'Transactions' });
+  await accounts.getByRole('link', { name: /Wallet/ }).click();
+  await expect(page).toHaveURL(/accountId=/);
+  await expect(accounts.getByRole('link', { name: /Wallet/ })).toHaveAttribute('aria-current', 'page');
+  await expect(accounts.getByRole('link', { name: /Wallet/ })).toHaveAttribute('data-active', 'true');
+  await expect(transactions).toHaveAttribute('aria-current', 'true');
+  await expect(transactions).toHaveAttribute('data-active', 'false');
+  // One current page on screen; the bottom bar, hidden on desktop, keeps its own.
+  await expect(page.locator('[aria-current="page"]:visible')).toHaveCount(1);
+  await expect(page.getByRole('navigation', { name: 'Quick links' })).toBeHidden();
+
+  await transactions.click();
+  await expect(page).not.toHaveURL(/accountId=/);
+  await expect(transactions).toHaveAttribute('aria-current', 'page');
+  await expect(transactions).toHaveAttribute('data-active', 'true');
+  await expect(accounts.locator('[aria-current]')).toHaveCount(0);
+});
+
+test.describe('with a coarse pointer', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1280, height: 800 } });
+
+  test('the logo link is at least 44px tall', async ({ page }) => {
+    await signUp(page);
+    await gotoHydrated(page, '/dashboard');
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    const box = await page.getByRole('link', { name: 'money-tracker.online' }).boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  });
+});
+
 test('group triggers toggle with Space and Enter', async ({ page }) => {
   await signUpWithAccounts(page);
   await gotoHydrated(page, '/dashboard');

@@ -87,6 +87,20 @@ describe('design token contrast (WCAG 2.2)', () => {
     }
   });
 
+  it('the current sidebar pill has a visible edge in dark mode, where its fill is close to a hovered row', () => {
+    /** A sidebar token in dark mode, following `var()` to the colour it names. */
+    const sidebarColor = (name: string): Rgba => {
+      const ref = token(css, name, 'dark').match(/^var\(--(?:color-)?([\w-]+)\)$/);
+      if (!ref) throw new Error(`--${name} should name a colour token`);
+      return ref[1] === 'background-color-base' ? surface('base', 'dark') : surface(ref[1]!, 'dark');
+    };
+    const pill = sidebarColor('sidebar-current');
+    const edge = sidebarColor('sidebar-current-edge');
+    const hover = composite({ ...surface('fill', 'dark'), a: 0.5 }, surface('recessed', 'dark'));
+    expect(contrast(edge, pill), 'edge on pill').toBeGreaterThanOrEqual(1.4);
+    expect(contrast(edge, hover), 'edge on a hovered row').toBeGreaterThanOrEqual(1.4);
+  });
+
   it('hover on a fill stands out from tint, fill and overlay in dark mode, where all three are the same grey', () => {
     for (const on of ['fill', 'tint', 'overlay']) {
       expect(contrast(surface('fill-hover', 'dark'), surface(on, 'dark')), on).toBeGreaterThan(1.1);

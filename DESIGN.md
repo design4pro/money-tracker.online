@@ -238,6 +238,7 @@ Light and dark values below are rounded to hex; `tokens.css` holds the exact okl
 | hairline                          | `ring-hairline`                                                        | ≈ #e9e9e9                             | ≈ #262626                             | LayerCard frame, light dividers                                           |
 | line                              | `ring-border`, `border-border`                                         | black at 10%                          | ≈ #333333                             | decorative rings and separators                                           |
 | line-control                      | `border-input`                                                         | ≈ #808080                             | ≈ #737373                             | the boundary of every control; 3:1 on every surface                       |
+| sidebar-current-edge              | `inset-ring-sidebar-current-edge`                                      | black at 10% (line)                   | ≈ #404040 (interact)                  | the edge of the current page's pill in the sidebar                        |
 | focus                             | `ring-ring`                                                            | #2a5fe0                               | #7ea2ff                               | the 3px focus ring                                                        |
 | brand                             | `bg-brand` (`bg-primary`)                                              | #f6821f                               | #f6821f                               | the one primary action, selected state, progress                          |
 | brand-hover                       | `bg-brand-hover`                                                       | brand, 10% darker                     | brand, 10% darker                     | hover on brand                                                            |
@@ -502,13 +503,15 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
   - Rows are 36px (44px on touch), sub-items and group triggers included.
   - Half Fill Hover Rule on every row and sidebar icon button, also on an open Planning trigger.
   - **The current page is a raised pill** (`CURRENT_PILL` in `components/sidebar-parts.tsx`), on top-level items, Planning sub-items, account rows and Settings alike:
-    - `bg-sidebar-current`, a 1px `line` edge drawn as an inset ring, and `shadow-xs`. It keeps its tone on hover.
+    - `bg-sidebar-current`, a 1px `sidebar-current-edge` drawn as an inset ring, and `shadow-xs`. It keeps its tone on hover.
     - `sidebar-current` is `base` in light mode and `fill` in dark mode. In dark mode `base` is barely lighter than `recessed`, so a hovered row (fill at 50%) would look stronger than the current one.
+    - `sidebar-current-edge` is `line` in light mode and `interact` in dark mode. In dark mode the pill and a hovered row are close in tone (1.17:1), and account rows have no icon to turn `brand`, so the edge carries the difference (1.45:1 on the pill, 1.7:1 on a hovered row; `test/tokens.test.ts`).
     - The edge is an inset ring, so the 3px focus ring still draws outside it in the focus colour.
     - Cues that do not rely on colour: the pill's edge and lift, medium weight, and `aria-current`. Top-level icons turn `brand`.
     - A section whose child is current (Planning, Settings): its trigger carries the pill while closed. While open, only its icon is `brand` and the child carries the pill.
+    - Transactions filtered to an account: the account row carries the pill and `aria-current="page"`; Transactions gets `aria-current="true"`, a `brand` icon and no pill. If that account has no row (archived, or the accounts did not load), Transactions keeps the pill.
   - Sub-items have no icons.
-  - Focus ring 3px, the logo link included. The logo link is 36px tall, 44px on touch.
+  - Focus ring 3px, the logo link included. The logo link is 36px tall, 44px on touch. It never sets `aria-current`: it leads to the dashboard but is not its navigation item.
   - **Phone sheet focus:** it opens with focus on its first item, the logo link (Radix would skip links and start on Planning). When it closes, by Escape, a tap outside or a link, focus goes back to what opened it, or else to the sidebar toggle.
   - Icon-button tooltips in the sidebar use `SidebarTip`. In the phone sheet, one Escape closes the tooltip and the sheet together.
   - Footer: Settings, then the user row (avatar, email, "Sign out" icon button). When the session did not load there is no email, so "Sign out" becomes a full row with its label.
