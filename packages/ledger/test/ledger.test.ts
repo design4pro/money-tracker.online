@@ -976,16 +976,32 @@ describe('updateTransfer', () => {
     await seedAccount('a', { initial: '100' });
     await seedAccount('b', { initial: '0' });
     const transferId = await transfer('a', 'b', { refAmount: '30' });
-    const price: Price = async (p) => p.amount;
+    ledgerStats.attempts = 0;
+    ledgerStats.writes = 0;
+    // Both edits need a new ref, so both call `price`. The first two calls wait for each other, so both edits have
+    // read the same account versions before either commits: one batch must lose and retry.
+    let arrived = 0;
+    let release!: () => void;
+    const bothRead = new Promise<void>((resolve) => (release = resolve));
+    const price: Price = async (p) => {
+      if (++arrived === 2) release();
+      await bothRead;
+      return p.amount;
+    };
 
     await Promise.all([
       updateTransfer(db, { userId: USER, transferId, fromAmount: '40', price }),
-      updateTransfer(db, { userId: USER, transferId, note: 'raced', price }),
+      updateTransfer(db, { userId: USER, transferId, time: day('2026-02-10'), note: 'raced', price }),
     ]);
+    // Two first attempts, one of which loses, plus the loser's retry.
+    expect(ledgerStats).toEqual({ attempts: 3, writes: 2 });
+    expect(arrived).toBe(3);
     const { expense, income } = await legs(transferId);
-    expect([expense.amount, income.amount, expense.note, income.note]).toEqual(['40', '40', 'raced', 'raced']);
-    expect(await account('a')).toMatchObject({ c: '60' });
-    expect(await account('b')).toMatchObject({ c: '40' });
+    expect([expense.amount, income.amount, expense.r, income.r]).toEqual(['40', '40', '40', '40']);
+    expect([expense.time, income.time]).toEqual([day('2026-02-10').getTime(), day('2026-02-10').getTime()]);
+    expect([expense.note, income.note]).toEqual(['raced', 'raced']);
+    expect(await account('a')).toMatchObject({ c: '60', r: '60' });
+    expect(await account('b')).toMatchObject({ c: '40', r: '40' });
     await invariantsOk('a', 'b');
   });
 

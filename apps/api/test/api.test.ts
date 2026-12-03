@@ -2,6 +2,8 @@ import { SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import type { TransferDto } from '@mt/shared';
+
 import { getDb } from '../src/lib/db';
 import { purgeExpiredTrash } from '../src/lib/purge-trash';
 import { storeRates } from '../src/lib/rates';
@@ -1006,18 +1008,49 @@ describe('editing transfers', () => {
   });
 
   it('keeps the expense and income roles when the edit starts from the income leg (upstream 1291/1378)', async () => {
+    await setBase('PLN');
     const wallet = await createAccount(alice, { initialBalance: '100' });
-    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
-    const transferId = await send(wallet, savings, '30');
-    const { income } = await legs(transferId);
-    const fromIncomeRow = (
+    const euro = await createAccount(alice, { name: 'Euro', currencyCode: 'EUR', initialBalance: '0' });
+    const transferId = await send(wallet, euro, '10', '8');
+    const before = await legs(transferId);
+    const incomeRow = (
       await alice.json<{ items: { id: string; transferId: string }[] }>('/api/transactions')
-    ).body.items.find((t) => t.id === income.id)!.transferId;
+    ).body.items.find((t) => t.id === before.income.id)!;
 
-    expect((await patch(fromIncomeRow, { fromAmount: '35', note: 'x' })).status).toBe(200);
+    // Upstream's path, an update addressed to the income leg itself, is refused: a leg changes only with its transfer.
+    const byLeg = await alice.json(`/api/transactions/${incomeRow.id}`, {
+      method: 'PATCH',
+      body: { note: 'edited from income leg' },
+    });
+    expect(byLeg.status).toBe(422);
+    expect(byLeg.body.message).toContain('transfer legs must be changed through their transfer');
+    expect(await legs(transferId)).toEqual(before);
+
+    // The UI's path from the income row: read the transfer, then save the form untouched apart from the note.
+    const dto = (await alice.json<TransferDto>(`/api/transfers/${incomeRow.transferId}`)).body;
+    expect(dto).toMatchObject({
+      fromTransactionId: before.expense.id,
+      toTransactionId: before.income.id,
+      fromAccountId: wallet.id,
+      toAccountId: euro.id,
+    });
+    const res = await patch(incomeRow.transferId, {
+      fromAccountId: dto.fromAccountId,
+      toAccountId: dto.toAccountId,
+      fromAmount: dto.fromAmount,
+      toAmount: dto.toAmount,
+      note: 'edited from income leg',
+    });
+    expect(res.status).toBe(200);
     const after = await legs(transferId);
-    expect(after.expense).toMatchObject({ accountId: wallet.id, type: 'expense', amount: '35' });
-    expect(after.income).toMatchObject({ accountId: savings.id, type: 'income', amount: '35' });
+    // Only the note and the update time change; every other column of both legs is as before.
+    const { updatedAt: _e, ...expenseBefore } = before.expense as typeof before.expense & { updatedAt: string };
+    const { updatedAt: _i, ...incomeBefore } = before.income as typeof before.income & { updatedAt: string };
+    expect(after.expense).toMatchObject({ ...expenseBefore, note: 'edited from income leg' });
+    expect(after.income).toMatchObject({ ...incomeBefore, note: 'edited from income leg' });
+    expect(after.expense).toMatchObject({ accountId: wallet.id, type: 'expense', amount: '10', refAmount: '36' });
+    expect(after.income).toMatchObject({ accountId: euro.id, type: 'income', amount: '8', refAmount: '36' });
+    expect([await balance(wallet.id), await balance(euro.id)]).toEqual(['90', '8']);
   });
 
   it('keeps the amount, rounded half-up, when the target moves to JPY without amounts', async () => {
