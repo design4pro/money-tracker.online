@@ -5,8 +5,15 @@ Ledger writes on D1, ported from the upstream rules in `legacy/moneymatter/.clau
 Invariant: `currentBalance = initialBalance + SUM(signed amount)` over real rows (not planned, not trashed), in the
 account's currency and mirrored in the base currency (`ref*`). Amounts are unsigned; `type` gives the direction.
 
-Every write is one atomic D1 batch. The first statement is a compare-and-set on `accounts.version`. The statements
-after it only run if the one before them changed a row (`WHERE changes() = 1`).
+How each kind of write commits:
+
+- A write that moves a balance (create, edit, trash and restore of a transaction or a transfer, `adjustBalance`) is
+  one atomic D1 batch. The first statement is a compare-and-set on `accounts.version`. Each statement after it runs
+  only if the one before it changed a row (`WHERE changes() = 1`).
+- `applyRevalue` rewrites the base-currency values in several batches. It ends with one account update that checks
+  `accounts.version`.
+- The permanent deletes (`deleteTrashedTransactions`, `deleteTrashedTransfer`, `purgeTrash`) remove trashed rows
+  only. Trashed rows count towards no balance, so each delete is one conditional `DELETE` with no version check.
 
 - Transactions: `createTransaction`, `updateTransaction` (it can also move a row to another account or between planned
   and real), `trashTransaction`, `restoreTransaction`, and the bulk versions `trashTransactions`,

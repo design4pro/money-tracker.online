@@ -272,7 +272,7 @@ export const transactionsRoute = new Hono<AppEnv>()
     await c.env.LEDGER.getByName(c.get('userId')).restoreTransaction(c.req.param('id'));
     return c.body(null, 204);
   })
-  /** Without `refAmount` the ledger prices the source amount itself, in the base currency current at write time. */
+  /** Without `refAmount`, `LedgerDO` prices the source amount in its write queue, in the base currency current then. */
   .post('/transfers', validate('json', transferBody), async (c) => {
     const result = await c.env.LEDGER.getByName(c.get('userId')).createTransfer(c.req.valid('json'));
     return c.json(result, 201);

@@ -1,6 +1,6 @@
 # Macierz parytetu funkcji: moneymatter -> money-tracker.online
 
-Stan na 2026-12-03 (po PR #69). Zrodlo prawdy o upstreamie: `legacy/moneymatter` (README, `packages/backend/src/{routes,models,services,crons}`, `packages/frontend/src/pages`).
+Stan na 2026-12-03 (origin/staging z edycja przelewow). Zrodlo prawdy o upstreamie: `legacy/moneymatter` (README, `packages/backend/src/{routes,models,services,crons}`, `packages/frontend/src/pages`).
 Kopia w repo: `docs/cloudflare-port/PARITY.md`. Cel: przeniesc wiekszosc funkcji, bez integracji bankowych, Stripe i Loki.
 
 ## Legenda
