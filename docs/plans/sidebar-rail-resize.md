@@ -52,7 +52,7 @@ Desktop only (768px and wider). Phones keep today's sheet and bottom bar; nothin
 3. **Accounts in the rail.** One icon button per account group, each with its own popover of balances.
 4. **Adjust balance panel** (Part A): while amounts are hidden, the "Current balance" sentence is left out.
 5. **Minimum sidebar width: 256px.** With the type icons from Part A, a group row at width W has about W − 96px for the name and the total. At 256px a group like "Current accounts ≈ PLN 22,340.10" keeps about 50px for its name ("Curre…"). 256px is also the Narrow preset.
-6. **Rail width: 64px.** At 64px (`--sidebar-width-icon: 3rem`) the icons stay within 1px of where they are when the sidebar is expanded (32px from the edge), so a toggle only clips the labels.
+6. **Rail width: 64px.** At 64px (`--sidebar-width-icon: 3rem`) the icons stay within 1px of where they are when the sidebar is expanded (24px from the edge, which centres a 16px icon at 32px, the middle of the 64px rail), so a toggle only clips the labels.
 
 Earlier decisions, still in force:
 
@@ -424,7 +424,7 @@ One commit per step. Each commit passes `pnpm -F @mt/web exec tsc --noEmit && pn
 
 ## DESIGN.md text (step 10)
 
-Written with the recommended answers (256px, 64px). Use the owner's numbers if they differ.
+The owner decided the minimum width (256px) and the rail width (64px).
 
 **Components → Navigation → Sidebar.** Replace the first bullet ("shadcn `Sidebar variant="inset"`, 20rem wide … No icon rail: Ctrl/Cmd+B hides it.") with:
 

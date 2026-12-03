@@ -125,7 +125,7 @@ Earlier decisions, still in force:
 - **State:** "any open" means at least one shown group is open.
   - Any open: the name is "Accounts, collapse all groups", `aria-expanded="true"`. A click closes every shown group.
   - None open: the name is "Accounts, expand all groups", `aria-expanded="false"`. A click opens every group (`closedGroups` becomes `[]`).
-- **How the name is built:** the visible `<span>Accounts</span>`, then `<span className="sr-only">, collapse all groups</span>` (or ", expand all groups"). No `aria-label`, so the visible text and the name cannot drift apart. Keep both endings in one constant.
+- **How the name is built:** an `aria-label` made from the same constant as the visible `<span>Accounts</span>` plus ", collapse all groups" (or ", expand all groups"), so the name always starts with the visible word (WCAG 2.5.3). Both endings live in one constant. Not a visually hidden span: Chrome reads it as a separate block, so the name comes out as "Accounts , collapse all groups".
 - `aria-controls` points at the group list: `SidebarGroupContent` gets an id from `useId`.
 - One click makes **one** `updateSidebarCookie({ closedGroups })` call.
 - With no shown groups (no accounts, or all hidden as zero) the label stays plain text with `aria-hidden="true"`, as today. No disabled button.
@@ -137,10 +137,10 @@ Earlier decisions, still in force:
 - New `src/components/user-menu.tsx` with `UserMenu({ email }: { email?: string })`. It replaces the avatar, email and "Sign out" row in `UserNav` (`app-sidebar.tsx:194-224`). The Settings row above it does not change.
 - **Trigger:** a `SidebarMenuButton` in its own `SidebarMenu` / `SidebarMenuItem`, so Part B's rail styles it like the other rail buttons and it gets shadcn's `tooltip` prop.
   - Content: the avatar (as today, `aria-hidden`), the email (truncates, `title`), then a `ChevronUp` icon (`aria-hidden`, `ml-auto`). The menu opens above the trigger, so the chevron points that way.
-  - Accessible name: the email, then a visually hidden ", account menu". So the name is "ana@example.com, account menu"; the visible text comes first (WCAG 2.5.3).
-  - Without an email (shell error with no session): a `UserRound` icon, the visible word "Account", and a visually hidden " menu". The name is "Account menu".
+  - Accessible name: an `aria-label` of the email, then ", account menu". So the name is "ana@example.com, account menu"; the visible text comes first (WCAG 2.5.3). An `aria-label` rather than a visually hidden span, for the same reason as in A2.
+  - Without an email (shell error with no session): a `UserRound` icon, the visible word "Account", and the `aria-label` "Account menu".
   - Radix adds `aria-haspopup="menu"` and `aria-expanded`.
-- **Menu** (`DropdownMenu`), opening `side="top" align="start"`:
+- **Menu** (`DropdownMenu modal={false}`, as in `RowActions`), opening `side="top" align="start"`. A modal menu hides the rest of the page with `aria-hidden` while its links stay focusable, which fails axe `aria-hidden-focus`.
   1. `DropdownMenuLabel`: the full email, regular weight. It wraps instead of truncating, so a long address can be read in full.
   2. `DropdownMenuSeparator`.
   3. `DropdownMenuItem variant="destructive"` "Sign out" with the `LogOut` icon. `onSelect` runs today's sign-out code, moved from `UserNav` unchanged (`authClient.signOut()`, `router.invalidate()`, navigate to `/login`).
@@ -322,9 +322,14 @@ Rendered headless from the real tokens (`tokens.css`), Inter and lucide icons, w
     asChild
     className="w-auto gap-1.5 text-xs font-medium tracking-wider text-subtle uppercase hover:bg-sidebar-accent/50 hover:text-sidebar-foreground pointer-coarse:h-11 [&>svg]:size-3.5"
   >
-    <button type="button" aria-expanded={anyOpen} aria-controls={listId} onClick={toggleAll}>
-      <span>Accounts</span>
-      <span className="sr-only">{anyOpen ? ', collapse all groups' : ', expand all groups'}</span>
+    <button
+      type="button"
+      aria-label={`${ACCOUNTS_LABEL}${anyOpen ? TOGGLE_ALL_ENDING.collapse : TOGGLE_ALL_ENDING.expand}`}
+      aria-expanded={anyOpen}
+      aria-controls={listId}
+      onClick={toggleAll}
+    >
+      <span>{ACCOUNTS_LABEL}</span>
       <ChevronsUpDown aria-hidden="true" />
     </button>
   </SidebarGroupLabel>
@@ -438,7 +443,7 @@ Open the PR into `staging` after step 9.
   - the existing archived-account case keeps passing.
 - **Type icons:** each group row has an `svg[aria-hidden="true"]` right after the chevron; the row's name is unchanged ("Cash" plus total).
 - **Expand or collapse all.** Spy with `vi.spyOn(Document.prototype, 'cookie', 'set')` to count writes.
-  - All open: the button is "Accounts, collapse all groups" with `aria-expanded="true"` and an `aria-controls` that points at an existing element. Its visible text (without `.sr-only`) is "Accounts".
+  - All open: the button is "Accounts, collapse all groups" with `aria-expanded="true"` and an `aria-controls` that points at an existing element. Its visible text is "Accounts".
   - Click: every group row has `aria-expanded="false"`, the cookie was written once, and the button is "Accounts, expand all groups" with `aria-expanded="false"`.
   - Click again: every group is open, one more write.
   - One group closed, others open: the name is "Accounts, collapse all groups".

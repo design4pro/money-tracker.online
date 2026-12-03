@@ -92,11 +92,6 @@ const TREND_CONFIG = {
 } satisfies ChartConfig;
 
 /**
- * Income and expenses per month as paired bars; expenses are hatched, so the two series differ by pattern as well
- * as colour. Plot values are numbers for geometry only; the tooltip prints the original decimal strings.
- * The table beside the chart holds the same figures, so the chart takes no keyboard focus (no accessibility layer).
- */
-/**
  * The trend tooltip's row: the series name, then its amount from the original decimal string (the bars are drawn
  * from numbers) through `Money`, so Hide amounts masks it.
  */
@@ -113,6 +108,11 @@ export function trendTooltipFormatter(currency: string) {
   };
 }
 
+/**
+ * Income and expenses per month as paired bars; expenses are hatched, so the two series differ by pattern as well
+ * as colour. Plot values are numbers for geometry only; the tooltip prints the original decimal strings.
+ * The table beside the chart holds the same figures, so the chart takes no keyboard focus (no accessibility layer).
+ */
 export function TrendChart({
   months,
   currency,

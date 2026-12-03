@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Cookie, type Locator, type Page } from '@playwright/test';
 
 import { gotoHydrated, openNewTransaction, signUp, watchHydration } from './helpers';
 
@@ -123,37 +123,68 @@ test.describe('on a desktop', () => {
     await expect(main).not.toContainText(FIGURE);
   });
 
-  test('every page and the chart tooltip are masked, and the fields stay usable', async ({ page }) => {
-    await signUp(page);
-    await seed(page);
-    await gotoHydrated(page, '/analytics');
-    await page.getByRole('button', { name: 'Hide amounts' }).click();
+  test.describe('with one seeded user', () => {
+    let auth: Cookie[] = [];
 
-    await page.locator('.recharts-bar-rectangle').first().hover();
-    const tooltip = page.locator('.recharts-tooltip-wrapper');
-    await expect(tooltip).toContainText('Income');
-    await expectMasked(tooltip);
-    await expectMasked(page.locator('#main'));
+    // Signing up and seeding once per worker leaves each test with only its own pages to load.
+    test.beforeAll(async ({ browser }) => {
+      const context = await browser.newContext();
+      try {
+        const page = await context.newPage();
+        await signUp(page);
+        await seed(page);
+        auth = await context.cookies();
+      } finally {
+        await context.close();
+      }
+    });
 
-    for (const [path, heading] of [
-      ['/accounts', 'Accounts'],
-      ['/transactions', 'Transactions'],
-      ['/budget', 'Budget'],
-      ['/goals', 'Goals'],
-    ] as const) {
-      await gotoHydrated(page, path);
-      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    test.beforeEach(async ({ context }) => {
+      await context.addCookies(auth);
+    });
+
+    test('the chart tooltip is masked, and the fields stay usable', async ({ page }) => {
+      await gotoHydrated(page, '/analytics');
+      await page.getByRole('button', { name: 'Hide amounts' }).click();
+
+      await page.locator('.recharts-bar-rectangle').first().hover();
+      const tooltip = page.locator('.recharts-tooltip-wrapper');
+      await expect(tooltip).toContainText('Income');
+      await expectMasked(tooltip);
       await expectMasked(page.locator('#main'));
-    }
-    // On Budget the "Assigned" field gives way to the masked amount.
-    await gotoHydrated(page, '/budget');
-    await expect(page.getByRole('row', { name: /^Food/ })).toBeVisible();
-    await expect(page.getByLabel('Assigned for Food')).toHaveCount(0);
 
-    const dialog = await openNewTransaction(page);
-    const amount = dialog.getByLabel('Amount', { exact: true });
-    await amount.fill('12.50');
-    await expect(amount).toHaveValue('12.50');
+      // On Budget the "Assigned" field gives way to the masked amount.
+      await gotoHydrated(page, '/budget');
+      await expect(page.getByRole('row', { name: /^Food/ })).toBeVisible();
+      await expect(page.getByLabel('Assigned for Food')).toHaveCount(0);
+
+      const dialog = await openNewTransaction(page);
+      const amount = dialog.getByLabel('Amount', { exact: true });
+      await amount.fill('12.50');
+      await expect(amount).toHaveValue('12.50');
+    });
+
+    for (const pages of [
+      [
+        ['/accounts', 'Accounts'],
+        ['/transactions', 'Transactions'],
+      ],
+      [
+        ['/budget', 'Budget'],
+        ['/goals', 'Goals'],
+      ],
+    ] as const) {
+      test(`${pages.map(([, heading]) => heading).join(' and ')} are masked`, async ({ page }) => {
+        await gotoHydrated(page, pages[0][0]);
+        await page.getByRole('button', { name: 'Hide amounts' }).click();
+        await expect(page.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+        for (const [path, heading] of pages) {
+          await gotoHydrated(page, path);
+          await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+          await expectMasked(page.locator('#main'));
+        }
+      });
+    }
   });
 });
 
