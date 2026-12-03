@@ -69,9 +69,10 @@ export function CashFlowCard({
           it instead. Each extra column shows only where the month still fits beside it: the net worth from 48rem, the
           bars from 58rem. Below 34.5rem not even the month and three amounts fit, so each month becomes two lines:
           month and net, then money in and out, with the amounts in a 9rem column. An amount of 11 digits breaks after
-          its currency code (and in the list after its label) instead of running into the next column.
+          its currency code (and in the list after its label) instead of running into the next column. The table stops
+          at 72rem, so on a wide screen the bars (at most about 25rem) stay next to their figures.
         */}
-        <Table aria-label="Income and expenses by month" className="table-fixed @max-[34.5rem]:block">
+        <Table aria-label="Income and expenses by month" className="table-fixed max-w-6xl @max-[34.5rem]:block">
           <TableHeader className="@max-[34.5rem]:hidden">
             <TableRow>
               <TableHead scope="col" className="w-36 @max-[58rem]:w-auto">

@@ -147,7 +147,8 @@ export function TransactionsTable({
             <TableHead scope="col" className="w-[17%]">
               Account
             </TableHead>
-            <TableHead scope="col" className="w-[17%]">
+            {/* From a 96rem table Category shares the free width with Description, so long names show in full. */}
+            <TableHead scope="col" className="w-[17%] @min-[96rem]:w-auto">
               Category
             </TableHead>
             <TableHead scope="col" className="w-40 text-right">

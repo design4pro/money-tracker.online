@@ -411,47 +411,52 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
   if (occurrences.length === 0) {
     return <p className="text-muted-foreground">Nothing is due in the next {horizon} days.</p>;
   }
+  // Three columns read best close together, so the table stops at 64rem. Narrower than that it is as wide as the
+  // rules table below, and the Amount column takes the width and right padding of that table's Amount and actions
+  // columns (9rem + 5.5rem), so the amounts line up.
   return (
-    <Table aria-label="Upcoming recurring payments" className="table-fixed">
-      <TableHeader>
-        <TableRow className="hover:bg-transparent">
-          <TableHead scope="col" className="w-28">
-            Date
-          </TableHead>
-          <TableHead scope="col">Name</TableHead>
-          <TableHead scope="col" className="w-36 text-right">
-            Amount
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {occurrences.map(({ rule, date, overdue }) => {
-          const account = accounts.get(rule.accountId);
-          return (
-            <TableRow key={`${rule.id}-${date}`}>
-              <TableCell className="whitespace-nowrap tabular-nums">
-                <time dateTime={date}>{formatDate(date)}</time>
-                {overdue && <span className="block text-caption text-destructive">overdue</span>}
-              </TableCell>
-              <TableCell>
-                <span className="block truncate" title={rule.name}>
-                  {rule.name}
-                </span>
-                <span className="block truncate text-caption text-muted-foreground" title={account?.name}>
-                  {account?.name}
-                </span>
-              </TableCell>
-              <TableCell className="text-right">
-                <Money
-                  amount={rule.amount}
-                  currency={account?.currencyCode ?? 'USD'}
-                  flow={rule.type === 'income' ? 'in' : 'out'}
-                />
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+    <div className="@container">
+      <Table aria-label="Upcoming recurring payments" className="table-fixed max-w-5xl">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead scope="col" className="w-28">
+              Date
+            </TableHead>
+            <TableHead scope="col">Name</TableHead>
+            <TableHead scope="col" className="w-36 text-right @max-5xl:w-58 @max-5xl:pr-24">
+              Amount
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {occurrences.map(({ rule, date, overdue }) => {
+            const account = accounts.get(rule.accountId);
+            return (
+              <TableRow key={`${rule.id}-${date}`}>
+                <TableCell className="whitespace-nowrap tabular-nums">
+                  <time dateTime={date}>{formatDate(date)}</time>
+                  {overdue && <span className="block text-caption text-destructive">overdue</span>}
+                </TableCell>
+                <TableCell>
+                  <span className="block truncate" title={rule.name}>
+                    {rule.name}
+                  </span>
+                  <span className="block truncate text-caption text-muted-foreground" title={account?.name}>
+                    {account?.name}
+                  </span>
+                </TableCell>
+                <TableCell className="text-right @max-5xl:pr-24">
+                  <Money
+                    amount={rule.amount}
+                    currency={account?.currencyCode ?? 'USD'}
+                    flow={rule.type === 'income' ? 'in' : 'out'}
+                  />
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
   );
 }

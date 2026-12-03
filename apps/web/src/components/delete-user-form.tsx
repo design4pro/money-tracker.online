@@ -48,11 +48,11 @@ export function DeleteUserForm({ email, onDeleted }: Props) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="grid max-w-md gap-4">
-          <p className="text-sm text-muted-foreground">
+        <form onSubmit={handleSubmit} className="grid gap-4">
+          <p className="max-w-prose text-sm text-muted-foreground">
             This permanently deletes your account and all its data. Download the full backup first: it cannot be undone.
           </p>
-          <Field>
+          <Field className="max-w-md">
             <FieldLabel htmlFor={`${id}-email`}>{`Type ${email} to confirm`}</FieldLabel>
             <Input
               id={`${id}-email`}

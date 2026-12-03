@@ -49,7 +49,7 @@ export function UserCurrenciesForm({ currencies, selected, onSaved }: Props) {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4">
-          <fieldset className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
+          <fieldset className="grid max-w-5xl grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
             <legend className="sr-only">Currencies I use</legend>
             {currencies.map((currency) => (
               <label key={currency.code} className="flex items-center gap-2 text-sm">
