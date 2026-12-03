@@ -172,6 +172,16 @@ test.describe('with a coarse pointer', () => {
     const box = await page.getByRole('link', { name: 'money-tracker.online' }).boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
   });
+
+  test('in the icon rail the logo link is 44px square, like the rail buttons', async ({ page, context }) => {
+    await signUp(page);
+    await context.addCookies([
+      { name: 'mt_sidebar', value: encodeURIComponent('open:0'), url: test.info().project.use.baseURL! },
+    ]);
+    await gotoHydrated(page, '/dashboard');
+    const box = await page.getByRole('link', { name: 'money-tracker.online' }).boundingBox();
+    expect([box?.width, box?.height]).toEqual([44, 44]);
+  });
 });
 
 test('group triggers toggle with Space and Enter', async ({ page }) => {

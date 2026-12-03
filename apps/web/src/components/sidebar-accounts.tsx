@@ -2,6 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import Big from 'big.js';
 import { ChevronRight, ChevronsUpDown, Ellipsis, Plus } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
@@ -318,6 +319,14 @@ export function AccountsSection({
   );
 }
 
+/** The elements Tab stops at inside `root`, in page order. */
+function tabStops(root: ParentNode) {
+  const selector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]';
+  return [...root.querySelectorAll<HTMLElement>(selector)].filter(
+    (element) => element.tabIndex >= 0 && element.getClientRects().length > 0,
+  );
+}
+
 /**
  * One account group in the icon rail: its type icon as a button that opens a popover on its right with the group's
  * name, total and accounts, then "Manage accounts". A click popover rather than a hover card, so keyboard and touch
@@ -326,6 +335,10 @@ export function AccountsSection({
  *
  * While the filtered account belongs to the group, the button carries the pill and `aria-current="true"`, since the
  * account's own row is not on screen; inside the popover that row is the current page.
+ *
+ * In the Tab order the popover sits right after its button. Radix would wrap Tab around inside it, so here Tab on its
+ * last item closes it and moves to the next stop after the button (the next group, or Settings). Shift+Tab on its
+ * first item, or on the popover itself (where focus starts), closes it and goes back to the button.
  */
 function AccountGroupRailItem({
   group,
@@ -340,10 +353,30 @@ function AccountGroupRailItem({
   const titleId = useId();
   const TypeIcon = ACCOUNT_GROUP_ICONS[group.key];
   const current = currentAccountId !== undefined && group.accounts.some((account) => account.id === currentAccountId);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Capture phase, so it runs before Radix's own Tab handling on the same element.
+  const leaveOnTab = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+    const popover = event.currentTarget;
+    const inside = tabStops(popover);
+    // -1 while the popover itself has focus, as it does when it opens (Radix does not put first focus on a link).
+    const at = inside.indexOf(document.activeElement as HTMLElement);
+    const leaving = event.shiftKey ? at <= 0 : at === inside.length - 1 || inside.length === 0;
+    if (!leaving) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // Closed with focus inside, Radix returns focus to the button.
+    if (event.shiftKey || !triggerRef.current) return setOpen(false);
+    const page = tabStops(document);
+    const next = page.slice(page.indexOf(triggerRef.current) + 1).find((element) => !popover.contains(element));
+    // Focus leaving the popover closes it, and Radix then leaves focus where it went.
+    if (next) next.focus();
+    else setOpen(false);
+  };
   return (
     <SidebarMenuItem>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
+        <PopoverTrigger asChild ref={triggerRef}>
           <SidebarMenuButton
             tooltip={group.label}
             isActive={current}
@@ -363,7 +396,8 @@ function AccountGroupRailItem({
           align="start"
           sideOffset={8}
           aria-labelledby={titleId}
-          className="flex max-h-(--radix-popover-content-available-height) w-72 flex-col gap-1 overflow-y-auto bg-sidebar p-2 text-sidebar-foreground"
+          onKeyDownCapture={leaveOnTab}
+          className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col gap-1 overflow-y-auto bg-sidebar p-2 text-sidebar-foreground"
         >
           <div className="flex h-9 shrink-0 items-center gap-2 px-2 text-caption font-medium text-subtle pointer-coarse:h-11">
             <TypeIcon aria-hidden="true" className="size-4 shrink-0" />
