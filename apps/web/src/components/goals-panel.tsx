@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
+import { useAmountsHidden } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
@@ -26,6 +27,12 @@ const PROGRESS_TEXT: Record<GoalDto['progress'], string> = {
   overdue: 'Past the target date',
 };
 
+/**
+ * While amounts are hidden, "In progress" and "Reached" both read as this, so the words do not tell how far a goal is.
+ * "No accounts linked" and "Past the target date" stay.
+ */
+const PROGRESS_HIDDEN = 'Progress hidden';
+
 const ERRORS: Record<string, string> = {
   share_over_capacity: 'The shares of this account would add up to more than 100% across your goals.',
 };
@@ -39,6 +46,7 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const amountsHidden = useAmountsHidden();
   const currencies = [...new Set(accounts.map((a) => a.currencyCode))].sort();
 
   // The form is reused for editing, so focus moves into it when a goal is picked (WCAG 2.4.3).
@@ -181,16 +189,34 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-3">
-                  {/* A goal past its target shows a full bar; the text keeps the real percentage. */}
-                  <Progress
-                    value={Math.min(goal.percent, 100)}
-                    aria-label={`Progress of ${goal.name}`}
-                    aria-valuetext={formatPercent(goal.percent)}
-                  />
+                  {/*
+                   * A goal past its target shows a full bar; the text keeps the real percentage. While amounts are
+                   * hidden every goal looks the same: an empty bar on the muted track with no value (no
+                   * `aria-valuenow`), "•••• of ••••" and no percentage. The bar keeps its height, so nothing moves.
+                   */}
+                  {amountsHidden ? (
+                    <Progress
+                      value={null}
+                      className="bg-muted"
+                      aria-label={`Progress of ${goal.name}`}
+                      aria-valuetext="progress hidden"
+                    />
+                  ) : (
+                    <Progress
+                      value={Math.min(goal.percent, 100)}
+                      aria-label={`Progress of ${goal.name}`}
+                      aria-valuetext={formatPercent(goal.percent)}
+                    />
+                  )}
                   <p>
                     <Money amount={goal.backed} currency={goal.currencyCode} /> of{' '}
-                    <Money amount={goal.targetAmount} currency={goal.currencyCode} />{' '}
-                    <span className="text-muted-foreground tabular-nums">({formatPercent(goal.percent)})</span>
+                    <Money amount={goal.targetAmount} currency={goal.currencyCode} />
+                    {!amountsHidden && (
+                      <>
+                        {' '}
+                        <span className="text-muted-foreground tabular-nums">({formatPercent(goal.percent)})</span>
+                      </>
+                    )}
                   </p>
                   {goal.accounts.some((a) => a.rateMissing) && (
                     <p role="status" className="text-sm">
@@ -204,12 +230,15 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                     </p>
                   )}
                   <p className="text-sm text-muted-foreground">
-                    {PROGRESS_TEXT[goal.progress]}
+                    {amountsHidden && (goal.progress === 'in_progress' || goal.progress === 'reached')
+                      ? PROGRESS_HIDDEN
+                      : PROGRESS_TEXT[goal.progress]}
                     {goal.status !== 'active' && `, ${goal.status}`}
                     {goal.targetDate && `, target ${formatDate(goal.targetDate)}`}
-                    {goal.monthlyNeeded && (
+                    {/* Hidden, the line shows for every goal with a date, so its absence does not mark a reached goal. */}
+                    {(amountsHidden ? goal.targetDate : goal.monthlyNeeded) && (
                       <>
-                        , <Money amount={goal.monthlyNeeded} currency={goal.currencyCode} /> a month needed
+                        , <Money amount={goal.monthlyNeeded ?? '0'} currency={goal.currencyCode} /> a month needed
                       </>
                     )}
                   </p>

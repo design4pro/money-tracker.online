@@ -10,8 +10,9 @@ const FIGURE = /[A-Z]{3}\s\d/;
 
 /**
  * Gives the signed-in user a base currency, a USD account (General) with 1,000, a 40 expense and a 300 income for
- * today, a budget line for the expense's category and a goal. The data goes in through the API, since the screens
- * that create it have their own specs.
+ * today, a budget line for the expense's category and a goal of 2,000 backed by the whole account (63%). A second
+ * account holds a 123,456.78 Housing expense, so the spending legend has an amount wider than its "••••". The data
+ * goes in through the API, since the screens that create it have their own specs.
  */
 async function seed(page: Page): Promise<void> {
   async function send<T>(method: 'POST' | 'PUT', url: string, data: unknown): Promise<T> {
@@ -27,13 +28,32 @@ async function seed(page: Page): Promise<void> {
   });
   const categories = (await (await page.request.get('/api/categories')).json()) as { id: string; name: string }[];
   const food = categories.find((category) => category.name === 'Food & drinks');
+  const housing = categories.find((category) => category.name === 'Housing');
   expect(food, 'default category Food & drinks').toBeDefined();
+  expect(housing, 'default category Housing').toBeDefined();
   const time = `${new Date().toISOString().slice(0, 10)}T12:00:00.000Z`;
   const transaction = { accountId: account.id, time };
   await send('POST', '/api/transactions', { ...transaction, type: 'expense', amount: '40', categoryId: food?.id });
   await send('POST', '/api/transactions', { ...transaction, type: 'income', amount: '300' });
   await send('POST', '/api/budget/lines', { name: 'Food', categoryIds: [food?.id] });
-  await send('POST', '/api/goals', { name: 'Holiday', currencyCode: 'USD', targetAmount: '2000' });
+  const goal = await send<{ id: string }>('POST', '/api/goals', {
+    name: 'Holiday',
+    currencyCode: 'USD',
+    targetAmount: '2000',
+  });
+  await send('PUT', `/api/goals/${goal.id}/accounts`, { accounts: [{ accountId: account.id, sharePercent: '100' }] });
+  const card = await send<{ id: string }>('POST', '/api/accounts', {
+    name: 'Card',
+    currencyCode: 'USD',
+    initialBalance: '0',
+  });
+  await send('POST', '/api/transactions', {
+    accountId: card.id,
+    time,
+    type: 'expense',
+    amount: '123456.78',
+    categoryId: housing?.id,
+  });
 }
 
 /** Expects a region to show masked amounts and no figure. */
@@ -147,7 +167,8 @@ test.describe('on a desktop', () => {
       await gotoHydrated(page, '/analytics');
       await page.getByRole('button', { name: 'Hide amounts' }).click();
 
-      await page.locator('.recharts-bar-rectangle').first().hover();
+      // The expense bar: next to the seeded 123,456.78 the income bar is under a pixel tall.
+      await page.locator('.recharts-bar-rectangle').last().hover();
       const tooltip = page.locator('.recharts-tooltip-wrapper');
       await expect(tooltip).toContainText('Income');
       await expectMasked(tooltip);
@@ -164,13 +185,13 @@ test.describe('on a desktop', () => {
       await expect(amount).toHaveValue('12.50');
     });
 
-    test('the dashboard tables keep their columns in place when amounts are hidden', async ({ page }) => {
+    test('the dashboard tables and the spending legend stay in place when amounts are hidden', async ({ page }) => {
       const main = page.locator('#main');
-      // The left edge and width of every table cell on the page, rounded to whole pixels.
+      // The left edge and width of every table cell and every part of a legend row, rounded to whole pixels.
       const cells = () =>
-        main.locator('table').evaluateAll((tables) =>
-          tables.map((table) =>
-            [...table.querySelectorAll('th, td')]
+        main.locator('table, ul[aria-label="Spending structure"]').evaluateAll((lists) =>
+          lists.map((list) =>
+            [...list.querySelectorAll('th, td, li > *')]
               .map((cell) => cell.getBoundingClientRect())
               .filter((rect) => rect.width > 0)
               .map((rect) => [Math.round(rect.x), Math.round(rect.width)]),
@@ -197,6 +218,36 @@ test.describe('on a desktop', () => {
       const hidden = await cells();
       await toggle('Show amounts', true);
       expect(await cells(), 'phone').toEqual(hidden);
+
+      // From an 80rem card the spending legend and table sit side by side. A fresh load, so the desktop sidebar is
+      // not still sliding in from the phone layout.
+      await page.setViewportSize({ width: 1920, height: 900 });
+      await gotoHydrated(page, '/dashboard');
+      const legend = await main.getByRole('list', { name: 'Spending structure' }).boundingBox();
+      const table = await main.getByRole('table', { name: 'Spending by category' }).boundingBox();
+      expect(legend!.x + legend!.width, 'legend beside the table').toBeLessThan(table!.x);
+      const wide = await cells();
+      await toggle('Hide amounts', false);
+      expect(await cells(), 'wide').toEqual(wide);
+    });
+
+    test('Goals hide the progress of every goal', async ({ page }) => {
+      await gotoHydrated(page, '/goals');
+      const goal = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Holiday' }) });
+      const bar = goal.getByRole('progressbar', { name: 'Progress of Holiday' });
+      await expect(bar).toHaveAttribute('aria-valuenow', '63');
+      await expect(goal).toContainText('(63%)');
+      await expect(goal).toContainText('In progress');
+      const height = await goal.evaluate((card) => card.getBoundingClientRect().height);
+
+      await page.getByRole('button', { name: 'Hide amounts' }).click();
+      await expectMasked(goal);
+      await expect(goal).not.toContainText('%');
+      await expect(goal).toContainText('Progress hidden');
+      await expect(bar).not.toHaveAttribute('aria-valuenow');
+      await expect(bar).toHaveAttribute('aria-valuetext', 'progress hidden');
+      await expect(bar.locator('[data-slot="progress-indicator"]')).toHaveAttribute('style', /translateX\(-100%\)/);
+      expect(await goal.evaluate((card) => card.getBoundingClientRect().height)).toBe(height);
     });
 
     for (const pages of [

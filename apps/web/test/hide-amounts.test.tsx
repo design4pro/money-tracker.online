@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdjustBalancePanel } from '~/components/account-panels';
 import { BudgetView } from '~/components/budget-view';
 import { trendTooltipFormatter } from '~/components/charts';
+import { GoalsPanel } from '~/components/goals-panel';
 import { HideAmountsButton, HideAmountsProvider, useHideAmounts } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
 import { GroupTotal } from '~/components/sidebar-accounts';
@@ -12,7 +13,7 @@ import { SplitsEditor } from '~/components/splits-editor';
 import { ChartContainer, ChartTooltipContent } from '~/components/ui/chart';
 import { SidebarProvider } from '~/components/ui/sidebar';
 
-import type { AccountDto, BudgetDto, TransactionDto } from '@mt/shared';
+import type { AccountDto, BudgetDto, GoalDto, TransactionDto } from '@mt/shared';
 
 // jsdom has no layout, so Recharts' ResponsiveContainer would never render the tooltip it holds.
 vi.mock('recharts', async (importOriginal) => ({
@@ -282,5 +283,64 @@ describe('"Left to assign" in the splits editor', () => {
       </Hidden>,
     );
     expect(screen.getByRole('status')).toHaveTextContent(/^Left to assign: USD\s40\.00$/);
+  });
+});
+
+describe('a goal while amounts are hidden', () => {
+  const goal = (over: Partial<GoalDto>): GoalDto => ({
+    id: 'g1',
+    name: 'Holiday',
+    currencyCode: 'USD',
+    targetAmount: '2000',
+    targetDate: '2027-06-30',
+    status: 'active',
+    accounts: [],
+    backed: '600',
+    remaining: '1400',
+    percent: 30,
+    progress: 'in_progress',
+    monthlyNeeded: '200',
+    ...over,
+  });
+  const halfway = goal({});
+  const reached = goal({
+    id: 'g2',
+    name: 'Car',
+    backed: '3000',
+    remaining: '0',
+    percent: 100,
+    progress: 'reached',
+    monthlyNeeded: null,
+  });
+
+  it('shows the percentage and the progress while amounts show', () => {
+    render(<GoalsPanel goals={[halfway]} accounts={[]} onChanged={() => {}} />);
+    const bar = screen.getByRole('progressbar', { name: 'Progress of Holiday' });
+    expect(bar).toHaveAttribute('aria-valuenow', '30');
+    expect(bar).toHaveAttribute('aria-valuetext', '30%');
+    expect(screen.getByText('(30%)')).toBeInTheDocument();
+    expect(screen.getByText(/^In progress/)).toBeInTheDocument();
+  });
+
+  it('shows no percentage or progress value, and every goal looks the same', () => {
+    const { container } = render(
+      <Hidden>
+        <GoalsPanel goals={[halfway, reached]} accounts={[]} onChanged={() => {}} />
+      </Hidden>,
+    );
+    for (const name of ['Holiday', 'Car']) {
+      const bar = screen.getByRole('progressbar', { name: `Progress of ${name}` });
+      expect(bar).not.toHaveAttribute('aria-valuenow');
+      expect(bar).not.toHaveAttribute('data-value');
+      expect(bar).toHaveAttribute('aria-valuetext', 'progress hidden');
+    }
+    const cards = [...container.querySelectorAll('li')];
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      expect(card.textContent).not.toMatch(/%|In progress|Reached/);
+      expect(card.textContent).toContain('••••amount hidden of ••••amount hidden');
+    }
+    const neutral = (card: Element, own: GoalDto) => card.innerHTML.replaceAll(own.name, 'N').replaceAll(own.id, 'I');
+    expect(neutral(cards[1]!, reached)).toBe(neutral(cards[0]!, halfway));
   });
 });

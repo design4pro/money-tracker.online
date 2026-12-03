@@ -209,9 +209,11 @@ Earlier decisions, still in force:
 **Not covered** (stays visible)
 
 - Fields in dialogs and panels the user opens to add or edit something. The user is typing there, and a masked field could not be used.
-- Text that is not an amount: percentages, progress bars, the zero-balance count ("Show 3 zero-balance accounts"), and the filter chips "At least 100" / "At most 500" (the user's own filter, with no currency).
+- Text that is not an amount: percentages, progress bars (except Goals, below), the zero-balance count ("Show 3 zero-balance accounts"), and the filter chips "At least 100" / "At most 500" (the user's own filter, with no currency).
 - The rule: the mask replaces what `Money` prints (and the amount in transfer names), nothing else.
 - One exception: the Budget list's "over" word goes while amounts are hidden (`budget-view.tsx`, the Left cell). Its danger colour comes from `Money` and is masked already, so an overspent line looks like any other: the same "••••" in `text-subtle`, no extra word.
+- Goals hide their progress too (owner's decision), so every goal looks the same whatever its progress (`goals-panel.tsx`): "•••• of ••••" without the percentage; the progress bar keeps its height but is empty on the `muted` track, with no `aria-valuenow` and the `aria-valuetext` "progress hidden"; "In progress" and "Reached" both read "Progress hidden"; "•••• a month needed" shows on every goal with a target date (the API leaves it out once a goal is reached). "No accounts linked", "Past the target date" and the dates stay.
+- The spending legend's amount (`charts.tsx`) has a minimum width of 8rem, so its "••••" moves no percentage, also where the legend sits beside the table (a card from 80rem).
 
 **Guard test** (`test/amount-output.test.ts`). It reads `src/**/*.{ts,tsx}` as text, the same way `test/colour-rules.test.ts` does, and fails when:
 
@@ -353,18 +355,18 @@ Rendered headless from the real tokens (`tokens.css`), Inter and lucide icons, w
 
 ### 7. Masked state, screen by screen
 
-| Screen                | Becomes "••••"                                                                                     | Stays                                                                                |
-| --------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Sidebar               | group totals (no "≈"), account balances                                                            | names, type icons, avatars, "Show N zero-balance accounts"                           |
-| Dashboard             | the four KPI values; the cash-flow table; recent transaction amounts; spending list amounts        | KPI labels, chart bars, the pie, spending percentages, dates                         |
-| Accounts              | the balance column                                                                                 | names, types, status                                                                 |
-| Transactions          | the amount column, without "+"/"−" or green; transfer names and the delete title lose the amount   | everything else, filter chips                                                        |
-| Budget                | Carried in, Spent, Left, the totals row, "Not in any line", and "Assigned" (the field is replaced) | line names, month switcher ("over" goes with the Left amount)                        |
-| Goals                 | "•••• of ••••", "•••• a month needed"                                                              | percentage, progress bar, dates                                                      |
-| Recurring             | amounts                                                                                            | names, dates, schedule                                                               |
-| Analytics             | tooltip values, and the figures in the table and list beside each chart                            | bars, the pie, percentages, month labels                                             |
-| Dialogs, panels       | nothing                                                                                            | every field; "Left to assign"; "Adjust balance" drops its "Current balance" sentence |
-| Loading, empty, error | nothing to mask                                                                                    |                                                                                      |
+| Screen                | Becomes "••••"                                                                                                        | Stays                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Sidebar               | group totals (no "≈"), account balances                                                                               | names, type icons, avatars, "Show N zero-balance accounts"                           |
+| Dashboard             | the four KPI values; the cash-flow table; recent transaction amounts; spending list amounts                           | KPI labels, chart bars, the pie, spending percentages, dates                         |
+| Accounts              | the balance column                                                                                                    | names, types, status                                                                 |
+| Transactions          | the amount column, without "+"/"−" or green; transfer names and the delete title lose the amount                      | everything else, filter chips                                                        |
+| Budget                | Carried in, Spent, Left, the totals row, "Not in any line", and "Assigned" (the field is replaced)                    | line names, month switcher ("over" goes with the Left amount)                        |
+| Goals                 | "•••• of ••••", "•••• a month needed", the percentage, the progress bar's fill and value, "In progress" and "Reached" | "No accounts linked", "Past the target date", dates                                  |
+| Recurring             | amounts                                                                                                               | names, dates, schedule                                                               |
+| Analytics             | tooltip values, and the figures in the table and list beside each chart                                               | bars, the pie, percentages, month labels                                             |
+| Dialogs, panels       | nothing                                                                                                               | every field; "Left to assign"; "Adjust balance" drops its "Current balance" sentence |
+| Loading, empty, error | nothing to mask                                                                                                       |                                                                                      |
 
 ## Changes
 
@@ -591,7 +593,7 @@ Checked against `DESIGN.md` on `origin/staging` (`03ff40d`). Part A conflicts wi
 > - **Hide amounts:** the eye button in the sidebar footer replaces every `Money` with "••••".
 >   - The whole output goes: no figure, sign, currency code, "≈", or success or danger colour. The dots are `text-subtle`, at the size and weight of the place they sit in. Screen readers hear "amount hidden".
 >   - No letter spacing and no minimum width. Number columns keep their fixed widths, so nothing moves in a table.
->   - Text outside `Money` stays: percentages, progress bars and chart bars. One exception: Budget's "over" word goes too, so an overspent line looks like any other.
+>   - Text outside `Money` stays: percentages, progress bars and chart bars. Two exceptions: Budget's "over" word goes too, so an overspent line looks like any other; and Goals hide their progress (no percentage, an empty bar with no value, "Progress hidden"), so every goal looks the same.
 >   - Fields in dialogs and panels stay usable. Three exceptions: Budget's "Assigned" field shows a saved amount at rest, so while hidden it becomes the masked `Money`; "Adjust balance" leaves out its "Current balance" sentence; "Left to assign" in the splits editor stays visible (`AmountsShown`), because the user is working with it.
 >   - The choice is saved in `mt_sidebar` (`ha`), so the server renders the masked state on first paint.
 >
