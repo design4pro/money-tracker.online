@@ -76,7 +76,14 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
               className={`size-3 shrink-0 ${SWATCH_SHAPES[slice.series ?? MAX_SLICES]}`}
               style={{ background: SERIES_VAR(slice.series) }}
             />
-            <span className="min-w-0 truncate" title={slice.label}>
+            {/*
+              One line with "…" from 768px, where a pointer can show the full name in the title tooltip. Below that
+              (touch, no tooltip) the name gets two lines, so long names stay readable.
+            */}
+            <span
+              className="min-w-0 truncate max-md:line-clamp-2 max-md:whitespace-normal max-md:wrap-break-word"
+              title={slice.label}
+            >
               {slice.label}
             </span>
             <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{shareText(slice)}</span>

@@ -192,8 +192,11 @@ export function SpendingCard({
               <TableBody>
                 {overview.byCategory.map((row) => (
                   <TableRow key={row.categoryId ?? 'none'}>
-                    <TableCell className="truncate" title={name(row.categoryId)}>
-                      {name(row.categoryId)}
+                    {/* Like the legend: one line with "…" from 768px, two lines on a phone, which has no tooltip. */}
+                    <TableCell title={name(row.categoryId)}>
+                      <span className="block truncate max-md:line-clamp-2 max-md:whitespace-normal max-md:wrap-break-word">
+                        {name(row.categoryId)}
+                      </span>
                     </TableCell>
                     <TableCell className="@max-xl:hidden">
                       <Bar percent={barPercent(row.amount, topSpending)} />
