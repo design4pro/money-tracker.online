@@ -1,8 +1,23 @@
-import { SELF } from 'cloudflare:test';
+import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
+
+import worker from '../src/index';
 
 export const ORIGIN = 'https://app.example.com';
 const API = 'https://api.example.com';
+
+/**
+ * Sends a request to the Worker's own `fetch` handler, with the test bindings, and waits for its `waitUntil` work.
+ * `SELF.fetch` reaches the same handler, but in @cloudflare/vitest-pool-workers 0.23 every call costs more than the
+ * one before it within a test file (500 calls to /health: 0.04 s for the first hundred, 0.8 s for the fifth), so a
+ * file with a hundred tests spent most of its time there. The few unauthenticated checks still go through `SELF`.
+ */
+export async function fetchWorker(url: string, init?: RequestInit): Promise<Response> {
+  const ctx = createExecutionContext();
+  const response = await worker.fetch(new Request(url, init), env as never, ctx);
+  await waitOnExecutionContext(ctx);
+  return response;
+}
 
 export async function resetDatabase() {
   await env.DB.batch(
@@ -43,7 +58,7 @@ export interface Client {
 
 /** Signs a new user up through the real auth routes and returns a client that sends the session cookie. */
 export async function signUp(email: string): Promise<Client> {
-  const res = await SELF.fetch(`${API}/api/auth/sign-up/email`, {
+  const res = await fetchWorker(`${API}/api/auth/sign-up/email`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: ORIGIN },
     body: JSON.stringify({ email, password: 'correct horse battery', name: email.split('@')[0] }),
@@ -56,7 +71,7 @@ export async function signUp(email: string): Promise<Client> {
   const { user } = await res.json<{ user: { id: string } }>();
 
   const request: Client['request'] = (path, init = {}) =>
-    SELF.fetch(`${API}${path}`, {
+    fetchWorker(`${API}${path}`, {
       method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
       headers: { cookie, origin: ORIGIN, ...(init.body === undefined ? {} : { 'content-type': 'application/json' }) },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),

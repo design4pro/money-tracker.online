@@ -1,19 +1,32 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { addAccount, addTransaction, navigateTo, openFilters, signUp } from './helpers';
+import { api, createAccount, createTransaction, signUpByApi } from './api';
+import { gotoHydrated, navigateTo, openFilters } from './helpers';
 
-test('selected transactions are categorised, trashed, restored and deleted permanently', async ({ page }) => {
-  await signUp(page);
-  await addAccount(page, 'Wallet', '100');
+/** Signs up, adds Wallet (100) with two expenses through the API and returns their ids by note. */
+async function seed(page: Page, notes: [amount: string, note: string][]): Promise<Record<string, string>> {
+  await signUpByApi(page);
+  const client = api(page);
+  const accountId = await createAccount(client, 'Wallet', '100');
+  const ids: Record<string, string> = {};
+  for (const [amount, note] of notes) ids[note] = await createTransaction(client, { accountId, amount, note });
+  return ids;
+}
 
-  await navigateTo(page, 'Transactions');
-  for (const [amount, note] of [
+async function openTransactions(page: Page, query = ''): Promise<void> {
+  await gotoHydrated(page, `/transactions${query}`);
+  const heading = query.includes('trashed=true') ? 'Trash' : 'Transactions';
+  await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+}
+
+test('selected transactions are categorised together', async ({ page }) => {
+  await seed(page, [
     ['10', 'Alpha'],
     ['20', 'Beta'],
-  ] as const) {
-    await addTransaction(page, { amount, note });
-    await expect(page.getByRole('row', { name: new RegExp(note) })).toBeVisible();
-  }
+  ]);
+  await openTransactions(page);
+  await expect(page.getByRole('row', { name: /Alpha/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Beta/ })).toBeVisible();
 
   await page.getByRole('checkbox', { name: 'Select all transactions on this page' }).check();
   const actions = page.getByRole('group', { name: 'Actions for selected transactions' });
@@ -24,6 +37,15 @@ test('selected transactions are categorised, trashed, restored and deleted perma
   await expect(actions.getByRole('status')).toHaveText('2 changed.');
   await expect(page.getByRole('row', { name: /Alpha.*Other/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Beta.*Other/ })).toBeVisible();
+});
+
+test('selected transactions are moved to the trash together', async ({ page }) => {
+  await seed(page, [
+    ['10', 'Alpha'],
+    ['20', 'Beta'],
+  ]);
+  await openTransactions(page);
+  await expect(page.getByRole('row', { name: /Alpha/ })).toBeVisible();
 
   await page.getByRole('checkbox', { name: 'Select all transactions on this page' }).check();
   await page.getByRole('button', { name: 'Trash selected' }).click();
@@ -31,6 +53,18 @@ test('selected transactions are categorised, trashed, restored and deleted perma
 
   await page.getByRole('link', { name: 'Show trash' }).click();
   await expect(page.getByRole('row', { name: /Alpha/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Beta/ })).toBeVisible();
+});
+
+test('selected trashed transactions are restored or deleted permanently', async ({ page }) => {
+  const ids = await seed(page, [
+    ['10', 'Alpha'],
+    ['20', 'Beta'],
+  ]);
+  await api(page).send('POST', '/api/transactions/bulk-trash', { ids: Object.values(ids) });
+  await openTransactions(page, '?trashed=true');
+  await expect(page.getByRole('row', { name: /Alpha/ })).toBeVisible();
+
   await page.getByRole('checkbox', { name: 'Select transaction Alpha' }).check();
   await page.getByRole('button', { name: 'Restore selected' }).click();
   await expect(page.getByRole('row', { name: /Alpha/ })).toHaveCount(0);
@@ -40,24 +74,20 @@ test('selected transactions are categorised, trashed, restored and deleted perma
   await page.getByRole('button', { name: 'Confirm delete' }).click();
   await expect(page.getByText('The trash is empty.')).toBeVisible();
 
+  // Alpha (10) is back on the balance; Beta (20) is gone for good.
   await navigateTo(page, 'Accounts');
   await expect(page.getByRole('row', { name: /Wallet.*USD\s90\.00/ })).toBeVisible();
 });
 
-test('filters narrow the list, survive a reload and can be reset', async ({ page }) => {
-  await signUp(page);
-  await addAccount(page, 'Wallet', '100');
-
-  await navigateTo(page, 'Transactions');
-  for (const [amount, note] of [
+test('a minimum value filter narrows the list and survives a reload', async ({ page }) => {
+  await seed(page, [
     ['5', 'Coffee'],
     ['50', 'Shoes'],
-  ] as const) {
-    await addTransaction(page, { amount, note });
-    await expect(page.getByRole('row', { name: new RegExp(note) })).toBeVisible();
-  }
+  ]);
+  await openTransactions(page);
+  await expect(page.getByRole('row', { name: /Coffee/ })).toBeVisible();
 
-  let filters = await openFilters(page);
+  const filters = await openFilters(page);
   await filters.getByLabel('Minimum value').fill('10');
   await filters.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page).toHaveURL(/minAmount=/);
@@ -69,13 +99,31 @@ test('filters narrow the list, survive a reload and can be reset', async ({ page
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await expect(page.getByRole('button', { name: 'Remove filter: At least 10' })).toBeVisible();
   await expect(page.getByRole('row', { name: /Coffee/ })).toHaveCount(0);
+});
 
-  filters = await openFilters(page);
+test('filters from the URL fill the dialog and are reset there', async ({ page }) => {
+  await seed(page, [
+    ['5', 'Coffee'],
+    ['50', 'Shoes'],
+  ]);
+  await openTransactions(page, '?minAmount=10');
+  await expect(page.getByRole('row', { name: /Coffee/ })).toHaveCount(0);
+
+  const filters = await openFilters(page);
   await expect(filters.getByLabel('Minimum value')).toHaveValue('10');
   await filters.getByRole('button', { name: 'Reset filters' }).click();
   await expect(page.getByRole('row', { name: /Coffee/ })).toBeVisible();
+});
 
-  filters = await openFilters(page);
+test('a note search narrows the list and shows as a removable filter', async ({ page }) => {
+  await seed(page, [
+    ['5', 'Coffee'],
+    ['50', 'Shoes'],
+  ]);
+  await openTransactions(page);
+  await expect(page.getByRole('row', { name: /Shoes/ })).toBeVisible();
+
+  const filters = await openFilters(page);
   await filters.getByLabel('Search notes').fill('coff');
   await filters.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page.getByRole('row', { name: /Shoes/ })).toHaveCount(0);
