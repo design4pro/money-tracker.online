@@ -32,16 +32,18 @@ jobs:
 
   deploy:
     needs: check
+    # Only the staging branch deploys, also for runs started by hand.
+    if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
       name: staging
       url: https://staging.money-tracker.online
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Check Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN is not set. Add it as a secret of the GitHub environment 'staging' (see README.md, Staging)."
@@ -57,14 +59,27 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # Only the credential check and the wrangler steps get the Cloudflare token.
       - run: pnpm install --frozen-lockfile
       # Wrangler accepts its confirmation prompt on its own when it runs in CI.
       - name: Apply D1 migrations (staging)
         run: pnpm -F @mt/api exec wrangler d1 migrations apply money-tracker-staging --remote --env staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       # The API goes first: the web Worker binds to it through a service binding.
       - name: Deploy API (staging)
         run: pnpm -F @mt/api deploy:staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy web (staging)
         run: pnpm -F @mt/web deploy:staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy site (staging)
         run: pnpm -F @mt/site deploy:staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
