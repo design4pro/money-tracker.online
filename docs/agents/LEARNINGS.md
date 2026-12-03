@@ -18,6 +18,7 @@ change covers them.
 
 - A new doc that repeats another's data (roadmap vs PARITY.md priorities) names one as the source, or lists the fields that must match. (2026-12-03-parity-refresh)
 - Write the plan inside your own worktree, never in the main checkout. (2026-12-03-kumo-foundation)
+- Shaping a masking or privacy feature: list every non-figure tell (status words, colours, progress bars, empty lines, layout height) and get the owner's decision on each before building. (2026-12-03-sidebar)
 
 ## porter
 
@@ -31,7 +32,7 @@ change covers them.
 ## designer
 
 - Run the app on its own port (`pnpm -F @mt/web dev --port 518x --strictPort`) and add that origin to the local `apps/api/.dev.vars` `TRUSTED_ORIGINS`; 5173 is often another session's. (design pass, 2026-12-02) Addressed in `chore/agents-token-budget` (`review-env` skill). Addressed in #72.
-- Restyling a shared `ui/` component: check every consumer at phone width in light and dark. (2026-12-03-kumo-foundation)
+- Changing a shared component (`ui/`, `Money`): check every consumer at phone width in light and dark, and measure layout shift on every toggle at 375 and 768 before handover. (2026-12-03-kumo-foundation, 2026-12-03-sidebar)
 - Style third-party SVG (Recharts) against its rendered DOM (inline styles beat attribute selectors) and Tab through it to catch keyboard defaults (`accessibilityLayer`, `tabIndex`). (2026-12-03-kumo-foundation)
 - Save screenshots under your own worktree (`.design-review/` or the scratchpad), never `.playwright-mcp/` in the main checkout. (2026-12-03-kumo-foundation)
 - Before handover, try extreme content: long unbreakable notes, cross-currency transfers, account-filtered and trash views, at phone width; skeletons match the loaded field count. (2026-12-03-transfer-edit)
@@ -44,6 +45,7 @@ change covers them.
 - "Cannot find module" / "Failed to resolve import" for a package that is in `pnpm-lock.yaml` means a stale local
   `node_modules`, not a code bug: run `pnpm install --frozen-lockfile --force` and re-run before reporting. (setup PR #53)
 - A test that probes rendered state (axe, computed colour) asserts its target rendered and is seen failing once on a known-bad value; axe skips SVG text, so check chart text contrast separately. (2026-12-03-kumo-foundation)
+- A "nothing moves on toggle" rule gets an e2e test from the start that measures boxes before and after the toggle at 375, 768 and desktop widths. (2026-12-03-sidebar)
 - Regex lint tests (colour rules) get positive and negative fixtures: bracketed colours, 8-digit hex, HTML entities. (2026-12-03-kumo-foundation)
 - Keep every test well under its timeout for CI runners about 2x slower: API suite shared setup in `beforeAll` instead of only raising `testTimeout`; e2e one page or surface per test with data seeded through `/api`. (2026-12-03-agent-team-and-deploy-fix, 2026-12-03-transfer-edit; same incident. 2026-12-03-a11y-split; second separate incident) Addressed in #80.
 - Bring the e2e and API tests already over the time budget (a third of the timeout) under it, slowest first. (2026-12-03-full-width)
@@ -62,6 +64,8 @@ change covers them.
 - In round 1, test extreme content: long unbreakable notes, cross-currency transfers, account-filtered and trash views, at phone width, and loading placeholders against the loaded layout. (2026-12-03-transfer-edit)
 - Run browser checks in headless Playwright, never the in-app browser pane (`mcp__Claude_Browser__*`) or Claude in Chrome unless the user wants to watch; applies to designer and tester too. (user request, 2026-12-03; 2026-12-03-transfer-edit) Addressed in #75.
 - Check every changed page at 1920 and 2560 wide as well as phone and 1440; applies to designer too. (2026-12-03-full-width)
+- On long reviews, append findings to a scratchpad file as you go so a run cut off by a usage limit can resume; applies to verifier and designer too. (2026-12-03-sidebar)
+- Run axe with the `wcag21a` tag; it catches `label-content-name-mismatch`. (2026-12-03-sidebar) Addressed in #84 (default in `a11y.spec.ts`).
 
 ## deployer
 
