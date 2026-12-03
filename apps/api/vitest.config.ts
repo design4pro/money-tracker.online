@@ -18,6 +18,10 @@ export default defineConfig(async () => {
         },
       }),
     ],
-    test: { setupFiles: ['./test/apply-migrations.ts'] },
+    test: {
+      setupFiles: ['./test/apply-migrations.ts'],
+      // Each test signs users up and drives D1 and LedgerDO through the workers runtime: several seconds per test on CI runners.
+      testTimeout: 20_000,
+    },
   };
 });
