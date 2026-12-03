@@ -29,7 +29,7 @@ const label = (transaction: TransactionDto) => transaction.note ?? transaction.i
  * step aside.
  */
 const LIST_ROW =
-  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:py-2.5';
+  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
 const LIST_ROW_SELECTABLE = '@max-3xl:grid-cols-[2.25rem_minmax(0,1fr)_auto_auto]';
 /** Every cell gets an exact place in the list grid; without a checkbox column each moves one column left. */
 const LIST_PLACE = {
@@ -194,7 +194,7 @@ export function TransactionsTable({
                 <TableCell
                   className={cn(
                     LIST_CELL,
-                    'text-muted-foreground tabular-nums @max-3xl:truncate @max-3xl:text-xs',
+                    'text-muted-foreground tabular-nums @max-3xl:truncate @max-3xl:text-caption',
                     LIST_PLACE.date[at],
                   )}
                 >
@@ -208,7 +208,7 @@ export function TransactionsTable({
                 >
                   {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
                   <span className="font-medium">{title}</span>
-                  {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
+                  {detail && <span className="block truncate text-caption text-muted-foreground">{detail}</span>}
                 </TableCell>
                 <TableCell className={cn('truncate', LIST_HIDDEN)} title={account}>
                   {account}

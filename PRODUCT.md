@@ -36,7 +36,7 @@ A Cloudflare-native port of MoneyMatter (AGPL-3.0): the whole stack runs on Work
 ## Brand Commitments
 
 - The name is money-tracker.online, with its existing logo (`apps/web/src/components/logo.tsx`).
-- The incumbent look stays: orange primary, Sora for headings, Inter for text, warm neutral surfaces. Changes refine it; they do not replace it.
+- The incumbent look stays: Cloudflare orange (#f6821f) for the primary action, Sora for headings, Inter for text, on Kumo neutral surfaces. Changes refine it; they do not replace it.
 
 ## Evidence on Hand
 
@@ -52,4 +52,4 @@ A Cloudflare-native port of MoneyMatter (AGPL-3.0): the whole stack runs on Work
 
 ## Accessibility & Inclusion
 
-WCAG 2.2 AA as the floor (already reflected in the code): visible focus everywhere, control borders at 3:1, meaning never shown by colour alone (money always carries its sign), 44px touch targets on touch screens, and reduced motion respected.
+WCAG 2.2 AA as the floor (already reflected in the code): visible focus everywhere, control borders at 3:1, focus rings and chart colours checked in both modes, meaning never shown by colour alone (money always carries its sign), 44px touch targets on touch screens, and reduced motion respected.

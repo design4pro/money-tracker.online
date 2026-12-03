@@ -4,131 +4,7 @@
 @import '@fontsource-variable/sora/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
 
-/*
- * Dark mode follows `prefers-color-scheme` unless `<html data-mode="light|dark">` forces one.
- * `dark:` utilities (used e.g. to swap the logo) must match both routes.
- */
-@custom-variant dark {
-  &:where([data-mode='dark'], [data-mode='dark'] *) {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-mode='light']), :root:not([data-mode='light']) *) {
-      @slot;
-    }
-  }
-}
-
-/*
- * Design tokens ("C light" direction, docs: design/ui-direction-c-light.md). Each token is `light-dark(light, dark)`,
- * so one declaration serves both modes. Components use the shadcn names below, never raw colours.
- */
-:root {
-  color-scheme: light dark;
-
-  --mt-canvas: light-dark(#fffefd, #121110);
-  --mt-base: light-dark(#ffffff, #181716);
-  --mt-recessed: light-dark(#f6f4f1, #0d0c0b);
-  --mt-elevated: light-dark(#ffffff, #1f1d1b);
-  --mt-hairline: light-dark(#e6e3de, #2b2825);
-  --mt-line: light-dark(#d3cfc8, #3a3631);
-  /* Borders of form controls: at least 3:1 on canvas, base and recessed (WCAG 1.4.11). Covered by test/tokens.test.ts. */
-  --mt-border-control: light-dark(#8a847b, #77706a);
-  --mt-text: light-dark(#1d1b18, #f3f1ee);
-  --mt-text-subtle: light-dark(#6a655d, #a39d94);
-  --mt-accent: light-dark(#e56a07, #f6821f);
-  --mt-accent-hover: light-dark(#cc5c00, #ff9640);
-  --mt-accent-fg: #1d0f03;
-  --mt-accent-text: light-dark(#b04a00, #ff9a45);
-  --mt-link: light-dark(#2a5fe0, #7ea2ff);
-  --mt-success: light-dark(#0f7a4a, #4cc38a);
-  --mt-warning: light-dark(#8f4e00, #f0a43c);
-  --mt-danger: light-dark(#c42b1c, #ff6b5c);
-  --mt-focus-ring: light-dark(#2a5fe0, #7ea2ff);
-
-  /* Chart categories, fixed order; the 8th and later series are grouped into "other". */
-  --mt-chart-1: light-dark(#e56a07, #f6821f);
-  --mt-chart-2: light-dark(#2a5fe0, #5b8cff);
-  --mt-chart-3: light-dark(#0b7f5a, #3fc28f);
-  --mt-chart-4: light-dark(#7b3fb0, #d9a6ff);
-  --mt-chart-5: light-dark(#b0206a, #ff7aa8);
-  --mt-chart-6: light-dark(#0a86a8, #59d0ee);
-  --mt-chart-7: light-dark(#8a6a00, #e6c34a);
-  --mt-chart-other: light-dark(#6a655d, #a39d94);
-
-  --radius: 0.5rem;
-
-  /* shadcn names mapped onto the tokens. */
-  --background: var(--mt-canvas);
-  --foreground: var(--mt-text);
-  --card: var(--mt-base);
-  --card-foreground: var(--mt-text);
-  --popover: var(--mt-elevated);
-  --popover-foreground: var(--mt-text);
-  --primary: var(--mt-accent);
-  --primary-foreground: var(--mt-accent-fg);
-  --secondary: var(--mt-recessed);
-  --secondary-foreground: var(--mt-text);
-  --muted: var(--mt-recessed);
-  --muted-foreground: var(--mt-text-subtle);
-  --accent: var(--mt-hairline);
-  --accent-foreground: var(--mt-text);
-  --destructive: var(--mt-danger);
-  --destructive-foreground: light-dark(#ffffff, #1d0f03);
-  /* `border` is decorative (cards, separators); `input` is the control boundary and must reach 3:1. */
-  --border: var(--mt-line);
-  --input: var(--mt-border-control);
-  --ring: var(--mt-focus-ring);
-}
-
-@theme inline {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Sora Variable', var(--font-sans);
-  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
-
-  --radius-sm: 0.25rem;
-  --radius-md: var(--radius);
-  --radius-lg: 0.75rem;
-
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-
-  --color-accent-text: var(--mt-accent-text);
-  --color-link: var(--mt-link);
-  --color-success: var(--mt-success);
-  --color-warning: var(--mt-warning);
-  /* Pill and banner backgrounds: 12% of the status colour over the canvas. */
-  --color-success-tint: color-mix(in oklab, var(--mt-success) 12%, var(--mt-canvas));
-  --color-warning-tint: color-mix(in oklab, var(--mt-warning) 12%, var(--mt-canvas));
-  --color-danger-tint: color-mix(in oklab, var(--mt-danger) 12%, var(--mt-canvas));
-  --color-info-tint: color-mix(in oklab, var(--mt-link) 12%, var(--mt-canvas));
-
-  --color-chart-1: var(--mt-chart-1);
-  --color-chart-2: var(--mt-chart-2);
-  --color-chart-3: var(--mt-chart-3);
-  --color-chart-4: var(--mt-chart-4);
-  --color-chart-5: var(--mt-chart-5);
-  --color-chart-6: var(--mt-chart-6);
-  --color-chart-7: var(--mt-chart-7);
-  --color-chart-other: var(--mt-chart-other);
-}
+@import '../../../web/src/tokens.css';
 
 @layer base {
   * {
@@ -149,7 +25,7 @@
   }
   input[type='checkbox'],
   input[type='radio'] {
-    accent-color: var(--mt-accent);
+    accent-color: var(--color-brand);
   }
   @media (prefers-reduced-motion: reduce) {
     *,

@@ -23,6 +23,8 @@ import { LoginForm, verificationOutcome, verificationURL } from '~/components/lo
 import { ForgotPasswordForm, ResetPasswordForm } from '~/components/password-reset-forms';
 import { ConfirmDialog } from '~/components/row-actions';
 import { TransactionsTable } from '~/components/transactions-table';
+import { Badge } from '~/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 
 const account: AccountDto = {
   id: 'a1',
@@ -430,6 +432,19 @@ describe('ConfirmDialog', () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent('The payee could not be deleted.');
   });
 
+  it('puts focus on Cancel when it opens, so Enter does not confirm', () => {
+    render(
+      <ConfirmDialog
+        open
+        title="Delete payee Shop?"
+        confirmLabel="Delete payee"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
   it('shows no alert while nothing has failed', () => {
     render(
       <ConfirmDialog
@@ -441,5 +456,32 @@ describe('ConfirmDialog', () => {
       />,
     );
     expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('Card', () => {
+  it('renders the plain card by default', () => {
+    render(<Card>Body</Card>);
+    expect(screen.getByText('Body')).toHaveAttribute('data-variant', 'default');
+  });
+
+  it('renders the layer card with its header strip and content panel', () => {
+    render(
+      <Card variant="layer" aria-label="Widget">
+        <CardHeader>
+          <CardTitle>Spending</CardTitle>
+        </CardHeader>
+        <CardContent>Panel</CardContent>
+      </Card>,
+    );
+    expect(screen.getByLabelText('Widget')).toHaveAttribute('data-variant', 'layer');
+    expect(screen.getByText('Panel')).toHaveAttribute('data-slot', 'card-content');
+  });
+});
+
+describe('Badge', () => {
+  it('has status variants', () => {
+    render(<Badge variant="success">Paid</Badge>);
+    expect(screen.getByText('Paid')).toHaveAttribute('data-variant', 'success');
   });
 });

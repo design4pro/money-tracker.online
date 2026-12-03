@@ -9,16 +9,17 @@ import {
   ChartTooltipContent,
 } from '~/components/ui/chart';
 import { formatMoney, formatPercent } from '~/lib/format';
-import type { Slice } from '~/lib/shares';
+import { MAX_SLICES, type Slice } from '~/lib/shares';
 
-/** Fixed chart palette tokens (DESIGN.md, Colors); series 8 and later share the neutral "other". */
+/** Categorical chart palette (DESIGN.md, Chart); series 7 and later are grouped into the neutral "other". */
 const SERIES_VAR = (series: number | null) =>
-  series === null ? 'var(--mt-chart-other)' : `var(--mt-chart-${series + 1})`;
+  series === null ? 'var(--color-chart-other)' : `var(--chart-${series + 1})`;
 
 /** A share that rounds to zero but is not zero reads "<0.1%", so a real expense never looks like nothing. */
 const shareText = (slice: Slice<never>) =>
   slice.percent === 0 && new Big(slice.amount).gt(0) ? `<${formatPercent(0.1)}` : formatPercent(slice.percent);
 
+/** One shape per series plus the last for "other", so neighbouring swatches differ in shape as well as colour. */
 const SWATCH_SHAPES = [
   'rounded-full',
   'rounded-sm',
@@ -31,7 +32,8 @@ const SWATCH_SHAPES = [
 
 /**
  * Spending structure. The ring is a Recharts pie; the legend beside it names every slice with its percent and
- * amount, so no information rests on colour. Each swatch also differs in shape.
+ * amount, so no information rests on colour. Each swatch also differs in shape. The ring takes no keyboard focus
+ * (no accessibility layer, no tab stop on the pie): the legend carries the same figures.
  */
 export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]; currency: string }) {
   const config: ChartConfig = Object.fromEntries(
@@ -39,14 +41,21 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
   );
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <ChartContainer config={config} className="aspect-square size-40 shrink-0" aria-label="Spending structure chart">
-        <PieChart>
+      <ChartContainer
+        config={config}
+        className="aspect-square size-40 shrink-0"
+        role="img"
+        aria-label="Spending structure chart"
+      >
+        <PieChart accessibilityLayer={false}>
           <Pie
+            rootTabIndex={-1}
             data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
             dataKey="value"
             nameKey="key"
             innerRadius="60%"
-            stroke="var(--mt-base)"
+            stroke="var(--card)"
+            strokeWidth={2}
             isAnimationActive={false}
           >
             {slices.map((slice) => (
@@ -63,7 +72,7 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
           <li key={slice.key} className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className={`size-3 shrink-0 ${SWATCH_SHAPES[slice.series ?? 6]}`}
+              className={`size-3 shrink-0 ${SWATCH_SHAPES[slice.series ?? MAX_SLICES]}`}
               style={{ background: SERIES_VAR(slice.series) }}
             />
             <span className="min-w-0 truncate">{slice.label}</span>
@@ -77,14 +86,14 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
 }
 
 const TREND_CONFIG = {
-  income: { label: 'Income', color: 'var(--mt-success)' },
-  expense: { label: 'Expenses (hatched)', color: 'var(--mt-danger)' },
+  income: { label: 'Income', color: 'var(--color-chart-income)' },
+  expense: { label: 'Expenses (hatched)', color: 'var(--color-chart-expense)' },
 } satisfies ChartConfig;
 
 /**
  * Income and expenses per month as paired bars; expenses are hatched, so the two series differ by pattern as well
  * as colour. Plot values are numbers for geometry only; the tooltip prints the original decimal strings.
- * The table beside the chart holds the same figures.
+ * The table beside the chart holds the same figures, so the chart takes no keyboard focus (no accessibility layer).
  */
 export function TrendChart({
   months,
@@ -100,13 +109,18 @@ export function TrendChart({
       <svg width="0" height="0" aria-hidden="true" className="absolute">
         <defs>
           <pattern id="expense-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="6" height="6" fill="var(--mt-danger)" />
-            <rect width="2" height="6" fill="var(--mt-base)" fillOpacity="0.55" />
+            <rect width="6" height="6" fill="var(--color-chart-expense)" />
+            <rect width="2" height="6" fill="var(--card)" fillOpacity="0.55" />
           </pattern>
         </defs>
       </svg>
-      <ChartContainer config={TREND_CONFIG} className="h-48 w-full" aria-label="Income and expenses by month chart">
-        <BarChart data={data}>
+      <ChartContainer
+        config={TREND_CONFIG}
+        className="h-48 w-full"
+        role="img"
+        aria-label="Income and expenses by month chart"
+      >
+        <BarChart data={data} accessibilityLayer={false}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} />
           <ChartTooltip
@@ -141,7 +155,7 @@ export function TrendChart({
               </ul>
             )}
           />
-          <Bar dataKey="income" fill="var(--mt-success)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="income" fill="var(--color-chart-income)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
           <Bar dataKey="expense" fill="url(#expense-hatch)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ChartContainer>

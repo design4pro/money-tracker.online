@@ -112,7 +112,7 @@ export function CategoryForm({ categories, category, onDone, onCancel }: Props) 
           <div className="grid gap-4 sm:col-span-2 lg:col-span-4">
             <FormError message={error} />
             <div className="flex gap-2">
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" variant="outline" disabled={pending}>
                 {editing ? 'Save changes' : 'Add category'}
               </Button>
               {onCancel && (

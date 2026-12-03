@@ -96,7 +96,7 @@ export function TagsPanel({ tags, onChanged }: Props) {
               />
             </Field>
             <div className="flex items-end gap-2">
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" variant="outline" disabled={pending}>
                 {editing ? 'Save tag' : 'Add tag'}
               </Button>
               {editing && (

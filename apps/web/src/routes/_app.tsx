@@ -91,7 +91,7 @@ function Shell({ email, data, children }: { email?: string; data?: NewTransactio
 function NewTransactionButton() {
   const open = useNewTransaction();
   return (
-    <Button size="sm" className="max-md:size-10 max-md:px-0 max-md:pointer-coarse:size-11" onClick={open}>
+    <Button size="sm" className="max-md:size-9 max-md:px-0 max-md:pointer-coarse:size-11" onClick={open}>
       <Plus aria-hidden="true" />
       <span className="max-md:sr-only">New transaction</span>
     </Button>

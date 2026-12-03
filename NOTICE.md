@@ -37,3 +37,27 @@ corresponding source: https://github.com/design4pro/money-tracker.online
 
 The web app self-hosts Inter, Sora and JetBrains Mono through the `@fontsource-variable/*`
 packages. All three are licensed under the SIL Open Font License 1.1.
+
+## Kumo
+
+The design tokens (`apps/web/src/tokens.css`), chart palettes and several component styles (surface layering, the
+layered card, zebra tables, control sizes, transition timing) follow Kumo, Cloudflare's design system
+(https://github.com/cloudflare/kumo, package `@cloudflare/kumo` 2.19.1). No Kumo code is a dependency; values and
+class patterns were copied and adapted. Kumo is licensed under the MIT License:
+
+MIT License
+
+Copyright (c) 2026 Cloudflare, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next paragraph) shall be included in all copies or
+substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

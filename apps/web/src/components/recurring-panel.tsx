@@ -213,12 +213,12 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                   </NativeSelect>
                 </Field>
               )}
-              <label className="flex items-center gap-2 self-end pb-2 text-sm">
+              <label className="flex items-center gap-2 self-end pb-2 text-sm pointer-coarse:min-h-11 pointer-coarse:pb-0">
                 <Checkbox name="autoRecord" defaultChecked={editing?.autoRecord ?? false} />
                 Record automatically when due
               </label>
               <div className="flex items-end gap-2">
-                <Button type="submit" disabled={pending}>
+                <Button type="submit" variant="outline" disabled={pending}>
                   {editing ? 'Save payment' : 'Add payment'}
                 </Button>
                 {editing && (
@@ -349,13 +349,13 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                     <span className="block truncate font-medium" title={rule.name}>
                       {rule.name}
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="block truncate text-caption text-muted-foreground">
                       {account?.name}
                       {rule.autoRecord && ', automatic'}
                       {!active && ', paused'}
                     </span>
                     {/* Below 640px the next date moves under the name. */}
-                    <span className="block text-xs text-muted-foreground sm:hidden">
+                    <span className="block text-caption text-muted-foreground sm:hidden">
                       Next: {next}
                       {rule.overdue && active && <span className="text-destructive"> (overdue)</span>}
                     </span>
@@ -365,7 +365,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                   </TableCell>
                   <TableCell className="tabular-nums max-sm:hidden">
                     {rule.nextDate ? <time dateTime={rule.nextDate}>{next}</time> : next}
-                    {rule.overdue && active && <span className="block text-xs text-destructive">overdue</span>}
+                    {rule.overdue && active && <span className="block text-caption text-destructive">overdue</span>}
                   </TableCell>
                   <TableCell className="text-right">
                     <Money
@@ -431,13 +431,13 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
             <TableRow key={`${rule.id}-${date}`}>
               <TableCell className="whitespace-nowrap tabular-nums">
                 <time dateTime={date}>{formatDate(date)}</time>
-                {overdue && <span className="block text-xs text-destructive">overdue</span>}
+                {overdue && <span className="block text-caption text-destructive">overdue</span>}
               </TableCell>
               <TableCell>
                 <span className="block truncate" title={rule.name}>
                   {rule.name}
                 </span>
-                <span className="block truncate text-xs text-muted-foreground" title={account?.name}>
+                <span className="block truncate text-caption text-muted-foreground" title={account?.name}>
                   {account?.name}
                 </span>
               </TableCell>
