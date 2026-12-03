@@ -76,6 +76,36 @@ describe('Money while amounts are hidden', () => {
   });
 });
 
+describe('Money in a narrow column', () => {
+  const money = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-slot="money"]')!;
+
+  it('keeps the code and the figure together by default', () => {
+    const { container } = render(<Money amount="97777813146.39" currency="USD" />);
+    expect(money(container).textContent).toBe('USD 97,777,813,146.39');
+    expect(money(container)).not.toHaveClass('inline-block');
+  });
+
+  it('with wrap, can break only after the currency code', () => {
+    const { container } = render(<Money amount="97777813146.39" currency="USD" wrap />);
+    expect(money(container).textContent).toBe('USD 97,777,813,146.39');
+    expect(money(container)).toHaveClass('inline-block', 'whitespace-normal');
+  });
+
+  it('with fit, passes its length to CSS while it shows, and nothing while hidden', () => {
+    const { container } = render(<Money amount="-1234.5" currency="USD" fit />);
+    // "−USD 1,234.50" is 13 characters.
+    expect(money(container).style.getPropertyValue('--money-chars')).toBe('13');
+
+    const hidden = render(
+      <Hidden>
+        <Money amount="-1234.5" currency="USD" fit wrap />
+      </Hidden>,
+    );
+    expect(money(hidden.container).style.getPropertyValue('--money-chars')).toBe('');
+    expect(money(hidden.container)).not.toHaveClass('inline-block');
+  });
+});
+
 describe('GroupTotal while amounts are hidden', () => {
   it('leaves out "≈" and "approximately"', () => {
     const { container } = render(
