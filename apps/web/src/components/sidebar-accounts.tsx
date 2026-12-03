@@ -401,7 +401,7 @@ export function AccountsRail({ groups }: { groups: AccountGroup[] }) {
   });
   if (groups.length === 0) return null;
   return (
-    <SidebarGroup className="px-0">
+    <SidebarGroup className="px-0 pt-0">
       <nav aria-label="Accounts">
         <SidebarMenu className="items-center">
           {groups.map((group) => (

@@ -168,6 +168,15 @@ function PlanningRailItem({ item, pathname }: { item: NavItem; pathname: string 
 
 /** The rail's groups drop their side padding and centre their buttons in the 50px column. */
 const RAIL_GROUP = 'group-data-[collapsible=icon]:px-0';
+/**
+ * The rail's scroll area. shadcn clips it (`overflow-hidden`), which would cut off the last account groups on a short
+ * window; it scrolls instead, without a scrollbar, which would take width from the 50px column and pull the icons off
+ * centre.
+ */
+const RAIL_CONTENT =
+  'group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:[scrollbar-width:none]';
+/** Horizontal sidebar separators: shadcn's own `w-full` would push them 8px past the right padding. */
+const SEPARATOR = 'data-[orientation=horizontal]:w-auto';
 const RAIL_MENU = 'group-data-[collapsible=icon]:items-center';
 
 /**
@@ -199,7 +208,8 @@ export function MainNav({
   // toggle keeps the focused link. Phones get none: a tooltip layer would take the first Escape in the sheet.
   const { isMobile } = useSidebar();
   return (
-    <SidebarGroup className={RAIL_GROUP}>
+    // In the rail it has no bottom padding, so the line above the account groups sits 8px from both, as the footer's.
+    <SidebarGroup className={cn(RAIL_GROUP, 'group-data-[collapsible=icon]:pb-0')}>
       <SidebarGroupContent>
         <nav aria-label="Main">
           <SidebarMenu className={RAIL_MENU}>
@@ -387,9 +397,15 @@ export function AppSidebar({
           {inRail ? <LogoMark /> : <Logo className="-ml-0.75" />}
         </LogoLink>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className={RAIL_CONTENT}>
         <MainNav planningOpen={sidebarState.planningOpen} shownAccountIds={shownIds} />
-        {inRail && grouped && <AccountsRail groups={grouped.groups} />}
+        {/* In the rail a line parts the pages from the account groups, whose icons have no label to tell them apart. */}
+        {inRail && grouped && grouped.groups.length > 0 && (
+          <>
+            <SidebarSeparator className={SEPARATOR} />
+            <AccountsRail groups={grouped.groups} />
+          </>
+        )}
         {!inRail && accounts && grouped && (
           <AccountsSection
             accounts={accounts}
@@ -402,8 +418,7 @@ export function AppSidebar({
           />
         )}
       </SidebarContent>
-      {/* The separator's own `w-full` would push it 8px past the right padding; `w-auto` keeps both insets equal. */}
-      <SidebarSeparator className="data-[orientation=horizontal]:w-auto" />
+      <SidebarSeparator className={SEPARATOR} />
       <SidebarFooter className={RAIL_GROUP}>
         <UserNav email={email} width={width} onWidthChange={onWidthChange} />
       </SidebarFooter>

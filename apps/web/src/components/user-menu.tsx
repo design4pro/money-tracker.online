@@ -105,7 +105,8 @@ export function UserMenu({
           <DropdownMenuContent
             side={inRail ? 'right' : 'top'}
             align={inRail ? 'end' : 'start'}
-            sideOffset={4}
+            // 8px from the rail button, as the rail's other menus and popovers.
+            sideOffset={inRail ? 8 : 4}
             className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
           >
             {email && (
