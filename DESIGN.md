@@ -308,6 +308,8 @@ Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pi
   - A chart's container has `role="img"` and an `aria-label` that names the chart.
   - A chart is never a Tab stop. Charts set `accessibilityLayer={false}`, and a `Pie` sets `rootTabIndex={-1}`, because Recharts would otherwise add focus stops with no visible ring and no name. The table or list beside the chart carries the same figures. `e2e/a11y.spec.ts` checks that nothing inside a chart can take Tab focus.
   - Legend swatches differ in shape as well as colour.
+  - The cash-flow chart is 12rem tall. On Analytics, where its card spans the page, it is 18rem from 768px, so the bars do not look flat.
+  - When month labels do not all fit, every second (or third) one shows, evenly spaced from the first month (`interval="equidistantPreserveStart"`).
   - Plot values are numbers only for drawing. Every figure a reader sees (tooltip, legend, the table beside the chart) comes from the original decimal string through `formatMoney`.
 
 ### Named Rules
@@ -531,9 +533,9 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
   - The current item is semibold `text-brand`, icon included. Planning is current on all three Planning pages.
   - Fits at 320px.
 - **Header:** sticky, translucent canvas with a hairline under it. It holds the sidebar toggle, the search (Command palette) and "New transaction", which shortens to its icon below 768px.
+  - From 768px the frame stays put while the page scrolls. The header sticks 8px from the top and keeps its rounded top corners and the panel's 1px edge. Above it, an 8px band in the sidebar colour hides the content scrolling past.
 
 ### Page states
-  - From 768px the frame stays put while the page scrolls. The header sticks 8px from the top and keeps its rounded top corners and the panel's 1px edge. Above it, an 8px band in the sidebar colour hides the content scrolling past.
 
 - **Loading:** a 2px orange bar sweeps across the top edge while a page loads (`RouteProgress`), with a screen-reader status. With reduced motion it stays still and pulses.
 - **Error:** `RouteError` renders inside the app shell, so the navigation still works. It says what failed in plain words and offers "Try again", which reloads only that page's data, and a link to the dashboard. If the shell's own data fails to load, the shell still renders, without the accounts list. Outside the shell (sign-in pages, the root), the error gets the page padding itself.

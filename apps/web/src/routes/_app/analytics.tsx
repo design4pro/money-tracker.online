@@ -49,7 +49,12 @@ function AnalyticsPage() {
         <MonthNav to="/analytics" month={overview.month} />
       </div>
       <div className="grid grid-cols-1 gap-4">
-        <CashFlowCard overview={overview} title={`Cash flow, last ${overview.trend.length} months`} />
+        {/* The card spans the page, so the chart gets more height to keep its bars from looking flat. */}
+        <CashFlowCard
+          overview={overview}
+          title={`Cash flow, last ${overview.trend.length} months`}
+          chartClassName="md:h-72"
+        />
         <SpendingCard overview={overview} categories={categories} />
       </div>
     </>

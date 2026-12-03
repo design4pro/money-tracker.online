@@ -35,10 +35,13 @@ export function CashFlowCard({
   overview,
   title,
   className,
+  chartClassName,
 }: {
   overview: OverviewDto;
   title: string;
   className?: string;
+  /** Passed to the chart, to give it more height where the card spans the page. */
+  chartClassName?: string;
 }) {
   const currency = overview.currencyCode ?? '';
   const trendMax = largest(overview.trend.flatMap((m) => [m.income, m.expense]));
@@ -58,7 +61,7 @@ export function CashFlowCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
-        <TrendChart months={chartMonths} currency={currency} />
+        <TrendChart months={chartMonths} currency={currency} className={chartClassName} />
         {/* Below 28rem each month becomes two lines: month and net, then money in and out. */}
         <Table aria-label="Income and expenses by month" className="@max-md:block">
           <TableHeader className="@max-md:hidden">
