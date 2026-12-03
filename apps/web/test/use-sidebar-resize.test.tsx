@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState, type CSSProperties } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSidebarResize } from '~/hooks/use-sidebar-resize';
-import { sidebarWidthCss } from '~/lib/sidebar-width';
+import { SIDEBAR_WIDTH, sidebarWidthCss } from '~/lib/sidebar-width';
 
 /** A manual animation-frame queue: callbacks run only when `flush` is called. */
 let frames = new Map<number, FrameRequestCallback>();
@@ -240,5 +240,20 @@ describe('useSidebarResize', () => {
     move(342);
     flush();
     expect(cssWidth()).toBe('342px');
+  });
+
+  it('keeps the saved width when a step on a narrow window does not change the shown width', () => {
+    window.innerWidth = 800;
+    const { onCommit, cssWidth } = setup(420);
+    expect(latest.shownWidth).toBe(352);
+    act(() => latest.step(latest.shownWidth + SIDEBAR_WIDTH.step));
+    act(() => latest.step(latest.maxWidth));
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(cssWidth()).toBe(sidebarWidthCss(420));
+    act(() => {
+      window.innerWidth = 1280;
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(latest.shownWidth).toBe(420);
   });
 });

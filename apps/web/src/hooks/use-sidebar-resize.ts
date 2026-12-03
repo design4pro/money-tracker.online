@@ -37,7 +37,8 @@ function writeAria(handle: HTMLElement, px: number) {
  * at most once per animation frame, and `data-resizing` so the shell turns its width transitions off; React state
  * changes only when the drag starts and ends. On release it writes the same value React will render
  * (`sidebarWidthCss`) and commits the width; Escape, `pointercancel` or an unmount put the start width back and
- * commit nothing. `step` and `reset` serve the keyboard and the double-click.
+ * commit nothing. `step` and `reset` serve the keyboard and the double-click, and commit only when the shown width
+ * changes.
  */
 export function useSidebarResize({ width, onCommit }: { width: number; onCommit: (px: number) => void }): {
   handleRef: RefObject<HTMLDivElement | null>;
@@ -54,8 +55,8 @@ export function useSidebarResize({ width, onCommit }: { width: number; onCommit:
   const [resizing, setResizing] = useState(false);
   const drag = useRef<Drag | null>(null);
   const shownWidth = Math.min(width, maxWidth);
-  const latest = useRef({ width, shownWidth, maxWidth, onCommit });
-  latest.current = { width, shownWidth, maxWidth, onCommit };
+  const latest = useRef({ shownWidth, maxWidth, onCommit });
+  latest.current = { shownWidth, maxWidth, onCommit };
 
   useEffect(() => {
     const update = () => setMaxWidth(viewportMaxWidth(window.innerWidth));
@@ -161,9 +162,11 @@ export function useSidebarResize({ width, onCommit }: { width: number; onCommit:
   );
 
   const step = useCallback((to: number) => {
-    const { width: committed, maxWidth: max, onCommit: commit } = latest.current;
+    const { shownWidth: shown, maxWidth: max, onCommit: commit } = latest.current;
     const px = clampWidth(to, max);
-    if (px === committed) return;
+    // Compared with the shown width, so a press that changes nothing on screen keeps a wider saved width that the
+    // window clamps for now.
+    if (px === shown) return;
     handleRef.current
       ?.closest<HTMLElement>('[data-slot="sidebar-wrapper"]')
       ?.style.setProperty('--sidebar-width', sidebarWidthCss(px));

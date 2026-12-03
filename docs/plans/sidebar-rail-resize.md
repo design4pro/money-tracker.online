@@ -162,6 +162,7 @@ Earlier decisions, still in force:
   - `display: none` removes them from the Tab order and the accessibility tree.
   - Parts stay mounted, so Planning's open state, the account groups and the user's choices survive a toggle. Server and client render the same HTML.
   - The phone sheet has no `.group[data-collapsible]` parent, so it always shows the full tree.
+  - **Built differently:** the rail-only parts (logo mark, Planning menu, `AccountsRail`) render only when the sidebar is collapsed on desktop (`useInRail()`), and their expanded counterparts (lockup, Planning section, `AccountsSection`) swap with them, instead of both being mounted and hidden with CSS. Mounted side by side, every one of them was a duplicate control: two "Planning" buttons and two sets of account controls in the DOM for screen readers and for tests that query by role. Nothing is lost on a toggle: `closedGroups` and `hideZero` live in `AppSidebar`, and Planning's open state in `PlanningItem`, which stays mounted and only returns `PlanningRailItem` in the rail.
 - **What each part shows in the rail:**
 
   | Part          | In the rail                                                                                                                                                                                                                                                              |
