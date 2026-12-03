@@ -61,6 +61,39 @@ export function GroupTotal({ total }: { total: Total | null }) {
   );
 }
 
+/**
+ * A group's accounts: one row each with the avatar, the name and the balance, linking to the account's
+ * transactions. The current account's row carries the pill.
+ */
+export function AccountRows({
+  accounts,
+  currentAccountId,
+}: {
+  accounts: AccountDto[];
+  currentAccountId: string | undefined;
+}) {
+  return (
+    <SidebarMenu>
+      {accounts.map((account) => (
+        <SidebarMenuItem key={account.id}>
+          <SidebarMenuButton asChild isActive={account.id === currentAccountId} className={CURRENT_PILL}>
+            <Link to="/transactions" search={{ accountId: account.id }} data-account-id={account.id} className="gap-2">
+              <AccountAvatar id={account.id} name={account.name} />
+              <span className="min-w-0 flex-1 truncate" title={account.name}>
+                {account.name}
+              </span>
+              {/* A div, because the menu button truncates its last span; the balance never truncates. */}
+              <div className="shrink-0 text-caption font-normal text-subtle">
+                <Money amount={account.currentBalance} currency={account.currencyCode} />
+              </div>
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  );
+}
+
 /** One account type: a trigger row with the type's icon, name and total, then the accounts while open. */
 function AccountGroupItem({
   group,
@@ -95,29 +128,7 @@ function AccountGroupItem({
         </SidebarGroupLabel>
         <CollapsibleContent>
           <SidebarGroupContent>
-            <SidebarMenu>
-              {group.accounts.map((account) => (
-                <SidebarMenuItem key={account.id}>
-                  <SidebarMenuButton asChild isActive={account.id === currentAccountId} className={CURRENT_PILL}>
-                    <Link
-                      to="/transactions"
-                      search={{ accountId: account.id }}
-                      data-account-id={account.id}
-                      className="gap-2"
-                    >
-                      <AccountAvatar id={account.id} name={account.name} />
-                      <span className="min-w-0 flex-1 truncate" title={account.name}>
-                        {account.name}
-                      </span>
-                      {/* A div, because the menu button truncates its last span; the balance never truncates. */}
-                      <div className="shrink-0 text-caption font-normal text-subtle">
-                        <Money amount={account.currentBalance} currency={account.currencyCode} />
-                      </div>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
+            <AccountRows accounts={group.accounts} currentAccountId={currentAccountId} />
           </SidebarGroupContent>
         </CollapsibleContent>
       </SidebarGroup>
