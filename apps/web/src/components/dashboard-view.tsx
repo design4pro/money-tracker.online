@@ -60,7 +60,7 @@ export function DashboardView({
           { label: 'Expenses', amount: totals.expense },
           { label: 'Net result', amount: totals.net, change: true },
         ].map(({ label, amount, change }) => (
-          <Card key={label} role="group" aria-label={label} className="@container min-w-0 gap-2 py-5">
+          <Card key={label} variant="layer" role="group" aria-label={label} className="@container min-w-0 gap-2 py-5">
             <CardHeader>
               <p className="text-sm text-muted-foreground">{label}</p>
             </CardHeader>
@@ -73,7 +73,7 @@ export function DashboardView({
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card aria-labelledby="trend" className="min-w-0 lg:col-span-2">
+        <Card variant="layer" aria-labelledby="trend" className="min-w-0 lg:col-span-2">
           <CardHeader>
             <CardTitle role="heading" aria-level={2} id="trend" className="text-lg">
               Last {overview.trend.length} months
@@ -140,7 +140,7 @@ export function DashboardView({
           </CardContent>
         </Card>
 
-        <Card aria-labelledby="recent" className="min-w-0">
+        <Card variant="layer" aria-labelledby="recent" className="min-w-0">
           <CardHeader>
             <CardTitle role="heading" aria-level={2} id="recent" className="text-lg">
               Recent transactions
@@ -172,7 +172,7 @@ export function DashboardView({
           </CardContent>
         </Card>
 
-        <Card aria-labelledby="by-category" className="min-w-0 lg:col-span-3">
+        <Card variant="layer" aria-labelledby="by-category" className="min-w-0 lg:col-span-3">
           <CardHeader>
             <CardTitle role="heading" aria-level={2} id="by-category" className="text-lg">
               Spending by category in {monthLabel(overview.month)}

@@ -52,7 +52,11 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
   const options = orderTree(categories.filter((c) => c.type === 'custom' && !c.archived));
 
   return (
-    <div className="mb-4 grid gap-2 rounded-md border p-3" role="group" aria-label="Actions for selected transactions">
+    <div
+      className="mb-4 grid gap-2 rounded-lg bg-card p-3 shadow-xs ring ring-border"
+      role="group"
+      aria-label="Actions for selected transactions"
+    >
       <div className="flex flex-wrap items-center gap-2">
         {ids.length > 0 && <span className="text-sm font-medium">{ids.length} selected</span>}
         {ids.length === 0 ? null : trashed ? (
