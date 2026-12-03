@@ -10,16 +10,16 @@ Paths below are relative to `packages/` of the upstream clone unless stated; the
 
 ## 1. Stack
 
-| Layer | What | Evidence |
-| --- | --- | --- |
-| Monorepo | npm workspaces: `backend`, `frontend`, `landing`, `shared` (`@bt/shared`) | `package.json`, `packages/*` |
-| Frontend | Vue 3.5, vue-router 5, Pinia, TanStack Vue Query (+ persist), vue-i18n 11, Vite 7, Tailwind 4 | `frontend/package.json` |
-| UI | shadcn-vue style (`components.json`, alias `@/components/lib`) on reka-ui, vaul-vue (drawer), vue-sonner, lucide (`@lucide/vue`), d3 charts, v-calendar, leaflet, vue-draggable-plus | `frontend/package.json`, `frontend/components.json` |
-| Marketing site | Astro (`packages/landing`), served at `/` in production, app at `/dashboard` etc.; 63 `.astro` + 4 `.vue` | `landing/`, `frontend/src/routes/index.ts` (comment on `/`) |
-| Backend | Express 4, Sequelize + Postgres (`pg`), Redis (`ioredis`) + BullMQ, better-auth 1.7, Zod 4 | `backend/package.json` |
-| Backend extras | Vercel AI SDK (Anthropic, Google, OpenAI), MCP server, Stripe, Resend, S3 client, OFX parser, PostHog, Sentry | `backend/package.json` |
-| Telemetry | PostHog + Sentry on the frontend | `frontend/package.json`, `frontend/src/common/config.ts` |
-| i18n | 17 locales, 59 English chunk files | section 9 |
+| Layer          | What                                                                                                                                                                                 | Evidence                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| Monorepo       | npm workspaces: `backend`, `frontend`, `landing`, `shared` (`@bt/shared`)                                                                                                            | `package.json`, `packages/*`                                |
+| Frontend       | Vue 3.5, vue-router 5, Pinia, TanStack Vue Query (+ persist), vue-i18n 11, Vite 7, Tailwind 4                                                                                        | `frontend/package.json`                                     |
+| UI             | shadcn-vue style (`components.json`, alias `@/components/lib`) on reka-ui, vaul-vue (drawer), vue-sonner, lucide (`@lucide/vue`), d3 charts, v-calendar, leaflet, vue-draggable-plus | `frontend/package.json`, `frontend/components.json`         |
+| Marketing site | Astro (`packages/landing`), served at `/` in production, app at `/dashboard` etc.; 63 `.astro` + 4 `.vue`                                                                            | `landing/`, `frontend/src/routes/index.ts` (comment on `/`) |
+| Backend        | Express 4, Sequelize + Postgres (`pg`), Redis (`ioredis`) + BullMQ, better-auth 1.7, Zod 4                                                                                           | `backend/package.json`                                      |
+| Backend extras | Vercel AI SDK (Anthropic, Google, OpenAI), MCP server, Stripe, Resend, S3 client, OFX parser, PostHog, Sentry                                                                        | `backend/package.json`                                      |
+| Telemetry      | PostHog + Sentry on the frontend                                                                                                                                                     | `frontend/package.json`, `frontend/src/common/config.ts`    |
+| i18n           | 17 locales, 59 English chunk files                                                                                                                                                   | section 9                                                   |
 
 Frontend runtime config comes from `window.__APP_CONFIG__` (Docker entrypoint writes `/config.js`): `API_HTTP`, `API_VER`, `IS_SELF_HOST`, `DISABLE_BANK_LINKING`, `MCP_BASE_URL`, `DOCS_URL`, `POSTHOG_*`, `LOGO_DEV_TOKEN`, `SENTRY_*` (`frontend/src/common/config.ts`).
 
@@ -33,72 +33,72 @@ Column "Guard": D = dashboard layout guards (session + base currency); A = `auth
 
 ### Auth layout (`layouts/auth.vue`: centred page, language selector top right, `noindex`)
 
-| Path | Component (`frontend/src/pages/`) | Purpose | Guard |
-| --- | --- | --- | --- |
-| `/sign-in` | `auth/login.vue` | Email+password, OIDC/Google/GitHub/Apple buttons (only if server enables them), passkey button, "last used" badge, forgot-password link, demo-expired callout | A |
-| `/sign-up` | `auth/register.vue` | Registration | A |
-| `/verify-email` | `auth/verify-email.vue` | Email verification | none |
-| `/forgot-password` | `auth/forgot-password.vue` | Request reset | none |
-| `/reset-password` (const `RESET_PASSWORD_PATH`) | `auth/reset-password.vue` | Finish reset, deliberately no `authPageGuard` | none |
-| `/welcome` | `auth/welcome.vue` | Pick base currency after first login (logout button, `billing.seePlans` hint) | session only |
-| `/auth/callback` | `auth/oauth-callback.vue` | Social login return | none |
-| `/oauth/authorize` | `auth/oauth-authorize.vue` (+ `tool-count-bar`, `toolset-picker`) | MCP/OAuth consent screen (Claude.ai etc.) | none |
+| Path                                            | Component (`frontend/src/pages/`)                                 | Purpose                                                                                                                                                       | Guard        |
+| ----------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `/sign-in`                                      | `auth/login.vue`                                                  | Email+password, OIDC/Google/GitHub/Apple buttons (only if server enables them), passkey button, "last used" badge, forgot-password link, demo-expired callout | A            |
+| `/sign-up`                                      | `auth/register.vue`                                               | Registration                                                                                                                                                  | A            |
+| `/verify-email`                                 | `auth/verify-email.vue`                                           | Email verification                                                                                                                                            | none         |
+| `/forgot-password`                              | `auth/forgot-password.vue`                                        | Request reset                                                                                                                                                 | none         |
+| `/reset-password` (const `RESET_PASSWORD_PATH`) | `auth/reset-password.vue`                                         | Finish reset, deliberately no `authPageGuard`                                                                                                                 | none         |
+| `/welcome`                                      | `auth/welcome.vue`                                                | Pick base currency after first login (logout button, `billing.seePlans` hint)                                                                                 | session only |
+| `/auth/callback`                                | `auth/oauth-callback.vue`                                         | Social login return                                                                                                                                           | none         |
+| `/oauth/authorize`                              | `auth/oauth-authorize.vue` (+ `tool-count-bar`, `toolset-picker`) | MCP/OAuth consent screen (Claude.ai etc.)                                                                                                                     | none         |
 
 ### Dashboard layout (D)
 
-| Path | Component | Purpose |
-| --- | --- | --- |
-| `/` | redirect to `/dashboard` | In prod `/` is Astro landing |
-| `/dashboard` | `dashboard/dashboard.vue` | Widget grid |
-| `/accounts` | `accounts/accounts.vue` | Account list, groups, bank connections |
-| `/account/:id` | `account/account.vue` | Account detail |
-| `/accounts/vehicles/:id` | `accounts/vehicle-details.vue` | Vehicle asset with depreciation |
-| `/accounts/integrations` | redirect to `/accounts` | |
-| `/accounts/integrations/:connectionId` | `accounts/integrations/details.vue` | Bank connection details |
-| `/bank-callback` | `bank-callback.vue` | Enable Banking return |
-| `/plaid-callback` | `accounts/integrations/plaid-callback.vue` | Plaid return |
-| `/loans`, `/loans/:id` | `loans/index.vue`, `loans/detail.vue` | Loans |
-| `/investments` | `investments/investments.vue` | Portfolio list |
-| `/portfolios/:portfolioId` | `portfolios/portfolio-detail.vue` | Portfolio (tabs: activity, analytics, watchlist) |
-| `/portfolios/:portfolioId/holdings/:securityId` | `portfolios/holding-detail.vue` | Holding |
-| `/portfolios/:portfolioId/import-transactions` | `portfolios/transactions-import/page.vue` | Trades import wizard |
-| `/venture`, `/venture/platforms`, `/venture/deals/:dealId` | `venture/venture.vue`, `platforms.vue`, `deal-detail.vue` | Private-investment deals |
-| `/analytics` (redirects to `trends-comparison` on wide layout) | `analytics/index.vue` (left nav + child outlet) | Analytics shell |
-| `/analytics/trends-comparison` | `analytics/subpages/annual-overview/index.vue` | Annual overview |
-| `/analytics/cash-flow` | `.../cash-flow/index.vue` | |
-| `/analytics/net-worth-history` | `.../net-worth-history/index.vue` | |
-| `/analytics/pivot-report` | `.../pivot-report/index.vue` | |
-| `/analytics/net-worth-drivers` | `.../net-worth-drivers/index.vue` | |
-| `/analytics/investment-contributions` | `.../investment-contributions/index.vue` | |
-| `/analytics/investment-calculator` | `.../investment-calculator/index.vue` | |
-| `/analytics/fire` | `.../fire/index.vue` | FIRE planner, gated by `FEATURES.fire_planner` |
-| `/budget`, `/budget/:planId` | `budget/budget.vue`, `budget/budget-plan.vue` | Zero-based budget plan, gated by `budget_plan` |
-| `/planned` (redirects to `recurring-payments`) | `planned/index.vue` | Planning shell with tabs |
-| `/planned/recurring-payments`, `/:id` | `planned/subscriptions/index.vue`, `subscription-details.vue` | Subscriptions, bills, instalments |
-| `/planned/trackers`, `/:id` | `trackers/trackers.vue`, `trackers/trackers-info/index.vue` | Trackers (labelled "Budgets" in i18n chunk `pages/budgets`) |
-| `/planned/subscriptions`, `/:id` | redirects | Old URLs kept for reminder emails |
-| `/goals`, `/goals/:goalId` | `goals/goals.vue`, `goals/goal-details.vue` | Goals (gated `goals`) |
-| `/transactions` | `records/root.vue` | Transaction list/table |
-| `/transactions/trash` | `transactions-trash/index.vue` | Trash (demo-restricted) |
-| `/transaction-groups` | `transaction-groups/index.vue` | |
-| `/transactions/optimizations` | `optimizations/index.vue` | Hub |
-| `/transactions/optimizations/transfers` | `optimizations/transfers/index.vue` | Transfer matching |
-| `/transactions/optimizations/ai-categorization` | `optimizations/ai-categorization/index.vue` | AI categorisation (tabs: categorize, history) |
-| `/transactions/optimizations/reconciliation` | `optimizations/reconciliation/index.vue` | Duplicates, stuck pending (tabs) |
-| `/transactions/automations`, `/new`, `/:id` | `automations/index.vue`, `automations/editor.vue` | Rules |
-| `/settings` (redirects to appearance on wide layout) | `settings/settings.vue` | Settings shell |
-| `/settings/appearance`, `language`, `general` | `settings/subpages/{appearance,language,general}/index.vue` | |
-| `/settings/security` + `login-methods`, `sessions`, `password`, `backup`, `danger` | `settings/subpages/security/index.vue` + `pages/*.vue` | |
-| `/settings/plan-billing` | `settings/subpages/plan-billing/index.vue` | `billingPageGuard` |
-| `/settings/currencies`, `categories`, `tags`, `accounts` (account groups) | `settings/subpages/{currencies,categories,tags,accounts-groups}/index.vue` | |
-| `/settings/payees` + `manage`, `settings`; `/settings/payees/:id` | `settings/subpages/payees/*` | |
-| `/settings/data-management` + `import`, `export`; `export/configure` | `settings/subpages/data-management/*` | |
-| `/settings/data-management/import/{csv,text-source,ynab,budget-bakers-wallet,ms-money,ofx,history}` | `import-export/{csv-import.vue,statement-parser,ynab-import,budget-bakers-wallet-import,ms-money-import,ofx-import,import-history}` | Import wizards |
-| `/settings/ai` + `features`, `models`, `connected-apps` (`keys`, `endpoints`, `ai-integrations` redirect) | `settings/subpages/ai/*` | |
-| `/settings/shared-with-me` | `shared-with-me/shared-with-me.vue` | |
-| `/settings/household` | `settings/subpages/household/index.vue` | Marked "new" (`badgeSince: 2026-05-14`) |
-| `/settings/admin` | `settings/subpages/admin/index.vue` | Tab shown only if `user.isAdmin` |
-| `*` | `not-found/not-found.vue` | |
+| Path                                                                                                      | Component                                                                                                                           | Purpose                                                     |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `/`                                                                                                       | redirect to `/dashboard`                                                                                                            | In prod `/` is Astro landing                                |
+| `/dashboard`                                                                                              | `dashboard/dashboard.vue`                                                                                                           | Widget grid                                                 |
+| `/accounts`                                                                                               | `accounts/accounts.vue`                                                                                                             | Account list, groups, bank connections                      |
+| `/account/:id`                                                                                            | `account/account.vue`                                                                                                               | Account detail                                              |
+| `/accounts/vehicles/:id`                                                                                  | `accounts/vehicle-details.vue`                                                                                                      | Vehicle asset with depreciation                             |
+| `/accounts/integrations`                                                                                  | redirect to `/accounts`                                                                                                             |                                                             |
+| `/accounts/integrations/:connectionId`                                                                    | `accounts/integrations/details.vue`                                                                                                 | Bank connection details                                     |
+| `/bank-callback`                                                                                          | `bank-callback.vue`                                                                                                                 | Enable Banking return                                       |
+| `/plaid-callback`                                                                                         | `accounts/integrations/plaid-callback.vue`                                                                                          | Plaid return                                                |
+| `/loans`, `/loans/:id`                                                                                    | `loans/index.vue`, `loans/detail.vue`                                                                                               | Loans                                                       |
+| `/investments`                                                                                            | `investments/investments.vue`                                                                                                       | Portfolio list                                              |
+| `/portfolios/:portfolioId`                                                                                | `portfolios/portfolio-detail.vue`                                                                                                   | Portfolio (tabs: activity, analytics, watchlist)            |
+| `/portfolios/:portfolioId/holdings/:securityId`                                                           | `portfolios/holding-detail.vue`                                                                                                     | Holding                                                     |
+| `/portfolios/:portfolioId/import-transactions`                                                            | `portfolios/transactions-import/page.vue`                                                                                           | Trades import wizard                                        |
+| `/venture`, `/venture/platforms`, `/venture/deals/:dealId`                                                | `venture/venture.vue`, `platforms.vue`, `deal-detail.vue`                                                                           | Private-investment deals                                    |
+| `/analytics` (redirects to `trends-comparison` on wide layout)                                            | `analytics/index.vue` (left nav + child outlet)                                                                                     | Analytics shell                                             |
+| `/analytics/trends-comparison`                                                                            | `analytics/subpages/annual-overview/index.vue`                                                                                      | Annual overview                                             |
+| `/analytics/cash-flow`                                                                                    | `.../cash-flow/index.vue`                                                                                                           |                                                             |
+| `/analytics/net-worth-history`                                                                            | `.../net-worth-history/index.vue`                                                                                                   |                                                             |
+| `/analytics/pivot-report`                                                                                 | `.../pivot-report/index.vue`                                                                                                        |                                                             |
+| `/analytics/net-worth-drivers`                                                                            | `.../net-worth-drivers/index.vue`                                                                                                   |                                                             |
+| `/analytics/investment-contributions`                                                                     | `.../investment-contributions/index.vue`                                                                                            |                                                             |
+| `/analytics/investment-calculator`                                                                        | `.../investment-calculator/index.vue`                                                                                               |                                                             |
+| `/analytics/fire`                                                                                         | `.../fire/index.vue`                                                                                                                | FIRE planner, gated by `FEATURES.fire_planner`              |
+| `/budget`, `/budget/:planId`                                                                              | `budget/budget.vue`, `budget/budget-plan.vue`                                                                                       | Zero-based budget plan, gated by `budget_plan`              |
+| `/planned` (redirects to `recurring-payments`)                                                            | `planned/index.vue`                                                                                                                 | Planning shell with tabs                                    |
+| `/planned/recurring-payments`, `/:id`                                                                     | `planned/subscriptions/index.vue`, `subscription-details.vue`                                                                       | Subscriptions, bills, instalments                           |
+| `/planned/trackers`, `/:id`                                                                               | `trackers/trackers.vue`, `trackers/trackers-info/index.vue`                                                                         | Trackers (labelled "Budgets" in i18n chunk `pages/budgets`) |
+| `/planned/subscriptions`, `/:id`                                                                          | redirects                                                                                                                           | Old URLs kept for reminder emails                           |
+| `/goals`, `/goals/:goalId`                                                                                | `goals/goals.vue`, `goals/goal-details.vue`                                                                                         | Goals (gated `goals`)                                       |
+| `/transactions`                                                                                           | `records/root.vue`                                                                                                                  | Transaction list/table                                      |
+| `/transactions/trash`                                                                                     | `transactions-trash/index.vue`                                                                                                      | Trash (demo-restricted)                                     |
+| `/transaction-groups`                                                                                     | `transaction-groups/index.vue`                                                                                                      |                                                             |
+| `/transactions/optimizations`                                                                             | `optimizations/index.vue`                                                                                                           | Hub                                                         |
+| `/transactions/optimizations/transfers`                                                                   | `optimizations/transfers/index.vue`                                                                                                 | Transfer matching                                           |
+| `/transactions/optimizations/ai-categorization`                                                           | `optimizations/ai-categorization/index.vue`                                                                                         | AI categorisation (tabs: categorize, history)               |
+| `/transactions/optimizations/reconciliation`                                                              | `optimizations/reconciliation/index.vue`                                                                                            | Duplicates, stuck pending (tabs)                            |
+| `/transactions/automations`, `/new`, `/:id`                                                               | `automations/index.vue`, `automations/editor.vue`                                                                                   | Rules                                                       |
+| `/settings` (redirects to appearance on wide layout)                                                      | `settings/settings.vue`                                                                                                             | Settings shell                                              |
+| `/settings/appearance`, `language`, `general`                                                             | `settings/subpages/{appearance,language,general}/index.vue`                                                                         |                                                             |
+| `/settings/security` + `login-methods`, `sessions`, `password`, `backup`, `danger`                        | `settings/subpages/security/index.vue` + `pages/*.vue`                                                                              |                                                             |
+| `/settings/plan-billing`                                                                                  | `settings/subpages/plan-billing/index.vue`                                                                                          | `billingPageGuard`                                          |
+| `/settings/currencies`, `categories`, `tags`, `accounts` (account groups)                                 | `settings/subpages/{currencies,categories,tags,accounts-groups}/index.vue`                                                          |                                                             |
+| `/settings/payees` + `manage`, `settings`; `/settings/payees/:id`                                         | `settings/subpages/payees/*`                                                                                                        |                                                             |
+| `/settings/data-management` + `import`, `export`; `export/configure`                                      | `settings/subpages/data-management/*`                                                                                               |                                                             |
+| `/settings/data-management/import/{csv,text-source,ynab,budget-bakers-wallet,ms-money,ofx,history}`       | `import-export/{csv-import.vue,statement-parser,ynab-import,budget-bakers-wallet-import,ms-money-import,ofx-import,import-history}` | Import wizards                                              |
+| `/settings/ai` + `features`, `models`, `connected-apps` (`keys`, `endpoints`, `ai-integrations` redirect) | `settings/subpages/ai/*`                                                                                                            |                                                             |
+| `/settings/shared-with-me`                                                                                | `shared-with-me/shared-with-me.vue`                                                                                                 |                                                             |
+| `/settings/household`                                                                                     | `settings/subpages/household/index.vue`                                                                                             | Marked "new" (`badgeSince: 2026-05-14`)                     |
+| `/settings/admin`                                                                                         | `settings/subpages/admin/index.vue`                                                                                                 | Tab shown only if `user.isAdmin`                            |
+| `*`                                                                                                       | `not-found/not-found.vue`                                                                                                           |                                                             |
 
 Query-param deep link: `?invitation_token=` on any dashboard route opens `ShareInvitationDialog` (`layouts/dashboard.vue`).
 
@@ -108,6 +108,7 @@ Query-param deep link: `?invitation_token=` on any dashboard route opens `ShareI
 Mobile breakpoint: `CUSTOM_BREAKPOINTS.uiMobile` (`composable/window-breakpoints`).
 
 Sidebar (`components/sidebar/index.vue`): resizable card (220-420 px, default 300, key `sidebar:width`), collapsible to a rail (`sidebar-rail.vue`). Top: logo `/img/logo.svg` + "MoneyMatter". Then:
+
 - `navigation-links.vue`: Dashboard; Accounts group (All accounts, Loans, Investments, Venture); Transactions group (All transactions, Groups, Optimizations, Automations); Planning group (Budget, Goals, Trackers/"Budgets", Recurring payments); Analytics link (icons imported in `navigation-links.vue`; exact placement not verified). Sliding active-pill indicator. Source of children: `components/sidebar/nav-items.ts`.
 - Loans, Investments, Venture are user-toggleable via `userSettings.sidebarNav` (`api/user-settings.ts`), configured in `sidebar-settings-popover.vue`.
 - `accounts-view/`: accounts, groups, loans, portfolios, ventures lists with totals.
@@ -166,20 +167,20 @@ Bank providers in connectors: Monobank, Enable Banking, Lunch Flow, SimpleFIN, W
 
 ## 7. Conditional features, flags, demo mode
 
-| Switch | Effect | Evidence |
-| --- | --- | --- |
-| `user.role === 'demo'` (`isDemo`) | Banner with countdown and sign-up link, per-control tooltips via `DemoRestricted`, billing hidden, no plan gating | `stores/user.ts`, `components/demo/*` |
-| `DEMO_EXPIRY_HOURS = 4` | Demo account expires 4 h after `createdAt`; banner auto-logs out and redirects to `/sign-in?reason=demo_expired` | `shared/src/const/demo.ts`, `components/demo/demo-banner.vue` |
-| `IS_SELF_HOST` | Billing off (`isBillingEnabled`), Support/donate button on, trial banner off | `common/const/billing.ts`, `composable/use-support-button.ts` |
-| `DISABLE_BANK_LINKING` | Hides sync status popover unless connections exist; `connect-bank` onboarding task | `ui-header.vue`, `stores/onboarding.ts` |
-| Entitlements (`FEATURES`) | `bank_providers, operator_ai, backup_export, backup_restore, data_export, attachments, invoice_matching, fire_planner, budget_plan, smart_tracking, goals, custom_currencies, portfolio_analytics, watchlist`. `isFeatureGated` false for demo and while loading. Trials: invoice matching 5 tries, others day-based | `shared/src/types/billing.ts`, `stores/user.ts` |
-| `isAdmin` | `/settings/admin` tab | `settings/settings.vue` |
-| Auth features (server) | Email on/off (forgot-password link), Google/GitHub/Apple/OIDC buttons, signups open (sign-up button disabled with tooltip) | `composable/use-auth-features.ts`, `pages/auth/login.vue` |
-| `userSettings.sidebarNav` | Hide Loans/Investments/Venture | `components/sidebar/nav-items.ts` |
-| `userSettings.showSupportButton` | Support button visibility (self-host) | `use-support-button.ts` |
-| Read-only entitlement | `userStore.isReadOnly` | `stores/user.ts` |
-| `NewBadge` since date | "new" badge on Household | `settings/settings.vue` |
-| Backend env | `SYSTEM_DEMO_DISABLED`, `SYSTEM_MAX_SIGNUPS_ALLOWED`, `OFFLINE_MODE`, `ENABLE_TEST_SEEDING_ENDPOINTS`, `ADMIN_USERS`, provider keys | `backend/src/controllers/demo.controller.ts`, grep of `process.env` |
+| Switch                            | Effect                                                                                                                                                                                                                                                                                                               | Evidence                                                            |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `user.role === 'demo'` (`isDemo`) | Banner with countdown and sign-up link, per-control tooltips via `DemoRestricted`, billing hidden, no plan gating                                                                                                                                                                                                    | `stores/user.ts`, `components/demo/*`                               |
+| `DEMO_EXPIRY_HOURS = 4`           | Demo account expires 4 h after `createdAt`; banner auto-logs out and redirects to `/sign-in?reason=demo_expired`                                                                                                                                                                                                     | `shared/src/const/demo.ts`, `components/demo/demo-banner.vue`       |
+| `IS_SELF_HOST`                    | Billing off (`isBillingEnabled`), Support/donate button on, trial banner off                                                                                                                                                                                                                                         | `common/const/billing.ts`, `composable/use-support-button.ts`       |
+| `DISABLE_BANK_LINKING`            | Hides sync status popover unless connections exist; `connect-bank` onboarding task                                                                                                                                                                                                                                   | `ui-header.vue`, `stores/onboarding.ts`                             |
+| Entitlements (`FEATURES`)         | `bank_providers, operator_ai, backup_export, backup_restore, data_export, attachments, invoice_matching, fire_planner, budget_plan, smart_tracking, goals, custom_currencies, portfolio_analytics, watchlist`. `isFeatureGated` false for demo and while loading. Trials: invoice matching 5 tries, others day-based | `shared/src/types/billing.ts`, `stores/user.ts`                     |
+| `isAdmin`                         | `/settings/admin` tab                                                                                                                                                                                                                                                                                                | `settings/settings.vue`                                             |
+| Auth features (server)            | Email on/off (forgot-password link), Google/GitHub/Apple/OIDC buttons, signups open (sign-up button disabled with tooltip)                                                                                                                                                                                           | `composable/use-auth-features.ts`, `pages/auth/login.vue`           |
+| `userSettings.sidebarNav`         | Hide Loans/Investments/Venture                                                                                                                                                                                                                                                                                       | `components/sidebar/nav-items.ts`                                   |
+| `userSettings.showSupportButton`  | Support button visibility (self-host)                                                                                                                                                                                                                                                                                | `use-support-button.ts`                                             |
+| Read-only entitlement             | `userStore.isReadOnly`                                                                                                                                                                                                                                                                                               | `stores/user.ts`                                                    |
+| `NewBadge` since date             | "new" badge on Household                                                                                                                                                                                                                                                                                             | `settings/settings.vue`                                             |
+| Backend env                       | `SYSTEM_DEMO_DISABLED`, `SYSTEM_MAX_SIGNUPS_ALLOWED`, `OFFLINE_MODE`, `ENABLE_TEST_SEEDING_ENDPOINTS`, `ADMIN_USERS`, provider keys                                                                                                                                                                                  | `backend/src/controllers/demo.controller.ts`, grep of `process.env` |
 
 ### Demo mode: how it works (for comparison with moneymatter.app/demo)
 
@@ -201,12 +202,13 @@ Marketing site pages (not the app): `landing/src/pages/{index,demo,gift,support,
 
 Frontend: `frontend/src/i18n/locales/chunks/<locale>/<chunk>.json`, 17 locales (ar, da, de, en, es, fr, id, it, nl, pl, pt-BR, ru, sk, uk, vi, zh-CN, zh-TW); English is the Crowdin source (`crowdin.yml`). Chunks load per route (`meta.i18nChunks`, `i18n/route-guard.ts`); check script `frontend/scripts/check-i18n-keys.mjs`.
 Chunk -> top-level key roots and counts (leaf strings in `en`):
+
 - Always loaded: `common.json` 442 (`common`, `accountGroups`, `validation`, `notifications`, `currencyNames`, `fileDropzone`; ), `dialogs.json` 689, `forms.json` 307 (`forms`, `fields`), `layout.json` 218 (`navigation`, `sidebar`, `header`, `themeSelector`, `feedback`, `syncStatusTooltip`, `banners`, `relinkWarning`, `dashboard.onboarding`), `errors.json` 18.
 - `auth/`: sign-in 24, sign-up 23, verify-email 11, password-reset 29, welcome 27, oauth-authorize 39 (root `auth`/`oauth`).
 - `pages/`: dashboard 369 (`dashboard`, `widgets`), accounts 38, account 323, account-integrations 368, transactions 288 (`transactions`, `records`), analytics 517 (`analytics`, `pivotReport`, `netWorthDrivers`, `investmentContributions`, `netWorthHistory`), budget-plans 627 (`budgetPlans`), budgets 285 (trackers list), budget-details 108, planned 304, goals 259, loans 170, investments 27, portfolio-detail 365, investments-import 130, venture 168, optimizations 192, automations 194, payees 136, household 52, shared-with-me 21, import-* chunks (csv 253, statement 157, ynab 54, bakers-wallet 98, ms-money 101, ofx 83, shared 72, history 21).
 - `settings/`: index 20, appearance 18, language 9, general 100, security 235, plan-billing 123, currencies 276, categories 35, tags 70, accounts-groups 73, data-management 64, ai 176, ai-integrations 39, admin 106.
-Backend i18n is separate (`backend/src/i18n/locales`).
-Key conventions seen (chunk of `demo.*` not verified): `navigation.*`, `header.*`, `demo.banner.{message,resets,signUp,timeFormat.*}`, `demo.featureNotAvailable`, `demo.sessionExpiredNotice`, `auth.login.*`, `auth.welcome.*`, `settings.navigation.*`, `analytics.navigation.*`, `dashboard.widgets.registry.<id>.{name,description}`, `accounts.sections.*`.
+  Backend i18n is separate (`backend/src/i18n/locales`).
+  Key conventions seen (chunk of `demo.*` not verified): `navigation.*`, `header.*`, `demo.banner.{message,resets,signUp,timeFormat.*}`, `demo.featureNotAvailable`, `demo.sessionExpiredNotice`, `auth.login.*`, `auth.welcome.*`, `settings.navigation.*`, `analytics.navigation.*`, `dashboard.widgets.registry.<id>.{name,description}`, `accounts.sections.*`.
 
 ## 10. Notes for the port (what depends on server features)
 

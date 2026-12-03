@@ -17,13 +17,13 @@ Screenshots (not committed): `/private/tmp/claude-501/s/350310466636/scratchpad/
 
 Sidebar (accordion; opening one group closes another):
 
-| Group | Items (route) |
-|---|---|
-| Dashboard | /dashboard |
-| Accounts | All accounts /accounts, Loans /loans, Investments /investments, Venture /venture |
+| Group        | Items (route)                                                                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard    | /dashboard                                                                                                                                   |
+| Accounts     | All accounts /accounts, Loans /loans, Investments /investments, Venture /venture                                                             |
 | Transactions | All transactions /transactions, Groups /transaction-groups, Optimizations /transactions/optimizations, Automations /transactions/automations |
-| Planning | Budget /budget, Goals /goals, Trackers /planned/trackers, Recurring payments /planned/recurring-payments |
-| Analytics | /analytics (redirects to /analytics/trends-comparison) |
+| Planning     | Budget /budget, Goals /goals, Trackers /planned/trackers, Recurring payments /planned/recurring-payments                                     |
+| Analytics    | /analytics (redirects to /analytics/trends-comparison)                                                                                       |
 
 - Accounts section in the sidebar: sort icon, gear, "+"; groups with balances: Bank accounts ≈$61.1K (Day-to-day ≈$22.7K: Cash PLN 4,291.09, Main Checking $21.61k; Savings & Goals $38.7K: Savings $38.74k; Travel ≈-$349: Travel Card -€307.60), Portfolios ≈$29.8K (Crypto Portfolio $14.05k, Growth Portfolio $15.72k), Ventures 3 (Helios Robotics - Series B $48k, Nimbus AI - Series A $0.00, QuickBite - Seed $0.00), Vehicles $44.6K (BMW X5 $23.45k, Toyota Corolla $21.2k), Loans -$38.3K (Car Loan -$15.4k, Personal Loan -$7,200.00, Student Loan -$15.75k).
 - Sidebar footer: user menu (Account details, Help & docs, Community, Logout; Logout not clicked), "Hide amounts" eye toggle, "Collapse sidebar", resizable sidebar separator.
@@ -36,6 +36,7 @@ Sidebar (accordion; opening one group closes another):
 ## Pages
 
 ### Dashboard (/dashboard)
+
 - Purpose: overview of the current period.
 - Header: period selector "Current month" with prev/next; "Customize" button. Customize mode: Cancel/Done, dashed widget borders, drag handles, size toggles (1x1, 2x1, 3x1, 1x2), red remove button, Ring/Numbers toggle on FIRE. Not saved.
 - Widgets in order:
@@ -54,6 +55,7 @@ Sidebar (accordion; opening one group closes another):
 - Shots: `dashboard/` (top, full, customize, quickstart, dark; phone full).
 
 ### Accounts (/accounts)
+
 - Controls: sort combobox ("Auto"), "Add vehicle", "Create account".
 - Summary: TOTAL BALANCE ≈ $61,084.74, ASSETS $61,433.63, LIABILITIES -$348.89, VEHICLES $44,645.11.
 - BANK CONNECTIONS: "Connect bank" button, "No banks connected yet - connect one to sync balances automatically."
@@ -64,6 +66,7 @@ Sidebar (accordion; opening one group closes another):
 - Shots: `accounts/`, `detail/account-detail-01-desktop.png`, `dialogs/`.
 
 ### Loans (/loans)
+
 - "Add loan" (form not opened). Total outstanding $38,350.00; 26.3% of $52,000.00 principal repaid; stacked bar (Student $15,750 / Car $15,400 / Personal $7,200). Monthly obligation $1,008.00, Avg APR 6.48%, Interest projected $5,735.83, Debt-free Jun 2035.
 - Table columns: LOAN, PROGRESS, BALANCE, APR, MONTHLY, PAYOFF, INTEREST LEFT.
 - Rows: Personal Loan (Marcus by Goldman Sachs; 40.0% paid, 21 mo left, $7,200.00 of $12,000.00, 9.90%, $387.00, Sep 2028, $649.02); Student Loan (SoFi; 12.5%, 102 mo, $15,750 of $18,000, 4.50%, $187, Jun 2035, $3,213.24); Car Loan (Chase Auto Finance; 30.0%, 40 mo, $15,400 of $22,000, 6.90%, $434, Apr 2030, $1,873.57).
@@ -72,6 +75,7 @@ Sidebar (accordion; opening one group closes another):
 - Shots: `loans/`, `detail/loan-detail-01-desktop.png`.
 
 ### Investments (/investments)
+
 - "Create portfolio" button appeared faded (cause unverified). Heading weight lighter than other page titles.
 - Cards: Crypto Portfolio $14.07k, -$3,094.60 (-19.75%), cost basis $15.67k, "Demo portfolio of crypto holdings"; Growth Portfolio $15.72k, +$1,801.75 (+20.21%), cost basis $8,915.92, "Demo portfolio of US equities and ETFs".
 - Portfolio detail (/portfolios/<id>): Transfer / Edit; Value / Return % toggle; ranges 1W 1M 3M YTD 1Y All; total value $14,071.74, -$9,310.86 (-39.82%) "market loss · 1Y"; net deposits $17,166.35; unrealized -$3,094.60; time-weighted -40.87%. Tabs Holdings 3 / Analytics / Activity / Watchlist; Import, Add symbol. Holdings: BTC 0.15, $51,670.00, $7,750.50, 61.7%, -$673.57 (-8.00%); ETH 2, $1,573.12, $3,146.24, 25.0%, -$1,906.64; SOL 25, $67.00, $1,675.00, 13.3%, -$514.39. Cash: Add cash transaction, Transfer, Exchange currency, USD $1,500.00.
@@ -79,12 +83,14 @@ Sidebar (accordion; opening one group closes another):
 - Shots: `investments/`, `detail/portfolio-detail-01-desktop.png`.
 
 ### Venture (/venture)
+
 - Subtitle "Track private venture investments - SPVs, syndicates, fund deals." Buttons "Manage platforms", "Add deal" (not opened). H1 larger than other pages.
 - Cards (platform AngelList): Helios Robotics - Series B (OUTSTANDING, principal $30,000, entry fee $0, 03 Dec 2024); QuickBite - Seed (WRITTEN OFF, $15,000, 03 Dec 2023); Nimbus AI - Series A (FULLY EXITED, $25,000, 03 Dec 2022).
 - Deal detail (/venture/deals/<id>): "Back to deals", Edit, Delete (not clicked). DEAL TERMS: principal $30,000, entry fee $0, carry 20%, hurdle 0%, 03 Dec 2024. PERFORMANCE: cost basis $30,000, current value $48,000, distributions $0, P&L $18,000 (60%), TVPI 1.60x, DPI 0.00x, IRR 26.49%. NOTES. EVENTS TIMELINE with "Add event" (NAV UPDATE 03 Nov 2026 $48,000; INITIAL INVESTMENT 03 Dec 2024, OUT OF WALLET $30,000).
 - Shots: `venture/`, `detail/venture-deal-detail-desktop.png`.
 
 ### Transactions (/transactions)
+
 - Toolbar: list/table view toggle; "Views" (empty: "No saved views yet. Set up filters, then save them as a view." / "Save as new view"); "Filters" menu (Type, Tags, Payees, Trackers, Amount range, Transfer kinds, Refunds, Transfers, Planned, Attachments); search "Search notes, payees and tags"; "Date or range"; "All accounts"; "All categories"; "Reset"; "Table settings"; "Trash"; Focus mode.
 - "Upcoming" panel (Apple One, Scheduled, USD 19.95, "Mark paid", hide eye).
 - Summary chip "2360 $85,884.26".
@@ -95,15 +101,19 @@ Sidebar (accordion; opening one group closes another):
 - Shots: `transactions/`, `dialogs/dialog-add-transaction-desktop.png`.
 
 ### Groups (/transaction-groups)
+
 - "Transaction groups - Bundle related transactions, like a trip or a transfer chain, and see them together." Columns Name / Transactions / Date / Net. Seven "Trip to Europe, <Month Year>" rows, 3 transactions each (Sep 2026 -$785.27, Apr 2026 -$785.44, Nov 2025 -$760.25, Jun 2025 -$903.69, Jan 2025 -$1,102.59, Aug 2024 -$594.81, Mar 2024 -$897.70).
 
 ### Optimizations (/transactions/optimizations)
+
 - "Tools to help you organize and clean up your financial data." Four cards: Transfer matching, AI categorization, Reconciliation, "Apply a rule to past transactions". Cards not opened.
 
 ### Automations (/transactions/automations)
+
 - "Tips", "New automation". Copy: "Run on new transactions from bank sync, file imports, and API or MCP apps that ask for them. First matching rule wins - drag a rule to reorder." "Compact / Detailed" toggle, "Show all". Ten rules: Rideshare -> Taxi, Coffee runs, Grocery stores, Acme payroll, Tag subscriptions, Travel accounts -> Vacation, Flag big purchases, Rent on the 5th, Bank fees, Work expenses (Disabled). Each shows match counts, last-match date, conditions, actions.
 
 ### Budget (/budget, redirects to /budget/<uuid>)
+
 - Title "Monthly budget"; period picker "1 - 31 Dec 2026" with "Current" badge and "Day 3 of 31 · 28d left"; "How budgeting works".
 - Summary strip: ASSIGNED $4,490.00, SPENT $270.01, AVAILABLE $5,436.98, OVERSPENT $0.00 (label truncated "OVE...", "0 LINES"); "Options"; icon buttons.
 - Table LINE GROUP / ASSIGNED / ACTIVITY / AVAILABLE. BILLS: Rent ("starts fresh"), Utilities, Phone & internet, Subscriptions (Funded). EVERYDAY: Groceries (Funded), Eating out ("carries surplus & deficit", 78% used), Transport, Car, Shopping. LIFE: Health & fitness, Fun, Travel. Total · 12 lines $4.49K / -$270.01 / $5.44K. "Add line".
@@ -113,17 +123,21 @@ Sidebar (accordion; opening one group closes another):
 - Shots: `budget/`.
 
 ### Goals (/goals)
+
 - "How goals work", "New goal". Copy: "Your goals need $2,117/mo, you save a median $1,756/mo - That's $362 a month short." Filter "Show goals: All / Behind schedule". ACTIVE 2: Trip to Japan (62%, On track, $11.62k of $18.5k, needs $1,150/mo by Jun 2027); Car down payment (25%, On track, $5,811 of $23.2k). ENDED 2: Emergency fund (100%, $15.5k of $15.4k), New laptop (100%, $5,811 of $5,800), both "reached 3 Dec 2026".
 - Note: 2,117 - 1,756 = 361, shown as $362 (rounding of medians, unverified).
 
 ### Trackers (/planned/trackers)
+
 - "Track spending and monitor financial events", "New tracker"; filters All / Auto-add on · 3 / Hand-picked. ACTIVE NOW 3: Shopping (auto, Nov 3 -> Dec 3, 2026, 4 tx, Used 91%, Last day, -$673.35); Eating Out (17 tx, 114%, -$469.05); Groceries (6 tx, 73%, -$413.36).
 
 ### Recurring payments (/planned/recurring-payments)
+
 - "Track recurring payments, bills, and income"; "Discover", "Add recurring payment"; filters All / Subscriptions / Bills / Installments; "All time"; Sort "Due date · soonest". Monthly spending ~$149.90/mo (2.5% of avg income), projected $1,798.80/yr, active 7. Groups: DUE THIS WEEK (2) Apple One $19.95 in 2 days, Spotify $9.99; LATER THIS MONTH (4) YouTube Premium $13.99, Adobe Creative Cloud $54.99, Amazon Prime $14.99, ChatGPT Plus $20.00; UPCOMING (1) Netflix $15.99 in 30 days.
 - Detail (/planned/recurring-payments/<id>): Pause, Delete; BASICS (Amount, Type, Currency); SCHEDULE (Frequency Monthly, Next expected Dec 5, 2026, "Remind me before due date", "Also email me Off"); AUTOMATION ("Match bank transactions - 2 matching rules configured", Account Main Checking (USD)); ORGANIZE (Category, Tags); NEXT DUE with Skip / Mark paid; PAYMENT HISTORY by month (Paid/Upcoming, "View transaction"). Dates there use ISO ("Due 2026-12-05").
 
 ### Analytics (/analytics/*)
+
 - Trends comparison: Expenses/Income toggle, period picker "Current month", Filters, "All categories", "Transactions ->". Expenses $270.01, "93% vs previous period ($4,002.61)". Category breakdown (By level / Detail; donut: Food & Drinks $100.28 37%, Shopping $85.28 32%, Life & Entertainment $84.45 31%). Over time (Monthly; Per period / Cumulative; stacked bars Jan 26 to Dec 26; the Average $4,240.59 label overlaps bars). Transactions (Largest / Recent).
 - Cash flow: year "2026", "Monthly"; Income $74,363.26, Expenses $50,887.10, Net savings $23,476.16, Savings rate 32%; chart; "Current month - Detail" flow diagram (Sources L2 · Expenses L1, Top 8; Income $5,507.30, Expenses $270.01 (5%), Saved $5,237.29 (95%)). Some flow labels truncated ("Food...", "Shoppi...", "Life & E...").
 - Net worth history: "All assets / All liabilities", "Weekly"; current net worth $150,881.14, period change -$22,203.44 (-12.8%), avg liabilities $38,780.23; series Cash & accounts, Investments, Vehicles, Ventures, Liabilities, Net worth, Avg. liabilities. Differs from the dashboard $151,449.68 (cause unverified).
@@ -135,6 +149,7 @@ Sidebar (accordion; opening one group closes another):
 - Shots: `analytics/`.
 
 ### Settings (/settings/*)
+
 - Appearance: Theme Light / Dark / System; Sidebar sections toggles (Bank accounts, Portfolios, Ventures, Vehicles, Loans); Sidebar navigation (Loans, Investments, Venture); "Use short currency symbols"; Payee logos.
 - Language: English, Українська; community translations (Español, Deutsch, Français, Slovenčina, Bahasa, Русский, Português (Brasil), Italiano); Crowdin link.
 - General: Pay cycle starts on (1); Include credit limits in balance; Match transfers with manual accounts; Import pending bank transactions; Bank sync schedule (07:00 / 19:00); Count categories as savings; Tax categories (Taxes); Income categories (Income); Match categories to transaction type; Default account; Show archived accounts; iPhone Add Expense (Show bank-connected accounts, Hidden categories); Quick start guide toggle; Show upcoming transactions. Settings below that were not read (unverified).
@@ -151,42 +166,43 @@ Sidebar (accordion; opening one group closes another):
 - Shots: `settings/` (desktop only).
 
 ### 404
+
 - Reached by a guessed URL (/settings/ai/connectors): "...s off the books - We couldn't find what you were looking for. The link may be broken, or the page may have moved. You tried to visit: <path> - Take me home". Not a product bug. Shot: `errors/`.
 
 ## Functionality seen
 
-| Feature | Page | Notes |
-|---|---|---|
-| One-click demo sign-in | Landing | No credentials; resets about every 4 h |
-| Dashboard widgets with customize (drag, resize, remove) | Dashboard | Not saved in this audit |
-| Period selector | Dashboard, Budget, Analytics | Current month with prev/next |
-| Hide amounts toggle | Sidebar | Privacy mode |
-| Multi-currency (USD, EUR, PLN) with live rates | Accounts, Settings > Currencies | Base-currency mirror shown on transactions |
-| Manual accounts with groups, credit limits | Accounts | Bank connection UI present, none connected |
-| Vehicles as assets | Accounts | Year/make/model |
-| Loans with payoff projection and custom payment scenario | Loans | Record payment, edit |
-| Portfolios with holdings, return %, watchlist, import | Investments | Cash, transfer, exchange currency |
-| Venture deals (TVPI, DPI, IRR, events) | Venture | Platforms manager |
-| Transactions table and list, filters, saved views, table settings, trash | Transactions | 2360 rows in demo |
-| Add transaction (expense/income/transfer, split, templates, tags, location, refund link) | Dialog | Attachments locked in demo |
-| Transaction groups | Groups | Trip bundles |
-| Transfer matching, AI categorization, reconciliation, retro rules | Optimizations | Cards only seen |
-| Rule-based automations | Automations | Ordered, first match wins |
-| Envelope-style monthly budget with carry-over modes | Budget | Rent "starts fresh", Eating out "carries surplus & deficit" |
-| Savings goals with pace check | Goals | Notifications on reached |
-| Trackers (spend by tag/filter) | Trackers | Auto-add or hand-picked |
-| Recurring payments with reminders and bank matching | Recurring | Mark paid, skip, pause |
-| Trends, cash flow, net worth, pivot reports | Analytics | |
-| Investment analytics (drivers, contributions, projection) | Analytics | |
-| FIRE calculator with variants | Analytics, Dashboard | Barista/Coast need extra input |
-| Import (CSV, OFX/QFX, YNAB, Wallet, MS Money, AI text) and Export zip | Settings | Not executed |
-| Backup / restore | Settings > Security | Not executed |
-| Passkeys, social login, sessions | Settings > Security | |
-| Household sharing / Shared with me | Settings | Not submitted |
-| AI features and MCP connectors | Settings > AI | Included usage quota |
-| Themes light/dark/system; languages | Settings | Dark verified on dashboard and transactions |
-| Quick start guide | Right panel | 3 of 20 complete |
-| Notifications | Top bar | Goal-reached events |
+| Feature                                                                                  | Page                            | Notes                                                       |
+| ---------------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------- |
+| One-click demo sign-in                                                                   | Landing                         | No credentials; resets about every 4 h                      |
+| Dashboard widgets with customize (drag, resize, remove)                                  | Dashboard                       | Not saved in this audit                                     |
+| Period selector                                                                          | Dashboard, Budget, Analytics    | Current month with prev/next                                |
+| Hide amounts toggle                                                                      | Sidebar                         | Privacy mode                                                |
+| Multi-currency (USD, EUR, PLN) with live rates                                           | Accounts, Settings > Currencies | Base-currency mirror shown on transactions                  |
+| Manual accounts with groups, credit limits                                               | Accounts                        | Bank connection UI present, none connected                  |
+| Vehicles as assets                                                                       | Accounts                        | Year/make/model                                             |
+| Loans with payoff projection and custom payment scenario                                 | Loans                           | Record payment, edit                                        |
+| Portfolios with holdings, return %, watchlist, import                                    | Investments                     | Cash, transfer, exchange currency                           |
+| Venture deals (TVPI, DPI, IRR, events)                                                   | Venture                         | Platforms manager                                           |
+| Transactions table and list, filters, saved views, table settings, trash                 | Transactions                    | 2360 rows in demo                                           |
+| Add transaction (expense/income/transfer, split, templates, tags, location, refund link) | Dialog                          | Attachments locked in demo                                  |
+| Transaction groups                                                                       | Groups                          | Trip bundles                                                |
+| Transfer matching, AI categorization, reconciliation, retro rules                        | Optimizations                   | Cards only seen                                             |
+| Rule-based automations                                                                   | Automations                     | Ordered, first match wins                                   |
+| Envelope-style monthly budget with carry-over modes                                      | Budget                          | Rent "starts fresh", Eating out "carries surplus & deficit" |
+| Savings goals with pace check                                                            | Goals                           | Notifications on reached                                    |
+| Trackers (spend by tag/filter)                                                           | Trackers                        | Auto-add or hand-picked                                     |
+| Recurring payments with reminders and bank matching                                      | Recurring                       | Mark paid, skip, pause                                      |
+| Trends, cash flow, net worth, pivot reports                                              | Analytics                       |                                                             |
+| Investment analytics (drivers, contributions, projection)                                | Analytics                       |                                                             |
+| FIRE calculator with variants                                                            | Analytics, Dashboard            | Barista/Coast need extra input                              |
+| Import (CSV, OFX/QFX, YNAB, Wallet, MS Money, AI text) and Export zip                    | Settings                        | Not executed                                                |
+| Backup / restore                                                                         | Settings > Security             | Not executed                                                |
+| Passkeys, social login, sessions                                                         | Settings > Security             |                                                             |
+| Household sharing / Shared with me                                                       | Settings                        | Not submitted                                               |
+| AI features and MCP connectors                                                           | Settings > AI                   | Included usage quota                                        |
+| Themes light/dark/system; languages                                                      | Settings                        | Dark verified on dashboard and transactions                 |
+| Quick start guide                                                                        | Right panel                     | 3 of 20 complete                                            |
+| Notifications                                                                            | Top bar                         | Goal-reached events                                         |
 
 ## Design observations (global)
 
