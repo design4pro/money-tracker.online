@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { gotoHydrated, navigateTo, openDialog, signUp, watchHydration } from './helpers';
+import { api, createAccount, signUpByApi } from './api';
+import { gotoHydrated, navigateTo, openDialog, watchHydration } from './helpers';
 
 /** Adds an account of a type through the "Add account" dialog on the Accounts page and waits for its row. */
 async function addTypedAccount(page: Page, name: string, type: string, openingBalance: string): Promise<void> {
@@ -13,16 +14,21 @@ async function addTypedAccount(page: Page, name: string, type: string, openingBa
   await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
 }
 
-/** Signs up and adds Wallet (Cash, 250), Main (Current account, 1000) and Card (Credit card, −300), all in USD. */
+/**
+ * Signs up and adds Wallet (Cash, 250), Main (Current account, 1000) and Card (Credit card, −300), all in USD,
+ * through the API. The dialog that picks an account type is used in "Hide zero balances".
+ */
 async function signUpWithAccounts(page: Page): Promise<void> {
-  await signUp(page);
-  await addTypedAccount(page, 'Wallet', 'Cash', '250');
-  await addTypedAccount(page, 'Main', 'Current account', '1000');
-  await addTypedAccount(page, 'Card', 'Credit card', '-300');
+  await signUpByApi(page);
+  const client = api(page);
+  await createAccount(client, 'Wallet', '250', { category: 'cash' });
+  await createAccount(client, 'Main', '1000', { category: 'current-account' });
+  await createAccount(client, 'Card', '-300', { category: 'credit-card' });
 }
 
 test('the main navigation has five items and Planning opens its pages', async ({ page }) => {
-  await signUp(page);
+  await signUpByApi(page);
+  await gotoHydrated(page, '/accounts');
   const main = page.getByRole('navigation', { name: 'Main' });
   await expect(main.locator('[data-sidebar="menu-button"]')).toHaveText([
     'Dashboard',
@@ -139,7 +145,7 @@ test('the Accounts label collapses every group, and the server keeps them closed
 });
 
 test('the account menu opens with Enter, reaches "Sign out" by arrow and closes with Escape', async ({ page }) => {
-  const email = await signUp(page);
+  const email = await signUpByApi(page);
   await gotoHydrated(page, '/dashboard');
   const trigger = page
     .getByRole('navigation', { name: 'User' })
@@ -166,7 +172,7 @@ test.describe('with a coarse pointer', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 1280, height: 800 } });
 
   test('the logo link is at least 44px tall', async ({ page }) => {
-    await signUp(page);
+    await signUpByApi(page);
     await gotoHydrated(page, '/dashboard');
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const box = await page.getByRole('link', { name: 'money-tracker.online' }).boundingBox();
@@ -196,7 +202,8 @@ test('group triggers toggle with Space and Enter', async ({ page }) => {
 });
 
 test('without accounts the section invites to add one, and the link opens the dialog', async ({ page }) => {
-  await signUp(page);
+  await signUpByApi(page);
+  await gotoHydrated(page, '/accounts');
   await navigateTo(page, 'Dashboard');
   const accounts = page.getByRole('navigation', { name: 'Accounts' });
   await expect(accounts).toContainText('Your accounts show up here.');
@@ -214,7 +221,8 @@ test('without accounts the section invites to add one, and the link opens the di
 });
 
 test('"Hide zero balances" hides zero accounts and says how many', async ({ page }) => {
-  await signUp(page);
+  await signUpByApi(page);
+  await gotoHydrated(page, '/accounts');
   await addTypedAccount(page, 'Wallet', 'Cash', '250');
   await addTypedAccount(page, 'Jar', 'Cash', '0');
   const accounts = page.getByRole('navigation', { name: 'Accounts' });
@@ -233,9 +241,10 @@ test('"Hide zero balances" hides zero accounts and says how many', async ({ page
 });
 
 test('a collapsed sidebar and hidden zero balances survive a reload', async ({ page }) => {
-  await signUp(page);
-  await addTypedAccount(page, 'Wallet', 'Cash', '250');
-  await addTypedAccount(page, 'Jar', 'Cash', '0');
+  await signUpByApi(page);
+  await createAccount(api(page), 'Wallet', '250', { category: 'cash' });
+  await createAccount(api(page), 'Jar', '0', { category: 'cash' });
+  await gotoHydrated(page, '/accounts');
   const hydration = watchHydration(page);
   const sidebar = page.locator('[data-slot=sidebar][data-state]');
   const accounts = page.getByRole('navigation', { name: 'Accounts' });
@@ -257,7 +266,7 @@ test('a collapsed sidebar and hidden zero balances survive a reload', async ({ p
 });
 
 test('the phone sheet starts on its first item and gives focus back when it closes', async ({ page }) => {
-  await signUp(page);
+  await signUpByApi(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await gotoHydrated(page, '/dashboard');
   const menu = page.getByRole('button', { name: 'Toggle Sidebar' });
@@ -281,7 +290,7 @@ test('the phone sheet starts on its first item and gives focus back when it clos
 });
 
 test('in the phone sheet the first Escape closes the account menu and the second the sheet', async ({ page }) => {
-  const email = await signUp(page);
+  const email = await signUpByApi(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await gotoHydrated(page, '/dashboard');
   const menuButton = page.getByRole('button', { name: 'Toggle Sidebar' });
@@ -307,9 +316,7 @@ test('in the phone sheet the first Escape closes the account menu and the second
   await expect(menuButton).toBeFocused();
 });
 
-test('on a phone the bottom bar and the sheet reach every page, and the sheet closes after each step', async ({
-  page,
-}) => {
+test('on a phone the bottom bar reaches every page', async ({ page }) => {
   await signUpWithAccounts(page);
   await page.setViewportSize({ width: 360, height: 740 });
   await gotoHydrated(page, '/dashboard');
@@ -324,6 +331,12 @@ test('on a phone the bottom bar and the sheet reach every page, and the sheet cl
   await page.getByRole('navigation', { name: 'Planning' }).getByRole('link', { name: 'Goals' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
   await expect(quick.getByRole('link', { name: 'Planning' })).toHaveAttribute('aria-current', 'true');
+});
+
+test('on a phone the sheet reaches every account and closes after each step', async ({ page }) => {
+  await signUpWithAccounts(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await gotoHydrated(page, '/goals');
 
   const menu = page.getByRole('button', { name: 'Toggle Sidebar' });
   const accounts = page.getByRole('navigation', { name: 'Accounts' });
@@ -344,7 +357,7 @@ test('on a phone the bottom bar and the sheet reach every page, and the sheet cl
 });
 
 test('at 320px the bottom bar and the Settings navigation do not scroll sideways', async ({ page }) => {
-  await signUp(page);
+  await signUpByApi(page);
   await page.setViewportSize({ width: 320, height: 640 });
   await gotoHydrated(page, '/settings/tags');
   await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();

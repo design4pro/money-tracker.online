@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
+import { api, createAccount, createTransaction, signUpByApi } from './api';
 import {
   addAccount,
   addTransaction,
@@ -8,15 +9,27 @@ import {
   openDialog,
   openFilters,
   openNewTransaction,
-  signUp,
 } from './helpers';
 
-test('accounts and transactions are created and edited through the forms, and balances follow', async ({ page }) => {
-  await signUp(page);
+/** Signs up with Wallet (100) and Savings (500), and Coffee beans and Groceries on Wallet, through the API. */
+async function seedLedger(page: Page, coffee = '12.5'): Promise<void> {
+  await signUpByApi(page);
+  const client = api(page);
+  const wallet = await createAccount(client, 'Wallet', '100');
+  await createAccount(client, 'Savings', '500');
+  await createTransaction(client, { accountId: wallet, amount: coffee, note: 'Coffee beans', day: '2026-01-10' });
+  await createTransaction(client, { accountId: wallet, amount: '30', note: 'Groceries', day: '2026-01-11' });
+  await gotoHydrated(page, '/transactions');
+  await expect(page.getByRole('heading', { level: 1, name: 'Transactions' })).toBeVisible();
+}
+
+test('accounts and transactions are created through the forms', async ({ page }) => {
+  await signUpByApi(page);
+  await createAccount(api(page), 'Savings', '500');
+  await gotoHydrated(page, '/accounts');
 
   const accounts = page.getByRole('region', { name: 'Accounts' });
   await addAccount(page, 'Wallet', '100');
-  await addAccount(page, 'Savings', '500');
   await expect(accounts.getByRole('row', { name: /Wallet.*USD\s100\.00/ })).toBeVisible();
 
   await navigateTo(page, 'Transactions');
@@ -27,8 +40,24 @@ test('accounts and transactions are created and edited through the forms, and ba
 
   await expect(table.getByRole('row', { name: /Groceries.*−USD\s30\.00/ })).toBeVisible();
   await expect(table.getByRole('row', { name: /Coffee beans.*−USD\s12\.50/ })).toBeVisible();
+});
 
-  // Filtering by account keeps the selection in the URL and shows it as a removable chip.
+test('an expense with a category and an income are added through the form', async ({ page }) => {
+  await signUpByApi(page);
+  await createAccount(api(page), 'Wallet', '1000');
+  await gotoHydrated(page, '/transactions');
+
+  await addTransaction(page, { amount: '40', category: 'Food & drinks' });
+  await expect(page.getByRole('row', { name: /Food & drinks/ })).toBeVisible();
+  await addTransaction(page, { type: 'Income', amount: '300' });
+  await expect(page.getByRole('row', { name: /\+USD\s300\.00/ })).toBeVisible();
+});
+
+test('filtering by account keeps the selection in the URL and shows it as a removable chip', async ({ page }) => {
+  await seedLedger(page);
+  const table = page.getByRole('region', { name: 'Transactions' });
+  await expect(table.getByRole('row', { name: /Coffee beans/ })).toBeVisible();
+
   const filters = await openFilters(page);
   await filters.getByLabel('Filter by account').selectOption({ label: 'Savings' });
   await filters.getByRole('button', { name: 'Apply filters' }).click();
@@ -37,8 +66,13 @@ test('accounts and transactions are created and edited through the forms, and ba
   await expect(page.getByText('No transactions match these filters.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove filter: Account: Savings' }).click();
   await expect(table.getByRole('row', { name: /Coffee beans/ })).toBeVisible();
+});
 
-  // Editing moves the balance by the difference; the dialog opens with focus on the amount.
+test('editing a transaction moves the balance by the difference', async ({ page }) => {
+  await seedLedger(page);
+  const table = page.getByRole('region', { name: 'Transactions' });
+
+  // The dialog opens with focus on the amount.
   await page.getByRole('button', { name: 'Edit transaction Coffee beans' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit transaction' });
   await expect(edit.getByLabel('Amount', { exact: true })).toBeFocused();
@@ -48,24 +82,31 @@ test('accounts and transactions are created and edited through the forms, and ba
   await expect(table.getByRole('row', { name: /Coffee beans.*−USD\s20\.00/ })).toBeVisible();
 
   await navigateTo(page, 'Accounts');
+  const accounts = page.getByRole('region', { name: 'Accounts' });
   await expect(accounts.getByRole('row', { name: /Wallet.*USD\s50\.00/ })).toBeVisible();
   await expect(accounts.getByRole('row', { name: /Savings.*USD\s500\.00/ })).toBeVisible();
+});
 
-  // Moving a transaction to another account takes it off one balance and puts it on the other.
-  await navigateTo(page, 'Transactions');
+test('moving a transaction to another account takes it off one balance and puts it on the other', async ({ page }) => {
+  await seedLedger(page, '20');
+  const table = page.getByRole('region', { name: 'Transactions' });
+
   await page.getByRole('button', { name: 'Edit transaction Groceries' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit transaction' });
   await edit.getByLabel('Account', { exact: true }).selectOption({ label: 'Savings' });
   await edit.getByRole('button', { name: 'Save changes' }).click();
   await expect(edit).toBeHidden();
   await expect(table.getByRole('row', { name: /Groceries Savings/ })).toBeVisible();
   await navigateTo(page, 'Accounts');
+  const accounts = page.getByRole('region', { name: 'Accounts' });
   await expect(accounts.getByRole('row', { name: /Wallet.*USD\s80\.00/ })).toBeVisible();
   await expect(accounts.getByRole('row', { name: /Savings.*USD\s470\.00/ })).toBeVisible();
 });
 
 test('forms announce server-side validation errors and keep the input', async ({ page }) => {
-  await signUp(page);
-  await addAccount(page, 'Wallet', '100');
+  await signUpByApi(page);
+  await createAccount(api(page), 'Wallet', '100');
+  await gotoHydrated(page, '/accounts');
 
   const account = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
   await account.getByRole('button', { name: 'Add account' }).click();
@@ -87,7 +128,7 @@ test('forms announce server-side validation errors and keep the input', async ({
 });
 
 test('a direct visit to the transactions page without accounts explains what to do', async ({ page }) => {
-  await signUp(page);
+  await signUpByApi(page);
   await gotoHydrated(page, '/transactions');
   await expect(page.getByText('Add an account first to record transactions.')).toBeVisible();
   // One message only: the empty list does not add its own.
@@ -97,9 +138,10 @@ test('a direct visit to the transactions page without accounts explains what to 
 test('a transaction added while viewing an account starts on that account, and focus comes back after', async ({
   page,
 }) => {
-  await signUp(page);
-  await addAccount(page, 'Wallet', '100');
-  await addAccount(page, 'Savings', '500');
+  await signUpByApi(page);
+  await createAccount(api(page), 'Wallet', '100');
+  await createAccount(api(page), 'Savings', '500');
+  await gotoHydrated(page, '/accounts');
 
   // The sidebar opens the account's transactions.
   await page

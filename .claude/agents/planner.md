@@ -24,7 +24,7 @@ You turn a task (and any research the lead passes) into a plan an implementer ca
 
 ## Changes
 
-<Per file or module: what changes and why. Reuse existing functions by path.>
+<Per file or module: what changes and why. Reuse existing functions by path. A changed shared component (`components/ui/`, `money.tsx`) lists every consumer (grep) for the designer and reviewers to check.>
 
 ## Steps
 

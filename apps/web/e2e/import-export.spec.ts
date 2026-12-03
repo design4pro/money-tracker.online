@@ -1,31 +1,49 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { addAccount, navigateTo, signUp } from './helpers';
+import { api, createAccount, signUpByApi } from './api';
+import { gotoHydrated, navigateTo } from './helpers';
+
+const HEADER = 'date,account,type,amount,note';
+const LUNCH_AND_REFUND = ['2026-01-10,Wallet,expense,12.50,Lunch', '2026-01-11,Wallet,income,40,Refund'];
 
 const csv = (...lines: string[]) => ({
   name: 'transactions.csv',
   mimeType: 'text/csv',
-  buffer: Buffer.from(['date,account,type,amount,note', ...lines, ''].join('\n')),
+  buffer: Buffer.from([HEADER, ...lines, ''].join('\n')),
 });
 
-test('a CSV file is checked, imported, exported again and undone', async ({ page }) => {
-  await signUp(page);
-  await addAccount(page, 'Wallet', '100');
+/** Signs up with a Wallet account through the API; with `imported`, Lunch and Refund come in as one CSV import. */
+async function seed(page: Page, { balance = '100', imported = false } = {}): Promise<void> {
+  await signUpByApi(page);
+  await createAccount(api(page), 'Wallet', balance);
+  if (imported) {
+    await api(page).send('POST', '/api/import/transactions', { csv: [HEADER, ...LUNCH_AND_REFUND, ''].join('\n') });
+  }
+}
 
-  await navigateTo(page, 'Import and export');
+async function openDataPage(page: Page): Promise<void> {
+  await gotoHydrated(page, '/settings/data');
+  await expect(page.getByRole('heading', { level: 1, name: 'Import and export' })).toBeVisible();
+}
+
+test('a CSV file with a bad row is refused as a whole, with the row named', async ({ page }) => {
+  await seed(page);
+  await openDataPage(page);
   await expect(page.getByText('No imports yet.')).toBeVisible();
 
-  // A file with a bad row is refused as a whole, with the row named.
   await page
     .getByLabel('CSV file')
     .setInputFiles(csv('2026-01-10,Wallet,expense,5,ok', '2026-01-11,Nowhere,expense,5,bad'));
   await page.getByRole('button', { name: 'Check file' }).click();
   await expect(page.getByRole('alert')).toContainText('Row 3: unknown account "Nowhere"');
   await expect(page.getByRole('button', { name: /^Import \d/ })).toHaveCount(0);
+});
 
-  await page
-    .getByLabel('CSV file')
-    .setInputFiles(csv('2026-01-10,Wallet,expense,12.50,Lunch', '2026-01-11,Wallet,income,40,Refund'));
+test('a CSV file is checked and imported, and its rows are listed', async ({ page }) => {
+  await seed(page);
+  await openDataPage(page);
+
+  await page.getByLabel('CSV file').setInputFiles(csv(...LUNCH_AND_REFUND));
   await page.getByRole('button', { name: 'Check file' }).click();
   await expect(page.getByRole('status')).toContainText('2 transactions are ready');
   await page.getByRole('button', { name: 'Import 2 transactions' }).click();
@@ -35,15 +53,22 @@ test('a CSV file is checked, imported, exported again and undone', async ({ page
   await navigateTo(page, 'Transactions');
   await expect(page.getByRole('row', { name: /Lunch/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Refund/ })).toBeVisible();
+});
 
-  // The download is a CSV of the same rows, sent with the session cookie.
+test('the CSV export has the imported rows and is sent with the session cookie', async ({ page }) => {
+  await seed(page, { imported: true });
+
   const response = await page.request.get('/api/export/transactions.csv');
   expect(response.headers()['content-type']).toContain('text/csv');
   const text = await response.text();
   expect(text).toContain('2026-01-10T12:00:00.000Z,Wallet,expense,12.5,');
   expect(text).toContain(',Refund');
+});
 
-  await navigateTo(page, 'Import and export');
+test('an import is undone from the list of earlier imports', async ({ page }) => {
+  await seed(page, { imported: true });
+  await openDataPage(page);
+
   await page.getByRole('button', { name: /^Undo import of 2 transactions/ }).click();
   await expect(page.getByRole('button', { name: /^Undo import of 2 transactions/ })).toBeDisabled();
 
@@ -52,10 +77,9 @@ test('a CSV file is checked, imported, exported again and undone', async ({ page
 });
 
 test('columns with other names are mapped, and new payees and tags are created', async ({ page }) => {
-  await signUp(page);
-  await addAccount(page, 'Wallet', '0');
+  await seed(page, { balance: '0' });
+  await openDataPage(page);
 
-  await navigateTo(page, 'Import and export');
   await page.getByLabel('CSV file').setInputFiles({
     name: 'bank.csv',
     mimeType: 'text/csv',

@@ -14,6 +14,7 @@ import { InShell, RouteError, RouteProgress } from '~/components/route-status';
 import { ShellSidebarTrigger } from '~/components/sidebar-parts';
 import { Button } from '~/components/ui/button';
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar';
+import { useMarkHydrated } from '~/hooks/use-mark-hydrated';
 import { readSidebarState } from '~/lib/read-sidebar-state';
 import { DEFAULT_SIDEBAR_STATE, updateSidebarCookie, type SidebarState } from '~/lib/sidebar-state';
 import { sidebarWidthCss } from '~/lib/sidebar-width';
@@ -116,6 +117,8 @@ function Shell({
   sidebarState: SidebarState;
   children: ReactNode;
 }) {
+  // Runs after every effect below it, the page's and the command palette's included.
+  useMarkHydrated();
   // The desktop sidebar's state, saved in `mt_sidebar`, which outlives shadcn's own 7-day cookie.
   const [open, setOpen] = useState(sidebarState.open);
   const [width, setWidth] = useState(sidebarState.width);

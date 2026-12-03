@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { ResetPasswordForm } from '~/components/password-reset-forms';
+import { useMarkHydrated } from '~/hooks/use-mark-hydrated';
 
 export const Route = createFileRoute('/reset-password')({
   validateSearch: (search: Record<string, unknown>): { token?: string } => ({
@@ -10,6 +11,7 @@ export const Route = createFileRoute('/reset-password')({
 });
 
 function ResetPasswordPage() {
+  useMarkHydrated();
   const { token } = Route.useSearch();
   const navigate = useNavigate();
   return (

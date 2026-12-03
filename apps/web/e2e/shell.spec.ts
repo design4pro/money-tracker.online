@@ -1,15 +1,17 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { addAccount, navigateTo, openNewTransaction, signUp, submitTransaction } from './helpers';
+import { api, createAccount, signUpByApi } from './api';
+import { gotoHydrated, navigateTo, openNewTransaction, submitTransaction } from './helpers';
 
-async function addAccountWith250(page: import('@playwright/test').Page, name: string) {
-  await navigateTo(page, 'Accounts');
-  await addAccount(page, name, '250');
+/** Signs up through the API, optionally with a Wallet of 250, and opens a page of the app. */
+async function signedIn(page: Page, path: string, { wallet = false } = {}): Promise<void> {
+  await signUpByApi(page);
+  if (wallet) await createAccount(api(page), 'Wallet', '250');
+  await gotoHydrated(page, path);
 }
 
 test('the sidebar lists accounts with their balances and opens their transactions', async ({ page }) => {
-  await signUp(page);
-  await addAccountWith250(page, 'Wallet');
+  await signedIn(page, '/accounts', { wallet: true });
 
   const accounts = page.getByRole('navigation', { name: 'Accounts' });
   await expect(accounts.getByRole('link', { name: /Wallet/ })).toContainText('250.00');
@@ -20,7 +22,7 @@ test('the sidebar lists accounts with their balances and opens their transaction
 
 test('on a narrow screen the menu opens and closes with the navigation', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await signUp(page);
+  await signedIn(page, '/accounts');
 
   const menu = page.getByRole('button', { name: 'Toggle Sidebar' });
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
@@ -31,9 +33,9 @@ test('on a narrow screen the menu opens and closes with the navigation', async (
 });
 
 test('Ctrl+K opens a search that jumps to a page', async ({ page }) => {
-  await signUp(page);
-  await page.keyboard.press('Control+k');
+  await signedIn(page, '/accounts');
   const dialog = page.getByRole('dialog', { name: 'Search' });
+  await page.keyboard.press('Control+k');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('combobox', { name: 'Search pages and accounts' }).fill('budg');
   await expect(dialog.getByRole('option')).toHaveText(['Go to Budget']);
@@ -44,15 +46,13 @@ test('Ctrl+K opens a search that jumps to a page', async ({ page }) => {
 
 test('on a narrow screen the bottom bar links to the main pages', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await signUp(page);
+  await signedIn(page, '/accounts');
   await page.getByRole('navigation', { name: 'Quick links' }).getByRole('link', { name: 'Planning' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Budget' })).toBeVisible();
 });
 
 test('New transaction opens from any page and the dialog closes after saving', async ({ page }) => {
-  await signUp(page);
-  await addAccountWith250(page, 'Wallet');
-  await navigateTo(page, 'Dashboard');
+  await signedIn(page, '/dashboard', { wallet: true });
 
   const dialog = await openNewTransaction(page);
   await expect(dialog.getByLabel('Amount')).toBeFocused();

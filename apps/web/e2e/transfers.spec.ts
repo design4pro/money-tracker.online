@@ -1,14 +1,41 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { addAccount, navigateTo, openDialog, rowAction, signUp } from './helpers';
+import { api, at, createAccount, signUpByApi } from './api';
+import { gotoHydrated, navigateTo, openDialog, rowAction } from './helpers';
 
-/** Signs up, adds Wallet (100) and Savings (0), and moves 30 from Wallet to Savings with the note (default "Rainy day"). */
+/**
+ * Signs up with Wallet (100) and Savings (0) and moves 30 from Wallet to Savings with the note (default "Rainy day"),
+ * through the API, then opens Transactions. The form that creates a transfer has its own test.
+ */
 async function setUpTransfer(page: Page, note = 'Rainy day') {
-  await signUp(page);
-  await addAccount(page, 'Wallet', '100');
-  await addAccount(page, 'Savings', '0');
+  await signUpByApi(page);
+  const client = api(page);
+  const fromAccountId = await createAccount(client, 'Wallet', '100');
+  const toAccountId = await createAccount(client, 'Savings', '0');
+  await client.send('POST', '/api/transfers', {
+    fromAccountId,
+    toAccountId,
+    fromAmount: '30',
+    toAmount: '30',
+    time: at(),
+    note: note || null,
+  });
+  await gotoHydrated(page, '/transactions');
+  await expect(page.getByRole('heading', { level: 1, name: 'Transactions' })).toBeVisible();
+}
 
-  await navigateTo(page, 'Transactions');
+async function expectBalances(page: Page, wallet: string, savings: string) {
+  await navigateTo(page, 'Accounts');
+  await expect(page.getByRole('row', { name: new RegExp(`Wallet.*USD\\s${wallet}`) })).toBeVisible();
+  await expect(page.getByRole('row', { name: new RegExp(`Savings.*USD\\s${savings}`) })).toBeVisible();
+}
+
+test('a transfer made through the form moves money between accounts and lists both legs', async ({ page }) => {
+  await signUpByApi(page);
+  await createAccount(api(page), 'Wallet', '100');
+  await createAccount(api(page), 'Savings', '0');
+  await gotoHydrated(page, '/transactions');
+
   const dialog = await openDialog(
     page,
     page.getByRole('button', { name: 'Transfer', exact: true }),
@@ -18,19 +45,9 @@ async function setUpTransfer(page: Page, note = 'Rainy day') {
   await dialog.getByLabel('From account').selectOption({ label: 'Wallet (USD)' });
   await dialog.getByLabel('To account').selectOption({ label: 'Savings (USD)' });
   await dialog.getByLabel('Amount sent').fill('30');
-  if (note) await dialog.getByLabel('Transfer note').fill(note);
+  await dialog.getByLabel('Transfer note').fill('Rainy day');
   await dialog.getByRole('button', { name: 'Transfer', exact: true }).click();
   await expect(dialog).toBeHidden();
-}
-
-async function expectBalances(page: Page, wallet: string, savings: string) {
-  await navigateTo(page, 'Accounts');
-  await expect(page.getByRole('row', { name: new RegExp(`Wallet.*USD\\s${wallet}`) })).toBeVisible();
-  await expect(page.getByRole('row', { name: new RegExp(`Savings.*USD\\s${savings}`) })).toBeVisible();
-}
-
-test('a transfer moves money between accounts and is trashed and restored as a pair', async ({ page }) => {
-  await setUpTransfer(page);
 
   // Each leg shows the "Transfer" label, its own account and a signed amount: out of Wallet, into Savings.
   await expect(page.getByRole('row', { name: /Transfer Rainy day Wallet −USD\s30\.00/ })).toBeVisible();
@@ -38,6 +55,12 @@ test('a transfer moves money between accounts and is trashed and restored as a p
   // A transfer leg can be edited, but has no bulk checkbox: its legs only change together.
   await expect(page.getByRole('button', { name: 'Edit transfer Rainy day' })).toHaveCount(2);
   await expect(page.getByRole('checkbox', { name: /Select transaction Rainy day/ })).toHaveCount(0);
+  await expectBalances(page, '70\\.00', '30\\.00');
+});
+
+test('a transfer is trashed and restored as a pair', async ({ page }) => {
+  await setUpTransfer(page);
+  await expect(page.getByRole('button', { name: 'Edit transfer Rainy day' })).toHaveCount(2);
 
   await rowAction(page, 'transfer Rainy day', 'Move to trash');
   await expect(page.getByText('No transactions yet.')).toBeVisible();
@@ -147,8 +170,9 @@ test('a transfer without a note shows a loading form, and its delete names the a
 });
 
 test('a two-currency transfer listed by one leg keeps its edit sheet height while it loads', async ({ page }) => {
-  await signUp(page);
-  await addAccount(page, 'Wallet', '100');
+  await signUpByApi(page);
+  await createAccount(api(page), 'Wallet', '100');
+  await gotoHydrated(page, '/accounts');
   const add = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
   await add.getByLabel('Name', { exact: true }).fill('Euro savings');
   await add.getByLabel('Currency').selectOption('EUR');
