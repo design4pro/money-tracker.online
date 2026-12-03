@@ -522,7 +522,91 @@ describe('AppSidebar', () => {
     const dashboard = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Dashboard' });
     expect(dashboard).toHaveAttribute('aria-current', 'page');
   });
+
+  describe('the icon rail', () => {
+    const rail = (props: Parameters<typeof sidebar>[0] = {}) => sidebar({ defaultOpen: false, ...props });
+
+    it('collapses to icons and keeps every name', async () => {
+      await renderAt('/dashboard', rail({ email: 'ana@example.com', accounts: [] }));
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute('data-collapsible', 'icon');
+      expect(screen.getByRole('link', { name: /money-tracker\.online/ })).toHaveAttribute('href', '/dashboard');
+      expect(screen.getByRole('link', { name: /money-tracker\.online/ }).querySelector('img')).toHaveAttribute(
+        'src',
+        '/brand/mark-light.svg',
+      );
+      const main = screen.getByRole('navigation', { name: 'Main' });
+      for (const name of ['Dashboard', 'Accounts', 'Transactions', 'Analytics']) {
+        expect(within(main).getByRole('link', { name })).toBeInTheDocument();
+      }
+      const user = screen.getByRole('navigation', { name: 'User' });
+      expect(within(user).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+      expect(within(user).getByRole('button', { name: 'ana@example.com, account menu' })).toBeInTheDocument();
+      // Settings, Hide amounts, then the account menu, top to bottom and in the Tab order.
+      const controls = Array.from(user.querySelectorAll('a, button'));
+      expect(controls.map((control) => control.getAttribute('aria-label') ?? control.textContent)).toEqual([
+        'Settings',
+        'Hide amounts',
+        'ana@example.com, account menu',
+      ]);
+    });
+
+    it('leaves the expanded accounts section out', async () => {
+      await renderAt('/dashboard', rail({ accounts: [] }));
+      expect(screen.queryByRole('button', { name: 'Account list options' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Your accounts show up here.')).not.toBeInTheDocument();
+    });
+
+    it('opens Planning as a menu of its pages', async () => {
+      await renderAt('/dashboard', rail({ accounts: [] }));
+      const main = screen.getByRole('navigation', { name: 'Main' });
+      const planning = within(main).getByRole('button', { name: 'Planning' });
+      expect(planning).toHaveAttribute('aria-haspopup', 'menu');
+      expect(planning).toHaveAttribute('data-active', 'false');
+      await userEvent.click(planning);
+      const menu = screen.getByRole('menu', { name: 'Planning' });
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Budget', 'Goals', 'Recurring']);
+    });
+
+    it('puts the pill on Planning and marks the open page in its menu', async () => {
+      await renderAt('/goals', rail({ accounts: [] }));
+      const planning = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', {
+        name: 'Planning',
+      });
+      expect(planning).toHaveAttribute('data-active', 'true');
+      expect(planning).toHaveAttribute('aria-current', 'true');
+      await userEvent.click(planning);
+      expect(screen.getByRole('menuitem', { name: 'Goals' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('menuitem', { name: 'Budget' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('keeps Planning open across a collapse and an expand', async () => {
+      const sidebarState = { ...DEFAULT_SIDEBAR_STATE, planningOpen: true };
+      await renderAt('/dashboard', () => (
+        <SidebarProvider>
+          <AppSidebar sidebarState={sidebarState} accounts={[]} />
+          <Toggle />
+        </SidebarProvider>
+      ));
+      const main = screen.getByRole('navigation', { name: 'Main' });
+      await userEvent.click(within(main).getByRole('button', { name: 'Planning' }));
+      expect(within(main).getByRole('button', { name: 'Planning' })).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(screen.getByTestId('toggle'));
+      expect(within(main).getByRole('button', { name: 'Planning' })).toHaveAttribute('aria-haspopup', 'menu');
+      await userEvent.click(screen.getByTestId('toggle'));
+      expect(within(main).getByRole('button', { name: 'Planning' })).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
 });
+
+/** Toggles the desktop sidebar; hidden, so it stays out of role queries. */
+function Toggle() {
+  const { toggleSidebar } = useSidebar();
+  return <button type="button" hidden data-testid="toggle" onClick={toggleSidebar} />;
+}
 
 describe('PageDataError', () => {
   it('says what failed, offers "Try again" and links to the dashboard', async () => {

@@ -138,8 +138,12 @@ function Shell({
         width={width}
         onWidthChange={changeWidth}
       />
-      {/* The page panel stays `canvas`, so cards and tables (`base`) keep standing out from it. */}
-      <SidebarInset className="min-w-0 md:peer-data-[variant=inset]:bg-background">
+      {/*
+        The page panel stays `canvas`, so cards and tables (`base`) keep standing out from it. Next to the icon rail
+        its left margin is 2px instead of shadcn's 8px, because the rail's container is 2px wider than its gap; that
+        keeps the same 8px frame as next to the expanded sidebar.
+      */}
+      <SidebarInset className="min-w-0 md:peer-data-[variant=inset]:bg-background md:peer-data-[variant=inset]:peer-data-[state=collapsed]:peer-data-[collapsible=icon]:ml-0.5">
         {/*
           From 768px the page scrolls under a fixed frame: the header sticks 8px down, and its two shadows draw the
           panel's 1px edge and fill the frame band above it (and its rounded corners) with the sidebar colour, so

@@ -1,12 +1,19 @@
 import { createLink, Link, useRouterState } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { HideAmountsButton } from '~/components/hide-amounts';
-import { Logo } from '~/components/logo';
+import { Logo, LogoMark } from '~/components/logo';
 import { AccountsSection } from '~/components/sidebar-accounts';
+import { CURRENT_PILL, RAIL_BUTTON, SIDEBAR_ID, useInRail } from '~/components/sidebar-parts';
 import { SidebarResizeHandle } from '~/components/sidebar-resize-handle';
-import { CURRENT_PILL, SIDEBAR_ID } from '~/components/sidebar-parts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
 import {
   Sidebar,
   SidebarContent,
@@ -43,6 +50,9 @@ import type { AccountDto } from '@mt/shared';
  * Planning: a section without a page of its own. It opens by itself on Budget, Goals and Recurring; a choice the
  * user makes is remembered. While closed on one of those pages it carries the current pill; while open, the
  * current sub-item does, and Planning keeps only its brand icon.
+ *
+ * In the icon rail it is a menu of its pages instead (`PlanningRailItem`). The same component stays mounted, so the
+ * section's open state survives a collapse and an expand.
  */
 function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname: string; initialOpen: boolean }) {
   const onPlanningPage = isPlanningPath(pathname);
@@ -50,6 +60,8 @@ function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname
   useEffect(() => {
     if (onPlanningPage) setOpen(true);
   }, [onPlanningPage]);
+  const inRail = useInRail();
+  if (inRail) return <PlanningRailItem item={item} pathname={pathname} />;
   const Icon = item.icon;
 
   return (
@@ -104,6 +116,61 @@ function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname
 }
 
 /**
+ * Planning in the icon rail: a button that opens a menu of Budget, Goals and Recurring on its right, rather than a
+ * link to Budget, which would hide the other two. On a Planning page the button carries the pill and
+ * `aria-current="true"`; in the menu the open page has `aria-current="page"`, medium weight and a brand icon, but no
+ * fill, because in a menu fill means the keyboard highlight.
+ */
+function PlanningRailItem({ item, pathname }: { item: NavItem; pathname: string }) {
+  const onPlanningPage = isPlanningPath(pathname);
+  const Icon = item.icon;
+  return (
+    <SidebarMenuItem>
+      {/* Not modal, as the user menu: a modal menu would hide the rest of the page while its links stay focusable. */}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <SidebarMenuButton
+            tooltip={item.label}
+            isActive={onPlanningPage}
+            aria-current={onPlanningPage ? 'true' : undefined}
+            className={cn(
+              RAIL_BUTTON,
+              'data-[state=open]:bg-sidebar-accent/50 data-[state=open]:hover:bg-sidebar-accent/50',
+              CURRENT_PILL,
+            )}
+          >
+            <Icon aria-hidden="true" className={cn(onPlanningPage && 'text-brand')} />
+            <span>{item.label}</span>
+          </SidebarMenuButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-44">
+          <DropdownMenuLabel className="text-subtle">{item.label}</DropdownMenuLabel>
+          {item.children?.map((child) => {
+            const current = isPathActive(child.to, pathname);
+            return (
+              <DropdownMenuItem
+                key={child.to}
+                asChild
+                className={cn('pointer-coarse:min-h-11', current && 'font-medium')}
+              >
+                <Link to={child.to}>
+                  <child.icon aria-hidden="true" className={cn(current && 'text-brand')} />
+                  {child.label}
+                </Link>
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </SidebarMenuItem>
+  );
+}
+
+/** The rail's groups drop their side padding and centre their buttons in the 50px column. */
+const RAIL_GROUP = 'group-data-[collapsible=icon]:px-0';
+const RAIL_MENU = 'group-data-[collapsible=icon]:items-center';
+
+/**
  * Primary navigation: five items, Planning holding Budget, Goals and Recurring. The router sets `aria-current` on
  * the open page; `isActive` raises its row as a pill and turns its icon brand orange, as in the bottom navigation.
  *
@@ -127,11 +194,14 @@ export function MainNav({
         : undefined,
   });
   const onAccount = accountId !== undefined && shownAccountIds.includes(accountId);
+  // Tooltips only in the rail, where the labels are clipped. Elsewhere a tooltip layer would take the first Escape
+  // in the phone sheet.
+  const inRail = useInRail();
   return (
-    <SidebarGroup>
+    <SidebarGroup className={RAIL_GROUP}>
       <SidebarGroupContent>
         <nav aria-label="Main">
-          <SidebarMenu>
+          <SidebarMenu className={RAIL_MENU}>
             {MAIN_NAV.map((item) => {
               if (item.children) {
                 return <PlanningItem key={item.label} item={item} pathname={pathname} initialOpen={planningOpen} />;
@@ -141,8 +211,10 @@ export function MainNav({
                 <SidebarMenuItem key={item.to}>
                   <SidebarMenuButton
                     asChild
+                    tooltip={inRail ? item.label : undefined}
                     isActive={!section && isPathActive(item.to, pathname)}
                     className={cn(
+                      RAIL_BUTTON,
                       'data-[active=true]:[&>svg]:text-brand',
                       CURRENT_PILL,
                       section && 'font-medium [&>svg]:text-brand',
@@ -169,7 +241,10 @@ export function MainNav({
   );
 }
 
-/** Settings, then a row with the user menu and the Hide amounts button. */
+/**
+ * Settings, then a row with the user menu and the Hide amounts button. In the icon rail they stack: Settings, Hide
+ * amounts, then the user menu at the bottom, in that order in the DOM too, so the Tab order follows what shows.
+ */
 function UserNav({
   email,
   width,
@@ -181,14 +256,19 @@ function UserNav({
 }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const inSettings = isSettingsPath(pathname);
+  const inRail = useInRail();
+  // Keyed, so React moves the two elements rather than remounting them.
+  const menu = <UserMenu key="menu" email={email} width={width} onWidthChange={onWidthChange} />;
+  const hide = <HideAmountsButton key="hide" />;
   return (
     <nav aria-label="User">
-      <SidebarMenu>
+      <SidebarMenu className={RAIL_MENU}>
         <SidebarMenuItem>
           <SidebarMenuButton
             asChild
+            tooltip={inRail ? 'Settings' : undefined}
             isActive={inSettings}
-            className={cn('data-[active=true]:[&>svg]:text-brand', CURRENT_PILL)}
+            className={cn(RAIL_BUTTON, 'data-[active=true]:[&>svg]:text-brand', CURRENT_PILL)}
           >
             {/* "page" on Settings itself, "true" (current section) on its sub-pages. */}
             <Link
@@ -202,9 +282,8 @@ function UserNav({
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
-      <div className="mt-1 flex items-center gap-1">
-        <UserMenu email={email} width={width} onWidthChange={onWidthChange} />
-        <HideAmountsButton />
+      <div className="mt-1 flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
+        {inRail ? [hide, menu] : [menu, hide]}
       </div>
     </nav>
   );
@@ -214,8 +293,14 @@ function UserNav({
 const LogoLink = createLink((props: ComponentProps<'a'>) => <a {...props} aria-current={undefined} />);
 
 /**
- * The app's sidebar: a sheet on narrow screens, an inset column from 768px. Without `accounts` (they failed to load)
- * the accounts section is left out rather than shown as empty.
+ * The app's sidebar: a sheet on narrow screens, an inset column from 768px that collapses to a 64px icon rail
+ * (Ctrl/Cmd+B or the header's sidebar button) and whose right edge resizes it. Without `accounts` (they failed to
+ * load) the accounts section is left out rather than shown as empty.
+ *
+ * The rail swaps a few parts for their rail form (the logo mark, Planning's menu, the stacked footer) and leaves the
+ * expanded accounts section out. The swap reads the open state from the cookie and `isMobile`, which starts `false`
+ * on the server and on the first client render, so both render the same HTML. The lifted state (closed groups,
+ * "Hide zero balances", Planning) lives above the swapped parts and survives a toggle.
  */
 export function AppSidebar({
   email,
@@ -238,6 +323,23 @@ export function AppSidebar({
   const href = useRouterState({ select: (state) => state.location.href });
   const { setOpenMobile } = useSidebar();
   useEffect(() => setOpenMobile(false), [href, setOpenMobile]);
+  const inRail = useInRail();
+  // Focus rescue: collapsing to the rail removes or hides what had focus (an account row, say, then Ctrl+B), so
+  // focus moves to the header's sidebar button instead of falling to <body>.
+  const wasInRail = useRef(inRail);
+  useEffect(() => {
+    if (inRail && !wasInRail.current) {
+      const active = document.activeElement;
+      const lost =
+        active === null ||
+        active === document.body ||
+        (active instanceof HTMLElement &&
+          !!document.getElementById(SIDEBAR_ID)?.contains(active) &&
+          active.getClientRects().length === 0);
+      if (lost) document.querySelector<HTMLElement>('[data-sidebar="trigger"]')?.focus();
+    }
+    wasInRail.current = inRail;
+  }, [inRail]);
   // The main nav and the accounts section both need these, to agree on whether the current account's row shows.
   const [closedGroups, setClosedGroups] = useState(sidebarState.closedGroups);
   const [hideZero, setHideZero] = useState(sidebarState.hideZero);
@@ -254,20 +356,21 @@ export function AppSidebar({
   const shownIds = grouped ? shownAccountIds(grouped.groups, closedGroups) : undefined;
 
   return (
-    <Sidebar variant="inset" id={SIDEBAR_ID}>
-      <SidebarHeader>
+    <Sidebar variant="inset" collapsible="icon" id={SIDEBAR_ID}>
+      <SidebarHeader className={cn(RAIL_GROUP, RAIL_MENU)}>
         {/* The same 3px focus ring as the sidebar rows, instead of the browser's outline. */}
         <LogoLink
           to="/dashboard"
-          className="flex h-9 items-center rounded-md px-2 ring-sidebar-ring outline-hidden focus-visible:ring-[3px] pointer-coarse:h-11"
+          className="flex h-9 items-center rounded-md px-2 ring-sidebar-ring outline-hidden focus-visible:ring-[3px] pointer-coarse:h-11 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
-          {/* The mark's ring starts 3px inside the lockup; pulled back, it lines up with the row icons at 24px. */}
-          <Logo className="-ml-0.75" />
+          {/* The mark's ring starts 3px inside the lockup; pulled back, it lines up with the row icons at 24px.
+              In the rail the mark alone sits centred in the column. */}
+          {inRail ? <LogoMark /> : <Logo className="-ml-0.75" />}
         </LogoLink>
       </SidebarHeader>
       <SidebarContent>
         <MainNav planningOpen={sidebarState.planningOpen} shownAccountIds={shownIds} />
-        {accounts && grouped && (
+        {!inRail && accounts && grouped && (
           <AccountsSection
             accounts={accounts}
             groups={grouped.groups}
@@ -281,7 +384,7 @@ export function AppSidebar({
       </SidebarContent>
       {/* The separator's own `w-full` would push it 8px past the right padding; `w-auto` keeps both insets equal. */}
       <SidebarSeparator className="data-[orientation=horizontal]:w-auto" />
-      <SidebarFooter>
+      <SidebarFooter className={RAIL_GROUP}>
         <UserNav email={email} width={width} onWidthChange={onWidthChange} />
       </SidebarFooter>
       <SidebarResizeHandle width={width} onWidthChange={onWidthChange} />

@@ -1,8 +1,9 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { ICON_BUTTON, SidebarTip } from '~/components/sidebar-parts';
+import { ICON_BUTTON, SidebarTip, useInRail } from '~/components/sidebar-parts';
 import { Button } from '~/components/ui/button';
 import { updateSidebarCookie } from '~/lib/sidebar-state';
+import { cn } from '~/lib/utils';
 
 interface HideAmounts {
   hidden: boolean;
@@ -47,18 +48,20 @@ export function AmountsShown({ children }: { children: ReactNode }) {
 
 /**
  * The eye button in the sidebar footer. The icon shows the current state (`Eye` while amounts show, `EyeOff` while
- * hidden); the name and tooltip say what a click does. No `aria-pressed`: the name already carries the state.
+ * hidden); the name and tooltip say what a click does. No `aria-pressed`: the name already carries the state. In the
+ * icon rail it is a 36px square like the other rail buttons, with its tooltip on the right.
  */
 export function HideAmountsButton() {
   const { hidden, setHidden } = useHideAmounts();
+  const inRail = useInRail();
   const label = hidden ? 'Show amounts' : 'Hide amounts';
   return (
-    <SidebarTip label={label}>
+    <SidebarTip label={label} side={inRail ? 'right' : undefined}>
       <Button
         variant="ghost"
         size="icon-sm"
         aria-label={label}
-        className={ICON_BUTTON}
+        className={cn(ICON_BUTTON, 'group-data-[collapsible=icon]:size-9 pointer-coarse:group-data-[collapsible=icon]:size-11')}
         onClick={() => setHidden(!hidden)}
       >
         {hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}

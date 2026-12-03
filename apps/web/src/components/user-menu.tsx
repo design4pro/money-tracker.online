@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
+import { RAIL_BUTTON, useInRail } from '~/components/sidebar-parts';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '~/components/ui/sidebar';
 import { authClient } from '~/lib/auth-client';
 import { presetFor, SIDEBAR_WIDTH, SIDEBAR_WIDTH_PRESETS } from '~/lib/sidebar-width';
@@ -27,6 +28,9 @@ import { cn } from '~/lib/utils';
  *
  * "Sidebar width" (desktop only) sets Narrow, Default or Wide without dragging the sidebar's edge (WCAG 2.5.7). After
  * a custom drag no choice is checked. Picking one in the icon rail also expands the sidebar, so the result shows.
+ *
+ * In the icon rail the row shows only the avatar, with the email as its tooltip; the email stays in the button as
+ * visually hidden text, and the menu opens on the right.
  */
 export function UserMenu({
   email,
@@ -42,6 +46,7 @@ export function UserMenu({
   const router = useRouter();
   const { isMobile, open, setOpen } = useSidebar();
   const widthLabelId = useId();
+  const inRail = useInRail();
   const signOut = async () => {
     await authClient.signOut();
     await router.invalidate();
@@ -49,14 +54,25 @@ export function UserMenu({
   };
 
   return (
-    <SidebarMenu className={cn('min-w-0 flex-1', className)}>
+    <SidebarMenu
+      className={cn(
+        'min-w-0 flex-1 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:items-center',
+        className,
+      )}
+    >
       <SidebarMenuItem>
         {/* Not modal, as in `RowActions`: a modal menu would hide the rest of the page while its links stay focusable. */}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               aria-label={email ? `${email}, account menu` : 'Account menu'}
-              className="data-[state=open]:bg-sidebar-accent/50 data-[state=open]:hover:bg-sidebar-accent/50"
+              tooltip={inRail ? (email ?? 'Account') : undefined}
+              className={cn(
+                'data-[state=open]:bg-sidebar-accent/50 data-[state=open]:hover:bg-sidebar-accent/50',
+                RAIL_BUTTON,
+                // The 20px avatar fills a 36px rail button with 8px padding.
+                email && 'group-data-[collapsible=icon]:p-2! pointer-coarse:group-data-[collapsible=icon]:p-3!',
+              )}
             >
               {email ? (
                 <>
@@ -70,22 +86,25 @@ export function UserMenu({
                       className="bg-fill text-xs font-medium text-default before:content-[attr(data-letter)]"
                     />
                   </Avatar>
-                  <span className="min-w-0 flex-1 truncate text-default" title={email}>
+                  <span
+                    className="min-w-0 flex-1 truncate text-default group-data-[collapsible=icon]:sr-only"
+                    title={email}
+                  >
                     {email}
                   </span>
                 </>
               ) : (
                 <>
                   <UserRound aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">Account</span>
+                  <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:sr-only">Account</span>
                 </>
               )}
-              <ChevronUp aria-hidden="true" className="ml-auto text-subtle" />
+              <ChevronUp aria-hidden="true" className="ml-auto text-subtle group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            side="top"
-            align="start"
+            side={inRail ? 'right' : 'top'}
+            align={inRail ? 'end' : 'start'}
             sideOffset={4}
             className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
           >
