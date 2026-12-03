@@ -113,7 +113,7 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
             <form
               key={editing?.id ?? 'new'}
               onSubmit={handleSubmit}
-              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"
+              className="grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-5"
             >
               <Field>
                 <FieldLabel htmlFor={`${id}-name`}>Goal name</FieldLabel>

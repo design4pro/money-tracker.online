@@ -66,7 +66,7 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
         </PieChart>
       </ChartContainer>
       <ul
-        className="grid min-w-0 flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm"
+        className="grid max-w-md min-w-0 flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm"
         aria-label="Spending structure"
       >
         {slices.map((slice) => (

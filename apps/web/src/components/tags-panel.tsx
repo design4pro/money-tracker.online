@@ -73,7 +73,7 @@ export function TagsPanel({ tags, onChanged }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <form key={editing?.id ?? 'new'} onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-3">
+          <form key={editing?.id ?? 'new'} onSubmit={handleSubmit} className="grid max-w-5xl gap-4 sm:grid-cols-3">
             <Field>
               <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
               <Input
