@@ -237,3 +237,5 @@ export * from './accounts';
 export * from './budgets';
 export * from './recurrence';
 export * from './csv';
+// Types only: the zod schema lives behind `@mt/shared/transfers`, so the web bundle does not pull in zod.
+export type { TransferDto, UpdateTransferBody } from './transfers';
