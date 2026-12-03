@@ -24,7 +24,7 @@ function Bar({ percent, color = 'bg-primary' }: { percent: number; color?: strin
 
 /** The second line of a month in the list layout: quieter, smaller figures. */
 const MONTH_DETAIL =
-  'text-right @max-[34.5rem]:row-start-2 @max-[34.5rem]:p-0 @max-[34.5rem]:text-caption @max-[34.5rem]:text-muted-foreground';
+  'text-right @max-[34.5rem]:row-start-2 @max-[34.5rem]:p-0 @max-[34.5rem]:text-caption @max-[34.5rem]:whitespace-normal @max-[34.5rem]:text-muted-foreground';
 
 /** Category names by id, with "No category" for spending without one. */
 function categoryName(categories: CategoryDto[]) {
@@ -64,11 +64,12 @@ export function CashFlowCard({
       <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
         <TrendChart months={chartMonths} currency={currency} className={chartClassName} />
         {/*
-          The columns have fixed widths (table-fixed), so showing or hiding amounts moves nothing. Amounts get 8.75rem,
+          The columns have fixed widths (table-fixed), so showing or hiding amounts moves nothing. Amounts get 9rem,
           the net worth 11rem (its header's width); the month takes the free width, or 9rem once the bars show and take
           it instead. Each extra column shows only where the month still fits beside it: the net worth from 48rem, the
           bars from 58rem. Below 34.5rem not even the month and three amounts fit, so each month becomes two lines:
-          month and net, then money in and out, with the amounts in a 9rem column.
+          month and net, then money in and out, with the amounts in a 9rem column. An amount of 11 digits breaks after
+          its currency code (and in the list after its label) instead of running into the next column.
         */}
         <Table aria-label="Income and expenses by month" className="table-fixed @max-[34.5rem]:block">
           <TableHeader className="@max-[34.5rem]:hidden">
@@ -76,13 +77,13 @@ export function CashFlowCard({
               <TableHead scope="col" className="w-36 @max-[58rem]:w-auto">
                 Month
               </TableHead>
-              <TableHead scope="col" className="w-35 text-right">
+              <TableHead scope="col" className="w-36 text-right">
                 Income
               </TableHead>
-              <TableHead scope="col" className="w-35 text-right">
+              <TableHead scope="col" className="w-36 text-right">
                 Expenses
               </TableHead>
-              <TableHead scope="col" className="w-35 text-right">
+              <TableHead scope="col" className="w-36 text-right">
                 Net
               </TableHead>
               <TableHead scope="col" className="w-44 text-right @max-3xl:hidden">
@@ -107,17 +108,17 @@ export function CashFlowCard({
                 </TableHead>
                 <TableCell className={`${MONTH_DETAIL} @max-[34.5rem]:col-start-1 @max-[34.5rem]:text-left`}>
                   <span className="hidden @max-[34.5rem]:inline">In </span>
-                  <Money amount={m.income} currency={currency} />
+                  <Money amount={m.income} currency={currency} wrap />
                 </TableCell>
                 <TableCell className={`${MONTH_DETAIL} @max-[34.5rem]:col-start-2`}>
                   <span className="hidden @max-[34.5rem]:inline">Out </span>
-                  <Money amount={m.expense} currency={currency} />
+                  <Money amount={m.expense} currency={currency} wrap />
                 </TableCell>
                 <TableCell className="text-right @max-[34.5rem]:col-start-2 @max-[34.5rem]:row-start-1 @max-[34.5rem]:p-0">
-                  <Money amount={m.net} currency={currency} change />
+                  <Money amount={m.net} currency={currency} change wrap />
                 </TableCell>
                 <TableCell className="text-right @max-3xl:hidden">
-                  <Money amount={worthOf.get(m.month) ?? '0'} currency={currency} />
+                  <Money amount={worthOf.get(m.month) ?? '0'} currency={currency} wrap />
                 </TableCell>
                 <TableCell className="@max-[58rem]:hidden">
                   <Bar percent={barPercent(m.income, trendMax)} color="bg-chart-income" />
@@ -197,7 +198,7 @@ export function SpendingCard({
                       <Bar percent={barPercent(row.amount, topSpending)} />
                     </TableCell>
                     <TableCell className="text-right">
-                      <Money amount={row.amount} currency={currency} />
+                      <Money amount={row.amount} currency={currency} wrap />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -237,9 +238,19 @@ export function DashboardView({
             <CardHeader>
               <p className="text-sm text-muted-foreground">{label}</p>
             </CardHeader>
-            {/* The figure scales with the card, so seven-digit amounts with a currency code still fit on one line. */}
+            {/*
+              The figure scales with the card. A long amount (11 digits) shrinks further, by its length, so it still
+              fits on one line: about 0.6em a character in the card's width less its 2rem of padding. The line keeps
+              the height of the usual size, so hiding amounts moves nothing.
+            */}
             <CardContent className="text-[clamp(1.125rem,8cqi,1.75rem)] leading-tight font-semibold">
-              <Money amount={amount} currency={currency} change={change} />
+              <Money
+                amount={amount}
+                currency={currency}
+                change={change}
+                fit
+                className="text-[length:min(clamp(1.125rem,8cqi,1.75rem),calc((100cqi-2rem)/var(--money-chars,1)/0.6))]"
+              />
             </CardContent>
           </Card>
         ))}

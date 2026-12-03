@@ -344,7 +344,7 @@ Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pi
 - **Body** (Inter 400, 0.875rem): table cells, paragraphs and form text. Inputs use 1rem below 768px so iOS does not zoom.
 - **Label** (Inter 500, 0.875rem): form labels and button text.
 - **Caption** (Inter 400, 0.8125rem = 13px, `text-caption`, `text-subtle`): the second line of a list row, dates, hints, sidebar balances and meta text such as "overdue".
-- **KPI value** (Inter 600, `clamp(1.125rem, 8cqi, 1.75rem)`, tabular): the big number on a dashboard card. It scales with its card (a container query unit), so it always fits on one line.
+- **KPI value** (Inter 600, `clamp(1.125rem, 8cqi, 1.75rem)`, tabular): the big number on a dashboard card. It scales with its card (a container query unit). A long amount (11 digits) shrinks further by its length (`<Money fit>`, about 0.6em a character), so it always fits on one line. The line keeps the usual height, so Hide amounts moves nothing.
 
 Badges, keyboard hints, chart ticks, the sidebar section label and bottom-bar labels stay at 12px (`text-xs`). Body text is 14px (`text-sm`); inputs are 16px below 768px so iOS does not zoom.
 

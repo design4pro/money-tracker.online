@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { formatMoney, negate } from '~/lib/format';
 import { cn } from '~/lib/utils';
@@ -17,6 +18,9 @@ const NBSP = '\u00a0';
  * breaks onto a second line after the currency code instead of being cut off. It is an inline block, so next to a
  * label ("Spent") the line breaks after the label first, and the amount itself breaks only if it is still too wide.
  *
+ * `fit` puts the number of characters in the CSS variable `--money-chars` (only while the amount shows), so a
+ * caller's font size can shrink a long amount to fit its box on one line (the dashboard's KPI cards).
+ *
  * While amounts are hidden ("Hide amounts" in the sidebar footer) the whole output is replaced: "••••" in
  * `text-subtle` for the eye and "amount hidden" for screen readers, with no figure, sign, currency or colour.
  * `formatMoney` is not called then, so no figure reaches the page. The caller's layout classes stay.
@@ -27,6 +31,7 @@ export function Money({
   flow,
   change = false,
   wrap = false,
+  fit = false,
   className,
 }: {
   amount: string;
@@ -34,6 +39,7 @@ export function Money({
   flow?: 'in' | 'out';
   change?: boolean;
   wrap?: boolean;
+  fit?: boolean;
   className?: string;
 }) {
   const hidden = useAmountsHidden();
@@ -63,6 +69,7 @@ export function Money({
         !flow && negative && 'text-destructive',
         className,
       )}
+      style={fit ? ({ '--money-chars': text.length } as CSSProperties) : undefined}
     >
       {space > 0 ? `${text.slice(0, space)} ${text.slice(space + 1)}` : text}
     </span>
