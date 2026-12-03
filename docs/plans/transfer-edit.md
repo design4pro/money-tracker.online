@@ -90,12 +90,12 @@ export interface TransferDto {
 
 Endpoints (all in `apps/api/src/routes/transactions.ts`, next to the existing `/transfers` routes):
 
-| Method and path                 | Body                  | Success                                   | Errors                                                                                                               |
-| ------------------------------- | --------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `GET /transfers/:transferId`    | -                     | 200 `TransferDto` (also for a trashed one) | 404 unknown or another user's                                                                                        |
-| `PATCH /transfers/:transferId`  | `UpdateTransferBody`  | 200 `TransferDto` (both legs, after edit) | 422 validation (body, same account, cross-currency partial amount, trashed, rounds to zero, no rate), 404, 409 concurrency |
-| `DELETE /transfers/:transferId` | -                     | 204                                       | 404; 409 `ConflictError` when either leg is not in the trash                                                         |
-| `POST /transfers` (existing)    | unchanged             | unchanged                                 | unchanged; `refAmount` is now computed inside the DO                                                                 |
+| Method and path                 | Body                 | Success                                    | Errors                                                                                                                     |
+| ------------------------------- | -------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET /transfers/:transferId`    | -                    | 200 `TransferDto` (also for a trashed one) | 404 unknown or another user's                                                                                              |
+| `PATCH /transfers/:transferId`  | `UpdateTransferBody` | 200 `TransferDto` (both legs, after edit)  | 422 validation (body, same account, cross-currency partial amount, trashed, rounds to zero, no rate), 404, 409 concurrency |
+| `DELETE /transfers/:transferId` | -                    | 204                                        | 404; 409 `ConflictError` when either leg is not in the trash                                                               |
+| `POST /transfers` (existing)    | unchanged            | unchanged                                  | unchanged; `refAmount` is now computed inside the DO                                                                       |
 
 The route validates with `validate('json', updateTransferBody)` (`apps/api/src/lib/validation.ts`) and turns `time` into a `Date` before the DO call. Error statuses come from the error names, as today (`apps/api/src/lib/errors.ts`).
 
@@ -193,15 +193,15 @@ The algorithm, step by step:
 
 Amount rules (`resolveTransferAmounts`). Here `F` and `T` are the sent amounts (after `positiveAmount`), `f0` and `t0` are the stored ones, and "kept, rounded" means `new Big(old).round(decimals, Big.roundHalfUp)` with the new currency's decimals, used only when that leg's currency changed:
 
-| Final currencies | Sent       | Result                                                                                                                                             |
-| ---------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| same             | F and T    | must be equal, else `ValidationError('in one currency both legs carry the same amount')`; `f1 = t1 = F`                                            |
-| same             | F only     | `f1 = t1 = F` (mirror, upstream test 268)                                                                                                           |
-| same             | T only     | `f1 = t1 = T`                                                                                                                                       |
-| same             | none       | `f1 = t1 =` kept source amount (rounded if its currency changed). A pair that was cross-currency becomes equal; the source leg defines the value. |
-| different        | F and T    | `f1 = F`, `t1 = T` (upstream test 339)                                                                                                              |
+| Final currencies | Sent       | Result                                                                                                                                                                |
+| ---------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| same             | F and T    | must be equal, else `ValidationError('in one currency both legs carry the same amount')`; `f1 = t1 = F`                                                               |
+| same             | F only     | `f1 = t1 = F` (mirror, upstream test 268)                                                                                                                             |
+| same             | T only     | `f1 = t1 = T`                                                                                                                                                         |
+| same             | none       | `f1 = t1 =` kept source amount (rounded if its currency changed). A pair that was cross-currency becomes equal; the source leg defines the value.                     |
+| different        | F and T    | `f1 = F`, `t1 = T` (upstream test 339)                                                                                                                                |
 | different        | one of F/T | `ValidationError('fromAmount and toAmount are both needed when the accounts use different currencies')` (upstream `destinationAmountRequiredCrossCurrency`, test 304) |
-| different        | none       | each leg keeps its amount, rounded if its currency changed (upstream `transfer-destination-currency.e2e.ts:6`)                                      |
+| different        | none       | each leg keeps its amount, rounded if its currency changed (upstream `transfer-destination-currency.e2e.ts:6`)                                                        |
 
 If a rounded kept amount is 0, `positiveAmount` throws `ValidationError`. The message names the field and says to send it.
 
@@ -318,17 +318,17 @@ Use `checkInvariant` on every touched account and `history()` for the balance ro
 
 They mirror the upstream acceptance cases (`legacy/moneymatter/packages/backend/src/controllers/transactions.controller/update-transaction.e2e.ts`). Use the existing rates fixture (EUR/USD 1.25, EUR/PLN 4.5, EUR/JPY 160) and `setBase`.
 
-| Upstream                                    | Our test                                                                                                                                                                                                 |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 92                                          | moving the target to another account: three account balances are right, and the income leg takes the new account's currency                                                                              |
-| 191/192 (EUR to UAH becomes EUR to USD, base USD) | **divergence**: our ref stays "source amount at the day's rate" (EUR x rate), not the USD leg's amount. Assert our value and name the divergence in the test title                                 |
-| 226 (UAH to EUR becomes USD to EUR, base USD) | the source is now USD, so the ref equals the USD amount (same as upstream)                                                                                                                              |
-| 268/269                                     | same currency, amount only: the target mirrors, and the refs are equal on both legs                                                                                                                       |
-| 304                                         | cross currency, one amount: 422, and both legs and both balances are unchanged                                                                                                                            |
-| 339                                         | cross currency, both amounts: 200, and the ref is recomputed from the source                                                                                                                              |
-| 1291/1378                                   | an edit started from the income leg's row (the same `transferId`) keeps the expense leg as expense and the income leg as income                                                                           |
-| 1157 (orphan leg)                           | not reachable here (no unlink yet). A transfer id with no legs answers 404                                                                                                                                |
-| `transfer-destination-currency.e2e.ts:6`    | moving the target to a JPY account without amounts keeps the amount, rounded to 0 decimals half-up                                                                                                        |
+| Upstream                                          | Our test                                                                                                                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 92                                                | moving the target to another account: three account balances are right, and the income leg takes the new account's currency                                        |
+| 191/192 (EUR to UAH becomes EUR to USD, base USD) | **divergence**: our ref stays "source amount at the day's rate" (EUR x rate), not the USD leg's amount. Assert our value and name the divergence in the test title |
+| 226 (UAH to EUR becomes USD to EUR, base USD)     | the source is now USD, so the ref equals the USD amount (same as upstream)                                                                                         |
+| 268/269                                           | same currency, amount only: the target mirrors, and the refs are equal on both legs                                                                                |
+| 304                                               | cross currency, one amount: 422, and both legs and both balances are unchanged                                                                                     |
+| 339                                               | cross currency, both amounts: 200, and the ref is recomputed from the source                                                                                       |
+| 1291/1378                                         | an edit started from the income leg's row (the same `transferId`) keeps the expense leg as expense and the income leg as income                                    |
+| 1157 (orphan leg)                                 | not reachable here (no unlink yet). A transfer id with no legs answers 404                                                                                         |
+| `transfer-destination-currency.e2e.ts:6`          | moving the target to a JPY account without amounts keeps the amount, rounded to 0 decimals half-up                                                                 |
 
 Also:
 
@@ -380,17 +380,17 @@ Also:
 
 ## Risks
 
-| Risk                                                                                     | How we would notice / what limits it                                                                                                                                                                                  |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The CAS chain moves balances but a leg update does not apply (a corrupt ledger)          | The leg guard is in CAS 1, so the whole batch is conditional on the legs being as read. `checkInvariant` runs in every ledger test. The guard test (b) covers it.                                                      |
-| Deltas wrong in the swap or shared-account cases                                         | Deltas are added up per id. The swap and 4-account tests check the invariants.                                                                                                                                        |
-| The ref computed in the old base during a base-currency change                           | Computed inside the DO (fact 4). A DO test prices inside the queue. Plain transactions still compute in the route; that is PARITY section 2 "Blokada", P0.                                                            |
-| Moving `refAmount` computation into the DO changes `POST /transfers` error timing        | Same errors (404 account, 422 missing rate), now thrown from the DO with the same names. The existing transfer API tests must stay green.                                                                              |
-| D1 limits                                                                                 | At most 24 bound parameters in a statement and 6 statements in the batch. The 4-account test exercises the maximum.                                                                                                  |
-| A cross-currency pair silently keeps a number in a new currency (an account move with no amounts) | That is upstream behaviour. The UI always sends both amounts. Open question 3.                                                                                                                                        |
-| zod in `@mt/shared` grows the web bundle                                                 | The web imports only types from this file. Compare the `pnpm -F @mt/web build` client chunk size before and after. If zod appears in it, move the schema behind a subpath export (`@mt/shared/transfers`).          |
-| Splits on legs                                                                            | Already refused by the splits route. The leg update never touches splits.                                                                                                                                             |
-| A conflict with `feat/kumo-foundation` in the web files                                  | No new class strings. Rebase if it merges first.                                                                                                                                                                      |
+| Risk                                                                                              | How we would notice / what limits it                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The CAS chain moves balances but a leg update does not apply (a corrupt ledger)                   | The leg guard is in CAS 1, so the whole batch is conditional on the legs being as read. `checkInvariant` runs in every ledger test. The guard test (b) covers it.                                          |
+| Deltas wrong in the swap or shared-account cases                                                  | Deltas are added up per id. The swap and 4-account tests check the invariants.                                                                                                                             |
+| The ref computed in the old base during a base-currency change                                    | Computed inside the DO (fact 4). A DO test prices inside the queue. Plain transactions still compute in the route; that is PARITY section 2 "Blokada", P0.                                                 |
+| Moving `refAmount` computation into the DO changes `POST /transfers` error timing                 | Same errors (404 account, 422 missing rate), now thrown from the DO with the same names. The existing transfer API tests must stay green.                                                                  |
+| D1 limits                                                                                         | At most 24 bound parameters in a statement and 6 statements in the batch. The 4-account test exercises the maximum.                                                                                        |
+| A cross-currency pair silently keeps a number in a new currency (an account move with no amounts) | That is upstream behaviour. The UI always sends both amounts. Open question 3.                                                                                                                             |
+| zod in `@mt/shared` grows the web bundle                                                          | The web imports only types from this file. Compare the `pnpm -F @mt/web build` client chunk size before and after. If zod appears in it, move the schema behind a subpath export (`@mt/shared/transfers`). |
+| Splits on legs                                                                                    | Already refused by the splits route. The leg update never touches splits.                                                                                                                                  |
+| A conflict with `feat/kumo-foundation` in the web files                                           | No new class strings. Rebase if it merges first.                                                                                                                                                           |
 
 ## PARITY.md and roadmap edits
 
@@ -398,9 +398,9 @@ PARITY.md is in Polish without diacritics. Keep ASCII only.
 
 1. Header: `Stan na <date> (po PR #<this PR>)`.
 2. Section 5, row "Edycja, kosz i usuniecie calego przelewu (obie nogi)" becomes:
-   `| Edycja, kosz i usuniecie calego przelewu (obie nogi) | Zrobione | - | `PATCH /transfers/:transferId` zmienia obie nogi i do 4 kont atomowo w `LedgerDO`; `DELETE /transfers/:transferId` tylko dla przelewu w koszu; edycja i trwale usuniecie w UI. `refAmount`: jedna wartosc z kwoty nogi zrodlowej po kursie z dnia, taka sama na obu nogach (upstream liczy osobno dla kazdej nogi, test 192) |`
+   `| Edycja, kosz i usuniecie calego przelewu (obie nogi) | Zrobione | - | `PATCH /transfers/:transferId`zmienia obie nogi i do 4 kont atomowo w`LedgerDO`; `DELETE /transfers/:transferId`tylko dla przelewu w koszu; edycja i trwale usuniecie w UI.`refAmount`: jedna wartosc z kwoty nogi zrodlowej po kursie z dnia, taka sama na obu nogach (upstream liczy osobno dla kazdej nogi, test 192) |`
 3. Section 5, new row:
-   `| Polaczenie dwoch transakcji w przelew i rozlaczenie (link/unlink) | Brak | P1 / M | Upstream `PUT /transactions/link` i `PUT /transactions/unlink`; nowy kod przez `LedgerDO` |`
+   `| Polaczenie dwoch transakcji w przelew i rozlaczenie (link/unlink) | Brak | P1 / M | Upstream `PUT /transactions/link`i`PUT /transactions/unlink`; nowy kod przez `LedgerDO` |`
 4. Summary: `| Przelewy | W toku | P1 |`. The highest open row in section 5 is now link/unlink, P1.
 5. "Plan kolejnosci", line "Pozostale P0": remove "edycja przelewow (obie nogi w `LedgerDO`), ".
 6. Roadmap `docs/plans/moneymatter-gap-roadmap.md`:

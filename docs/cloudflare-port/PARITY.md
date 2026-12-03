@@ -1,6 +1,6 @@
 # Macierz parytetu funkcji: moneymatter -> money-tracker.online
 
-Stan na 2026-12-03 (po PR #62). Zrodlo prawdy o upstreamie: `legacy/moneymatter` (README, `packages/backend/src/{routes,models,services,crons}`, `packages/frontend/src/pages`).
+Stan na 2026-12-03 (po PR #69). Zrodlo prawdy o upstreamie: `legacy/moneymatter` (README, `packages/backend/src/{routes,models,services,crons}`, `packages/frontend/src/pages`).
 Kopia w repo: `docs/cloudflare-port/PARITY.md`. Cel: przeniesc wiekszosc funkcji, bez integracji bankowych, Stripe i Loki.
 
 ## Legenda
@@ -41,7 +41,7 @@ Kwoty: TEXT decimal + big.js.
 | Waluty i kursy                                     | W toku   | P0        |
 | Konta                                              | W toku   | P0        |
 | Transakcje (rdzen)                                 | W toku   | P0        |
-| Przelewy                                           | W toku   | P0        |
+| Przelewy                                           | W toku   | P1        |
 | Kategorie                                          | W toku   | P2        |
 | Tagi, platnicy, podzialy                           | W toku   | P2        |
 | Zalaczniki                                         | Brak     | P2        |
@@ -136,12 +136,13 @@ Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, rese
 
 ## 5. Przelewy
 
-| Funkcja                                                              | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                                                      |
-| -------------------------------------------------------------------- | -------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Utworzenie przelewu miedzy kontami (dwie nogi, dwie waluty, atomowo) | Zrobione | -                   |                                                                                                                                                                                         |
-| Formularz przelewu w UI, lista z noga przeciwna                      | Zrobione | -                   | `components/transfer-form.tsx`                                                                                                                                                          |
-| Edycja, kosz i usuniecie calego przelewu (obie nogi)                 | W toku   | P0 / M              | Kosz i przywracanie obu nog zrobione; brak edycji (`PATCH /transfers`); przelewu nie mozna trwale usunac recznie (`bulk-delete` pomija nogi przelewu), usuwa je tylko czyszczenie kosza |
-| Rekomendacje przelewow i odrzucenia                                  | Brak     | P2 / M              | Zgadywanie par z istniejacych transakcji                                                                                                                                                |
+| Funkcja                                                              | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------- | -------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Utworzenie przelewu miedzy kontami (dwie nogi, dwie waluty, atomowo) | Zrobione | -                   |                                                                                                                                                                                                                                                                                                                              |
+| Formularz przelewu w UI, lista z noga przeciwna                      | Zrobione | -                   | `components/transfer-form.tsx`                                                                                                                                                                                                                                                                                               |
+| Edycja, kosz i usuniecie calego przelewu (obie nogi)                 | Zrobione | -                   | `PATCH /transfers/:transferId` zmienia obie nogi i do 4 kont atomowo w `LedgerDO`; `DELETE /transfers/:transferId` tylko dla przelewu w koszu; edycja i trwale usuniecie w UI. `refAmount`: jedna wartosc z kwoty nogi zrodlowej po kursie z dnia, taka sama na obu nogach (upstream liczy osobno dla kazdej nogi, test 192) |
+| Polaczenie dwoch transakcji w przelew i rozlaczenie (link/unlink)    | Brak     | P1 / M              | Upstream `PUT /transactions/link` i `PUT /transactions/unlink`; nowy kod przez `LedgerDO`                                                                                                                                                                                                                                    |
+| Rekomendacje przelewow i odrzucenia                                  | Brak     | P2 / M              | Zgadywanie par z istniejacych transakcji                                                                                                                                                                                                                                                                                     |
 
 ## 6. Kategorie
 
@@ -293,6 +294,6 @@ Pierwszy wycinek jest zrobiony. Eksport: `GET /export/transactions.csv` (transak
 
 Kolejnosc prac, fazy i zasady (mapowanie na Cloudflare, UI tylko z shadcn/ui w stylu Kumo) opisuje `docs/plans/moneymatter-gap-roadmap.md`.
 
-Pozostale P0: edycja przelewow (obie nogi w `LedgerDO`), przelaczniki planowanych i wykluczenia w formularzu transakcji, masowe wykluczenie i notatka w UI, podsumowanie sum, limit kredytowy i podsumowania kont, pelna blokada waluty bazowej.
+Pozostale P0: przelaczniki planowanych i wykluczenia w formularzu transakcji, masowe wykluczenie i notatka w UI, podsumowanie sum, limit kredytowy i podsumowania kont, pelna blokada waluty bazowej.
 
 Zaleznosci krytyczne: kategorie zagniezdzone i splits przed budzetami i trackerami; planned i Cron przed platnosciami cyklicznymi; eksport przed usunieciem konta; model uprawnien (udostepnianie) wplywa na kazde zapytanie, wiec nowe zapytania pisac z jednym punktem sprawdzania dostepu.
