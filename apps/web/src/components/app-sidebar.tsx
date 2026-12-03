@@ -1,12 +1,9 @@
-import { createLink, Link, useRouter, useRouterState } from '@tanstack/react-router';
-import { ChevronRight, LogOut } from 'lucide-react';
+import { createLink, Link, useRouterState } from '@tanstack/react-router';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useState, type ComponentProps } from 'react';
-import { avatarLetter } from '~/components/account-avatar';
 import { Logo } from '~/components/logo';
 import { AccountsSection } from '~/components/sidebar-accounts';
-import { CURRENT_PILL, SidebarTip } from '~/components/sidebar-parts';
-import { Avatar, AvatarFallback } from '~/components/ui/avatar';
-import { Button } from '~/components/ui/button';
+import { CURRENT_PILL } from '~/components/sidebar-parts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import {
   Sidebar,
@@ -24,8 +21,8 @@ import {
   SidebarSeparator,
   useSidebar,
 } from '~/components/ui/sidebar';
+import { UserMenu } from '~/components/user-menu';
 import { groupAccounts, shownAccountIds } from '~/lib/account-groups';
-import { authClient } from '~/lib/auth-client';
 import {
   isPathActive,
   isPlanningPath,
@@ -169,16 +166,10 @@ export function MainNav({
   );
 }
 
-/** Settings, then the signed-in user with a "Sign out" button, or only "Sign out" when the session did not load. */
+/** Settings, then a row with the user menu. */
 function UserNav({ email }: { email?: string }) {
-  const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const inSettings = isSettingsPath(pathname);
-  const signOut = async () => {
-    await authClient.signOut();
-    await router.invalidate();
-    await router.navigate({ to: '/login' });
-  };
   return (
     <nav aria-label="User">
       <SidebarMenu>
@@ -200,37 +191,9 @@ function UserNav({ email }: { email?: string }) {
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
-      {email ? (
-        <div className="mt-1 flex h-9 items-center gap-2 px-2 pointer-coarse:h-11">
-          <Avatar aria-hidden="true" className="size-5">
-            <AvatarFallback className="bg-fill text-xs font-medium text-default">{avatarLetter(email)}</AvatarFallback>
-          </Avatar>
-          <span className="min-w-0 flex-1 truncate text-sm text-subtle" title={email}>
-            {email}
-          </span>
-          <SidebarTip label="Sign out">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Sign out"
-              className="ml-auto hover:bg-sidebar-accent/50"
-              onClick={signOut}
-            >
-              <LogOut aria-hidden="true" />
-            </Button>
-          </SidebarTip>
-        </div>
-      ) : (
-        // Without the session there is no email to show beside the icon, so the button says what it does.
-        <SidebarMenu className="mt-1">
-          <SidebarMenuItem>
-            <SidebarMenuButton onClick={signOut}>
-              <LogOut aria-hidden="true" />
-              Sign out
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      )}
+      <div className="mt-1 flex items-center gap-1">
+        <UserMenu email={email} />
+      </div>
     </nav>
   );
 }

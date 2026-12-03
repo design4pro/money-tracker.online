@@ -19,6 +19,7 @@ import { BottomNav } from '~/components/bottom-nav';
 import { PageDataError } from '~/components/route-status';
 import { GroupTotal } from '~/components/sidebar-accounts';
 import { SidebarProvider } from '~/components/ui/sidebar';
+import { authClient } from '~/lib/auth-client';
 import { DEFAULT_SIDEBAR_STATE, type SidebarState } from '~/lib/sidebar-state';
 
 import type { AccountDto } from '@mt/shared';
@@ -44,6 +45,7 @@ async function renderAt(path: string, ui: () => ReactNode) {
     ...paths.map((p) => createRoute({ getParentRoute: () => root, path: p, component: ui })),
     createRoute({ getParentRoute: () => root, path: '/settings', component: ui }),
     createRoute({ getParentRoute: () => root, path: '/settings/$page', component: ui }),
+    createRoute({ getParentRoute: () => root, path: '/login', component: () => <h1>Sign in</h1> }),
   ];
   const router = createRouter({
     routeTree: root.addChildren(routes),
@@ -131,7 +133,6 @@ describe('AppSidebar', () => {
     expect(document.cookie).toContain('mt_sidebar=planning%3A1');
     const user = screen.getByRole('navigation', { name: 'User' });
     expect(within(user).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
-    expect(within(user).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
 
   it('opens Planning by itself on a Planning page and marks the sub-page current', async () => {
@@ -148,10 +149,50 @@ describe('AppSidebar', () => {
     expect(link).toHaveAttribute('data-active', 'true');
   });
 
-  it('shows a labelled "Sign out" row when the session did not load', async () => {
-    await renderAt('/dashboard', sidebar({ email: undefined }));
-    const user = screen.getByRole('navigation', { name: 'User' });
-    expect(within(user).getByRole('button', { name: 'Sign out' })).toHaveTextContent('Sign out');
+  describe('the user menu', () => {
+    it('opens from the email in the footer and holds the email and "Sign out"', async () => {
+      await renderAt('/dashboard', sidebar({ email: 'ana@example.com', accounts: [] }));
+      const user = screen.getByRole('navigation', { name: 'User' });
+      expect(within(user).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+      expect(within(user).queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+      const trigger = within(user).getByRole('button', { name: 'ana@example.com, account menu' });
+      expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      await userEvent.click(trigger);
+      const menu = screen.getByRole('menu');
+      expect(menu).toHaveTextContent('ana@example.com');
+      const items = within(menu).getAllByRole('menuitem');
+      expect(items.map((item) => item.textContent)).toEqual(['Sign out']);
+      expect(items[0]).toHaveAttribute('data-variant', 'destructive');
+    });
+
+    it('signs out and goes to the login page', async () => {
+      const router = await renderAt('/dashboard', sidebar({ email: 'ana@example.com', accounts: [] }));
+      await userEvent.click(screen.getByRole('button', { name: 'ana@example.com, account menu' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
+      expect(authClient.signOut).toHaveBeenCalled();
+      await screen.findByRole('heading', { name: 'Sign in' });
+      expect(router.state.location.pathname).toBe('/login');
+    });
+
+    it('is named "Account menu" and holds only "Sign out" when the session did not load', async () => {
+      await renderAt('/dashboard', sidebar({ email: undefined }));
+      const user = screen.getByRole('navigation', { name: 'User' });
+      const trigger = within(user).getByRole('button', { name: 'Account menu' });
+      const visible = trigger.cloneNode(true) as HTMLElement;
+      visible.querySelectorAll('.sr-only').forEach((node) => node.remove());
+      expect(visible.textContent?.trim()).toBe('Account');
+
+      await userEvent.click(trigger);
+      const menu = screen.getByRole('menu');
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Sign out']);
+      expect(within(menu).queryByRole('separator')).not.toBeInTheDocument();
+    });
   });
 
   it('leaves the accounts section out when the accounts failed to load', async () => {

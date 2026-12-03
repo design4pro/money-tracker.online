@@ -4,7 +4,7 @@ import { ChevronRight, ChevronsUpDown, Ellipsis, Plus } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
 import { Money } from '~/components/money';
-import { CURRENT_PILL, SidebarTip } from '~/components/sidebar-parts';
+import { CURRENT_PILL, ICON_BUTTON, SidebarTip } from '~/components/sidebar-parts';
 import { Button } from '~/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import {
@@ -30,9 +30,6 @@ import type { AccountDto } from '@mt/shared';
 
 /** The end of the "Accounts" button's name, after the visible word, for each thing a click does. */
 const TOGGLE_ALL_ENDING = { collapse: ', collapse all groups', expand: ', expand all groups' } as const;
-
-/** Ghost icon buttons on the recessed sidebar: the default `tint` hover barely shows there (Half Fill Hover Rule). */
-const ICON_BUTTON = 'hover:bg-sidebar-accent/50 data-[state=open]:bg-sidebar-accent/50';
 
 /**
  * A group's total, in full through `Money`. A converted total starts with "≈", which screen readers hear as

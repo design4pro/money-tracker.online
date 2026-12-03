@@ -94,6 +94,21 @@ export async function openDialog(page: Page, opener: Locator, name: string): Pro
   return dialog;
 }
 
+/**
+ * Signs out through the account menu in the sidebar footer, as a user does, and waits for the login page. A click
+ * before hydration is lost, so the menu is opened again until it shows.
+ */
+export async function signOut(page: Page): Promise<void> {
+  const trigger = page.getByRole('navigation', { name: 'User' }).getByRole('button', { name: /account menu$/i });
+  const item = page.getByRole('menuitem', { name: 'Sign out' });
+  await expect(async () => {
+    if (!(await item.isVisible())) await trigger.click();
+    await expect(item).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await item.click();
+  await expect(page).toHaveURL(/\/login/);
+}
+
 /** Adds an account through the "Add account" dialog on the Accounts page and waits for its row. */
 export async function addAccount(page: Page, name: string, openingBalance: string): Promise<void> {
   const dialog = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
