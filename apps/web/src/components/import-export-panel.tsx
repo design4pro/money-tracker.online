@@ -4,6 +4,7 @@ import { Button, buttonVariants } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { ApiError, apiSend } from '~/lib/api-client';
 import { formatCount, formatDateTime } from '~/lib/format';
@@ -181,26 +182,27 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
                         {field}
                         {required ? ' (required)' : ''}
                       </Label>
-                      <select
+                      <NativeSelect
                         id={`${id}-col-${field}`}
-                        className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                         value={mapping[field] ?? ''}
                         onChange={(event) => chooseColumn(field, event.target.value)}
                       >
-                        <option value="">{required ? 'Choose a column' : 'Detect automatically'}</option>
+                        <NativeSelectOption value="">
+                          {required ? 'Choose a column' : 'Detect automatically'}
+                        </NativeSelectOption>
                         {headers.map((header, index) => (
-                          <option key={`${header}-${index}`} value={header}>
+                          <NativeSelectOption key={`${header}-${index}`} value={header}>
                             {header}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </div>
                   );
                 })}
               </fieldset>
             )}
             <div>
-              <Button type="submit" disabled={pending || csv === null}>
+              <Button type="submit" variant="outline" disabled={pending || csv === null}>
                 {checkedRows === null ? 'Check file' : `Import ${checkedRows} transactions`}
               </Button>
             </div>
@@ -239,52 +241,55 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
         </CardContent>
       </Card>
 
-      <h2 className="mb-3 text-lg font-semibold">Earlier imports</h2>
-      {batches.length === 0 ? (
-        <p className="text-muted-foreground">No imports yet.</p>
-      ) : (
-        <Table aria-label="Earlier imports">
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">When</TableHead>
-              <TableHead scope="col" className="text-right">
-                Transactions
-              </TableHead>
-              <TableHead scope="col" className="text-right">
-                Still counted
-              </TableHead>
-              <TableHead scope="col">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {batches.map((batch) => (
-              <TableRow key={batch.id}>
-                <TableCell>{formatDateTime(batch.createdAt)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatCount(batch.rowCount)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatCount(batch.active)}</TableCell>
-                <TableCell>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={pending || batch.active === 0}
-                    aria-label={`Undo import of ${batch.rowCount} transactions from ${formatDateTime(batch.createdAt)}`}
-                    onClick={() =>
-                      run(async () => {
-                        await apiSend('POST', `/api/import/batches/${batch.id}/undo`);
-                        await onChanged();
-                      })
-                    }
-                  >
-                    Undo
-                  </Button>
-                </TableCell>
+      {/* The cards after this panel have no top margin, so the history keeps the cards' 1.5rem gap below it. */}
+      <div className="mb-6">
+        <h2 className="mb-3 text-lg font-semibold">Earlier imports</h2>
+        {batches.length === 0 ? (
+          <p className="text-muted-foreground">No imports yet.</p>
+        ) : (
+          <Table aria-label="Earlier imports">
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">When</TableHead>
+                <TableHead scope="col" className="text-right">
+                  Transactions
+                </TableHead>
+                <TableHead scope="col" className="text-right">
+                  Still counted
+                </TableHead>
+                <TableHead scope="col">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+            </TableHeader>
+            <TableBody>
+              {batches.map((batch) => (
+                <TableRow key={batch.id}>
+                  <TableCell>{formatDateTime(batch.createdAt)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatCount(batch.rowCount)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatCount(batch.active)}</TableCell>
+                  <TableCell>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={pending || batch.active === 0}
+                      aria-label={`Undo import of ${batch.rowCount} transactions from ${formatDateTime(batch.createdAt)}`}
+                      onClick={() =>
+                        run(async () => {
+                          await apiSend('POST', `/api/import/batches/${batch.id}/undo`);
+                          await onChanged();
+                        })
+                      }
+                    >
+                      Undo
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
     </>
   );
 }
