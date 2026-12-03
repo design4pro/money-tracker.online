@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { gotoHydrated, navigateTo, openDialog, signUp } from './helpers';
+import { gotoHydrated, navigateTo, openDialog, signUp, watchHydration } from './helpers';
 
 /** Adds an account of a type through the "Add account" dialog on the Accounts page and waits for its row. */
 async function addTypedAccount(page: Page, name: string, type: string, openingBalance: string): Promise<void> {
@@ -19,15 +19,6 @@ async function signUpWithAccounts(page: Page): Promise<void> {
   await addTypedAccount(page, 'Wallet', 'Cash', '250');
   await addTypedAccount(page, 'Main', 'Current account', '1000');
   await addTypedAccount(page, 'Card', 'Credit card', '-300');
-}
-
-/** Collects console messages about hydration, which would mean the server and the browser rendered differently. */
-function watchHydration(page: Page): string[] {
-  const messages: string[] = [];
-  page.on('console', (message) => {
-    if (/hydrat/i.test(message.text())) messages.push(message.text());
-  });
-  return messages;
 }
 
 test('the main navigation has five items and Planning opens its pages', async ({ page }) => {
@@ -124,6 +115,48 @@ test('on a filtered Transactions page the account row is the current page and Tr
   await expect(transactions).toHaveAttribute('aria-current', 'page');
   await expect(transactions).toHaveAttribute('data-active', 'true');
   await expect(accounts.locator('[aria-current]')).toHaveCount(0);
+});
+
+test('the Accounts label collapses every group, and the server keeps them closed', async ({ page }) => {
+  const hydration = watchHydration(page);
+  await signUpWithAccounts(page);
+  await gotoHydrated(page, '/dashboard');
+  const accounts = page.getByRole('navigation', { name: 'Accounts' });
+  const groups = accounts.getByRole('button', { name: /^(Cash|Current accounts|Credit cards)/ });
+
+  await accounts.getByRole('button', { name: 'Accounts, collapse all groups' }).click();
+  for (const group of await groups.all()) await expect(group).toHaveAttribute('aria-expanded', 'false');
+  const expand = accounts.getByRole('button', { name: 'Accounts, expand all groups' });
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  for (const group of await groups.all()) await expect(group).toHaveAttribute('aria-expanded', 'false');
+  await expand.click();
+  for (const group of await groups.all()) await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await expect(accounts.getByRole('button', { name: 'Accounts, collapse all groups' })).toBeVisible();
+  expect(hydration).toEqual([]);
+});
+
+test('the account menu opens with Enter, reaches "Sign out" by arrow and closes with Escape', async ({ page }) => {
+  const email = await signUp(page);
+  await gotoHydrated(page, '/dashboard');
+  const trigger = page
+    .getByRole('navigation', { name: 'User' })
+    .getByRole('button', { name: `${email}, account menu` });
+  await expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await expect(menu).toContainText(email);
+  const signOut = menu.getByRole('menuitem', { name: 'Sign out' });
+  await expect(signOut).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(signOut).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
 test.describe('with a coarse pointer', () => {

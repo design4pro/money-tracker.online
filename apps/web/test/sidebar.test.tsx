@@ -183,7 +183,7 @@ describe('AppSidebar', () => {
       const trigger = within(user).getByRole('button', { name: 'Account menu' });
       const visible = trigger.cloneNode(true) as HTMLElement;
       visible.querySelectorAll('.sr-only').forEach((node) => node.remove());
-      expect(visible.textContent?.trim()).toBe('Account');
+      expect(visible.textContent).toBe('Account');
 
       await userEvent.click(trigger);
       const menu = screen.getByRole('menu');

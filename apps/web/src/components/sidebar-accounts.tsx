@@ -29,7 +29,12 @@ import type { AccountGroup, GroupTotal as Total } from '~/lib/account-groups';
 
 import type { AccountDto } from '@mt/shared';
 
-/** The end of the "Accounts" button's name, after the visible word, for each thing a click does. */
+/**
+ * The "Accounts" button's visible word and the endings of its name for each thing a click does. The name is an
+ * `aria-label` built from the same word, so it always starts with the visible text (WCAG 2.5.3); a visually hidden
+ * span would be read as a block, with a space before the comma.
+ */
+const ACCOUNTS_LABEL = 'Accounts';
 const TOGGLE_ALL_ENDING = { collapse: ', collapse all groups', expand: ', expand all groups' } as const;
 
 /**
@@ -212,9 +217,14 @@ export function AccountsSection({
                 asChild
                 className="w-auto gap-1.5 text-xs font-medium tracking-wider text-subtle uppercase hover:bg-sidebar-accent/50 hover:text-default pointer-coarse:h-11 [&>svg]:size-3.5"
               >
-                <button type="button" aria-expanded={anyOpen} aria-controls={listId} onClick={toggleAll}>
-                  <span>Accounts</span>
-                  <span className="sr-only">{anyOpen ? TOGGLE_ALL_ENDING.collapse : TOGGLE_ALL_ENDING.expand}</span>
+                <button
+                  type="button"
+                  aria-label={`${ACCOUNTS_LABEL}${anyOpen ? TOGGLE_ALL_ENDING.collapse : TOGGLE_ALL_ENDING.expand}`}
+                  aria-expanded={anyOpen}
+                  aria-controls={listId}
+                  onClick={toggleAll}
+                >
+                  <span>{ACCOUNTS_LABEL}</span>
                   <ChevronsUpDown aria-hidden="true" />
                 </button>
               </SidebarGroupLabel>

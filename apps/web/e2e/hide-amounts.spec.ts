@@ -1,0 +1,154 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import { gotoHydrated, openNewTransaction, signUp, watchHydration } from './helpers';
+
+/**
+ * A printed amount: `Money` puts the sign before the code and a no-break space after it ("−USD 40.00"), which `\s`
+ * matches.
+ */
+const FIGURE = /[A-Z]{3}\s\d/;
+
+/**
+ * Gives the signed-in user a base currency, a USD account (General) with 1,000, a 40 expense and a 300 income for
+ * today, a budget line for the expense's category and a goal. The data goes in through the API, since the screens
+ * that create it have their own specs.
+ */
+async function seed(page: Page): Promise<void> {
+  async function send<T>(method: 'POST' | 'PUT', url: string, data: unknown): Promise<T> {
+    const response = await page.request.fetch(url, { method, data });
+    expect(response.ok(), `${method} ${url}: ${response.status()}`).toBe(true);
+    return (await response.json()) as T;
+  }
+  await send('PUT', '/api/settings', { baseCurrencyCode: 'USD' });
+  const account = await send<{ id: string }>('POST', '/api/accounts', {
+    name: 'Wallet',
+    currencyCode: 'USD',
+    initialBalance: '1000',
+  });
+  const categories = (await (await page.request.get('/api/categories')).json()) as { id: string; name: string }[];
+  const food = categories.find((category) => category.name === 'Food & drinks');
+  expect(food, 'default category Food & drinks').toBeDefined();
+  const time = `${new Date().toISOString().slice(0, 10)}T12:00:00.000Z`;
+  const transaction = { accountId: account.id, time };
+  await send('POST', '/api/transactions', { ...transaction, type: 'expense', amount: '40', categoryId: food?.id });
+  await send('POST', '/api/transactions', { ...transaction, type: 'income', amount: '300' });
+  await send('POST', '/api/budget/lines', { name: 'Food', categoryIds: [food?.id] });
+  await send('POST', '/api/goals', { name: 'Holiday', currencyCode: 'USD', targetAmount: '2000' });
+}
+
+/** Expects a region to show masked amounts and no figure. */
+async function expectMasked(region: Locator): Promise<void> {
+  await expect(region).toContainText('••••');
+  await expect(region).not.toContainText(FIGURE);
+}
+
+async function sidebarCookie(page: Page): Promise<string> {
+  const cookies = await page.context().cookies();
+  return cookies.find((cookie) => cookie.name === 'mt_sidebar')?.value ?? '';
+}
+
+test.describe('on a desktop', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('Hide amounts masks the sidebar and the page, survives a reload and shows them again', async ({ page }) => {
+    await signUp(page);
+    await seed(page);
+    await gotoHydrated(page, '/dashboard');
+    const main = page.locator('#main');
+    const accounts = page.getByRole('navigation', { name: 'Accounts' });
+    await expect(main).toContainText(FIGURE);
+
+    const user = page.getByRole('navigation', { name: 'User' });
+    await user.getByRole('button', { name: 'Hide amounts' }).click();
+    await expect(user.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+    await expectMasked(accounts);
+    await expectMasked(main);
+    await expect(accounts.getByRole('button', { name: /^General/ })).toHaveAccessibleName(/amount hidden/);
+    expect(await sidebarCookie(page)).toContain('ha%3A1');
+
+    const hydration = watchHydration(page);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+    await expectMasked(accounts);
+    await expectMasked(main);
+    expect(hydration).toEqual([]);
+
+    await user.getByRole('button', { name: 'Show amounts' }).click();
+    await expect(user.getByRole('button', { name: 'Hide amounts' })).toBeVisible();
+    await expect(main).toContainText(FIGURE);
+    await expect(accounts).toContainText(FIGURE);
+    await expect(main).not.toContainText('••••');
+    expect(await sidebarCookie(page)).toContain('ha%3A0');
+  });
+
+  test('the server renders masked amounts on first paint', async ({ page, browser }) => {
+    await signUp(page);
+    await seed(page);
+    await gotoHydrated(page, '/dashboard');
+    await page.getByRole('button', { name: 'Hide amounts' }).click();
+    await expect(page.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      storageState: await page.context().storageState(),
+    });
+    try {
+      const noScript = await context.newPage();
+      await noScript.goto('/dashboard');
+      await expect(noScript.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+      await expectMasked(noScript.locator('#main'));
+      await expectMasked(noScript.getByRole('navigation', { name: 'Accounts' }));
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('every page and the chart tooltip are masked, and the fields stay usable', async ({ page }) => {
+    await signUp(page);
+    await seed(page);
+    await gotoHydrated(page, '/analytics');
+    await page.getByRole('button', { name: 'Hide amounts' }).click();
+
+    await page.locator('.recharts-bar-rectangle').first().hover();
+    const tooltip = page.locator('.recharts-tooltip-wrapper');
+    await expect(tooltip).toContainText('Income');
+    await expectMasked(tooltip);
+    await expectMasked(page.locator('#main'));
+
+    for (const [path, heading] of [
+      ['/accounts', 'Accounts'],
+      ['/transactions', 'Transactions'],
+      ['/budget', 'Budget'],
+      ['/goals', 'Goals'],
+    ] as const) {
+      await gotoHydrated(page, path);
+      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+      await expectMasked(page.locator('#main'));
+    }
+    // On Budget the "Assigned" field gives way to the masked amount.
+    await gotoHydrated(page, '/budget');
+    await expect(page.getByRole('row', { name: /^Food/ })).toBeVisible();
+    await expect(page.getByLabel('Assigned for Food')).toHaveCount(0);
+
+    const dialog = await openNewTransaction(page);
+    const amount = dialog.getByLabel('Amount', { exact: true });
+    await amount.fill('12.50');
+    await expect(amount).toHaveValue('12.50');
+  });
+});
+
+test('on a phone the sheet footer has Hide amounts, and it masks the page', async ({ page }) => {
+  await signUp(page);
+  await seed(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await gotoHydrated(page, '/dashboard');
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Sidebar' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('navigation', { name: 'User' }).getByRole('button', { name: 'Hide amounts' }).click();
+  await expect(sheet.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+  await expectMasked(sheet.getByRole('navigation', { name: 'Accounts' }));
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expectMasked(page.locator('#main'));
+});

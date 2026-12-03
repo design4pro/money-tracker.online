@@ -17,7 +17,9 @@ import { cn } from '~/lib/utils';
 /**
  * The signed-in user in the sidebar footer: a row with the avatar, the email and a chevron that opens a menu above
  * itself, holding the full email and "Sign out". Its name starts with the visible email: "ana@example.com, account
- * menu". Without a session (a shell error) the row says "Account" and the menu holds only "Sign out".
+ * menu". Without a session (a shell error) the row says "Account" and the menu holds only "Sign out". The name is an
+ * `aria-label` built from the visible text, because a visually hidden span would be read as a block, with a space
+ * before the comma.
  */
 export function UserMenu({ email, className }: { email?: string; className?: string }) {
   const router = useRouter();
@@ -30,9 +32,13 @@ export function UserMenu({ email, className }: { email?: string; className?: str
   return (
     <SidebarMenu className={cn('min-w-0 flex-1', className)}>
       <SidebarMenuItem>
-        <DropdownMenu>
+        {/* Not modal, as in `RowActions`: a modal menu would hide the rest of the page while its links stay focusable. */}
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton className="data-[state=open]:bg-sidebar-accent/50 data-[state=open]:hover:bg-sidebar-accent/50">
+            <SidebarMenuButton
+              aria-label={email ? `${email}, account menu` : 'Account menu'}
+              className="data-[state=open]:bg-sidebar-accent/50 data-[state=open]:hover:bg-sidebar-accent/50"
+            >
               {email ? (
                 <>
                   <Avatar aria-hidden="true" className="size-5">
@@ -43,15 +49,11 @@ export function UserMenu({ email, className }: { email?: string; className?: str
                   <span className="min-w-0 flex-1 truncate text-default" title={email}>
                     {email}
                   </span>
-                  <span className="sr-only">, account menu</span>
                 </>
               ) : (
                 <>
                   <UserRound aria-hidden="true" />
-                  {/* The space sits outside the hidden word, so the name reads "Account menu". */}
-                  <span className="min-w-0 flex-1 truncate">
-                    Account <span className="sr-only">menu</span>
-                  </span>
+                  <span className="min-w-0 flex-1 truncate">Account</span>
                 </>
               )}
               <ChevronUp aria-hidden="true" className="ml-auto text-subtle" />

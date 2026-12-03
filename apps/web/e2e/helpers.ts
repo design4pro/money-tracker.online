@@ -18,6 +18,15 @@ export async function openSignUp(page: Page): Promise<void> {
   }).toPass();
 }
 
+/** Collects console messages about hydration, which would mean the server and the browser rendered differently. */
+export function watchHydration(page: Page): string[] {
+  const messages: string[] = [];
+  page.on('console', (message) => {
+    if (/hydrat/i.test(message.text())) messages.push(message.text());
+  });
+  return messages;
+}
+
 /** Opens a page and waits until React has hydrated it, so typed input and submits reach the handlers. */
 export async function gotoHydrated(page: Page, path: string): Promise<void> {
   await page.goto(path);
