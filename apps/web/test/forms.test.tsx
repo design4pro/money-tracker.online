@@ -449,6 +449,43 @@ describe('TransferForm', () => {
     );
   });
 
+  it('clears the received amount when the target currency changes and keeps it when it does not', async () => {
+    apiSend.mockResolvedValue({});
+    const onDone = vi.fn();
+    render(
+      <TransferForm
+        accounts={[
+          acc('a', 'Wallet', 'USD'),
+          acc('e', 'Euro', 'EUR'),
+          acc('p', 'Zloty', 'PLN'),
+          acc('q', 'Bank', 'PLN'),
+        ]}
+        onDone={onDone}
+        onCancel={vi.fn()}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText(/Amount sent/), '100');
+    await userEvent.type(screen.getByLabelText(/Amount received \(EUR\)/), '80');
+
+    await userEvent.selectOptions(screen.getByLabelText('To account'), 'p');
+    const received = screen.getByLabelText(/Amount received \(PLN\)/);
+    expect(received).toHaveValue('');
+    expect(received).toBeRequired();
+    await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    expect(apiSend).not.toHaveBeenCalled();
+
+    await userEvent.type(received, '400');
+    await userEvent.selectOptions(screen.getByLabelText('To account'), 'q');
+    expect(screen.getByLabelText(/Amount received \(PLN\)/)).toHaveValue('400');
+    await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    expect(apiSend).toHaveBeenCalledWith(
+      'POST',
+      '/api/transfers',
+      expect.objectContaining({ toAccountId: 'q', fromAmount: '100', toAmount: '400' }),
+    );
+    expect(onDone).toHaveBeenCalled();
+  });
+
   it('shows the server error and stays open', async () => {
     apiSend.mockRejectedValue(new Error('a transfer needs two different accounts'));
     const onDone = vi.fn();
@@ -569,6 +606,48 @@ describe('TransferForm', () => {
         toAccountId: 'p',
         fromAmount: '30',
         toAmount: '108.5',
+        note: 'Rainy day',
+      });
+      expect(onDone).toHaveBeenCalled();
+    });
+
+    it('clears the received amount when the target moves to another currency and keeps it within one', async () => {
+      apiSend.mockResolvedValue({});
+      const onDone = vi.fn();
+      render(
+        <TransferForm
+          accounts={[
+            acc('a', 'Wallet', 'USD'),
+            acc('p', 'Zloty', 'PLN'),
+            acc('q', 'Bank', 'PLN'),
+            acc('e', 'Euro', 'EUR'),
+          ]}
+          transfer={{ ...transfer, fromAccountId: 'a', toAccountId: 'p', toCurrencyCode: 'PLN', toAmount: '108' }}
+          onDone={onDone}
+          onCancel={vi.fn()}
+        />,
+      );
+      const stored = screen.getByLabelText(/Amount received \(PLN\)/);
+      await userEvent.clear(stored);
+      await userEvent.type(stored, '110');
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'q');
+      expect(screen.getByLabelText(/Amount received \(PLN\)/)).toHaveValue('110');
+
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'e');
+      const received = screen.getByLabelText(/Amount received \(EUR\)/);
+      // The 110 is in PLN, so it is not offered as the EUR amount.
+      expect(received).toHaveValue('');
+      expect(received).toBeRequired();
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).not.toHaveBeenCalled();
+
+      await userEvent.type(received, '25');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', {
+        fromAccountId: 'a',
+        toAccountId: 'e',
+        fromAmount: '30',
+        toAmount: '25',
         note: 'Rainy day',
       });
       expect(onDone).toHaveBeenCalled();

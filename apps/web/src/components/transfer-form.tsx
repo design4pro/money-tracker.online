@@ -112,13 +112,19 @@ export function TransferForm({
       {crossCurrency && (
         <Field>
           <FieldLabel htmlFor={`${id}-received`}>Amount received{to ? ` (${to.currencyCode})` : ''}</FieldLabel>
+          {/* Keyed by the target currency: a new currency starts the field empty, so the amount is entered in it. */}
           <Input
+            key={to?.currencyCode}
             id={`${id}-received`}
             name="toAmount"
             inputMode="decimal"
             required
             defaultValue={
-              transfer && transfer.fromCurrencyCode !== transfer.toCurrencyCode ? transfer.toAmount : undefined
+              transfer &&
+              transfer.fromCurrencyCode !== transfer.toCurrencyCode &&
+              to?.currencyCode === transfer.toCurrencyCode
+                ? transfer.toAmount
+                : undefined
             }
           />
         </Field>
