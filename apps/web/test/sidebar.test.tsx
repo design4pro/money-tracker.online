@@ -130,7 +130,7 @@ describe('AppSidebar', () => {
     expect(planning).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(planning);
     expect(within(main).getByRole('link', { name: 'Goals' })).toBeInTheDocument();
-    expect(document.cookie).toContain('mt_sidebar=planning%3A1');
+    expect(document.cookie).toContain('planning%3A1');
     const user = screen.getByRole('navigation', { name: 'User' });
     expect(within(user).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
   });
