@@ -187,7 +187,7 @@ pnpm -F @mt/site deploy             # https://money-tracker.online
 pnpm -F @mt/site deploy:staging     # https://site-staging.money-tracker.online
 ```
 
-The first deploy creates a KV namespace for the adapter's `SESSION` binding. The app stays on `app.money-tracker.online`.
+Staging reuses its existing KV namespace for the adapter's `SESSION` binding (pinned by id in `apps/site/wrangler.jsonc`); the first production deploy creates one, which should then be pinned the same way. The app stays on `app.money-tracker.online`.
 
 ### EmDash (not wired yet)
 
