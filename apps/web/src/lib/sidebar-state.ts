@@ -2,7 +2,7 @@ import { ACCOUNT_CATEGORIES } from '@mt/shared';
 
 /**
  * What the sidebar remembers per browser. `open` comes from shadcn's own `sidebar_state` cookie; the rest from
- * `mt_sidebar`, which holds pairs such as `planning:1,hz:1,cash:0`. Both are plain cookies so the server renders
+ * `mt_sidebar`, which holds pairs such as `planning:1,hz:1,ha:0,cash:0`. Both are plain cookies so the server renders
  * the same state the browser shows.
  */
 export interface SidebarState {
@@ -13,6 +13,8 @@ export interface SidebarState {
   closedGroups: string[];
   /** "Hide zero balances" in the accounts options menu. */
   hideZero: boolean;
+  /** "Hide amounts" in the sidebar footer: every amount shows as "••••". */
+  amountsHidden: boolean;
 }
 
 export const DEFAULT_SIDEBAR_STATE: SidebarState = {
@@ -20,6 +22,7 @@ export const DEFAULT_SIDEBAR_STATE: SidebarState = {
   planningOpen: false,
   closedGroups: [],
   hideZero: false,
+  amountsHidden: false,
 };
 
 export const SIDEBAR_COOKIE = 'mt_sidebar';
@@ -50,6 +53,7 @@ export function readCookie(header: string | null | undefined, name: string): str
 export function parseSidebarCookie(raw: string | undefined, sidebarOpen: string | undefined): SidebarState {
   let planningOpen = DEFAULT_SIDEBAR_STATE.planningOpen;
   let hideZero = DEFAULT_SIDEBAR_STATE.hideZero;
+  let amountsHidden = DEFAULT_SIDEBAR_STATE.amountsHidden;
   const closed = new Set<string>();
   for (const pair of decode(raw ?? '').split(',')) {
     const [key, value, extra] = pair.split(':');
@@ -57,6 +61,7 @@ export function parseSidebarCookie(raw: string | undefined, sidebarOpen: string 
     const on = value === '1';
     if (key === 'planning') planningOpen = on;
     else if (key === 'hz') hideZero = on;
+    else if (key === 'ha') amountsHidden = on;
     else if (GROUP_KEYS.includes(key)) {
       if (on) closed.delete(key);
       else closed.add(key);
@@ -67,6 +72,7 @@ export function parseSidebarCookie(raw: string | undefined, sidebarOpen: string 
     planningOpen,
     closedGroups: GROUP_KEYS.filter((key) => closed.has(key)),
     hideZero,
+    amountsHidden,
   };
 }
 
@@ -75,6 +81,7 @@ export function serializeSidebarCookie(state: SidebarState): string {
   return [
     `planning:${state.planningOpen ? 1 : 0}`,
     `hz:${state.hideZero ? 1 : 0}`,
+    `ha:${state.amountsHidden ? 1 : 0}`,
     ...GROUP_KEYS.filter((key) => state.closedGroups.includes(key)).map((key) => `${key}:0`),
   ].join(',');
 }
@@ -85,8 +92,8 @@ export function sidebarStateFromCookies(header: string | null | undefined): Side
 }
 
 /**
- * Stores a change in the browser, merged into what the cookie already holds, so Planning and the account groups can
- * each save their own part. Not `HttpOnly`, because the browser writes it; it holds no personal data.
+ * Stores a change in the browser, merged into what the cookie already holds, so Planning, the account groups and Hide
+ * amounts can each save their own part. Not `HttpOnly`, because the browser writes it; it holds no personal data.
  */
 export function updateSidebarCookie(change: Partial<Omit<SidebarState, 'open'>>): void {
   const state = { ...sidebarStateFromCookies(document.cookie), ...change };

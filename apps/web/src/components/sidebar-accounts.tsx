@@ -1,10 +1,11 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import Big from 'big.js';
-import { ChevronRight, Ellipsis, Plus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ChevronRight, ChevronsUpDown, Ellipsis, Plus } from 'lucide-react';
+import { useEffect, useId, useRef } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
+import { useAmountsHidden } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
-import { CURRENT_PILL, SidebarTip } from '~/components/sidebar-parts';
+import { CURRENT_PILL, ICON_BUTTON, SidebarTip } from '~/components/sidebar-parts';
 import { Button } from '~/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import {
@@ -23,24 +24,31 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '~/components/ui/sidebar';
-import { groupAccounts, type AccountGroup, type GroupTotal as Total } from '~/lib/account-groups';
-import { updateSidebarCookie, type SidebarState } from '~/lib/sidebar-state';
+import { ACCOUNT_GROUP_ICONS } from '~/lib/account-group-icons';
+import type { AccountGroup, GroupTotal as Total } from '~/lib/account-groups';
 
 import type { AccountDto } from '@mt/shared';
 
-/** Ghost icon buttons on the recessed sidebar: the default `tint` hover barely shows there (Half Fill Hover Rule). */
-const ICON_BUTTON = 'hover:bg-sidebar-accent/50 data-[state=open]:bg-sidebar-accent/50';
+/**
+ * The "Accounts" button's visible word and the endings of its name for each thing a click does. The name is an
+ * `aria-label` built from the same word, so it always starts with the visible text (WCAG 2.5.3); a visually hidden
+ * span would be read as a block, with a space before the comma.
+ */
+const ACCOUNTS_LABEL = 'Accounts';
+const TOGGLE_ALL_ENDING = { collapse: ', collapse all groups', expand: ', expand all groups' } as const;
 
 /**
  * A group's total, in full through `Money`. A converted total starts with "≈", which screen readers hear as
- * "approximately". A zero total steps back in `text-subtle`; a negative one is red through `Money`.
+ * "approximately". A zero total steps back in `text-subtle`; a negative one is red through `Money`. While amounts
+ * are hidden the "≈" goes too, so the total is only the masked `Money`.
  */
 export function GroupTotal({ total }: { total: Total | null }) {
+  const hidden = useAmountsHidden();
   if (!total) return null;
   const zero = new Big(total.amount).eq(0);
   return (
     <span className="inline-flex shrink-0 text-caption font-medium whitespace-nowrap text-default tabular-nums">
-      {total.approx && (
+      {total.approx && !hidden && (
         <>
           <span aria-hidden="true" className="text-subtle">
             ≈&nbsp;
@@ -53,7 +61,40 @@ export function GroupTotal({ total }: { total: Total | null }) {
   );
 }
 
-/** One account type: a trigger row with the type and its total, then the accounts while open. */
+/**
+ * A group's accounts: one row each with the avatar, the name and the balance, linking to the account's
+ * transactions. The current account's row carries the pill.
+ */
+export function AccountRows({
+  accounts,
+  currentAccountId,
+}: {
+  accounts: AccountDto[];
+  currentAccountId: string | undefined;
+}) {
+  return (
+    <SidebarMenu>
+      {accounts.map((account) => (
+        <SidebarMenuItem key={account.id}>
+          <SidebarMenuButton asChild isActive={account.id === currentAccountId} className={CURRENT_PILL}>
+            <Link to="/transactions" search={{ accountId: account.id }} data-account-id={account.id} className="gap-2">
+              <AccountAvatar id={account.id} name={account.name} />
+              <span className="min-w-0 flex-1 truncate" title={account.name}>
+                {account.name}
+              </span>
+              {/* A div, because the menu button truncates its last span; the balance never truncates. */}
+              <div className="shrink-0 text-caption font-normal text-subtle">
+                <Money amount={account.currentBalance} currency={account.currencyCode} />
+              </div>
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  );
+}
+
+/** One account type: a trigger row with the type's icon, name and total, then the accounts while open. */
 function AccountGroupItem({
   group,
   open,
@@ -65,6 +106,7 @@ function AccountGroupItem({
   onOpenChange: (open: boolean) => void;
   currentAccountId: string | undefined;
 }) {
+  const TypeIcon = ACCOUNT_GROUP_ICONS[group.key];
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} className="group/collapsible">
       <SidebarGroup className="p-0">
@@ -77,6 +119,7 @@ function AccountGroupItem({
               aria-hidden="true"
               className="text-subtle motion-safe:transition-transform group-data-[state=open]/collapsible:rotate-90"
             />
+            <TypeIcon aria-hidden="true" className="text-subtle" />
             <span className="min-w-0 flex-1 truncate text-left" title={group.label}>
               {group.label}
             </span>
@@ -85,29 +128,7 @@ function AccountGroupItem({
         </SidebarGroupLabel>
         <CollapsibleContent>
           <SidebarGroupContent>
-            <SidebarMenu>
-              {group.accounts.map((account) => (
-                <SidebarMenuItem key={account.id}>
-                  <SidebarMenuButton asChild isActive={account.id === currentAccountId} className={CURRENT_PILL}>
-                    <Link
-                      to="/transactions"
-                      search={{ accountId: account.id }}
-                      data-account-id={account.id}
-                      className="gap-2"
-                    >
-                      <AccountAvatar id={account.id} name={account.name} />
-                      <span className="min-w-0 flex-1 truncate" title={account.name}>
-                        {account.name}
-                      </span>
-                      {/* A div, because the menu button truncates its last span; the balance never truncates. */}
-                      <div className="shrink-0 text-caption font-normal text-subtle">
-                        <Money amount={account.currentBalance} currency={account.currencyCode} />
-                      </div>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
+            <AccountRows accounts={group.accounts} currentAccountId={currentAccountId} />
           </SidebarGroupContent>
         </CollapsibleContent>
       </SidebarGroup>
@@ -116,23 +137,34 @@ function AccountGroupItem({
 }
 
 /**
- * Active accounts grouped by type, each group with its total in the base currency. The section remembers closed
- * groups and "Hide zero balances" in the sidebar cookie, so the server renders the same state.
+ * Active accounts grouped by type, each group with its total in the base currency. `AppSidebar` owns the closed
+ * groups and "Hide zero balances" (saved in the sidebar cookie, so the server renders the same state), because the
+ * main nav needs them to know whether the current account's row is on screen.
+ *
+ * The "Accounts" label is a button while any group is shown: it closes every shown group while any of them is open,
+ * and opens them all otherwise, with one cookie write.
  *
  * "Show N zero-balance accounts" disappears once pressed, so focus moves on: to the first account it brought back,
  * or, when that one sits in a closed group, to "Account list options", where the setting lives.
  */
 export function AccountsSection({
   accounts,
-  baseCurrencyCode,
-  sidebarState,
+  groups,
+  hiddenCount,
+  closedGroups,
+  onClosedGroupsChange,
+  hideZero,
+  onHideZeroChange,
 }: {
   accounts: AccountDto[];
-  baseCurrencyCode: string | null;
-  sidebarState: SidebarState;
+  /** The groups from `groupAccounts`, with rows hidden as zero already left out. */
+  groups: AccountGroup[];
+  hiddenCount: number;
+  closedGroups: string[];
+  onClosedGroupsChange: (next: string[]) => void;
+  hideZero: boolean;
+  onHideZeroChange: (next: boolean) => void;
 }) {
-  const [closedGroups, setClosedGroups] = useState(sidebarState.closedGroups);
-  const [hideZero, setHideZero] = useState(sidebarState.hideZero);
   const navRef = useRef<HTMLElement>(null);
   const optionsRef = useRef<HTMLButtonElement>(null);
   // The accounts listed before "Show N zero-balance accounts" was pressed; null when there is no focus to move.
@@ -144,17 +176,22 @@ export function AccountsSection({
         : undefined,
   });
 
-  const { groups, hiddenCount } = groupAccounts({ accounts, baseCurrencyCode, hideZero });
   const anyActive = accounts.some((account) => account.status === 'active');
-
-  const changeHideZero = (next: boolean) => {
-    setHideZero(next);
-    updateSidebarCookie({ hideZero: next });
+  const listId = useId();
+  const anyOpen = groups.some((group) => !closedGroups.includes(group.key));
+  const toggleAll = () => {
+    if (anyOpen) {
+      const shown = groups.map((group) => group.key).filter((key) => !closedGroups.includes(key));
+      onClosedGroupsChange([...closedGroups, ...shown]);
+    } else {
+      onClosedGroupsChange([]);
+    }
   };
+
   const showZero = () => {
     const links = navRef.current?.querySelectorAll<HTMLElement>('[data-account-id]') ?? [];
     shownBefore.current = new Set(Array.from(links, (link) => link.dataset.accountId ?? ''));
-    changeHideZero(false);
+    onHideZeroChange(false);
   };
   useEffect(() => {
     const before = shownBefore.current;
@@ -165,9 +202,7 @@ export function AccountsSection({
     (revealed ?? optionsRef.current)?.focus();
   }, [hideZero]);
   const changeGroup = (key: string, open: boolean) => {
-    const next = open ? closedGroups.filter((k) => k !== key) : [...closedGroups, key];
-    setClosedGroups(next);
-    updateSidebarCookie({ closedGroups: next });
+    onClosedGroupsChange(open ? closedGroups.filter((k) => k !== key) : [...closedGroups, key]);
   };
 
   const showHidden = hiddenCount > 0 && (
@@ -185,13 +220,35 @@ export function AccountsSection({
     <SidebarGroup>
       <nav ref={navRef} aria-label="Accounts">
         <div className="flex h-8 items-center gap-1 pointer-coarse:h-11">
-          {/* The nav's own label names the landmark; a heading here would duplicate the page's "Accounts" heading. */}
-          <SidebarGroupLabel
-            aria-hidden="true"
-            className="flex-1 text-xs font-medium tracking-wider text-subtle uppercase"
-          >
-            Accounts
-          </SidebarGroupLabel>
+          {/* The nav's own label names the landmark; a heading here would duplicate the page's "Accounts" heading.
+              As a button it hugs its text, so its hover fill never looks like a nav row. */}
+          {groups.length > 0 ? (
+            <>
+              <SidebarGroupLabel
+                asChild
+                className="w-auto gap-1.5 text-xs font-medium tracking-wider text-subtle uppercase hover:bg-sidebar-accent/50 hover:text-default pointer-coarse:h-11 [&>svg]:size-3.5"
+              >
+                <button
+                  type="button"
+                  aria-label={`${ACCOUNTS_LABEL}${anyOpen ? TOGGLE_ALL_ENDING.collapse : TOGGLE_ALL_ENDING.expand}`}
+                  aria-expanded={anyOpen}
+                  aria-controls={listId}
+                  onClick={toggleAll}
+                >
+                  <span>{ACCOUNTS_LABEL}</span>
+                  <ChevronsUpDown aria-hidden="true" />
+                </button>
+              </SidebarGroupLabel>
+              <span className="flex-1" />
+            </>
+          ) : (
+            <SidebarGroupLabel
+              aria-hidden="true"
+              className="flex-1 text-xs font-medium tracking-wider text-subtle uppercase"
+            >
+              Accounts
+            </SidebarGroupLabel>
+          )}
           <DropdownMenu>
             <SidebarTip label="Account list options">
               <DropdownMenuTrigger asChild>
@@ -209,7 +266,7 @@ export function AccountsSection({
             <DropdownMenuContent align="end">
               <DropdownMenuCheckboxItem
                 checked={hideZero}
-                onCheckedChange={(checked) => changeHideZero(checked === true)}
+                onCheckedChange={(checked) => onHideZeroChange(checked === true)}
               >
                 Hide zero balances
               </DropdownMenuCheckboxItem>
@@ -227,7 +284,7 @@ export function AccountsSection({
             </Button>
           </SidebarTip>
         </div>
-        <SidebarGroupContent className="mt-2 flex flex-col gap-2">
+        <SidebarGroupContent id={listId} className="mt-2 flex flex-col gap-2">
           {!anyActive ? (
             <p className="px-2 text-caption text-subtle">
               Your accounts show up here.{' '}

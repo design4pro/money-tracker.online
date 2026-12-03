@@ -23,7 +23,8 @@ function Bar({ percent, color = 'bg-primary' }: { percent: number; color?: strin
 }
 
 /** The second line of a month in the list layout: quieter, smaller figures. */
-const MONTH_DETAIL = 'text-right @max-md:row-start-2 @max-md:p-0 @max-md:text-caption @max-md:text-muted-foreground';
+const MONTH_DETAIL =
+  'text-right @max-[34.5rem]:row-start-2 @max-[34.5rem]:p-0 @max-[34.5rem]:text-caption @max-[34.5rem]:text-muted-foreground';
 
 /** Category names by id, with "No category" for spending without one. */
 function categoryName(categories: CategoryDto[]) {
@@ -62,52 +63,63 @@ export function CashFlowCard({
       </CardHeader>
       <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
         <TrendChart months={chartMonths} currency={currency} className={chartClassName} />
-        {/* Below 28rem each month becomes two lines: month and net, then money in and out. */}
-        <Table aria-label="Income and expenses by month" className="@max-md:block">
-          <TableHeader className="@max-md:hidden">
+        {/*
+          The columns have fixed widths (table-fixed), so showing or hiding amounts moves nothing. Amounts get 8.75rem,
+          the net worth 11rem (its header's width); the month takes the free width, or 9rem once the bars show and take
+          it instead. Each extra column shows only where the month still fits beside it: the net worth from 48rem, the
+          bars from 58rem. Below 34.5rem not even the month and three amounts fit, so each month becomes two lines:
+          month and net, then money in and out, with the amounts in a 9rem column.
+        */}
+        <Table aria-label="Income and expenses by month" className="table-fixed @max-[34.5rem]:block">
+          <TableHeader className="@max-[34.5rem]:hidden">
             <TableRow>
-              <TableHead scope="col">Month</TableHead>
-              <TableHead scope="col" className="text-right">
+              <TableHead scope="col" className="w-36 @max-[58rem]:w-auto">
+                Month
+              </TableHead>
+              <TableHead scope="col" className="w-35 text-right">
                 Income
               </TableHead>
-              <TableHead scope="col" className="text-right">
+              <TableHead scope="col" className="w-35 text-right">
                 Expenses
               </TableHead>
-              <TableHead scope="col" className="text-right">
+              <TableHead scope="col" className="w-35 text-right">
                 Net
               </TableHead>
-              <TableHead scope="col" className="text-right @max-2xl:hidden">
+              <TableHead scope="col" className="w-44 text-right @max-3xl:hidden">
                 Net worth at month end
               </TableHead>
-              <TableHead scope="col" className="w-1/4 @max-4xl:hidden">
+              <TableHead scope="col" className="@max-[58rem]:hidden">
                 Income and expenses
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody className="@max-md:block">
+          <TableBody className="@max-[34.5rem]:block">
             {[...overview.trend].reverse().map((m) => (
               <TableRow
                 key={m.month}
-                className="@max-md:grid @max-md:grid-cols-[minmax(0,1fr)_auto] @max-md:gap-x-3 @max-md:py-2"
+                className="@max-[34.5rem]:grid @max-[34.5rem]:grid-cols-[minmax(0,1fr)_9rem] @max-[34.5rem]:gap-x-3 @max-[34.5rem]:py-2"
               >
-                <TableHead scope="row" className="@max-md:col-start-1 @max-md:row-start-1 @max-md:h-auto @max-md:p-0">
+                <TableHead
+                  scope="row"
+                  className="@max-[34.5rem]:col-start-1 @max-[34.5rem]:row-start-1 @max-[34.5rem]:h-auto @max-[34.5rem]:p-0"
+                >
                   {monthLabel(m.month)}
                 </TableHead>
-                <TableCell className={`${MONTH_DETAIL} @max-md:col-start-1 @max-md:text-left`}>
-                  <span className="hidden @max-md:inline">In </span>
+                <TableCell className={`${MONTH_DETAIL} @max-[34.5rem]:col-start-1 @max-[34.5rem]:text-left`}>
+                  <span className="hidden @max-[34.5rem]:inline">In </span>
                   <Money amount={m.income} currency={currency} />
                 </TableCell>
-                <TableCell className={`${MONTH_DETAIL} @max-md:col-start-2`}>
-                  <span className="hidden @max-md:inline">Out </span>
+                <TableCell className={`${MONTH_DETAIL} @max-[34.5rem]:col-start-2`}>
+                  <span className="hidden @max-[34.5rem]:inline">Out </span>
                   <Money amount={m.expense} currency={currency} />
                 </TableCell>
-                <TableCell className="text-right @max-md:col-start-2 @max-md:row-start-1 @max-md:p-0">
+                <TableCell className="text-right @max-[34.5rem]:col-start-2 @max-[34.5rem]:row-start-1 @max-[34.5rem]:p-0">
                   <Money amount={m.net} currency={currency} change />
                 </TableCell>
-                <TableCell className="text-right @max-2xl:hidden">
+                <TableCell className="text-right @max-3xl:hidden">
                   <Money amount={worthOf.get(m.month) ?? '0'} currency={currency} />
                 </TableCell>
-                <TableCell className="@max-4xl:hidden">
+                <TableCell className="@max-[58rem]:hidden">
                   <Bar percent={barPercent(m.income, trendMax)} color="bg-chart-income" />
                   <Bar percent={barPercent(m.expense, trendMax)} color="bg-chart-expense" />
                 </TableCell>
@@ -157,14 +169,20 @@ export function SpendingCard({
         ) : (
           <>
             <SpendingStructure slices={slices} currency={currency} />
-            <Table aria-label="Spending by category">
+            {/*
+              Fixed widths (table-fixed), so showing or hiding amounts moves nothing. The bar takes the free width and
+              sits next to its amount; below 36rem the bar goes and the category takes the free width.
+            */}
+            <Table aria-label="Spending by category" className="table-fixed">
               <TableHeader>
                 <TableRow>
-                  <TableHead scope="col">Category</TableHead>
-                  <TableHead scope="col" className="w-1/3 @max-xl:hidden">
+                  <TableHead scope="col" className="w-56 @max-xl:w-auto">
+                    Category
+                  </TableHead>
+                  <TableHead scope="col" className="@max-xl:hidden">
                     Share of the largest
                   </TableHead>
-                  <TableHead scope="col" className="text-right">
+                  <TableHead scope="col" className="w-36 text-right">
                     Spent
                   </TableHead>
                 </TableRow>
@@ -172,7 +190,9 @@ export function SpendingCard({
               <TableBody>
                 {overview.byCategory.map((row) => (
                   <TableRow key={row.categoryId ?? 'none'}>
-                    <TableCell className="max-w-0 truncate">{name(row.categoryId)}</TableCell>
+                    <TableCell className="truncate" title={name(row.categoryId)}>
+                      {name(row.categoryId)}
+                    </TableCell>
                     <TableCell className="@max-xl:hidden">
                       <Bar percent={barPercent(row.amount, topSpending)} />
                     </TableCell>

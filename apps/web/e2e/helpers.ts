@@ -18,6 +18,15 @@ export async function openSignUp(page: Page): Promise<void> {
   }).toPass();
 }
 
+/** Collects console messages about hydration, which would mean the server and the browser rendered differently. */
+export function watchHydration(page: Page): string[] {
+  const messages: string[] = [];
+  page.on('console', (message) => {
+    if (/hydrat/i.test(message.text())) messages.push(message.text());
+  });
+  return messages;
+}
+
 /** Opens a page and waits until React has hydrated it, so typed input and submits reach the handlers. */
 export async function gotoHydrated(page: Page, path: string): Promise<void> {
   await page.goto(path);
@@ -92,6 +101,21 @@ export async function openDialog(page: Page, opener: Locator, name: string): Pro
     await expect(dialog).toBeVisible({ timeout: 1_000 });
   }).toPass();
   return dialog;
+}
+
+/**
+ * Signs out through the account menu in the sidebar footer, as a user does, and waits for the login page. A click
+ * before hydration is lost, so the menu is opened again until it shows.
+ */
+export async function signOut(page: Page): Promise<void> {
+  const trigger = page.getByRole('navigation', { name: 'User' }).getByRole('button', { name: /account menu$/i });
+  const item = page.getByRole('menuitem', { name: 'Sign out' });
+  await expect(async () => {
+    if (!(await item.isVisible())) await trigger.click();
+    await expect(item).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await item.click();
+  await expect(page).toHaveURL(/\/login/);
 }
 
 /** Adds an account through the "Add account" dialog on the Accounts page and waits for its row. */

@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { AppSidebar } from '~/components/app-sidebar';
 import { BottomNav } from '~/components/bottom-nav';
 import { CommandPalette } from '~/components/command-palette';
+import { HideAmountsProvider } from '~/components/hide-amounts';
 import {
   NewTransactionProvider,
   useNewTransaction,
@@ -65,15 +66,25 @@ function AppLayout() {
 /**
  * The shell's own data failed to load (offline while navigating, say). The error still shows inside the shell, so the
  * navigation stays usable. The accounts list and "New transaction" are left out, since there is nothing to fill them
- * with, and the email too if the session did not load.
+ * with, and the email too if the session did not load. The sidebar state still comes from the cookie, so amounts
+ * the user hid stay hidden.
  */
 function AppError(props: ErrorComponentProps) {
   const { user } = Route.useRouteContext() as { user?: { email: string } };
   return (
-    <Shell email={user?.email} sidebarState={DEFAULT_SIDEBAR_STATE}>
+    <Shell email={user?.email} sidebarState={errorSidebarState()}>
       <RouteError {...props} />
     </Shell>
   );
+}
+
+/** The saved sidebar state, or the default when the cookie cannot be read. */
+function errorSidebarState(): SidebarState {
+  try {
+    return readSidebarState();
+  } catch {
+    return DEFAULT_SIDEBAR_STATE;
+  }
 }
 
 function Shell({
@@ -117,12 +128,14 @@ function Shell({
       </SidebarInset>
     </SidebarProvider>
   );
-  if (!data) return shell;
+  if (!data) return <HideAmountsProvider initialHidden={sidebarState.amountsHidden}>{shell}</HideAmountsProvider>;
   const { accounts, categories, tags, payees } = data;
   return (
-    <NewTransactionProvider accounts={accounts} categories={categories} tags={tags} payees={payees}>
-      {shell}
-    </NewTransactionProvider>
+    <HideAmountsProvider initialHidden={sidebarState.amountsHidden}>
+      <NewTransactionProvider accounts={accounts} categories={categories} tags={tags} payees={payees}>
+        {shell}
+      </NewTransactionProvider>
+    </HideAmountsProvider>
   );
 }
 

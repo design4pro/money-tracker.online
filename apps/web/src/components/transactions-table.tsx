@@ -1,5 +1,6 @@
 import { Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { useAmountsHidden } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
 import { RowActions, type RowAction } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
@@ -94,6 +95,7 @@ export function TransactionsTable({
   selection,
   loadPage = (data) => listTransactionsFn({ data }),
 }: Props) {
+  const amountsHidden = useAmountsHidden();
   const [items, setItems] = useState(initialPage.items);
   const [nextCursor, setNextCursor] = useState(initialPage.nextCursor);
   const [loading, setLoading] = useState(false);
@@ -180,7 +182,7 @@ export function TransactionsTable({
               : [transaction];
             // A leg's actions act on the whole transfer, so their names describe the transfer.
             const name = transaction.transferId
-              ? transferName(legs, (id) => accountNames.get(id) ?? id)
+              ? transferName(legs, (id) => accountNames.get(id) ?? id, { amountsHidden })
               : `transaction ${label(transaction)}`;
             const actions: RowAction[] = [];
             if (onTrash)

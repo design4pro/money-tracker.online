@@ -1,12 +1,10 @@
-import { createLink, Link, useRouter, useRouterState } from '@tanstack/react-router';
-import { ChevronRight, LogOut } from 'lucide-react';
+import { createLink, Link, useRouterState } from '@tanstack/react-router';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useState, type ComponentProps } from 'react';
-import { avatarLetter } from '~/components/account-avatar';
+import { HideAmountsButton } from '~/components/hide-amounts';
 import { Logo } from '~/components/logo';
 import { AccountsSection } from '~/components/sidebar-accounts';
-import { CURRENT_PILL, SidebarTip } from '~/components/sidebar-parts';
-import { Avatar, AvatarFallback } from '~/components/ui/avatar';
-import { Button } from '~/components/ui/button';
+import { CURRENT_PILL } from '~/components/sidebar-parts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import {
   Sidebar,
@@ -24,7 +22,8 @@ import {
   SidebarSeparator,
   useSidebar,
 } from '~/components/ui/sidebar';
-import { authClient } from '~/lib/auth-client';
+import { UserMenu } from '~/components/user-menu';
+import { groupAccounts, shownAccountIds } from '~/lib/account-groups';
 import {
   isPathActive,
   isPlanningPath,
@@ -106,10 +105,18 @@ function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname
  * Primary navigation: five items, Planning holding Budget, Goals and Recurring. The router sets `aria-current` on
  * the open page; `isActive` raises its row as a pill and turns its icon brand orange, as in the bottom navigation.
  *
- * On Transactions filtered to an account listed in the sidebar (`accountIds`), the account row is the current page.
- * Transactions is then its section, as Planning is for Goals: `aria-current="true"`, a brand icon and no pill.
+ * On Transactions filtered to an account whose row is on screen (`shownAccountIds`), the account row is the current
+ * page. Transactions is then its section, as Planning is for Goals: `aria-current="true"`, a brand icon and no pill.
+ * When the row is not on screen (closed group, hidden as zero, archived), Transactions keeps the pill.
  */
-export function MainNav({ planningOpen = false, accountIds = [] }: { planningOpen?: boolean; accountIds?: string[] }) {
+export function MainNav({
+  planningOpen = false,
+  shownAccountIds = [],
+}: {
+  planningOpen?: boolean;
+  /** The accounts whose row is on screen. */
+  shownAccountIds?: string[];
+}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const accountId = useRouterState({
     select: (state) =>
@@ -117,7 +124,7 @@ export function MainNav({ planningOpen = false, accountIds = [] }: { planningOpe
         ? (state.location.search as { accountId?: string }).accountId
         : undefined,
   });
-  const onAccount = accountId !== undefined && accountIds.includes(accountId);
+  const onAccount = accountId !== undefined && shownAccountIds.includes(accountId);
   return (
     <SidebarGroup>
       <SidebarGroupContent>
@@ -160,16 +167,10 @@ export function MainNav({ planningOpen = false, accountIds = [] }: { planningOpe
   );
 }
 
-/** Settings, then the signed-in user with a "Sign out" button, or only "Sign out" when the session did not load. */
+/** Settings, then a row with the user menu and the Hide amounts button. */
 function UserNav({ email }: { email?: string }) {
-  const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const inSettings = isSettingsPath(pathname);
-  const signOut = async () => {
-    await authClient.signOut();
-    await router.invalidate();
-    await router.navigate({ to: '/login' });
-  };
   return (
     <nav aria-label="User">
       <SidebarMenu>
@@ -191,37 +192,10 @@ function UserNav({ email }: { email?: string }) {
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
-      {email ? (
-        <div className="mt-1 flex h-9 items-center gap-2 px-2 pointer-coarse:h-11">
-          <Avatar aria-hidden="true" className="size-5">
-            <AvatarFallback className="bg-fill text-xs font-medium text-default">{avatarLetter(email)}</AvatarFallback>
-          </Avatar>
-          <span className="min-w-0 flex-1 truncate text-sm text-subtle" title={email}>
-            {email}
-          </span>
-          <SidebarTip label="Sign out">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Sign out"
-              className="ml-auto hover:bg-sidebar-accent/50"
-              onClick={signOut}
-            >
-              <LogOut aria-hidden="true" />
-            </Button>
-          </SidebarTip>
-        </div>
-      ) : (
-        // Without the session there is no email to show beside the icon, so the button says what it does.
-        <SidebarMenu className="mt-1">
-          <SidebarMenuItem>
-            <SidebarMenuButton onClick={signOut}>
-              <LogOut aria-hidden="true" />
-              Sign out
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      )}
+      <div className="mt-1 flex items-center gap-1">
+        <UserMenu email={email} />
+        <HideAmountsButton />
+      </div>
     </nav>
   );
 }
@@ -248,8 +222,20 @@ export function AppSidebar({
   const href = useRouterState({ select: (state) => state.location.href });
   const { setOpenMobile } = useSidebar();
   useEffect(() => setOpenMobile(false), [href, setOpenMobile]);
-  // The accounts section lists active accounts only; an archived one has no row to mark current.
-  const accountIds = accounts?.filter((account) => account.status === 'active').map((account) => account.id);
+  // The main nav and the accounts section both need these, to agree on whether the current account's row shows.
+  const [closedGroups, setClosedGroups] = useState(sidebarState.closedGroups);
+  const [hideZero, setHideZero] = useState(sidebarState.hideZero);
+  const changeClosedGroups = (next: string[]) => {
+    setClosedGroups(next);
+    updateSidebarCookie({ closedGroups: next });
+  };
+  const changeHideZero = (next: boolean) => {
+    setHideZero(next);
+    updateSidebarCookie({ hideZero: next });
+  };
+  // Active accounts only, so an archived account has no row to mark current.
+  const grouped = accounts ? groupAccounts({ accounts, baseCurrencyCode, hideZero }) : undefined;
+  const shownIds = grouped ? shownAccountIds(grouped.groups, closedGroups) : undefined;
 
   return (
     <Sidebar variant="inset">
@@ -264,9 +250,17 @@ export function AppSidebar({
         </LogoLink>
       </SidebarHeader>
       <SidebarContent>
-        <MainNav planningOpen={sidebarState.planningOpen} accountIds={accountIds} />
-        {accounts && (
-          <AccountsSection accounts={accounts} baseCurrencyCode={baseCurrencyCode} sidebarState={sidebarState} />
+        <MainNav planningOpen={sidebarState.planningOpen} shownAccountIds={shownIds} />
+        {accounts && grouped && (
+          <AccountsSection
+            accounts={accounts}
+            groups={grouped.groups}
+            hiddenCount={grouped.hiddenCount}
+            closedGroups={closedGroups}
+            onClosedGroupsChange={changeClosedGroups}
+            hideZero={hideZero}
+            onHideZeroChange={changeHideZero}
+          />
         )}
       </SidebarContent>
       {/* The separator's own `w-full` would push it 8px past the right padding; `w-auto` keeps both insets equal. */}

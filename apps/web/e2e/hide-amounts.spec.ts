@@ -1,0 +1,375 @@
+import { expect, test, type Cookie, type Locator, type Page } from '@playwright/test';
+
+import { gotoHydrated, openNewTransaction, signUp, watchHydration } from './helpers';
+
+/**
+ * A printed amount: `Money` puts the sign before the code and a no-break space after it ("−USD 40.00"), which `\s`
+ * matches.
+ */
+const FIGURE = /[A-Z]{3}\s\d/;
+
+/**
+ * Gives the signed-in user a base currency, a USD account (General) with 1,000, a 40 expense and a 300 income for
+ * today, a budget line for the expense's category and a goal of 2,000 backed by the whole account (63%). A second
+ * account holds a 123,456.78 Housing expense, so the spending legend has an amount wider than its "••••". Two more
+ * goals: one past its target date with no accounts, and one already reached before its target date. The data goes in
+ * through the API, since the screens that create it have their own specs.
+ */
+async function seed(page: Page): Promise<void> {
+  async function send<T>(method: 'POST' | 'PUT', url: string, data: unknown): Promise<T> {
+    const response = await page.request.fetch(url, { method, data });
+    expect(response.ok(), `${method} ${url}: ${response.status()}`).toBe(true);
+    return (await response.json()) as T;
+  }
+  await send('PUT', '/api/settings', { baseCurrencyCode: 'USD' });
+  const account = await send<{ id: string }>('POST', '/api/accounts', {
+    name: 'Wallet',
+    currencyCode: 'USD',
+    initialBalance: '1000',
+  });
+  const categories = (await (await page.request.get('/api/categories')).json()) as { id: string; name: string }[];
+  const food = categories.find((category) => category.name === 'Food & drinks');
+  const housing = categories.find((category) => category.name === 'Housing');
+  expect(food, 'default category Food & drinks').toBeDefined();
+  expect(housing, 'default category Housing').toBeDefined();
+  const time = `${new Date().toISOString().slice(0, 10)}T12:00:00.000Z`;
+  const transaction = { accountId: account.id, time };
+  await send('POST', '/api/transactions', { ...transaction, type: 'expense', amount: '40', categoryId: food?.id });
+  await send('POST', '/api/transactions', { ...transaction, type: 'income', amount: '300' });
+  await send('POST', '/api/budget/lines', { name: 'Food', categoryIds: [food?.id] });
+  const goal = await send<{ id: string }>('POST', '/api/goals', {
+    name: 'Holiday',
+    currencyCode: 'USD',
+    targetAmount: '2000',
+  });
+  await send('PUT', `/api/goals/${goal.id}/accounts`, { accounts: [{ accountId: account.id, sharePercent: '100' }] });
+  await send('POST', '/api/goals', {
+    name: 'Bike',
+    currencyCode: 'USD',
+    targetAmount: '500',
+    targetDate: '2020-01-31',
+  });
+  const savings = await send<{ id: string }>('POST', '/api/accounts', {
+    name: 'Savings',
+    currencyCode: 'USD',
+    initialBalance: '500',
+  });
+  const laptop = await send<{ id: string }>('POST', '/api/goals', {
+    name: 'Laptop',
+    currencyCode: 'USD',
+    targetAmount: '400',
+    targetDate: '2030-06-30',
+  });
+  await send('PUT', `/api/goals/${laptop.id}/accounts`, { accounts: [{ accountId: savings.id, sharePercent: '100' }] });
+  const card = await send<{ id: string }>('POST', '/api/accounts', {
+    name: 'Card',
+    currencyCode: 'USD',
+    initialBalance: '0',
+  });
+  await send('POST', '/api/transactions', {
+    accountId: card.id,
+    time,
+    type: 'expense',
+    amount: '123456.78',
+    categoryId: housing?.id,
+  });
+}
+
+/** Expects a region to show masked amounts and no figure. */
+async function expectMasked(region: Locator): Promise<void> {
+  await expect(region).toContainText('••••');
+  await expect(region).not.toContainText(FIGURE);
+}
+
+async function sidebarCookie(page: Page): Promise<string> {
+  const cookies = await page.context().cookies();
+  return cookies.find((cookie) => cookie.name === 'mt_sidebar')?.value ?? '';
+}
+
+test.describe('on a desktop', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('Hide amounts masks the sidebar and the page, survives a reload and shows them again', async ({ page }) => {
+    await signUp(page);
+    await seed(page);
+    await gotoHydrated(page, '/dashboard');
+    const main = page.locator('#main');
+    const accounts = page.getByRole('navigation', { name: 'Accounts' });
+    await expect(main).toContainText(FIGURE);
+
+    const user = page.getByRole('navigation', { name: 'User' });
+    await user.getByRole('button', { name: 'Hide amounts' }).click();
+    await expect(user.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+    await expectMasked(accounts);
+    await expectMasked(main);
+    await expect(accounts.getByRole('button', { name: /^General/ })).toHaveAccessibleName(/amount hidden/);
+    expect(await sidebarCookie(page)).toContain('ha%3A1');
+
+    const hydration = watchHydration(page);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+    await expectMasked(accounts);
+    await expectMasked(main);
+    expect(hydration).toEqual([]);
+
+    await user.getByRole('button', { name: 'Show amounts' }).click();
+    await expect(user.getByRole('button', { name: 'Hide amounts' })).toBeVisible();
+    await expect(main).toContainText(FIGURE);
+    await expect(accounts).toContainText(FIGURE);
+    await expect(main).not.toContainText('••••');
+    expect(await sidebarCookie(page)).toContain('ha%3A0');
+  });
+
+  test('the server renders masked amounts on first paint', async ({ page, browser }) => {
+    await signUp(page);
+    await seed(page);
+    await gotoHydrated(page, '/dashboard');
+    await page.getByRole('button', { name: 'Hide amounts' }).click();
+    await expect(page.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      storageState: await page.context().storageState(),
+    });
+    try {
+      const noScript = await context.newPage();
+      await noScript.goto('/dashboard');
+      await expect(noScript.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+      await expectMasked(noScript.locator('#main'));
+      await expectMasked(noScript.getByRole('navigation', { name: 'Accounts' }));
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('the error page in the shell keeps amounts hidden', async ({ page }) => {
+    await signUp(page);
+    await seed(page);
+    await gotoHydrated(page, '/dashboard');
+    await page.getByRole('button', { name: 'Hide amounts' }).click();
+    await expect(page.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+
+    // The shell's data comes through server functions; with them failing, the next navigation shows the shell's error.
+    await page.route('**/_serverFn/**', (route) => route.abort());
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Accounts' }).click();
+    const main = page.locator('#main');
+    await expect(main.getByRole('alert')).toBeVisible();
+    // The shell's own error: no accounts section, and no email since the session did not load either.
+    await expect(page.getByRole('navigation', { name: 'Accounts' })).toHaveCount(0);
+    const user = page.getByRole('navigation', { name: 'User' });
+    await expect(user.getByRole('button', { name: 'Account menu' })).toBeVisible();
+    await expect(user.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+    await expect(main).not.toContainText(FIGURE);
+  });
+
+  test.describe('with one seeded user', () => {
+    let auth: Cookie[] = [];
+
+    // Signing up and seeding once per worker leaves each test with only its own pages to load.
+    test.beforeAll(async ({ browser }) => {
+      const context = await browser.newContext();
+      try {
+        const page = await context.newPage();
+        await signUp(page);
+        await seed(page);
+        auth = await context.cookies();
+      } finally {
+        await context.close();
+      }
+    });
+
+    test.beforeEach(async ({ context }) => {
+      await context.addCookies(auth);
+    });
+
+    test('the chart tooltip is masked, and the fields stay usable', async ({ page }) => {
+      await gotoHydrated(page, '/analytics');
+      await page.getByRole('button', { name: 'Hide amounts' }).click();
+
+      // The expense bar: next to the seeded 123,456.78 the income bar is under a pixel tall.
+      await page.locator('.recharts-bar-rectangle').last().hover();
+      const tooltip = page.locator('.recharts-tooltip-wrapper');
+      await expect(tooltip).toContainText('Income');
+      await expectMasked(tooltip);
+      await expectMasked(page.locator('#main'));
+
+      // On Budget the "Assigned" field gives way to the masked amount.
+      await gotoHydrated(page, '/budget');
+      await expect(page.getByRole('row', { name: /^Food/ })).toBeVisible();
+      await expect(page.getByLabel('Assigned for Food')).toHaveCount(0);
+
+      const dialog = await openNewTransaction(page);
+      const amount = dialog.getByLabel('Amount', { exact: true });
+      await amount.fill('12.50');
+      await expect(amount).toHaveValue('12.50');
+    });
+
+    test('the dashboard tables and the spending legend stay in place when amounts are hidden', async ({ page }) => {
+      const main = page.locator('#main');
+      // The left edge and width of every table cell and every part of a legend row, rounded to whole pixels.
+      const cells = () =>
+        main.locator('table, ul[aria-label="Spending structure"]').evaluateAll((lists) =>
+          lists.map((list) =>
+            [...list.querySelectorAll('th, td, li > *')]
+              .map((cell) => cell.getBoundingClientRect())
+              .filter((rect) => rect.width > 0)
+              .map((rect) => [Math.round(rect.x), Math.round(rect.width)]),
+          ),
+        );
+      const toggle = async (name: 'Hide amounts' | 'Show amounts', phone: boolean) => {
+        if (phone) await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+        await page.getByRole('navigation', { name: 'User' }).getByRole('button', { name }).click();
+        if (phone) {
+          await page.keyboard.press('Escape');
+          await expect(page.getByRole('dialog', { name: 'Sidebar' })).toBeHidden();
+        }
+        await (name === 'Hide amounts' ? expect(main) : expect(main).not).toContainText('••••');
+      };
+
+      await gotoHydrated(page, '/dashboard');
+      await expect(main.getByRole('table')).toHaveCount(2);
+      const shown = await cells();
+      await toggle('Hide amounts', false);
+      expect(await cells(), 'desktop').toEqual(shown);
+
+      // On a phone the cash flow table is a list and the spending table keeps two columns.
+      await page.setViewportSize({ width: 375, height: 812 });
+      const hidden = await cells();
+      await toggle('Show amounts', true);
+      expect(await cells(), 'phone').toEqual(hidden);
+
+      // From an 80rem card the spending legend and table sit side by side. A fresh load, so the desktop sidebar is
+      // not still sliding in from the phone layout.
+      await page.setViewportSize({ width: 1920, height: 900 });
+      await gotoHydrated(page, '/dashboard');
+      const legend = await main.getByRole('list', { name: 'Spending structure' }).boundingBox();
+      const table = await main.getByRole('table', { name: 'Spending by category' }).boundingBox();
+      expect(legend!.x + legend!.width, 'legend beside the table').toBeLessThan(table!.x);
+      const wide = await cells();
+      await toggle('Hide amounts', false);
+      expect(await cells(), 'wide').toEqual(wide);
+    });
+
+    test('Goals hide the progress of every goal', async ({ page }) => {
+      const main = page.locator('#main');
+      // Hiding or showing amounts must leave every goal card as tall as it was.
+      const heights = () =>
+        main
+          .locator('li [data-slot="card"]')
+          .evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().height));
+      await gotoHydrated(page, '/goals');
+      const goal = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Holiday' }) });
+      const bar = goal.getByRole('progressbar', { name: 'Progress of Holiday' });
+      await expect(bar).toHaveAttribute('aria-valuenow', '63');
+      await expect(goal).toContainText('(63%)');
+      await expect(goal).toContainText('In progress');
+      const late = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Bike' }) });
+      await expect(late).toContainText('Past the target date');
+      const desktop = await heights();
+
+      await page.getByRole('button', { name: 'Hide amounts' }).click();
+      await expectMasked(goal);
+      await expect(goal).not.toContainText('%');
+      await expect(goal).toContainText('Progress hidden');
+      await expect(late).toContainText('Progress hidden, target');
+      await expect(late).not.toContainText('Past the target date');
+      await expect(bar).not.toHaveAttribute('aria-valuenow');
+      await expect(bar).toHaveAttribute('aria-valuetext', 'progress hidden');
+      await expect(bar.locator('[data-slot="progress-indicator"]')).toHaveAttribute('style', /translateX\(-100%\)/);
+      expect(await heights(), 'desktop').toEqual(desktop);
+
+      // Narrower cards wrap their lines, and the reached goal with a target date (Laptop) gets "•••• a month needed"
+      // only while hidden. The cards still keep their heights on a tablet and on a phone.
+      await page.setViewportSize({ width: 768, height: 900 });
+      await gotoHydrated(page, '/goals');
+      const tablet = await heights();
+      await page.getByRole('navigation', { name: 'User' }).getByRole('button', { name: 'Show amounts' }).click();
+      await expect(main).not.toContainText('••••');
+      expect(await heights(), 'tablet').toEqual(tablet);
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await gotoHydrated(page, '/goals');
+      const phone = await heights();
+      await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Sidebar' });
+      await sheet.getByRole('navigation', { name: 'User' }).getByRole('button', { name: 'Hide amounts' }).click();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await expect(main).toContainText('••••');
+      expect(await heights(), 'phone').toEqual(phone);
+    });
+
+    for (const pages of [
+      [
+        ['/accounts', 'Accounts'],
+        ['/transactions', 'Transactions'],
+      ],
+      [
+        ['/budget', 'Budget'],
+        ['/goals', 'Goals'],
+      ],
+    ] as const) {
+      test(`${pages.map(([, heading]) => heading).join(' and ')} are masked`, async ({ page }) => {
+        await gotoHydrated(page, pages[0][0]);
+        await page.getByRole('button', { name: 'Hide amounts' }).click();
+        await expect(page.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+        for (const [path, heading] of pages) {
+          await gotoHydrated(page, path);
+          await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+          await expectMasked(page.locator('#main'));
+        }
+      });
+    }
+  });
+});
+
+test('on a phone the sheet footer has Hide amounts, and it masks the page', async ({ page }) => {
+  await signUp(page);
+  await seed(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await gotoHydrated(page, '/dashboard');
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Sidebar' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('navigation', { name: 'User' }).getByRole('button', { name: 'Hide amounts' }).click();
+  await expect(sheet.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+  await expectMasked(sheet.getByRole('navigation', { name: 'Accounts' }));
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expectMasked(page.locator('#main'));
+});
+
+test('on a phone an overspent budget line hides "over" and its colour with the amounts', async ({ page }) => {
+  await signUp(page);
+  await seed(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await gotoHydrated(page, '/budget');
+  // The seeded line has nothing assigned and a 40 expense, so it is overspent.
+  const food = page.getByRole('row', { name: /^Food/ });
+  const over = food.getByText('over', { exact: true });
+  const danger = food.locator('.text-destructive');
+  await expect(over).toBeVisible();
+  await expect(danger).toHaveCount(2);
+  // The masked Assigned line is as tall as the field it replaces, so the row keeps its height.
+  const height = async () => (await food.boundingBox())?.height;
+  const shownHeight = await height();
+  expect(shownHeight).toBeGreaterThan(0);
+
+  const toggle = async (name: 'Hide amounts' | 'Show amounts') => {
+    await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Sidebar' });
+    await sheet.getByRole('navigation', { name: 'User' }).getByRole('button', { name }).click();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  };
+
+  await toggle('Hide amounts');
+  await expectMasked(food);
+  await expect(over).toHaveCount(0);
+  await expect(danger).toHaveCount(0);
+  expect(await height()).toBe(shownHeight);
+
+  await toggle('Show amounts');
+  await expect(over).toBeVisible();
+  await expect(danger).toHaveCount(2);
+});

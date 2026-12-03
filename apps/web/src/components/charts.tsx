@@ -8,7 +8,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '~/components/ui/chart';
-import { formatMoney, formatPercent } from '~/lib/format';
+import { formatPercent } from '~/lib/format';
 import { MAX_SLICES, type Slice } from '~/lib/shares';
 import { cn } from '~/lib/utils';
 
@@ -76,9 +76,12 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
               className={`size-3 shrink-0 ${SWATCH_SHAPES[slice.series ?? MAX_SLICES]}`}
               style={{ background: SERIES_VAR(slice.series) }}
             />
-            <span className="min-w-0 truncate">{slice.label}</span>
+            <span className="min-w-0 truncate" title={slice.label}>
+              {slice.label}
+            </span>
             <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{shareText(slice)}</span>
-            <Money amount={slice.amount} currency={currency} className="min-w-24 shrink-0 text-right" />
+            {/* 8rem holds an amount up to "USD 9,999,999.99", so the "••••" of Hide amounts moves no percentage. */}
+            <Money amount={slice.amount} currency={currency} className="min-w-32 shrink-0 text-right" />
           </li>
         ))}
       </ul>
@@ -90,6 +93,23 @@ const TREND_CONFIG = {
   income: { label: 'Income', color: 'var(--color-chart-income)' },
   expense: { label: 'Expenses (hatched)', color: 'var(--color-chart-expense)' },
 } satisfies ChartConfig;
+
+/**
+ * The trend tooltip's row: the series name, then its amount from the original decimal string (the bars are drawn
+ * from numbers) through `Money`, so Hide amounts masks it.
+ */
+export function trendTooltipFormatter(currency: string) {
+  return (_value: unknown, name: unknown, item: { payload?: unknown }) => {
+    const key = name === 'income' ? 'income' : 'expense';
+    const text = (item.payload as { text: { income: string; expense: string } }).text;
+    return (
+      <span className="flex w-full justify-between gap-4">
+        <span>{TREND_CONFIG[key].label}</span>
+        <Money amount={text[key]} currency={currency} />
+      </span>
+    );
+  };
+}
 
 /**
  * Income and expenses per month as paired bars; expenses are hatched, so the two series differ by pattern as well
@@ -128,26 +148,7 @@ export function TrendChart({
           <CartesianGrid vertical={false} />
           {/* When labels do not all fit, every second (or third) month shows, evenly spaced from the first. */}
           <XAxis dataKey="label" tickLine={false} axisLine={false} interval="equidistantPreserveStart" />
-          <ChartTooltip
-            content={
-              <ChartTooltipContent
-                formatter={(_value, name, item) => {
-                  const key = name === 'income' ? 'income' : 'expense';
-                  return (
-                    <span className="flex w-full justify-between gap-4">
-                      <span>{TREND_CONFIG[key].label}</span>
-                      <span className="tabular-nums">
-                        {formatMoney({
-                          amount: (item.payload as { text: { income: string; expense: string } }).text[key],
-                          currency,
-                        })}
-                      </span>
-                    </span>
-                  );
-                }}
-              />
-            }
-          />
+          <ChartTooltip content={<ChartTooltipContent formatter={trendTooltipFormatter(currency)} />} />
           <ChartLegend
             content={() => (
               <ul className="flex items-center justify-center gap-4 pt-3">

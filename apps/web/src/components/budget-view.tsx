@@ -2,6 +2,7 @@ import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
+import { useAmountsHidden } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
 import { ConfirmDialog, RowActions } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
@@ -55,6 +56,8 @@ function ListLabel({ children }: { children: string }) {
 
 /** A month of the budget: assign amounts to lines, see what is spent and left, add, edit and delete lines. */
 export function BudgetView({ budget, categories, onChanged }: Props) {
+  // While amounts are hidden, "Assigned" shows the masked amount instead of its field; showing amounts brings it back.
+  const amountsHidden = useAmountsHidden();
   const id = useId();
   const nameField = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<BudgetLineDto | null>(null);
@@ -266,34 +269,43 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                       </span>
                     )}
                   </TableCell>
-                  <TableCell className={LIST.assigned}>
-                    {/* Keyed by the stored amount so the field shows the saved value after a reload. */}
-                    <form
-                      key={line.assigned}
-                      onSubmit={(event) => handleAssign(event, line)}
-                      className="flex items-center gap-2"
-                    >
-                      <span aria-hidden="true" className="hidden text-sm text-muted-foreground @max-3xl:inline">
-                        Assigned
-                      </span>
-                      <Input
-                        name="amount"
-                        inputMode="decimal"
-                        aria-label={`Assigned for ${line.name}`}
-                        className="w-28 text-right tabular-nums"
-                        defaultValue={line.assigned}
-                      />
-                      <Button
-                        type="submit"
-                        variant="outline"
-                        size="sm"
-                        disabled={pending}
-                        aria-label={`Set ${line.name}`}
+                  {amountsHidden ? (
+                    // Left-aligned like the column's header, field and total, so the dots stay in the column. In the
+                    // list the line is as tall as the field (36px), so the rows below it stay where they were.
+                    <TableCell className={cn(LIST.assigned, '@max-3xl:leading-9')}>
+                      <ListLabel>Assigned</ListLabel>
+                      <Money amount={line.assigned} currency={currency} />
+                    </TableCell>
+                  ) : (
+                    <TableCell className={LIST.assigned}>
+                      {/* Keyed by the stored amount so the field shows the saved value after a reload. */}
+                      <form
+                        key={line.assigned}
+                        onSubmit={(event) => handleAssign(event, line)}
+                        className="flex items-center gap-2"
                       >
-                        Set
-                      </Button>
-                    </form>
-                  </TableCell>
+                        <span aria-hidden="true" className="hidden text-sm text-muted-foreground @max-3xl:inline">
+                          Assigned
+                        </span>
+                        <Input
+                          name="amount"
+                          inputMode="decimal"
+                          aria-label={`Assigned for ${line.name}`}
+                          className="w-28 text-right tabular-nums"
+                          defaultValue={line.assigned}
+                        />
+                        <Button
+                          type="submit"
+                          variant="outline"
+                          size="sm"
+                          disabled={pending}
+                          aria-label={`Set ${line.name}`}
+                        >
+                          Set
+                        </Button>
+                      </form>
+                    </TableCell>
+                  )}
                   <TableCell className={cn('text-right', LIST.carried)}>
                     <ListLabel>Carried in</ListLabel>
                     <Money amount={line.carriedIn} currency={currency} />
@@ -305,8 +317,11 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                   <TableCell className={cn('text-right font-medium', LIST.remaining)}>
                     <ListLabel>Left</ListLabel>
                     <Money amount={line.remaining} currency={currency} />
-                    {/* In the table the minus and the danger colour say it; the list spells it out. */}
-                    {line.remaining.startsWith('-') && (
+                    {/*
+                      In the table the minus and the danger colour say it; the list spells it out. While amounts are
+                      hidden the word goes too, so an overspent line looks like any other.
+                    */}
+                    {!amountsHidden && line.remaining.startsWith('-') && (
                       <span className="ml-1 hidden text-sm text-destructive @max-3xl:inline">over</span>
                     )}
                   </TableCell>

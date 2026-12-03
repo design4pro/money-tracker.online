@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
+import { useAmountsHidden } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
@@ -26,6 +27,12 @@ const PROGRESS_TEXT: Record<GoalDto['progress'], string> = {
   overdue: 'Past the target date',
 };
 
+/**
+ * While amounts are hidden, "In progress", "Reached" and "Past the target date" all read as this, so the words do not
+ * tell how far a goal is or whether it was reached by its date. "No accounts linked" stays.
+ */
+const PROGRESS_HIDDEN = 'Progress hidden';
+
 const ERRORS: Record<string, string> = {
   share_over_capacity: 'The shares of this account would add up to more than 100% across your goals.',
 };
@@ -39,6 +46,7 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const amountsHidden = useAmountsHidden();
   const currencies = [...new Set(accounts.map((a) => a.currencyCode))].sort();
 
   // The form is reused for editing, so focus moves into it when a goal is picked (WCAG 2.4.3).
@@ -180,17 +188,42 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                     {goal.name}
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="grid gap-3">
-                  {/* A goal past its target shows a full bar; the text keeps the real percentage. */}
-                  <Progress
-                    value={Math.min(goal.percent, 100)}
-                    aria-label={`Progress of ${goal.name}`}
-                    aria-valuetext={formatPercent(goal.percent)}
-                  />
+                {/*
+                 * Hiding amounts must not change a card's height at any width. So the lines break by the card's own
+                 * width, not by how long their text is: below 28rem each part sits on its own line, wider they join.
+                 * The "a month needed" line is kept for every goal with a target date, even when it is empty.
+                 */}
+                <CardContent className="@container grid gap-3">
+                  {/*
+                   * A goal past its target shows a full bar; the text keeps the real percentage. While amounts are
+                   * hidden every goal looks the same: an empty bar on the `fill` track with no value (no
+                   * `aria-valuenow`), "•••• of ••••" and no percentage. The bar keeps its height, so nothing moves.
+                   */}
+                  {amountsHidden ? (
+                    <Progress
+                      value={null}
+                      className="bg-fill"
+                      aria-label={`Progress of ${goal.name}`}
+                      aria-valuetext="progress hidden"
+                    />
+                  ) : (
+                    <Progress
+                      value={Math.min(goal.percent, 100)}
+                      aria-label={`Progress of ${goal.name}`}
+                      aria-valuetext={formatPercent(goal.percent)}
+                    />
+                  )}
                   <p>
-                    <Money amount={goal.backed} currency={goal.currencyCode} /> of{' '}
-                    <Money amount={goal.targetAmount} currency={goal.currencyCode} />{' '}
-                    <span className="text-muted-foreground tabular-nums">({formatPercent(goal.percent)})</span>
+                    <Money amount={goal.backed} currency={goal.currencyCode} className="block @md:inline" />{' '}
+                    <span className="block @md:inline">
+                      of <Money amount={goal.targetAmount} currency={goal.currencyCode} />
+                      {!amountsHidden && (
+                        <>
+                          {' '}
+                          <span className="text-muted-foreground tabular-nums">({formatPercent(goal.percent)})</span>
+                        </>
+                      )}
+                    </span>
                   </p>
                   {goal.accounts.some((a) => a.rateMissing) && (
                     <p role="status" className="text-sm">
@@ -204,12 +237,27 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                     </p>
                   )}
                   <p className="text-sm text-muted-foreground">
-                    {PROGRESS_TEXT[goal.progress]}
-                    {goal.status !== 'active' && `, ${goal.status}`}
-                    {goal.targetDate && `, target ${formatDate(goal.targetDate)}`}
-                    {goal.monthlyNeeded && (
+                    <span className="block @md:inline">
+                      {amountsHidden && goal.progress !== 'no_accounts'
+                        ? PROGRESS_HIDDEN
+                        : PROGRESS_TEXT[goal.progress]}
+                      {goal.status !== 'active' && `, ${goal.status}`}
+                    </span>
+                    {goal.targetDate && (
                       <>
-                        , <Money amount={goal.monthlyNeeded} currency={goal.currencyCode} /> a month needed
+                        <span className="hidden @md:inline">, </span>
+                        <span className="block first-letter:uppercase @md:inline">
+                          target {formatDate(goal.targetDate)}
+                        </span>
+                        {/* Hidden, the line shows for every goal with a date, so its absence does not mark a reached goal. */}
+                        {(amountsHidden || goal.monthlyNeeded) && <span className="hidden @2xl:inline">, </span>}
+                        <span className="block min-h-[1lh] @2xl:inline">
+                          {(amountsHidden || goal.monthlyNeeded) && (
+                            <>
+                              <Money amount={goal.monthlyNeeded ?? '0'} currency={goal.currencyCode} /> a month needed
+                            </>
+                          )}
+                        </span>
                       </>
                     )}
                   </p>

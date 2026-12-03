@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Cookie, type Page } from '@playwright/test';
 
 import { gotoHydrated, openNewTransaction, signUp, uniqueEmail } from './helpers';
 
@@ -15,7 +15,7 @@ async function expectNoViolations(page: Page, label: string): Promise<void> {
     ),
   );
   const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(
     violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(' ')) })),
@@ -108,6 +108,15 @@ const pages: { path: string; heading: string; label: string; extra?: (page: Page
   { path: '/analytics', heading: 'Analytics', label: 'analytics', extra: expectChartsOutOfTabOrder },
 ];
 
+/** The User navigation: in the sidebar on a desktop, in the opened sheet on a phone. */
+async function userNav(page: Page, phone: boolean) {
+  if (phone) {
+    await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+    await expect(page.getByRole('dialog', { name: 'Sidebar' })).toBeVisible();
+  }
+  return page.getByRole('navigation', { name: 'User' });
+}
+
 /** `dialogOver` is the page the New transaction dialog is opened on. */
 const viewports = [
   { name: 'desktop', size: { width: 1280, height: 900 }, dialogOver: { path: '/analytics', heading: 'Analytics' } },
@@ -163,6 +172,68 @@ for (const viewport of viewports) {
           await expect(page.getByRole('navigation', { name: 'Accounts' })).toBeHidden();
         });
       }
+
+      test(`the user menu has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        const email = await signUp(page);
+        await open(page, '/dashboard', 'Dashboard');
+        const user = await userNav(page, viewport.name === 'phone');
+        const trigger = user.getByRole('button', { name: `${email}, account menu` });
+        await trigger.click();
+        await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+        await expectNoViolations(page, 'user menu');
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('menu')).toBeHidden();
+      });
+
+      // The dots are `text-subtle`, so these check their contrast on every surface they sit on.
+      test.describe(`with amounts hidden (${scheme})`, () => {
+        let auth: Cookie[] = [];
+
+        // Signing up and seeding once per worker leaves each test with only its page and axe runs.
+        test.beforeAll(async ({ browser }) => {
+          const context = await browser.newContext();
+          try {
+            const page = await context.newPage();
+            await signUp(page);
+            await seed(page);
+            auth = await context.cookies();
+          } finally {
+            await context.close();
+          }
+        });
+
+        test.beforeEach(async ({ context, page }) => {
+          await context.addCookies(auth);
+          await page.emulateMedia({ colorScheme: scheme });
+        });
+
+        if (viewport.name === 'phone') {
+          test(`the sidebar sheet with amounts hidden has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+            await open(page, '/dashboard', 'Dashboard');
+            const user = await userNav(page, true);
+            await user.getByRole('button', { name: 'Hide amounts' }).click();
+            await expect(user.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+            await expectNoViolations(page, 'sidebar sheet with amounts hidden');
+          });
+        }
+
+        test(`the dashboard with amounts hidden has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+          await open(page, '/dashboard', 'Dashboard');
+          const phone = viewport.name === 'phone';
+          const user = await userNav(page, phone);
+          await user.getByRole('button', { name: 'Hide amounts' }).click();
+          await expect(user.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+          if (phone) {
+            await page.keyboard.press('Escape');
+            await expect(page.getByRole('dialog', { name: 'Sidebar' })).toBeHidden();
+          }
+          await expect(page.locator('#main')).toContainText('••••');
+          await expectNoViolations(page, 'amounts hidden');
+          await (await userNav(page, phone)).getByRole('button', { name: 'Show amounts' }).click();
+          await expect(page.locator('#main')).not.toContainText('••••');
+        });
+      });
 
       test(`the New transaction dialog has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });

@@ -6,6 +6,7 @@ import { BulkActions } from '~/components/bulk-actions';
 import { useEditTransfer } from '~/components/edit-transfer-dialog';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
+import { useAmountsHidden } from '~/components/hide-amounts';
 import { useNewTransaction } from '~/components/new-transaction-dialog';
 import { ConfirmDialog } from '~/components/row-actions';
 import { SplitsEditor } from '~/components/splits-editor';
@@ -75,6 +76,8 @@ function TransactionsPage() {
   const { trashed } = filters;
   const navigate = Route.useNavigate();
   const router = useRouter();
+  // The delete title is stored when the dialog opens; the eye button cannot be pressed while it is open.
+  const amountsHidden = useAmountsHidden();
   const [editing, setEditing] = useState<TransactionDto | null>(null);
   const [deletingTransfer, setDeletingTransfer] = useState<{ transferId: string; title: string } | null>(null);
   const [deletePending, setDeletePending] = useState(false);
@@ -218,6 +221,7 @@ function TransactionsPage() {
                       title: deleteTransferTitle(
                         legs,
                         (id) => accounts.find((account) => account.id === id)?.name ?? id,
+                        { amountsHidden },
                       ),
                     });
                   }

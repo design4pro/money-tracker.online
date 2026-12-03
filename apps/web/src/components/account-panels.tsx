@@ -1,6 +1,8 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
+import { useAmountsHidden } from '~/components/hide-amounts';
+import { Money } from '~/components/money';
 import { ConfirmDialog } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
@@ -9,7 +11,6 @@ import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { ApiError, apiSend } from '~/lib/api-client';
-import { formatMoney } from '~/lib/format';
 
 import { ACCOUNT_CATEGORIES, ACCOUNT_CATEGORY_LABELS } from '@mt/shared';
 import type { AccountDto } from '@mt/shared';
@@ -100,9 +101,13 @@ export function EditAccountPanel({ account, onDone, onCancel }: PanelProps) {
   );
 }
 
-/** Sets the balance to a counted value; the difference is recorded as a transaction. */
+/**
+ * Sets the balance to a counted value; the difference is recorded as a transaction. While amounts are hidden the
+ * "Current balance" sentence is left out; the field still holds the balance, because the user came to edit it.
+ */
 export function AdjustBalancePanel({ account, onDone, onCancel }: PanelProps) {
   const id = useId();
+  const amountsHidden = useAmountsHidden();
   const { error, pending, submit } = useSubmit(onDone, (e) =>
     e.status === 409 ? 'The balance changed in the meantime. Close this panel and try again.' : undefined,
   );
@@ -122,8 +127,12 @@ export function AdjustBalancePanel({ account, onDone, onCancel }: PanelProps) {
     <Panel onCancel={onCancel} title={`Adjust balance of ${account.name}`}>
       <form onSubmit={handleSubmit} className="grid max-w-md gap-4">
         <p>
-          Current balance: {formatMoney({ amount: account.currentBalance, currency: account.currencyCode })}. The
-          difference is recorded as an income or expense transaction.
+          {!amountsHidden && (
+            <>
+              Current balance: <Money amount={account.currentBalance} currency={account.currencyCode} />.{' '}
+            </>
+          )}
+          The difference is recorded as an income or expense transaction.
         </p>
         <Field>
           <FieldLabel htmlFor={`${id}-balance`}>New balance</FieldLabel>

@@ -10,8 +10,23 @@ import {
 } from '~/lib/sidebar-state';
 
 describe('sidebar state cookie', () => {
-  it('defaults to an open sidebar, closed Planning, open groups and zero balances shown', () => {
-    expect(DEFAULT_SIDEBAR_STATE).toEqual({ open: true, planningOpen: false, closedGroups: [], hideZero: false });
+  it('defaults to an open sidebar, closed Planning, open groups, zero balances and amounts shown', () => {
+    expect(DEFAULT_SIDEBAR_STATE).toEqual({
+      open: true,
+      planningOpen: false,
+      closedGroups: [],
+      hideZero: false,
+      amountsHidden: false,
+    });
+  });
+
+  it.each([
+    ['ha:1', true],
+    ['ha:0', false],
+    ['ha:2', false],
+    ['ha', false],
+  ])('reads Hide amounts from %j as %j', (raw, amountsHidden) => {
+    expect(parseSidebarCookie(raw, undefined).amountsHidden).toBe(amountsHidden);
   });
 
   it('round-trips through serialize and parse', () => {
@@ -20,6 +35,7 @@ describe('sidebar state cookie', () => {
       planningOpen: true,
       closedGroups: ['cash', 'credit-card', 'other'],
       hideZero: true,
+      amountsHidden: true,
     };
     expect(parseSidebarCookie(serializeSidebarCookie(state), 'false')).toEqual(state);
     expect(parseSidebarCookie(serializeSidebarCookie(DEFAULT_SIDEBAR_STATE), 'true')).toEqual(DEFAULT_SIDEBAR_STATE);
@@ -86,6 +102,18 @@ describe('sidebar state cookie', () => {
         ...DEFAULT_SIDEBAR_STATE,
         planningOpen: true,
         closedGroups: ['loan'],
+      });
+    });
+
+    it('stores Hide amounts and keeps the other keys', () => {
+      updateSidebarCookie({ planningOpen: true, closedGroups: ['cash'] });
+      updateSidebarCookie({ amountsHidden: true });
+      expect(document.cookie).toContain('ha%3A1');
+      expect(sidebarStateFromCookies(document.cookie)).toEqual({
+        ...DEFAULT_SIDEBAR_STATE,
+        planningOpen: true,
+        closedGroups: ['cash'],
+        amountsHidden: true,
       });
     });
   });
