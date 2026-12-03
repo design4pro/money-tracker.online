@@ -28,8 +28,8 @@ const PROGRESS_TEXT: Record<GoalDto['progress'], string> = {
 };
 
 /**
- * While amounts are hidden, "In progress" and "Reached" both read as this, so the words do not tell how far a goal is.
- * "No accounts linked" and "Past the target date" stay.
+ * While amounts are hidden, "In progress", "Reached" and "Past the target date" all read as this, so the words do not
+ * tell how far a goal is or whether it was reached by its date. "No accounts linked" stays.
  */
 const PROGRESS_HIDDEN = 'Progress hidden';
 
@@ -230,9 +230,7 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                     </p>
                   )}
                   <p className="text-sm text-muted-foreground">
-                    {amountsHidden && (goal.progress === 'in_progress' || goal.progress === 'reached')
-                      ? PROGRESS_HIDDEN
-                      : PROGRESS_TEXT[goal.progress]}
+                    {amountsHidden && goal.progress !== 'no_accounts' ? PROGRESS_HIDDEN : PROGRESS_TEXT[goal.progress]}
                     {goal.status !== 'active' && `, ${goal.status}`}
                     {goal.targetDate && `, target ${formatDate(goal.targetDate)}`}
                     {/* Hidden, the line shows for every goal with a date, so its absence does not mark a reached goal. */}

@@ -42,6 +42,12 @@ async function seed(page: Page): Promise<void> {
     targetAmount: '2000',
   });
   await send('PUT', `/api/goals/${goal.id}/accounts`, { accounts: [{ accountId: account.id, sharePercent: '100' }] });
+  await send('POST', '/api/goals', {
+    name: 'Bike',
+    currencyCode: 'USD',
+    targetAmount: '500',
+    targetDate: '2020-01-31',
+  });
   const card = await send<{ id: string }>('POST', '/api/accounts', {
     name: 'Card',
     currencyCode: 'USD',
@@ -239,11 +245,15 @@ test.describe('on a desktop', () => {
       await expect(goal).toContainText('(63%)');
       await expect(goal).toContainText('In progress');
       const height = await goal.evaluate((card) => card.getBoundingClientRect().height);
+      const late = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Bike' }) });
+      await expect(late).toContainText('Past the target date');
 
       await page.getByRole('button', { name: 'Hide amounts' }).click();
       await expectMasked(goal);
       await expect(goal).not.toContainText('%');
       await expect(goal).toContainText('Progress hidden');
+      await expect(late).toContainText('Progress hidden, target');
+      await expect(late).not.toContainText('Past the target date');
       await expect(bar).not.toHaveAttribute('aria-valuenow');
       await expect(bar).toHaveAttribute('aria-valuetext', 'progress hidden');
       await expect(bar.locator('[data-slot="progress-indicator"]')).toHaveAttribute('style', /translateX\(-100%\)/);

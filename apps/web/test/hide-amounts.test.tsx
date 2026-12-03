@@ -343,4 +343,26 @@ describe('a goal while amounts are hidden', () => {
     const neutral = (card: Element, own: GoalDto) => card.innerHTML.replaceAll(own.name, 'N').replaceAll(own.id, 'I');
     expect(neutral(cards[1]!, reached)).toBe(neutral(cards[0]!, halfway));
   });
+
+  it('shows a goal past its target date like a reached goal with the same date', () => {
+    const due = '2025-01-31';
+    const overdue = goal({ id: 'g3', name: 'Bike', targetDate: due, progress: 'overdue', monthlyNeeded: '1400' });
+    const reachedLate = { ...reached, targetDate: due };
+    const { container, rerender } = render(<GoalsPanel goals={[overdue]} accounts={[]} onChanged={() => {}} />);
+    expect(container).toHaveTextContent('Past the target date');
+
+    rerender(
+      <Hidden>
+        <GoalsPanel goals={[overdue, reachedLate]} accounts={[]} onChanged={() => {}} />
+      </Hidden>,
+    );
+    const cards = [...container.querySelectorAll('li')];
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      expect(card.textContent).not.toMatch(/Past the target date|Reached|In progress/);
+      expect(card.textContent).toContain('Progress hidden');
+    }
+    const neutral = (card: Element, own: GoalDto) => card.innerHTML.replaceAll(own.name, 'N').replaceAll(own.id, 'I');
+    expect(neutral(cards[1]!, reachedLate)).toBe(neutral(cards[0]!, overdue));
+  });
 });
