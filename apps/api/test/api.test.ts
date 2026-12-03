@@ -1177,6 +1177,8 @@ describe('editing transfers', () => {
     const pound = await createAccount(alice, { name: 'Pound', currencyCode: 'GBP', initialBalance: '100' });
     const transferId = await send(wallet, savings, '30');
     await setBase('PLN');
+    // The revaluation runs in the background (30 USD at 3.6 PLN); the legs are compared only after it is done.
+    await expect.poll(async () => (await legs(transferId)).expense.refAmount).toBe('108');
     const before = await legs(transferId);
 
     const noRate = await patch(transferId, { fromAccountId: pound.id, fromAmount: '25', toAmount: '30' });
