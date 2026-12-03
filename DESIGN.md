@@ -371,7 +371,7 @@ The content area fills the width next to the sidebar, with no maximum and no cen
 - A checklist or a set of fields with no fixed column count uses `grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]` (16rem for selects), so it gains columns on a wide screen instead of spreading three columns apart.
 - A card that holds a chart and a table (Spending by category) stacks them, and puts them side by side once the card is 80rem wide (a named container, `@7xl/spending`). A chart legend is at most `max-w-md`, so each name stays close to its figure.
 
-**Grids.** Grid tracks that hold text use `minmax(0, 1fr)`, and grid or flex children that hold long text get `min-w-0`. Without these, a long name or a nowrap amount widens the whole page and it scrolls sideways. Widget grids use `grid-cols-1 md:grid-cols-2 xl:grid-cols-3` with `gap-4`.
+**Grids.** Grid tracks that hold text use `minmax(0, 1fr)`, and grid or flex children that hold long text get `min-w-0`. Without these, a long name or a nowrap amount widens the whole page and it scrolls sideways. Widget grids use `grid-cols-1 md:grid-cols-2 xl:grid-cols-3` with `gap-4`. A short card next to a tall one (Recent transactions next to the cash flow card) gets `self-start`, so it ends after its last row instead of stretching into an empty panel.
 
 **Tables and lists.** Tables sit in a `@container` wrapper and respond to its width, not the window's:
 

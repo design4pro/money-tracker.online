@@ -259,7 +259,8 @@ export function DashboardView({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <CashFlowCard overview={overview} title={`Last ${overview.trend.length} months`} className="lg:col-span-2" />
 
-        <Card variant="layer" aria-labelledby="recent" className="min-w-0">
+        {/* As tall as its rows: beside the taller cash flow card it does not stretch into an empty panel. */}
+        <Card variant="layer" aria-labelledby="recent" className="min-w-0 self-start">
           <CardHeader>
             <CardTitle role="heading" aria-level={2} id="recent" className="text-lg">
               Recent transactions
