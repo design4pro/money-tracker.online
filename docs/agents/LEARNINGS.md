@@ -52,6 +52,7 @@ change covers them.
 
 - Sign up through the UI on a port listed in `TRUSTED_ORIGINS` instead of forging the origin; there are no exchange rates in local D1, so remove any test rates you insert. (design pass, 2026-12-02)
 - In round 1, Tab through every page, including charts and other third-party widgets, and check that each Tab stop shows a focus ring. (2026-12-03-kumo-foundation) Addressed in #72.
+- Run browser checks in headless Playwright, never the in-app browser pane (`mcp__Claude_Browser__*`) or Claude in Chrome unless the user wants to watch; applies to designer and tester too. (user request, 2026-12-03) Addressed in chore/agents-headless-browser.
 
 ## deployer
 

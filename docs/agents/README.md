@@ -45,6 +45,9 @@ Agents that run the app each use their own port from `.claude/skills/dev-port/` 
 yours). Its script lists that port in the worktree's git-ignored `apps/api/.dev.vars`, so parallel agents never test
 each other's server.
 
+Agents drive browsers with headless Playwright only (the Playwright MCP, scripts or e2e), never the in-app browser
+pane or Claude in Chrome, unless you ask the lead to let you watch.
+
 ## Running
 
 - Normal session in this repo: the lead is on by default.
