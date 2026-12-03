@@ -5,5 +5,5 @@ const icons = { globe: Globe, wallet: Wallet, target: Target, repeat: Repeat } s
 
 export function FeatureIcon({ name }: { name: IconName }) {
   const Icon = icons[name];
-  return <Icon aria-hidden="true" className="size-5 text-brand" />;
+  return <Icon aria-hidden="true" className="size-5 text-foreground" />;
 }

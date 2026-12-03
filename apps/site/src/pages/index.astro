@@ -70,7 +70,7 @@ import Base from '~/layouts/Base.astro';
         <p><span class="text-muted-foreground">You:</span> {mcp.prompt}</p>
         <p class="break-words">
           <span class="text-muted-foreground">Tool call:</span>{" "}
-          {mcp.tool}(<span class="text-brand">{mcp.args}</span>)
+          <span class="font-medium">{mcp.tool}</span>({mcp.args})
         </p>
       </figure>
     </section>
