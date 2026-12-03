@@ -234,36 +234,40 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
       )}
 
       {rules.length > 0 && (
-        <section aria-labelledby={`${id}-upcoming`} className="mb-6">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 id={`${id}-upcoming`} className="text-lg font-semibold">
-              Upcoming
-            </h2>
-            <div className="flex items-center gap-2">
-              <Label htmlFor={`${id}-horizon`} className="whitespace-nowrap">
-                Show the next
-              </Label>
-              {/* The select's wrapper fills its parent, so this box sets the width and keeps the arrow inside. */}
-              <div className="w-32">
-                <NativeSelect
-                  id={`${id}-horizon`}
-                  value={horizon}
-                  onChange={(event) => setHorizon(Number(event.target.value) as (typeof HORIZONS)[number])}
-                >
-                  {HORIZONS.map((days) => (
-                    <NativeSelectOption key={days} value={days}>
-                      {days} days
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+        // The heading, the "Show the next" picker and the table stop together at 64rem, so the picker stays by the
+        // table on a wide screen. The section is the container the table's columns respond to.
+        <section aria-labelledby={`${id}-upcoming`} className="mb-6 @container">
+          <div className="max-w-5xl">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 id={`${id}-upcoming`} className="text-lg font-semibold">
+                Upcoming
+              </h2>
+              <div className="flex items-center gap-2">
+                <Label htmlFor={`${id}-horizon`} className="whitespace-nowrap">
+                  Show the next
+                </Label>
+                {/* The select's wrapper fills its parent, so this box sets the width and keeps the arrow inside. */}
+                <div className="w-32">
+                  <NativeSelect
+                    id={`${id}-horizon`}
+                    value={horizon}
+                    onChange={(event) => setHorizon(Number(event.target.value) as (typeof HORIZONS)[number])}
+                  >
+                    {HORIZONS.map((days) => (
+                      <NativeSelectOption key={days} value={days}>
+                        {days} days
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
               </div>
             </div>
+            <UpcomingTable
+              occurrences={upcomingOccurrences(rules, today(), addDays(today(), horizon))}
+              accounts={accountNames}
+              horizon={horizon}
+            />
           </div>
-          <UpcomingTable
-            occurrences={upcomingOccurrences(rules, today(), addDays(today(), horizon))}
-            accounts={accountNames}
-            horizon={horizon}
-          />
         </section>
       )}
 
@@ -411,52 +415,51 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
   if (occurrences.length === 0) {
     return <p className="text-muted-foreground">Nothing is due in the next {horizon} days.</p>;
   }
-  // Three columns read best close together, so the table stops at 64rem. Narrower than that it is as wide as the
-  // rules table below, and the Amount column takes the width and right padding of that table's Amount and actions
-  // columns (9rem + 5.5rem), so the amounts line up.
+  // Three columns read best close together, so the section stops at 64rem. Between a 48rem and a 64rem section the
+  // table is as wide as the rules table below, and the Amount column takes the width and right padding of that
+  // table's Amount and actions columns (9rem + 5.5rem), so the amounts line up. Narrower, the Amount column is 9rem
+  // with no extra padding, so the Name column keeps its room on a phone.
   return (
-    <div className="@container">
-      <Table aria-label="Upcoming recurring payments" className="table-fixed max-w-5xl">
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead scope="col" className="w-28">
-              Date
-            </TableHead>
-            <TableHead scope="col">Name</TableHead>
-            <TableHead scope="col" className="w-36 text-right @max-5xl:w-58 @max-5xl:pr-24">
-              Amount
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {occurrences.map(({ rule, date, overdue }) => {
-            const account = accounts.get(rule.accountId);
-            return (
-              <TableRow key={`${rule.id}-${date}`}>
-                <TableCell className="whitespace-nowrap tabular-nums">
-                  <time dateTime={date}>{formatDate(date)}</time>
-                  {overdue && <span className="block text-caption text-destructive">overdue</span>}
-                </TableCell>
-                <TableCell>
-                  <span className="block truncate" title={rule.name}>
-                    {rule.name}
-                  </span>
-                  <span className="block truncate text-caption text-muted-foreground" title={account?.name}>
-                    {account?.name}
-                  </span>
-                </TableCell>
-                <TableCell className="text-right @max-5xl:pr-24">
-                  <Money
-                    amount={rule.amount}
-                    currency={account?.currencyCode ?? 'USD'}
-                    flow={rule.type === 'income' ? 'in' : 'out'}
-                  />
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </div>
+    <Table aria-label="Upcoming recurring payments" className="table-fixed">
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          <TableHead scope="col" className="w-26">
+            Date
+          </TableHead>
+          <TableHead scope="col">Name</TableHead>
+          <TableHead scope="col" className="w-36 text-right @3xl:@max-5xl:w-58 @3xl:@max-5xl:pr-24">
+            Amount
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {occurrences.map(({ rule, date, overdue }) => {
+          const account = accounts.get(rule.accountId);
+          return (
+            <TableRow key={`${rule.id}-${date}`}>
+              <TableCell className="whitespace-nowrap tabular-nums">
+                <time dateTime={date}>{formatDate(date)}</time>
+                {overdue && <span className="block text-caption text-destructive">overdue</span>}
+              </TableCell>
+              <TableCell>
+                <span className="block truncate" title={rule.name}>
+                  {rule.name}
+                </span>
+                <span className="block truncate text-caption text-muted-foreground" title={account?.name}>
+                  {account?.name}
+                </span>
+              </TableCell>
+              <TableCell className="text-right @3xl:@max-5xl:pr-24">
+                <Money
+                  amount={rule.amount}
+                  currency={account?.currencyCode ?? 'USD'}
+                  flow={rule.type === 'income' ? 'in' : 'out'}
+                />
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }
