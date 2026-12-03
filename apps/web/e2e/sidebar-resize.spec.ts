@@ -1,5 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
+import { ACCOUNT_CATEGORIES } from '@mt/shared';
+
 import { gotoHydrated, signUp, watchHydration } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -311,6 +313,43 @@ test.describe('the icon rail', () => {
     await expect(transactions).toHaveAttribute('aria-current', 'true');
     await expect(transactions).toHaveAttribute('data-active', 'false');
   });
+
+  test('on a short window the rail column scrolls, so the last account group still opens', async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await signUp(page);
+    const settings = await page.request.put('/api/settings', { data: { baseCurrencyCode: 'USD' } });
+    expect(settings.ok()).toBe(true);
+    // One account of every type: one rail button per type, more than the column holds at this height.
+    const responses = await Promise.all(
+      ACCOUNT_CATEGORIES.map((category) =>
+        page.request.post('/api/accounts', {
+          data: { name: `Acct ${category}`, currencyCode: 'USD', category, initialBalance: '10' },
+        }),
+      ),
+    );
+    for (const response of responses) expect(response.ok()).toBe(true);
+    await setSidebarCookie(context, 'open:0');
+    await gotoHydrated(page, '/dashboard');
+
+    const groups = page.getByRole('navigation', { name: 'Accounts' }).getByRole('button');
+    await expect(groups).toHaveCount(ACCOUNT_CATEGORIES.length);
+    const column = page.locator('[data-slot="sidebar-content"]');
+    const { overflows, overflowY } = await column.evaluate((element) => ({
+      overflows: element.scrollHeight > element.clientHeight,
+      overflowY: getComputedStyle(element).overflowY,
+    }));
+    expect(overflows).toBe(true);
+    expect(overflowY).toBe('auto');
+
+    // Playwright scrolls the button into view and checks nothing covers it before clicking.
+    await page.getByRole('navigation', { name: 'Accounts' }).getByRole('button', { name: 'Vehicles' }).click();
+    const popover = page.getByRole('dialog', { name: 'Vehicles' });
+    await expect(popover.getByRole('link', { name: /Acct vehicle/ })).toBeVisible();
+    expect(await column.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  });
 });
 
 test('on a narrow desktop the sidebar leaves the page panel at least 440px, with JavaScript off too', async ({
@@ -323,8 +362,8 @@ test('on a narrow desktop the sidebar leaves the page panel at least 440px, with
   await page.setViewportSize({ width: 800, height: 900 });
   await gotoHydrated(page, '/dashboard');
   expect(await gapWidth(page)).toBe(352);
-  const panel = await page.locator('[data-slot="sidebar-inset"]').boundingBox();
-  expect(panel!.width).toBeGreaterThanOrEqual(440);
+  // 800 − 352 leaves 448: the 440px panel and its 8px right frame.
+  expect((await page.locator('[data-slot="sidebar-inset"]').boundingBox())!.width).toBe(440);
   await expect(separator(page)).toHaveAttribute('aria-valuemax', '352');
 
   const noScript = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 800, height: 900 } });
@@ -333,6 +372,7 @@ test('on a narrow desktop the sidebar leaves the page panel at least 440px, with
     const plain = await noScript.newPage();
     await plain.goto('/dashboard');
     expect(await gapWidth(plain)).toBe(352);
+    expect((await plain.locator('[data-slot="sidebar-inset"]').boundingBox())!.width).toBe(440);
   } finally {
     await noScript.close();
   }

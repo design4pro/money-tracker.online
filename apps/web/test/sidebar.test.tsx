@@ -600,6 +600,39 @@ describe('AppSidebar', () => {
       expect(dialog.textContent).not.toMatch(/\d/);
     });
 
+    describe('the line between the pages and the account groups', () => {
+      /** Separators inside the scrolling column, so the footer's own line above the user menu is left out. */
+      const contentLines = () =>
+        document.querySelectorAll('[data-slot="sidebar-content"] [data-slot="sidebar-separator"]');
+
+      it('parts the main items from the group buttons', async () => {
+        await renderAt('/dashboard', rail({ accounts: twoGroups(), baseCurrencyCode: 'PLN' }));
+        const lines = contentLines();
+        expect(lines).toHaveLength(1);
+        const main = screen.getByRole('navigation', { name: 'Main' });
+        const groups = screen.getByRole('navigation', { name: 'Accounts' });
+        expect(main.compareDocumentPosition(lines[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(lines[0]!.compareDocumentPosition(groups) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      });
+
+      it('is left out without accounts', async () => {
+        await renderAt('/dashboard', rail({ accounts: [] }));
+        expect(contentLines()).toHaveLength(0);
+      });
+
+      it('is left out when every group is hidden as zero', async () => {
+        const accounts = [account({ id: 'a1', currentBalance: '0', refCurrentBalance: '0' })];
+        const sidebarState = { ...DEFAULT_SIDEBAR_STATE, hideZero: true };
+        await renderAt('/dashboard', rail({ accounts, baseCurrencyCode: 'PLN', sidebarState }));
+        expect(contentLines()).toHaveLength(0);
+      });
+
+      it('is not drawn in the expanded sidebar', async () => {
+        await renderAt('/dashboard', sidebar({ accounts: twoGroups(), baseCurrencyCode: 'PLN' }));
+        expect(contentLines()).toHaveLength(0);
+      });
+    });
+
     it('gives a group hidden as zero no button', async () => {
       const sidebarState = { ...DEFAULT_SIDEBAR_STATE, hideZero: true };
       await renderAt('/dashboard', rail({ accounts: twoGroups(), baseCurrencyCode: 'PLN', sidebarState }));

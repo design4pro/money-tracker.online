@@ -30,6 +30,7 @@ describe('sidebar width', () => {
   it.each([
     [600, 256],
     [768, 320],
+    [800, 352],
     [868, 420],
     [1280, 420],
   ])('keeps the page panel at least 440px wide in a %jpx window: at most %jpx', (innerWidth, max) => {
