@@ -9,6 +9,8 @@ const badgeVariants = cva('inline-flex items-center rounded-full border px-2 py-
       neutral: 'bg-secondary text-secondary-foreground',
       success: 'border-transparent bg-success-tint text-success',
       warning: 'border-transparent bg-warning-tint text-warning',
+      info: 'border-transparent bg-info-tint text-info',
+      danger: 'border-transparent bg-danger-tint text-danger',
     },
   },
   defaultVariants: { variant: 'neutral' },

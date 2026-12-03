@@ -50,7 +50,10 @@ export const NAV_ITEMS: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-/** Primary navigation. The router sets `aria-current` on the open page; `isActive` fills its row. */
+/**
+ * Primary navigation. The router sets `aria-current` on the open page; `isActive` fills its row and turns its icon
+ * brand orange, as in the bottom navigation.
+ */
 export function MainNav() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   return (
@@ -60,7 +63,11 @@ export function MainNav() {
           <SidebarMenu>
             {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
               <SidebarMenuItem key={to}>
-                <SidebarMenuButton asChild isActive={pathname === to || pathname.startsWith(`${to}/`)}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname === to || pathname.startsWith(`${to}/`)}
+                  className="data-[active=true]:[&>svg]:text-brand"
+                >
                   <Link to={to}>
                     <Icon aria-hidden="true" />
                     {label}
@@ -95,7 +102,7 @@ export function AccountsNav({ accounts }: { accounts: AccountDto[] }) {
                         button truncates its last span. */}
                     <Link to="/transactions" search={{ accountId: account.id }} className="gap-3">
                       <span className="min-w-0 flex-1 truncate">{account.name}</span>
-                      <div className="shrink-0 text-xs text-muted-foreground">
+                      <div className="shrink-0 text-caption text-muted-foreground">
                         <Money amount={account.currentBalance} currency={account.currencyCode} />
                       </div>
                     </Link>

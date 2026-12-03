@@ -23,15 +23,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto('/login');
     const email = page.getByLabel('Email');
     await expect(email).toBeVisible();
-    // Resolves `light-dark()` to rgb through a throwaway element, so the check reads what the user sees.
+    // Paints each computed colour (oklch, after `light-dark()` has resolved) onto a canvas and reads back sRGB.
     const colors = await email.evaluate((el) => {
+      const ctx = document.createElement('canvas').getContext('2d')!;
       const resolve = (value: string) => {
-        const probe = document.createElement('i');
-        probe.style.color = value;
-        document.body.appendChild(probe);
-        const rgb = getComputedStyle(probe).color;
-        probe.remove();
-        return rgb;
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = value;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        return `rgb(${r}, ${g}, ${b})`;
       };
       return {
         border: resolve(getComputedStyle(el).borderTopColor),

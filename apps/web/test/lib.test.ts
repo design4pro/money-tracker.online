@@ -5,6 +5,7 @@ import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest, toSlices } from '~/lib/shares';
 import { splitRemainder } from '~/lib/splits';
 import { addDays, upcomingOccurrences } from '~/lib/upcoming';
+import { cn } from '~/lib/utils';
 
 import type { RecurringPaymentDto } from '@mt/shared';
 
@@ -73,10 +74,10 @@ describe('toSlices', () => {
     expect(slices.map((s) => s.series)).toEqual([0, 1]);
   });
 
-  it('groups the eighth and later categories into "Other"', () => {
+  it('groups the seventh and later categories into "Other"', () => {
     const slices = toSlices(Array.from({ length: 9 }, (_, i) => row(i, '10')));
-    expect(slices).toHaveLength(8);
-    expect(slices[7]).toMatchObject({ label: 'Other', amount: '20', series: null });
+    expect(slices).toHaveLength(7);
+    expect(slices[6]).toMatchObject({ label: 'Other', amount: '30', series: null });
   });
 
   it('has no slices without spending', () => {
@@ -140,5 +141,15 @@ describe('upcomingOccurrences', () => {
       ['2026-02-28', false],
       ['2026-03-31', false],
     ]);
+  });
+});
+
+describe('cn', () => {
+  it('treats text-caption as a font size, so it survives next to a text colour', () => {
+    expect(cn('text-caption text-muted-foreground')).toBe('text-caption text-muted-foreground');
+    expect(cn('@max-3xl:text-caption @max-3xl:text-muted-foreground')).toBe(
+      '@max-3xl:text-caption @max-3xl:text-muted-foreground',
+    );
+    expect(cn('text-sm', 'text-caption')).toBe('text-caption');
   });
 });

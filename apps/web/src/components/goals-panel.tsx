@@ -153,7 +153,7 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                 <Input id={`${id}-date`} name="targetDate" type="date" defaultValue={editing?.targetDate ?? ''} />
               </Field>
               <div className="flex items-end gap-2">
-                <Button type="submit" disabled={pending}>
+                <Button type="submit" variant="outline" disabled={pending}>
                   {editing ? 'Save goal' : 'Add goal'}
                 </Button>
                 {editing && (
@@ -343,7 +343,7 @@ function LinksForm({
       })}
       {accounts.length === 0 && <p className="text-sm text-muted-foreground">No accounts yet.</p>}
       <div>
-        <Button type="submit" disabled={pending || accounts.length === 0}>
+        <Button type="submit" variant="outline" disabled={pending || accounts.length === 0}>
           Save accounts
         </Button>
       </div>

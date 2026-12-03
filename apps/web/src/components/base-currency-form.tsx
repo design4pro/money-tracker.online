@@ -70,7 +70,7 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
               Saved.
             </p>
           )}
-          <Button type="submit" disabled={pending} className="justify-self-start">
+          <Button type="submit" variant="outline" disabled={pending} className="justify-self-start">
             Save
           </Button>
         </form>

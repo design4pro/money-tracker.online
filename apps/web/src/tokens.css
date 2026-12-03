@@ -1,0 +1,197 @@
+/*
+ * Design tokens for apps/web and apps/site (apps/site imports this file). DESIGN.md (Colors) documents each one.
+ * Values follow Cloudflare Kumo's semantic tokens (MIT, see NOTICE.md) with orange as the brand.
+ * Each colour is one light-dark() pair. Components use these names or the shadcn names below, never palette colours.
+ */
+
+/*
+ * Dark mode follows `prefers-color-scheme` unless `<html data-mode="light|dark">` forces one.
+ * `dark:` utilities (used e.g. to swap the logo) must match both routes.
+ */
+@custom-variant dark {
+  &:where([data-mode='dark'], [data-mode='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-mode='light']), :root:not([data-mode='light']) *) {
+      @slot;
+    }
+  }
+}
+
+/* `light-dark()` follows `color-scheme`, so a forced mode sets it too. */
+:root {
+  color-scheme: light dark;
+}
+:root[data-mode='light'] {
+  color-scheme: light;
+}
+:root[data-mode='dark'] {
+  color-scheme: dark;
+}
+
+/* `static` emits every token, because charts build `var(--color-chart-N)` names at runtime. */
+@theme static {
+  --color-canvas: light-dark(oklch(98.75% 0 0), oklch(10% 0 0));
+  /* `base` is registered for backgrounds only: a `--color-base` would turn `text-base` into a colour. */
+  --background-color-base: light-dark(#fff, oklch(17% 0 0));
+  --color-elevated: light-dark(oklch(98% 0 0), oklch(12% 0 0));
+  --color-recessed: light-dark(oklch(96% 0 0), oklch(15% 0 0));
+  --color-tint: light-dark(oklch(97% 0 0), oklch(26.9% 0 0));
+  --color-fill: light-dark(oklch(92.2% 0 0), oklch(26.9% 0 0));
+  /* Lighter than Kumo's in dark mode, where tint, fill and overlay share one grey and a hover would not show. */
+  --color-fill-hover: light-dark(oklch(96.5% 0 0), oklch(32% 0 0));
+  --color-interact: light-dark(oklch(87% 0 0), oklch(37.1% 0 0));
+  --color-overlay: light-dark(oklch(97.5% 0 0), oklch(26.9% 0 0));
+  --color-control: light-dark(#fff, oklch(20.5% 0 0));
+  --color-contrast: light-dark(oklch(8.5% 0 0), oklch(98.5% 0 0));
+
+  --color-hairline: light-dark(oklch(93.5% 0 0), oklch(26.9% 0 0));
+  --color-line: light-dark(oklch(14.5% 0 0 / 0.1), oklch(32% 0 0));
+  /* Accessibility deviation from Kumo: control borders reach 3:1 on every surface (WCAG 1.4.11). */
+  --color-line-control: light-dark(oklch(60% 0 0), oklch(55.6% 0 0));
+  /* Accessibility deviation from Kumo: a blue focus ring, drawn 3px wide by the components (WCAG 2.4.11). */
+  --color-focus: light-dark(#2a5fe0, #7ea2ff);
+
+  /* Cloudflare orange in both modes. Text on it is dark, because white reaches only 2.6:1. */
+  --color-brand: #f6821f;
+  --color-brand-hover: color-mix(in oklch, #f6821f, black 10%);
+  --color-brand-foreground: #1d0f03;
+
+  /* Status solids (icons, dots, small bars) and tints (Badge and Alert backgrounds). Text uses --text-color-*. */
+  --color-info: oklch(62.3% 0.214 259.815);
+  --color-info-tint: light-dark(oklch(93.2% 0.032 255.6 / 0.45), oklch(38% 0.145 265.5 / 0.22));
+  --color-success: light-dark(oklch(59.6% 0.145 163.225), oklch(76.5% 0.177 163.223));
+  --color-success-tint: light-dark(oklch(96.2% 0.043 156.7 / 0.57), oklch(39.3% 0.096 152.3 / 0.2));
+  --color-warning: light-dark(oklch(73.9% 0.177 58.2), oklch(64.5% 0.168 50));
+  --color-warning-tint: light-dark(oklch(93.1% 0.107 94.6 / 0.2), oklch(35.3% 0.079 65 / 0.37));
+  --color-danger: light-dark(oklch(63.7% 0.237 25.331), oklch(57.7% 0.245 27.325));
+  --color-danger-tint: light-dark(oklch(93.6% 0.032 17.7 / 0.42), oklch(42.9% 0.176 28.7 / 0.17));
+
+  /* Text colours. `text-*` utilities read this namespace before --color-*, so `text-success` is the AA step. */
+  --text-color-default: light-dark(oklch(20.5% 0 0), oklch(97% 0 0));
+  --text-color-strong: light-dark(oklch(14.5% 0 0), oklch(98.5% 0 0));
+  /* Darker than Kumo's neutral-500 in light mode, so it reaches 4.5:1 on recessed, elevated, tint and fill. */
+  --text-color-subtle: light-dark(oklch(51% 0 0), oklch(70.8% 0 0));
+  /* Disabled text only; WCAG exempts it. */
+  --text-color-inactive: light-dark(oklch(87% 0 0), oklch(43.9% 0 0));
+  /* Same as subtle: Kumo's placeholder grey is below 4.5:1. */
+  --text-color-placeholder: light-dark(oklch(51% 0 0), oklch(70.8% 0 0));
+  --text-color-link: light-dark(oklch(42.4% 0.199 265.638), oklch(70.7% 0.165 254.624));
+  --text-color-info: light-dark(oklch(42.4% 0.199 265.638), oklch(70.7% 0.165 254.624));
+  /* Orange as text: a darker step in light mode, where #f6821f is 2.5:1. */
+  --text-color-brand: light-dark(#b04a00, #f6821f);
+  /* A stronger green than Kumo's in dark mode, so income reads as green rather than mint. */
+  --text-color-success: light-dark(oklch(43.2% 0.095 166.913), oklch(84.5% 0.143 164.978));
+  --text-color-danger: light-dark(oklch(50.5% 0.213 27.518), oklch(70.4% 0.191 22.216));
+  /* Darker than Kumo's step in light mode, which is 4.0:1 on the canvas. */
+  --text-color-warning: light-dark(oklch(52% 0.14 57.5), oklch(75% 0.183 55.934));
+
+  /* Charts, categorical, in this order; the 7th series and later are grouped into "other". */
+  --color-chart-1: #4290f0;
+  --color-chart-2: light-dark(#f5b647, #eeb720);
+  --color-chart-3: #e8649d;
+  --color-chart-4: #8d58ee;
+  --color-chart-5: #50c3b6;
+  --color-chart-6: #d37536;
+  --color-chart-other: light-dark(#cbcbcb, #878787);
+  /* Charts, semantic: polarity and state. */
+  --color-chart-income: #00a63e;
+  --color-chart-expense: #fc574a;
+  --color-chart-warning: #f8a054;
+  --color-chart-neutral: light-dark(#b9d6ff, #8ec5ff);
+  --color-chart-disabled: light-dark(#cbcbcb, #878787);
+  --color-chart-skeleton: light-dark(#dddddd, #5c5c5c);
+  /* Charts, sequential from low to high; dark mode runs the same ramp in reverse. */
+  --color-chart-seq-1: light-dark(#e1eaf4, #03254f);
+  --color-chart-seq-2: light-dark(#8ebcf6, #0e58b4);
+  --color-chart-seq-3: #4290f0;
+  --color-chart-seq-4: light-dark(#0e58b4, #a6bfdd);
+  --color-chart-seq-5: light-dark(#03254f, #e1eaf4);
+
+  /* Kumo's 13px small size, for captions; body text stays text-sm (14px). */
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+  /* State transitions take 100ms unless a utility sets its own duration. */
+  --default-transition-duration: 100ms;
+}
+
+/* shadcn names mapped onto the tokens. */
+:root {
+  --radius: 0.5rem;
+  --background: var(--color-canvas);
+  --foreground: var(--text-color-default);
+  --card: var(--background-color-base);
+  --card-foreground: var(--text-color-default);
+  --popover: var(--background-color-base);
+  --popover-foreground: var(--text-color-default);
+  --primary: var(--color-brand);
+  --primary-foreground: var(--color-brand-foreground);
+  --secondary: var(--color-fill);
+  --secondary-foreground: var(--text-color-default);
+  --muted: var(--color-recessed);
+  --muted-foreground: var(--text-color-subtle);
+  --accent: var(--color-tint);
+  --accent-foreground: var(--text-color-default);
+  /* Destructive is used as text and as a fill, so it takes the AA text step, not the danger solid. */
+  --destructive: var(--text-color-danger);
+  --destructive-foreground: light-dark(#fff, #1d0f03);
+  /* `border` is decorative (rings, separators); `input` is the control boundary and reaches 3:1. */
+  --border: var(--color-line);
+  --input: var(--color-line-control);
+  --ring: var(--color-focus);
+  --chart-1: var(--color-chart-1);
+  --chart-2: var(--color-chart-2);
+  --chart-3: var(--color-chart-3);
+  --chart-4: var(--color-chart-4);
+  --chart-5: var(--color-chart-5);
+  --chart-6: var(--color-chart-6);
+  /* The sidebar sits on recessed; the current page uses fill. */
+  --sidebar: var(--color-recessed);
+  --sidebar-foreground: var(--text-color-default);
+  --sidebar-primary: var(--color-brand);
+  --sidebar-primary-foreground: var(--color-brand-foreground);
+  --sidebar-accent: var(--color-fill);
+  --sidebar-accent-foreground: var(--text-color-default);
+  --sidebar-border: var(--color-line);
+  --sidebar-ring: var(--color-focus);
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Sora Variable', var(--font-sans);
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --radius-sm: 0.25rem;
+  --radius-md: var(--radius);
+  --radius-lg: 0.75rem;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}

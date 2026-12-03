@@ -9,17 +9,20 @@ import { barPercent, largest, toSlices } from '~/lib/shares';
 import { categoryPath } from '@mt/shared';
 import type { CategoryDto, OverviewDto, TransactionDto } from '@mt/shared';
 
-/** A bar whose meaning is always written next to it; the bar itself is decoration for sighted users. */
+/**
+ * A bar whose meaning is always written next to it; the bar itself is decoration for sighted users. The track is
+ * `fill`, which shows on both zebra rows in both modes.
+ */
 function Bar({ percent, color = 'bg-primary' }: { percent: number; color?: string }) {
   return (
-    <span aria-hidden="true" className="my-1 block h-2 w-full rounded bg-muted">
+    <span aria-hidden="true" className="my-1 block h-2 w-full rounded bg-fill">
       <span className={`block h-2 rounded ${color}`} style={{ width: `${percent}%` }} />
     </span>
   );
 }
 
 /** The second line of a month in the list layout: quieter, smaller figures. */
-const MONTH_DETAIL = 'text-right @max-md:row-start-2 @max-md:p-0 @max-md:text-xs @max-md:text-muted-foreground';
+const MONTH_DETAIL = 'text-right @max-md:row-start-2 @max-md:p-0 @max-md:text-caption @max-md:text-muted-foreground';
 
 /** Figures of one month: net worth, income and spending, spending by category and the recent months. */
 export function DashboardView({
@@ -60,7 +63,7 @@ export function DashboardView({
           { label: 'Expenses', amount: totals.expense },
           { label: 'Net result', amount: totals.net, change: true },
         ].map(({ label, amount, change }) => (
-          <Card key={label} role="group" aria-label={label} className="@container min-w-0 gap-2 py-5">
+          <Card key={label} variant="layer" role="group" aria-label={label} className="@container min-w-0">
             <CardHeader>
               <p className="text-sm text-muted-foreground">{label}</p>
             </CardHeader>
@@ -73,7 +76,7 @@ export function DashboardView({
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card aria-labelledby="trend" className="min-w-0 lg:col-span-2">
+        <Card variant="layer" aria-labelledby="trend" className="min-w-0 lg:col-span-2">
           <CardHeader>
             <CardTitle role="heading" aria-level={2} id="trend" className="text-lg">
               Last {overview.trend.length} months
@@ -130,8 +133,8 @@ export function DashboardView({
                       <Money amount={worthOf.get(m.month) ?? '0'} currency={currency} />
                     </TableCell>
                     <TableCell className="@max-4xl:hidden">
-                      <Bar percent={barPercent(m.income, trendMax)} color="bg-success" />
-                      <Bar percent={barPercent(m.expense, trendMax)} color="bg-destructive" />
+                      <Bar percent={barPercent(m.income, trendMax)} color="bg-chart-income" />
+                      <Bar percent={barPercent(m.expense, trendMax)} color="bg-chart-expense" />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -140,7 +143,7 @@ export function DashboardView({
           </CardContent>
         </Card>
 
-        <Card aria-labelledby="recent" className="min-w-0">
+        <Card variant="layer" aria-labelledby="recent" className="min-w-0">
           <CardHeader>
             <CardTitle role="heading" aria-level={2} id="recent" className="text-lg">
               Recent transactions
@@ -155,7 +158,7 @@ export function DashboardView({
                   <li key={t.id} className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{t.note ?? name(t.categoryId)}</span>
-                      <time dateTime={t.time} className="text-xs text-muted-foreground">
+                      <time dateTime={t.time} className="text-caption text-muted-foreground">
                         {formatDate(t.time)}
                       </time>
                     </span>
@@ -172,7 +175,7 @@ export function DashboardView({
           </CardContent>
         </Card>
 
-        <Card aria-labelledby="by-category" className="min-w-0 lg:col-span-3">
+        <Card variant="layer" aria-labelledby="by-category" className="min-w-0 lg:col-span-3">
           <CardHeader>
             <CardTitle role="heading" aria-level={2} id="by-category" className="text-lg">
               Spending by category in {monthLabel(overview.month)}
