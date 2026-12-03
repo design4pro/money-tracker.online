@@ -94,3 +94,71 @@ test('a trashed transfer is deleted for good', async ({ page }) => {
 
   await expectBalances(page, '100\\.00', '0\\.00');
 });
+
+test('a transfer is edited, trashed and deleted for good with the keyboard', async ({ page }) => {
+  await setUpTransfer(page);
+
+  // Enter on a leg's Edit button opens the whole transfer; Escape closes it and gives focus back to that button.
+  const editButton = page.getByRole('button', { name: 'Edit transaction Rainy day' }).first();
+  const dialog = page.getByRole('dialog', { name: 'Edit transfer' });
+  await expect(async () => {
+    await editButton.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await expect(dialog.getByLabel('From account')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(editButton).toBeFocused();
+
+  // Enter in a field submits the edit.
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  const amount = dialog.getByLabel('Amount sent');
+  await amount.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('12.5');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('row', { name: /Transfer Rainy day Wallet −USD\s12\.50/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Transfer Rainy day Savings \+USD\s12\.50/ })).toBeVisible();
+
+  const more = page.getByRole('button', { name: 'More actions for transaction Rainy day' }).first();
+  const pick = async (item: string) => {
+    await expect(async () => {
+      await more.focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('menuitem', { name: item, exact: true }).focus({ timeout: 2_000 });
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('menu')).toBeHidden({ timeout: 2_000 });
+    }).toPass();
+  };
+  await pick('Move to trash');
+  await expect(page.getByText('No transactions yet.')).toBeVisible();
+  await page.getByRole('link', { name: 'Show trash' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Trash' })).toBeVisible();
+
+  // Escape cancels the confirmation: focus goes back to the row's menu button and both legs stay in the trash.
+  const confirm = page.getByRole('dialog', { name: 'Delete this transfer permanently?' });
+  await pick('Delete permanently');
+  await expect(confirm).toBeVisible();
+  await expect(confirm.locator(':focus')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  await expect(more).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Restore transaction Rainy day' })).toHaveCount(2);
+
+  // Tab reaches the confirm button, and Enter on it deletes both legs.
+  await pick('Delete permanently');
+  await expect(confirm).toBeVisible();
+  const deleteButton = confirm.getByRole('button', { name: 'Delete transfer' });
+  for (let i = 0; i < 5 && !(await deleteButton.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(deleteButton).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(confirm).toBeHidden();
+  await expect(page.getByText('The trash is empty.')).toBeVisible();
+
+  await expectBalances(page, '100\\.00', '0\\.00');
+});

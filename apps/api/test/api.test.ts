@@ -1058,6 +1058,163 @@ describe('editing transfers', () => {
     expect((await bob.json(`/api/transfers/${transferId}`)).status).toBe(404);
     expect((await alice.json('/api/transfers/missing')).status).toBe(404);
   });
+
+  it("keeps users apart: no edit into another user's accounts or of another user's transfer", async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const bobWallet = await createAccount(bob, { initialBalance: '100' });
+    const bobSavings = await createAccount(bob, { name: 'Savings', initialBalance: '0' });
+    const transferId = await send(wallet, savings, '30');
+    const bobsTransfer = (
+      await bob.json('/api/transfers', {
+        body: { fromAccountId: bobWallet.id, toAccountId: bobSavings.id, fromAmount: '5', toAmount: '5', time: at },
+      })
+    ).body.transferId as string;
+    const before = await legs(transferId);
+
+    // Bob points Alice's transfer at his own accounts.
+    const hijack = await patch(transferId, { fromAccountId: bobWallet.id, toAccountId: bobSavings.id }, bob);
+    expect(hijack.status).toBe(404);
+    expect(hijack.body).not.toHaveProperty('fromAccountId');
+    // Bob moves a leg of his own transfer into Alice's account.
+    for (const body of [{ toAccountId: savings.id }, { fromAccountId: wallet.id }]) {
+      expect((await patch(bobsTransfer, { ...body, fromAmount: '5' }, bob)).status).toBe(404);
+    }
+    // Bob cannot delete Alice's live transfer either, and the answer does not tell it apart from a missing one.
+    const remove = await bob.json(`/api/transfers/${transferId}`, { method: 'DELETE' });
+    expect(remove.status).toBe(404);
+
+    expect(await legs(transferId)).toEqual(before);
+    expect([await balance(wallet.id), await balance(savings.id)]).toEqual(['70', '30']);
+    const bobBalance = async (id: string) => (await bob.json(`/api/accounts/${id}`)).body.currentBalance;
+    expect([await bobBalance(bobWallet.id), await bobBalance(bobSavings.id)]).toEqual(['95', '5']);
+  });
+
+  it('edits a transfer whose accounts are archived or excluded from statistics', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const old = await createAccount(alice, { name: 'Old', initialBalance: '0' });
+    const transferId = await send(wallet, savings, '30');
+    await alice.json(`/api/accounts/${wallet.id}`, { method: 'PATCH', body: { excludeFromStats: true } });
+    await alice.json(`/api/accounts/${savings.id}`, { method: 'PATCH', body: { status: 'archived' } });
+    await alice.json(`/api/accounts/${old.id}`, { method: 'PATCH', body: { status: 'archived' } });
+
+    const res = await patch(transferId, { fromAmount: '45' });
+    expect(res.status).toBe(200);
+    expect([await balance(wallet.id), await balance(savings.id)]).toEqual(['55', '45']);
+
+    const moved = await patch(transferId, { toAccountId: old.id });
+    expect(moved.status).toBe(200);
+    expect(moved.body).toMatchObject({ toAccountId: old.id, toAmount: '45' });
+    expect([await balance(wallet.id), await balance(savings.id), await balance(old.id)]).toEqual(['55', '0', '45']);
+    const account = (await alice.json(`/api/accounts/${old.id}`)).body;
+    expect(account).toMatchObject({ status: 'archived' });
+  });
+
+  it('answers 422 and writes nothing when the new source currency has no rate, and takes a sent refAmount', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const pound = await createAccount(alice, { name: 'Pound', currencyCode: 'GBP', initialBalance: '100' });
+    const transferId = await send(wallet, savings, '30');
+    await setBase('PLN');
+    const before = await legs(transferId);
+
+    const noRate = await patch(transferId, { fromAccountId: pound.id, fromAmount: '25', toAmount: '30' });
+    expect(noRate.status).toBe(422);
+    expect(noRate.body.message).toBe(`no exchange rate GBP/PLN on or before ${day}; send refAmount`);
+    expect(await legs(transferId)).toEqual(before);
+    expect([await balance(wallet.id), await balance(savings.id), await balance(pound.id)]).toEqual(['70', '30', '100']);
+
+    const priced = await patch(transferId, {
+      fromAccountId: pound.id,
+      fromAmount: '25',
+      toAmount: '30',
+      refAmount: '130.5',
+    });
+    expect(priced.status).toBe(200);
+    expect(priced.body).toMatchObject({
+      fromCurrencyCode: 'GBP',
+      fromAmount: '25',
+      toAmount: '30',
+      refAmount: '130.5',
+    });
+    expect([await balance(wallet.id), await balance(savings.id), await balance(pound.id)]).toEqual(['100', '30', '75']);
+  });
+
+  it('moves the balance history of both accounts when the date moves to another month', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    await alice.json('/api/transactions', { body: expense(wallet.id, '10', '2026-01-05T12:00:00.000Z') });
+    await alice.json('/api/transactions', { body: expense(savings.id, '5', '2026-02-20T12:00:00.000Z') });
+    const transferId = await send(wallet, savings, '30');
+    const history = async (accountId: string) =>
+      (
+        await env.DB.prepare('SELECT date, amount FROM balances WHERE account_id = ? ORDER BY date')
+          .bind(accountId)
+          .all<{ date: string; amount: string }>()
+      ).results;
+
+    const res = await patch(transferId, { time: '2026-02-10T09:30:00.000Z' });
+    expect(res.status).toBe(200);
+    expect(res.body.time).toBe('2026-02-10T09:30:00.000Z');
+    expect(await history(wallet.id)).toEqual([
+      { date: '2026-01-05', amount: '90' },
+      { date: '2026-02-10', amount: '60' },
+    ]);
+    expect(await history(savings.id)).toEqual([
+      { date: '2026-02-10', amount: '30' },
+      { date: '2026-02-20', amount: '25' },
+    ]);
+    expect([await balance(wallet.id), await balance(savings.id)]).toEqual(['60', '25']);
+  });
+
+  it('refuses zero, negative, malformed and over-long amounts and changes nothing', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const transferId = await send(wallet, savings, '30');
+    const before = await legs(transferId);
+
+    for (const body of [
+      { fromAmount: '0' },
+      { fromAmount: '0.00' },
+      { toAmount: '0' },
+      { fromAmount: '-5' },
+      { fromAmount: '1e3' },
+      { fromAmount: 45 },
+      { fromAmount: '1.1234567890123456789' },
+      { fromAmount: '1234567890123456789' },
+      { fromAmount: '40', refAmount: '0' },
+      { fromAmount: '40', toAmount: '41' },
+      { time: 'yesterday' },
+      { note: 'x'.repeat(2049) },
+    ]) {
+      const res = await patch(transferId, body);
+      expect(res.status, JSON.stringify(body).slice(0, 60)).toBe(422);
+    }
+    expect(await legs(transferId)).toEqual(before);
+    expect([await balance(wallet.id), await balance(savings.id)]).toEqual(['70', '30']);
+  });
+
+  it('restores an edited transfer with the edited values', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const transferId = await send(wallet, savings, '30');
+    await patch(transferId, { fromAmount: '45', note: 'edited' });
+
+    await alice.json(`/api/transfers/${transferId}/trash`, { method: 'POST' });
+    expect([await balance(wallet.id), await balance(savings.id)]).toEqual(['100', '0']);
+    expect((await patch(transferId, { fromAmount: '50' })).status).toBe(422);
+    expect((await alice.json(`/api/transfers/${transferId}`)).body).toMatchObject({ fromAmount: '45', trashed: true });
+
+    expect((await alice.json(`/api/transfers/${transferId}/restore`, { method: 'POST' })).status).toBe(204);
+    expect([await balance(wallet.id), await balance(savings.id)]).toEqual(['55', '45']);
+    expect((await alice.json(`/api/transfers/${transferId}`)).body).toMatchObject({
+      fromAmount: '45',
+      toAmount: '45',
+      note: 'edited',
+      trashed: false,
+    });
+  });
 });
 
 describe('deleting transfers', () => {
@@ -1092,6 +1249,80 @@ describe('deleting transfers', () => {
 
   it('answers 404 for an unknown transfer', async () => {
     expect((await alice.json('/api/transfers/missing', { method: 'DELETE' })).status).toBe(404);
+  });
+
+  const transferOf = async (from: { id: string }, to: { id: string }, note: string) =>
+    (
+      await alice.json('/api/transfers', {
+        body: {
+          fromAccountId: from.id,
+          toAccountId: to.id,
+          fromAmount: '10',
+          toAmount: '10',
+          time: '2026-01-10T12:00:00.000Z',
+          note,
+        },
+      })
+    ).body as { transferId: string; fromTransactionId: string; toTransactionId: string };
+  const trash = () => alice.json<{ items: { id: string }[] }>('/api/transactions?trashed=true');
+
+  it('answers 404 to a second delete and 409 after a restore', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const once = await transferOf(wallet, savings, 'once');
+    const back = await transferOf(wallet, savings, 'back');
+    await alice.json(`/api/transfers/${once.transferId}/trash`, { method: 'POST' });
+    await alice.json(`/api/transfers/${back.transferId}/trash`, { method: 'POST' });
+
+    expect((await alice.json(`/api/transfers/${once.transferId}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await alice.json(`/api/transfers/${once.transferId}`, { method: 'DELETE' })).status).toBe(404);
+
+    await alice.json(`/api/transfers/${back.transferId}/restore`, { method: 'POST' });
+    expect((await alice.json(`/api/transfers/${back.transferId}`, { method: 'DELETE' })).status).toBe(409);
+    expect([
+      (await alice.json(`/api/accounts/${wallet.id}`)).body.currentBalance,
+      (await alice.json(`/api/accounts/${savings.id}`)).body.currentBalance,
+    ]).toEqual(['90', '10']);
+  });
+
+  it('leaves the legs of a trashed transfer to the transfer delete: the bulk delete skips them', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const t = await transferOf(wallet, savings, 'pair');
+    await alice.json(`/api/transfers/${t.transferId}/trash`, { method: 'POST' });
+
+    const bulk = await alice.json('/api/transactions/bulk-delete', {
+      body: { ids: [t.fromTransactionId, t.toTransactionId] },
+    });
+    expect(bulk.body).toEqual({ processed: 0, skipped: [t.fromTransactionId, t.toTransactionId] });
+    expect((await trash()).body.items).toHaveLength(2);
+    expect((await alice.json(`/api/transfers/${t.transferId}`)).body.trashed).toBe(true);
+
+    expect((await alice.json(`/api/transfers/${t.transferId}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await trash()).body.items).toHaveLength(0);
+  });
+
+  it('leaves the expired-trash sweep only what is still in the trash', async () => {
+    const wallet = await createAccount(alice, { initialBalance: '100' });
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const gone = await transferOf(wallet, savings, 'gone');
+    const kept = await transferOf(wallet, savings, 'kept');
+    await alice.json(`/api/transfers/${gone.transferId}/trash`, { method: 'POST' });
+    await alice.json(`/api/transfers/${kept.transferId}/trash`, { method: 'POST' });
+    await env.DB.prepare('UPDATE transactions SET deleted_at = ?')
+      .bind(Date.now() - 31 * 24 * 60 * 60 * 1000)
+      .run();
+
+    expect((await alice.json(`/api/transfers/${gone.transferId}`, { method: 'DELETE' })).status).toBe(204);
+    expect(await purgeExpiredTrash(env)).toBe(2);
+    expect(await purgeExpiredTrash(env)).toBe(0);
+    expect((await trash()).body.items).toHaveLength(0);
+    expect((await alice.json(`/api/transfers/${kept.transferId}`)).status).toBe(404);
+    expect((await alice.json(`/api/transfers/${kept.transferId}`, { method: 'DELETE' })).status).toBe(404);
+    expect([
+      (await alice.json(`/api/accounts/${wallet.id}`)).body.currentBalance,
+      (await alice.json(`/api/accounts/${savings.id}`)).body.currentBalance,
+    ]).toEqual(['100', '0']);
   });
 });
 
