@@ -2,6 +2,7 @@ import { Link, useRouter, useRouterState, type ErrorComponentProps } from '@tans
 import { RotateCw } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Button } from '~/components/ui/button';
+import { useMarkHydrated } from '~/hooks/use-mark-hydrated';
 
 /** A dropped connection shows up as a fetch failure; anything else is a server-side problem. */
 function describe(error: unknown): string {
@@ -59,9 +60,11 @@ function LoadFailed({ message, onRetry }: { message: string; onRetry: () => Prom
 
 /**
  * Shown in place of a page whose loader threw. Inside the app shell navigation stays usable, and "Try again"
- * reloads only the page's data.
+ * reloads only the page's data. As the router's default error page it can replace a whole top-level route, so it
+ * sets `data-hydrated` itself.
  */
 export function RouteError({ error, reset }: ErrorComponentProps) {
+  useMarkHydrated();
   const router = useRouter();
   return (
     <PageArea>
@@ -87,8 +90,12 @@ export function PageDataError({ what }: { what: string }) {
   );
 }
 
-/** An address that matches no page, shown inside the shell. */
+/**
+ * An address that matches no page, shown inside the shell. As the router's default not-found page it can replace a
+ * whole top-level route, so it sets `data-hydrated` itself.
+ */
 export function NotFound() {
+  useMarkHydrated();
   return (
     <section aria-labelledby="not-found-title" className="max-w-xl py-8">
       <h1 id="not-found-title" className="text-2xl font-semibold">
