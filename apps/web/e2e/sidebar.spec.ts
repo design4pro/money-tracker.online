@@ -267,6 +267,33 @@ test('the phone sheet starts on its first item and gives focus back when it clos
   await expect(menu).toBeFocused();
 });
 
+test('in the phone sheet the first Escape closes the account menu and the second the sheet', async ({ page }) => {
+  const email = await signUp(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await gotoHydrated(page, '/dashboard');
+  const menuButton = page.getByRole('button', { name: 'Toggle Sidebar' });
+  const sheet = page.getByRole('dialog', { name: 'Sidebar' });
+  await menuButton.click();
+  await expect(sheet).toBeVisible();
+
+  const trigger = sheet
+    .getByRole('navigation', { name: 'User' })
+    .getByRole('button', { name: `${email}, account menu` });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(sheet).toBeVisible();
+  await expect(trigger).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(menuButton).toBeFocused();
+});
+
 test('on a phone the bottom bar and the sheet reach every page, and the sheet closes after each step', async ({
   page,
 }) => {

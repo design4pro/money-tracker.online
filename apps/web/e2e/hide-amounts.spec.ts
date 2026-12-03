@@ -103,6 +103,26 @@ test.describe('on a desktop', () => {
     }
   });
 
+  test('the error page in the shell keeps amounts hidden', async ({ page }) => {
+    await signUp(page);
+    await seed(page);
+    await gotoHydrated(page, '/dashboard');
+    await page.getByRole('button', { name: 'Hide amounts' }).click();
+    await expect(page.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+
+    // The shell's data comes through server functions; with them failing, the next navigation shows the shell's error.
+    await page.route('**/_serverFn/**', (route) => route.abort());
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Accounts' }).click();
+    const main = page.locator('#main');
+    await expect(main.getByRole('alert')).toBeVisible();
+    // The shell's own error: no accounts section, and no email since the session did not load either.
+    await expect(page.getByRole('navigation', { name: 'Accounts' })).toHaveCount(0);
+    const user = page.getByRole('navigation', { name: 'User' });
+    await expect(user.getByRole('button', { name: 'Account menu' })).toBeVisible();
+    await expect(user.getByRole('button', { name: 'Show amounts' })).toBeVisible();
+    await expect(main).not.toContainText(FIGURE);
+  });
+
   test('every page and the chart tooltip are masked, and the fields stay usable', async ({ page }) => {
     await signUp(page);
     await seed(page);
