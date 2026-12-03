@@ -130,8 +130,8 @@ export function DashboardView({
                       <Money amount={worthOf.get(m.month) ?? '0'} currency={currency} />
                     </TableCell>
                     <TableCell className="@max-4xl:hidden">
-                      <Bar percent={barPercent(m.income, trendMax)} color="bg-success" />
-                      <Bar percent={barPercent(m.expense, trendMax)} color="bg-destructive" />
+                      <Bar percent={barPercent(m.income, trendMax)} color="bg-chart-income" />
+                      <Bar percent={barPercent(m.expense, trendMax)} color="bg-chart-expense" />
                     </TableCell>
                   </TableRow>
                 ))}

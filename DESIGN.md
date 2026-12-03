@@ -9,7 +9,7 @@ colors:
   recessed: 'light-dark(oklch(96% 0 0), oklch(15% 0 0))' # ≈ #f2f2f2 / #0b0b0b
   tint: 'light-dark(oklch(97% 0 0), oklch(26.9% 0 0))' # ≈ #f5f5f5 / #262626
   fill: 'light-dark(oklch(92.2% 0 0), oklch(26.9% 0 0))' # ≈ #e5e5e5 / #262626
-  fill-hover: 'light-dark(oklch(96.5% 0 0), oklch(26.9% 0 0))' # ≈ #f3f3f3 / #262626
+  fill-hover: 'light-dark(oklch(96.5% 0 0), oklch(32% 0 0))' # ≈ #f3f3f3 / #333333
   interact: 'light-dark(oklch(87% 0 0), oklch(37.1% 0 0))' # ≈ #d4d4d4 / #404040
   overlay: 'light-dark(oklch(97.5% 0 0), oklch(26.9% 0 0))' # ≈ #f7f7f7 / #262626
   control: 'light-dark(#fff, oklch(20.5% 0 0))' # #ffffff / ≈ #171717
@@ -41,7 +41,7 @@ colors:
   text-link: 'light-dark(oklch(42.4% 0.199 265.638), oklch(70.7% 0.165 254.624))' # ≈ #193cb8 / #51a2ff
   text-info: 'light-dark(oklch(42.4% 0.199 265.638), oklch(70.7% 0.165 254.624))' # ≈ #193cb8 / #51a2ff
   text-brand: 'light-dark(#b04a00, #f6821f)'
-  text-success: 'light-dark(oklch(43.2% 0.095 166.913), oklch(90.5% 0.093 164.15))' # ≈ #006045 / #a4f4cf
+  text-success: 'light-dark(oklch(43.2% 0.095 166.913), oklch(84.5% 0.143 164.978))' # ≈ #006045 / #5ee9b5
   text-danger: 'light-dark(oklch(50.5% 0.213 27.518), oklch(70.4% 0.191 22.216))' # ≈ #c10007 / #ff6467
   text-warning: 'light-dark(oklch(52% 0.14 57.5), oklch(75% 0.183 55.934))' # ≈ #a24f00 / #ff8904
   # Charts: categorical
@@ -224,7 +224,7 @@ Light and dark values below are rounded to hex; `tokens.css` holds the exact okl
 | recessed                          | `bg-recessed` (`bg-muted`, `bg-sidebar`)                               | ≈ #f2f2f2                             | ≈ #0b0b0b                             | sidebar, muted fills, tab lists, filter chips, dialog veil        |
 | tint                              | `bg-tint` (`bg-accent`)                                                | ≈ #f5f5f5                             | ≈ #262626                             | hover on ghost and outline controls and menu items                |
 | fill                              | `bg-fill` (`bg-secondary`, `bg-sidebar-accent`)                        | ≈ #e5e5e5                             | ≈ #262626                             | secondary buttons, selected rows, current sidebar page, skeletons |
-| fill-hover                        | `bg-fill-hover`                                                        | ≈ #f3f3f3                             | ≈ #262626                             | hover on a fill                                                   |
+| fill-hover                        | `bg-fill-hover`                                                        | ≈ #f3f3f3                             | ≈ #333333                             | hover on a fill                                                   |
 | interact                          | `bg-interact`                                                          | ≈ #d4d4d4                             | ≈ #404040                             | pressed state                                                     |
 | overlay                           | `bg-overlay`                                                           | ≈ #f7f7f7                             | ≈ #262626                             | reserved                                                          |
 | control                           | `bg-control`                                                           | #ffffff                               | ≈ #171717                             | inside of inputs, selects, checkboxes, outline buttons            |
@@ -245,7 +245,7 @@ Light and dark values below are rounded to hex; `tokens.css` holds the exact okl
 | text-inactive                     | `text-inactive`                                                        | ≈ #d4d4d4                             | ≈ #525252                             | disabled text only                                                |
 | text-link / text-info             | `text-link`, `text-info`                                               | ≈ #193cb8                             | ≈ #51a2ff                             | links, info text                                                  |
 | text-brand                        | `text-brand`                                                           | #b04a00                               | #f6821f                               | orange as text                                                    |
-| text-success                      | `text-success`                                                         | ≈ #006045                             | ≈ #a4f4cf                             | income, positive change                                           |
+| text-success                      | `text-success`                                                         | ≈ #006045                             | ≈ #5ee9b5                             | income, positive change                                           |
 | text-danger                       | `text-danger` (`text-destructive`)                                     | ≈ #c10007                             | ≈ #ff6467                             | negative level, overdue, destructive                              |
 | text-warning                      | `text-warning`                                                         | ≈ #a24f00                             | ≈ #ff8904                             | notices                                                           |
 
@@ -259,6 +259,8 @@ Where we differ from Kumo, and why:
 - **Brand:** Cloudflare orange in both modes (Kumo's own brand is blue). Text on it is the dark `brand-foreground`, because white on orange is only 2.6:1.
 - **`line-control`:** a mid grey, so every control boundary reaches 3:1. Kumo uses the 10% black `line`, about 1.2:1.
 - **`focus`:** a blue ring drawn 3px wide. Kumo's thin neutral ring is too small for WCAG 2.4.11.
+- **Dark `fill-hover`** is ≈ #333333 (`oklch(32% 0 0)`). Kumo's is ≈ #262626, the same grey as `tint`, `fill` and `overlay` in dark mode, so a hover on them would not show.
+- **Dark `text-success`** is ≈ #5ee9b5, a stronger green than Kumo's ≈ #a4f4cf, so income reads as green rather than mint. It still reaches 4.5:1 on every surface and on its tint.
 - **shadcn `destructive`** points at `text-danger`, not the `danger` solid, because it is used both as text and as a button fill. Button text on it is white in light mode (6.4:1) and #1d0f03 in dark mode (6.5:1).
 
 `apps/web/test/tokens.test.ts` checks these pairs in both modes:
@@ -267,6 +269,7 @@ Where we differ from Kumo, and why:
 - Each status text reaches 4.5:1 on its own tint.
 - `brand-foreground` reaches 4.5:1 on `brand` and `brand-hover`.
 - `line-control` and `focus` reach 3:1 on every surface.
+- In dark mode, `fill-hover` differs from `tint`, `fill` and `overlay`.
 
 ### Chart
 

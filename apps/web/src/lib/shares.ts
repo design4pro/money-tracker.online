@@ -13,8 +13,8 @@ export function largest(values: string[]): string {
   return values.reduce((max, value) => (new Big(value).gt(max) ? value : max), '0');
 }
 
-/** At most this many categories get their own slice; the rest are summed into "Other" (palette order is fixed). */
-export const MAX_SLICES = 7;
+/** At most this many categories get their own slice, one per categorical chart colour; the rest are summed into "Other". */
+export const MAX_SLICES = 6;
 
 export interface Slice<T> {
   key: string;

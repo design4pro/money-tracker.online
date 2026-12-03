@@ -9,16 +9,17 @@ import {
   ChartTooltipContent,
 } from '~/components/ui/chart';
 import { formatMoney, formatPercent } from '~/lib/format';
-import type { Slice } from '~/lib/shares';
+import { MAX_SLICES, type Slice } from '~/lib/shares';
 
-/** Fixed chart palette tokens (DESIGN.md, Colors); series 8 and later share the neutral "other". */
+/** Categorical chart palette (DESIGN.md, Chart); series 7 and later are grouped into the neutral "other". */
 const SERIES_VAR = (series: number | null) =>
-  series === null ? 'var(--mt-chart-other)' : `var(--mt-chart-${series + 1})`;
+  series === null ? 'var(--color-chart-other)' : `var(--chart-${series + 1})`;
 
 /** A share that rounds to zero but is not zero reads "<0.1%", so a real expense never looks like nothing. */
 const shareText = (slice: Slice<never>) =>
   slice.percent === 0 && new Big(slice.amount).gt(0) ? `<${formatPercent(0.1)}` : formatPercent(slice.percent);
 
+/** One shape per series plus the last for "other", so neighbouring swatches differ in shape as well as colour. */
 const SWATCH_SHAPES = [
   'rounded-full',
   'rounded-sm',
@@ -46,7 +47,7 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
             dataKey="value"
             nameKey="key"
             innerRadius="60%"
-            stroke="var(--mt-base)"
+            stroke="var(--card)"
             isAnimationActive={false}
           >
             {slices.map((slice) => (
@@ -63,7 +64,7 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
           <li key={slice.key} className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className={`size-3 shrink-0 ${SWATCH_SHAPES[slice.series ?? 6]}`}
+              className={`size-3 shrink-0 ${SWATCH_SHAPES[slice.series ?? MAX_SLICES]}`}
               style={{ background: SERIES_VAR(slice.series) }}
             />
             <span className="min-w-0 truncate">{slice.label}</span>
@@ -77,8 +78,8 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
 }
 
 const TREND_CONFIG = {
-  income: { label: 'Income', color: 'var(--mt-success)' },
-  expense: { label: 'Expenses (hatched)', color: 'var(--mt-danger)' },
+  income: { label: 'Income', color: 'var(--color-chart-income)' },
+  expense: { label: 'Expenses (hatched)', color: 'var(--color-chart-expense)' },
 } satisfies ChartConfig;
 
 /**
@@ -100,8 +101,8 @@ export function TrendChart({
       <svg width="0" height="0" aria-hidden="true" className="absolute">
         <defs>
           <pattern id="expense-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="6" height="6" fill="var(--mt-danger)" />
-            <rect width="2" height="6" fill="var(--mt-base)" fillOpacity="0.55" />
+            <rect width="6" height="6" fill="var(--color-chart-expense)" />
+            <rect width="2" height="6" fill="var(--card)" fillOpacity="0.55" />
           </pattern>
         </defs>
       </svg>
@@ -141,7 +142,7 @@ export function TrendChart({
               </ul>
             )}
           />
-          <Bar dataKey="income" fill="var(--mt-success)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="income" fill="var(--color-chart-income)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
           <Bar dataKey="expense" fill="url(#expense-hatch)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ChartContainer>

@@ -73,10 +73,10 @@ describe('toSlices', () => {
     expect(slices.map((s) => s.series)).toEqual([0, 1]);
   });
 
-  it('groups the eighth and later categories into "Other"', () => {
+  it('groups the seventh and later categories into "Other"', () => {
     const slices = toSlices(Array.from({ length: 9 }, (_, i) => row(i, '10')));
-    expect(slices).toHaveLength(8);
-    expect(slices[7]).toMatchObject({ label: 'Other', amount: '20', series: null });
+    expect(slices).toHaveLength(7);
+    expect(slices[6]).toMatchObject({ label: 'Other', amount: '30', series: null });
   });
 
   it('has no slices without spending', () => {
