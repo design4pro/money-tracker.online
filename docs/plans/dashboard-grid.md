@@ -10,23 +10,24 @@ The dashboard becomes a grid of card widgets, laid out like the moneymatter.app 
 
 The user gets four widgets, all built from data the API already returns:
 
-- **Net worth**: today's figure, the change in the chosen month, and month-end values. It sits where the demo has Balance trend.
+- **Net worth**: today's figure, the change in the chosen month, and month-end values. It sits where the demo has Balance trend, and stays there until Balance trend exists.
 - **Latest transactions**: payee initials, tags as badges, amount and date, and a link to Transactions.
-- **Cash flow**: the month's net result, Income, Expenses and Saved (savings rate), and an income/expenses bar chart. A 6 or 12 months switch sets how many months the chart covers. A table under the chart holds the same figures.
+- **Cash flow**: the month's net result, Income, Expenses and Saved (savings rate), and an income/expenses bar chart. A 6 or 12 months switch sets how many months the chart covers. It opens on 6. A table under the chart holds the same figures.
 - **Expenses structure**: the month's total spending, a donut with the total in its centre, and a table of categories with share and amount.
 
-The month switcher stays as it is (previous and next month in the header). Hide amounts masks every figure, and nothing moves when it is toggled. The grid has slots ready for the next widgets, but this branch does not build them.
+The period is one month. The month switcher stays as it is (previous and next month in the header). Hide amounts masks every figure, and nothing moves when it is toggled. The grid has slots ready for the next widgets, but this branch does not build them.
 
 Out of scope, each in its own branch:
 
 - `feat/dashboard-cheap-widgets`: Recurring (next 30 days), Budget, Goals, Credit utilization.
 - `feat/analytics-balance-history`: Balance trend. It replaces the body of the Net worth widget.
 - `feat/analytics-category-monthly`: Categories watchlist, and "vs previous period" on Expenses structure.
-- `feat/dashboard-customize`: the Customize sheet (turn widgets on and off, change their order).
+- `feat/dashboard-customize`: the Customize sheet (turn widgets on and off, change their order). Every widget starts on.
+- Multi-month periods ("Last 3 months", "This year" and similar). They need the Phase 2.5 API.
 
 ## Constraints
 
-- **Order.** `fix/ui-followups` is changing `dashboard-view.tsx` and `charts.tsx` right now. It fixes KPI overflow with 11-digit amounts, the Recent transactions card height, the income/expense bar width at 2560px, and legend wrapping on a phone. Start only after it is merged into `staging`. Read its diff first, and carry each of its fixes into the new widgets (see "Carry over from `fix/ui-followups`").
+- **Order.** Implementation starts only after `fix/ui-followups` is merged into `staging`. That branch changes `dashboard-view.tsx`, `charts.tsx` and the shared `Money` component (`components/money.tsx`). It fixes KPI overflow with 11-digit amounts, the Recent transactions card height, the income/expense bar width at 2560px, and legend wrapping on a phone. Read its diff first, and carry each of its fixes into the new widgets (see "Carry over from `fix/ui-followups`"). Use `Money` as that branch leaves it.
 - **shadcn only.** Every component this plan needs is already in `apps/web/src/components/ui`: `card`, `chart`, `table`, `badge`, `avatar`, `toggle-group`, `toggle`, `tooltip`, `button`. Nothing needs `pnpm dlx shadcn@latest add`. If something turns out to be missing, add it with that command from `apps/web`. Never write a component by hand. No file in `components/ui/` changes.
 - **Charts** only through shadcn `Chart` (`components/ui/chart.tsx`, Recharts). The Chart Text Rule applies: every chart has a table or list with the same figures next to it.
 - **Colour.** Kumo semantic tokens only: no palette classes, no hex values, no `dark:` colour classes (`test/colour-rules.test.ts`).
@@ -69,16 +70,22 @@ Out of scope, each in its own branch:
 
 ## Decisions
 
-These are made in this plan. The owner may overrule them (see "Questions for the owner").
+The owner settled these on 2026-12-03:
 
-- **The period is one month.** `MonthNav` stays the period switcher, with no change to its look.
-  - Multi-month presets (3 months, this year) need spending by category over a range. That API arrives with Phase 2.5.
-  - Summing 3 months for Cash flow while Expenses structure shows 1 month would mix two periods on one page.
-- **The toggle group sets the Cash flow history.** It lives in the Cash flow header and offers "6 months" and "12 months". It is saved in the URL as `?months=12` (no parameter means 6), so a reload or a shared link keeps it. It is placed next to the chart it changes, not at page level, because it changes only that chart.
-- **Net worth becomes a widget**, in the Balance trend slot. The KPI strip goes away, as in the demo:
+1. **Net worth:** a Net worth widget fills the Balance trend slot until Balance trend exists.
+2. **Cash flow history:** opens on 6 months; 12 months is the other choice.
+3. **Period:** one month only for now; multi-month presets come with the Phase 2.5 API.
+4. **Columns at 1280px:** 2, not the demo's 3.
+5. **Default widgets once Customize exists:** every widget is on.
+
+What follows from them, and the layout choices made in this plan:
+
+- **`MonthNav` stays the period switcher** (decision 3), with no change to its look. Multi-month presets need spending by category over a range, and that API arrives with Phase 2.5. Summing 3 months for Cash flow while Expenses structure shows 1 month would also mix two periods on one page.
+- **The toggle group sets the Cash flow history** (decision 2). It lives in the Cash flow header and offers "6 months" and "12 months". It is saved in the URL as `?months=12`, and no parameter means 6, so a reload or a shared link keeps it. It sits next to the chart it changes, not at page level, because it changes only that chart.
+- **The KPI strip goes away** (decision 1), as in the demo:
   - Income, Expenses and Net result move into Cash flow.
-  - Net worth would otherwise vanish from the dashboard, so it gets its own widget.
-- **Columns follow the content width, not the window.** The sidebar can be resized up to 800px, so the window width says little about the space left for the grid. The grid is a named container (`@container/dashboard`) and gains columns at fixed content widths:
+  - Net worth moves into its own widget, in the Balance trend slot.
+- **Columns follow the content width, not the window** (decision 4). The sidebar can be resized up to 800px, so the window width says little about the space left for the grid. The grid is a named container (`@container/dashboard`) and gains columns at fixed content widths:
 
   | Content width   | Columns | Typical window (default 20rem sidebar) |
   | --------------- | ------- | -------------------------------------- |
@@ -87,7 +94,7 @@ These are made in this plan. The owner may overrule them (see "Questions for the
   | 72rem (1152px)  | 3       | 1920px                                 |
   | 120rem (1920px) | 4       | 2560px                                 |
 
-  At 1280px we show 2 columns where the demo shows 3. Three columns would leave each card about 290px wide: too narrow for a 4-column table and 11-digit amounts. The demo shows the cost, with titles wrapping and names cut off.
+  Three columns at 1280px would leave each card about 290px wide: too narrow for a 4-column table and 11-digit amounts. The demo shows the cost, with titles wrapping and names cut off.
 
 - **Spans** come from one table in `dashboard-grid.tsx`, so that later widgets only add a row to it. The grid has no gaps at any column count:
 
@@ -100,6 +107,7 @@ These are made in this plan. The owner may overrule them (see "Questions for the
 
   The rows are: 2 columns: NW | LT CF | ES. 3 columns: NW LT | CF ES. 4 columns: NW LT CF | ES (full width; the ring and the table sit side by side, as on Analytics).
 
+- **Every widget shows by default** (decision 5). `DASHBOARD_LAYOUT` lists every built widget, and the grid renders all of them. Customize will later store which ones are off; with nothing stored, all are on.
 - **Cards in a row share a height** (the grid's default stretch). Each card's panel (`CardContent`) gets `flex-1`, so the panel fills the card.
 - **No income/expense split bar.** The demo has one, but `Progress` is orange, and orange means "act" here (The Orange Means Act Rule). The Income, Expenses and Saved figures already say the same thing as text.
 - **Analytics stays the same.** Its two cards move out of `dashboard-view.tsx` into their own file, and their output does not change.
@@ -178,7 +186,7 @@ Pure functions, using big.js, with no React.
 ### New: `components/dashboard/cash-flow-widget.tsx`
 
 - Title "Cash flow". Action:
-  - A `ToggleGroup` (`type="single"`, `variant="outline"`, `size="sm"`, `aria-label="Months shown"`) with items "6M" and "12M", each with `aria-label` "6 months" and "12 months".
+  - A `ToggleGroup` (`type="single"`, `variant="outline"`, `size="sm"`, `aria-label="Months shown"`) with items "6M" and "12M", each with `aria-label` "6 months" and "12 months". "6M" is on when `months` is absent.
   - Then `WidgetLink` to `/analytics` with the current `month`, "Open analytics".
   - When Radix sends an empty value (a click on the item that is already on), ignore it.
   - On change, call `navigate({ to: '/dashboard', search: (prev) => ({ ...prev, months: value === '12' ? 12 : undefined }) })`.
@@ -232,7 +240,7 @@ Pure functions, using big.js, with no React.
 ### New: `components/dashboard/dashboard-grid.tsx`
 
 - `type DashboardWidgetId = 'net-worth' | 'latest-transactions' | 'cash-flow' | 'expenses-structure'`.
-- `DASHBOARD_LAYOUT: { id: DashboardWidgetId; span: 'one' | 'wide' | 'full' }[]`, in this order: net-worth (wide), latest-transactions (one), cash-flow (one), expenses-structure (full).
+- `DASHBOARD_LAYOUT: { id: DashboardWidgetId; span: 'one' | 'wide' | 'full' }[]`, in this order: net-worth (wide), latest-transactions (one), cash-flow (one), expenses-structure (full). Every widget in it is shown.
 - `SPAN_CLASS`: literal class strings, so Tailwind finds them:
   - `one: ''`
   - `wide: '@3xl/dashboard:col-span-2'`
@@ -287,12 +295,13 @@ After rebasing, check that each fix still holds in its new home:
 | Recent transactions card height    | Latest transactions widget (count and row height)                |
 | Income/expense bar width at 2560px | `TrendChart` (unchanged by this plan, so it holds on both pages) |
 | Phone legend wrapping              | `TrendChart` legend (unchanged)                                  |
+| Changes to the shared `Money`      | Every figure in the four widgets, since all go through `Money`   |
 
 ## Steps
 
 Write the tests in each commit first. Each commit passes `pnpm -F @mt/web exec tsc --noEmit && pnpm -F @mt/web test`.
 
-0. **Rebase.** Wait for `fix/ui-followups` to merge. Then cut `feat/dashboard-grid` from `origin/staging` and read that branch's diff for `dashboard-view.tsx` and `charts.tsx`. Take baseline screenshots of `/dashboard` and `/analytics` at 375, 1280, 1920 and 2560, light and dark, with the review-env seed (`node .claude/skills/review-env/seed.mts <url>`, and again with `--extreme`).
+0. **Rebase.** Wait for `fix/ui-followups` to merge. Then cut `feat/dashboard-grid` from `origin/staging` and read that branch's diff for `dashboard-view.tsx`, `charts.tsx` and `money.tsx`. Take baseline screenshots of `/dashboard` and `/analytics` at 375, 1280, 1920 and 2560, light and dark, with the review-env seed (`node .claude/skills/review-env/seed.mts <url>`, and again with `--extreme`).
 1. **Figures and format.** Add `lib/dashboard-figures.ts`, `formatChangePercent` and their unit tests.
 2. **Latest items.** Add `lib/latest-transactions.ts` and its unit tests.
 3. **Move the Analytics cards.**
@@ -368,7 +377,7 @@ Tests:
 1. **The four widgets show the month's figures.**
    - Net worth "USD 1,735.00".
    - Cash flow: Income "+USD 300.00", Expenses "−USD 40.00", Saved "86.7%", and a "vs previous month" badge.
-   - The cash flow table has 6 body rows.
+   - The cash flow table has 6 body rows, and the 6M item has `data-state="on"`.
    - Expenses structure: total "USD 40.00", with Food & drinks at 100%.
    - Latest transactions: "Corner shop" with a "household" badge, and one "Transfer" row.
 2. **12M and the month switcher.**
@@ -417,7 +426,7 @@ Tests:
   - Step 3 is a pure move and must leave the Analytics screenshots and tests unchanged.
   - The hide-amounts Analytics tooltip test covers `TrendChart`.
 - **`MonthNav` on Budget and Analytics.** Its links now keep other search parameters. `budget.spec.ts` and the Analytics month switch in `hide-amounts.spec.ts` must pass. Click through both pages once by hand.
-- **Merge conflicts with `fix/ui-followups`**, since both rewrite the same two files. We avoid them by starting after it merges. If it is still open when this branch starts, stop and ask the lead.
+- **Merge conflicts with `fix/ui-followups`**, since both change `dashboard-view.tsx` and `charts.tsx`, and it also changes `Money`, which every widget uses. We avoid them by starting after it merges. If it is still open when this branch starts, stop and ask the lead.
 - **Long amounts in narrow cards.** 11-digit amounts in a 1-column card at 375px. The `--extreme` seed check and the "no sideways scroll" e2e catch an overflow.
 - **Things move on Hide amounts.** Headline lines, Badge positions or card heights could shift. The `[data-widget]` and figure box comparison in `hide-amounts.spec.ts` catches it at three widths.
 - **Rows grow tall at 12M.** The Cash flow table gets 12 rows, and Expenses structure stretches to match in the same row. This is accepted: the table is the chart's text. Check the 1920 screenshot.
@@ -427,9 +436,10 @@ Tests:
 ## Acceptance
 
 - [ ] Branched from `origin/staging` after `fix/ui-followups` merged. PR into `staging`.
-- [ ] `/dashboard` shows Net worth, Latest transactions, Cash flow and Expenses structure as LayerCard regions, in that order, with no KPI strip.
-- [ ] The grid has 1, 2, 3 and 4 columns at content widths below 48rem, from 48rem, from 72rem and from 120rem, with the spans from "Decisions" and no gaps (checked by `dashboard-layout.spec.ts`).
-- [ ] Cash flow shows net, Income, Expenses and Saved, the bar chart, and the "Income and expenses by month" table. 6M/12M changes the months, is kept in `?months=12`, and survives a month change and a reload.
+- [ ] `/dashboard` shows Net worth, Latest transactions, Cash flow and Expenses structure as LayerCard regions, in that order, with no KPI strip. All four show; none can be turned off yet.
+- [ ] The grid has 1, 2, 3 and 4 columns at content widths below 48rem, from 48rem, from 72rem and from 120rem (2 columns at a 1280px window), with the spans from "Decisions" and no gaps (checked by `dashboard-layout.spec.ts`).
+- [ ] The period is one month, set by `MonthNav`.
+- [ ] Cash flow shows net, Income, Expenses and Saved, the bar chart, and the "Income and expenses by month" table. It opens on 6M. 6M/12M changes the months, is kept in `?months=12`, and survives a month change and a reload.
 - [ ] Expenses structure shows the total, a donut with the total in its centre, and a table with a swatch, share and amount per slice.
 - [ ] Latest transactions shows initials avatars, tag badges, one row per transfer, amounts through `Money`, and a link to Transactions.
 - [ ] Every chart has a table with the same figures. Charts are not Tab stops (`a11y.spec.ts`).
@@ -443,11 +453,3 @@ Tests:
 - [ ] Every e2e test in the changed specs runs in under 10 seconds.
 - [ ] DESIGN.md (Grids, Cards, Chart) and PARITY.md section 11 are updated.
 - [ ] `pnpm format:check && pnpm typecheck && pnpm test && pnpm -F @mt/web e2e` pass.
-
-## Questions for the owner
-
-1. **Net worth in the Balance trend slot.** Show a Net worth widget (figure, change in the month, month-end table) until Balance trend has its API? Or leave net worth off the dashboard until then? The plan keeps it.
-2. **Cash flow history default.** Should it open on 6 months, as the demo and today's dashboard do, or on 12? The plan uses 6.
-3. **One-month period.** Is it fine to ship with a one-month period only, and add "Last 3 months", "This year" and similar presets with the Phase 2.5 API? Adding them now would need an API change in this branch.
-4. **2 columns at 1280px.** The demo shows 3 columns at 1280px; we show 2, because 3 would leave each card about 290px wide. Accept, or match the demo?
-5. **Default widgets once Customize exists (Phase 2.7).** Should every built widget be on by default, in the demo's order? Or should a new user start with a smaller set?
