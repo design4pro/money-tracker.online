@@ -195,9 +195,9 @@ export function MainNav({
         : undefined,
   });
   const onAccount = accountId !== undefined && shownAccountIds.includes(accountId);
-  // Tooltips only in the rail, where the labels are clipped. Elsewhere a tooltip layer would take the first Escape
-  // in the phone sheet.
-  const inRail = useInRail();
+  // shadcn shows the tooltips only in the rail, where the labels are clipped; they stay in the tree on desktop, so a
+  // toggle keeps the focused link. Phones get none: a tooltip layer would take the first Escape in the sheet.
+  const { isMobile } = useSidebar();
   return (
     <SidebarGroup className={RAIL_GROUP}>
       <SidebarGroupContent>
@@ -212,7 +212,7 @@ export function MainNav({
                 <SidebarMenuItem key={item.to}>
                   <SidebarMenuButton
                     asChild
-                    tooltip={inRail ? item.label : undefined}
+                    tooltip={isMobile ? undefined : item.label}
                     isActive={!section && isPathActive(item.to, pathname)}
                     className={cn(
                       RAIL_BUTTON,
@@ -258,6 +258,7 @@ function UserNav({
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const inSettings = isSettingsPath(pathname);
   const inRail = useInRail();
+  const { isMobile } = useSidebar();
   // Keyed, so React moves the two elements rather than remounting them.
   const menu = <UserMenu key="menu" email={email} width={width} onWidthChange={onWidthChange} />;
   const hide = <HideAmountsButton key="hide" />;
@@ -267,7 +268,7 @@ function UserNav({
         <SidebarMenuItem>
           <SidebarMenuButton
             asChild
-            tooltip={inRail ? 'Settings' : undefined}
+            tooltip={isMobile ? undefined : 'Settings'}
             isActive={inSettings}
             className={cn(RAIL_BUTTON, 'data-[active=true]:[&>svg]:text-brand', CURRENT_PILL)}
           >
@@ -288,6 +289,37 @@ function UserNav({
       </div>
     </nav>
   );
+}
+
+/**
+ * A toggle between the expanded sidebar and the rail can take focus from the sidebar: it removes or hides parts (an
+ * account row, say, then Ctrl+B) and moves the user menu. A moved part gets focus back; for a removed or hidden one,
+ * focus goes to the header's sidebar button instead of falling to <body>. Focus elsewhere, or none, stays where it
+ * is.
+ */
+function useRailFocusRescue(inRail: boolean) {
+  // The sidebar element that last took focus; null once focus moves to an element outside the sidebar.
+  const focused = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      const inside = target instanceof HTMLElement && document.getElementById(SIDEBAR_ID)?.contains(target);
+      focused.current = inside ? target : null;
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
+  const wasInRail = useRef(inRail);
+  useEffect(() => {
+    const toggled = inRail !== wasInRail.current;
+    wasInRail.current = inRail;
+    const element = focused.current;
+    if (!toggled || !element) return;
+    const active = document.activeElement;
+    if (active && active !== element && active !== document.body) return;
+    const shown = element.isConnected && element.getClientRects().length > 0;
+    (shown ? element : document.querySelector<HTMLElement>('[data-sidebar="trigger"]'))?.focus();
+  }, [inRail]);
 }
 
 /** A router link that never sets `aria-current`: the logo leads to the dashboard but is not its navigation item. */
@@ -325,22 +357,7 @@ export function AppSidebar({
   const { setOpenMobile } = useSidebar();
   useEffect(() => setOpenMobile(false), [href, setOpenMobile]);
   const inRail = useInRail();
-  // Focus rescue: collapsing to the rail removes or hides what had focus (an account row, say, then Ctrl+B), so
-  // focus moves to the header's sidebar button instead of falling to <body>.
-  const wasInRail = useRef(inRail);
-  useEffect(() => {
-    if (inRail && !wasInRail.current) {
-      const active = document.activeElement;
-      const lost =
-        active === null ||
-        active === document.body ||
-        (active instanceof HTMLElement &&
-          !!document.getElementById(SIDEBAR_ID)?.contains(active) &&
-          active.getClientRects().length === 0);
-      if (lost) document.querySelector<HTMLElement>('[data-sidebar="trigger"]')?.focus();
-    }
-    wasInRail.current = inRail;
-  }, [inRail]);
+  useRailFocusRescue(inRail);
   // The main nav and the accounts section both need these, to agree on whether the current account's row shows.
   const [closedGroups, setClosedGroups] = useState(sidebarState.closedGroups);
   const [hideZero, setHideZero] = useState(sidebarState.hideZero);

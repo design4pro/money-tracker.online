@@ -17,10 +17,11 @@ export const CURRENT_PILL =
 
 /**
  * Buttons in the icon rail: 36px squares (44px on touch) instead of shadcn's forced 32px, so they match the rows of
- * the expanded sidebar. Pass it to every `SidebarMenuButton` the rail shows.
+ * the expanded sidebar. The 16px gap pushes the clipped label past the button's edge, so no sliver of it shows. Pass
+ * it to every `SidebarMenuButton` the rail shows.
  */
 export const RAIL_BUTTON =
-  'group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-2.5! pointer-coarse:group-data-[collapsible=icon]:size-11! pointer-coarse:group-data-[collapsible=icon]:p-3.5!';
+  'group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:gap-4 group-data-[collapsible=icon]:p-2.5! pointer-coarse:group-data-[collapsible=icon]:size-11! pointer-coarse:group-data-[collapsible=icon]:p-3.5!';
 
 /** Whether the desktop sidebar shows as the icon rail. Phones always get the full tree in the sheet. */
 export function useInRail(): boolean {

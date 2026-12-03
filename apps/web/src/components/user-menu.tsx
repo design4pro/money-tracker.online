@@ -66,7 +66,7 @@ export function UserMenu({
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               aria-label={email ? `${email}, account menu` : 'Account menu'}
-              tooltip={inRail ? (email ?? 'Account') : undefined}
+              tooltip={isMobile ? undefined : (email ?? 'Account')}
               className={cn(
                 'data-[state=open]:bg-sidebar-accent/50 data-[state=open]:hover:bg-sidebar-accent/50',
                 RAIL_BUTTON,
