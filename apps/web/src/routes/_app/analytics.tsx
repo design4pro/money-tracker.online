@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { CashFlowCard, SpendingCard } from '~/components/dashboard-view';
 import { MonthNav } from '~/components/month-nav';
+import { PageDataError } from '~/components/route-status';
 import { getOverviewFn, listCategoriesFn } from '~/server/api';
 
 import { MONTH_PATTERN } from '@mt/shared';
@@ -27,7 +28,7 @@ export const Route = createFileRoute('/_app/analytics')({
 function AnalyticsPage() {
   const { overview, categories } = Route.useLoaderData();
 
-  if (!overview) return <p role="alert">Analytics could not be loaded. Try again.</p>;
+  if (!overview) return <PageDataError what="Analytics" />;
   if (!overview.currencyCode) {
     return (
       <>

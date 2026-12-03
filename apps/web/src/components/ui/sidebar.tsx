@@ -148,6 +148,8 @@ function Sidebar({
   collapsible?: 'offcanvas' | 'icon' | 'none';
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  // What had focus when the phone sheet opened, so closing it can give focus back.
+  const sheetOpener = React.useRef<HTMLElement | null>(null);
 
   if (collapsible === 'none') {
     return (
@@ -175,6 +177,25 @@ function Sidebar({
             } as React.CSSProperties
           }
           side={side}
+          // Accessibility deviation from shadcn: focus starts on the sheet's first item, the logo link. Radix skips
+          // links when it picks where to start, so it would land on the first button further down.
+          onOpenAutoFocus={(event) => {
+            const active = document.activeElement;
+            sheetOpener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+            const first = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('a[href], button');
+            if (!first) return;
+            event.preventDefault();
+            first.focus();
+          }}
+          // Accessibility deviation from shadcn: on close, focus goes back to what opened the sheet, or to the
+          // sidebar trigger. Radix returns it to its own Trigger, which this sheet does not use, so it fell to <body>.
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const target = [sheetOpener.current, document.querySelector<HTMLElement>('[data-sidebar="trigger"]')].find(
+              (element) => element?.isConnected,
+            );
+            target?.focus();
+          }}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Sidebar</SheetTitle>

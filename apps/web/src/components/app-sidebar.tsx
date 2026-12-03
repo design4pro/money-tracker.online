@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { avatarLetter } from '~/components/account-avatar';
 import { Logo } from '~/components/logo';
 import { AccountsSection } from '~/components/sidebar-accounts';
+import { CURRENT_PILL, SidebarTip } from '~/components/sidebar-parts';
 import { Avatar, AvatarFallback } from '~/components/ui/avatar';
 import { Button } from '~/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
@@ -23,7 +24,6 @@ import {
   SidebarSeparator,
   useSidebar,
 } from '~/components/ui/sidebar';
-import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip';
 import { authClient } from '~/lib/auth-client';
 import {
   isPathActive,
@@ -40,7 +40,7 @@ import type { AccountDto } from '@mt/shared';
 
 /**
  * Planning: a section without a page of its own. It opens by itself on Budget, Goals and Recurring; a choice the
- * user makes is remembered. While closed on one of those pages it carries the current fill; while open, the
+ * user makes is remembered. While closed on one of those pages it carries the current pill; while open, the
  * current sub-item does, and Planning keeps only its brand icon.
  */
 function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname: string; initialOpen: boolean }) {
@@ -66,7 +66,11 @@ function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname
           <SidebarMenuButton
             isActive={onPlanningPage && !open}
             aria-current={onPlanningPage ? 'true' : undefined}
-            className={cn('data-[state=open]:hover:bg-sidebar-accent/50', onPlanningPage && 'font-medium')}
+            className={cn(
+              'data-[state=open]:hover:bg-sidebar-accent/50',
+              CURRENT_PILL,
+              onPlanningPage && 'font-medium',
+            )}
           >
             <Icon aria-hidden="true" className={cn(onPlanningPage && 'text-brand')} />
             <span>{item.label}</span>
@@ -83,7 +87,7 @@ function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname
                 <SidebarMenuSubButton
                   asChild
                   isActive={isPathActive(child.to, pathname)}
-                  className="h-9 data-[active=true]:font-medium pointer-coarse:h-11"
+                  className={cn('h-9 data-[active=true]:font-medium pointer-coarse:h-11', CURRENT_PILL)}
                 >
                   <Link to={child.to}>
                     <span>{child.label}</span>
@@ -100,7 +104,7 @@ function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname
 
 /**
  * Primary navigation: five items, Planning holding Budget, Goals and Recurring. The router sets `aria-current` on
- * the open page; `isActive` fills its row and turns its icon brand orange, as in the bottom navigation.
+ * the open page; `isActive` raises its row as a pill and turns its icon brand orange, as in the bottom navigation.
  */
 export function MainNav({ planningOpen = false }: { planningOpen?: boolean }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -117,7 +121,7 @@ export function MainNav({ planningOpen = false }: { planningOpen?: boolean }) {
                   <SidebarMenuButton
                     asChild
                     isActive={isPathActive(item.to, pathname)}
-                    className="data-[active=true]:[&>svg]:text-brand"
+                    className={cn('data-[active=true]:[&>svg]:text-brand', CURRENT_PILL)}
                   >
                     <Link to={item.to}>
                       <item.icon aria-hidden="true" />
@@ -134,16 +138,25 @@ export function MainNav({ planningOpen = false }: { planningOpen?: boolean }) {
   );
 }
 
-/** Settings, then the signed-in user with a "Sign out" button. */
+/** Settings, then the signed-in user with a "Sign out" button, or only "Sign out" when the session did not load. */
 function UserNav({ email }: { email?: string }) {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const inSettings = isSettingsPath(pathname);
+  const signOut = async () => {
+    await authClient.signOut();
+    await router.invalidate();
+    await router.navigate({ to: '/login' });
+  };
   return (
     <nav aria-label="User">
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton asChild isActive={inSettings} className="data-[active=true]:[&>svg]:text-brand">
+          <SidebarMenuButton
+            asChild
+            isActive={inSettings}
+            className={cn('data-[active=true]:[&>svg]:text-brand', CURRENT_PILL)}
+          >
             {/* "page" on Settings itself, "true" (current section) on its sub-pages. */}
             <Link
               to="/settings"
@@ -156,38 +169,37 @@ function UserNav({ email }: { email?: string }) {
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
-      <div className="mt-1 flex h-9 items-center gap-2 px-2 pointer-coarse:h-11">
-        {email && (
-          <>
-            <Avatar aria-hidden="true" className="size-5">
-              <AvatarFallback className="bg-fill text-xs font-medium text-default">
-                {avatarLetter(email)}
-              </AvatarFallback>
-            </Avatar>
-            <span className="min-w-0 flex-1 truncate text-sm text-subtle" title={email}>
-              {email}
-            </span>
-          </>
-        )}
-        <Tooltip>
-          <TooltipTrigger asChild>
+      {email ? (
+        <div className="mt-1 flex h-9 items-center gap-2 px-2 pointer-coarse:h-11">
+          <Avatar aria-hidden="true" className="size-5">
+            <AvatarFallback className="bg-fill text-xs font-medium text-default">{avatarLetter(email)}</AvatarFallback>
+          </Avatar>
+          <span className="min-w-0 flex-1 truncate text-sm text-subtle" title={email}>
+            {email}
+          </span>
+          <SidebarTip label="Sign out">
             <Button
               variant="ghost"
               size="icon-sm"
               aria-label="Sign out"
               className="ml-auto hover:bg-sidebar-accent/50"
-              onClick={async () => {
-                await authClient.signOut();
-                await router.invalidate();
-                await router.navigate({ to: '/login' });
-              }}
+              onClick={signOut}
             >
               <LogOut aria-hidden="true" />
             </Button>
-          </TooltipTrigger>
-          <TooltipContent>Sign out</TooltipContent>
-        </Tooltip>
-      </div>
+          </SidebarTip>
+        </div>
+      ) : (
+        // Without the session there is no email to show beside the icon, so the button says what it does.
+        <SidebarMenu className="mt-1">
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={signOut}>
+              <LogOut aria-hidden="true" />
+              Sign out
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      )}
     </nav>
   );
 }
@@ -218,7 +230,7 @@ export function AppSidebar({
         {/* The same 3px focus ring as the sidebar rows, instead of the browser's outline. */}
         <Link
           to="/dashboard"
-          className="flex h-9 items-center rounded-md px-2 ring-sidebar-ring outline-hidden focus-visible:ring-[3px]"
+          className="flex h-9 items-center rounded-md px-2 ring-sidebar-ring outline-hidden focus-visible:ring-[3px] pointer-coarse:h-11"
         >
           {/* The mark's ring starts 3px inside the lockup; pulled back, it lines up with the row icons at 24px. */}
           <Logo className="-ml-0.75" />

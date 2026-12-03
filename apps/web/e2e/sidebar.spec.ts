@@ -103,7 +103,8 @@ test('without accounts the section invites to add one, and the link opens the di
   await navigateTo(page, 'Dashboard');
   const accounts = page.getByRole('navigation', { name: 'Accounts' });
   await expect(accounts).toContainText('Your accounts show up here.');
-  await accounts.getByRole('link', { name: 'Add an account' }).click();
+  const link = accounts.getByRole('link', { name: 'Add an account' });
+  await link.click();
 
   const dialog = page.getByRole('dialog', { name: 'Add account' });
   await expect(dialog).toBeVisible();
@@ -111,6 +112,8 @@ test('without accounts the section invites to add one, and the link opens the di
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/accounts$/);
+  // Focus goes back to the link that opened the dialog.
+  await expect(link).toBeFocused();
 });
 
 test('"Hide zero balances" hides zero accounts and says how many', async ({ page }) => {
@@ -128,6 +131,56 @@ test('"Hide zero balances" hides zero accounts and says how many', async ({ page
   await accounts.getByRole('button', { name: 'Show 1 zero-balance account' }).click();
   await expect(accounts.getByRole('link', { name: /Jar/ })).toBeVisible();
   await expect(accounts.getByRole('button', { name: /zero-balance/ })).toBeHidden();
+  // The button is gone; focus moves to the account it brought back.
+  await expect(accounts.getByRole('link', { name: /Jar/ })).toBeFocused();
+});
+
+test('a collapsed sidebar and hidden zero balances survive a reload', async ({ page }) => {
+  await signUp(page);
+  await addTypedAccount(page, 'Wallet', 'Cash', '250');
+  await addTypedAccount(page, 'Jar', 'Cash', '0');
+  const hydration = watchHydration(page);
+  const sidebar = page.locator('[data-slot=sidebar][data-state]');
+  const accounts = page.getByRole('navigation', { name: 'Accounts' });
+
+  await accounts.getByRole('button', { name: 'Account list options' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Hide zero balances' }).click();
+  await expect(accounts.getByRole('link', { name: /Jar/ })).toBeHidden();
+  await page.keyboard.press('ControlOrMeta+b');
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
+  await page.keyboard.press('ControlOrMeta+b');
+  await expect(sidebar).toHaveAttribute('data-state', 'expanded');
+  await expect(accounts.getByRole('button', { name: 'Show 1 zero-balance account' })).toBeVisible();
+  await expect(accounts.getByRole('link', { name: /Jar/ })).toBeHidden();
+  expect(hydration).toEqual([]);
+});
+
+test('the phone sheet starts on its first item and gives focus back when it closes', async ({ page }) => {
+  await signUp(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await gotoHydrated(page, '/dashboard');
+  const menu = page.getByRole('button', { name: 'Toggle Sidebar' });
+  const sheet = page.getByRole('dialog', { name: 'Sidebar' });
+
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('link', { name: 'money-tracker.online' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(menu).toBeFocused();
+
+  // With a tooltip showing, one Escape still closes the sheet.
+  await menu.click();
+  await sheet.getByRole('button', { name: 'Account list options' }).focus();
+  await expect(page.locator('[data-slot=tooltip-content]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(menu).toBeFocused();
 });
 
 test('on a phone the bottom bar and the sheet reach every page, and the sheet closes after each step', async ({

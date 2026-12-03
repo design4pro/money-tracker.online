@@ -1,9 +1,10 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import Big from 'big.js';
 import { ChevronRight, Ellipsis, Plus } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
 import { Money } from '~/components/money';
+import { CURRENT_PILL, SidebarTip } from '~/components/sidebar-parts';
 import { Button } from '~/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import {
@@ -22,7 +23,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '~/components/ui/sidebar';
-import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip';
 import { groupAccounts, type AccountGroup, type GroupTotal as Total } from '~/lib/account-groups';
 import { updateSidebarCookie, type SidebarState } from '~/lib/sidebar-state';
 
@@ -88,8 +88,13 @@ function AccountGroupItem({
             <SidebarMenu>
               {group.accounts.map((account) => (
                 <SidebarMenuItem key={account.id}>
-                  <SidebarMenuButton asChild isActive={account.id === currentAccountId}>
-                    <Link to="/transactions" search={{ accountId: account.id }} className="gap-2">
+                  <SidebarMenuButton asChild isActive={account.id === currentAccountId} className={CURRENT_PILL}>
+                    <Link
+                      to="/transactions"
+                      search={{ accountId: account.id }}
+                      data-account-id={account.id}
+                      className="gap-2"
+                    >
                       <AccountAvatar id={account.id} name={account.name} />
                       <span className="min-w-0 flex-1 truncate" title={account.name}>
                         {account.name}
@@ -110,19 +115,12 @@ function AccountGroupItem({
   );
 }
 
-/** An icon button with a tooltip holding its name. */
-function IconTip({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 /**
  * Active accounts grouped by type, each group with its total in the base currency. The section remembers closed
  * groups and "Hide zero balances" in the sidebar cookie, so the server renders the same state.
+ *
+ * "Show N zero-balance accounts" disappears once pressed, so focus moves on: to the first account it brought back,
+ * or, when that one sits in a closed group, to "Account list options", where the setting lives.
  */
 export function AccountsSection({
   accounts,
@@ -135,6 +133,10 @@ export function AccountsSection({
 }) {
   const [closedGroups, setClosedGroups] = useState(sidebarState.closedGroups);
   const [hideZero, setHideZero] = useState(sidebarState.hideZero);
+  const navRef = useRef<HTMLElement>(null);
+  const optionsRef = useRef<HTMLButtonElement>(null);
+  // The accounts listed before "Show N zero-balance accounts" was pressed; null when there is no focus to move.
+  const shownBefore = useRef<Set<string> | null>(null);
   const currentAccountId = useRouterState({
     select: (state) =>
       state.location.pathname === '/transactions'
@@ -149,6 +151,19 @@ export function AccountsSection({
     setHideZero(next);
     updateSidebarCookie({ hideZero: next });
   };
+  const showZero = () => {
+    const links = navRef.current?.querySelectorAll<HTMLElement>('[data-account-id]') ?? [];
+    shownBefore.current = new Set(Array.from(links, (link) => link.dataset.accountId ?? ''));
+    changeHideZero(false);
+  };
+  useEffect(() => {
+    const before = shownBefore.current;
+    if (hideZero || !before) return;
+    shownBefore.current = null;
+    const links = navRef.current?.querySelectorAll<HTMLElement>('[data-account-id]') ?? [];
+    const revealed = Array.from(links).find((link) => !before.has(link.dataset.accountId ?? ''));
+    (revealed ?? optionsRef.current)?.focus();
+  }, [hideZero]);
   const changeGroup = (key: string, open: boolean) => {
     const next = open ? closedGroups.filter((k) => k !== key) : [...closedGroups, key];
     setClosedGroups(next);
@@ -160,7 +175,7 @@ export function AccountsSection({
       variant="ghost"
       size="sm"
       className="w-full justify-start px-2 text-caption font-normal text-subtle hover:bg-sidebar-accent/50"
-      onClick={() => changeHideZero(false)}
+      onClick={showZero}
     >
       Show {hiddenCount} zero-balance {hiddenCount === 1 ? 'account' : 'accounts'}
     </Button>
@@ -168,7 +183,7 @@ export function AccountsSection({
 
   return (
     <SidebarGroup>
-      <nav aria-label="Accounts">
+      <nav ref={navRef} aria-label="Accounts">
         <div className="flex h-8 items-center gap-1 pointer-coarse:h-11">
           {/* The nav's own label names the landmark; a heading here would duplicate the page's "Accounts" heading. */}
           <SidebarGroupLabel
@@ -178,13 +193,19 @@ export function AccountsSection({
             Accounts
           </SidebarGroupLabel>
           <DropdownMenu>
-            <IconTip label="Account list options">
+            <SidebarTip label="Account list options">
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label="Account list options" className={ICON_BUTTON}>
+                <Button
+                  ref={optionsRef}
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Account list options"
+                  className={ICON_BUTTON}
+                >
                   <Ellipsis aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
-            </IconTip>
+            </SidebarTip>
             <DropdownMenuContent align="end">
               <DropdownMenuCheckboxItem
                 checked={hideZero}
@@ -198,13 +219,13 @@ export function AccountsSection({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <IconTip label="Add account">
+          <SidebarTip label="Add account">
             <Button asChild variant="ghost" size="icon-sm" className={ICON_BUTTON}>
               <Link to="/accounts" search={{ add: true }} aria-label="Add account">
                 <Plus aria-hidden="true" />
               </Link>
             </Button>
-          </IconTip>
+          </SidebarTip>
         </div>
         <SidebarGroupContent className="mt-2 flex flex-col gap-2">
           {!anyActive ? (

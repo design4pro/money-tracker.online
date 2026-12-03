@@ -16,6 +16,7 @@ vi.mock('~/lib/auth-client', () => ({ authClient: { signOut: vi.fn() } }));
 import { AccountAvatar, avatarLetter, avatarTint } from '~/components/account-avatar';
 import { AppSidebar } from '~/components/app-sidebar';
 import { BottomNav } from '~/components/bottom-nav';
+import { PageDataError } from '~/components/route-status';
 import { GroupTotal } from '~/components/sidebar-accounts';
 import { SidebarProvider } from '~/components/ui/sidebar';
 import { DEFAULT_SIDEBAR_STATE, type SidebarState } from '~/lib/sidebar-state';
@@ -53,7 +54,12 @@ async function renderAt(path: string, ui: () => ReactNode) {
   return router;
 }
 
-function sidebar(props: { accounts?: AccountDto[]; baseCurrencyCode?: string | null; sidebarState?: SidebarState }) {
+function sidebar(props: {
+  email?: string;
+  accounts?: AccountDto[];
+  baseCurrencyCode?: string | null;
+  sidebarState?: SidebarState;
+}) {
   return () => (
     <SidebarProvider>
       <AppSidebar email="me@example.com" sidebarState={DEFAULT_SIDEBAR_STATE} {...props} />
@@ -142,6 +148,12 @@ describe('AppSidebar', () => {
     expect(link).toHaveAttribute('data-active', 'true');
   });
 
+  it('shows a labelled "Sign out" row when the session did not load', async () => {
+    await renderAt('/dashboard', sidebar({ email: undefined }));
+    const user = screen.getByRole('navigation', { name: 'User' });
+    expect(within(user).getByRole('button', { name: 'Sign out' })).toHaveTextContent('Sign out');
+  });
+
   it('leaves the accounts section out when the accounts failed to load', async () => {
     await renderAt('/dashboard', sidebar({}));
     expect(screen.queryByRole('navigation', { name: 'Accounts' })).not.toBeInTheDocument();
@@ -203,6 +215,20 @@ describe('AppSidebar', () => {
     await userEvent.click(within(nav).getByRole('button', { name: 'Show 1 zero-balance account' }));
     expect(within(nav).getByRole('link', { name: /Jar/ })).toBeInTheDocument();
     expect(within(nav).queryByRole('button', { name: /zero-balance/ })).not.toBeInTheDocument();
+    // The button is gone, so focus moves to the account it brought back.
+    expect(within(nav).getByRole('link', { name: /Jar/ })).toHaveFocus();
+  });
+
+  it('moves focus to the list options when the shown account sits in a closed group', async () => {
+    const accounts = [
+      account({ id: 'a1', name: 'Wallet', category: 'cash', currentBalance: '5' }),
+      account({ id: 'a2', name: 'Jar', category: 'saving', currentBalance: '0' }),
+    ];
+    const sidebarState = { ...DEFAULT_SIDEBAR_STATE, closedGroups: ['saving'], hideZero: true };
+    await renderAt('/dashboard', sidebar({ accounts, baseCurrencyCode: 'PLN', sidebarState }));
+    const nav = screen.getByRole('navigation', { name: 'Accounts' });
+    await userEvent.click(within(nav).getByRole('button', { name: 'Show 1 zero-balance account' }));
+    expect(within(nav).getByRole('button', { name: 'Account list options' })).toHaveFocus();
   });
 
   it('says so when every account has a zero balance and they are hidden', async () => {
@@ -217,6 +243,30 @@ describe('AppSidebar', () => {
     await renderAt('/transactions?accountId=a1', sidebar({ accounts: [account({})] }));
     const nav = screen.getByRole('navigation', { name: 'Accounts' });
     expect(within(nav).getByRole('link', { name: /Wallet/ })).toHaveAttribute('data-active', 'true');
+  });
+});
+
+describe('PageDataError', () => {
+  it('says what failed, offers "Try again" and links to the dashboard', async () => {
+    await renderAt('/analytics', () => (
+      <nav aria-label="Main">
+        <PageDataError what="Analytics" />
+      </nav>
+    ));
+    expect(screen.getByRole('alert')).toHaveAccessibleName('This page didn’t load');
+    expect(screen.getByText('Analytics could not be loaded. Try again in a moment.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the dashboard' })).toHaveAttribute('href', '/dashboard');
+  });
+
+  it('leaves out the dashboard link on the dashboard itself', async () => {
+    await renderAt('/dashboard', () => (
+      <nav aria-label="Main">
+        <PageDataError what="The dashboard" />
+      </nav>
+    ));
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Go to the dashboard' })).not.toBeInTheDocument();
   });
 });
 
