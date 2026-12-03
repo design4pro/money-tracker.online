@@ -133,10 +133,11 @@ Staging and production need their own Worker (or a `[env.<name>]` block in `apps
 
 ## Staging
 
-`env.staging` in both `wrangler.jsonc` files deploys a second pair of Workers, `money-tracker-api-staging` and
+`env.staging` in the API and web `wrangler.jsonc` files deploys a second pair of Workers, `money-tracker-api-staging` and
 `money-tracker-web-staging`, on `https://staging.money-tracker.online` (a Custom Domain on the web Worker; the API
 has no public route, only the service binding). The API uses its own D1 database `money-tracker-staging` and no Cron
-Trigger. Once per environment:
+Trigger. `apps/site/wrangler.jsonc` has an `env.staging` too: the Worker `money-tracker-site-staging` on
+`https://site-staging.money-tracker.online`. Once per environment:
 
 ```sh
 wrangler d1 create money-tracker-staging        # put the id in apps/api/wrangler.jsonc, env.staging
@@ -157,6 +158,23 @@ The web script builds with `CLOUDFLARE_ENV=staging`, which makes the Vite plugin
 after an ordinary build would still bind the production API).
 
 The OAuth clients need the callback `https://staging.money-tracker.online/api/auth/callback/<google|github>`.
+
+### Automatic deploys
+
+Pushing to the `staging` branch runs `.github/workflows/deploy-staging.yml`: the gate (`format:check`, `typecheck`,
+`test`), then the D1 migrations, the API, the web app and the site, all against the staging environment. Promote `main` with
+`git fetch origin && git push origin origin/main:refs/heads/staging` (this pushes GitHub's `main`, not your local one),
+or merge a pull request into `staging`. The workflow can also be started by hand from the Actions tab; the deploy job
+only runs for the `staging` branch. Limit the deployment branches of the GitHub environment `staging` to `staging`
+(Settings, Environments) so no other branch can read its secrets.
+
+The GitHub environment `staging` needs two secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token
+needs these permissions:
+
+- Account: Workers Scripts Edit, D1 Edit, Workers KV Storage Edit, Account Settings Read.
+- Zone `money-tracker.online`: Workers Routes Edit, DNS Edit (for the Custom Domains).
+
+The manual commands above stay the fallback (add `pnpm -F @mt/site deploy:staging` for the site).
 
 ## Marketing site (`apps/site`)
 

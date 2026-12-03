@@ -28,7 +28,8 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 - UI change: `designer` shapes after `planner`, polishes after `implementer`; `ui-critic` runs next to `verifier`.
 - Small visual fix: `designer` → `ui-critic` + `verifier` → `deployer`.
 - Design pass: `ui-critic` full review → `designer` → `ui-critic`.
-- Release: `deployer` to staging, smoke e2e, Sentry; production is run by you.
+- Release: `deployer` to staging, smoke e2e, Sentry; production is run by you. Pushing to the `staging` branch
+  deploys staging through GitHub Actions (`git fetch origin && git push origin origin/main:refs/heads/staging`).
 - After a merge: `retro`. When a lesson repeats: `improver`.
 
 ## Guardrails
