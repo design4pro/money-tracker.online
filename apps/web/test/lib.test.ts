@@ -23,6 +23,7 @@ describe('deleteTransferTitle', () => {
     note: null,
     isPlanned: false,
     transferId: 'tr1',
+    transferCurrencyCode: 'EUR',
     tagIds: [],
     payeeId: null,
     splits: [],
@@ -84,6 +85,7 @@ describe('transferName', () => {
     note: null,
     isPlanned: false,
     transferId: 'a7dec0ffee0000000000000000000000',
+    transferCurrencyCode: 'USD',
     tagIds: [],
     payeeId: null,
     splits: [],
@@ -102,11 +104,33 @@ describe('transferName', () => {
     expect(nb(transferName([received], accountName))).toBe('transfer USD 2,340.10 received in Credit card');
   });
 
-  it('tells a two-currency transfer from its listed legs', () => {
+  it('tells a two-currency transfer from both listed legs', () => {
     expect(listedAsCrossCurrency([sent, received])).toBe(false);
-    expect(listedAsCrossCurrency([sent, { ...received, currencyCode: 'EUR' }])).toBe(true);
-    // With one leg the other currency is unknown.
-    expect(listedAsCrossCurrency([{ ...received, currencyCode: 'EUR' }])).toBe(false);
+    const euro = { ...received, currencyCode: 'EUR' };
+    expect(
+      listedAsCrossCurrency([
+        { ...sent, transferCurrencyCode: 'EUR' },
+        { ...euro, transferCurrencyCode: 'USD' },
+      ]),
+    ).toBe(true);
+  });
+
+  it('tells a two-currency transfer from one listed leg by the currency of the other leg', () => {
+    expect(listedAsCrossCurrency([sent])).toBe(false);
+    expect(listedAsCrossCurrency([received])).toBe(false);
+    expect(listedAsCrossCurrency([{ ...sent, transferCurrencyCode: 'EUR' }])).toBe(true);
+    expect(listedAsCrossCurrency([{ ...received, currencyCode: 'EUR', transferCurrencyCode: 'USD' }])).toBe(true);
+  });
+
+  it('falls back to the listed legs when the other currency is not given', () => {
+    const unknown = { transferCurrencyCode: null };
+    expect(listedAsCrossCurrency([{ ...sent, ...unknown }])).toBe(false);
+    expect(
+      listedAsCrossCurrency([
+        { ...sent, ...unknown },
+        { ...received, ...unknown, currencyCode: 'EUR' },
+      ]),
+    ).toBe(true);
   });
 });
 
@@ -139,6 +163,19 @@ describe('shortenNote', () => {
 
   it('puts line breaks and runs of spaces on one line', () => {
     expect(shortenNote('Rent\n\n  for   March')).toBe('Rent for March');
+  });
+
+  it('counts and cuts by what reads as one character, so flags and family emoji stay whole', () => {
+    const flags = 'x' + '🇵🇹'.repeat(100);
+    expect(shortenNote(flags)).toBe('x' + '🇵🇹'.repeat(NOTE_LIMIT - 1) + '…');
+    const family = '👨‍👩‍👧';
+    expect(shortenNote(family.repeat(NOTE_LIMIT))).toBe(family.repeat(NOTE_LIMIT));
+    expect(shortenNote(family.repeat(NOTE_LIMIT + 1))).toBe(family.repeat(NOTE_LIMIT) + '…');
+  });
+
+  it('keeps the cut as it is when trimming its punctuation would leave nothing', () => {
+    expect(shortenNote('.'.repeat(100))).toBe('.'.repeat(NOTE_LIMIT) + '…');
+    expect(shortenNote('- '.repeat(50))).toBe('- '.repeat(NOTE_LIMIT / 2 - 1) + '-…');
   });
 });
 

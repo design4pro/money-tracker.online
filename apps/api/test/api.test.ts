@@ -851,6 +851,43 @@ describe('trashing transfers', () => {
     expect(await balances()).toEqual(['75', '25']);
   });
 
+  it('lists each leg with the currency of the other leg, also when filtered by account or trashed', async () => {
+    const usd = await createAccount(alice, { initialBalance: '100' });
+    const eur = await createAccount(alice, { name: 'Euro', currencyCode: 'EUR', initialBalance: '0' });
+    const { transferId } = (
+      await alice.json('/api/transfers', {
+        body: {
+          fromAccountId: usd.id,
+          toAccountId: eur.id,
+          fromAmount: '10',
+          toAmount: '9',
+          refAmount: '10',
+          time: '2026-01-10T12:00:00.000Z',
+        },
+      })
+    ).body;
+    expect((await alice.json('/api/transactions', { body: expense(usd.id, '3') })).status).toBe(201);
+    type Row = { accountId: string; currencyCode: string; transferId: string | null; transferCurrencyCode: unknown };
+    const list = async (query: string) => (await alice.json<{ items: Row[] }>(`/api/transactions${query}`)).body.items;
+
+    const sent = await list(`?accountId=${usd.id}`);
+    expect(sent.map((row) => [row.transferId, row.transferCurrencyCode])).toEqual(
+      expect.arrayContaining([
+        [transferId, 'EUR'],
+        [null, null],
+      ]),
+    );
+    expect(sent).toHaveLength(2);
+    expect((await list(`?accountId=${eur.id}`)).map((row) => row.transferCurrencyCode)).toEqual(['USD']);
+
+    expect((await alice.json(`/api/transfers/${transferId}/trash`, { method: 'POST' })).status).toBe(204);
+    const trashed = await list('?trashed=true');
+    expect(trashed.map((row) => [row.currencyCode, row.transferCurrencyCode]).sort()).toEqual([
+      ['EUR', 'USD'],
+      ['USD', 'EUR'],
+    ]);
+  });
+
   it('answers 404 for an unknown transfer or another user’s transfer', async () => {
     const a = await createAccount(alice, { initialBalance: '100' });
     const b = await createAccount(alice, { name: 'Savings' });

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
@@ -127,7 +127,14 @@ export const transactionsRoute = new Hono<AppEnv>()
     }
 
     const rows = await db
-      .select()
+      .select({
+        ...getTableColumns(t),
+        // The currency of the transfer's other leg, read through the transfer index; null on ordinary rows. The outer
+        // columns are qualified by hand: drizzle leaves them bare in a one-table select, where they would bind to `other`.
+        transferCurrencyCode: sql<string | null>`(SELECT other.currency_code FROM transactions AS other
+          WHERE other.transfer_id = "transactions"."transfer_id" AND other.user_id = "transactions"."user_id"
+          AND other.id <> "transactions"."id" LIMIT 1)`,
+      })
       .from(t)
       .where(
         and(

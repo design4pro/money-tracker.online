@@ -228,6 +228,8 @@ All three methods run inside `#serial`:
 - `PATCH /transfers/:transferId`: validate, call `LEDGER.getByName(userId).updateTransfer(id, { ...body, time })`, then answer `readTransferDto`.
 - `DELETE /transfers/:transferId`: call `deleteTransfer`, then answer 204.
 
+- `GET /transactions`: every row carries `transferCurrencyCode`, the currency of the transfer's other leg, or `null` on an ordinary transaction. It is a correlated subquery on `transactions` by `transfer_id` (indexed) in the same select, not a query per row. The other leg is matched whatever its `deletedAt`, so trashed legs (`?trashed=true`) get it too. `TransactionDto` in `@mt/shared` has the field. No schema change.
+
 ### 5. Web (`apps/web`), shadcn only, tokens only, minimal edits
 
 `feat/kumo-foundation` may merge first and changes component classes. Add **no new class strings** beyond the ones already used in these files, and reuse existing components (`FormDialog`, `ConfirmDialog`, `RowActions`, `TransferForm`). If kumo-foundation merged first, rebase and keep its classes.
@@ -243,7 +245,7 @@ All three methods run inside `#serial`:
   - Include the new prop in `hasActions`.
   - Bulk checkboxes stay hidden for legs.
 - `routes/_app/transactions.tsx`:
-  - `onEdit`: a leg opens a `FormDialog` titled "Edit transfer" at once, showing `TransferFormSkeleton` with 5 fields, or 6 when the listed legs are in two currencies (`useEditTransfer` in `components/edit-transfer-dialog.tsx`). It then calls `apiGet<TransferDto>('/api/transfers/' + transferId)` and swaps in `<TransferForm bare transfer={...} />`. A fetch error closes the dialog and goes to the page's `FormError`. Other rows behave as now. A leg's row actions are named "transfer …" ("Edit transfer Rainy day"; without a note "Edit transfer USD 2,340.10 from Main current account to Credit card", via `transferName`).
+  - `onEdit`: a leg opens a `FormDialog` titled "Edit transfer" at once, showing `TransferFormSkeleton` with 5 fields, or 6 when the transfer is in two currencies (`useEditTransfer` in `components/edit-transfer-dialog.tsx`). `listedAsCrossCurrency` (`lib/transfers.ts`) compares a leg's `currencyCode` with its `transferCurrencyCode`, so one listed leg is enough (a list filtered by one account); it still compares two listed legs when that field is missing. It then calls `apiGet<TransferDto>('/api/transfers/' + transferId)` and swaps in `<TransferForm bare transfer={...} />`. A fetch error closes the dialog and goes to the page's `FormError`. Other rows behave as now. A leg's row actions are named "transfer …" ("Edit transfer Rainy day"; without a note "Edit transfer USD 2,340.10 from Main current account to Credit card", via `transferName`).
   - In the trash view, pass `onDeleteTransfer`. It opens `ConfirmDialog` with a title that names the transfer (`deleteTransferTitle`): the note when there is one, otherwise the amount sent and both accounts. The body is "Both legs are removed. This cannot be undone." and the confirm label "Delete transfer". On confirm, send `apiSend('DELETE', ...)` and then `refresh()`. Errors show inside the dialog.
   - `refresh()` also clears the transfer being edited or deleted.
 
@@ -339,6 +341,7 @@ Also:
 - GET returns the DTO, also for a trashed transfer.
 - DELETE: 409 while live, 204 after trash, then GET answers 404, and the balances are unchanged by the delete.
 - Empty state: `GET /transfers/missing` and `DELETE /transfers/missing` both answer 404.
+- `GET /transactions?accountId=` gives a USD-to-EUR leg `transferCurrencyCode` EUR (and the EUR leg USD), an ordinary row `null`; `?trashed=true` gives both trashed legs their counterpart currency.
 
 ### DO tests (`apps/api/test/ledger-do.test.ts`)
 
@@ -354,6 +357,9 @@ Also:
 - `components.test.tsx`, `TransactionsTable`:
   - a leg now has the Edit action and still no checkbox;
   - in the trash, a leg's menu has "Delete permanently" when `onDeleteTransfer` is set, and a plain row does not.
+- `lib.test.ts`:
+  - `listedAsCrossCurrency` tells two currencies from one listed leg by `transferCurrencyCode`, and from two listed legs when that is missing;
+  - `shortenNote` keeps flags and family emoji whole (grapheme clusters), and a note of only dots or dashes keeps its cut instead of becoming a bare "…".
 
 ### e2e (`apps/web/e2e/transfers.spec.ts`)
 
@@ -368,6 +374,7 @@ Also:
   1. Trash the transfer and show the trash.
   2. Choose "Delete permanently" in the row menu. The confirm dialog appears. Confirm it.
   3. The trash is empty. The balances stay 100 and 0.
+- New test, "a two-currency transfer listed by one leg keeps its edit sheet height while it loads": on `/transactions?accountId=<Wallet>` at 375px, with the GET held open, the placeholder has 6 fields, and the sheet's height is the same once the form arrives.
 - Error case: editing to the same account in both selects shows the API message in the dialog.
 
 ## Data and money

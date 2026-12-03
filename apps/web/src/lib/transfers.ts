@@ -5,19 +5,24 @@ import type { TransactionDto } from '@mt/shared';
 /** How many characters of a note a title or an accessible name shows before it is cut. */
 export const NOTE_LIMIT = 60;
 
+const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
+
 /**
  * Shortens a note for a title or an accessible name. Notes can be 2048 characters long, so a long one is cut at the
- * last word break within `limit` characters and ends with "…". A single word longer than the limit is cut inside the
- * word. Line breaks and runs of spaces become one space.
+ * last word break within `limit` characters and ends with "…". Characters are counted as they read (grapheme
+ * clusters), so a flag or a family emoji is never split. A single word longer than the limit is cut inside the word.
+ * Trailing spaces and punctuation are dropped before the "…", unless that would leave nothing. Line breaks and runs
+ * of spaces become one space.
  */
 export function shortenNote(note: string, limit = NOTE_LIMIT): string {
-  const chars = Array.from(note.trim().replace(/\s+/g, ' '));
+  const chars = Array.from(graphemes.segment(note.trim().replace(/\s+/g, ' ')), (part) => part.segment);
   if (chars.length <= limit) return chars.join('');
-  const head = chars.slice(0, limit).join('');
+  const head = chars.slice(0, limit);
   // A break right after the limit means the head already ends on a whole word.
-  const space = chars[limit] === ' ' ? head.length : head.lastIndexOf(' ');
-  const cut = space > 0 ? head.slice(0, space) : head;
-  return `${cut.replace(/[\s,;:.–—-]+$/u, '')}…`;
+  const space = chars[limit] === ' ' ? limit : head.lastIndexOf(' ');
+  const cut = (space > 0 ? head.slice(0, space) : head).join('');
+  const trimmed = cut.replace(/[\s,;:.–—-]+$/u, '');
+  return `${trimmed || cut}…`;
 }
 
 /**
@@ -65,10 +70,12 @@ export function deleteTransferTitle(legs: TransactionDto[], accountName: (accoun
 }
 
 /**
- * Whether a transfer's edit form will ask for the amount received, judged from its listed legs: true when the two
- * legs are in different currencies. With one leg listed the other currency is unknown, so it says false.
+ * Whether a transfer's edit form will ask for the amount received: true when the two legs are in different
+ * currencies. One listed leg is enough, since each leg carries the currency of the other leg
+ * (`transferCurrencyCode`). Without it, the two listed legs are compared, and a lone leg counts as one currency.
  */
 export function listedAsCrossCurrency(legs: TransactionDto[]): boolean {
+  if (legs.some((leg) => leg.transferCurrencyCode && leg.transferCurrencyCode !== leg.currencyCode)) return true;
   const from = legs.find((leg) => leg.type === 'expense');
   const to = legs.find((leg) => leg.type === 'income');
   return Boolean(from && to && from.currencyCode !== to.currencyCode);

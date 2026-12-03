@@ -146,6 +146,64 @@ test('a transfer without a note shows a loading form, and its delete names the a
   await expect(page.getByText('The trash is empty.')).toBeVisible();
 });
 
+test('a two-currency transfer listed by one leg keeps its edit sheet height while it loads', async ({ page }) => {
+  await signUp(page);
+  await addAccount(page, 'Wallet', '100');
+  const add = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
+  await add.getByLabel('Name', { exact: true }).fill('Euro savings');
+  await add.getByLabel('Currency').selectOption('EUR');
+  await add.getByLabel('Opening balance').fill('0');
+  await add.getByRole('button', { name: 'Add account' }).click();
+  await expect(add).toBeHidden();
+
+  await navigateTo(page, 'Transactions');
+  const create = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Transfer', exact: true }),
+    'Transfer between accounts',
+  );
+  await create.getByLabel('From account').selectOption({ label: 'Wallet (USD)' });
+  await create.getByLabel('To account').selectOption({ label: 'Euro savings (EUR)' });
+  await create.getByLabel('Amount sent').fill('30');
+  await create.getByLabel('Amount received (EUR)').fill('27');
+  await create.getByLabel('Transfer note').fill('Holiday');
+  await create.getByRole('button', { name: 'Transfer', exact: true }).click();
+  await expect(create).toBeHidden();
+
+  // Only the Wallet leg is listed, and it alone tells that the form asks for the amount received.
+  await page
+    .getByRole('navigation', { name: 'Accounts' })
+    .getByRole('link', { name: /Wallet/ })
+    .click();
+  await expect(page).toHaveURL(/\/transactions\?accountId=/);
+  await expect(page.getByRole('button', { name: 'Edit transfer Holiday' })).toHaveCount(1);
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/transfers/*', async (route) => {
+    if (route.request().method() === 'GET') await held;
+    await route.continue();
+  });
+  // At this width the row folds Edit into its menu.
+  const dialog = page.getByRole('dialog', { name: 'Edit transfer' });
+  await expect(async () => {
+    await page.getByRole('button', { name: 'More actions for transfer Holiday' }).click({ timeout: 2_000 });
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click({ timeout: 2_000 });
+    await expect(dialog).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await expect(dialog.getByRole('status')).toHaveText('Loading transfer…');
+  await expect(dialog.locator('[data-slot="skeleton-field"]')).toHaveCount(6);
+  const loading = (await dialog.boundingBox())?.height ?? 0;
+  release();
+  await expect(dialog.getByLabel('Amount received (EUR)')).toHaveValue('27.00');
+  await expect(dialog.getByRole('status')).toHaveCount(0);
+  const loaded = (await dialog.boundingBox())?.height ?? 0;
+  expect(loading).toBeGreaterThan(0);
+  expect(Math.abs(loaded - loading)).toBeLessThanOrEqual(1);
+  await page.unroute('**/api/transfers/*');
+});
+
 test('a transfer is edited, trashed and deleted for good with the keyboard', async ({ page }) => {
   await setUpTransfer(page);
 

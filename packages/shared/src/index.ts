@@ -39,6 +39,8 @@ export interface TransactionDto {
   isPlanned: boolean;
   /** Both legs of a transfer share it; such rows are changed through `/transfers/:transferId`. */
   transferId: string | null;
+  /** On a transfer leg, the currency of the other leg; null on other transactions. Sent by the transaction list. */
+  transferCurrencyCode: string | null;
   tagIds: string[];
   payeeId: string | null;
   /** Empty unless the transaction is divided between categories. */
