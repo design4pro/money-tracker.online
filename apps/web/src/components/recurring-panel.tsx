@@ -107,7 +107,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
             <form
               key={editing?.id ?? 'new'}
               onSubmit={handleSubmit}
-              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+              className="grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-4"
             >
               <Field>
                 <FieldLabel htmlFor={`${id}-name`}>Payment name</FieldLabel>

@@ -123,7 +123,9 @@ rounded:
 spacing:
   page-x-mobile: '1rem'
   page-x-desktop: '2rem'
-  page-max: '72rem'
+  prose-max: '65ch'
+  form-max: '28rem'
+  inline-form-max: '64rem'
   stack: '1.5rem'
   field-gap: '1rem'
   control: '2.25rem'
@@ -362,7 +364,12 @@ Badges, keyboard hints, chart ticks, the sidebar section label and bottom-bar la
 2. A toolbar: the page's "Add …" button (outline style), then secondary actions such as "Filters" or "Transfer", then the active filter chips.
 3. The list or table.
 
-The content column is at most 72rem wide, with 1rem side padding below 768px and 2rem above.
+The content area fills the width next to the sidebar, with no maximum and no centring. Side padding is 1rem below 768px and 2rem above. Lists, tables and charts use the full width. Parts that would read badly when stretched cap themselves instead:
+
+- Prose (card descriptions, help text) stops at `max-w-prose` (65ch), so a line stays easy to read.
+- A one-column form is `max-w-md` (28rem). An inline form with several columns (the "Add …" cards on Recurring, Goals, Categories, Tags and Payees) is `max-w-5xl` (64rem), so its inputs keep a sensible width.
+- A checklist or a set of fields with no fixed column count uses `grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]` (16rem for selects), so it gains columns on a wide screen instead of spreading three columns apart.
+- A card that holds a chart and a table (Spending by category) stacks them, and puts them side by side once the card is 80rem wide (a named container, `@7xl/spending`). A chart legend is at most `max-w-md`, so each name stays close to its figure.
 
 **Grids.** Grid tracks that hold text use `minmax(0, 1fr)`, and grid or flex children that hold long text get `min-w-0`. Without these, a long name or a nowrap amount widens the whole page and it scrolls sideways. Widget grids use `grid-cols-1 md:grid-cols-2 xl:grid-cols-3` with `gap-4`.
 
@@ -378,7 +385,7 @@ The content column is at most 72rem wide, with 1rem side padding below 768px and
 
 **Controls.** Inputs, selects and buttons are 36px tall (small 32px, large 40px). On a touch screen (`pointer: coarse`) every control and row action grows to 44px. The same goes for plain links on the marketing site, such as the header logo and the footer's "Source code": they get `pointer-coarse:min-h-11`.
 
-**Reference widths.** Check every screen at 375px and 1280px, in light and dark mode.
+**Reference widths.** Check every screen at 375px and 1280px, in light and dark mode. When a change touches page width or a page's grid, also check 1920px and 2560px.
 
 ### Named Rules
 
