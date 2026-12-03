@@ -35,51 +35,51 @@ Kwoty: TEXT decimal + big.js.
 
 ## Podsumowanie
 
-| Obszar                                             | Status              | Priorytet |
-| -------------------------------------------------- | ------------------- | --------- |
-| Logowanie i konto                                  | W toku              | P1        |
-| Waluty i kursy                                     | W toku              | P0        |
-| Konta                                              | W toku              | P0        |
-| Transakcje (rdzen)                                 | W toku              | P0        |
-| Przelewy                                           | W toku              | P0        |
-| Kategorie                                          | W toku              | P2        |
-| Tagi, platnicy, podzialy                           | Zrobione            | -         |
-| Zalaczniki                                         | Brak                | P2        |
-| Preferencje uzytkownika                            | Brak                | P1        |
-| Widzety dashboardu                                 | Brak                | P1        |
-| Szablony, automatyzacje, grupy transakcji          | Brak                | P2        |
-| Zwroty (refunds)                                   | Brak                | P2        |
-| Budzety                                            | W toku              | P2        |
-| Cele                                               | W toku              | P2        |
-| Platnosci cykliczne (subskrypcje, rachunki)        | W toku              | P1        |
-| Trackery                                           | Brak                | P2        |
-| Analityka i dashboard                              | W toku              | P1        |
-| Pojazdy, pozyczki (inwestycje i venture wycinane)  | Brak                | P2        |
-| Import i eksport, backup                           | W toku              | P2        |
-| AI i MCP                                           | Brak                | P2        |
-| Udostepnianie                                      | Brak                | P3        |
-| Powiadomienia                                      | Brak                | P2        |
-| Billing (Polar)                                    | Brak                | P2        |
-| Obserwowalnosc (PostHog, Sentry, CF Observability) | Brak                | P2        |
-| i18n                                               | Brak                | P3        |
-| Strona marketingowa (Astro + emDash)               | Brak (osobny watek) | P2        |
-| Aplikacje mobilne (Expo)                           | Brak                | P3        |
-| Integracje bankowe, Stripe, Loki, Docker, Redis    | Wycinane            | -         |
+| Obszar                                             | Status   | Priorytet |
+| -------------------------------------------------- | -------- | --------- |
+| Logowanie i konto                                  | W toku   | P1        |
+| Waluty i kursy                                     | W toku   | P0        |
+| Konta                                              | W toku   | P0        |
+| Transakcje (rdzen)                                 | W toku   | P0        |
+| Przelewy                                           | W toku   | P0        |
+| Kategorie                                          | W toku   | P2        |
+| Tagi, platnicy, podzialy                           | W toku   | P2        |
+| Zalaczniki                                         | Brak     | P2        |
+| Preferencje uzytkownika                            | Brak     | P1        |
+| Widzety dashboardu                                 | Brak     | P1        |
+| Szablony, automatyzacje, grupy transakcji          | Brak     | P2        |
+| Zwroty (refunds)                                   | Brak     | P2        |
+| Budzety                                            | W toku   | P2        |
+| Cele                                               | W toku   | P2        |
+| Platnosci cykliczne (subskrypcje, rachunki)        | W toku   | P1        |
+| Trackery                                           | Brak     | P2        |
+| Analityka i dashboard                              | W toku   | P1        |
+| Pojazdy, pozyczki (inwestycje i venture wycinane)  | Brak     | P2        |
+| Import i eksport, backup                           | W toku   | P2        |
+| AI i MCP                                           | Brak     | P2        |
+| Udostepnianie                                      | Brak     | P3        |
+| Powiadomienia                                      | Brak     | P2        |
+| Billing (Polar)                                    | Brak     | P2        |
+| Obserwowalnosc (PostHog, Sentry, CF Observability) | Brak     | P2        |
+| i18n                                               | Brak     | P3        |
+| Strona marketingowa (Astro + emDash, osobny watek) | Brak     | P2        |
+| Aplikacje mobilne (Expo)                           | Brak     | P3        |
+| Integracje bankowe, Stripe, Loki, Docker, Redis    | Wycinane | -         |
 
 ## 1. Logowanie i konto
 
 Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, reset hasla, OAuth dla MCP, usuniecie konta, tryb demo.
 
-| Funkcja                                                                      | Status            | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                             |
-| ---------------------------------------------------------------------------- | ----------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Rejestracja i logowanie emailem                                              | Zrobione          | -                   | Better Auth na D1, scrypt (plan Workers Paid)                                                                                  |
-| Wylogowanie, ochrona tras                                                    | Zrobione          | -                   |                                                                                                                                |
-| Weryfikacja emaila, reset hasla                                              | Zrobione          | -                   | `packages/auth/src/auth.ts`, `routes/forgot-password.tsx`, `routes/reset-password.tsx`; dziala, gdy skonfigurowana jest poczta |
-| Google i GitHub OAuth                                                        | Zrobione w kodzie | P1 / S              | Wymaga kluczy aplikacji OAuth od wlasciciela                                                                                   |
-| Passkeys                                                                     | Brak              | P2 / S              | Wtyczka Better Auth                                                                                                            |
-| Usuniecie konta po eksporcie (`POST /account/delete`, potwierdzenie emailem) | Zrobione          | -                   | Jedna paczka D1 w LedgerDO; bez ponownego hasla i okresu karencji                                                              |
-| Tryb demo (dane przykladowe, wygasa po 4 h)                                  | Brak              | P3 / M              | Potrzebuje seedowania przykladowych danych                                                                                     |
-| Preferencje uzytkownika (uklad dashboardu, obserwowane kategorie, FIRE)      | Brak              | P1 / S              | `user_settings` trzyma tylko `baseCurrencyCode`                                                                                |
+| Funkcja                                                                      | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                             |
+| ---------------------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Rejestracja i logowanie emailem                                              | Zrobione | -                   | Better Auth na D1, scrypt (plan Workers Paid)                                                                                  |
+| Wylogowanie, ochrona tras                                                    | Zrobione | -                   |                                                                                                                                |
+| Weryfikacja emaila, reset hasla                                              | Zrobione | -                   | `packages/auth/src/auth.ts`, `routes/forgot-password.tsx`, `routes/reset-password.tsx`; dziala, gdy skonfigurowana jest poczta |
+| Google i GitHub OAuth                                                        | W toku   | P1 / S              | Kod w `packages/auth/src/auth.ts`; wymaga kluczy aplikacji OAuth od wlasciciela                                                |
+| Passkeys                                                                     | Brak     | P2 / S              | Wtyczka Better Auth                                                                                                            |
+| Usuniecie konta po eksporcie (`POST /account/delete`, potwierdzenie emailem) | Zrobione | -                   | Jedna paczka D1 w LedgerDO; bez ponownego hasla i okresu karencji                                                              |
+| Tryb demo (dane przykladowe, wygasa po 4 h)                                  | Brak     | P3 / M              | Potrzebuje seedowania przykladowych danych                                                                                     |
+| Preferencje uzytkownika (uklad dashboardu, obserwowane kategorie, FIRE)      | Brak     | P1 / S              | `user_settings` trzyma tylko `baseCurrencyCode`                                                                                |
 
 ## 2. Waluty i kursy
 
@@ -100,7 +100,7 @@ Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, rese
 | Funkcja                                                                   | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                     |
 | ------------------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------------------------------------------ |
 | Tworzenie, lista, szczegoly, nazwa/status                                 | Zrobione | -                   |                                                                                                        |
-| Edycja w UI (nazwa, kategoria, archiwizacja, wyłączenie ze statystyk)     | Zrobione | -                   | `PATCH /accounts/:id`, `components/account-panels.tsx`                                                 |
+| Edycja w UI (nazwa, kategoria, archiwizacja, wylaczenie ze statystyk)     | Zrobione | -                   | `PATCH /accounts/:id`, `components/account-panels.tsx`                                                 |
 | Usuniecie konta (z liczba transakcji)                                     | Zrobione | -                   | `DELETE /accounts/:id` tylko dla konta bez transakcji; inaczej 409 z liczba, UI proponuje archiwizacje |
 | Korekta salda (balance adjustment)                                        | Zrobione | -                   | `POST /accounts/:id/adjust-balance`, `packages/ledger/src/adjust.ts`; transakcja bez kategorii         |
 | Grupy kont                                                                | Brak     | P2 / S              |                                                                                                        |
@@ -120,7 +120,8 @@ Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, rese
 | Pelne filtrowanie i wyszukiwanie (daty, kwoty, kategoria, typ, tekst)                 | Zrobione | -                   | `GET /transactions`, `components/transaction-filter-bar.tsx`                                                                                          |
 | Podsumowanie transakcji, planowane (planned) i ich UI                                 | W toku   | P0 / S              | Filtr planowanych zrobiony; brak przelacznika w formularzu i podsumowania sum                                                                         |
 | Wykluczenie ze statystyk, oryginalna waluta                                           | W toku   | P0 / S              | Wykluczenie jest w API (`bulk-update`), brak w formularzu; oryginalna waluta: brak                                                                    |
-| Tagi                                                                                  | Zrobione | -                   | Tagi i filtr gotowe; brak przypomnien (`tag-reminders`) i tagow kategorii                                                                             |
+| Tagi                                                                                  | Zrobione | -                   | Tagi i filtr gotowe; tagi kategorii w sekcji 6                                                                                                        |
+| Przypomnienia tagow (`tag-reminders`)                                                 | Brak     | P2 / S              | Zalezy od powiadomien (sekcja 16)                                                                                                                     |
 | Platnicy (payees) i aliasy: strona, wybor w formularzu, filtr                         | Zrobione | -                   |                                                                                                                                                       |
 | Ignorowane nazwy platnikow                                                            | Brak     | P2 / S              | Import CSV juz tworzy platnikow z pliku; lista ignorowanych nazw jeszcze nie                                                                          |
 | Podzialy (splits)                                                                     | Zrobione | -                   | Czesci sumuja sie do kwoty, statystyki i budzet licza po czesciach; CSV je pomija                                                                     |

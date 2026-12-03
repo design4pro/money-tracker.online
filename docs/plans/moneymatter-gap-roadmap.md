@@ -65,15 +65,15 @@ Audit as of 2026-12-03 on `origin/staging` (cf260ab, after PR #62).
 ## Findings
 
 - **PARITY.md** was corrected in the audit of 2026-12-03 and matches `origin/staging` after PR #62. Done on staging:
-  - email verification and password reset, OAuth (keys only);
+  - email verification and password reset;
   - account edit/delete/balance adjustment;
   - moving a transaction to another account, filters, bulk API, purge cron;
   - transfer form;
   - category edit/nesting/delete with reassignment/default set.
 - **Left to port:**
   - P0: transfer editing (both legs in LedgerDO), planned and exclude-from-stats toggles in the form, bulk exclude/note in the UI, totals summary, credit limit and account summaries in the UI, a full base-currency lock.
-  - P1: dashboard data APIs (including `GET /analytics/balance-history`), user settings, recurring periods/types.
-  - P2: passkeys, attachments, templates, automations, groups, refunds, trackers, loans, goal/budget extensions, analytics pages, OFX/YNAB import, notifications, MCP, Polar, Sentry/PostHog.
+  - P1: Google/GitHub OAuth (code done, needs the owner's app keys), dashboard data APIs (including `GET /analytics/balance-history`), user settings, recurring periods.
+  - P2: passkeys, recurring types, tag reminders, attachments, templates, automations, groups, refunds, trackers, loans, goal/budget extensions, analytics pages, OFX/YNAB import, notifications, MCP, Polar, Sentry/PostHog.
   - P3: demo, vehicles, sharing, i18n, AI.
 - **Landing page:** about 4/14 upstream sections, partial. Upstream landing source is not in `legacy/`, so we write our own copy and screenshots. Drop: the bank sections. Hold: pricing (Polar), testimonials (PRODUCT.md), automation (missing feature).
 - **App vs demo:** sidebar with 11 flat items (demo: 5 + accounts in groups); dashboard is 3 fixed blocks (demo: a widget grid + Customize); half of the widgets lack API data.
@@ -141,17 +141,19 @@ shadcn components to add (web): `select`, `switch`, `tabs`, `collapsible` (accou
   - credit limit and account summaries;
   - base-currency lock.
 - **P1:**
-  - recurring periods/types.
+  - Google/GitHub OAuth (code done, needs the owner's app keys);
+  - recurring periods.
 - **P2, with Cloudflare mapping:**
   - passkeys (Better Auth plugin);
   - attachments (R2 + Cron sweep);
   - large import (Queues + R2);
   - notifications (DO + WebSocket Hibernation, email);
   - MCP (`McpAgent`);
-  - AI categorization (Workers AI);
   - Polar (webhook Worker);
   - Sentry/Workers Logs;
-  - templates, automations, refunds, trackers, loans, in PARITY order.
+  - recurring types, tag reminders, templates, automations, refunds, trackers, loans, in PARITY order.
+- **P3, with Cloudflare mapping:**
+  - AI categorization (Workers AI).
 
 ## Order and parallelism
 
