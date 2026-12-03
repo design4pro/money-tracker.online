@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { addAccount, addTransaction, gotoHydrated, navigateTo, PASSWORD, signUp } from './helpers';
+import { api, categoryIds, createAccount, createTransaction, setBaseCurrency, signUpByApi } from './api';
+import { gotoHydrated, navigateTo, PASSWORD } from './helpers';
 
 test('the old URLs of Categories, Tags, Payees and Import and export lead to their Settings pages', async ({
   page,
 }) => {
-  await signUp(page);
+  await signUpByApi(page);
   // A permanent redirect, so browsers and search engines remember the new address.
   const response = await page.request.get('/tags', { maxRedirects: 0 });
   expect(response.status()).toBe(301);
@@ -24,7 +25,7 @@ test('the old URLs of Categories, Tags, Payees and Import and export lead to the
 });
 
 test('a signed-out visit to an old URL signs in first, then lands on the Settings page', async ({ page, context }) => {
-  const email = await signUp(page);
+  const email = await signUpByApi(page);
   await context.clearCookies();
 
   await page.goto('/tags');
@@ -38,7 +39,8 @@ test('a signed-out visit to an old URL signs in first, then lands on the Setting
 });
 
 test('the Settings navigation marks the open sub-page', async ({ page }) => {
-  await signUp(page);
+  await signUpByApi(page);
+  await gotoHydrated(page, '/dashboard');
   await navigateTo(page, 'Tags');
   const settings = page.getByRole('navigation', { name: 'Settings' });
   await expect(settings.getByRole('link', { name: 'Tags' })).toHaveAttribute('aria-current', 'page');
@@ -50,18 +52,23 @@ test('the Settings navigation marks the open sub-page', async ({ page }) => {
   await expect(settings.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('Analytics asks for a base currency, then shows cash flow and spending with their tables', async ({ page }) => {
-  await signUp(page);
+test('Analytics asks for a base currency first', async ({ page }) => {
+  await signUpByApi(page);
+  await gotoHydrated(page, '/dashboard');
   await navigateTo(page, 'Analytics');
   await expect(page.getByText('Choose a base currency in')).toBeVisible();
+});
 
-  await navigateTo(page, 'Settings');
-  await page.getByLabel('Currency').selectOption({ label: 'USD - US Dollar' });
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Saved.');
-  await navigateTo(page, 'Accounts');
-  await addAccount(page, 'Wallet', '1000');
-  await addTransaction(page, { amount: '40', category: 'Food & drinks' });
+test('Analytics shows cash flow and spending with their tables', async ({ page }) => {
+  await signUpByApi(page);
+  const client = api(page);
+  await setBaseCurrency(client);
+  const accountId = await createAccount(client, 'Wallet', '1000');
+  await createTransaction(client, {
+    accountId,
+    amount: '40',
+    categoryId: (await categoryIds(client))['Food & drinks'],
+  });
 
   await gotoHydrated(page, '/analytics');
   await expect(page.getByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible();

@@ -1,13 +1,26 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { addAccount, navigateTo, openDialog, rowAction, signUp } from './helpers';
+import { api, createAccount, createTransaction, signUpByApi } from './api';
+import { addAccount, gotoHydrated, navigateTo, openDialog, rowAction } from './helpers';
 
-test('an account is renamed, adjusted, archived and deleted only while it has no transactions', async ({ page }) => {
-  await signUp(page);
+/** Signs up, adds the accounts through the API and opens the Accounts page. Returns the account ids by name. */
+async function withAccounts(page: Page, accounts: [name: string, balance: string][]) {
+  await signUpByApi(page);
+  const ids: Record<string, string> = {};
+  for (const [name, balance] of accounts) ids[name] = await createAccount(api(page), name, balance);
+  await gotoHydrated(page, '/accounts');
+  await expect(page.getByRole('heading', { level: 1, name: 'Accounts' })).toBeVisible();
+  return ids;
+}
+
+test('an account is added through the dialog', async ({ page }) => {
+  await withAccounts(page, []);
   await addAccount(page, 'Wallet', '100');
-  await addAccount(page, 'Empty', '0');
+  await expect(page.getByRole('row', { name: /Wallet.*USD\s100\.00/ })).toBeVisible();
+});
 
-  // A dialog opened with the keyboard from a row menu gives focus back to that row's "…" button.
+test('a dialog opened with the keyboard from a row menu gives focus back to that row', async ({ page }) => {
+  await withAccounts(page, [['Empty', '0']]);
   const more = page.getByRole('button', { name: 'More actions for account Empty' });
   const editEmpty = page.getByRole('dialog', { name: 'Edit account Empty' });
   await expect(async () => {
@@ -20,7 +33,10 @@ test('an account is renamed, adjusted, archived and deleted only while it has no
   await page.keyboard.press('Escape');
   await expect(editEmpty).toBeHidden();
   await expect(more).toBeFocused();
+});
 
+test('an account is renamed', async ({ page }) => {
+  await withAccounts(page, [['Wallet', '100']]);
   await rowAction(page, 'account Wallet', 'Edit');
   const dialog = page.getByRole('dialog', { name: 'Edit account Wallet' });
   await expect(dialog).toBeVisible();
@@ -28,7 +44,10 @@ test('an account is renamed, adjusted, archived and deleted only while it has no
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('row', { name: /Cash wallet.*USD\s100\.00/ })).toBeVisible();
+});
 
+test('adjusting the balance records the difference as a transaction', async ({ page }) => {
+  await withAccounts(page, [['Cash wallet', '100']]);
   await rowAction(page, 'account Cash wallet', 'Adjust balance');
   await page.getByRole('dialog').getByLabel('New balance').fill('80.5');
   await page.getByRole('dialog').getByRole('button', { name: 'Adjust balance', exact: true }).click();
@@ -36,12 +55,22 @@ test('an account is renamed, adjusted, archived and deleted only while it has no
 
   await navigateTo(page, 'Transactions');
   await expect(page.getByRole('row', { name: /Balance adjustment.*−USD\s19\.50/ })).toBeVisible();
-  await navigateTo(page, 'Accounts');
+});
 
+test('an account is archived and unarchived', async ({ page }) => {
+  await withAccounts(page, [['Cash wallet', '100']]);
   await rowAction(page, 'account Cash wallet', 'Archive');
   await expect(page.getByRole('row', { name: /Cash wallet.*Archived/ })).toBeVisible();
   await rowAction(page, 'account Cash wallet', 'Unarchive');
   await expect(page.getByRole('row', { name: /Cash wallet.*Active/ })).toBeVisible();
+});
+
+test('an account is deleted only while it has no transactions', async ({ page }) => {
+  await signUpByApi(page);
+  const accountId = await createAccount(api(page), 'Cash wallet', '100');
+  await createTransaction(api(page), { accountId, amount: '19.5' });
+  await createAccount(api(page), 'Empty', '0');
+  await gotoHydrated(page, '/accounts');
 
   await rowAction(page, 'account Cash wallet', 'Delete');
   await page.getByRole('dialog').getByRole('button', { name: 'Delete account', exact: true }).click();
@@ -55,8 +84,8 @@ test('an account is renamed, adjusted, archived and deleted only while it has no
 });
 
 test('chosen currencies narrow the list offered for a new account', async ({ page }) => {
-  await signUp(page);
-  await navigateTo(page, 'Settings');
+  await signUpByApi(page);
+  await gotoHydrated(page, '/settings');
   await page.getByRole('checkbox', { name: /^PLN - / }).check();
   await page.getByRole('checkbox', { name: /^EUR - / }).check();
   await page.getByRole('button', { name: 'Save currencies' }).click();

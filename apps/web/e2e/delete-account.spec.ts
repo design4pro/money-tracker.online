@@ -1,14 +1,19 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { addAccount, navigateTo, PASSWORD, signUp } from './helpers';
+import { api, createAccount, signUpByApi } from './api';
+import { gotoHydrated, navigateTo, PASSWORD } from './helpers';
 
-test('the backup downloads, a wrong email keeps the account, the right one deletes it and the backup restores it', async ({
-  page,
-}) => {
-  const email = await signUp(page);
-  await addAccount(page, 'Wallet', '100');
+/** Signs up with a Wallet account through the API and opens Import and export. Returns the email. */
+async function openDataPage(page: Page): Promise<string> {
+  const email = await signUpByApi(page);
+  await createAccount(api(page), 'Wallet', '100');
+  await gotoHydrated(page, '/settings/data');
+  await expect(page.getByRole('heading', { level: 1, name: 'Import and export' })).toBeVisible();
+  return email;
+}
 
-  await navigateTo(page, 'Import and export');
+test('the full backup downloads with the account data', async ({ page }) => {
+  await openDataPage(page);
   const download = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download full backup (JSON)' }).click();
   const backup = JSON.parse(
@@ -16,7 +21,10 @@ test('the backup downloads, a wrong email keeps the account, the right one delet
   );
   expect(backup.format).toBe('money-tracker-backup');
   expect(backup.data.accounts.map((a: { name: string }) => a.name)).toEqual(['Wallet']);
+});
 
+test('a wrong email keeps the account, the right one deletes it and its credentials stop working', async ({ page }) => {
+  const email = await openDataPage(page);
   const confirm = page.getByLabel(`Type ${email} to confirm`);
   await confirm.fill('someone@else.com');
   await page.getByRole('button', { name: 'Delete my account and data' }).click();
@@ -31,10 +39,19 @@ test('the backup downloads, a wrong email keeps the account, the right one delet
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
+});
 
-  // Signing up again with the same address gives an empty account, into which the backup restores everything.
-  await signUp(page, email);
-  await navigateTo(page, 'Import and export');
+test('signing up again with the same address gives an empty account, into which the backup restores everything', async ({
+  page,
+}) => {
+  const email = await signUpByApi(page);
+  const client = api(page);
+  await createAccount(client, 'Wallet', '100');
+  const backup = await client.get<unknown>('/api/export/backup.json');
+  await client.send('POST', '/api/account/delete', { confirmEmail: email });
+  await signUpByApi(page, email);
+
+  await gotoHydrated(page, '/settings/data');
   await page.getByLabel('Backup file').setInputFiles({
     name: 'backup.json',
     mimeType: 'application/json',

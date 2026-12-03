@@ -1,24 +1,29 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Cookie } from '@playwright/test';
 
-import { addAccount, addTransaction, navigateTo, signUp } from './helpers';
+import { categoryIds, createAccount, createTransaction, setBaseCurrency, sharedUser } from './api';
+import { gotoHydrated } from './helpers';
 
-test('the dashboard summarises the month, ranks spending by category and moves between months', async ({ page }) => {
-  await signUp(page);
-  await navigateTo(page, 'Settings');
-  await page.getByLabel('Currency').selectOption({ label: 'USD - US Dollar' });
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Saved.');
+// The tests only read the data, so one user per worker, seeded through the API, serves them all.
+let auth: Cookie[] = [];
 
-  await navigateTo(page, 'Accounts');
-  await addAccount(page, 'Wallet', '1000');
+/** USD as the base currency, a Wallet of 1,000, a 40 Food & drinks expense and a 300 income today. */
+test.beforeAll(async ({ browser }) => {
+  ({ cookies: auth } = await sharedUser(browser, async (client) => {
+    await setBaseCurrency(client);
+    const accountId = await createAccount(client, 'Wallet', '1000');
+    const food = (await categoryIds(client))['Food & drinks'];
+    await createTransaction(client, { accountId, amount: '40', categoryId: food });
+    await createTransaction(client, { accountId, amount: '300', type: 'income' });
+  }));
+});
 
-  await navigateTo(page, 'Transactions');
-  await addTransaction(page, { amount: '40', category: 'Food & drinks' });
-  await expect(page.getByRole('row', { name: /Food & drinks/ })).toBeVisible();
-  await addTransaction(page, { type: 'Income', amount: '300' });
-  await expect(page.getByRole('row', { name: /\+USD\s300\.00/ })).toBeVisible();
+test.beforeEach(async ({ context, page }) => {
+  await context.addCookies(auth);
+  await gotoHydrated(page, '/dashboard');
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+});
 
-  await navigateTo(page, 'Dashboard');
+test('the dashboard summarises the month and ranks spending by category', async ({ page }) => {
   await expect(page.getByRole('group', { name: 'Net worth' })).toContainText('USD 1,260.00');
   await expect(page.getByRole('group', { name: 'Income' })).toContainText('USD 300.00');
   await expect(page.getByRole('group', { name: 'Expenses' })).toContainText('USD 40.00');
@@ -31,8 +36,11 @@ test('the dashboard summarises the month, ranks spending by category and moves b
     page.getByRole('region', { name: 'Recent transactions' }).or(page.getByText('Recent transactions')),
   ).toBeVisible();
   await expect(page.getByRole('table', { name: 'Income and expenses by month' }).getByRole('row')).toHaveCount(7);
+});
 
-  // The previous month has no activity but keeps the net worth, which is a balance rather than a flow.
+test('the previous month has no activity but keeps the net worth', async ({ page }) => {
+  await expect(page.getByRole('group', { name: 'Net worth' })).toContainText('USD 1,260.00');
+  // The net worth is a balance rather than a flow.
   await page.getByRole('link', { name: 'Previous month' }).click();
   await expect(page.getByText('No spending this month.')).toBeVisible();
   await expect(page.getByRole('group', { name: 'Income' })).toContainText('USD 0.00');

@@ -1,20 +1,30 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { addAccount, addTransaction, navigateTo, openFilters, signUp } from './helpers';
+import { api, createAccount, createTransaction, signUpByApi } from './api';
+import { gotoHydrated, openFilters } from './helpers';
 
-test('a transaction is split between categories, shown in the list and the split removed again', async ({ page }) => {
-  await signUp(page);
-  await addAccount(page, 'Wallet', '100');
-
-  await navigateTo(page, 'Categories');
-  for (const name of ['Food', 'Home']) {
-    await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByRole('button', { name: 'Add category' }).click();
-    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('');
+/** Signs up with Wallet, the categories Food and Home and a 50 "Shopping" expense, split when `split` is set. */
+async function seed(page: Page, split: boolean): Promise<void> {
+  await signUpByApi(page);
+  const client = api(page);
+  const accountId = await createAccount(client, 'Wallet', '100');
+  const color = '#0891b2';
+  const food = (await client.send('POST', '/api/categories', { name: 'Food', color })).id;
+  const home = (await client.send('POST', '/api/categories', { name: 'Home', color })).id;
+  const id = await createTransaction(client, { accountId, amount: '50', note: 'Shopping' });
+  if (split) {
+    await client.send('PUT', `/api/transactions/${id}/splits`, {
+      splits: [
+        { categoryId: food, amount: '30' },
+        { categoryId: home, amount: '20' },
+      ],
+    });
   }
+  await gotoHydrated(page, '/transactions');
+}
 
-  await navigateTo(page, 'Transactions');
-  await addTransaction(page, { amount: '50', note: 'Shopping' });
+test('a transaction is split between categories and shown as split in the list', async ({ page }) => {
+  await seed(page, false);
   await expect(page.getByRole('row', { name: /Shopping/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Edit transaction Shopping' }).click();
@@ -29,6 +39,13 @@ test('a transaction is split between categories, shown in the list and the split
   await edit.getByRole('button', { name: 'Save split' }).click();
   await expect(edit).toBeHidden();
   await expect(page.getByRole('row', { name: /Shopping.*Split: Food, Home/ })).toBeVisible();
+});
+
+test('the category filter finds a split transaction through its parts, until the split is removed', async ({
+  page,
+}) => {
+  await seed(page, true);
+  await expect(page.getByRole('row', { name: /Shopping.*Split: Food, Home/ })).toBeVisible();
 
   // The category filter finds the transaction through its parts.
   const filters = await openFilters(page);
@@ -37,6 +54,7 @@ test('a transaction is split between categories, shown in the list and the split
   await expect(page.getByRole('row', { name: /Shopping/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Edit transaction Shopping' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit transaction' });
   await expect(edit.getByLabel('Amount', { exact: true })).toHaveAttribute('readonly', '');
   await edit.getByRole('button', { name: 'Remove split' }).click();
   await expect(edit).toBeHidden();
