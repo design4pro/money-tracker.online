@@ -9,6 +9,8 @@ change covers them.
 - Briefs for status/priority doc edits state the doc's invariants (statuses only from the legend, summary priority = highest open row, PARITY.md and roadmap agree), not only the rows to change. (2026-12-03-parity-refresh)
 - When round 2 fails only on small, targeted findings, send the fixes and ask the owner in one message whether to skip a third round, listing what was not re-reviewed. (2026-12-03-parity-refresh, 2026-12-03-kumo-foundation) Addressed in #72.
 - When verifier and ui-critic run in parallel, assign each its own dev/e2e port in the brief so neither skips e2e or tests the other's server. (2026-12-03-kumo-foundation) Addressed in #72.
+- Give every reviewer in a brief its own worktree path, `scratchpad/wt-<role>-<tag>`; two reviewers on one path collide. (2026-12-03-transfer-edit)
+- Before planning UI that mirrors moneymatter, capture the live moneymatter.app demo in headless Playwright and link the screenshots in the brief. (2026-12-03-transfer-edit)
 
 ## researcher
 
@@ -32,6 +34,9 @@ change covers them.
 - Restyling a shared `ui/` component: check every consumer at phone width in light and dark. (2026-12-03-kumo-foundation)
 - Style third-party SVG (Recharts) against its rendered DOM (inline styles beat attribute selectors) and Tab through it to catch keyboard defaults (`accessibilityLayer`, `tabIndex`). (2026-12-03-kumo-foundation)
 - Save screenshots under your own worktree (`.design-review/` or the scratchpad), never `.playwright-mcp/` in the main checkout. (2026-12-03-kumo-foundation)
+- Before handover, try extreme content: long unbreakable notes, cross-currency transfers, account-filtered and trash views, at phone width; skeletons match the loaded field count. (2026-12-03-transfer-edit)
+- Never print `.dev.vars` or other secret files; list key names only. Applies to every agent. (2026-12-03-transfer-edit)
+- When the design stop hook flags `legacy/moneymatter/` files, add per-file `ignoreValues` in `.impeccable/config.json`; `ignoreFiles` does not silence it. (2026-12-03-transfer-edit)
 
 ## tester
 
@@ -40,20 +45,21 @@ change covers them.
   `node_modules`, not a code bug: run `pnpm install --frozen-lockfile --force` and re-run before reporting. (setup PR #53)
 - A test that probes rendered state (axe, computed colour) asserts its target rendered and is seen failing once on a known-bad value; axe skips SVG text, so check chart text contrast separately. (2026-12-03-kumo-foundation)
 - Regex lint tests (colour rules) get positive and negative fixtures: bracketed colours, 8-digit hex, HTML entities. (2026-12-03-kumo-foundation)
-- When adding per-test setup to the API suite, measure the per-test time and keep it well under the timeout for CI runners about 2x slower; move shared setup to `beforeAll` where possible instead of only raising `testTimeout`. (2026-12-03-agent-team-and-deploy-fix)
+- When adding per-test setup to the API suite, measure the per-test time and keep it well under the timeout for CI runners about 2x slower; move shared setup to `beforeAll` where possible instead of only raising `testTimeout`. (2026-12-03-agent-team-and-deploy-fix, 2026-12-03-transfer-edit; same incident)
 
 ## verifier
 
 - Run the full checklist in round 1 so round 2 finds no new class of issue (docs: legend terms, summary vs detail, cross-doc agreement, claims backed by code; UI: keyboard and focus on every widget). (2026-12-03-parity-refresh, 2026-12-03-kumo-foundation) Addressed in #72.
 - When another agent's dev server holds the port, run e2e on a free one (`E2E_PORT=<port>`, listed in `TRUSTED_ORIGINS`) instead of skipping it. (2026-12-03-kumo-foundation) Addressed in #72.
-- When a diff or a conflict resolution touches `.github/workflows/`, read every changed `uses:` and `run:` line and check the action references; PR CI does not run the deploy workflows. (2026-12-03-agent-team-and-deploy-fix)
+- When a diff or a conflict resolution touches `.github/workflows/`, read every changed `uses:` and `run:` line and check the action references; PR CI does not run the deploy workflows. (2026-12-03-agent-team-and-deploy-fix, 2026-12-03-transfer-edit; same incident)
 
 ## ui-critic
 
 - Sign up through the UI on a port listed in `TRUSTED_ORIGINS` instead of forging the origin; there are no exchange rates in local D1, so remove any test rates you insert. (design pass, 2026-12-02)
 - In round 1, Tab through every page, including charts and other third-party widgets, and check that each Tab stop shows a focus ring. (2026-12-03-kumo-foundation) Addressed in #72.
-- Run browser checks in headless Playwright, never the in-app browser pane (`mcp__Claude_Browser__*`) or Claude in Chrome unless the user wants to watch; applies to designer and tester too. (user request, 2026-12-03) Addressed in chore/agents-headless-browser.
+- In round 1, test extreme content: long unbreakable notes, cross-currency transfers, account-filtered and trash views, at phone width, and loading placeholders against the loaded layout. (2026-12-03-transfer-edit)
+- Run browser checks in headless Playwright, never the in-app browser pane (`mcp__Claude_Browser__*`) or Claude in Chrome unless the user wants to watch; applies to designer and tester too. (user request, 2026-12-03; 2026-12-03-transfer-edit) Addressed in #75.
 
 ## deployer
 
-- After every merge to `staging`, watch the "Deploy staging" run to the end and report a failure to the lead straight away. (2026-12-03-agent-team-and-deploy-fix)
+- After every merge to `staging`, watch the "Deploy staging" run to the end and report a failure to the lead straight away. (2026-12-03-agent-team-and-deploy-fix, 2026-12-03-transfer-edit; same incident)
