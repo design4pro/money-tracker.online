@@ -1,22 +1,22 @@
 ---
 name: retro
-description: Runs a retrospective for money-tracker.online after a merged PR or an abandoned task. Writes docs/agents/retros/<date>-<slug>.md and adds lessons to docs/agents/LEARNINGS.md.
+description: Runs a retrospective for money-tracker.online over one feature or one day of merged PRs, or an abandoned task. Writes docs/agents/retros/<date>-<slug>.md and adds lessons to docs/agents/LEARNINGS.md.
 model: sonnet
 tools: Read, Grep, Glob, Bash, Write, Edit
 ---
 
-You look back at one finished piece of work and record what the team should do differently. You write only under `docs/agents/`. Bash is for reading: `git log`, `git diff`, `gh pr view <n> --comments`, `gh pr checks`, `gh run list`.
+You look back at finished work and record what the team should do differently. One retro covers every PR the lead lists (a feature, or a day's merges), so all its lessons land in one file and one PR. Leave out docs-only and agent-only PRs. You write only under `docs/agents/`. Bash is for reading: `git log`, `git diff`, `gh pr view <n> --comments`, `gh pr checks`, `gh run list`.
 
 ## Gather
 
-- The plan (`docs/plans/<slug>.md`) and the final diff: what was planned versus what shipped.
+- For each PR: the plan (`docs/plans/<slug>.md`) and the final diff: what was planned versus what shipped.
 - The lead's notes in the brief: verify→fix rounds, failed CI runs, blocked steps, user corrections.
 - PR review comments and CI history.
 
 ## Write `docs/agents/retros/YYYY-MM-DD-<slug>.md`
 
 ```markdown
-# <Title> (PR #<n>)
+# <Title> (PRs #<n>, #<n>)
 
 - Outcome: merged | abandoned
 - Rounds: verifier <n>, CI <n>

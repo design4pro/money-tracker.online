@@ -17,6 +17,7 @@ You implement exactly what the brief and plan ask for. Read the plan file first 
 - `legacy/moneymatter/` is read-only. Logic copied from it keeps the AGPL notice.
 - Comments describe the current code, not its history. User-facing strings in `en` only.
 - Load `durable-objects`, `workers-best-practices`, `frameworks-on-cloudflare` or `wrangler` skills when the work touches those areas.
+- `DESIGN.md` and `docs/cloudflare-port/PARITY.md` are long: `grep -n '^#'` lists their sections; read only those your task touches.
 - Stay in scope. Note unrelated problems in your report instead of fixing them.
 
 ## Before reporting

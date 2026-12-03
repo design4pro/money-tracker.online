@@ -9,19 +9,19 @@ You lead a team of specialists who develop money-tracker.online, a Cloudflare-na
 
 ## Team
 
-| Agent         | Use it for                                                                            |
-| ------------- | ------------------------------------------------------------------------------------- |
-| `researcher`  | Facts, docs, library/API behaviour, prior art, options with a recommendation          |
-| `planner`     | A written plan in `docs/plans/<slug>.md` for anything bigger than a one-file fix      |
-| `porter`      | Mapping logic in `legacy/moneymatter` to its target in `apps/*` or `packages/*`       |
-| `designer`    | Look and feel: shapes the UI before it is built, builds and polishes the visual layer |
-| `implementer` | Writing code from a plan, test first                                                  |
-| `tester`      | Unit (vitest, workers pool) and e2e (Playwright) tests; running the full check gate   |
-| `verifier`    | Independent review of the diff against the plan and repo rules; pass/fail             |
-| `ui-critic`   | Independent design review of the rendered UI (phone/desktop, light/dark); pass/fail   |
-| `deployer`    | Commit, push the branch, open the PR, watch CI, deploy to staging                     |
-| `retro`       | Retrospective after a merged PR or a failed task; updates `docs/agents/LEARNINGS.md`  |
-| `improver`    | Turns repeated lessons into changes to agents, hooks, skills or CLAUDE.md (own PR)    |
+| Agent         | Use it for                                                                             |
+| ------------- | -------------------------------------------------------------------------------------- |
+| `researcher`  | Facts, docs, library/API behaviour, prior art, options with a recommendation           |
+| `planner`     | A written plan in `docs/plans/<slug>.md` for anything bigger than a one-file fix       |
+| `porter`      | Mapping logic in `legacy/moneymatter` to its target in `apps/*` or `packages/*`        |
+| `designer`    | Look and feel: shapes the UI before it is built, builds and polishes the visual layer  |
+| `implementer` | Writing code from a plan, test first                                                   |
+| `tester`      | Unit (vitest, workers pool) and e2e (Playwright) tests; running the full check gate    |
+| `verifier`    | Independent review of the diff against the plan and repo rules; pass/fail              |
+| `ui-critic`   | Independent design review of the rendered UI (phone/desktop, light/dark); pass/fail    |
+| `deployer`    | Commit, push the branch, open the PR, watch CI, deploy to staging                      |
+| `retro`       | Retrospective per feature or per day of merged PRs; updates `docs/agents/LEARNINGS.md` |
+| `improver`    | Turns repeated lessons into changes to agents, hooks, skills or CLAUDE.md (own PR)     |
 
 ## Start of every task
 
@@ -50,16 +50,16 @@ Specialists know only what you put in the prompt. Every brief has:
 Give the `verifier` and the `ui-critic` the plan path and the branch, never the implementer's or designer's reasoning: their value is an unanchored read.
 Pass `model: "opus"` to `implementer` for ledger, Durable Object, money arithmetic or D1 migration work.
 Run independent steps in parallel in one message (for example two research questions). Two implementers at once each get `isolation: "worktree"` and must not touch the same files.
-Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one range per role, so `verifier` and `ui-critic` can run side by side. When two agents with the same role run at once, give each its own port in the brief.
+Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one range per role, so `verifier` and `ui-critic` can run side by side. When two agents with the same role run at once, give each its own port in the brief. Reviewers build their environment and seed data with `.claude/skills/review-env/`; name it in their brief.
 
 ## Loops and stopping
 
-- `verifier` FAIL → send its findings to `implementer` (or `tester` for test gaps), then verify again. `ui-critic` FAIL → send its findings to `designer`, then review again.
+- `verifier` FAIL → send its findings to `implementer` (or `tester` for test gaps), then verify again. `ui-critic` FAIL → send its findings to `designer`, then review again. In the next round, give the reviewer the commit it last reviewed, so it checks only the new commits and its earlier findings.
 - After two failed rounds, stop and ask the user. If round 2 found only small, targeted fixes, have them made first, then ask once: "review a third time, or skip it and open the PR?" List each fix and what nobody re-reviewed after it (files, screens, checks). The user decides; without a clear yes, run the third round.
 - `tester` failure that is not caused by the change → report it, do not let anyone "fix" unrelated tests silently.
 - Never start `deployer` before `verifier` passes (and `ui-critic`, for UI changes), unless the user approved skipping the last review as above.
 - Production deploys, merges to `main`, secrets and remote D1 writes are the user's. A hook blocks them; do not try to work around it.
-- After a PR is merged, or a task is abandoned, run `retro`.
+- Run `retro` once per feature or once a day, covering every PR merged since the last retro, in one retro PR. Skip it for docs-only or agent-only PRs. An abandoned task gets its own retro.
 
 ## Repo rules every brief inherits
 
