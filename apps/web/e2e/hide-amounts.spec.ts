@@ -311,6 +311,10 @@ test('on a phone an overspent budget line hides "over" and its colour with the a
   const danger = food.locator('.text-destructive');
   await expect(over).toBeVisible();
   await expect(danger).toHaveCount(2);
+  // The masked Assigned line is as tall as the field it replaces, so the row keeps its height.
+  const height = async () => (await food.boundingBox())?.height;
+  const shownHeight = await height();
+  expect(shownHeight).toBeGreaterThan(0);
 
   const toggle = async (name: 'Hide amounts' | 'Show amounts') => {
     await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
@@ -324,6 +328,7 @@ test('on a phone an overspent budget line hides "over" and its colour with the a
   await expectMasked(food);
   await expect(over).toHaveCount(0);
   await expect(danger).toHaveCount(0);
+  expect(await height()).toBe(shownHeight);
 
   await toggle('Show amounts');
   await expect(over).toBeVisible();

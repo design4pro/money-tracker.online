@@ -556,6 +556,7 @@ Open the PR into `staging` after step 9.
 - [ ] The account menu holds the email and "Sign out" in the danger colour, and nothing that leads nowhere.
 - [ ] "Hide amounts" masks every amount on every page as "••••" in `text-subtle`, with no sign and no red or green; screen readers hear "amount hidden". The button then reads "Show amounts".
 - [ ] The masked state is in `mt_sidebar` as `ha:1`, and the server renders it (JavaScript off shows no figures). No hydration warnings.
+- [ ] While amounts are hidden, every goal looks the same: "•••• of ••••" with no percentage, an empty progress bar with no `aria-valuenow` (`aria-valuetext` "progress hidden"), "Progress hidden" in place of "In progress", "Reached" and "Past the target date", and "•••• a month needed" on every goal with a target date. "No accounts linked" and the dates stay.
 - [ ] The analytics tooltip is masked. While hidden, the "Adjust balance" panel has no "Current balance" sentence, Budget "Assigned" cells show "••••" without a field, and transfer names and the transfer delete title have no amount. Fields in dialogs and panels stay usable, and "Left to assign" stays visible.
 - [ ] Phones (below 768px): the sheet footer has the account menu and Hide amounts; the bottom bar is unchanged.
 - [ ] axe (WCAG 2.2 AA, light and dark, desktop and phone) passes with the user menu open and with amounts hidden.
@@ -593,11 +594,14 @@ Checked against `DESIGN.md` on `origin/staging` (`03ff40d`). Part A conflicts wi
 > - **Hide amounts:** the eye button in the sidebar footer replaces every `Money` with "••••".
 >   - The whole output goes: no figure, sign, currency code, "≈", or success or danger colour. The dots are `text-subtle`, at the size and weight of the place they sit in. Screen readers hear "amount hidden".
 >   - No letter spacing and no minimum width. Number columns keep their fixed widths, so nothing moves in a table.
->   - Text outside `Money` stays: percentages, progress bars and chart bars. Two exceptions: Budget's "over" word goes too, so an overspent line looks like any other; and Goals hide their progress (no percentage, an empty bar with no value, "Progress hidden" in place of "In progress", "Reached" and "Past the target date"), so every goal looks the same.
->   - Fields in dialogs and panels stay usable. Three exceptions: Budget's "Assigned" field shows a saved amount at rest, so while hidden it becomes the masked `Money`; "Adjust balance" leaves out its "Current balance" sentence; "Left to assign" in the splits editor stays visible (`AmountsShown`), because the user is working with it.
+>   - Text outside `Money` stays: percentages, progress bars and chart bars. Two exceptions:
+>     - Budget's "over" word goes too, so an overspent line looks like any other (same "••••", same colour, no extra word).
+>     - Goals hide their progress, so every goal looks the same: "•••• of ••••" with no percentage, an empty progress bar on the `muted` track with no value (no `aria-valuenow`; its `aria-valuetext` is "progress hidden"), "Progress hidden" in place of "In progress", "Reached" or "Past the target date", and "•••• a month needed" on every goal with a target date. "No accounts linked" and the dates stay; a date looks the same whether it has passed or not. The bar keeps its height, so nothing moves.
+>   - The spending legend's amount has a minimum width of 8rem (up to "USD 9,999,999.99"), so "••••" moves no percentage.
+>   - Fields in dialogs and panels stay usable. Three exceptions: Budget's "Assigned" field shows a saved amount at rest, so while hidden it becomes the masked `Money` (in the phone list that line keeps the field's 36px height, so the rows below stay put); "Adjust balance" leaves out its "Current balance" sentence; "Left to assign" in the splits editor stays visible (`AmountsShown`), because the user is working with it.
 >   - The choice is saved in `mt_sidebar` (`ha`), so the server renders the masked state on first paint.
 >
-> **The Whole Mask Rule.** A hidden amount hides its figure, sign, currency and colour together. Masking happens only in `Money` (and in transfer names), so an amount printed any other way would leak.
+> **The Whole Mask Rule.** A hidden amount hides its figure, sign, currency and colour together. Masking happens only in `Money` (and in transfer names), so an amount printed any other way would leak. `test/amount-output.test.ts` keeps `formatMoney` and `toLocaleString` out of components and a `formatter` on every chart tooltip.
 
 **Components → Navigation → Sidebar.**
 
@@ -605,7 +609,7 @@ Checked against `DESIGN.md` on `origin/staging` (`03ff40d`). Part A conflicts wi
 - Line 523: replace the bullet "Footer: Settings, then the user row (avatar, email, "Sign out" icon button). When the session did not load …" with:
 
 > - **Footer:** the Settings row, then one row with the account menu (fills the width) and the Hide amounts button. The eye button lines up with the "+" (Add account) button above it.
-> - **Account menu:** a sidebar row with the avatar, the email (`text-default`, truncates) and a `ChevronUp` in `text-subtle`. Its name is "{email}, account menu"; without a session it shows a `UserRound` icon and "Account" and is named "Account menu". It opens a `DropdownMenu` above itself, as wide as the row (at least 14rem): the full email (wraps), a separator, then "Sign out" (destructive). Hover and open: `fill` at 50%. It never takes the current pill. Settings stays a row, because it has sub-pages and a current state. Items are added only when their page exists.
+> - **Account menu:** a sidebar row with the avatar, the email (`text-default`, truncates) and a `ChevronUp` in `text-subtle`. Its name is "{email}, account menu"; without a session it shows a `UserRound` icon and "Account" and is named "Account menu". The name is an `aria-label` built from the visible text, so it always starts with it (WCAG 2.5.3); a visually hidden span would be read as a block, with a space before the comma. The avatar's letter is drawn by CSS from `data-letter` (`before:content-[attr(data-letter)]`), not written as text, so the button has no visible text missing from its name. It opens a `DropdownMenu` above itself, as wide as the row (at least 14rem): the full email (wraps), a separator, then "Sign out" (destructive). The menu is not modal, as in `RowActions`. Hover and open: `fill` at 50%. It never takes the current pill. Settings stays a row, because it has sub-pages and a current state. Items are added only when their page exists.
 > - **Hide amounts button:** a ghost `icon-sm` button with the Half Fill hover. The icon shows the state (`Eye` while amounts show, `EyeOff` while hidden); the name and tooltip say what a click does ("Hide amounts" / "Show amounts"). No `aria-pressed`. On phones it is in the sheet's footer only.
 
 **Components → Navigation → ACCOUNTS section.**
