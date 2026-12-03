@@ -231,7 +231,11 @@ function groupings(expr: ts.Expression, label: string): string[][] {
   });
 }
 
-/** The code splitter's own default (`@tanstack/router-plugin`), used unless the plugin config overrides it. */
+/**
+ * The code splitter's own default (`defaultCodeSplitGroupings` in `@tanstack/router-plugin`), used unless the plugin
+ * config overrides it. Checked against `@tanstack/router-plugin` 1.170.0, as installed with `@tanstack/react-router`
+ * 1.170.46.
+ */
 const DEFAULT_CODE_SPLIT_GROUPINGS = [['component'], ['errorComponent'], ['notFoundComponent']];
 const defaultBehavior = property(codeSplitting, 'defaultBehavior');
 const globalGroupings = defaultBehavior
@@ -374,24 +378,36 @@ function declaration(sf: ts.SourceFile, name: string): { sf: ts.SourceFile; node
   return found;
 }
 
-/** Names imported from 'react' as a boundary under another name, e.g. `import { Suspense as Boundary }`. */
-function boundaryAliases(sf: ts.SourceFile): Set<string> {
-  const aliases = new Set<string>();
+/**
+ * How `sf` refers to React's boundaries: the local names of `Suspense` and `Activity` imported from 'react' (aliases
+ * included), and the names bound to the whole 'react' module (`import * as React`, `import React`), whose
+ * `.Suspense` and `.Activity` count too.
+ */
+function reactBoundaryBindings(sf: ts.SourceFile): { names: Set<string>; modules: Set<string> } {
+  const names = new Set<string>();
+  const modules = new Set<string>();
   for (const statement of sf.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
-    if (statement.moduleSpecifier.text !== 'react') continue;
-    const bindings = statement.importClause?.namedBindings;
-    if (!bindings || !ts.isNamedImports(bindings)) continue;
-    for (const el of bindings.elements) {
-      if (BOUNDARIES.has((el.propertyName ?? el.name).text)) aliases.add(el.name.text);
+    if (statement.moduleSpecifier.text !== 'react' || !statement.importClause) continue;
+    const { name, namedBindings } = statement.importClause;
+    if (name) modules.add(name.text);
+    if (namedBindings && ts.isNamespaceImport(namedBindings)) modules.add(namedBindings.name.text);
+    if (namedBindings && ts.isNamedImports(namedBindings)) {
+      for (const el of namedBindings.elements) {
+        const imported = (el.propertyName ?? el.name).text;
+        if (BOUNDARIES.has(imported)) names.add(el.name.text);
+        else if (imported === 'default') modules.add(el.name.text);
+      }
     }
   }
-  return aliases;
+  return { names, modules };
 }
 
 /**
- * Walks every top-level declaration `start` refers to, transitively, and returns where it first meets a `<Suspense>`
- * or `<Activity>` (as a tag, `React.Suspense`, an alias or `createElement(Suspense)`). It follows named, default and
+ * Walks every top-level declaration `start` refers to, transitively, and returns where it first meets React's
+ * `<Suspense>` or `<Activity>` (as a tag, `React.Suspense`, an alias or `createElement(Suspense)`). Only names bound to
+ * an import from 'react' count, so an icon or a component of the app that happens to be called `Activity` does not.
+ * It follows named, default and
  * namespace imports and re-exports of the app's own modules (`~/`, relative paths). It does not look inside packages
  * (`@mt/shared`, Radix and the rest of node_modules) or modules loaded with a dynamic `import()`, so a boundary
  * rendered there goes unnoticed.
@@ -403,7 +419,7 @@ function findBoundary(start: { sf: ts.SourceFile; node: ts.Node }): string | und
     const { sf, node } = queue.pop()!;
     if (seen.has(node)) continue;
     seen.add(node);
-    const aliases = boundaryAliases(sf);
+    const react = reactBoundaryBindings(sf);
     let hit: string | undefined;
     const visit = (child: ts.Node): void => {
       if (hit || ts.isTypeNode(child) || ts.isImportDeclaration(child)) return;
@@ -413,17 +429,27 @@ function findBoundary(start: { sf: ts.SourceFile; node: ts.Node }): string | und
         if (file) queue.push({ sf: parse(file), node: parse(file) });
         return;
       }
+      if (
+        ts.isPropertyAccessExpression(child) &&
+        ts.isIdentifier(child.expression) &&
+        react.modules.has(child.expression.text) &&
+        BOUNDARIES.has(child.name.text)
+      ) {
+        hit = `${relative(src, sf.fileName)} uses ${child.expression.text}.${child.name.text}`;
+        return;
+      }
       if (ts.isIdentifier(child)) {
-        if (BOUNDARIES.has(child.text) || aliases.has(child.text)) {
-          hit = `${relative(src, sf.fileName)} uses ${child.text}`;
-          return;
-        }
         const parent = child.parent;
         const isMemberName =
           (ts.isPropertyAccessExpression(parent) && parent.name === child) ||
           (ts.isPropertyAssignment(parent) && parent.name === child) ||
           ts.isJsxAttribute(parent);
-        const target = isMemberName ? undefined : declaration(sf, child.text);
+        if (isMemberName) return;
+        if (react.names.has(child.text)) {
+          hit = `${relative(src, sf.fileName)} uses ${child.text} from react`;
+          return;
+        }
+        const target = declaration(sf, child.text);
         if (target && !seen.has(target.node)) queue.push(target);
       }
       ts.forEachChild(child, visit);
@@ -598,7 +624,8 @@ describe('useMarkHydrated', () => {
       ).toBe(true);
 
       // A code-split error component is a lazy component, and Match wraps any route whose errorComponent has a
-      // `preload` in Suspense, whether or not an error happened.
+      // `preload` in Suspense, whether or not an error happened. This and the pendingComponent, wrapInSuspense and
+      // ssr rules above follow the Suspense conditions in `Match.tsx` of `@tanstack/react-router` 1.170.46.
       const error = property(options, 'errorComponent');
       if (error === undefined || isLiteral(error, ts.SyntaxKind.FalseKeyword) || noWrap) continue;
       const own = property(options, 'codeSplitGroupings');
