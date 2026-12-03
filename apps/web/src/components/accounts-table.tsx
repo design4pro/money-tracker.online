@@ -20,7 +20,7 @@ interface Props {
  * then category and status.
  */
 const LIST_ROW =
-  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:py-2.5';
+  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
 const LIST_ROW_ACTIONS = '@max-3xl:grid-cols-[minmax(0,1fr)_auto_auto]';
 
 export function AccountsTable({ accounts, onAction }: Props) {

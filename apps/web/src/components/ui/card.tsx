@@ -39,8 +39,16 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+// In the LayerCard strip the title's line is 20px, the same as a KPI label, so a title-only strip is 44px tall
+// (12px + 20px + 12px) whatever the title's size.
 function CardTitle({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="card-title" className={cn('leading-none font-semibold', className)} {...props} />;
+  return (
+    <div
+      data-slot="card-title"
+      className={cn('leading-none font-semibold group-data-[variant=layer]/card:leading-5', className)}
+      {...props}
+    />
+  );
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<'div'>) {

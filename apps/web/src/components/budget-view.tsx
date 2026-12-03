@@ -35,7 +35,7 @@ const CARRY_LABELS = {
  * left, then the assigned amount, then carried in and spent. Each cell has a fixed place in that grid.
  */
 const LIST = {
-  row: '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-1.5 @max-3xl:py-3',
+  row: '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-1.5 @max-3xl:px-3 @max-3xl:py-3',
   name: '@max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:p-0',
   assigned: '@max-3xl:col-span-2 @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:p-0',
   carried:

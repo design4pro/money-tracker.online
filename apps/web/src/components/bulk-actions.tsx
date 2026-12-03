@@ -58,7 +58,10 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
       aria-label="Actions for selected transactions"
     >
       <div className="flex flex-wrap items-center gap-2">
-        {ids.length > 0 && <span className="text-sm font-medium">{ids.length} selected</span>}
+        {/* On a phone the count takes its own line, so it never reads as part of the "Category" label. */}
+        {ids.length > 0 && (
+          <span className="basis-full text-sm font-medium sm:mr-2 sm:basis-auto">{ids.length} selected</span>
+        )}
         {ids.length === 0 ? null : trashed ? (
           confirmingDelete ? (
             <>
@@ -82,23 +85,26 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
           )
         ) : (
           <>
-            <label htmlFor={`${id}-category`} className="text-sm">
-              Category
-            </label>
-            {/* The select's wrapper fills its parent; this box shrinks it to the select's own width. */}
-            <div className="w-fit max-w-full">
-              <NativeSelect
-                id={`${id}-category`}
-                value={categoryId}
-                onChange={(event) => setCategoryId(event.target.value)}
-              >
-                <NativeSelectOption value="">No category</NativeSelectOption>
-                {options.map(({ item }) => (
-                  <NativeSelectOption key={item.id} value={item.id}>
-                    {categoryPath(item.id, categories)}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+            {/* The label stays next to its select. The select's wrapper fills its parent; the inner box shrinks it
+                to the select's own width. */}
+            <div className="flex max-w-full min-w-0 items-center gap-2">
+              <label htmlFor={`${id}-category`} className="text-sm">
+                Category
+              </label>
+              <div className="w-fit min-w-0">
+                <NativeSelect
+                  id={`${id}-category`}
+                  value={categoryId}
+                  onChange={(event) => setCategoryId(event.target.value)}
+                >
+                  <NativeSelectOption value="">No category</NativeSelectOption>
+                  {options.map(({ item }) => (
+                    <NativeSelectOption key={item.id} value={item.id}>
+                      {categoryPath(item.id, categories)}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
             </div>
             <Button
               variant="outline"
