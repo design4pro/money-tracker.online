@@ -320,7 +320,7 @@ export function AccountsSection({
 }
 
 /** The elements Tab stops at inside `root`, in page order. */
-function tabStops(root: ParentNode) {
+function tabStops(root: HTMLElement | Document) {
   const selector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]';
   return [...root.querySelectorAll<HTMLElement>(selector)].filter(
     (element) => element.tabIndex >= 0 && element.getClientRects().length > 0,
