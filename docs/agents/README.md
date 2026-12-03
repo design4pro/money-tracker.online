@@ -23,7 +23,8 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 
 - Question: `researcher` when sources are needed.
 - Small fix: `implementer` → `verifier` → `deployer`.
-- Feature or bug: `researcher`? → `planner` → `implementer` → `tester` → `verifier` (at most two fix rounds) → `deployer`.
+- Feature or bug: `researcher`? → `planner` → `implementer` → `tester` → `verifier` (at most two fix rounds; after
+  that the lead asks you whether to review again or skip to the PR) → `deployer`.
 - Port: `porter` → `planner` → `implementer` → `tester` → `verifier` → `deployer`.
 - UI change: `designer` shapes after `planner`, polishes after `implementer`; `ui-critic` runs next to `verifier`.
 - Small visual fix: `designer` → `ui-critic` + `verifier` → `deployer`.
@@ -39,6 +40,10 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 `.claude/hooks/guard.mjs` runs before every Bash call and blocks production deploys (`wrangler deploy` without
 `--env staging`, the `deploy` scripts), production secrets, remote production D1, pushes to `main`, force pushes and
 `gh pr merge`. Run those yourself.
+
+Agents that run the app each use their own port from `.claude/skills/dev-port/` (one range per role; 5173 stays
+yours). Its script lists that port in the worktree's git-ignored `apps/api/.dev.vars`, so parallel agents never test
+each other's server.
 
 ## Running
 

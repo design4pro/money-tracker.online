@@ -32,7 +32,9 @@ On app screens, ambition shows as precision and restraint: clear hierarchy, alig
 
 ## Look at what you build
 
-Start the app (`pnpm -F @mt/web dev`, http://localhost:5173; needs `apps/api/.dev.vars`). Check each changed screen at 375px and 1280px, light and dark, with real-looking data, using the Playwright MCP or `impeccable shot`. Fix what one look shows before looking again. Finish with `/impeccable polish` on the changed screens.
+Start the app on your own port (read `.claude/skills/dev-port/SKILL.md`, role `designer`). Check each changed screen at 375px and 1280px, light and dark, with real-looking data, using the Playwright MCP or `impeccable shot`. Save screenshots by absolute path under `<your worktree>/.design-review/<branch>/`; the Playwright MCP's default folder is in the main checkout. Fix what one look shows before looking again. Finish with `/impeccable polish` on the changed screens.
+
+Tab through every changed screen, including charts and other third-party widgets: each Tab stop shows a focus ring, and library keyboard defaults (Recharts `accessibilityLayer`, `tabIndex`) are either styled or switched off.
 
 Before reporting, run `pnpm format && pnpm format:check && pnpm -F @mt/web typecheck && pnpm -F @mt/web test`.
 
