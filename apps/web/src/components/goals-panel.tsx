@@ -194,7 +194,7 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                   {/*
                    * Hiding amounts must not change a card's height at any width. So the lines break by the card's own
                    * width, not by how long their text is: below 28rem each part sits on its own line, wider they join.
-                   * The "a month needed" line is kept for every goal with a target date, even when it is empty.
+                   * Every goal with a target date has the "a month needed" line ("Nothing more needed" once reached).
                    */}
                   <CardContent className="@container grid gap-3">
                     {/*
@@ -252,13 +252,18 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                           <span className="block first-letter:uppercase @md:inline">
                             target {formatDate(goal.targetDate)}
                           </span>
-                          {/* Hidden, the line shows for every goal with a date, so its absence does not mark a reached goal. */}
-                          {(amountsHidden || goal.monthlyNeeded) && <span className="hidden @2xl:inline">, </span>}
-                          <span className="block min-h-[1lh] @2xl:inline">
-                            {(amountsHidden || goal.monthlyNeeded) && (
+                          {/*
+                           * A reached goal needs nothing more a month, and says so. Hidden, every goal with a date
+                           * reads "•••• a month needed", so the words do not mark a reached goal.
+                           */}
+                          <span className="hidden @2xl:inline">, </span>
+                          <span className="block first-letter:uppercase @2xl:inline">
+                            {amountsHidden || goal.monthlyNeeded ? (
                               <>
                                 <Money amount={goal.monthlyNeeded ?? '0'} currency={goal.currencyCode} /> a month needed
                               </>
+                            ) : (
+                              'nothing more needed'
                             )}
                           </span>
                         </>

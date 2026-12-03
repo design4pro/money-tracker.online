@@ -278,13 +278,16 @@ test.describe('on a desktop', () => {
       await expect(bar.locator('[data-slot="progress-indicator"]')).toHaveAttribute('style', /translateX\(-100%\)/);
       expect(await heights(), 'desktop').toEqual(desktop);
 
-      // Narrower cards wrap their lines, and the reached goal with a target date (Laptop) gets "•••• a month needed"
-      // only while hidden. The cards still keep their heights on a tablet and on a phone.
+      // Narrower cards wrap their lines. The reached goal with a target date (Laptop) reads "Nothing more needed" while
+      // amounts show and "•••• a month needed" while hidden. The cards still keep their heights on a tablet and a phone.
       await page.setViewportSize({ width: 768, height: 900 });
       await gotoHydrated(page, '/goals');
       const tablet = await heights();
       await page.getByRole('navigation', { name: 'User' }).getByRole('button', { name: 'Show amounts' }).click();
       await expect(main).not.toContainText('••••');
+      await expect(
+        page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Laptop' }) }),
+      ).toContainText(/nothing more needed/i);
       expect(await heights(), 'tablet').toEqual(tablet);
 
       await page.setViewportSize({ width: 375, height: 812 });
