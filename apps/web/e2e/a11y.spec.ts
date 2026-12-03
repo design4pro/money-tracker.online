@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import { addAccount, addTransaction, gotoHydrated, openNewTransaction, signUp, uniqueEmail } from './helpers';
+import { gotoHydrated, openNewTransaction, signUp, uniqueEmail } from './helpers';
 
 /** Runs axe against WCAG 2.2 AA (contrast included) and expects no violations. */
 async function expectNoViolations(page: Page, label: string): Promise<void> {
@@ -64,9 +64,54 @@ async function open(page: Page, path: string, heading: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
 }
 
+/**
+ * Gives the signed-in user a base currency, an account and an expense and an income for today, so the dashboard
+ * and analytics draw their charts. The data goes in through the API: the screens that create it are covered by
+ * their own specs, and here only the pages showing it are under test.
+ */
+async function seed(page: Page): Promise<void> {
+  async function send<T>(method: 'POST' | 'PUT', url: string, data: unknown): Promise<T> {
+    const response = await page.request.fetch(url, { method, data });
+    expect(response.ok(), `${method} ${url}: ${response.status()}`).toBe(true);
+    return (await response.json()) as T;
+  }
+  await send('PUT', '/api/settings', { baseCurrencyCode: 'USD' });
+  const account = await send<{ id: string }>('POST', '/api/accounts', {
+    name: 'Wallet',
+    currencyCode: 'USD',
+    initialBalance: '1000',
+  });
+  const categories = (await (await page.request.get('/api/categories')).json()) as { id: string; name: string }[];
+  const food = categories.find((category) => category.name === 'Food & drinks');
+  expect(food, 'default category Food & drinks').toBeDefined();
+  const time = `${new Date().toISOString().slice(0, 10)}T12:00:00.000Z`;
+  const transaction = { accountId: account.id, time };
+  await send('POST', '/api/transactions', { ...transaction, type: 'expense', amount: '40', categoryId: food?.id });
+  await send('POST', '/api/transactions', { ...transaction, type: 'income', amount: '300' });
+}
+
+/** The app pages checked with data in place, each with the checks it needs beyond axe. */
+const pages: { path: string; heading: string; label: string; extra?: (page: Page) => Promise<void> }[] = [
+  {
+    path: '/dashboard',
+    heading: 'Dashboard',
+    label: 'dashboard',
+    extra: async (page) => {
+      await expectMutedChartTicks(page);
+      await expectChartsOutOfTabOrder(page);
+    },
+  },
+  { path: '/transactions', heading: 'Transactions', label: 'transactions' },
+  { path: '/accounts', heading: 'Accounts', label: 'accounts' },
+  { path: '/settings/categories', heading: 'Categories', label: 'settings categories' },
+  { path: '/goals', heading: 'Goals', label: 'goals with the Planning navigation' },
+  { path: '/analytics', heading: 'Analytics', label: 'analytics', extra: expectChartsOutOfTabOrder },
+];
+
+/** `dialogOver` is the page the New transaction dialog is opened on. */
 const viewports = [
-  { name: 'desktop', size: { width: 1280, height: 900 } },
-  { name: 'phone', size: { width: 375, height: 812 } },
+  { name: 'desktop', size: { width: 1280, height: 900 }, dialogOver: { path: '/analytics', heading: 'Analytics' } },
+  { name: 'phone', size: { width: 375, height: 812 }, dialogOver: { path: '/accounts', heading: 'Accounts' } },
 ] as const;
 
 for (const viewport of viewports) {
@@ -86,48 +131,44 @@ for (const viewport of viewports) {
         await expectNoViolations(page, 'login with an error');
       });
 
-      test(`app pages and the New transaction dialog have no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+      // One test per page, so each check has the whole test timeout to itself on slower CI runners.
+      test(`the empty dashboard has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await signUp(page);
         await open(page, '/dashboard', 'Dashboard');
         await expectNoViolations(page, 'empty dashboard');
+      });
 
-        // A base currency lets the dashboard draw its charts, so axe and the tick check see them.
-        await open(page, '/settings', 'Settings');
-        await page.getByLabel('Currency').selectOption({ label: 'USD - US Dollar' });
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
-        await expect(page.getByRole('status')).toHaveText('Saved.');
+      for (const { path, heading, label, extra } of pages) {
+        test(`${label} has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+          await page.emulateMedia({ colorScheme: scheme });
+          await signUp(page);
+          await seed(page);
+          await open(page, path, heading);
+          await expectNoViolations(page, label);
+          await extra?.(page);
+        });
+      }
 
-        await open(page, '/accounts', 'Accounts');
-        await addAccount(page, 'Wallet', '1000');
-        await addTransaction(page, { amount: '40', category: 'Food & drinks' });
-        await addTransaction(page, { type: 'Income', amount: '300' });
-
-        await open(page, '/dashboard', 'Dashboard');
-        await expectNoViolations(page, 'dashboard');
-        await expectMutedChartTicks(page);
-        await expectChartsOutOfTabOrder(page);
-        await open(page, '/transactions', 'Transactions');
-        await expectNoViolations(page, 'transactions');
-        await open(page, '/accounts', 'Accounts');
-        await expectNoViolations(page, 'accounts');
-        await open(page, '/settings/categories', 'Categories');
-        await expectNoViolations(page, 'settings categories');
-        await open(page, '/goals', 'Goals');
-        await expectNoViolations(page, 'goals with the Planning navigation');
-        await open(page, '/analytics', 'Analytics');
-        await expectNoViolations(page, 'analytics');
-        await expectChartsOutOfTabOrder(page);
-
-        if (viewport.name === 'phone') {
+      if (viewport.name === 'phone') {
+        test(`the sidebar sheet has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+          await page.emulateMedia({ colorScheme: scheme });
+          await signUp(page);
+          await seed(page);
+          await open(page, '/analytics', 'Analytics');
           await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
           await expect(page.getByRole('navigation', { name: 'Accounts' })).toBeVisible();
           await expectNoViolations(page, 'sidebar sheet');
           await page.keyboard.press('Escape');
           await expect(page.getByRole('navigation', { name: 'Accounts' })).toBeHidden();
-          await open(page, '/accounts', 'Accounts');
-        }
+        });
+      }
 
+      test(`the New transaction dialog has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await signUp(page);
+        await seed(page);
+        await open(page, viewport.dialogOver.path, viewport.dialogOver.heading);
         await openNewTransaction(page);
         await expectNoViolations(page, 'New transaction dialog');
       });
