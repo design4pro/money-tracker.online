@@ -219,6 +219,76 @@ describe('AppSidebar', () => {
     expect(groups[0]).toHaveAccessibleName(/^CashPLN.250\.00$/);
   });
 
+  describe('the Accounts label', () => {
+    const threeGroups = () => [
+      account({ id: 'a1', name: 'Wallet', category: 'cash', currentBalance: '5' }),
+      account({ id: 'a2', name: 'Main', category: 'current-account', currentBalance: '7' }),
+      account({ id: 'a3', name: 'Jar', category: 'saving', currentBalance: '0' }),
+    ];
+    const groupButtons = (nav: HTMLElement) =>
+      within(nav).getAllByRole('button', { name: /^(Cash|Current accounts|Savings)/ });
+
+    it('collapses every group with one cookie write, then expands them all', async () => {
+      await renderAt('/dashboard', sidebar({ accounts: threeGroups() }));
+      const nav = screen.getByRole('navigation', { name: 'Accounts' });
+      const toggle = within(nav).getByRole('button', { name: 'Accounts, collapse all groups' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const controls = toggle.getAttribute('aria-controls');
+      expect(controls).toBeTruthy();
+      expect(document.getElementById(controls!)).toBeInTheDocument();
+      const visible = toggle.cloneNode(true) as HTMLElement;
+      visible.querySelectorAll('.sr-only').forEach((node) => node.remove());
+      expect(visible.textContent).toBe('Accounts');
+
+      const writes = vi.spyOn(Document.prototype, 'cookie', 'set');
+      try {
+        await userEvent.click(toggle);
+        for (const group of groupButtons(nav)) expect(group).toHaveAttribute('aria-expanded', 'false');
+        expect(writes).toHaveBeenCalledTimes(1);
+        expect(toggle).toHaveAccessibleName('Accounts, expand all groups');
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+        await userEvent.click(toggle);
+        for (const group of groupButtons(nav)) expect(group).toHaveAttribute('aria-expanded', 'true');
+        expect(writes).toHaveBeenCalledTimes(2);
+        expect(toggle).toHaveAccessibleName('Accounts, collapse all groups');
+      } finally {
+        writes.mockRestore();
+      }
+    });
+
+    it('offers to collapse while any group is open', async () => {
+      const sidebarState = { ...DEFAULT_SIDEBAR_STATE, closedGroups: ['cash'] };
+      await renderAt('/dashboard', sidebar({ accounts: threeGroups(), sidebarState }));
+      const nav = screen.getByRole('navigation', { name: 'Accounts' });
+      expect(within(nav).getByRole('button', { name: 'Accounts, collapse all groups' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    });
+
+    it('closes only the groups shown while "Hide zero balances" hides a whole group', async () => {
+      const sidebarState = { ...DEFAULT_SIDEBAR_STATE, hideZero: true };
+      await renderAt('/dashboard', sidebar({ accounts: threeGroups(), sidebarState }));
+      const nav = screen.getByRole('navigation', { name: 'Accounts' });
+      await userEvent.click(within(nav).getByRole('button', { name: 'Accounts, collapse all groups' }));
+      expect(decodeURIComponent(document.cookie)).toContain('cash:0');
+      expect(decodeURIComponent(document.cookie)).toContain('current-account:0');
+      expect(decodeURIComponent(document.cookie)).not.toContain('saving:0');
+
+      await userEvent.click(within(nav).getByRole('button', { name: 'Show 1 zero-balance account' }));
+      expect(within(nav).getByRole('button', { name: /^Savings/ })).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('stays plain text without groups', async () => {
+      await renderAt('/dashboard', sidebar({ accounts: [] }));
+      const nav = screen.getByRole('navigation', { name: 'Accounts' });
+      expect(within(nav).queryByRole('button', { name: /^Accounts,/ })).not.toBeInTheDocument();
+      const label = within(nav).getByText('Accounts');
+      expect(label).toHaveAttribute('aria-hidden', 'true');
+    });
+  });
+
   it('renders closed groups and hidden zero balances from the saved state', async () => {
     const accounts = [
       account({ id: 'a1', name: 'Wallet', category: 'cash', currentBalance: '5' }),

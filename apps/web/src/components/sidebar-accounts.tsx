@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import Big from 'big.js';
-import { ChevronRight, Ellipsis, Plus } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { ChevronRight, ChevronsUpDown, Ellipsis, Plus } from 'lucide-react';
+import { useEffect, useId, useRef } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
 import { Money } from '~/components/money';
 import { CURRENT_PILL, SidebarTip } from '~/components/sidebar-parts';
@@ -27,6 +27,9 @@ import { ACCOUNT_GROUP_ICONS } from '~/lib/account-group-icons';
 import type { AccountGroup, GroupTotal as Total } from '~/lib/account-groups';
 
 import type { AccountDto } from '@mt/shared';
+
+/** The end of the "Accounts" button's name, after the visible word, for each thing a click does. */
+const TOGGLE_ALL_ENDING = { collapse: ', collapse all groups', expand: ', expand all groups' } as const;
 
 /** Ghost icon buttons on the recessed sidebar: the default `tint` hover barely shows there (Half Fill Hover Rule). */
 const ICON_BUTTON = 'hover:bg-sidebar-accent/50 data-[state=open]:bg-sidebar-accent/50';
@@ -122,6 +125,9 @@ function AccountGroupItem({
  * groups and "Hide zero balances" (saved in the sidebar cookie, so the server renders the same state), because the
  * main nav needs them to know whether the current account's row is on screen.
  *
+ * The "Accounts" label is a button while any group is shown: it closes every shown group while any of them is open,
+ * and opens them all otherwise, with one cookie write.
+ *
  * "Show N zero-balance accounts" disappears once pressed, so focus moves on: to the first account it brought back,
  * or, when that one sits in a closed group, to "Account list options", where the setting lives.
  */
@@ -155,6 +161,16 @@ export function AccountsSection({
   });
 
   const anyActive = accounts.some((account) => account.status === 'active');
+  const listId = useId();
+  const anyOpen = groups.some((group) => !closedGroups.includes(group.key));
+  const toggleAll = () => {
+    if (anyOpen) {
+      const shown = groups.map((group) => group.key).filter((key) => !closedGroups.includes(key));
+      onClosedGroupsChange([...closedGroups, ...shown]);
+    } else {
+      onClosedGroupsChange([]);
+    }
+  };
 
   const showZero = () => {
     const links = navRef.current?.querySelectorAll<HTMLElement>('[data-account-id]') ?? [];
@@ -188,13 +204,30 @@ export function AccountsSection({
     <SidebarGroup>
       <nav ref={navRef} aria-label="Accounts">
         <div className="flex h-8 items-center gap-1 pointer-coarse:h-11">
-          {/* The nav's own label names the landmark; a heading here would duplicate the page's "Accounts" heading. */}
-          <SidebarGroupLabel
-            aria-hidden="true"
-            className="flex-1 text-xs font-medium tracking-wider text-subtle uppercase"
-          >
-            Accounts
-          </SidebarGroupLabel>
+          {/* The nav's own label names the landmark; a heading here would duplicate the page's "Accounts" heading.
+              As a button it hugs its text, so its hover fill never looks like a nav row. */}
+          {groups.length > 0 ? (
+            <>
+              <SidebarGroupLabel
+                asChild
+                className="w-auto gap-1.5 text-xs font-medium tracking-wider text-subtle uppercase hover:bg-sidebar-accent/50 hover:text-default pointer-coarse:h-11 [&>svg]:size-3.5"
+              >
+                <button type="button" aria-expanded={anyOpen} aria-controls={listId} onClick={toggleAll}>
+                  <span>Accounts</span>
+                  <span className="sr-only">{anyOpen ? TOGGLE_ALL_ENDING.collapse : TOGGLE_ALL_ENDING.expand}</span>
+                  <ChevronsUpDown aria-hidden="true" />
+                </button>
+              </SidebarGroupLabel>
+              <span className="flex-1" />
+            </>
+          ) : (
+            <SidebarGroupLabel
+              aria-hidden="true"
+              className="flex-1 text-xs font-medium tracking-wider text-subtle uppercase"
+            >
+              Accounts
+            </SidebarGroupLabel>
+          )}
           <DropdownMenu>
             <SidebarTip label="Account list options">
               <DropdownMenuTrigger asChild>
@@ -230,7 +263,7 @@ export function AccountsSection({
             </Button>
           </SidebarTip>
         </div>
-        <SidebarGroupContent className="mt-2 flex flex-col gap-2">
+        <SidebarGroupContent id={listId} className="mt-2 flex flex-col gap-2">
           {!anyActive ? (
             <p className="px-2 text-caption text-subtle">
               Your accounts show up here.{' '}
