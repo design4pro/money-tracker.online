@@ -6,6 +6,11 @@ test('the old URLs of Categories, Tags, Payees and Import and export lead to the
   page,
 }) => {
   await signUp(page);
+  // A permanent redirect, so browsers and search engines remember the new address.
+  const response = await page.request.get('/tags', { maxRedirects: 0 });
+  expect(response.status()).toBe(301);
+  expect(response.headers()['location']).toMatch(/\/settings\/tags$/);
+
   for (const [from, to, heading] of [
     ['/categories', '/settings/categories', 'Categories'],
     ['/tags', '/settings/tags', 'Tags'],
