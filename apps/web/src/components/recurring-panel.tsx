@@ -213,7 +213,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                   </NativeSelect>
                 </Field>
               )}
-              <label className="flex items-center gap-2 self-end pb-2 text-sm">
+              <label className="flex items-center gap-2 self-end pb-2 text-sm pointer-coarse:min-h-11 pointer-coarse:pb-0">
                 <Checkbox name="autoRecord" defaultChecked={editing?.autoRecord ?? false} />
                 Record automatically when due
               </label>

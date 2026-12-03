@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
+import { ConfirmDialog } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Field, FieldLabel } from '~/components/ui/field';
@@ -148,30 +149,26 @@ export function AdjustBalancePanel({ account, onDone, onCancel }: PanelProps) {
   );
 }
 
-/** An account with transactions cannot be deleted; the panel points to archiving instead. */
+/**
+ * Asks before deleting an account, in the shared `ConfirmDialog`. An account with transactions cannot be deleted;
+ * the error inside the dialog points to archiving instead.
+ */
 export function DeleteAccountPanel({ account, onDone, onCancel }: PanelProps) {
   const { error, pending, submit } = useSubmit(onDone, (e) =>
     e.status === 409 ? 'This account has transactions, so it cannot be deleted. Archive it instead.' : undefined,
   );
 
   return (
-    <Panel onCancel={onCancel} title={`Delete account ${account.name}`}>
-      <div className="grid max-w-md gap-4">
-        <p>Delete this account permanently? This cannot be undone.</p>
-        <FormError message={error} />
-        <div className="flex gap-2">
-          <Button
-            variant="destructive"
-            disabled={pending}
-            onClick={() => submit(() => apiSend('DELETE', `/api/accounts/${account.id}`))}
-          >
-            Delete account
-          </Button>
-          <Button variant="outline" onClick={onCancel}>
-            Cancel
-          </Button>
-        </div>
-      </div>
-    </Panel>
+    <ConfirmDialog
+      open
+      title={`Delete account ${account.name}?`}
+      confirmLabel="Delete account"
+      pending={pending}
+      error={error}
+      onConfirm={() => submit(() => apiSend('DELETE', `/api/accounts/${account.id}`))}
+      onCancel={onCancel}
+    >
+      <p>This deletes the account permanently. It cannot be undone.</p>
+    </ConfirmDialog>
   );
 }

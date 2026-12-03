@@ -432,6 +432,19 @@ describe('ConfirmDialog', () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent('The payee could not be deleted.');
   });
 
+  it('puts focus on Cancel when it opens, so Enter does not confirm', () => {
+    render(
+      <ConfirmDialog
+        open
+        title="Delete payee Shop?"
+        confirmLabel="Delete payee"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
   it('shows no alert while nothing has failed', () => {
     render(
       <ConfirmDialog
