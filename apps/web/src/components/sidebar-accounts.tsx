@@ -3,6 +3,7 @@ import Big from 'big.js';
 import { ChevronRight, ChevronsUpDown, Ellipsis, Plus } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
+import { useAmountsHidden } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
 import { CURRENT_PILL, ICON_BUTTON, SidebarTip } from '~/components/sidebar-parts';
 import { Button } from '~/components/ui/button';
@@ -33,14 +34,16 @@ const TOGGLE_ALL_ENDING = { collapse: ', collapse all groups', expand: ', expand
 
 /**
  * A group's total, in full through `Money`. A converted total starts with "≈", which screen readers hear as
- * "approximately". A zero total steps back in `text-subtle`; a negative one is red through `Money`.
+ * "approximately". A zero total steps back in `text-subtle`; a negative one is red through `Money`. While amounts
+ * are hidden the "≈" goes too, so the total is only the masked `Money`.
  */
 export function GroupTotal({ total }: { total: Total | null }) {
+  const hidden = useAmountsHidden();
   if (!total) return null;
   const zero = new Big(total.amount).eq(0);
   return (
     <span className="inline-flex shrink-0 text-caption font-medium whitespace-nowrap text-default tabular-nums">
-      {total.approx && (
+      {total.approx && !hidden && (
         <>
           <span aria-hidden="true" className="text-subtle">
             ≈&nbsp;
