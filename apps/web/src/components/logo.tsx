@@ -25,3 +25,28 @@ export function Logo({ className }: { className?: string }) {
     </>
   );
 }
+
+/**
+ * The "Orbita" mark alone, for the sidebar's icon rail: 24px, cropped from the lockup, with the same name. As with
+ * the lockup, CSS shows the variant that matches the colour mode.
+ */
+export function LogoMark({ className }: { className?: string }) {
+  return (
+    <>
+      <img
+        src="/brand/mark-light.svg"
+        alt="money-tracker.online"
+        width={24}
+        height={24}
+        className={cn('size-6 dark:hidden', className)}
+      />
+      <img
+        src="/brand/mark-dark.svg"
+        alt="money-tracker.online"
+        width={24}
+        height={24}
+        className={cn('hidden size-6 dark:block', className)}
+      />
+    </>
+  );
+}

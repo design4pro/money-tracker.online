@@ -235,6 +235,91 @@ for (const viewport of viewports) {
         });
       });
 
+      if (viewport.name === 'desktop') {
+        test.describe(`the resizable sidebar and the icon rail (${scheme})`, () => {
+          let auth: Cookie[] = [];
+          let email = '';
+
+          // Signing up and seeding once per worker leaves each test with only its page and axe runs.
+          test.beforeAll(async ({ browser }) => {
+            const context = await browser.newContext();
+            try {
+              const page = await context.newPage();
+              email = await signUp(page);
+              await seed(page);
+              auth = (await context.cookies()).filter((cookie) => cookie.name !== 'mt_sidebar');
+            } finally {
+              await context.close();
+            }
+          });
+
+          test.beforeEach(async ({ context, page }) => {
+            await context.addCookies(auth);
+            await page.emulateMedia({ colorScheme: scheme });
+          });
+
+          /** Opens the dashboard with the sidebar collapsed to the rail, from the saved state. */
+          async function openRail(page: Page) {
+            const baseURL = test.info().project.use.baseURL!;
+            await page.context().addCookies([{ name: 'mt_sidebar', value: 'open%3A0', url: baseURL }]);
+            await open(page, '/dashboard', 'Dashboard');
+            await expect(page.getByRole('button', { name: 'Toggle Sidebar' })).toHaveAttribute(
+              'aria-expanded',
+              'false',
+            );
+          }
+
+          test(`the focused resize handle has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+            await open(page, '/dashboard', 'Dashboard');
+            await page.getByRole('separator', { name: 'Sidebar width' }).focus();
+            await expectNoViolations(page, 'handle focused');
+          });
+
+          test(`the icon rail has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+            await openRail(page);
+            await expectNoViolations(page, 'icon rail');
+          });
+
+          test(`the rail Planning menu has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+            await openRail(page);
+            await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Planning' }).click();
+            await expect(page.getByRole('menu', { name: 'Planning' })).toBeVisible();
+            await expectNoViolations(page, 'rail Planning menu');
+            await page.keyboard.press('Escape');
+            await expect(page.getByRole('menu')).toBeHidden();
+          });
+
+          test(`a rail group popover has no WCAG 2.2 AA violations, amounts shown and hidden (${scheme})`, async ({
+            page,
+          }) => {
+            await openRail(page);
+            const group = page.getByRole('navigation', { name: 'Accounts' }).getByRole('button', { name: 'General' });
+            await group.click();
+            const popover = page.getByRole('dialog', { name: 'General' });
+            await expect(popover).toContainText('Wallet');
+            await expectNoViolations(page, 'rail group popover');
+            await page.keyboard.press('Escape');
+            await expect(popover).toBeHidden();
+
+            await page.getByRole('button', { name: 'Hide amounts' }).click();
+            await group.click();
+            await expect(popover).toContainText('••••');
+            await expectNoViolations(page, 'rail group popover with amounts hidden');
+            await page.keyboard.press('Escape');
+            await page.getByRole('button', { name: 'Show amounts' }).click();
+          });
+
+          test(`the account menu in the rail has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+            await openRail(page);
+            await page.getByRole('button', { name: `${email}, account menu` }).click();
+            await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+            await expectNoViolations(page, 'account menu in the rail');
+            await page.keyboard.press('Escape');
+            await expect(page.getByRole('menu')).toBeHidden();
+          });
+        });
+      }
+
       test(`the New transaction dialog has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await signUp(page);

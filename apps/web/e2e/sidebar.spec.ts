@@ -150,7 +150,10 @@ test('the account menu opens with Enter, reaches "Sign out" by arrow and closes 
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
   await expect(menu).toContainText(email);
+  // On desktop the "Sidebar width" choices come first, then "Sign out", the last item.
+  await expect(menu.getByRole('menuitemradio', { name: /Narrow/ })).toBeFocused();
   const signOut = menu.getByRole('menuitem', { name: 'Sign out' });
+  await page.keyboard.press('End');
   await expect(signOut).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(signOut).toBeFocused();

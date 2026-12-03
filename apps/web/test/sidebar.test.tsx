@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('~/lib/auth-client', () => ({ authClient: { signOut: vi.fn() } }));
@@ -16,9 +16,10 @@ vi.mock('~/lib/auth-client', () => ({ authClient: { signOut: vi.fn() } }));
 import { AccountAvatar, avatarLetter, avatarTint } from '~/components/account-avatar';
 import { AppSidebar } from '~/components/app-sidebar';
 import { BottomNav } from '~/components/bottom-nav';
+import { HideAmountsProvider } from '~/components/hide-amounts';
 import { PageDataError } from '~/components/route-status';
 import { GroupTotal } from '~/components/sidebar-accounts';
-import { SidebarProvider } from '~/components/ui/sidebar';
+import { SidebarProvider, useSidebar } from '~/components/ui/sidebar';
 import { authClient } from '~/lib/auth-client';
 import { DEFAULT_SIDEBAR_STATE, type SidebarState } from '~/lib/sidebar-state';
 
@@ -56,21 +57,44 @@ async function renderAt(path: string, ui: () => ReactNode) {
   return router;
 }
 
-function sidebar(props: {
+function sidebar({
+  defaultOpen = true,
+  sheetOpen = false,
+  ...props
+}: {
+  defaultOpen?: boolean;
+  /** Opens the phone sheet once the phone layout applies. */
+  sheetOpen?: boolean;
   email?: string;
   accounts?: AccountDto[];
   baseCurrencyCode?: string | null;
   sidebarState?: SidebarState;
+  width?: number;
+  onWidthChange?: (px: number) => void;
 }) {
   return () => (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={defaultOpen}>
       <AppSidebar email="me@example.com" sidebarState={DEFAULT_SIDEBAR_STATE} {...props} />
+      {sheetOpen && <SheetOpener />}
     </SidebarProvider>
   );
 }
 
+function SheetOpener() {
+  const { isMobile, setOpenMobile } = useSidebar();
+  useEffect(() => {
+    if (isMobile) setOpenMobile(true);
+  }, [isMobile, setOpenMobile]);
+  return null;
+}
+
+const realMatchMedia = window.matchMedia;
+
 afterEach(() => {
   document.cookie = 'mt_sidebar=; path=/; max-age=0';
+  document.cookie = 'sidebar_state=; path=/; max-age=0';
+  window.matchMedia = realMatchMedia;
+  window.innerWidth = 1024;
 });
 
 describe('GroupTotal', () => {
@@ -130,7 +154,7 @@ describe('AppSidebar', () => {
     expect(planning).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(planning);
     expect(within(main).getByRole('link', { name: 'Goals' })).toBeInTheDocument();
-    expect(document.cookie).toContain('mt_sidebar=planning%3A1');
+    expect(document.cookie).toContain('planning%3A1');
     const user = screen.getByRole('navigation', { name: 'User' });
     expect(within(user).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
   });
@@ -177,7 +201,7 @@ describe('AppSidebar', () => {
       expect(router.state.location.pathname).toBe('/login');
     });
 
-    it('is named "Account menu" and holds only "Sign out" when the session did not load', async () => {
+    it('is named "Account menu" and holds the width choice and "Sign out" when the session did not load', async () => {
       await renderAt('/dashboard', sidebar({ email: undefined }));
       const user = screen.getByRole('navigation', { name: 'User' });
       const trigger = within(user).getByRole('button', { name: 'Account menu' });
@@ -192,7 +216,57 @@ describe('AppSidebar', () => {
           .getAllByRole('menuitem')
           .map((item) => item.textContent),
       ).toEqual(['Sign out']);
-      expect(within(menu).queryByRole('separator')).not.toBeInTheDocument();
+      expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(3);
+      expect(within(menu).getAllByRole('separator')).toHaveLength(1);
+    });
+
+    describe('Sidebar width', () => {
+      const radios = () => within(screen.getByRole('group', { name: 'Sidebar width' })).getAllByRole('menuitemradio');
+
+      it('offers Narrow, Default and Wide with their widths, and checks the current one', async () => {
+        await renderAt('/dashboard', sidebar({ email: 'ana@example.com', accounts: [], width: 320 }));
+        await userEvent.click(screen.getByRole('button', { name: 'ana@example.com, account menu' }));
+        expect(radios().map((radio) => radio.textContent)).toEqual(['Narrow256 px', 'Default320 px', 'Wide400 px']);
+        expect(screen.getByRole('menuitemradio', { name: /Default/ })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('menuitemradio', { name: /Narrow/ })).toHaveAttribute('aria-checked', 'false');
+      });
+
+      it('checks none after a custom width', async () => {
+        await renderAt('/dashboard', sidebar({ email: 'ana@example.com', accounts: [], width: 333 }));
+        await userEvent.click(screen.getByRole('button', { name: 'ana@example.com, account menu' }));
+        for (const radio of radios()) expect(radio).toHaveAttribute('aria-checked', 'false');
+      });
+
+      it('saves the picked width', async () => {
+        const onWidthChange = vi.fn();
+        await renderAt('/dashboard', sidebar({ email: 'ana@example.com', accounts: [], onWidthChange }));
+        await userEvent.click(screen.getByRole('button', { name: 'ana@example.com, account menu' }));
+        await userEvent.click(screen.getByRole('menuitemradio', { name: /Wide/ }));
+        expect(onWidthChange).toHaveBeenCalledWith(400);
+      });
+
+      it('expands the icon rail when a width is picked there', async () => {
+        const onWidthChange = vi.fn();
+        await renderAt(
+          '/dashboard',
+          sidebar({ defaultOpen: false, email: 'ana@example.com', accounts: [], onWidthChange }),
+        );
+        expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'collapsed');
+        await userEvent.click(screen.getByRole('button', { name: 'ana@example.com, account menu' }));
+        await userEvent.click(screen.getByRole('menuitemradio', { name: /Narrow/ }));
+        expect(onWidthChange).toHaveBeenCalledWith(256);
+        expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'expanded');
+      });
+
+      it('is not offered on a phone', async () => {
+        window.innerWidth = 375;
+        window.matchMedia = (query: string) => ({ ...realMatchMedia(query), matches: true });
+        await renderAt('/dashboard', sidebar({ email: 'ana@example.com', accounts: [], sheetOpen: true }));
+        await userEvent.click(await screen.findByRole('button', { name: 'ana@example.com, account menu' }));
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+        expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
+        expect(screen.queryByText('Sidebar width')).not.toBeInTheDocument();
+      });
     });
   });
 
@@ -449,7 +523,228 @@ describe('AppSidebar', () => {
     const dashboard = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Dashboard' });
     expect(dashboard).toHaveAttribute('aria-current', 'page');
   });
+
+  describe('the icon rail', () => {
+    const rail = (props: Parameters<typeof sidebar>[0] = {}) => sidebar({ defaultOpen: false, ...props });
+
+    it('collapses to icons and keeps every name', async () => {
+      await renderAt('/dashboard', rail({ email: 'ana@example.com', accounts: [] }));
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute('data-collapsible', 'icon');
+      expect(screen.getByRole('link', { name: /money-tracker\.online/ })).toHaveAttribute('href', '/dashboard');
+      expect(screen.getByRole('link', { name: /money-tracker\.online/ }).querySelector('img')).toHaveAttribute(
+        'src',
+        '/brand/mark-light.svg',
+      );
+      const main = screen.getByRole('navigation', { name: 'Main' });
+      for (const name of ['Dashboard', 'Accounts', 'Transactions', 'Analytics']) {
+        expect(within(main).getByRole('link', { name })).toBeInTheDocument();
+      }
+      const user = screen.getByRole('navigation', { name: 'User' });
+      expect(within(user).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+      expect(within(user).getByRole('button', { name: 'ana@example.com, account menu' })).toBeInTheDocument();
+      // Settings, Hide amounts, then the account menu, top to bottom and in the Tab order.
+      const controls = Array.from(user.querySelectorAll('a, button'));
+      expect(controls.map((control) => control.getAttribute('aria-label') ?? control.textContent)).toEqual([
+        'Settings',
+        'Hide amounts',
+        'ana@example.com, account menu',
+      ]);
+    });
+
+    it('leaves the expanded accounts section out, and shows no group buttons without accounts', async () => {
+      await renderAt('/dashboard', rail({ accounts: [] }));
+      expect(screen.queryByRole('button', { name: 'Account list options' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Your accounts show up here.')).not.toBeInTheDocument();
+      const nav = screen.queryByRole('navigation', { name: 'Accounts' });
+      expect(nav === null || within(nav).queryAllByRole('button').length === 0).toBe(true);
+    });
+
+    const twoGroups = () => [
+      account({ id: 'a1', name: 'Wallet', category: 'cash', currentBalance: '250', refCurrentBalance: '250' }),
+      account({ id: 'a2', name: 'Main', category: 'current-account', currentBalance: '0', refCurrentBalance: '0' }),
+    ];
+
+    it('shows one button per group that opens a popover with its total and accounts', async () => {
+      await renderAt('/dashboard', rail({ accounts: twoGroups(), baseCurrencyCode: 'PLN' }));
+      const nav = screen.getByRole('navigation', { name: 'Accounts' });
+      const buttons = within(nav).getAllByRole('button');
+      expect(buttons.map((button) => button.textContent)).toEqual(['Cash', 'Current accounts']);
+      const cash = within(nav).getByRole('button', { name: 'Cash' });
+      expect(cash).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(cash).toHaveAttribute('data-active', 'false');
+
+      await userEvent.click(cash);
+      const dialog = screen.getByRole('dialog', { name: 'Cash' });
+      expect(dialog).toHaveTextContent(/PLN\s?250\.00.*Wallet.*PLN\s?250\.00/);
+      const wallet = within(dialog).getByRole('link', { name: /Wallet/ });
+      expect(wallet).toHaveAttribute('href', '/transactions?accountId=a1');
+      expect(within(dialog).getByRole('link', { name: 'Manage accounts' })).toHaveAttribute('href', '/accounts');
+    });
+
+    it('closes the popover on navigation', async () => {
+      await renderAt('/dashboard', rail({ accounts: twoGroups(), baseCurrencyCode: 'PLN' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Cash' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Cash' })).getByRole('link', { name: /Wallet/ }));
+      expect(screen.queryByRole('dialog', { name: 'Cash' })).not.toBeInTheDocument();
+    });
+
+    it('masks the popover amounts while amounts are hidden', async () => {
+      await renderAt('/dashboard', () => (
+        <HideAmountsProvider initialHidden>
+          {sidebar({ defaultOpen: false, accounts: twoGroups(), baseCurrencyCode: 'PLN' })()}
+        </HideAmountsProvider>
+      ));
+      await userEvent.click(screen.getByRole('button', { name: 'Cash' }));
+      const dialog = screen.getByRole('dialog', { name: 'Cash' });
+      expect(dialog).toHaveTextContent('amount hidden');
+      expect(dialog.textContent).not.toMatch(/\d/);
+    });
+
+    describe('the line between the pages and the account groups', () => {
+      /** Separators inside the scrolling column, so the footer's own line above the user menu is left out. */
+      const contentLines = () =>
+        document.querySelectorAll('[data-slot="sidebar-content"] [data-slot="sidebar-separator"]');
+
+      it('parts the main items from the group buttons', async () => {
+        await renderAt('/dashboard', rail({ accounts: twoGroups(), baseCurrencyCode: 'PLN' }));
+        const lines = contentLines();
+        expect(lines).toHaveLength(1);
+        const main = screen.getByRole('navigation', { name: 'Main' });
+        const groups = screen.getByRole('navigation', { name: 'Accounts' });
+        expect(main.compareDocumentPosition(lines[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(lines[0]!.compareDocumentPosition(groups) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      });
+
+      it('is left out without accounts', async () => {
+        await renderAt('/dashboard', rail({ accounts: [] }));
+        expect(contentLines()).toHaveLength(0);
+      });
+
+      it('is left out when every group is hidden as zero', async () => {
+        const accounts = [account({ id: 'a1', currentBalance: '0', refCurrentBalance: '0' })];
+        const sidebarState = { ...DEFAULT_SIDEBAR_STATE, hideZero: true };
+        await renderAt('/dashboard', rail({ accounts, baseCurrencyCode: 'PLN', sidebarState }));
+        expect(contentLines()).toHaveLength(0);
+      });
+
+      it('is not drawn in the expanded sidebar', async () => {
+        await renderAt('/dashboard', sidebar({ accounts: twoGroups(), baseCurrencyCode: 'PLN' }));
+        expect(contentLines()).toHaveLength(0);
+      });
+    });
+
+    it('gives a group hidden as zero no button', async () => {
+      const sidebarState = { ...DEFAULT_SIDEBAR_STATE, hideZero: true };
+      await renderAt('/dashboard', rail({ accounts: twoGroups(), baseCurrencyCode: 'PLN', sidebarState }));
+      const nav = screen.getByRole('navigation', { name: 'Accounts' });
+      expect(
+        within(nav)
+          .getAllByRole('button')
+          .map((button) => button.textContent),
+      ).toEqual(['Cash']);
+    });
+
+    describe('the pill', () => {
+      const transactions = () =>
+        within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Transactions' });
+
+      it("goes to the account's group button on its Transactions page, with the account current in the popover", async () => {
+        await renderAt('/transactions?accountId=a1', rail({ accounts: twoGroups() }));
+        const cash = screen.getByRole('button', { name: 'Cash' });
+        expect(cash).toHaveAttribute('data-active', 'true');
+        expect(cash).toHaveAttribute('aria-current', 'true');
+        expect(transactions()).toHaveAttribute('aria-current', 'true');
+        expect(transactions()).toHaveAttribute('data-active', 'false');
+        expect(document.querySelectorAll('[data-active="true"]')).toHaveLength(1);
+
+        await userEvent.click(cash);
+        const wallet = within(screen.getByRole('dialog', { name: 'Cash' })).getByRole('link', { name: /Wallet/ });
+        expect(wallet).toHaveAttribute('aria-current', 'page');
+        expect(wallet).toHaveAttribute('data-active', 'true');
+      });
+
+      it('stays on the group button while the group is closed in the expanded sidebar', async () => {
+        const sidebarState = { ...DEFAULT_SIDEBAR_STATE, closedGroups: ['cash'] };
+        await renderAt('/transactions?accountId=a1', rail({ accounts: twoGroups(), sidebarState }));
+        expect(screen.getByRole('button', { name: 'Cash' })).toHaveAttribute('data-active', 'true');
+        expect(transactions()).toHaveAttribute('aria-current', 'true');
+        expect(transactions()).toHaveAttribute('data-active', 'false');
+      });
+
+      it('stays on Transactions when the account has no group button', async () => {
+        const sidebarState = { ...DEFAULT_SIDEBAR_STATE, hideZero: true };
+        await renderAt('/transactions?accountId=a2', rail({ accounts: twoGroups(), sidebarState }));
+        expect(screen.getByRole('button', { name: 'Cash' })).toHaveAttribute('data-active', 'false');
+        expect(transactions()).toHaveAttribute('aria-current', 'page');
+        expect(transactions()).toHaveAttribute('data-active', 'true');
+      });
+
+      it('goes back to Transactions when expanded with the group closed', async () => {
+        const sidebarState = { ...DEFAULT_SIDEBAR_STATE, closedGroups: ['cash'] };
+        await renderAt('/transactions?accountId=a1', () => (
+          <SidebarProvider defaultOpen={false}>
+            <AppSidebar sidebarState={sidebarState} accounts={twoGroups()} />
+            <Toggle />
+          </SidebarProvider>
+        ));
+        expect(transactions()).toHaveAttribute('data-active', 'false');
+        await userEvent.click(screen.getByTestId('toggle'));
+        expect(transactions()).toHaveAttribute('aria-current', 'page');
+        expect(transactions()).toHaveAttribute('data-active', 'true');
+      });
+    });
+
+    it('opens Planning as a menu of its pages', async () => {
+      await renderAt('/dashboard', rail({ accounts: [] }));
+      const main = screen.getByRole('navigation', { name: 'Main' });
+      const planning = within(main).getByRole('button', { name: 'Planning' });
+      expect(planning).toHaveAttribute('aria-haspopup', 'menu');
+      expect(planning).toHaveAttribute('data-active', 'false');
+      await userEvent.click(planning);
+      const menu = screen.getByRole('menu', { name: 'Planning' });
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Budget', 'Goals', 'Recurring']);
+    });
+
+    it('puts the pill on Planning and marks the open page in its menu', async () => {
+      await renderAt('/goals', rail({ accounts: [] }));
+      const planning = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', {
+        name: 'Planning',
+      });
+      expect(planning).toHaveAttribute('data-active', 'true');
+      expect(planning).toHaveAttribute('aria-current', 'true');
+      await userEvent.click(planning);
+      expect(screen.getByRole('menuitem', { name: 'Goals' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('menuitem', { name: 'Budget' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('keeps Planning open across a collapse and an expand', async () => {
+      const sidebarState = { ...DEFAULT_SIDEBAR_STATE, planningOpen: true };
+      await renderAt('/dashboard', () => (
+        <SidebarProvider>
+          <AppSidebar sidebarState={sidebarState} accounts={[]} />
+          <Toggle />
+        </SidebarProvider>
+      ));
+      const main = screen.getByRole('navigation', { name: 'Main' });
+      await userEvent.click(within(main).getByRole('button', { name: 'Planning' }));
+      expect(within(main).getByRole('button', { name: 'Planning' })).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(screen.getByTestId('toggle'));
+      expect(within(main).getByRole('button', { name: 'Planning' })).toHaveAttribute('aria-haspopup', 'menu');
+      await userEvent.click(screen.getByTestId('toggle'));
+      expect(within(main).getByRole('button', { name: 'Planning' })).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
 });
+
+/** Toggles the desktop sidebar; hidden, so it stays out of role queries. */
+function Toggle() {
+  const { toggleSidebar } = useSidebar();
+  return <button type="button" hidden data-testid="toggle" onClick={toggleSidebar} />;
+}
 
 describe('PageDataError', () => {
   it('says what failed, offers "Try again" and links to the dashboard', async () => {
