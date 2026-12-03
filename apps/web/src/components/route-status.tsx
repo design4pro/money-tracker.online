@@ -16,11 +16,7 @@ export const InShell = createContext(false);
 
 /** Inside the app shell the page area already has its padding; outside it the error adds its own. */
 function PageArea({ children }: { children: ReactNode }) {
-  return useContext(InShell) ? (
-    children
-  ) : (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">{children}</div>
-  );
+  return useContext(InShell) ? children : <div className="w-full px-4 py-6 md:px-8 md:py-8">{children}</div>;
 }
 
 /**

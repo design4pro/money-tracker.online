@@ -116,7 +116,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3">
-          <p className="text-sm text-muted-foreground">
+          <p className="max-w-prose text-sm text-muted-foreground">
             All transactions that are not in the trash, newest first. Transfers between accounts are not included.
           </p>
           <div>
@@ -128,7 +128,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
               Download transactions CSV
             </a>
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="max-w-prose text-sm text-muted-foreground">
             The full backup holds everything in your account (accounts, categories, transactions with their splits,
             tags, payees, budgets, goals and recurring payments) as one JSON file.
           </p>
@@ -151,7 +151,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p id={`${id}-help`} className="mb-4 text-sm text-muted-foreground">
+          <p id={`${id}-help`} className="mb-4 max-w-prose text-sm text-muted-foreground">
             A CSV file with a header row and the columns <code>date</code> (YYYY-MM-DD), <code>account</code> (an
             existing account name), <code>type</code> (income or expense) and <code>amount</code> (positive, with a
             dot). Optional: <code>currency</code>, <code>category</code> (a name or &quot;Parent / Child&quot;),{' '}
@@ -172,7 +172,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
               />
             </div>
             {headers.length > 0 && (
-              <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <fieldset className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
                 <legend className="mb-2 font-medium">Columns of the file</legend>
                 {CSV_IMPORT_FIELDS.map((field) => {
                   const required = CSV_REQUIRED_FIELDS.includes(field);

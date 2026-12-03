@@ -132,7 +132,10 @@ export function CashFlowCard({
   );
 }
 
-/** Spending by category in the overview's month: a chart, then the same figures as a table. */
+/**
+ * Spending by category in the overview's month: a chart and the same figures as a table. They stack, and sit side by
+ * side once the card is 80rem wide, so neither stretches across a wide screen.
+ */
 export function SpendingCard({
   overview,
   categories,
@@ -154,13 +157,13 @@ export function SpendingCard({
   );
 
   return (
-    <Card variant="layer" aria-labelledby="by-category" className={cn('min-w-0', className)}>
+    <Card variant="layer" aria-labelledby="by-category" className={cn('@container/spending min-w-0', className)}>
       <CardHeader>
         <CardTitle role="heading" aria-level={2} id="by-category" className="text-lg">
           Spending by category in {monthLabel(overview.month)}
         </CardTitle>
       </CardHeader>
-      <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
+      <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6 @7xl/spending:grid-cols-2 @7xl/spending:items-start @7xl/spending:gap-x-10">
         {overview.byCategory.length === 0 ? (
           <p className="text-muted-foreground">No spending this month.</p>
         ) : (

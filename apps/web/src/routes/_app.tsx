@@ -121,11 +121,7 @@ function Shell({
             {data && <NewTransactionButton />}
           </div>
         </header>
-        <main
-          id="main"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-6xl min-w-0 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10"
-        >
+        <main id="main" tabIndex={-1} className="w-full min-w-0 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
           <InShell.Provider value={true}>{children}</InShell.Provider>
         </main>
         <BottomNav />
