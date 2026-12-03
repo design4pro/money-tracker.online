@@ -1,3 +1,5 @@
+import { DISPLAY_LOCALE } from '~/lib/format';
+
 /** The month `offset` months away from `month` (`YYYY-MM`), across year boundaries. */
 export function shiftMonth(month: string, offset: number): string {
   const [year, mon] = month.split('-').map(Number) as [number, number];
@@ -6,7 +8,7 @@ export function shiftMonth(month: string, offset: number): string {
 }
 
 /** Display name such as "January 2026", in UTC so it matches the API's month boundaries. */
-export function monthLabel(month: string, locale = 'en-US'): string {
+export function monthLabel(month: string, locale = DISPLAY_LOCALE): string {
   const [year, mon] = month.split('-').map(Number) as [number, number];
   return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
     new Date(Date.UTC(year, mon - 1, 1)),

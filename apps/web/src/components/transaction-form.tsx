@@ -7,6 +7,7 @@ import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
+import { cn } from '~/lib/utils';
 
 import {
   categoryPath,
@@ -132,7 +133,11 @@ export function TransactionForm({
     editing && selectedAccount !== undefined && selectedAccount.currencyCode !== transaction.currencyCode;
 
   const form = (
-    <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+    // In a dialog three columns at most, so dates and account names stay readable; on a page card six fit.
+    <form
+      onSubmit={handleSubmit}
+      className={cn('grid gap-4 sm:grid-cols-2', bare ? 'lg:grid-cols-3' : 'lg:grid-cols-6')}
+    >
       <Field>
         <FieldLabel htmlFor={`${id}-account`}>Account</FieldLabel>
         <NativeSelect
@@ -218,7 +223,7 @@ export function TransactionForm({
         </Field>
       )}
       {tags.length > 0 && (
-        <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-6">
+        <fieldset className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2">
           <legend className="mb-1 text-sm font-medium">Tags</legend>
           {tags.map((tag) => (
             <label key={tag.id} className="flex items-center gap-2 text-sm">
@@ -228,7 +233,7 @@ export function TransactionForm({
           ))}
         </fieldset>
       )}
-      <div className="grid gap-4 sm:col-span-2 lg:col-span-6">
+      <div className="col-span-full grid gap-4">
         <FormError message={error} />
         <div className="flex gap-2">
           <Button type="submit" disabled={pending}>

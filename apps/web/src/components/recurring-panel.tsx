@@ -1,6 +1,8 @@
+import { CircleCheck, Pause, Pencil, Play, SkipForward, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Money } from '~/components/money';
+import { ConfirmDialog, RowActions, type RowAction } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Checkbox } from '~/components/ui/checkbox';
@@ -10,6 +12,7 @@ import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { apiSend } from '~/lib/api-client';
+import { formatDate } from '~/lib/format';
 import { scheduleText } from '~/lib/recurrence-text';
 import { addDays, upcomingOccurrences } from '~/lib/upcoming';
 
@@ -37,6 +40,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
   const [horizon, setHorizon] = useState<(typeof HORIZONS)[number]>(30);
   const accountNames = new Map(accounts.map((a) => [a.id, a]));
   const selectable = categories.filter((c) => c.type === 'custom' && !c.archived);
+  const confirmingRule = rules.find((rule) => rule.id === confirming);
 
   // The form is reused for editing, so focus moves into it when a rule is picked (WCAG 2.4.3).
   useEffect(() => {
@@ -236,19 +240,23 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
               Upcoming
             </h2>
             <div className="flex items-center gap-2">
-              <Label htmlFor={`${id}-horizon`}>Show the next</Label>
-              <NativeSelect
-                id={`${id}-horizon`}
-                className="w-auto"
-                value={horizon}
-                onChange={(event) => setHorizon(Number(event.target.value) as (typeof HORIZONS)[number])}
-              >
-                {HORIZONS.map((days) => (
-                  <NativeSelectOption key={days} value={days}>
-                    {days} days
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+              <Label htmlFor={`${id}-horizon`} className="whitespace-nowrap">
+                Show the next
+              </Label>
+              {/* The select's wrapper fills its parent, so this box sets the width and keeps the arrow inside. */}
+              <div className="w-32">
+                <NativeSelect
+                  id={`${id}-horizon`}
+                  value={horizon}
+                  onChange={(event) => setHorizon(Number(event.target.value) as (typeof HORIZONS)[number])}
+                >
+                  {HORIZONS.map((days) => (
+                    <NativeSelectOption key={days} value={days}>
+                      {days} days
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
             </div>
           </div>
           <UpcomingTable
@@ -259,19 +267,42 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
         </section>
       )}
 
+      <ConfirmDialog
+        open={confirmingRule !== undefined}
+        title={`Delete recurring payment ${confirmingRule?.name ?? ''}?`}
+        confirmLabel="Delete recurring payment"
+        pending={pending}
+        error={confirmingRule ? error : null}
+        onCancel={() => {
+          setConfirming(null);
+          setError(null);
+        }}
+        onConfirm={() => {
+          if (!confirmingRule) return;
+          void run(
+            () => apiSend('DELETE', `/api/recurring/${confirmingRule.id}`),
+            () => setConfirming(null),
+          );
+        }}
+      />
+
       {rules.length === 0 ? (
-        <p className="text-muted-foreground">No recurring payments yet.</p>
+        <p className="py-6 text-muted-foreground">No recurring payments yet.</p>
       ) : (
-        <Table aria-label="Recurring payments">
+        <Table aria-label="Recurring payments" className="table-fixed">
           <TableHeader>
-            <TableRow>
+            <TableRow className="hover:bg-transparent">
               <TableHead scope="col">Name</TableHead>
-              <TableHead scope="col">Schedule</TableHead>
-              <TableHead scope="col">Next payment</TableHead>
-              <TableHead scope="col" className="text-right">
+              <TableHead scope="col" className="w-[22%] max-md:hidden">
+                Schedule
+              </TableHead>
+              <TableHead scope="col" className="w-36 max-sm:hidden">
+                Next payment
+              </TableHead>
+              <TableHead scope="col" className="w-36 text-right">
                 Amount
               </TableHead>
-              <TableHead scope="col">
+              <TableHead scope="col" className="w-22">
                 <span className="sr-only">Actions</span>
               </TableHead>
             </TableRow>
@@ -279,20 +310,62 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
           <TableBody>
             {rules.map((rule) => {
               const account = accountNames.get(rule.accountId);
+              const active = rule.status === 'active';
+              const next = rule.nextDate ? formatDate(rule.nextDate) : 'Ended';
+              const items: RowAction[] = [
+                ...(rule.nextDate
+                  ? [
+                      {
+                        label: 'Skip next',
+                        icon: SkipForward,
+                        disabled: pending,
+                        onSelect: () => void run(() => apiSend('POST', `/api/recurring/${rule.id}/skip`)),
+                      },
+                    ]
+                  : []),
+                {
+                  label: active ? 'Pause' : 'Resume',
+                  icon: active ? Pause : Play,
+                  disabled: pending,
+                  onSelect: () =>
+                    void run(() =>
+                      apiSend('PATCH', `/api/recurring/${rule.id}`, { status: active ? 'paused' : 'active' }),
+                    ),
+                },
+                ...(rule.nextDate ? [{ label: 'Edit', icon: Pencil, onSelect: () => setEditing(rule) }] : []),
+                {
+                  label: 'Delete',
+                  icon: Trash2,
+                  destructive: true,
+                  onSelect: () => {
+                    setError(null);
+                    setConfirming(rule.id);
+                  },
+                },
+              ];
               return (
                 <TableRow key={rule.id}>
-                  <TableCell>
-                    {rule.name}
-                    <span className="block text-sm text-muted-foreground">
+                  <TableCell className="min-w-0">
+                    <span className="block truncate font-medium" title={rule.name}>
+                      {rule.name}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
                       {account?.name}
                       {rule.autoRecord && ', automatic'}
-                      {rule.status === 'paused' && ', paused'}
+                      {!active && ', paused'}
+                    </span>
+                    {/* Below 640px the next date moves under the name. */}
+                    <span className="block text-xs text-muted-foreground sm:hidden">
+                      Next: {next}
+                      {rule.overdue && active && <span className="text-destructive"> (overdue)</span>}
                     </span>
                   </TableCell>
-                  <TableCell>{scheduleText(rule)}</TableCell>
-                  <TableCell>
-                    {rule.nextDate ?? 'Ended'}
-                    {rule.overdue && rule.status === 'active' && <span className="ml-1 text-sm">overdue</span>}
+                  <TableCell className="truncate max-md:hidden" title={scheduleText(rule)}>
+                    {scheduleText(rule)}
+                  </TableCell>
+                  <TableCell className="tabular-nums max-sm:hidden">
+                    {rule.nextDate ? <time dateTime={rule.nextDate}>{next}</time> : next}
+                    {rule.overdue && active && <span className="block text-xs text-destructive">overdue</span>}
                   </TableCell>
                   <TableCell className="text-right">
                     <Money
@@ -301,82 +374,21 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                       flow={rule.type === 'income' ? 'in' : 'out'}
                     />
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {rule.nextDate && (
-                      <>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={pending}
-                          aria-label={`Record ${rule.name} now`}
-                          onClick={() => run(() => apiSend('POST', `/api/recurring/${rule.id}/record`))}
-                        >
-                          Record
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={pending}
-                          aria-label={`Skip next ${rule.name}`}
-                          onClick={() => run(() => apiSend('POST', `/api/recurring/${rule.id}/skip`))}
-                        >
-                          Skip
-                        </Button>
-                      </>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={pending}
-                      aria-label={`${rule.status === 'active' ? 'Pause' : 'Resume'} ${rule.name}`}
-                      onClick={() =>
-                        run(() =>
-                          apiSend('PATCH', `/api/recurring/${rule.id}`, {
-                            status: rule.status === 'active' ? 'paused' : 'active',
-                          }),
-                        )
+                  <TableCell className="py-1">
+                    <RowActions
+                      name={`recurring payment ${rule.name}`}
+                      primary={
+                        rule.nextDate
+                          ? {
+                              label: 'Record',
+                              icon: CircleCheck,
+                              disabled: pending,
+                              onSelect: () => void run(() => apiSend('POST', `/api/recurring/${rule.id}/record`)),
+                            }
+                          : { label: 'Edit', icon: Pencil, onSelect: () => setEditing(rule) }
                       }
-                    >
-                      {rule.status === 'active' ? 'Pause' : 'Resume'}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Edit recurring payment ${rule.name}`}
-                      onClick={() => setEditing(rule)}
-                    >
-                      Edit
-                    </Button>
-                    {confirming === rule.id ? (
-                      <>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          disabled={pending}
-                          aria-label={`Confirm delete ${rule.name}`}
-                          onClick={() =>
-                            run(
-                              () => apiSend('DELETE', `/api/recurring/${rule.id}`),
-                              () => setConfirming(null),
-                            )
-                          }
-                        >
-                          Confirm delete
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
-                          Cancel
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Delete recurring payment ${rule.name}`}
-                        onClick={() => setConfirming(rule.id)}
-                      >
-                        Delete
-                      </Button>
-                    )}
+                      items={items}
+                    />
                   </TableCell>
                 </TableRow>
               );
@@ -400,12 +412,14 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
     return <p className="text-muted-foreground">Nothing is due in the next {horizon} days.</p>;
   }
   return (
-    <Table aria-label="Upcoming recurring payments">
+    <Table aria-label="Upcoming recurring payments" className="table-fixed">
       <TableHeader>
-        <TableRow>
-          <TableHead scope="col">Date</TableHead>
+        <TableRow className="hover:bg-transparent">
+          <TableHead scope="col" className="w-28">
+            Date
+          </TableHead>
           <TableHead scope="col">Name</TableHead>
-          <TableHead scope="col" className="text-right">
+          <TableHead scope="col" className="w-36 text-right">
             Amount
           </TableHead>
         </TableRow>
@@ -415,13 +429,17 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
           const account = accounts.get(rule.accountId);
           return (
             <TableRow key={`${rule.id}-${date}`}>
-              <TableCell>
-                {date}
-                {overdue && <span className="ml-1 text-sm">overdue</span>}
+              <TableCell className="whitespace-nowrap tabular-nums">
+                <time dateTime={date}>{formatDate(date)}</time>
+                {overdue && <span className="block text-xs text-destructive">overdue</span>}
               </TableCell>
               <TableCell>
-                {rule.name}
-                <span className="block text-sm text-muted-foreground">{account?.name}</span>
+                <span className="block truncate" title={rule.name}>
+                  {rule.name}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground" title={account?.name}>
+                  {account?.name}
+                </span>
               </TableCell>
               <TableCell className="text-right">
                 <Money

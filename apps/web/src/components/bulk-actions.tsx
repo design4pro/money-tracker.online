@@ -81,19 +81,21 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
             <label htmlFor={`${id}-category`} className="text-sm">
               Category
             </label>
-            <NativeSelect
-              id={`${id}-category`}
-              className="w-auto"
-              value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
-            >
-              <NativeSelectOption value="">No category</NativeSelectOption>
-              {options.map(({ item }) => (
-                <NativeSelectOption key={item.id} value={item.id}>
-                  {categoryPath(item.id, categories)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+            {/* The select's wrapper fills its parent; this box shrinks it to the select's own width. */}
+            <div className="w-fit max-w-full">
+              <NativeSelect
+                id={`${id}-category`}
+                value={categoryId}
+                onChange={(event) => setCategoryId(event.target.value)}
+              >
+                <NativeSelectOption value="">No category</NativeSelectOption>
+                {options.map(({ item }) => (
+                  <NativeSelectOption key={item.id} value={item.id}>
+                    {categoryPath(item.id, categories)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
             <Button
               variant="outline"
               size="sm"

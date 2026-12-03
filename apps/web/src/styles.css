@@ -20,7 +20,7 @@
 }
 
 /*
- * Design tokens ("C light" direction, docs: design/ui-direction-c-light.md). Each token is `light-dark(light, dark)`,
+ * Design tokens, documented in DESIGN.md at the repository root. Each token is `light-dark(light, dark)`,
  * so one declaration serves both modes. Components use the shadcn names below, never raw colours.
  */
 :root {
@@ -161,16 +161,44 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }
+  /* One type scale (DESIGN.md, Typography): every heading, card titles included, is Sora. */
   h1,
-  h2 {
-    @apply font-heading;
-    letter-spacing: -0.035em;
+  h2,
+  h3,
+  [data-slot='card-title'] {
+    @apply font-heading font-semibold text-balance;
+    letter-spacing: -0.02em;
   }
+  h1 {
+    letter-spacing: -0.03em;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--mt-accent) 28%, transparent);
+  }
+  /* Native controls that remain take the accent and the control border (DESIGN.md, Controls). */
   input[type='checkbox'],
-  input[type='radio'] {
+  input[type='radio'],
+  progress {
     accent-color: var(--mt-accent);
   }
+  /* The route progress bar sweeps across the top edge; with reduced motion it stays put and pulses instead. */
+  .route-progress {
+    animation: route-progress 1.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  @keyframes route-progress {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
+    .route-progress {
+      width: 100%;
+      animation: none;
+      opacity: 0.6;
+    }
     *,
     ::before,
     ::after {

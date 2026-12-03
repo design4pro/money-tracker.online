@@ -1,15 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { navigateTo, PASSWORD, signUp } from './helpers';
+import { addAccount, navigateTo, PASSWORD, signUp } from './helpers';
 
 test('the backup downloads, a wrong email keeps the account, the right one deletes it and the backup restores it', async ({
   page,
 }) => {
   const email = await signUp(page);
-  await page.getByLabel('Name', { exact: true }).fill('Wallet');
-  await page.getByLabel('Opening balance').fill('100');
-  await page.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByRole('row', { name: /Wallet/ })).toBeVisible();
+  await addAccount(page, 'Wallet', '100');
 
   await navigateTo(page, 'Import and export');
   const download = page.waitForEvent('download');

@@ -164,7 +164,7 @@ export function SplitsEditor({ transaction, categories, onDone }: Props) {
             >
               Add part
             </Button>
-            <Button type="submit" disabled={pending || !balanced}>
+            <Button type="submit" variant="outline" disabled={pending || !balanced}>
               Save split
             </Button>
             {transaction.splits.length > 0 && (

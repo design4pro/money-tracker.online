@@ -1,0 +1,73 @@
+import type { ReactNode, RefObject } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '~/components/ui/sheet';
+import { useIsMobile } from '~/hooks/use-mobile';
+import { useReturnFocus } from '~/hooks/use-return-focus';
+import { cn } from '~/lib/utils';
+
+/**
+ * The frame for an "Add" or "Edit" form: a centred dialog from 768px, a sheet from the bottom edge on phones.
+ * Closing it (Escape, the close button, a click outside) calls `onClose`. On opening, focus goes to the first field,
+ * unless the form inside has already moved it (the edit form focuses the amount) or `onOpenAutoFocus` moves it. On closing, focus goes back to
+ * what opened it: the button, or for a row menu item, the row's "…" button. If that is gone by then, focus goes to
+ * `returnFocus`.
+ */
+export function FormDialog({
+  open,
+  onClose,
+  title,
+  description,
+  wide = false,
+  returnFocus,
+  onOpenAutoFocus,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description?: string;
+  /** For forms with many fields side by side. */
+  wide?: boolean;
+  /** Where focus goes on close when the opener is gone, or when nothing had focus as the dialog opened. */
+  returnFocus?: RefObject<HTMLElement | null>;
+  /** Moves focus somewhere other than the first field when the dialog opens. */
+  onOpenAutoFocus?: (event: Event) => void;
+  children: ReactNode;
+}) {
+  const mobile = useIsMobile();
+  const onOpenChange = (next: boolean) => !next && onClose();
+  const onCloseAutoFocus = useReturnFocus(open, returnFocus);
+
+  if (mobile) {
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[92dvh] gap-0 overflow-y-auto rounded-t-xl px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+          onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
+          {...(description ? {} : { 'aria-describedby': undefined })}
+        >
+          <SheetTitle className="mb-1 pr-12 font-heading text-lg font-semibold">{title}</SheetTitle>
+          {description && <SheetDescription className="mb-4">{description}</SheetDescription>}
+          <div className={cn(!description && 'mt-4')}>{children}</div>
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className={cn(wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}
+        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
+        {...(description ? {} : { 'aria-describedby': undefined })}
+      >
+        <DialogTitle className="pr-10 font-heading text-lg font-semibold">{title}</DialogTitle>
+        {description && <DialogDescription>{description}</DialogDescription>}
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}

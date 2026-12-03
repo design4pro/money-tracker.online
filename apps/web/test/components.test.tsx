@@ -21,6 +21,7 @@ import { AccountsTable } from '~/components/accounts-table';
 import { DashboardView } from '~/components/dashboard-view';
 import { LoginForm, verificationOutcome, verificationURL } from '~/components/login-form';
 import { ForgotPasswordForm, ResetPasswordForm } from '~/components/password-reset-forms';
+import { ConfirmDialog } from '~/components/row-actions';
 import { TransactionsTable } from '~/components/transactions-table';
 
 const account: AccountDto = {
@@ -207,7 +208,7 @@ describe('TransactionsTable', () => {
       <TransactionsTable accounts={[account]} categories={[]} initialPage={{ items: [tx({})], nextCursor: null }} />,
     );
     expect(screen.getByRole('cell', { name: 'Checking' })).toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: /^-.*12\.50/ })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: /^\u2212USD\s12\.50$/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   });
 
@@ -232,7 +233,7 @@ describe('TransactionsTable', () => {
 });
 
 describe('TransactionsTable actions', () => {
-  it('shows the category and a Trash button, and reports the clicked row', async () => {
+  it('shows the category and a Move to trash menu item, and reports the clicked row', async () => {
     const onTrash = vi.fn();
     render(
       <TransactionsTable
@@ -243,9 +244,9 @@ describe('TransactionsTable actions', () => {
       />,
     );
     expect(screen.getByRole('cell', { name: 'Food' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for transaction Coffee' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for transaction Coffee' }));
     expect(screen.queryByRole('menuitem', { name: /Edit|Restore/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Trash' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Move to trash' }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }));
   });
 
@@ -262,9 +263,7 @@ describe('TransactionsTable actions', () => {
         emptyText="The trash is empty."
       />,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for transaction Coffee' }));
-    expect(screen.getByRole('menuitem', { name: 'Restore' })).toBeInTheDocument();
-    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Restore transaction Coffee' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
     expect(loadPage).toHaveBeenCalledWith({ trashed: true, cursor: 'x' });
   });
@@ -312,9 +311,10 @@ describe('AccountsTable actions', () => {
     const onAction = vi.fn();
     render(<AccountsTable accounts={[{ ...account, status: 'archived' }]} onAction={onAction} />);
     expect(screen.getByRole('cell', { name: 'Archived' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for account Checking' }));
+    expect(screen.queryByRole('button', { name: /Archive account/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for account Checking' }));
     expect(screen.queryByRole('menuitem', { name: 'Archive' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Unarchive' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Unarchive' }));
     expect(onAction).toHaveBeenCalledWith('unarchive', expect.objectContaining({ id: 'a1' }));
   });
 
@@ -339,9 +339,10 @@ describe('TransactionsTable transfer legs', () => {
     );
     expect(screen.getByText('Transfer')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /Select transaction/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Actions for transaction/ }));
+    expect(screen.queryByRole('button', { name: /Edit transaction/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /More actions for transaction/ }));
     expect(screen.queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Trash' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Move to trash' }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
   });
 });
@@ -369,12 +370,12 @@ describe('DashboardView', () => {
 
   it('shows the figures as text, not only as bars', () => {
     render(<DashboardView overview={overview} categories={categories} recent={[]} />);
-    expect(screen.getByRole('group', { name: 'Net worth' })).toHaveTextContent('$1,484.50');
-    expect(screen.getByRole('group', { name: 'Expenses' })).toHaveTextContent('$95.50');
+    expect(screen.getByRole('group', { name: 'Net worth' })).toHaveTextContent('USD 1,484.50');
+    expect(screen.getByRole('group', { name: 'Expenses' })).toHaveTextContent('USD 95.50');
     const category = screen.getByRole('table', { name: 'Spending by category' });
     expect(category).toHaveTextContent('Food');
     expect(category).toHaveTextContent('No category');
-    expect(category).toHaveTextContent('$50.50');
+    expect(category).toHaveTextContent('USD 50.50');
   });
 
   it('lists the months newest first with a row header each', () => {
@@ -391,13 +392,54 @@ describe('DashboardView', () => {
     render(<DashboardView overview={overview} categories={categories} recent={[]} />);
     const table = screen.getByRole('table', { name: 'Income and expenses by month' });
     expect(screen.getByRole('columnheader', { name: 'Net worth at month end' })).toBeInTheDocument();
-    expect(within(table).getByRole('row', { name: /March 2026/ })).toHaveTextContent('$1,484.50');
-    expect(within(table).getByRole('row', { name: /February 2026/ })).toHaveTextContent('$570.00');
+    expect(within(table).getByRole('row', { name: /March 2026/ })).toHaveTextContent('USD 1,484.50');
+    expect(within(table).getByRole('row', { name: /February 2026/ })).toHaveTextContent('USD 570.00');
+  });
+
+  it('shows a tiny but real share as "<0.1%", not as nothing', () => {
+    const byCategory = [
+      { categoryId: null, amount: '100000' },
+      { categoryId: 'c1', amount: '5' },
+    ];
+    render(<DashboardView overview={{ ...overview, byCategory }} categories={categories} recent={[]} />);
+    const legend = screen.getByRole('list', { name: 'Spending structure' });
+    expect(within(legend).getByText('<0.1%')).toBeInTheDocument();
+    expect(within(legend).queryByText('0%')).not.toBeInTheDocument();
   });
 
   it('says so when nothing was spent', () => {
     render(<DashboardView overview={{ ...overview, byCategory: [] }} categories={categories} recent={[]} />);
     expect(screen.getByText('No spending this month.')).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Spending by category' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ConfirmDialog', () => {
+  it('shows a failed action inside the dialog, where it can be seen and heard', () => {
+    render(
+      <ConfirmDialog
+        open
+        title="Delete payee Shop?"
+        confirmLabel="Delete payee"
+        error="The payee could not be deleted."
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Delete payee Shop?' });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('The payee could not be deleted.');
+  });
+
+  it('shows no alert while nothing has failed', () => {
+    render(
+      <ConfirmDialog
+        open
+        title="Delete payee Shop?"
+        confirmLabel="Delete payee"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
   });
 });

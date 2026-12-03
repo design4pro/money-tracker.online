@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T12:00:00Z",
+  "title": "Design System: money-tracker.online",
+  "extensions": {
+    "colorMeta": {
+      "accent": { "role": "primary", "displayName": "Ledger Orange", "canonical": "light-dark(#e56a07, #f6821f)" },
+      "accent-text": {
+        "role": "primary",
+        "displayName": "Deep Orange Text",
+        "canonical": "light-dark(#b04a00, #ff9a45)"
+      },
+      "link": { "role": "secondary", "displayName": "Link Blue", "canonical": "light-dark(#2a5fe0, #7ea2ff)" },
+      "canvas": { "role": "neutral", "displayName": "Canvas", "canonical": "light-dark(#fffefd, #121110)" },
+      "base": { "role": "neutral", "displayName": "Base", "canonical": "light-dark(#ffffff, #181716)" },
+      "recessed": { "role": "neutral", "displayName": "Recessed", "canonical": "light-dark(#f6f4f1, #0d0c0b)" },
+      "border-control": {
+        "role": "neutral",
+        "displayName": "Control Border",
+        "canonical": "light-dark(#8a847b, #77706a)"
+      },
+      "text": { "role": "neutral", "displayName": "Ink", "canonical": "light-dark(#1d1b18, #f3f1ee)" },
+      "text-subtle": { "role": "neutral", "displayName": "Subtle Ink", "canonical": "light-dark(#6a655d, #a39d94)" },
+      "success": { "role": "status", "displayName": "Success", "canonical": "light-dark(#0f7a4a, #4cc38a)" },
+      "danger": { "role": "status", "displayName": "Danger", "canonical": "light-dark(#c42b1c, #ff6b5c)" },
+      "warning": { "role": "status", "displayName": "Warning", "canonical": "light-dark(#8f4e00, #f0a43c)" }
+    },
+    "typographyMeta": {
+      "page-title": { "displayName": "Page title", "purpose": "One h1 per page." },
+      "section-title": { "displayName": "Section title", "purpose": "h2 inside a page and dialog titles." },
+      "card-title": { "displayName": "Card title", "purpose": "Card headings, in Sora like every heading." },
+      "kpi-value": {
+        "displayName": "KPI value",
+        "purpose": "Dashboard figures; scales with the card so it fits on one line."
+      },
+      "money": { "displayName": "Money", "purpose": "Every amount: Inter with tabular figures, never mono." }
+    },
+    "shadows": [
+      { "name": "card", "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)", "purpose": "Cards (shadcn shadow-sm)." },
+      {
+        "name": "control",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Outline buttons and inputs (shadcn shadow-xs)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "route-progress",
+        "value": "1.1s cubic-bezier(0.22, 1, 0.36, 1) infinite",
+        "purpose": "The top loading bar; still and pulsing with reduced motion."
+      }
+    ],
+    "breakpoints": [
+      { "name": "md (window)", "value": "768px", "purpose": "Sidebar and header label appear; bottom nav hides." },
+      {
+        "name": "list (container)",
+        "value": "48rem",
+        "purpose": "Tables switch to the two-line list below this container width."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action on a screen, such as New transaction.",
+      "html": "<button class=\"ds-btn-primary\">New transaction</button>",
+      "css": ".ds-btn-primary { height: 40px; padding: 0 16px; border: 0; border-radius: var(--radius, 0.5rem); background: var(--primary); color: var(--primary-foreground); font: 500 14px/1 'Inter Variable', system-ui, sans-serif; cursor: pointer; } .ds-btn-primary:hover { background: color-mix(in oklab, var(--primary) 90%, transparent); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "A page's own Add button and toolbar actions.",
+      "html": "<button class=\"ds-btn-outline\">Add account</button>",
+      "css": ".ds-btn-outline { height: 40px; padding: 0 16px; border: 1px solid var(--input); border-radius: var(--radius, 0.5rem); background: var(--background); color: var(--foreground); font: 500 14px/1 'Inter Variable', system-ui, sans-serif; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); cursor: pointer; } .ds-btn-outline:hover { background: var(--accent); } .ds-btn-outline:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "40px field with the 3:1 control border.",
+      "html": "<input class=\"ds-input\" placeholder=\"Description\" />",
+      "css": ".ds-input { height: 40px; width: 240px; padding: 0 12px; border: 1px solid var(--input); border-radius: var(--radius, 0.5rem); background: transparent; color: var(--foreground); font: 400 14px 'Inter Variable', system-ui, sans-serif; } .ds-input::placeholder { color: var(--muted-foreground); } .ds-input:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px var(--ring); }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "filter-chip",
+      "description": "An active filter; clicking it removes the filter.",
+      "html": "<button class=\"ds-chip\">Account: Savings <span aria-hidden=\"true\">×</span></button>",
+      "css": ".ds-chip { height: 36px; padding: 0 12px; border: 0; border-radius: 9999px; background: var(--secondary); color: var(--secondary-foreground); font: 500 14px/1 'Inter Variable', system-ui, sans-serif; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; } .ds-chip:hover { background: color-mix(in oklab, var(--secondary) 80%, transparent); } .ds-chip:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }"
+    },
+    {
+      "name": "Money",
+      "kind": "custom",
+      "refersTo": "money",
+      "description": "Amounts: ISO code, grouped figure, true minus, tabular figures; colour repeats the sign.",
+      "html": "<span class=\"ds-money ds-money-in\">+PLN 1,250.00</span> <span class=\"ds-money\">−PLN 42.90</span> <span class=\"ds-money ds-money-neg\">−PLN 310.00</span>",
+      "css": ".ds-money { font: 400 14px 'Inter Variable', system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--foreground); } .ds-money-in { color: var(--color-success, #0f7a4a); } .ds-money-neg { color: var(--destructive); }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Groups a KPI, a chart or a settings section. Never around a page's main list.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-title\">Net result</div><div class=\"ds-card-value\">+PLN 2,140.00</div></div>",
+      "css": ".ds-card { width: 240px; padding: 20px 24px; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--card); color: var(--card-foreground); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-card-title { font: 600 16px/1 'Sora Variable', 'Inter Variable', sans-serif; letter-spacing: -0.02em; } .ds-card-value { margin-top: 8px; font: 600 28px/1.25 'Inter Variable', sans-serif; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Progress",
+      "kind": "custom",
+      "refersTo": "progress",
+      "description": "Goal progress: shadcn Progress with aria-valuenow and aria-valuetext.",
+      "html": "<div class=\"ds-progress\" role=\"progressbar\" aria-valuenow=\"45\" aria-valuetext=\"45%\"><div class=\"ds-progress-fill\"></div></div>",
+      "css": ".ds-progress { width: 240px; height: 8px; border-radius: 9999px; overflow: hidden; background: color-mix(in oklab, var(--primary) 20%, transparent); } .ds-progress-fill { width: 45%; height: 100%; background: var(--primary); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Ledger",
+    "overview": "The app is a ledger you can trust at a glance. Surfaces are warm off-whites (or warm near-blacks in dark mode), lines are thin, and colour is rare. Orange appears where the user acts, never as decoration. Numbers carry the screen: they line up in columns, they always show their sign, and they look the same everywhere.",
+    "keyCharacteristics": [
+      "Warm neutral surfaces with one orange accent.",
+      "Sora headings, Inter for everything else, tabular figures for money.",
+      "Flat, hairline-bordered surfaces; cards only where they group things.",
+      "One primary action per screen.",
+      "The same page shape everywhere: title, toolbar, list."
+    ],
+    "rules": [
+      {
+        "name": "The Orange Means Act Rule",
+        "body": "Orange marks what the user can do next. It is never a background for a section, a heading colour or a decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sign Before Colour Rule",
+        "body": "Money is coloured only to repeat what its sign already says. A reader who cannot see colour gets the same meaning.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Money Rule",
+        "body": "Money uses Inter with tabular figures (tabular-nums), never the mono font.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Scale Rule",
+        "body": "Use only the sizes above. A new heading size or a heading in another family is a bug.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Sideways Scroll Rule",
+        "body": "At 375px the page never scrolls sideways. If something does not fit, it truncates, wraps, or moves to the list layout.",
+        "section": "layout"
+      },
+      {
+        "name": "The List First Rule",
+        "body": "A page opens with its data. Forms for adding live in a dialog, and filters live behind a Filters button.",
+        "section": "layout"
+      },
+      {
+        "name": "The Tone Over Shadow Rule",
+        "body": "To separate a surface, change its tone or add a hairline. Do not add a larger shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do show every amount through Money, and every date through formatDate or formatDateTime.",
+      "Do keep one orange primary per screen; make a page's Add button outline.",
+      "Do give number columns a fixed width and right alignment, and let text columns truncate.",
+      "Do switch tables to the two-line list below a 48rem container.",
+      "Do put add and edit forms in a FormDialog, and confirm every delete in a ConfirmDialog.",
+      "Do use RowActions for row actions: one icon button plus a … menu.",
+      "Do check every changed screen at 375px and 1280px, in light and dark mode."
+    ],
+    "donts": [
+      "Don't use JetBrains Mono for money; it is for code only.",
+      "Don't use a hyphen for minus, or show a sign only through colour.",
+      "Don't put a form above a list, or a card inside a card.",
+      "Don't put a destructive button straight in a row.",
+      "Don't let anything scroll the page sideways at 375px.",
+      "Don't add new colours, font sizes or shadows outside this file; add the token here and in styles.css first."
+    ]
+  }
+}

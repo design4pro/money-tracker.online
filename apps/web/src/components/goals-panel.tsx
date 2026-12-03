@@ -7,7 +7,9 @@ import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
+import { Progress } from '~/components/ui/progress';
 import { ApiError, apiSend } from '~/lib/api-client';
+import { formatDate, formatPercent } from '~/lib/format';
 
 import type { AccountDto, GoalDto } from '@mt/shared';
 
@@ -179,15 +181,16 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-3">
-                  <progress
-                    value={goal.percent}
-                    max={100}
+                  {/* A goal past its target shows a full bar; the text keeps the real percentage. */}
+                  <Progress
+                    value={Math.min(goal.percent, 100)}
                     aria-label={`Progress of ${goal.name}`}
-                    className="h-3 w-full"
+                    aria-valuetext={formatPercent(goal.percent)}
                   />
                   <p>
                     <Money amount={goal.backed} currency={goal.currencyCode} /> of{' '}
-                    <Money amount={goal.targetAmount} currency={goal.currencyCode} /> ({goal.percent}%)
+                    <Money amount={goal.targetAmount} currency={goal.currencyCode} />{' '}
+                    <span className="text-muted-foreground tabular-nums">({formatPercent(goal.percent)})</span>
                   </p>
                   {goal.accounts.some((a) => a.rateMissing) && (
                     <p role="status" className="text-sm">
@@ -203,7 +206,7 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                   <p className="text-sm text-muted-foreground">
                     {PROGRESS_TEXT[goal.progress]}
                     {goal.status !== 'active' && `, ${goal.status}`}
-                    {goal.targetDate && `, target ${goal.targetDate}`}
+                    {goal.targetDate && `, target ${formatDate(goal.targetDate)}`}
                     {goal.monthlyNeeded && (
                       <>
                         , <Money amount={goal.monthlyNeeded} currency={goal.currencyCode} /> a month needed
@@ -214,17 +217,21 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                     <Label htmlFor={`${id}-status-${goal.id}`} className="sr-only">
                       {`Status of ${goal.name}`}
                     </Label>
-                    <NativeSelect
-                      id={`${id}-status-${goal.id}`}
-                      className="w-32"
-                      value={goal.status}
-                      disabled={pending}
-                      onChange={(e) => run(() => apiSend('PATCH', `/api/goals/${goal.id}`, { status: e.target.value }))}
-                    >
-                      <NativeSelectOption value="active">Active</NativeSelectOption>
-                      <NativeSelectOption value="paused">Paused</NativeSelectOption>
-                      <NativeSelectOption value="archived">Archived</NativeSelectOption>
-                    </NativeSelect>
+                    {/* The select's wrapper fills its parent, so this box sets the width and keeps the arrow inside. */}
+                    <div className="w-32">
+                      <NativeSelect
+                        id={`${id}-status-${goal.id}`}
+                        value={goal.status}
+                        disabled={pending}
+                        onChange={(e) =>
+                          run(() => apiSend('PATCH', `/api/goals/${goal.id}`, { status: e.target.value }))
+                        }
+                      >
+                        <NativeSelectOption value="active">Active</NativeSelectOption>
+                        <NativeSelectOption value="paused">Paused</NativeSelectOption>
+                        <NativeSelectOption value="archived">Archived</NativeSelectOption>
+                      </NativeSelect>
+                    </div>
                     <Button
                       variant="outline"
                       size="sm"

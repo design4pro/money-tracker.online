@@ -1,14 +1,18 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
+import { ArrowLeftRight, Plus, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ActiveFilters, describeFilters } from '~/components/active-filters';
 import { BulkActions } from '~/components/bulk-actions';
+import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
+import { useNewTransaction } from '~/components/new-transaction-dialog';
 import { SplitsEditor } from '~/components/splits-editor';
 import { TransactionFilterBar } from '~/components/transaction-filter-bar';
-import { focusAmountOnOpen, TransactionForm } from '~/components/transaction-form';
+import { TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
 import { TransferForm } from '~/components/transfer-form';
+import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog';
 import { apiSend } from '~/lib/api-client';
 import { listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn, listTransactionsFn } from '~/server/api';
 
@@ -18,12 +22,14 @@ import type { TransactionDto, TransactionFilters } from '@mt/shared';
 const text = (value: unknown) =>
   typeof value === 'number' ? String(value) : typeof value === 'string' && value !== '' ? value : undefined;
 
+const flag = (value: unknown) => (value === true || value === 'true' ? true : undefined);
+
 /** Reads the URL's search params into filters, ignoring anything malformed. */
 function parseFilters(search: Record<string, unknown>): TransactionFilters {
   const type = text(search.type);
   return {
     accountId: text(search.accountId),
-    trashed: search.trashed === true || search.trashed === 'true' ? true : undefined,
+    trashed: flag(search.trashed),
     from: text(search.from),
     to: text(search.to),
     type: type === 'income' || type === 'expense' ? type : undefined,
@@ -43,7 +49,7 @@ function parseFilters(search: Record<string, unknown>): TransactionFilters {
 }
 
 export const Route = createFileRoute('/_app/transactions')({
-  validateSearch: parseFilters,
+  validateSearch: (search: Record<string, unknown>): TransactionFilters => parseFilters(search),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const [accounts, categories, tags, payees, page] = await Promise.all([
@@ -68,11 +74,18 @@ function TransactionsPage() {
   const router = useRouter();
   const [editing, setEditing] = useState<TransactionDto | null>(null);
   const [transferring, setTransferring] = useState(false);
+  const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const addTransaction = useNewTransaction();
+  const noAccounts = !trashed && accounts.length === 0;
 
   // Ticked rows belong to the data they were ticked in: a reload or another view clears them.
   useEffect(() => setSelected(new Set()), [loadedAt]);
+
+  const chips = describeFilters(filters, { accounts, categories, tags, payees });
+
+  const applyFilters = (next: TransactionFilters) => navigate({ search: next });
 
   const refresh = async () => {
     setEditing(null);
@@ -94,104 +107,132 @@ function TransactionsPage() {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{trashed ? 'Trash' : 'Transactions'}</h1>
-        <Link
-          to="/transactions"
-          search={{ ...filters, trashed: trashed ? undefined : true }}
-          className="text-sm underline underline-offset-4"
-        >
-          {trashed ? 'Back to transactions' : 'Show trash'}
-        </Link>
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h1 className="text-2xl">{trashed ? 'Trash' : 'Transactions'}</h1>
+        <Button variant="ghost" size="sm" className="-mr-3" asChild>
+          <Link to="/transactions" search={{ ...filters, trashed: trashed ? undefined : true }}>
+            {trashed ? 'Back to transactions' : 'Show trash'}
+          </Link>
+        </Button>
       </div>
-      {trashed ? null : accounts.length === 0 ? (
-        <p className="mb-6 text-muted-foreground">Add an account first to record transactions.</p>
+
+      {noAccounts ? (
+        <p className="text-muted-foreground">
+          Add an account first to record transactions.{' '}
+          <Link to="/accounts" className="text-link underline underline-offset-4">
+            Go to accounts
+          </Link>
+        </p>
       ) : (
-        accounts.length > 1 && (
-          <Button variant="outline" className="mb-6" onClick={() => setTransferring(true)}>
-            Transfer between accounts
-          </Button>
-        )
+        <>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {!trashed && (
+              // The header's dialog: it starts on the account being viewed.
+              <Button variant="outline" onClick={addTransaction}>
+                <Plus aria-hidden="true" />
+                Add transaction
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setFiltering(true)}>
+              <SlidersHorizontal aria-hidden="true" />
+              Filters
+              {chips.length > 0 && (
+                <Badge variant="secondary" className="tabular-nums">
+                  {chips.length}
+                  <span className="sr-only"> active</span>
+                </Badge>
+              )}
+            </Button>
+            {!trashed && accounts.length > 1 && (
+              <Button variant="outline" onClick={() => setTransferring(true)}>
+                <ArrowLeftRight aria-hidden="true" />
+                Transfer
+              </Button>
+            )}
+            <ActiveFilters
+              chips={chips}
+              onRemove={(key) => applyFilters({ ...filters, [key]: undefined })}
+              onClear={() => applyFilters({ trashed })}
+            />
+          </div>
+
+          <FormError message={error} />
+          <BulkActions
+            key={String(trashed)}
+            ids={[...selected]}
+            trashed={trashed}
+            categories={categories}
+            onDone={refresh}
+          />
+          {/* Keyed by the view and the load time so "load more" state resets when either changes. */}
+          <TransactionsTable
+            key={`${JSON.stringify(filters)}-${loadedAt}`}
+            accounts={accounts}
+            categories={categories}
+            tags={tags}
+            payees={payees}
+            initialPage={page}
+            filters={filters}
+            onEdit={trashed ? undefined : setEditing}
+            onTrash={trashed ? undefined : (t) => move(t, 'trash')}
+            onRestore={trashed ? (t) => move(t, 'restore') : undefined}
+            emptyText={
+              trashed ? 'The trash is empty.' : chips.length > 0 ? 'No transactions match these filters.' : undefined
+            }
+            selection={{
+              selected,
+              onToggle: (id) =>
+                setSelected((current) => {
+                  const next = new Set(current);
+                  if (!next.delete(id)) next.add(id);
+                  return next;
+                }),
+              onToggleAll: (ids, checked) =>
+                setSelected((current) => {
+                  const next = new Set(current);
+                  ids.forEach((id) => (checked ? next.add(id) : next.delete(id)));
+                  return next;
+                }),
+            }}
+          />
+        </>
       )}
-      {/* The forms move their own focus into the dialog, so the dialog's default focus is switched off. */}
-      <Dialog open={transferring} onOpenChange={(open) => !open && setTransferring(false)}>
-        <DialogContent aria-describedby={undefined} onOpenAutoFocus={(event) => event.preventDefault()}>
-          <DialogTitle>Transfer between accounts</DialogTitle>
-          <TransferForm bare accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
-        </DialogContent>
-      </Dialog>
-      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent aria-describedby={undefined} className="max-w-3xl" onOpenAutoFocus={focusAmountOnOpen}>
-          <DialogTitle>Edit transaction</DialogTitle>
-          {editing && (
-            <>
-              <TransactionForm
-                bare
-                key={editing.id}
-                accounts={accounts}
-                categories={categories}
-                tags={tags}
-                payees={payees}
-                transaction={editing}
-                onDone={refresh}
-                onCancel={() => setEditing(null)}
-              />
-              <SplitsEditor
-                key={`splits-${editing.id}`}
-                transaction={editing}
-                categories={categories}
-                onDone={refresh}
-              />
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-      <TransactionFilterBar
-        key={JSON.stringify(filters)}
-        accounts={accounts}
-        categories={categories}
-        tags={tags}
-        payees={payees}
-        filters={filters}
-        onApply={(next) => navigate({ search: next })}
-      />
-      <FormError message={error} />
-      <BulkActions
-        key={String(trashed)}
-        ids={[...selected]}
-        trashed={trashed}
-        categories={categories}
-        onDone={refresh}
-      />
-      {/* Keyed by the view and the load time so "load more" state resets when either changes. */}
-      <TransactionsTable
-        key={`${JSON.stringify(filters)}-${loadedAt}`}
-        accounts={accounts}
-        categories={categories}
-        tags={tags}
-        payees={payees}
-        initialPage={page}
-        filters={filters}
-        onEdit={trashed ? undefined : setEditing}
-        onTrash={trashed ? undefined : (t) => move(t, 'trash')}
-        onRestore={trashed ? (t) => move(t, 'restore') : undefined}
-        emptyText={trashed ? 'The trash is empty.' : undefined}
-        selection={{
-          selected,
-          onToggle: (id) =>
-            setSelected((current) => {
-              const next = new Set(current);
-              if (!next.delete(id)) next.add(id);
-              return next;
-            }),
-          onToggleAll: (ids, checked) =>
-            setSelected((current) => {
-              const next = new Set(current);
-              ids.forEach((id) => (checked ? next.add(id) : next.delete(id)));
-              return next;
-            }),
-        }}
-      />
+
+      <FormDialog open={filtering} onClose={() => setFiltering(false)} title="Filter transactions" wide>
+        <TransactionFilterBar
+          key={JSON.stringify(filters)}
+          accounts={accounts}
+          categories={categories}
+          tags={tags}
+          payees={payees}
+          filters={filters}
+          onApply={(next) => {
+            setFiltering(false);
+            void applyFilters(next);
+          }}
+        />
+      </FormDialog>
+      <FormDialog open={transferring} onClose={() => setTransferring(false)} title="Transfer between accounts">
+        <TransferForm bare accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
+      </FormDialog>
+      <FormDialog open={editing !== null} onClose={() => setEditing(null)} title="Edit transaction" wide>
+        {editing && (
+          <>
+            <TransactionForm
+              bare
+              key={editing.id}
+              accounts={accounts}
+              categories={categories}
+              tags={tags}
+              payees={payees}
+              transaction={editing}
+              onDone={refresh}
+              onCancel={() => setEditing(null)}
+            />
+            <SplitsEditor key={`splits-${editing.id}`} transaction={editing} categories={categories} onDone={refresh} />
+          </>
+        )}
+      </FormDialog>
     </>
   );
 }

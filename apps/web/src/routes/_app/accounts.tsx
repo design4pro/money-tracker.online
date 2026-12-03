@@ -1,9 +1,12 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { AccountForm } from '~/components/account-form';
 import { AdjustBalancePanel, DeleteAccountPanel, EditAccountPanel } from '~/components/account-panels';
 import { AccountsTable, type AccountAction } from '~/components/accounts-table';
+import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
+import { Button } from '~/components/ui/button';
 import { apiSend } from '~/lib/api-client';
 import { offeredCurrencies } from '~/lib/currencies';
 import { getSettingsFn, listAccountsFn, listCurrenciesFn } from '~/server/api';
@@ -26,6 +29,7 @@ function AccountsPage() {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const done = async () => {
     setPanel(null);
@@ -51,8 +55,23 @@ function AccountsPage() {
 
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold">Accounts</h1>
-      <AccountForm currencies={currencies} onCreated={() => router.invalidate()} />
+      <div className="mb-6 flex items-center justify-between gap-4">
+        <h1 className="text-2xl">Accounts</h1>
+        <Button variant="outline" onClick={() => setAdding(true)}>
+          <Plus aria-hidden="true" />
+          Add account
+        </Button>
+      </div>
+      <FormDialog open={adding} onClose={() => setAdding(false)} title="Add account">
+        <AccountForm
+          currencies={currencies}
+          onCreated={async () => {
+            setAdding(false);
+            await router.invalidate();
+          }}
+          onCancel={() => setAdding(false)}
+        />
+      </FormDialog>
       {Active && panel && (
         <Active
           key={`${panel.kind}-${panel.account.id}`}

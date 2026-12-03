@@ -1,5 +1,7 @@
+import { Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
+import { ConfirmDialog, RowActions } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldLabel } from '~/components/ui/field';
@@ -7,6 +9,7 @@ import { Input } from '~/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { parseAliases } from '~/lib/aliases';
 import { ApiError, apiSend } from '~/lib/api-client';
+import { formatCount } from '~/lib/format';
 
 import type { PayeeDto } from '@mt/shared';
 
@@ -15,7 +18,7 @@ interface Props {
   onChanged: () => void | Promise<void>;
 }
 
-/** Adds, edits and deletes payees and their aliases. Deleting asks for a second click because it clears the payee from transactions. */
+/** Adds, edits and deletes payees and their aliases. Deleting asks in a dialog first because it clears the payee from transactions. */
 export function PayeesPanel({ payees, onChanged }: Props) {
   const id = useId();
   const nameField = useRef<HTMLInputElement>(null);
@@ -23,6 +26,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const confirmingPayee = payees.find((payee) => payee.id === confirming);
 
   // The form is reused for editing, so focus moves into it when a payee is picked (WCAG 2.4.3).
   useEffect(() => {
@@ -116,18 +120,41 @@ export function PayeesPanel({ payees, onChanged }: Props) {
         </CardContent>
       </Card>
 
+      <ConfirmDialog
+        open={confirmingPayee !== undefined}
+        title={`Delete payee ${confirmingPayee?.name ?? ''}?`}
+        confirmLabel="Delete payee"
+        pending={pending}
+        error={confirmingPayee ? error : null}
+        onCancel={() => {
+          setConfirming(null);
+          setError(null);
+        }}
+        onConfirm={() => {
+          if (!confirmingPayee) return;
+          void run(
+            () => apiSend('DELETE', `/api/payees/${confirmingPayee.id}`),
+            () => setConfirming(null),
+          );
+        }}
+      >
+        <p>Its transactions keep their amounts and lose the payee.</p>
+      </ConfirmDialog>
+
       {payees.length === 0 ? (
         <p className="text-muted-foreground">No payees yet.</p>
       ) : (
-        <Table aria-label="Payees">
+        <Table aria-label="Payees" className="table-fixed">
           <TableHeader>
-            <TableRow>
+            <TableRow className="hover:bg-transparent">
               <TableHead scope="col">Name</TableHead>
-              <TableHead scope="col">Aliases</TableHead>
-              <TableHead scope="col" className="text-right">
+              <TableHead scope="col" className="max-sm:hidden">
+                Aliases
+              </TableHead>
+              <TableHead scope="col" className="w-28 text-right">
                 Transactions
               </TableHead>
-              <TableHead scope="col">
+              <TableHead scope="col" className="w-22">
                 <span className="sr-only">Actions</span>
               </TableHead>
             </TableRow>
@@ -135,48 +162,35 @@ export function PayeesPanel({ payees, onChanged }: Props) {
           <TableBody>
             {payees.map((payee) => (
               <TableRow key={payee.id}>
-                <TableCell>{payee.name}</TableCell>
-                <TableCell>{payee.aliases.join(', ')}</TableCell>
-                <TableCell className="text-right tabular-nums">{payee.usage}</TableCell>
-                <TableCell className="whitespace-nowrap">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Edit payee ${payee.name}`}
-                    onClick={() => setEditing(payee)}
-                  >
-                    Edit
-                  </Button>
-                  {confirming === payee.id ? (
-                    <>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        disabled={pending}
-                        aria-label={`Confirm delete payee ${payee.name}`}
-                        onClick={() =>
-                          run(
-                            () => apiSend('DELETE', `/api/payees/${payee.id}`),
-                            () => setConfirming(null),
-                          )
-                        }
-                      >
-                        Confirm delete
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
-                        Cancel
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Delete payee ${payee.name}`}
-                      onClick={() => setConfirming(payee.id)}
-                    >
-                      Delete
-                    </Button>
+                <TableCell className="truncate font-medium" title={payee.name}>
+                  {payee.name}
+                  {/* Below 640px the aliases move under the name. */}
+                  {payee.aliases.length > 0 && (
+                    <span className="block truncate text-xs font-normal text-muted-foreground sm:hidden">
+                      {payee.aliases.join(', ')}
+                    </span>
                   )}
+                </TableCell>
+                <TableCell className="truncate text-muted-foreground max-sm:hidden" title={payee.aliases.join(', ')}>
+                  {payee.aliases.join(', ')}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{formatCount(payee.usage)}</TableCell>
+                <TableCell className="py-1">
+                  <RowActions
+                    name={`payee ${payee.name}`}
+                    primary={{ label: 'Edit', icon: Pencil, onSelect: () => setEditing(payee) }}
+                    items={[
+                      {
+                        label: 'Delete',
+                        icon: Trash2,
+                        destructive: true,
+                        onSelect: () => {
+                          setError(null);
+                          setConfirming(payee.id);
+                        },
+                      },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             ))}

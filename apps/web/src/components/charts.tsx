@@ -1,3 +1,4 @@
+import Big from 'big.js';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis } from 'recharts';
 import { Money } from '~/components/money';
 import {
@@ -7,12 +8,16 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '~/components/ui/chart';
-import { formatMoney } from '~/lib/money';
+import { formatMoney, formatPercent } from '~/lib/format';
 import type { Slice } from '~/lib/shares';
 
-/** Fixed chart palette tokens (design/ui-direction-c-light.md, 2a); series 8+ share the neutral "other". */
+/** Fixed chart palette tokens (DESIGN.md, Colors); series 8 and later share the neutral "other". */
 const SERIES_VAR = (series: number | null) =>
   series === null ? 'var(--mt-chart-other)' : `var(--mt-chart-${series + 1})`;
+
+/** A share that rounds to zero but is not zero reads "<0.1%", so a real expense never looks like nothing. */
+const shareText = (slice: Slice<never>) =>
+  slice.percent === 0 && new Big(slice.amount).gt(0) ? `<${formatPercent(0.1)}` : formatPercent(slice.percent);
 
 const SWATCH_SHAPES = [
   'rounded-full',
@@ -50,7 +55,10 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
           </Pie>
         </PieChart>
       </ChartContainer>
-      <ul className="grid min-w-0 flex-1 gap-1.5 text-sm" aria-label="Spending structure">
+      <ul
+        className="grid min-w-0 flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm"
+        aria-label="Spending structure"
+      >
         {slices.map((slice) => (
           <li key={slice.key} className="flex items-center gap-2">
             <span
@@ -58,9 +66,9 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
               className={`size-3 shrink-0 ${SWATCH_SHAPES[slice.series ?? 6]}`}
               style={{ background: SERIES_VAR(slice.series) }}
             />
-            <span className="truncate">{slice.label}</span>
-            <span className="ml-auto font-mono tabular-nums text-muted-foreground">{slice.percent}%</span>
-            <Money amount={slice.amount} currency={currency} className="w-28 text-right" />
+            <span className="min-w-0 truncate">{slice.label}</span>
+            <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{shareText(slice)}</span>
+            <Money amount={slice.amount} currency={currency} className="min-w-24 shrink-0 text-right" />
           </li>
         ))}
       </ul>
@@ -109,7 +117,7 @@ export function TrendChart({
                   return (
                     <span className="flex w-full justify-between gap-4">
                       <span>{TREND_CONFIG[key].label}</span>
-                      <span className="font-mono tabular-nums">
+                      <span className="tabular-nums">
                         {formatMoney({
                           amount: (item.payload as { text: { income: string; expense: string } }).text[key],
                           currency,

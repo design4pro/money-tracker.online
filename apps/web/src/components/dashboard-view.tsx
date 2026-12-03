@@ -2,6 +2,7 @@ import { SpendingStructure, TrendChart } from '~/components/charts';
 import { Money } from '~/components/money';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { DISPLAY_LOCALE, formatDate } from '~/lib/format';
 import { monthLabel } from '~/lib/months';
 import { barPercent, largest, toSlices } from '~/lib/shares';
 
@@ -16,6 +17,9 @@ function Bar({ percent, color = 'bg-primary' }: { percent: number; color?: strin
     </span>
   );
 }
+
+/** The second line of a month in the list layout: quieter, smaller figures. */
+const MONTH_DETAIL = 'text-right @max-md:row-start-2 @max-md:p-0 @max-md:text-xs @max-md:text-muted-foreground';
 
 /** Figures of one month: net worth, income and spending, spending by category and the recent months. */
 export function DashboardView({
@@ -42,42 +46,44 @@ export function DashboardView({
   );
   const chartMonths = overview.trend.map((m) => ({
     ...m,
-    label: new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(
+    label: new Intl.DateTimeFormat(DISPLAY_LOCALE, { month: 'short', timeZone: 'UTC' }).format(
       new Date(`${m.month}-01T00:00:00Z`),
     ),
   }));
 
   return (
     <>
-      <section aria-label="Summary" className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Summary" className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: 'Net worth', amount: overview.netWorth },
           { label: 'Income', amount: totals.income },
           { label: 'Expenses', amount: totals.expense },
-          { label: 'Net result', amount: totals.net },
-        ].map(({ label, amount }) => (
-          <Card key={label} role="group" aria-label={label}>
+          { label: 'Net result', amount: totals.net, change: true },
+        ].map(({ label, amount, change }) => (
+          <Card key={label} role="group" aria-label={label} className="@container min-w-0 gap-2 py-5">
             <CardHeader>
               <p className="text-sm text-muted-foreground">{label}</p>
             </CardHeader>
-            <CardContent className="text-2xl font-semibold">
-              <Money amount={amount} currency={currency} />
+            {/* The figure scales with the card, so seven-digit amounts with a currency code still fit on one line. */}
+            <CardContent className="text-[clamp(1.125rem,8cqi,1.75rem)] leading-tight font-semibold">
+              <Money amount={amount} currency={currency} change={change} />
             </CardContent>
           </Card>
         ))}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card aria-labelledby="trend" className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card aria-labelledby="trend" className="min-w-0 lg:col-span-2">
           <CardHeader>
             <CardTitle role="heading" aria-level={2} id="trend" className="text-lg">
               Last {overview.trend.length} months
             </CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-6">
+          <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
             <TrendChart months={chartMonths} currency={currency} />
-            <Table aria-label="Income and expenses by month">
-              <TableHeader>
+            {/* Below 28rem each month becomes two lines: month and net, then money in and out. */}
+            <Table aria-label="Income and expenses by month" className="@max-md:block">
+              <TableHeader className="@max-md:hidden">
                 <TableRow>
                   <TableHead scope="col">Month</TableHead>
                   <TableHead scope="col" className="text-right">
@@ -89,31 +95,41 @@ export function DashboardView({
                   <TableHead scope="col" className="text-right">
                     Net
                   </TableHead>
-                  <TableHead scope="col" className="text-right">
+                  <TableHead scope="col" className="text-right @max-2xl:hidden">
                     Net worth at month end
                   </TableHead>
-                  <TableHead scope="col" className="w-1/4">
+                  <TableHead scope="col" className="w-1/4 @max-4xl:hidden">
                     Income and expenses
                   </TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="@max-md:block">
                 {[...overview.trend].reverse().map((m) => (
-                  <TableRow key={m.month}>
-                    <TableHead scope="row">{monthLabel(m.month)}</TableHead>
-                    <TableCell className="text-right">
+                  <TableRow
+                    key={m.month}
+                    className="@max-md:grid @max-md:grid-cols-[minmax(0,1fr)_auto] @max-md:gap-x-3 @max-md:py-2"
+                  >
+                    <TableHead
+                      scope="row"
+                      className="@max-md:col-start-1 @max-md:row-start-1 @max-md:h-auto @max-md:p-0"
+                    >
+                      {monthLabel(m.month)}
+                    </TableHead>
+                    <TableCell className={`${MONTH_DETAIL} @max-md:col-start-1 @max-md:text-left`}>
+                      <span className="hidden @max-md:inline">In </span>
                       <Money amount={m.income} currency={currency} />
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className={`${MONTH_DETAIL} @max-md:col-start-2`}>
+                      <span className="hidden @max-md:inline">Out </span>
                       <Money amount={m.expense} currency={currency} />
                     </TableCell>
-                    <TableCell className="text-right">
-                      <Money amount={m.net} currency={currency} />
+                    <TableCell className="text-right @max-md:col-start-2 @max-md:row-start-1 @max-md:p-0">
+                      <Money amount={m.net} currency={currency} change />
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right @max-2xl:hidden">
                       <Money amount={worthOf.get(m.month) ?? '0'} currency={currency} />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="@max-4xl:hidden">
                       <Bar percent={barPercent(m.income, trendMax)} color="bg-success" />
                       <Bar percent={barPercent(m.expense, trendMax)} color="bg-destructive" />
                     </TableCell>
@@ -124,7 +140,7 @@ export function DashboardView({
           </CardContent>
         </Card>
 
-        <Card aria-labelledby="recent">
+        <Card aria-labelledby="recent" className="min-w-0">
           <CardHeader>
             <CardTitle role="heading" aria-level={2} id="recent" className="text-lg">
               Recent transactions
@@ -134,14 +150,21 @@ export function DashboardView({
             {recent.length === 0 ? (
               <p className="text-sm text-muted-foreground">No transactions yet.</p>
             ) : (
-              <ul className="grid gap-2 text-sm">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 text-sm">
                 {recent.map((t) => (
                   <li key={t.id} className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0">
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate">{t.note ?? name(t.categoryId)}</span>
-                      <span className="text-xs text-muted-foreground">{t.time.slice(0, 10)}</span>
+                      <time dateTime={t.time} className="text-xs text-muted-foreground">
+                        {formatDate(t.time)}
+                      </time>
                     </span>
-                    <Money amount={t.amount} currency={t.currencyCode} flow={t.type === 'income' ? 'in' : 'out'} />
+                    <Money
+                      amount={t.amount}
+                      currency={t.currencyCode}
+                      flow={t.type === 'income' ? 'in' : 'out'}
+                      className="shrink-0"
+                    />
                   </li>
                 ))}
               </ul>
@@ -149,13 +172,13 @@ export function DashboardView({
           </CardContent>
         </Card>
 
-        <Card aria-labelledby="by-category" className="lg:col-span-3">
+        <Card aria-labelledby="by-category" className="min-w-0 lg:col-span-3">
           <CardHeader>
             <CardTitle role="heading" aria-level={2} id="by-category" className="text-lg">
               Spending by category in {monthLabel(overview.month)}
             </CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-6">
+          <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
             {overview.byCategory.length === 0 ? (
               <p className="text-muted-foreground">No spending this month.</p>
             ) : (
@@ -165,7 +188,7 @@ export function DashboardView({
                   <TableHeader>
                     <TableRow>
                       <TableHead scope="col">Category</TableHead>
-                      <TableHead scope="col" className="w-1/3">
+                      <TableHead scope="col" className="w-1/3 @max-xl:hidden">
                         Share of the largest
                       </TableHead>
                       <TableHead scope="col" className="text-right">
@@ -176,8 +199,8 @@ export function DashboardView({
                   <TableBody>
                     {overview.byCategory.map((row) => (
                       <TableRow key={row.categoryId ?? 'none'}>
-                        <TableCell>{name(row.categoryId)}</TableCell>
-                        <TableCell>
+                        <TableCell className="max-w-0 truncate">{name(row.categoryId)}</TableCell>
+                        <TableCell className="@max-xl:hidden">
                           <Bar percent={barPercent(row.amount, topSpending)} />
                         </TableCell>
                         <TableCell className="text-right">

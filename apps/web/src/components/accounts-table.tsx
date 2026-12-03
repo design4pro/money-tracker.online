@@ -1,7 +1,9 @@
+import { Archive, ArchiveRestore, Pencil, Scale, Trash2 } from 'lucide-react';
 import { Money } from '~/components/money';
-import { RowActions } from '~/components/row-actions';
+import { RowActions, type RowAction } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { cn } from '~/lib/utils';
 
 import type { AccountDto } from '@mt/shared';
 
@@ -9,62 +11,89 @@ export type AccountAction = 'edit' | 'adjust' | 'delete' | 'archive' | 'unarchiv
 
 interface Props {
   accounts: AccountDto[];
-  /** Adds the action buttons to every row. */
+  /** Adds the row actions to every row. */
   onAction?: (action: AccountAction, account: AccountDto) => void;
 }
 
+/**
+ * List pattern (DESIGN.md, Tables): below a 48rem container each row has two lines, name and balance first,
+ * then category and status.
+ */
+const LIST_ROW =
+  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:py-2.5';
+const LIST_ROW_ACTIONS = '@max-3xl:grid-cols-[minmax(0,1fr)_auto_auto]';
+
 export function AccountsTable({ accounts, onAction }: Props) {
-  if (accounts.length === 0) return <p className="text-muted-foreground">No accounts yet.</p>;
+  if (accounts.length === 0) return <p className="py-6 text-muted-foreground">No accounts yet.</p>;
 
   return (
-    <Table aria-label="Accounts">
-      <TableHeader>
-        <TableRow>
-          <TableHead scope="col">Name</TableHead>
-          <TableHead scope="col">Category</TableHead>
-          <TableHead scope="col">Status</TableHead>
-          <TableHead scope="col" className="text-right">
-            Balance
-          </TableHead>
-          {onAction && (
-            <TableHead scope="col">
-              <span className="sr-only">Actions</span>
+    <div className="@container">
+      <Table aria-label="Accounts" className="table-fixed @max-3xl:block">
+        <TableHeader className="@max-3xl:hidden">
+          <TableRow className="hover:bg-transparent">
+            <TableHead scope="col">Name</TableHead>
+            <TableHead scope="col" className="w-36">
+              Category
             </TableHead>
-          )}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {accounts.map((account) => {
-          const archived = account.status === 'archived';
-          return (
-            <TableRow key={account.id}>
-              <TableCell>{account.name}</TableCell>
-              <TableCell>{account.category}</TableCell>
-              <TableCell>
-                <Badge variant={archived ? 'secondary' : 'outline'}>{archived ? 'Archived' : 'Active'}</Badge>
-              </TableCell>
-              <TableCell className="text-right">
-                <Money amount={account.currentBalance} currency={account.currencyCode} />
-              </TableCell>
-              {onAction && (
-                <TableCell className="text-right">
-                  <RowActions
-                    label={`account ${account.name}`}
-                    actions={[
-                      { label: 'Edit', onSelect: () => onAction('edit', account) },
-                      { label: 'Adjust balance', onSelect: () => onAction('adjust', account) },
-                      archived
-                        ? { label: 'Unarchive', onSelect: () => onAction('unarchive', account) }
-                        : { label: 'Archive', onSelect: () => onAction('archive', account) },
-                      { label: 'Delete', onSelect: () => onAction('delete', account), destructive: true },
-                    ]}
-                  />
+            <TableHead scope="col" className="w-28">
+              Status
+            </TableHead>
+            <TableHead scope="col" className="w-44 text-right">
+              Balance
+            </TableHead>
+            {onAction && (
+              <TableHead scope="col" className="w-22">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody className="@max-3xl:block">
+          {accounts.map((account) => {
+            const archived = account.status === 'archived';
+            const items: RowAction[] = onAction
+              ? [
+                  { label: 'Adjust balance', icon: Scale, onSelect: () => onAction('adjust', account) },
+                  archived
+                    ? { label: 'Unarchive', icon: ArchiveRestore, onSelect: () => onAction('unarchive', account) }
+                    : { label: 'Archive', icon: Archive, onSelect: () => onAction('archive', account) },
+                  { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => onAction('delete', account) },
+                ]
+              : [];
+            return (
+              <TableRow key={account.id} className={cn(LIST_ROW, onAction && LIST_ROW_ACTIONS)}>
+                <TableCell
+                  className="truncate font-medium @max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:p-0"
+                  title={account.name}
+                >
+                  {account.name}
                 </TableCell>
-              )}
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+                <TableCell className="truncate text-muted-foreground @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:inline @max-3xl:p-0 @max-3xl:text-xs">
+                  {account.category}
+                </TableCell>
+                <TableCell className="@max-3xl:hidden">
+                  <Badge variant={archived ? 'secondary' : 'outline'}>{archived ? 'Archived' : 'Active'}</Badge>
+                </TableCell>
+                <TableCell className="text-right @max-3xl:col-start-2 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:p-0">
+                  <Money amount={account.currentBalance} currency={account.currencyCode} />
+                  {/* In the list layout the status moves under the balance, and only when it is not the usual one. */}
+                  {archived && <span className="hidden text-xs text-muted-foreground @max-3xl:block">Archived</span>}
+                </TableCell>
+                {onAction && (
+                  <TableCell className="py-1 @max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:p-0">
+                    <RowActions
+                      name={`account ${account.name}`}
+                      primary={{ label: 'Edit', icon: Pencil, onSelect: () => onAction('edit', account) }}
+                      items={items}
+                      collapse
+                    />
+                  </TableCell>
+                )}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
