@@ -41,12 +41,14 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
   );
 }
 
+// Deviation from shadcn: zebra rows, and a hover of half the selected fill. That stays outside both zebra tones in
+// both modes (darker in light, lighter in dark), so a hovered row never looks like the next stripe (DESIGN.md, Layout).
 function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
   return (
     <tr
       data-slot="table-row"
       className={cn(
-        'transition-colors even:bg-elevated hover:bg-muted has-aria-expanded:bg-muted data-[state=selected]:bg-fill',
+        'transition-colors even:bg-elevated hover:bg-fill/50 has-aria-expanded:bg-fill/50 data-[state=selected]:bg-fill',
         className,
       )}
       {...props}
