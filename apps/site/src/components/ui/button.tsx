@@ -8,15 +8,15 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-[var(--mt-accent-hover)]',
+        default: 'bg-primary text-primary-foreground hover:bg-brand-hover',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
-        outline: 'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
+        outline: 'border border-input bg-control hover:bg-accent hover:text-accent-foreground',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-link underline-offset-4 hover:underline',
       },
-      // Minimum target size 24px (WCAG 2.2 criterion 2.5.8); the default is 40px.
-      size: { default: 'h-10 px-4 py-2', sm: 'h-8 px-3', lg: 'h-11 px-8' },
+      // Minimum target size 24px (WCAG 2.2 criterion 2.5.8); the default is 36px.
+      size: { default: 'h-9 px-4 py-2', sm: 'h-8 px-3', lg: 'h-11 px-8' },
     },
     defaultVariants: { variant: 'default', size: 'default' },
   },
