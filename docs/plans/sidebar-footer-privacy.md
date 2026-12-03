@@ -195,7 +195,7 @@ Earlier decisions, still in force:
 - `src/components/charts.tsx:140`: the trend tooltip prints `<Money amount=… currency={currency} />` instead of `formatMoney`. Recharts renders the tooltip inside our React tree, so it sees the context. Export the formatter as `trendTooltipFormatter(currency)` so the test can use it.
 - `src/components/budget-view.tsx:269-297`, the "Assigned" cell (designer decision):
   - amounts shown: the inline form (field and "Set" button), as today;
-  - amounts hidden: `<ListLabel>Assigned</ListLabel><Money amount={line.assigned} currency={currency} />` in place of the form, right-aligned like the other amount cells (`text-right`, as the totals row at `:339-341`). To change an assigned amount, the user shows amounts again.
+  - amounts hidden: `<ListLabel>Assigned</ListLabel><Money amount={line.assigned} currency={currency} />` in place of the form, left-aligned like the column's header, field and total row. To change an assigned amount, the user shows amounts again.
 - `src/components/splits-editor.tsx:153`: "Left to assign: `<Money>`" is wrapped in `AmountsShown`, so it stays visible.
 - `src/lib/transfers.ts`: `transferName` and `deleteTransferTitle` take a third argument `{ amountsHidden?: boolean }`. When it is true, `describeLegs` leaves out the amount:
   - both legs: "from Main current account to Credit card";

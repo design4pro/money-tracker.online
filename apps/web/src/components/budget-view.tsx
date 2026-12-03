@@ -270,7 +270,8 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                     )}
                   </TableCell>
                   {amountsHidden ? (
-                    <TableCell className={cn('text-right', LIST.assigned)}>
+                    // Left-aligned like the column's header, field and total, so the dots stay in the column.
+                    <TableCell className={LIST.assigned}>
                       <ListLabel>Assigned</ListLabel>
                       <Money amount={line.assigned} currency={currency} />
                     </TableCell>
