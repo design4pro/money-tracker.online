@@ -171,6 +171,8 @@ components:
   table:
     backgroundColor: '{colors.base}'
     stripeColor: '{colors.elevated}'
+    hoverColor: 'color-mix(in oklab, {colors.fill} 50%, transparent)'
+    selectedColor: '{colors.fill}'
     rounded: '{rounded.xl}'
   filter-chip:
     backgroundColor: '{colors.recessed}'
@@ -184,6 +186,9 @@ components:
   sidebar:
     backgroundColor: '{colors.recessed}'
     textColor: '{colors.text-default}'
+    hoverColor: 'color-mix(in oklab, {colors.fill} 50%, transparent)'
+    currentColor: '{colors.fill}'
+    currentIconColor: '{colors.brand}'
 ---
 
 # Design System: money-tracker.online
@@ -216,38 +221,38 @@ Colours are Kumo's semantic tokens (https://kumo-ui.com/colors/, MIT; see NOTICE
 
 Light and dark values below are rounded to hex; `tokens.css` holds the exact oklch values. A shadcn name in brackets points at the same token.
 
-| Token                             | Utility (shadcn name)                                                  | Light                                 | Dark                                  | Use                                                               |
-| --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| canvas                            | `bg-canvas` (`bg-background`)                                          | ≈ #fbfbfb                             | ≈ #030303                             | the page                                                          |
-| base                              | `bg-base` (`bg-card`, `bg-popover`)                                    | #ffffff                               | ≈ #0f0f0f                             | cards, tables, menus, dialogs, sheets                             |
-| elevated                          | `bg-elevated`                                                          | ≈ #f8f8f8                             | ≈ #060606                             | LayerCard frame and header strip, even table rows                 |
-| recessed                          | `bg-recessed` (`bg-muted`, `bg-sidebar`)                               | ≈ #f2f2f2                             | ≈ #0b0b0b                             | sidebar, muted fills, tab lists, filter chips, dialog veil        |
-| tint                              | `bg-tint` (`bg-accent`)                                                | ≈ #f5f5f5                             | ≈ #262626                             | hover on ghost and outline controls and menu items                |
-| fill                              | `bg-fill` (`bg-secondary`, `bg-sidebar-accent`)                        | ≈ #e5e5e5                             | ≈ #262626                             | secondary buttons, selected rows, current sidebar page, skeletons |
-| fill-hover                        | `bg-fill-hover`                                                        | ≈ #f3f3f3                             | ≈ #333333                             | hover on a fill                                                   |
-| interact                          | `bg-interact`                                                          | ≈ #d4d4d4                             | ≈ #404040                             | pressed state                                                     |
-| overlay                           | `bg-overlay`                                                           | ≈ #f7f7f7                             | ≈ #262626                             | reserved                                                          |
-| control                           | `bg-control`                                                           | #ffffff                               | ≈ #171717                             | inside of inputs, selects, checkboxes, outline buttons            |
-| contrast                          | `bg-contrast`                                                          | ≈ #020202                             | ≈ #fafafa                             | reserved (inverted highlight)                                     |
-| hairline                          | `ring-hairline`                                                        | ≈ #e9e9e9                             | ≈ #262626                             | LayerCard frame, light dividers                                   |
-| line                              | `ring-border`, `border-border`                                         | black at 10%                          | ≈ #333333                             | decorative rings and separators                                   |
-| line-control                      | `border-input`                                                         | ≈ #808080                             | ≈ #737373                             | the boundary of every control; 3:1 on every surface               |
-| focus                             | `ring-ring`                                                            | #2a5fe0                               | #7ea2ff                               | the 3px focus ring                                                |
-| brand                             | `bg-brand` (`bg-primary`)                                              | #f6821f                               | #f6821f                               | the one primary action, selected state, progress                  |
-| brand-hover                       | `bg-brand-hover`                                                       | brand, 10% darker                     | brand, 10% darker                     | hover on brand                                                    |
-| brand-foreground                  | `text-brand-foreground` (`text-primary-foreground`)                    | #1d0f03                               | #1d0f03                               | text on brand (white fails 4.5:1)                                 |
-| info / success / warning / danger | `bg-info`, `bg-success`, `bg-warning`, `bg-danger`                     | #2b7fff / #009966 / #fa8900 / #fb2c36 | #2b7fff / #00d492 / #db6809 / #e7000b | icons, dots, small bars; never text                               |
-| status tints                      | `bg-info-tint`, `bg-success-tint`, `bg-warning-tint`, `bg-danger-tint` | Kumo tints                            | Kumo tints                            | Badge and Alert backgrounds                                       |
-| text-default                      | `text-default` (`text-foreground`)                                     | ≈ #171717                             | ≈ #f5f5f5                             | body text                                                         |
-| text-strong                       | `text-strong`                                                          | ≈ #0a0a0a                             | ≈ #fafafa                             | emphasis                                                          |
-| text-subtle                       | `text-subtle` (`text-muted-foreground`)                                | ≈ #666666                             | ≈ #a1a1a1                             | secondary text, captions                                          |
-| text-placeholder                  | `placeholder:text-placeholder`                                         | ≈ #666666                             | ≈ #a1a1a1                             | placeholder text in inputs                                        |
-| text-inactive                     | `text-inactive`                                                        | ≈ #d4d4d4                             | ≈ #525252                             | disabled text only                                                |
-| text-link / text-info             | `text-link`, `text-info`                                               | ≈ #193cb8                             | ≈ #51a2ff                             | links, info text                                                  |
-| text-brand                        | `text-brand`                                                           | #b04a00                               | #f6821f                               | orange as text                                                    |
-| text-success                      | `text-success`                                                         | ≈ #006045                             | ≈ #5ee9b5                             | income, positive change                                           |
-| text-danger                       | `text-danger` (`text-destructive`)                                     | ≈ #c10007                             | ≈ #ff6467                             | negative level, overdue, destructive                              |
-| text-warning                      | `text-warning`                                                         | ≈ #a24f00                             | ≈ #ff8904                             | notices                                                           |
+| Token                             | Utility (shadcn name)                                                  | Light                                 | Dark                                  | Use                                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| canvas                            | `bg-canvas` (`bg-background`)                                          | ≈ #fbfbfb                             | ≈ #030303                             | the page                                                                                        |
+| base                              | `bg-base` (`bg-card`, `bg-popover`)                                    | #ffffff                               | ≈ #0f0f0f                             | cards, tables, menus, dialogs, sheets                                                           |
+| elevated                          | `bg-elevated`                                                          | ≈ #f8f8f8                             | ≈ #060606                             | LayerCard frame and header strip, even table rows                                               |
+| recessed                          | `bg-recessed` (`bg-muted`, `bg-sidebar`)                               | ≈ #f2f2f2                             | ≈ #0b0b0b                             | sidebar, muted fills, tab lists, filter chips, dialog veil                                      |
+| tint                              | `bg-tint` (`bg-accent`)                                                | ≈ #f5f5f5                             | ≈ #262626                             | hover on ghost and outline controls and menu items                                              |
+| fill                              | `bg-fill` (`bg-secondary`, `bg-sidebar-accent`)                        | ≈ #e5e5e5                             | ≈ #262626                             | secondary buttons, selected rows, current sidebar page, skeletons, bar tracks; at 50% for hover |
+| fill-hover                        | `bg-fill-hover`                                                        | ≈ #f3f3f3                             | ≈ #333333                             | hover on a fill                                                                                 |
+| interact                          | `bg-interact`                                                          | ≈ #d4d4d4                             | ≈ #404040                             | pressed state                                                                                   |
+| overlay                           | `bg-overlay`                                                           | ≈ #f7f7f7                             | ≈ #262626                             | reserved                                                                                        |
+| control                           | `bg-control`                                                           | #ffffff                               | ≈ #171717                             | inside of inputs, selects, checkboxes, outline buttons                                          |
+| contrast                          | `bg-contrast`                                                          | ≈ #020202                             | ≈ #fafafa                             | reserved (inverted highlight)                                                                   |
+| hairline                          | `ring-hairline`                                                        | ≈ #e9e9e9                             | ≈ #262626                             | LayerCard frame, light dividers                                                                 |
+| line                              | `ring-border`, `border-border`                                         | black at 10%                          | ≈ #333333                             | decorative rings and separators                                                                 |
+| line-control                      | `border-input`                                                         | ≈ #808080                             | ≈ #737373                             | the boundary of every control; 3:1 on every surface                                             |
+| focus                             | `ring-ring`                                                            | #2a5fe0                               | #7ea2ff                               | the 3px focus ring                                                                              |
+| brand                             | `bg-brand` (`bg-primary`)                                              | #f6821f                               | #f6821f                               | the one primary action, selected state, progress                                                |
+| brand-hover                       | `bg-brand-hover`                                                       | brand, 10% darker                     | brand, 10% darker                     | hover on brand                                                                                  |
+| brand-foreground                  | `text-brand-foreground` (`text-primary-foreground`)                    | #1d0f03                               | #1d0f03                               | text on brand (white fails 4.5:1)                                                               |
+| info / success / warning / danger | `bg-info`, `bg-success`, `bg-warning`, `bg-danger`                     | #2b7fff / #009966 / #fa8900 / #fb2c36 | #2b7fff / #00d492 / #db6809 / #e7000b | icons, dots, small bars; never text                                                             |
+| status tints                      | `bg-info-tint`, `bg-success-tint`, `bg-warning-tint`, `bg-danger-tint` | Kumo tints                            | Kumo tints                            | Badge and Alert backgrounds                                                                     |
+| text-default                      | `text-default` (`text-foreground`)                                     | ≈ #171717                             | ≈ #f5f5f5                             | body text                                                                                       |
+| text-strong                       | `text-strong`                                                          | ≈ #0a0a0a                             | ≈ #fafafa                             | emphasis                                                                                        |
+| text-subtle                       | `text-subtle` (`text-muted-foreground`)                                | ≈ #666666                             | ≈ #a1a1a1                             | secondary text, captions                                                                        |
+| text-placeholder                  | `placeholder:text-placeholder`                                         | ≈ #666666                             | ≈ #a1a1a1                             | placeholder text in inputs                                                                      |
+| text-inactive                     | `text-inactive`                                                        | ≈ #d4d4d4                             | ≈ #525252                             | disabled text only                                                                              |
+| text-link / text-info             | `text-link`, `text-info`                                               | ≈ #193cb8                             | ≈ #51a2ff                             | links, info text                                                                                |
+| text-brand                        | `text-brand`                                                           | #b04a00                               | #f6821f                               | orange as text                                                                                  |
+| text-success                      | `text-success`                                                         | ≈ #006045                             | ≈ #5ee9b5                             | income, positive change                                                                         |
+| text-danger                       | `text-danger` (`text-destructive`)                                     | ≈ #c10007                             | ≈ #ff6467                             | negative level, overdue, destructive                                                            |
+| text-warning                      | `text-warning`                                                         | ≈ #a24f00                             | ≈ #ff8904                             | notices                                                                                         |
 
 Where we differ from Kumo, and why:
 
@@ -361,13 +366,16 @@ The content column is at most 72rem wide, with 1rem side padding below 768px and
 - Tables use `table-fixed`, so the fixed widths hold.
 - Below a 48rem container (`@max-3xl`) a table becomes a list. Each row is a grid with two lines: the main text and the amount on the first line, the details in caption style on the second. Every cell gets an explicit column and row; automatic placement puts cells in the wrong place. The header row is hidden, and labels that the header gave (such as "In", "Out" or "Spent") are shown inline.
 - Less important columns hide first at narrower containers (`@max-4xl`, `@max-2xl`, `@max-xl`, `@max-md`).
-- A table sits in a table surface: `base`, a 1px `line` ring, `shadow-xs`, rounded 0.75rem, and zebra rows (even rows `elevated`), without row borders. Hover is `muted`; a selected row is `fill`. Inside a card the table drops its own surface and keeps the zebra. Cell padding is unchanged, so the fixed column widths hold.
+- A table sits in a table surface: `base`, a 1px `line` ring, `shadow-xs`, rounded 0.75rem, and zebra rows (even rows `elevated`), without row borders. Inside a card the table drops its own surface and keeps the zebra. Cell padding is unchanged, so the fixed column widths hold.
+- A hovered row (and a row whose menu is open) is `fill` at 50%; a selected row is full `fill`. The hover is darker than both stripes in light mode and lighter than both in dark mode, so it never looks like the next stripe. `muted` would not work: in dark mode it falls between the two stripes.
 
 **Controls.** Inputs, selects and buttons are 36px tall (small 32px, large 40px). On a touch screen (`pointer: coarse`) every control and row action grows to 44px.
 
 **Reference widths.** Check every screen at 375px and 1280px, in light and dark mode.
 
 ### Named Rules
+
+**The Half Fill Hover Rule.** Where a list has a current or selected item (sidebar rows, table rows), hover is `fill` at 50% and the current or selected item is full `fill`. Hover then always sits between the surface and the selection, in both modes.
 
 **The No Sideways Scroll Rule.** At 375px the page never scrolls sideways. If something does not fit, it truncates, wraps, or moves to the list layout.
 
@@ -377,7 +385,9 @@ Transactions, Accounts and Budget follow this rule. Categories, Payees, Tags, Go
 
 ## Elevation & Depth
 
-Depth comes from tone and a 1px ring. Surfaces (cards, tables, menus, popovers, dialogs, alerts) draw a 1px `line` ring plus `shadow-xs`; floating layers (menus, popovers, dialogs, sheets) use `shadow-md` or `shadow-lg`. Behind a dialog or sheet the page is covered by a veil of `recessed` at 80%. Controls keep a real 1px `border-input` border, because a ring would be replaced by the focus ring and the boundary must reach 3:1.
+Depth comes from tone and a 1px ring. Surfaces (cards, tables, menus, popovers, dialogs, alerts) draw a 1px `line` ring plus `shadow-xs`; floating layers (menus, popovers, dialogs, sheets) use `shadow-md` or `shadow-lg`. Behind a dialog or sheet the page is covered by a veil of `recessed` at 80%. In light mode it washes the page out, so the white dialog stands clearly in front. In dark mode the veil changes the page little; the dialog stands out because `base` is the lightest dark surface and it has its own ring and `shadow-lg`.
+
+In dark mode the surfaces are close in tone (canvas ≈ #030303, elevated ≈ #060606, recessed ≈ #0b0b0b, base ≈ #0f0f0f), so the 1px ring does most of the separating. Every dark surface that sits on another one needs its ring. Controls keep a real 1px `border-input` border, because a ring would be replaced by the focus ring and the boundary must reach 3:1.
 
 ### Named Rules
 
@@ -398,6 +408,7 @@ State changes (colour, background, shadow) take 100ms (`--default-transition-dur
 - **Shape:** gently rounded (0.5rem), 36px tall (small 32px, large 40px), 44px on touch screens.
 - **Primary (orange):** one per screen. In the app shell that is the header's "New transaction". Dialogs have their own primary: the submit button, and only that one. Other actions in a dialog are outline, such as "Save split" inside the Edit transaction dialog. Hover uses `brand-hover`.
 - **Outline:** a page's own "Add …" button and other main toolbar actions. A `control` background with a `border-input` border; hover is `tint`.
+- **Forms on a page** (Settings, Import and export, and the add forms still above lists) submit with an outline button. Only a dialog's submit button is orange.
 - **Secondary / Ghost:** less important actions and links styled as buttons ("Show trash", "Clear all"). Secondary is `fill`; ghost has no background until hover (`tint`).
 - **Destructive:** only inside a confirmation dialog, never directly in a row.
 - **Focus:** a 3px `focus` ring (blue) on every control, also on destructive buttons. Elements without their own ring get a 2px outline offset by 2px.
@@ -457,6 +468,9 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 
 `Card variant="layer"` is the LayerCard: an `elevated` frame with a `hairline` ring, a header strip (title, description, action) on the frame, and the content on a `base` panel with a `fill` ring. The panel is part of the same card, so it does not break "no card inside a card". Dashboard widgets use it; settings sections and goals use the plain card.
 
+- The header strip is tight: 12px above and below, and no empty row when there is no description. A strip with only a title is 44px tall.
+- The dashboard's summary cards are LayerCards too: the label ("Net worth") in the strip in `text-subtle`, the KPI figure on the panel.
+
 ### Inputs and native controls
 
 - Inputs and selects: 36px (44px on touch), a `control` background, a `border-input` border and the blue focus ring.
@@ -472,8 +486,8 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 
 ### Navigation
 
-- **Sidebar** (desktop): shadcn `Sidebar` on the `recessed` surface. The current page uses `fill`. Account balances in the sidebar truncate the name and keep the amount whole.
-- **Bottom navigation** (below 768px): four main destinations, each at least 48px tall, above the safe area. The current page is bold in `text-brand`.
+- **Sidebar** (desktop): shadcn `Sidebar` on the `recessed` surface. The current page is full `fill`, medium weight, with its icon in `brand`, so it shows the same orange marker as the bottom navigation. A hovered row is `fill` at 50% (The Half Fill Hover Rule). Account balances in the sidebar truncate the name and keep the amount whole.
+- **Bottom navigation** (below 768px): four main destinations, each at least 48px tall, above the safe area. Labels are 13px (`text-caption`); the current page is semibold in `text-brand`, icon included. The longest label, "Transactions", fits its 94px column at 375px.
 - **Header:** sticky, translucent canvas with a hairline under it. It holds the sidebar toggle, the search (Command palette) and "New transaction", which shortens to its icon below 768px.
 
 ### Page states
