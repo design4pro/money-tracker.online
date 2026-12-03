@@ -1,5 +1,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { RecurringPanel } from '~/components/recurring-panel';
+import { SectionNav } from '~/components/section-nav';
+import { PLANNING_LINKS } from '~/lib/navigation';
 import { listAccountsFn, listCategoriesFn, listRecurringFn } from '~/server/api';
 
 export const Route = createFileRoute('/_app/recurring')({
@@ -16,6 +18,7 @@ function RecurringPage() {
   const router = useRouter();
   return (
     <>
+      <SectionNav label="Planning" links={PLANNING_LINKS} />
       <h1 className="mb-6 text-2xl font-semibold">Recurring</h1>
       <RecurringPanel rules={rules} accounts={accounts} categories={categories} onChanged={() => router.invalidate()} />
     </>

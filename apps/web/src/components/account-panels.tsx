@@ -11,7 +11,7 @@ import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select'
 import { ApiError, apiSend } from '~/lib/api-client';
 import { formatMoney } from '~/lib/format';
 
-import { ACCOUNT_CATEGORIES } from '@mt/shared';
+import { ACCOUNT_CATEGORIES, ACCOUNT_CATEGORY_LABELS } from '@mt/shared';
 import type { AccountDto } from '@mt/shared';
 
 interface PanelProps {
@@ -77,7 +77,7 @@ export function EditAccountPanel({ account, onDone, onCancel }: PanelProps) {
           <NativeSelect id={`${id}-category`} name="category" defaultValue={account.category}>
             {ACCOUNT_CATEGORIES.map((category) => (
               <NativeSelectOption key={category} value={category}>
-                {category}
+                {ACCOUNT_CATEGORY_LABELS[category]}
               </NativeSelectOption>
             ))}
           </NativeSelect>

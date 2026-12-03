@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, redirect, type ErrorComponentProps } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { AppSidebar } from '~/components/app-sidebar';
 import { BottomNav } from '~/components/bottom-nav';
 import { CommandPalette } from '~/components/command-palette';
@@ -12,7 +12,18 @@ import {
 import { InShell, RouteError, RouteProgress } from '~/components/route-status';
 import { Button } from '~/components/ui/button';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
-import { getSessionFn, listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn } from '~/server/api';
+import { readSidebarState } from '~/lib/read-sidebar-state';
+import { DEFAULT_SIDEBAR_STATE, type SidebarState } from '~/lib/sidebar-state';
+import { getSessionFn, getSettingsFn, listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn } from '~/server/api';
+
+/** The shell's data: what "New transaction" offers, the base currency for the sidebar totals, the sidebar state. */
+interface ShellData extends NewTransactionData {
+  baseCurrencyCode: string | null;
+  sidebarState: SidebarState;
+}
+
+/** 20rem on desktop, so account names fit next to their full balances. The phone sheet keeps shadcn's 18rem. */
+const SIDEBAR_STYLE = { '--sidebar-width': '20rem' } as CSSProperties;
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ location }) => {
@@ -20,14 +31,19 @@ export const Route = createFileRoute('/_app')({
     if (!user) throw redirect({ to: '/login', search: { redirect: location.href } });
     return { user };
   },
-  loader: async (): Promise<NewTransactionData> => {
-    const [accounts, categories, tags, payees] = await Promise.all([
+  loader: async (): Promise<ShellData> => {
+    const [accounts, categories, tags, payees, baseCurrencyCode] = await Promise.all([
       listAccountsFn(),
       listCategoriesFn(),
       listTagsFn(),
       listPayeesFn(),
+      // Without it, mixed-currency groups show no total rather than a wrong one.
+      getSettingsFn().then(
+        (settings) => settings.baseCurrencyCode,
+        () => null,
+      ),
     ]);
-    return { accounts, categories, tags, payees };
+    return { accounts, categories, tags, payees, baseCurrencyCode, sidebarState: readSidebarState() };
   },
   component: AppLayout,
   errorComponent: AppError,
@@ -40,7 +56,7 @@ function AppLayout() {
   const { user } = Route.useRouteContext();
   const data = Route.useLoaderData();
   return (
-    <Shell email={user.email} data={data}>
+    <Shell email={user.email} data={data} sidebarState={data.sidebarState}>
       <Outlet />
     </Shell>
   );
@@ -54,19 +70,40 @@ function AppLayout() {
 function AppError(props: ErrorComponentProps) {
   const { user } = Route.useRouteContext() as { user?: { email: string } };
   return (
-    <Shell email={user?.email}>
+    <Shell email={user?.email} sidebarState={DEFAULT_SIDEBAR_STATE}>
       <RouteError {...props} />
     </Shell>
   );
 }
 
-function Shell({ email, data, children }: { email?: string; data?: NewTransactionData; children: ReactNode }) {
+function Shell({
+  email,
+  data,
+  sidebarState,
+  children,
+}: {
+  email?: string;
+  data?: ShellData;
+  sidebarState: SidebarState;
+  children: ReactNode;
+}) {
   const shell = (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={sidebarState.open} style={SIDEBAR_STYLE}>
       <RouteProgress />
-      <AppSidebar email={email} accounts={data?.accounts} />
-      <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:px-8">
+      <AppSidebar
+        email={email}
+        accounts={data?.accounts}
+        baseCurrencyCode={data?.baseCurrencyCode}
+        sidebarState={sidebarState}
+      />
+      {/* The page panel stays `canvas`, so cards and tables (`base`) keep standing out from it. */}
+      <SidebarInset className="min-w-0 md:peer-data-[variant=inset]:bg-background">
+        {/*
+          From 768px the page scrolls under a fixed frame: the header sticks 8px down, and its two shadows draw the
+          panel's 1px edge and fill the frame band above it (and its rounded corners) with the sidebar colour, so
+          scrolled content never shows above the panel.
+        */}
+        <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:top-2 md:rounded-t-xl md:border-b-0 md:px-8 md:shadow-[0_0_0_1px_var(--color-border),0_-8px_0_8px_var(--color-sidebar)]">
           <SidebarTrigger />
           <div className="ml-auto flex items-center gap-2">
             <CommandPalette accounts={data?.accounts ?? []} />
@@ -84,7 +121,13 @@ function Shell({ email, data, children }: { email?: string; data?: NewTransactio
       </SidebarInset>
     </SidebarProvider>
   );
-  return data ? <NewTransactionProvider {...data}>{shell}</NewTransactionProvider> : shell;
+  if (!data) return shell;
+  const { accounts, categories, tags, payees } = data;
+  return (
+    <NewTransactionProvider accounts={accounts} categories={categories} tags={tags} payees={payees}>
+      {shell}
+    </NewTransactionProvider>
+  );
 }
 
 /** The app's one primary action. It opens the add-transaction dialog on the current page; below 768px only the icon shows. */

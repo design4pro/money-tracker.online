@@ -7,7 +7,7 @@ import { monthLabel, shiftMonth } from '~/lib/months';
  * Previous and next month links for a page whose `month` search parameter picks the month shown. The arrows are
  * icon buttons so the control fits beside a page title on a phone; their names stay "Previous month" and "Next month".
  */
-export function MonthNav({ to, month }: { to: '/budget' | '/dashboard'; month: string }) {
+export function MonthNav({ to, month }: { to: '/budget' | '/dashboard' | '/analytics'; month: string }) {
   return (
     <nav aria-label="Month" className="flex items-center gap-1">
       <Link

@@ -10,6 +10,7 @@ import {
 } from '~/components/ui/chart';
 import { formatMoney, formatPercent } from '~/lib/format';
 import { MAX_SLICES, type Slice } from '~/lib/shares';
+import { cn } from '~/lib/utils';
 
 /** Categorical chart palette (DESIGN.md, Chart); series 7 and later are grouped into the neutral "other". */
 const SERIES_VAR = (series: number | null) =>
@@ -98,9 +99,12 @@ const TREND_CONFIG = {
 export function TrendChart({
   months,
   currency,
+  className,
 }: {
   months: { month: string; label: string; income: string; expense: string }[];
   currency: string;
+  /** The chart's height; 12rem unless the page gives it more room. */
+  className?: string;
 }) {
   const data = months.map((m) => ({ label: m.label, income: Number(m.income), expense: Number(m.expense), text: m }));
   return (
@@ -116,13 +120,14 @@ export function TrendChart({
       </svg>
       <ChartContainer
         config={TREND_CONFIG}
-        className="h-48 w-full"
+        className={cn('h-48 w-full', className)}
         role="img"
         aria-label="Income and expenses by month chart"
       >
         <BarChart data={data} accessibilityLayer={false}>
           <CartesianGrid vertical={false} />
-          <XAxis dataKey="label" tickLine={false} axisLine={false} />
+          {/* When labels do not all fit, every second (or third) month shows, evenly spaced from the first. */}
+          <XAxis dataKey="label" tickLine={false} axisLine={false} interval="equidistantPreserveStart" />
           <ChartTooltip
             content={
               <ChartTooltipContent

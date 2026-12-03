@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { DashboardView } from '~/components/dashboard-view';
 import { MonthNav } from '~/components/month-nav';
+import { PageDataError } from '~/components/route-status';
 import { getOverviewFn, listCategoriesFn, listTransactionsFn } from '~/server/api';
 
 import { MONTH_PATTERN } from '@mt/shared';
@@ -25,7 +26,7 @@ export const Route = createFileRoute('/_app/dashboard')({
 function DashboardPage() {
   const { overview, categories, recent } = Route.useLoaderData();
 
-  if (!overview) return <p role="alert">The dashboard could not be loaded. Try again.</p>;
+  if (!overview) return <PageDataError what="The dashboard" />;
   if (!overview.currencyCode) {
     return (
       <>

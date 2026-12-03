@@ -25,7 +25,7 @@ test('on a narrow screen the menu opens and closes with the navigation', async (
   const menu = page.getByRole('button', { name: 'Toggle Sidebar' });
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
   await menu.click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('navigation', { name: 'User' }).getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
 });
@@ -45,7 +45,7 @@ test('Ctrl+K opens a search that jumps to a page', async ({ page }) => {
 test('on a narrow screen the bottom bar links to the main pages', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await signUp(page);
-  await page.getByRole('navigation', { name: 'Quick links' }).getByRole('link', { name: 'Budget' }).click();
+  await page.getByRole('navigation', { name: 'Quick links' }).getByRole('link', { name: 'Planning' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Budget' })).toBeVisible();
 });
 

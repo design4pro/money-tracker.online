@@ -111,6 +111,22 @@ for (const viewport of viewports) {
         await expectNoViolations(page, 'transactions');
         await open(page, '/accounts', 'Accounts');
         await expectNoViolations(page, 'accounts');
+        await open(page, '/settings/categories', 'Categories');
+        await expectNoViolations(page, 'settings categories');
+        await open(page, '/goals', 'Goals');
+        await expectNoViolations(page, 'goals with the Planning navigation');
+        await open(page, '/analytics', 'Analytics');
+        await expectNoViolations(page, 'analytics');
+        await expectChartsOutOfTabOrder(page);
+
+        if (viewport.name === 'phone') {
+          await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+          await expect(page.getByRole('navigation', { name: 'Accounts' })).toBeVisible();
+          await expectNoViolations(page, 'sidebar sheet');
+          await page.keyboard.press('Escape');
+          await expect(page.getByRole('navigation', { name: 'Accounts' })).toBeHidden();
+          await open(page, '/accounts', 'Accounts');
+        }
 
         await openNewTransaction(page);
         await expectNoViolations(page, 'New transaction dialog');

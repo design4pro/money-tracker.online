@@ -1,80 +1,158 @@
-import { Link, useRouter, useRouterState } from '@tanstack/react-router';
-import {
-  ArrowLeftRight,
-  Download,
-  LogOut,
-  LayoutDashboard,
-  type LucideIcon,
-  PiggyBank,
-  Repeat,
-  Settings,
-  Shapes,
-  Store,
-  Tag,
-  Target,
-  Wallet,
-} from 'lucide-react';
-import { useEffect } from 'react';
+import { createLink, Link, useRouter, useRouterState } from '@tanstack/react-router';
+import { ChevronRight, LogOut } from 'lucide-react';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { avatarLetter } from '~/components/account-avatar';
 import { Logo } from '~/components/logo';
-import { Money } from '~/components/money';
+import { AccountsSection } from '~/components/sidebar-accounts';
+import { CURRENT_PILL, SidebarTip } from '~/components/sidebar-parts';
+import { Avatar, AvatarFallback } from '~/components/ui/avatar';
 import { Button } from '~/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarSeparator,
   useSidebar,
 } from '~/components/ui/sidebar';
 import { authClient } from '~/lib/auth-client';
+import {
+  isPathActive,
+  isPlanningPath,
+  isSettingsPath,
+  MAIN_NAV,
+  SETTINGS_ICON as SettingsIcon,
+  type NavItem,
+} from '~/lib/navigation';
+import { updateSidebarCookie, type SidebarState } from '~/lib/sidebar-state';
+import { cn } from '~/lib/utils';
 
 import type { AccountDto } from '@mt/shared';
 
-export const NAV_ITEMS: { to: string; label: string; icon: LucideIcon }[] = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/accounts', label: 'Accounts', icon: Wallet },
-  { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
-  { to: '/recurring', label: 'Recurring', icon: Repeat },
-  { to: '/budget', label: 'Budget', icon: PiggyBank },
-  { to: '/goals', label: 'Goals', icon: Target },
-  { to: '/categories', label: 'Categories', icon: Shapes },
-  { to: '/tags', label: 'Tags', icon: Tag },
-  { to: '/payees', label: 'Payees', icon: Store },
-  { to: '/data', label: 'Import and export', icon: Download },
-  { to: '/settings', label: 'Settings', icon: Settings },
-];
+/**
+ * Planning: a section without a page of its own. It opens by itself on Budget, Goals and Recurring; a choice the
+ * user makes is remembered. While closed on one of those pages it carries the current pill; while open, the
+ * current sub-item does, and Planning keeps only its brand icon.
+ */
+function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname: string; initialOpen: boolean }) {
+  const onPlanningPage = isPlanningPath(pathname);
+  const [open, setOpen] = useState(initialOpen || onPlanningPage);
+  useEffect(() => {
+    if (onPlanningPage) setOpen(true);
+  }, [onPlanningPage]);
+  const Icon = item.icon;
+
+  return (
+    <Collapsible
+      asChild
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        updateSidebarCookie({ planningOpen: next });
+      }}
+      className="group/collapsible"
+    >
+      <SidebarMenuItem>
+        <CollapsibleTrigger asChild>
+          <SidebarMenuButton
+            isActive={onPlanningPage && !open}
+            aria-current={onPlanningPage ? 'true' : undefined}
+            className={cn(
+              'data-[state=open]:hover:bg-sidebar-accent/50',
+              CURRENT_PILL,
+              onPlanningPage && 'font-medium',
+            )}
+          >
+            <Icon aria-hidden="true" className={cn(onPlanningPage && 'text-brand')} />
+            <span>{item.label}</span>
+            <ChevronRight
+              aria-hidden="true"
+              className="ml-auto text-subtle motion-safe:transition-transform group-data-[state=open]/collapsible:rotate-90"
+            />
+          </SidebarMenuButton>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <SidebarMenuSub>
+            {item.children?.map((child) => (
+              <SidebarMenuSubItem key={child.to}>
+                <SidebarMenuSubButton
+                  asChild
+                  isActive={isPathActive(child.to, pathname)}
+                  className={cn('h-9 data-[active=true]:font-medium pointer-coarse:h-11', CURRENT_PILL)}
+                >
+                  <Link to={child.to}>
+                    <span>{child.label}</span>
+                  </Link>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            ))}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </SidebarMenuItem>
+    </Collapsible>
+  );
+}
 
 /**
- * Primary navigation. The router sets `aria-current` on the open page; `isActive` fills its row and turns its icon
- * brand orange, as in the bottom navigation.
+ * Primary navigation: five items, Planning holding Budget, Goals and Recurring. The router sets `aria-current` on
+ * the open page; `isActive` raises its row as a pill and turns its icon brand orange, as in the bottom navigation.
+ *
+ * On Transactions filtered to an account listed in the sidebar (`accountIds`), the account row is the current page.
+ * Transactions is then its section, as Planning is for Goals: `aria-current="true"`, a brand icon and no pill.
  */
-export function MainNav() {
+export function MainNav({ planningOpen = false, accountIds = [] }: { planningOpen?: boolean; accountIds?: string[] }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const accountId = useRouterState({
+    select: (state) =>
+      state.location.pathname === '/transactions'
+        ? (state.location.search as { accountId?: string }).accountId
+        : undefined,
+  });
+  const onAccount = accountId !== undefined && accountIds.includes(accountId);
   return (
     <SidebarGroup>
       <SidebarGroupContent>
         <nav aria-label="Main">
           <SidebarMenu>
-            {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-              <SidebarMenuItem key={to}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname === to || pathname.startsWith(`${to}/`)}
-                  className="data-[active=true]:[&>svg]:text-brand"
-                >
-                  <Link to={to}>
-                    <Icon aria-hidden="true" />
-                    {label}
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
+            {MAIN_NAV.map((item) => {
+              if (item.children) {
+                return <PlanningItem key={item.label} item={item} pathname={pathname} initialOpen={planningOpen} />;
+              }
+              const section = onAccount && item.to === '/transactions';
+              return (
+                <SidebarMenuItem key={item.to}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={!section && isPathActive(item.to, pathname)}
+                    className={cn(
+                      'data-[active=true]:[&>svg]:text-brand',
+                      CURRENT_PILL,
+                      section && 'font-medium [&>svg]:text-brand',
+                    )}
+                  >
+                    {/* With `exact`, the router no longer sees the filtered page as this link's own, so it keeps
+                        `aria-current="true"` instead of setting "page". */}
+                    <Link
+                      to={item.to}
+                      activeOptions={section ? { exact: true } : undefined}
+                      aria-current={section ? 'true' : undefined}
+                    >
+                      <item.icon aria-hidden="true" />
+                      {item.label}
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              );
+            })}
           </SidebarMenu>
         </nav>
       </SidebarGroupContent>
@@ -82,83 +160,119 @@ export function MainNav() {
   );
 }
 
-/** Active accounts with their balances; each row opens the transactions of that account. */
-export function AccountsNav({ accounts }: { accounts: AccountDto[] }) {
-  const active = accounts.filter((account) => account.status === 'active');
+/** Settings, then the signed-in user with a "Sign out" button, or only "Sign out" when the session did not load. */
+function UserNav({ email }: { email?: string }) {
+  const router = useRouter();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const inSettings = isSettingsPath(pathname);
+  const signOut = async () => {
+    await authClient.signOut();
+    await router.invalidate();
+    await router.navigate({ to: '/login' });
+  };
   return (
-    <SidebarGroup>
-      {/* The nav's own label names the landmark; a heading here would duplicate the page's "Accounts" heading. */}
-      <SidebarGroupLabel aria-hidden="true">Accounts</SidebarGroupLabel>
-      <SidebarGroupContent>
-        <nav aria-label="Accounts">
-          {active.length === 0 ? (
-            <p className="px-2 text-sm text-muted-foreground">None yet.</p>
-          ) : (
-            <SidebarMenu>
-              {active.map((account) => (
-                <SidebarMenuItem key={account.id}>
-                  <SidebarMenuButton asChild>
-                    {/* The name gives way; the balance never truncates. It sits in a div because the menu
-                        button truncates its last span. */}
-                    <Link to="/transactions" search={{ accountId: account.id }} className="gap-3">
-                      <span className="min-w-0 flex-1 truncate">{account.name}</span>
-                      <div className="shrink-0 text-caption text-muted-foreground">
-                        <Money amount={account.currentBalance} currency={account.currencyCode} />
-                      </div>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          )}
-        </nav>
-      </SidebarGroupContent>
-    </SidebarGroup>
+    <nav aria-label="User">
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            asChild
+            isActive={inSettings}
+            className={cn('data-[active=true]:[&>svg]:text-brand', CURRENT_PILL)}
+          >
+            {/* "page" on Settings itself, "true" (current section) on its sub-pages. */}
+            <Link
+              to="/settings"
+              activeOptions={{ exact: true }}
+              aria-current={inSettings && pathname !== '/settings' ? 'true' : undefined}
+            >
+              <SettingsIcon aria-hidden="true" />
+              Settings
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+      {email ? (
+        <div className="mt-1 flex h-9 items-center gap-2 px-2 pointer-coarse:h-11">
+          <Avatar aria-hidden="true" className="size-5">
+            <AvatarFallback className="bg-fill text-xs font-medium text-default">{avatarLetter(email)}</AvatarFallback>
+          </Avatar>
+          <span className="min-w-0 flex-1 truncate text-sm text-subtle" title={email}>
+            {email}
+          </span>
+          <SidebarTip label="Sign out">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Sign out"
+              className="ml-auto hover:bg-sidebar-accent/50"
+              onClick={signOut}
+            >
+              <LogOut aria-hidden="true" />
+            </Button>
+          </SidebarTip>
+        </div>
+      ) : (
+        // Without the session there is no email to show beside the icon, so the button says what it does.
+        <SidebarMenu className="mt-1">
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={signOut}>
+              <LogOut aria-hidden="true" />
+              Sign out
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      )}
+    </nav>
   );
 }
 
-/**
- * The app's sidebar: a sheet on narrow screens, a fixed column from 768px. Without `accounts` (they failed to load)
- * the accounts list is left out rather than shown as empty.
- */
-export function AppSidebar({ email, accounts }: { email?: string; accounts?: AccountDto[] }) {
-  const router = useRouter();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const { setOpenMobile } = useSidebar();
+/** A router link that never sets `aria-current`: the logo leads to the dashboard but is not its navigation item. */
+const LogoLink = createLink((props: ComponentProps<'a'>) => <a {...props} aria-current={undefined} />);
 
-  // A link in the opened sheet navigates away, so the sheet closes with it.
-  useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
+/**
+ * The app's sidebar: a sheet on narrow screens, an inset column from 768px. Without `accounts` (they failed to load)
+ * the accounts section is left out rather than shown as empty.
+ */
+export function AppSidebar({
+  email,
+  accounts,
+  baseCurrencyCode = null,
+  sidebarState,
+}: {
+  email?: string;
+  accounts?: AccountDto[];
+  baseCurrencyCode?: string | null;
+  sidebarState: SidebarState;
+}) {
+  // Any navigation closes the opened sheet, including one that only changes the search (another account).
+  const href = useRouterState({ select: (state) => state.location.href });
+  const { setOpenMobile } = useSidebar();
+  useEffect(() => setOpenMobile(false), [href, setOpenMobile]);
+  // The accounts section lists active accounts only; an archived one has no row to mark current.
+  const accountIds = accounts?.filter((account) => account.status === 'active').map((account) => account.id);
 
   return (
-    <Sidebar>
+    <Sidebar variant="inset">
       <SidebarHeader>
-        <Link to="/dashboard" className="rounded-md px-2 py-1">
-          <Logo />
-        </Link>
+        {/* The same 3px focus ring as the sidebar rows, instead of the browser's outline. */}
+        <LogoLink
+          to="/dashboard"
+          className="flex h-9 items-center rounded-md px-2 ring-sidebar-ring outline-hidden focus-visible:ring-[3px] pointer-coarse:h-11"
+        >
+          {/* The mark's ring starts 3px inside the lockup; pulled back, it lines up with the row icons at 24px. */}
+          <Logo className="-ml-0.75" />
+        </LogoLink>
       </SidebarHeader>
       <SidebarContent>
-        <MainNav />
+        <MainNav planningOpen={sidebarState.planningOpen} accountIds={accountIds} />
         {accounts && (
-          <>
-            <SidebarSeparator />
-            <AccountsNav accounts={accounts} />
-          </>
+          <AccountsSection accounts={accounts} baseCurrencyCode={baseCurrencyCode} sidebarState={sidebarState} />
         )}
       </SidebarContent>
+      {/* The separator's own `w-full` would push it 8px past the right padding; `w-auto` keeps both insets equal. */}
+      <SidebarSeparator className="data-[orientation=horizontal]:w-auto" />
       <SidebarFooter>
-        {email && <span className="truncate px-2 text-sm text-muted-foreground">{email}</span>}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={async () => {
-            await authClient.signOut();
-            await router.invalidate();
-            await router.navigate({ to: '/login' });
-          }}
-        >
-          <LogOut aria-hidden="true" />
-          Sign out
-        </Button>
+        <UserNav email={email} />
       </SidebarFooter>
     </Sidebar>
   );

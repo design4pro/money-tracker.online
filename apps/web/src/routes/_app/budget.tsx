@@ -1,6 +1,9 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { BudgetView } from '~/components/budget-view';
 import { MonthNav } from '~/components/month-nav';
+import { PageDataError } from '~/components/route-status';
+import { SectionNav } from '~/components/section-nav';
+import { PLANNING_LINKS } from '~/lib/navigation';
 import { getBudgetFn, listCategoriesFn } from '~/server/api';
 
 import { MONTH_PATTERN } from '@mt/shared';
@@ -22,10 +25,11 @@ function BudgetPage() {
   const { budget, categories } = Route.useLoaderData();
   const router = useRouter();
 
-  if (!budget) return <p role="alert">The budget could not be loaded. Try again.</p>;
+  if (!budget) return <PageDataError what="The budget" />;
   if (!budget.currencyCode) {
     return (
       <>
+        <SectionNav label="Planning" links={PLANNING_LINKS} />
         <h1 className="mb-6 text-2xl font-semibold">Budget</h1>
         <p>
           Choose a base currency in{' '}
@@ -39,6 +43,7 @@ function BudgetPage() {
   }
   return (
     <>
+      <SectionNav label="Planning" links={PLANNING_LINKS} />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-2xl">Budget</h1>
         <MonthNav to="/budget" month={budget.month} />

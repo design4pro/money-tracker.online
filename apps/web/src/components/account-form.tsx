@@ -6,6 +6,8 @@ import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
 
+import { ACCOUNT_CATEGORIES, ACCOUNT_CATEGORY_LABELS } from '@mt/shared';
+
 export interface CurrencyOption {
   code: string;
   name: string;
@@ -34,6 +36,7 @@ export function AccountForm({
     try {
       await apiSend('POST', '/api/accounts', {
         name: String(data.get('name')),
+        category: String(data.get('category')),
         currencyCode: String(data.get('currencyCode')),
         initialBalance: String(data.get('initialBalance')).trim() || '0',
       });
@@ -51,6 +54,16 @@ export function AccountForm({
       <Field>
         <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
         <Input id={`${id}-name`} name="name" required maxLength={255} />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-category`}>Account type</FieldLabel>
+        <NativeSelect id={`${id}-category`} name="category" defaultValue="general">
+          {ACCOUNT_CATEGORIES.map((category) => (
+            <NativeSelectOption key={category} value={category}>
+              {ACCOUNT_CATEGORY_LABELS[category]}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-currency`}>Currency</FieldLabel>

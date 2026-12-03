@@ -1,20 +1,8 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { PayeesPanel } from '~/components/payees-panel';
-import { listPayeesFn } from '~/server/api';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** The page moved under Settings. Inside `_app`, so a signed-out visitor signs in first and then lands there. */
 export const Route = createFileRoute('/_app/payees')({
-  loader: async () => ({ payees: await listPayeesFn() }),
-  head: () => ({ meta: [{ title: 'Payees - money-tracker.online' }] }),
-  component: PayeesPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/payees', statusCode: 301 });
+  },
 });
-
-function PayeesPage() {
-  const { payees } = Route.useLoaderData();
-  const router = useRouter();
-  return (
-    <>
-      <h1 className="mb-6 text-2xl font-semibold">Payees</h1>
-      <PayeesPanel payees={payees} onChanged={() => router.invalidate()} />
-    </>
-  );
-}

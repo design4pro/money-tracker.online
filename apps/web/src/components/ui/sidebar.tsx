@@ -148,6 +148,8 @@ function Sidebar({
   collapsible?: 'offcanvas' | 'icon' | 'none';
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  // What had focus when the phone sheet opened, so closing it can give focus back.
+  const sheetOpener = React.useRef<HTMLElement | null>(null);
 
   if (collapsible === 'none') {
     return (
@@ -175,6 +177,25 @@ function Sidebar({
             } as React.CSSProperties
           }
           side={side}
+          // Accessibility deviation from shadcn: focus starts on the sheet's first item, the logo link. Radix skips
+          // links when it picks where to start, so it would land on the first button further down.
+          onOpenAutoFocus={(event) => {
+            const active = document.activeElement;
+            sheetOpener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+            const first = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('a[href], button');
+            if (!first) return;
+            event.preventDefault();
+            first.focus();
+          }}
+          // Accessibility deviation from shadcn: on close, focus goes back to what opened the sheet, or to the
+          // sidebar trigger. Radix returns it to its own Trigger, which this sheet does not use, so it fell to <body>.
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const target = [sheetOpener.current, document.querySelector<HTMLElement>('[data-sidebar="trigger"]')].find(
+              (element) => element?.isConnected,
+            );
+            target?.focus();
+          }}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Sidebar</SheetTitle>
@@ -442,8 +463,8 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>) {
   );
 }
 
-// Deviation from shadcn: hover is half the current page's fill, so a hovered row and the open page differ in tone
-// in both modes (DESIGN.md, Navigation).
+// Deviation from shadcn: hover is `sidebar-accent` (`fill`) at 50%, lighter than shadcn's full `sidebar-accent`.
+// The current page is the `sidebar-current` pill set by `CURRENT_PILL` (DESIGN.md, Navigation).
 const sidebarMenuButtonVariants = cva(
   'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground focus-visible:ring-[3px] active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
   {

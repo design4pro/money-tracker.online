@@ -1,0 +1,333 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('~/lib/auth-client', () => ({ authClient: { signOut: vi.fn() } }));
+
+import { AccountAvatar, avatarLetter, avatarTint } from '~/components/account-avatar';
+import { AppSidebar } from '~/components/app-sidebar';
+import { BottomNav } from '~/components/bottom-nav';
+import { PageDataError } from '~/components/route-status';
+import { GroupTotal } from '~/components/sidebar-accounts';
+import { SidebarProvider } from '~/components/ui/sidebar';
+import { DEFAULT_SIDEBAR_STATE, type SidebarState } from '~/lib/sidebar-state';
+
+import type { AccountDto } from '@mt/shared';
+
+const account = (over: Partial<AccountDto>): AccountDto => ({
+  id: 'a1',
+  name: 'Wallet',
+  category: 'cash',
+  status: 'active',
+  currencyCode: 'PLN',
+  initialBalance: '0',
+  currentBalance: '0',
+  refCurrentBalance: '0',
+  excludeFromStats: false,
+  ...over,
+});
+
+/** Renders `ui` at `path` inside a memory router whose routes all render the same shell. */
+async function renderAt(path: string, ui: () => ReactNode) {
+  const root = createRootRoute({ component: () => <Outlet /> });
+  const paths = ['/dashboard', '/accounts', '/transactions', '/budget', '/goals', '/recurring', '/analytics'];
+  const routes = [
+    ...paths.map((p) => createRoute({ getParentRoute: () => root, path: p, component: ui })),
+    createRoute({ getParentRoute: () => root, path: '/settings', component: ui }),
+    createRoute({ getParentRoute: () => root, path: '/settings/$page', component: ui }),
+  ];
+  const router = createRouter({
+    routeTree: root.addChildren(routes),
+    history: createMemoryHistory({ initialEntries: [path] }),
+  });
+  render(<RouterProvider router={router} />);
+  await screen.findAllByRole('navigation');
+  return router;
+}
+
+function sidebar(props: {
+  email?: string;
+  accounts?: AccountDto[];
+  baseCurrencyCode?: string | null;
+  sidebarState?: SidebarState;
+}) {
+  return () => (
+    <SidebarProvider>
+      <AppSidebar email="me@example.com" sidebarState={DEFAULT_SIDEBAR_STATE} {...props} />
+    </SidebarProvider>
+  );
+}
+
+afterEach(() => {
+  document.cookie = 'mt_sidebar=; path=/; max-age=0';
+});
+
+describe('GroupTotal', () => {
+  it('prints an approximate total with a hidden "≈" and an sr-only "approximately"', () => {
+    const { container } = render(<GroupTotal total={{ amount: '1234', currency: 'PLN', approx: true }} />);
+    const sign = within(container).getByText('≈', { exact: false });
+    expect(sign).toHaveAttribute('aria-hidden', 'true');
+    expect(within(container).getByText('approximately', { exact: false })).toHaveClass('sr-only');
+    expect(container).toHaveTextContent(/PLN\s?1,234\.00/);
+  });
+
+  it('prints an exact total without "≈"', () => {
+    const { container } = render(<GroupTotal total={{ amount: '0.3', currency: 'PLN', approx: false }} />);
+    expect(container.textContent).not.toContain('≈');
+    expect(container.textContent).not.toContain('approximately');
+  });
+
+  it('steps a zero total back and shows a negative one in the danger colour', () => {
+    const { container, rerender } = render(<GroupTotal total={{ amount: '0.00', currency: 'PLN', approx: false }} />);
+    expect(container.querySelector('[data-slot="money"]')).toHaveClass('text-subtle');
+    rerender(<GroupTotal total={{ amount: '-500', currency: 'PLN', approx: false }} />);
+    expect(container.querySelector('[data-slot="money"]')).toHaveClass('text-destructive');
+    expect(container.textContent).toContain('−');
+  });
+
+  it('prints nothing without a total', () => {
+    const { container } = render(<GroupTotal total={null} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('AccountAvatar', () => {
+  it('shows one upper-case letter, whole, and is hidden from screen readers', () => {
+    expect(avatarLetter('  émile')).toBe('É');
+    expect(avatarLetter('🐷 jar')).toBe('🐷');
+    expect(avatarLetter('')).toBe('?');
+    const { container } = render(<AccountAvatar id="a1" name="main" />);
+    expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    expect(container).toHaveTextContent('M');
+  });
+
+  it('picks the same tint for the same id', () => {
+    expect(avatarTint('abc')).toBe(avatarTint('abc'));
+    expect(avatarTint('abc')).toMatch(/^bg-chart-[1-6]\/25$/);
+  });
+});
+
+describe('AppSidebar', () => {
+  it('lists the five main items with Planning closed, and Settings in the user nav', async () => {
+    await renderAt('/dashboard', sidebar({ accounts: [] }));
+    const main = screen.getByRole('navigation', { name: 'Main' });
+    const items = within(main)
+      .getAllByRole('listitem')
+      .map((item) => item.firstElementChild?.textContent);
+    expect(items).toEqual(['Dashboard', 'Accounts', 'Transactions', 'Planning', 'Analytics']);
+    const planning = within(main).getByRole('button', { name: 'Planning' });
+    expect(planning).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(planning);
+    expect(within(main).getByRole('link', { name: 'Goals' })).toBeInTheDocument();
+    expect(document.cookie).toContain('mt_sidebar=planning%3A1');
+    const user = screen.getByRole('navigation', { name: 'User' });
+    expect(within(user).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+    expect(within(user).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it('opens Planning by itself on a Planning page and marks the sub-page current', async () => {
+    await renderAt('/goals', sidebar({ accounts: [] }));
+    const main = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(main).getByRole('button', { name: 'Planning' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(main).getByRole('link', { name: 'Goals' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('marks Settings as the current section on a sub-page', async () => {
+    await renderAt('/settings/tags', sidebar({ accounts: [] }));
+    const link = within(screen.getByRole('navigation', { name: 'User' })).getByRole('link', { name: 'Settings' });
+    expect(link).toHaveAttribute('aria-current', 'true');
+    expect(link).toHaveAttribute('data-active', 'true');
+  });
+
+  it('shows a labelled "Sign out" row when the session did not load', async () => {
+    await renderAt('/dashboard', sidebar({ email: undefined }));
+    const user = screen.getByRole('navigation', { name: 'User' });
+    expect(within(user).getByRole('button', { name: 'Sign out' })).toHaveTextContent('Sign out');
+  });
+
+  it('leaves the accounts section out when the accounts failed to load', async () => {
+    await renderAt('/dashboard', sidebar({}));
+    expect(screen.queryByRole('navigation', { name: 'Accounts' })).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+  });
+
+  it('invites to add an account when there is none', async () => {
+    await renderAt('/dashboard', sidebar({ accounts: [] }));
+    const nav = screen.getByRole('navigation', { name: 'Accounts' });
+    expect(nav).toHaveTextContent('Your accounts show up here.');
+    expect(within(nav).getByRole('link', { name: 'Add an account' })).toHaveAttribute('href', '/accounts?add=true');
+    expect(within(nav).getByRole('link', { name: 'Add account' })).toBeInTheDocument();
+  });
+
+  it('groups accounts by type with totals, and collapses a group', async () => {
+    const accounts = [
+      account({ id: 'a1', name: 'Wallet', category: 'cash', currentBalance: '250', refCurrentBalance: '250' }),
+      account({ id: 'a2', name: 'Card', category: 'credit-card', currentBalance: '-300', refCurrentBalance: '-300' }),
+      account({
+        id: 'a3',
+        name: 'Euro',
+        category: 'cash',
+        currencyCode: 'EUR',
+        currentBalance: '10',
+        refCurrentBalance: '43',
+      }),
+    ];
+    await renderAt('/dashboard', sidebar({ accounts, baseCurrencyCode: 'PLN' }));
+    const nav = screen.getByRole('navigation', { name: 'Accounts' });
+    const groups = within(nav).getAllByRole('button', { name: /^(Cash|Credit cards)/ });
+    expect(groups.map((g) => g.textContent?.replace(/\s/g, ' '))).toEqual([
+      expect.stringMatching(/^Cash≈ approximately PLN.293\.00$/),
+      expect.stringMatching(/^Credit cards−PLN.300\.00$/),
+    ]);
+    expect(
+      within(nav)
+        .getAllByRole('link', { name: /Wallet|Euro/ })
+        .map((l) => l.textContent),
+    ).toEqual([expect.stringContaining('Euro'), expect.stringContaining('Wallet')]);
+
+    await userEvent.click(groups[0]!);
+    expect(groups[0]).toHaveAttribute('aria-expanded', 'false');
+    expect(within(nav).queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument();
+    expect(document.cookie).toContain('cash%3A0');
+  });
+
+  it('renders closed groups and hidden zero balances from the saved state', async () => {
+    const accounts = [
+      account({ id: 'a1', name: 'Wallet', category: 'cash', currentBalance: '5' }),
+      account({ id: 'a2', name: 'Jar', category: 'cash', currentBalance: '0' }),
+      account({ id: 'a3', name: 'Main', category: 'current-account', currentBalance: '1' }),
+    ];
+    const sidebarState = { ...DEFAULT_SIDEBAR_STATE, closedGroups: ['current-account'], hideZero: true };
+    await renderAt('/dashboard', sidebar({ accounts, baseCurrencyCode: 'PLN', sidebarState }));
+    const nav = screen.getByRole('navigation', { name: 'Accounts' });
+    expect(within(nav).getByRole('button', { name: /^Current accounts/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(nav).queryByRole('link', { name: /Jar/ })).not.toBeInTheDocument();
+
+    await userEvent.click(within(nav).getByRole('button', { name: 'Show 1 zero-balance account' }));
+    expect(within(nav).getByRole('link', { name: /Jar/ })).toBeInTheDocument();
+    expect(within(nav).queryByRole('button', { name: /zero-balance/ })).not.toBeInTheDocument();
+    // The button is gone, so focus moves to the account it brought back.
+    expect(within(nav).getByRole('link', { name: /Jar/ })).toHaveFocus();
+  });
+
+  it('moves focus to the list options when the shown account sits in a closed group', async () => {
+    const accounts = [
+      account({ id: 'a1', name: 'Wallet', category: 'cash', currentBalance: '5' }),
+      account({ id: 'a2', name: 'Jar', category: 'saving', currentBalance: '0' }),
+    ];
+    const sidebarState = { ...DEFAULT_SIDEBAR_STATE, closedGroups: ['saving'], hideZero: true };
+    await renderAt('/dashboard', sidebar({ accounts, baseCurrencyCode: 'PLN', sidebarState }));
+    const nav = screen.getByRole('navigation', { name: 'Accounts' });
+    await userEvent.click(within(nav).getByRole('button', { name: 'Show 1 zero-balance account' }));
+    expect(within(nav).getByRole('button', { name: 'Account list options' })).toHaveFocus();
+  });
+
+  it('says so when every account has a zero balance and they are hidden', async () => {
+    const sidebarState = { ...DEFAULT_SIDEBAR_STATE, hideZero: true };
+    await renderAt('/dashboard', sidebar({ accounts: [account({}), account({ id: 'a2' })], sidebarState }));
+    const nav = screen.getByRole('navigation', { name: 'Accounts' });
+    expect(nav).toHaveTextContent('Every account has a zero balance.');
+    expect(within(nav).getByRole('button', { name: 'Show 2 zero-balance accounts' })).toBeInTheDocument();
+  });
+
+  it('marks the open account as the current page and Transactions as its section', async () => {
+    await renderAt('/transactions?accountId=a1', sidebar({ accounts: [account({})] }));
+    const wallet = within(screen.getByRole('navigation', { name: 'Accounts' })).getByRole('link', { name: /Wallet/ });
+    expect(wallet).toHaveAttribute('aria-current', 'page');
+    expect(wallet).toHaveAttribute('data-active', 'true');
+    const transactions = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+      name: 'Transactions',
+    });
+    expect(transactions).toHaveAttribute('aria-current', 'true');
+    expect(transactions).toHaveAttribute('data-active', 'false');
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  });
+
+  it('keeps Transactions current when the filtered account has no row in the sidebar', async () => {
+    await renderAt('/transactions?accountId=a1', sidebar({ accounts: [account({ status: 'archived' })] }));
+    const transactions = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+      name: 'Transactions',
+    });
+    expect(transactions).toHaveAttribute('aria-current', 'page');
+    expect(transactions).toHaveAttribute('data-active', 'true');
+  });
+
+  it('marks Transactions current without an account filter', async () => {
+    await renderAt('/transactions', sidebar({ accounts: [account({})] }));
+    const transactions = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+      name: 'Transactions',
+    });
+    expect(transactions).toHaveAttribute('aria-current', 'page');
+    expect(transactions).toHaveAttribute('data-active', 'true');
+  });
+
+  it('leaves aria-current off the logo link on the dashboard', async () => {
+    await renderAt('/dashboard', sidebar({ accounts: [] }));
+    expect(screen.getByRole('link', { name: /money-tracker\.online/ })).not.toHaveAttribute('aria-current');
+    const dashboard = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Dashboard' });
+    expect(dashboard).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+describe('PageDataError', () => {
+  it('says what failed, offers "Try again" and links to the dashboard', async () => {
+    await renderAt('/analytics', () => (
+      <nav aria-label="Main">
+        <PageDataError what="Analytics" />
+      </nav>
+    ));
+    expect(screen.getByRole('alert')).toHaveAccessibleName('This page didn’t load');
+    expect(screen.getByText('Analytics could not be loaded. Try again in a moment.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the dashboard' })).toHaveAttribute('href', '/dashboard');
+  });
+
+  it('reloads the page data when "Try again" is pressed', async () => {
+    const router = await renderAt('/analytics', () => (
+      <nav aria-label="Main">
+        <PageDataError what="Analytics" />
+      </nav>
+    ));
+    const invalidate = vi.spyOn(router, 'invalidate');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves out the dashboard link on the dashboard itself', async () => {
+    await renderAt('/dashboard', () => (
+      <nav aria-label="Main">
+        <PageDataError what="The dashboard" />
+      </nav>
+    ));
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Go to the dashboard' })).not.toBeInTheDocument();
+  });
+});
+
+describe('BottomNav', () => {
+  it('shows the five main items and keeps Planning current on Goals', async () => {
+    await renderAt('/goals', () => <BottomNav />);
+    const nav = screen.getByRole('navigation', { name: 'Quick links' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((link) => link.textContent?.slice(0, link.textContent.length / 2))).toEqual([
+      'Dashboard',
+      'Accounts',
+      'Transactions',
+      'Planning',
+      'Analytics',
+    ]);
+    const planning = within(nav).getByRole('link', { name: 'Planning' });
+    expect(planning).toHaveAttribute('href', '/budget');
+    expect(planning).toHaveAttribute('aria-current', 'true');
+    expect(planning).toHaveClass('text-brand');
+    expect(within(nav).getByRole('link', { name: 'Dashboard' })).not.toHaveClass('text-brand');
+  });
+});
