@@ -45,7 +45,8 @@ change covers them.
   `node_modules`, not a code bug: run `pnpm install --frozen-lockfile --force` and re-run before reporting. (setup PR #53)
 - A test that probes rendered state (axe, computed colour) asserts its target rendered and is seen failing once on a known-bad value; axe skips SVG text, so check chart text contrast separately. (2026-12-03-kumo-foundation)
 - Regex lint tests (colour rules) get positive and negative fixtures: bracketed colours, 8-digit hex, HTML entities. (2026-12-03-kumo-foundation)
-- When adding per-test setup to the API suite, measure the per-test time and keep it well under the timeout for CI runners about 2x slower; move shared setup to `beforeAll` where possible instead of only raising `testTimeout`. (2026-12-03-agent-team-and-deploy-fix, 2026-12-03-transfer-edit; same incident)
+- Keep every test well under its timeout for CI runners about 2x slower: API suite shared setup in `beforeAll` instead of only raising `testTimeout`; e2e one page or surface per test with data seeded through `/api`. (2026-12-03-agent-team-and-deploy-fix, 2026-12-03-transfer-edit; same incident. 2026-12-03-a11y-split; second separate incident)
+- Before pushing a fix to a PR branch, check `gh pr view <n> --json state`; if it is not open, branch from `origin/staging` and open a new PR. Applies to every agent that pushes. (2026-12-03-a11y-split)
 
 ## verifier
 
