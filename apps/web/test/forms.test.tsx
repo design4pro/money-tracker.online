@@ -903,7 +903,7 @@ describe('GoalsPanel', () => {
     name: 'Holiday',
     currencyCode: 'USD',
     targetAmount: '1000',
-    targetDate: null,
+    targetDate: '2027-12-31',
     status: 'active' as const,
     accounts: [{ accountId: 'a1', sharePercent: '50', fixedAmount: null, backed: '125', rateMissing: false }],
     backed: '125',
@@ -937,7 +937,8 @@ describe('GoalsPanel', () => {
   it('shows progress in numbers and words, not colour alone', () => {
     render(<GoalsPanel goals={[goal]} accounts={[account]} onChanged={vi.fn()} />);
     expect(screen.getByRole('progressbar', { name: 'Progress of Holiday' })).toHaveAttribute('aria-valuenow', '12');
-    expect(screen.getByText(/In progress/)).toHaveTextContent('a month needed');
+    // The status words, the target date and the monthly amount are one paragraph, read as one sentence.
+    expect(screen.getByText(/In progress/).closest('p')).toHaveTextContent(/^In progress, target .+ a month needed$/);
     expect(screen.getByText(/12%/)).toBeInTheDocument();
   });
 

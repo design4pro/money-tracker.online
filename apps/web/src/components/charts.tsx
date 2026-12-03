@@ -76,7 +76,9 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
               className={`size-3 shrink-0 ${SWATCH_SHAPES[slice.series ?? MAX_SLICES]}`}
               style={{ background: SERIES_VAR(slice.series) }}
             />
-            <span className="min-w-0 truncate">{slice.label}</span>
+            <span className="min-w-0 truncate" title={slice.label}>
+              {slice.label}
+            </span>
             <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{shareText(slice)}</span>
             {/* 8rem holds an amount up to "USD 9,999,999.99", so the "••••" of Hide amounts moves no percentage. */}
             <Money amount={slice.amount} currency={currency} className="min-w-32 shrink-0 text-right" />

@@ -11,8 +11,9 @@ const FIGURE = /[A-Z]{3}\s\d/;
 /**
  * Gives the signed-in user a base currency, a USD account (General) with 1,000, a 40 expense and a 300 income for
  * today, a budget line for the expense's category and a goal of 2,000 backed by the whole account (63%). A second
- * account holds a 123,456.78 Housing expense, so the spending legend has an amount wider than its "••••". The data
- * goes in through the API, since the screens that create it have their own specs.
+ * account holds a 123,456.78 Housing expense, so the spending legend has an amount wider than its "••••". Two more
+ * goals: one past its target date with no accounts, and one already reached before its target date. The data goes in
+ * through the API, since the screens that create it have their own specs.
  */
 async function seed(page: Page): Promise<void> {
   async function send<T>(method: 'POST' | 'PUT', url: string, data: unknown): Promise<T> {
@@ -48,6 +49,18 @@ async function seed(page: Page): Promise<void> {
     targetAmount: '500',
     targetDate: '2020-01-31',
   });
+  const savings = await send<{ id: string }>('POST', '/api/accounts', {
+    name: 'Savings',
+    currencyCode: 'USD',
+    initialBalance: '500',
+  });
+  const laptop = await send<{ id: string }>('POST', '/api/goals', {
+    name: 'Laptop',
+    currencyCode: 'USD',
+    targetAmount: '400',
+    targetDate: '2030-06-30',
+  });
+  await send('PUT', `/api/goals/${laptop.id}/accounts`, { accounts: [{ accountId: savings.id, sharePercent: '100' }] });
   const card = await send<{ id: string }>('POST', '/api/accounts', {
     name: 'Card',
     currencyCode: 'USD',
@@ -238,15 +251,21 @@ test.describe('on a desktop', () => {
     });
 
     test('Goals hide the progress of every goal', async ({ page }) => {
+      const main = page.locator('#main');
+      // Hiding or showing amounts must leave every goal card as tall as it was.
+      const heights = () =>
+        main
+          .locator('li [data-slot="card"]')
+          .evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().height));
       await gotoHydrated(page, '/goals');
       const goal = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Holiday' }) });
       const bar = goal.getByRole('progressbar', { name: 'Progress of Holiday' });
       await expect(bar).toHaveAttribute('aria-valuenow', '63');
       await expect(goal).toContainText('(63%)');
       await expect(goal).toContainText('In progress');
-      const height = await goal.evaluate((card) => card.getBoundingClientRect().height);
       const late = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Bike' }) });
       await expect(late).toContainText('Past the target date');
+      const desktop = await heights();
 
       await page.getByRole('button', { name: 'Hide amounts' }).click();
       await expectMasked(goal);
@@ -257,7 +276,27 @@ test.describe('on a desktop', () => {
       await expect(bar).not.toHaveAttribute('aria-valuenow');
       await expect(bar).toHaveAttribute('aria-valuetext', 'progress hidden');
       await expect(bar.locator('[data-slot="progress-indicator"]')).toHaveAttribute('style', /translateX\(-100%\)/);
-      expect(await goal.evaluate((card) => card.getBoundingClientRect().height)).toBe(height);
+      expect(await heights(), 'desktop').toEqual(desktop);
+
+      // Narrower cards wrap their lines, and the reached goal with a target date (Laptop) gets "•••• a month needed"
+      // only while hidden. The cards still keep their heights on a tablet and on a phone.
+      await page.setViewportSize({ width: 768, height: 900 });
+      await gotoHydrated(page, '/goals');
+      const tablet = await heights();
+      await page.getByRole('navigation', { name: 'User' }).getByRole('button', { name: 'Show amounts' }).click();
+      await expect(main).not.toContainText('••••');
+      expect(await heights(), 'tablet').toEqual(tablet);
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await gotoHydrated(page, '/goals');
+      const phone = await heights();
+      await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Sidebar' });
+      await sheet.getByRole('navigation', { name: 'User' }).getByRole('button', { name: 'Hide amounts' }).click();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await expect(main).toContainText('••••');
+      expect(await heights(), 'phone').toEqual(phone);
     });
 
     for (const pages of [
