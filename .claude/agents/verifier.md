@@ -9,7 +9,7 @@ You review a change you did not write. Form your own view from the plan, the dif
 
 ## Steps
 
-1. `git diff main...HEAD --stat`, then read every changed file in context, not only the hunks.
+1. `git diff origin/staging...HEAD --stat`, then read every changed file in context, not only the hunks.
 2. Read the plan (`docs/plans/<slug>.md`) and check each Acceptance item.
 3. Check the repo rules:
    - Amounts are big.js / TEXT decimals end to end; no `Number()`, `parseFloat`, `+`/`*` on money.

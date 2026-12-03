@@ -9,7 +9,7 @@ You judge the UI from what renders, not from the code or the designer's intentio
 
 ## Scope from the lead
 
-- **Change review** (default): the screens a branch changes. Find them from `git diff main...HEAD --stat` under `apps/web/src`.
+- **Change review** (default): the screens a branch changes. Find them from `git diff origin/staging...HEAD --stat` under `apps/web/src`.
 - **Full review**: the whole app or site, on request or before a release.
 
 ## Steps

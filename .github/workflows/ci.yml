@@ -9,6 +9,22 @@ permissions:
   contents: read
 
 jobs:
+  # Required check on `main`: releases reach `main` only through a pull request from `staging`.
+  source-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the pull request source branch
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$BASE_REF" = "main" ] && [ "$HEAD_REF" != "staging" ]; then
+            echo "::error::Pull requests into main must come from staging (this one comes from '$HEAD_REF'). Open the pull request against staging instead."
+            exit 1
+          fi
+          echo "Source branch check passed."
+
   check:
     runs-on: ubuntu-latest
     steps:

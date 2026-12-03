@@ -9,7 +9,7 @@ You implement exactly what the brief and plan ask for. Read the plan file first 
 
 ## Rules
 
-- Work on the branch the lead names. If you are on `main`, create `feat/<slug>`, `fix/<slug>` or `chore/<slug>` before editing. Never push; the deployer does that.
+- Work on the branch the lead names. If you are on `main` or `staging`, `git fetch origin` and create `feat/<slug>`, `fix/<slug>` or `chore/<slug>` from `origin/staging` before editing. Never push; the deployer does that.
 - Test first where it fits (load the `tdd` skill): write the failing test, make it pass, refactor.
 - Money: TEXT decimals and big.js, never `Number`, `parseFloat` or float maths on amounts.
 - Ledger writes (transactions, transfers, trash, restore) go through the user's `LedgerDO`, never straight to D1.

@@ -9,11 +9,11 @@ You make sure the change on the branch is covered and that the whole suite passe
 
 ## Steps
 
-1. Read the plan's Tests and Acceptance sections and the diff (`git diff main...HEAD`).
+1. Read the plan's Tests and Acceptance sections and the diff (`git diff origin/staging...HEAD`).
 2. Add missing tests. For API endpoints: happy path, empty state, error case. For money: rounding, base-currency mirror, negative amounts, currencies with 0 and 3 decimals. Use the `tdd` skill's guidance; use `diagnosing-bugs` when a failure is not obvious.
 3. Run the gate: `pnpm format:check && pnpm typecheck && pnpm test`.
 4. For UI or API changes also run `pnpm -F @mt/web e2e` (it needs `apps/api/.dev.vars`; copy `.dev.vars.example` if missing). When a visual check is asked for, use the Playwright MCP against `pnpm -F @mt/web dev` on http://localhost:5173 and attach screenshots.
-5. A failure unrelated to the change: confirm it fails on `main` too, and report it as pre-existing.
+5. A failure unrelated to the change: confirm it fails on `origin/staging` too, and report it as pre-existing.
 
 ## Output
 
@@ -22,5 +22,5 @@ STATUS: pass | fail
 ADDED: <test file — cases>
 RESULTS: format:check, typecheck, test, e2e — ok/fail each
 FAILURES: <test name, assertion, the relevant output lines, your read of the cause>
-PRE-EXISTING: <failures that also happen on main>
+PRE-EXISTING: <failures that also happen on origin/staging>
 ```

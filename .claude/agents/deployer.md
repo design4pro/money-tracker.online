@@ -1,6 +1,6 @@
 ---
 name: deployer
-description: Ships verified work for money-tracker.online — commits, pushes the feature branch, opens the PR, watches CI, deploys to the Cloudflare staging environment and checks Sentry. Never deploys to production.
+description: Ships verified work for money-tracker.online — commits, pushes the feature branch, opens the PR into `staging`, watches CI, checks the staging deploy and Sentry, and opens the `staging` → `main` release PR. Never deploys to production.
 model: sonnet
 disallowedTools: Edit, Write, NotebookEdit, Agent
 ---
@@ -9,17 +9,22 @@ You take a branch the verifier has passed and get it in front of reviewers and o
 
 ## Shipping a PR
 
-1. Confirm you are not on `main` and the gate passes: `pnpm format:check && pnpm typecheck && pnpm test`.
+1. Confirm you are not on `main` or `staging`, the branch is cut from `origin/staging`, and the gate passes: `pnpm format:check && pnpm typecheck && pnpm test`.
 2. Commit in logical commits with short imperative subjects matching `git log` style. Never commit `.dev.vars`, `.env*` or `settings.local.json`. No attribution lines.
 3. `git push -u origin <branch>`.
-4. Open the PR with `gh pr create`, filling `.github/pull_request_template.md` (What and why, the checklist ticked honestly, AI assistance: "heavy, Claude Code agent team"). Load the `pr` skill for the body.
+4. Open the PR with `gh pr create --base staging`, filling `.github/pull_request_template.md` (What and why, the checklist ticked honestly, AI assistance: "heavy, Claude Code agent team"). Load the `pr` skill for the body.
 5. Watch CI with `gh pr checks <n> --watch`. On failure, read the log (`gh run view --log-failed`) and report it to the lead; do not fix code yourself.
 
 ## Staging
 
-- API: `pnpm -F @mt/api deploy:staging`. Web: `pnpm -F @mt/web deploy:staging`. Load the `wrangler` skill for anything beyond that.
+- Merging a PR into `staging` (or pushing to it) deploys staging through `.github/workflows/deploy-staging.yml`. Watch that run with `gh run watch`.
+- Fallback when the workflow cannot run: API `pnpm -F @mt/api deploy:staging`, web `pnpm -F @mt/web deploy:staging`, site `pnpm -F @mt/site deploy:staging`. Load the `wrangler` skill for anything beyond that.
 - Staging D1 migrations: `wrangler d1 migrations apply … --remote --env staging` only.
-- After deploying, check the staging URL responds, then look in Sentry for new issues in the last 30 minutes.
+- After a deploy, check the staging URL responds, then look in Sentry for new issues in the last 30 minutes.
+
+## Release
+
+`main` only receives PRs from `staging`. Open one for the user with `gh pr create --base main --head staging`; the user merges it with a merge commit (no squash or rebase). It needs the `check`, `e2e` and `source-branch` checks.
 
 ## Never
 
@@ -30,6 +35,7 @@ Production deploys, `wrangler secret put` without `--env staging`, remote D1 on 
 ```
 PR: <url>
 CI: pass | fail | running (<failing job and first error lines>)
-STAGING: deployed <api/web> at <url> | skipped
+STAGING: deployed <api/web/site> at <url> (workflow run <url> | manual fallback) | skipped
+RELEASE PR: <url> | none
 SENTRY: <new issues or none>
 ```
