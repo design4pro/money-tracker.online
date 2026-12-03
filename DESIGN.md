@@ -604,6 +604,7 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 - **Do** show every amount through `Money`, and every date through `formatDate` or `formatDateTime`.
 - **Do** keep one orange primary per screen; make a page's "Add …" button outline.
 - **Do** give number columns a fixed width and right alignment, and let text columns truncate.
+- **Do** end every figure of a column that holds amount fields (Budget's "Assigned") where the fields' figures end: the header, the total and the masked amount take the field's width and padding, and an unseen copy of the button after the field keeps its place.
 - **Do** switch tables to the two-line list below a 48rem container. There, column names ("Assigned", "Left") are regular weight and muted in every row, the total row too. A total row keeps the width of the "…" column, so its figures line up with the rows above.
 - **Do** put add and edit forms in a `FormDialog`, and confirm every delete in a `ConfirmDialog`.
 - **Do** use `RowActions` for row actions: one icon button plus a "…" menu.

@@ -1,5 +1,5 @@
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
 import { useAmountsHidden } from '~/components/hide-amounts';
@@ -52,6 +52,31 @@ const LIST = {
  */
 function ListLabel({ children }: { children: string }) {
   return <span className="hidden font-normal text-muted-foreground @max-3xl:inline">{children} </span>;
+}
+
+/**
+ * In the table, a figure of the Assigned column that is not a field (the header, the total, a masked amount) ends
+ * where the figures in the fields end: it takes the field's width and padding, and an unseen copy of the "Set" button
+ * keeps the button's place. A wider figure overflows to the left. In the list layout it is plain text.
+ */
+function AssignedFigure({ children }: { children: ReactNode }) {
+  return (
+    <span className="@3xl:flex @3xl:items-center @3xl:gap-2">
+      <span className="@3xl:flex @3xl:w-28 @3xl:justify-end @3xl:border @3xl:border-transparent @3xl:px-3">
+        <span>{children}</span>
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        tabIndex={-1}
+        aria-hidden="true"
+        className="invisible hidden @3xl:inline-flex"
+      >
+        Set
+      </Button>
+    </span>
+  );
 }
 
 /** A month of the budget: assign amounts to lines, see what is spent and left, add, edit and delete lines. */
@@ -240,7 +265,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
               <TableRow className="hover:bg-transparent">
                 <TableHead scope="col">Line</TableHead>
                 <TableHead scope="col" className="w-48">
-                  Assigned
+                  <AssignedFigure>Assigned</AssignedFigure>
                 </TableHead>
                 <TableHead scope="col" className="w-36 text-right">
                   Carried in
@@ -270,11 +295,13 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                     )}
                   </TableCell>
                   {amountsHidden ? (
-                    // Left-aligned like the column's header, field and total, so the dots stay in the column. In the
-                    // list the line is as tall as the field (36px), so the rows below it stay where they were.
+                    // The dots end where the field's figure ends, like the header and the total. In the list the line
+                    // is as tall as the field (36px), so the rows below it stay where they were.
                     <TableCell className={cn(LIST.assigned, '@max-3xl:leading-9')}>
-                      <ListLabel>Assigned</ListLabel>
-                      <Money amount={line.assigned} currency={currency} />
+                      <AssignedFigure>
+                        <ListLabel>Assigned</ListLabel>
+                        <Money amount={line.assigned} currency={currency} />
+                      </AssignedFigure>
                     </TableCell>
                   ) : (
                     <TableCell className={LIST.assigned}>
@@ -352,8 +379,10 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                   Total
                 </TableHead>
                 <TableCell className={LIST.assigned}>
-                  <ListLabel>Assigned</ListLabel>
-                  <Money amount={budget.totals.assigned} currency={currency} />
+                  <AssignedFigure>
+                    <ListLabel>Assigned</ListLabel>
+                    <Money amount={budget.totals.assigned} currency={currency} />
+                  </AssignedFigure>
                 </TableCell>
                 <TableCell className={cn('text-right', LIST.carried)}>
                   <ListLabel>Carried in</ListLabel>
