@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react';
 import { clampWidth, SIDEBAR_WIDTH, sidebarWidthCss, viewportMaxWidth } from '~/lib/sidebar-width';
 
 /** One drag in progress. Everything it changed outside React is restored from here. */

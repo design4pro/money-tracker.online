@@ -263,7 +263,10 @@ for (const viewport of viewports) {
             const baseURL = test.info().project.use.baseURL!;
             await page.context().addCookies([{ name: 'mt_sidebar', value: 'open%3A0', url: baseURL }]);
             await open(page, '/dashboard', 'Dashboard');
-            await expect(page.getByRole('button', { name: 'Toggle Sidebar' })).toHaveAttribute('aria-expanded', 'false');
+            await expect(page.getByRole('button', { name: 'Toggle Sidebar' })).toHaveAttribute(
+              'aria-expanded',
+              'false',
+            );
           }
 
           test(`the focused resize handle has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {

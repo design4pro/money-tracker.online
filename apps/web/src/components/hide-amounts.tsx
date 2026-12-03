@@ -61,7 +61,10 @@ export function HideAmountsButton() {
         variant="ghost"
         size="icon-sm"
         aria-label={label}
-        className={cn(ICON_BUTTON, 'group-data-[collapsible=icon]:size-9 pointer-coarse:group-data-[collapsible=icon]:size-11')}
+        className={cn(
+          ICON_BUTTON,
+          'group-data-[collapsible=icon]:size-9 pointer-coarse:group-data-[collapsible=icon]:size-11',
+        )}
         onClick={() => setHidden(!hidden)}
       >
         {hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}

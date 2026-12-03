@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SidebarResizeHandle } from '~/components/sidebar-resize-handle';
 import { ShellSidebarTrigger, SIDEBAR_ID } from '~/components/sidebar-parts';
+import { SidebarResizeHandle } from '~/components/sidebar-resize-handle';
 import { Sidebar, SidebarProvider } from '~/components/ui/sidebar';
 
 /** The shell in small: the provider, the sidebar with its handle, and the header's sidebar button. */

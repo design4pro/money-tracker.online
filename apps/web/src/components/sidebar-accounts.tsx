@@ -327,7 +327,13 @@ export function AccountsSection({
  * While the filtered account belongs to the group, the button carries the pill and `aria-current="true"`, since the
  * account's own row is not on screen; inside the popover that row is the current page.
  */
-function AccountGroupRailItem({ group, currentAccountId }: { group: AccountGroup; currentAccountId: string | undefined }) {
+function AccountGroupRailItem({
+  group,
+  currentAccountId,
+}: {
+  group: AccountGroup;
+  currentAccountId: string | undefined;
+}) {
   const [open, setOpen] = useState(false);
   const href = useRouterState({ select: (state) => state.location.href });
   useEffect(() => setOpen(false), [href]);

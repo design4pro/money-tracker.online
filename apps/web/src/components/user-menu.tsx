@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { ChevronUp, LogOut, UserRound } from 'lucide-react';
 import { useId } from 'react';
 import { avatarLetter } from '~/components/account-avatar';
+import { RAIL_BUTTON, useInRail } from '~/components/sidebar-parts';
 import { Avatar, AvatarFallback } from '~/components/ui/avatar';
 import {
   DropdownMenu,
@@ -13,7 +14,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
-import { RAIL_BUTTON, useInRail } from '~/components/sidebar-parts';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '~/components/ui/sidebar';
 import { authClient } from '~/lib/auth-client';
 import { presetFor, SIDEBAR_WIDTH, SIDEBAR_WIDTH_PRESETS } from '~/lib/sidebar-width';

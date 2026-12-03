@@ -15,8 +15,8 @@ vi.mock('~/lib/auth-client', () => ({ authClient: { signOut: vi.fn() } }));
 
 import { AccountAvatar, avatarLetter, avatarTint } from '~/components/account-avatar';
 import { AppSidebar } from '~/components/app-sidebar';
-import { HideAmountsProvider } from '~/components/hide-amounts';
 import { BottomNav } from '~/components/bottom-nav';
+import { HideAmountsProvider } from '~/components/hide-amounts';
 import { PageDataError } from '~/components/route-status';
 import { GroupTotal } from '~/components/sidebar-accounts';
 import { SidebarProvider, useSidebar } from '~/components/ui/sidebar';
@@ -604,7 +604,11 @@ describe('AppSidebar', () => {
       const sidebarState = { ...DEFAULT_SIDEBAR_STATE, hideZero: true };
       await renderAt('/dashboard', rail({ accounts: twoGroups(), baseCurrencyCode: 'PLN', sidebarState }));
       const nav = screen.getByRole('navigation', { name: 'Accounts' });
-      expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cash']);
+      expect(
+        within(nav)
+          .getAllByRole('button')
+          .map((button) => button.textContent),
+      ).toEqual(['Cash']);
     });
 
     describe('the pill', () => {

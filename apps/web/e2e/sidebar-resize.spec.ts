@@ -17,7 +17,9 @@ async function seed(page: Page): Promise<string> {
 
 /** Stores a sidebar state the way the app writes it, before a page load. */
 async function setSidebarCookie(context: BrowserContext, value: string): Promise<void> {
-  await context.addCookies([{ name: 'mt_sidebar', value: encodeURIComponent(value), url: test.info().project.use.baseURL! }]);
+  await context.addCookies([
+    { name: 'mt_sidebar', value: encodeURIComponent(value), url: test.info().project.use.baseURL! },
+  ]);
 }
 
 async function sidebarCookie(context: BrowserContext): Promise<string> {
@@ -246,7 +248,10 @@ test.describe('the icon rail', () => {
     await seed(page);
     await gotoHydrated(page, '/dashboard');
     const toggle = page.getByRole('button', { name: 'Toggle Sidebar' });
-    await page.getByRole('navigation', { name: 'Accounts' }).getByRole('link', { name: /Wallet/ }).focus();
+    await page
+      .getByRole('navigation', { name: 'Accounts' })
+      .getByRole('link', { name: /Wallet/ })
+      .focus();
     await page.keyboard.press('Control+b');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toBeFocused();
@@ -280,10 +285,9 @@ test.describe('the icon rail', () => {
     await menu.getByRole('menuitem', { name: 'Goals' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
     await expect(menu).toBeHidden();
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Planning' })).toHaveAttribute(
-      'data-active',
-      'true',
-    );
+    await expect(
+      page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Planning' }),
+    ).toHaveAttribute('data-active', 'true');
   });
 
   test('an account group opens a popover of balances, and its button carries the pill on the account page', async ({

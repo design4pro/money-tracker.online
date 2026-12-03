@@ -36,15 +36,7 @@ export const ICON_BUTTON = 'hover:bg-sidebar-accent/50 data-[state=open]:bg-side
  * A tooltip holding an icon button's name. In the phone sheet, Escape closes the sheet together with the tooltip, so
  * one press is enough; Radix would close only the tooltip, the top layer, and leave the sheet open.
  */
-export function SidebarTip({
-  label,
-  side,
-  children,
-}: {
-  label: string;
-  side?: 'top' | 'right';
-  children: ReactNode;
-}) {
+export function SidebarTip({ label, side, children }: { label: string; side?: 'top' | 'right'; children: ReactNode }) {
   const { isMobile, setOpenMobile } = useSidebar();
   return (
     <Tooltip>
