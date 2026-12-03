@@ -45,7 +45,8 @@ change covers them.
   `node_modules`, not a code bug: run `pnpm install --frozen-lockfile --force` and re-run before reporting. (setup PR #53)
 - A test that probes rendered state (axe, computed colour) asserts its target rendered and is seen failing once on a known-bad value; axe skips SVG text, so check chart text contrast separately. (2026-12-03-kumo-foundation)
 - Regex lint tests (colour rules) get positive and negative fixtures: bracketed colours, 8-digit hex, HTML entities. (2026-12-03-kumo-foundation)
-- When adding per-test setup to the API suite, measure the per-test time and keep it well under the timeout for CI runners about 2x slower; move shared setup to `beforeAll` where possible instead of only raising `testTimeout`. (2026-12-03-agent-team-and-deploy-fix, 2026-12-03-transfer-edit; same incident)
+- When adding per-test setup to the API suite, measure the per-test time and keep it well under the timeout for CI runners about 2x slower; move shared setup to `beforeAll` where possible instead of only raising `testTimeout`. (2026-12-03-agent-team-and-deploy-fix, 2026-12-03-transfer-edit; same incident) Addressed in #80.
+- Bring the e2e and API tests already over the time budget (a third of the timeout) under it, slowest first. (2026-12-03-full-width)
 
 ## verifier
 
@@ -59,6 +60,7 @@ change covers them.
 - In round 1, Tab through every page, including charts and other third-party widgets, and check that each Tab stop shows a focus ring. (2026-12-03-kumo-foundation) Addressed in #72.
 - In round 1, test extreme content: long unbreakable notes, cross-currency transfers, account-filtered and trash views, at phone width, and loading placeholders against the loaded layout. (2026-12-03-transfer-edit)
 - Run browser checks in headless Playwright, never the in-app browser pane (`mcp__Claude_Browser__*`) or Claude in Chrome unless the user wants to watch; applies to designer and tester too. (user request, 2026-12-03; 2026-12-03-transfer-edit) Addressed in #75.
+- Check every changed page at 1920 and 2560 wide as well as phone and 1440; applies to designer too. (2026-12-03-full-width)
 
 ## deployer
 
