@@ -30,7 +30,8 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
       data-slot="card-header"
       className={cn(
         '@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6',
-        'group-data-[variant=layer]/card:px-4 group-data-[variant=layer]/card:py-3',
+        // The layer strip reserves no empty description row, so a title-only strip stays tight.
+        'group-data-[variant=layer]/card:grid-rows-[auto] group-data-[variant=layer]/card:gap-y-1 group-data-[variant=layer]/card:px-4 group-data-[variant=layer]/card:py-3',
         className,
       )}
       {...props}

@@ -9,10 +9,13 @@ import { barPercent, largest, toSlices } from '~/lib/shares';
 import { categoryPath } from '@mt/shared';
 import type { CategoryDto, OverviewDto, TransactionDto } from '@mt/shared';
 
-/** A bar whose meaning is always written next to it; the bar itself is decoration for sighted users. */
+/**
+ * A bar whose meaning is always written next to it; the bar itself is decoration for sighted users. The track is
+ * `fill`, which shows on both zebra rows in both modes.
+ */
 function Bar({ percent, color = 'bg-primary' }: { percent: number; color?: string }) {
   return (
-    <span aria-hidden="true" className="my-1 block h-2 w-full rounded bg-muted">
+    <span aria-hidden="true" className="my-1 block h-2 w-full rounded bg-fill">
       <span className={`block h-2 rounded ${color}`} style={{ width: `${percent}%` }} />
     </span>
   );
@@ -60,7 +63,7 @@ export function DashboardView({
           { label: 'Expenses', amount: totals.expense },
           { label: 'Net result', amount: totals.net, change: true },
         ].map(({ label, amount, change }) => (
-          <Card key={label} variant="layer" role="group" aria-label={label} className="@container min-w-0 gap-2 py-5">
+          <Card key={label} variant="layer" role="group" aria-label={label} className="@container min-w-0">
             <CardHeader>
               <p className="text-sm text-muted-foreground">{label}</p>
             </CardHeader>
