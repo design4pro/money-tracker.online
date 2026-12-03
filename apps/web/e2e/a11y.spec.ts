@@ -23,6 +23,22 @@ async function expectNoViolations(page: Page, label: string): Promise<void> {
   ).toEqual([]);
 }
 
+/**
+ * axe skips SVG text, so chart axis labels are checked here: every tick label must take the muted text colour
+ * (`text-muted-foreground`, 4.5:1 on every surface per tokens.test.ts), not the colour Recharts writes inline.
+ */
+async function expectMutedChartTicks(page: Page): Promise<void> {
+  const ticks = page.locator('.recharts-cartesian-axis-tick-value');
+  await expect(ticks.first()).toBeVisible();
+  // Any text in the muted colour gives the reference value in the current mode.
+  const muted = await page
+    .locator('main .text-muted-foreground')
+    .first()
+    .evaluate((element) => getComputedStyle(element).color);
+  const fills = await ticks.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).fill));
+  expect(new Set(fills)).toEqual(new Set([muted]));
+}
+
 /** Opens a page and waits for its level-1 heading, so axe sees the loaded page rather than the progress state. */
 async function open(page: Page, path: string, heading: string): Promise<void> {
   await gotoHydrated(page, path);
@@ -57,6 +73,12 @@ for (const viewport of viewports) {
         await open(page, '/dashboard', 'Dashboard');
         await expectNoViolations(page, 'empty dashboard');
 
+        // A base currency lets the dashboard draw its charts, so axe and the tick check see them.
+        await open(page, '/settings', 'Settings');
+        await page.getByLabel('Currency').selectOption({ label: 'USD - US Dollar' });
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(page.getByRole('status')).toHaveText('Saved.');
+
         await open(page, '/accounts', 'Accounts');
         await addAccount(page, 'Wallet', '1000');
         await addTransaction(page, { amount: '40', category: 'Food & drinks' });
@@ -64,6 +86,7 @@ for (const viewport of viewports) {
 
         await open(page, '/dashboard', 'Dashboard');
         await expectNoViolations(page, 'dashboard');
+        await expectMutedChartTicks(page);
         await open(page, '/transactions', 'Transactions');
         await expectNoViolations(page, 'transactions');
         await open(page, '/accounts', 'Accounts');

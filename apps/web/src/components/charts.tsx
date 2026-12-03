@@ -40,7 +40,12 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
   );
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <ChartContainer config={config} className="aspect-square size-40 shrink-0" aria-label="Spending structure chart">
+      <ChartContainer
+        config={config}
+        className="aspect-square size-40 shrink-0"
+        role="img"
+        aria-label="Spending structure chart"
+      >
         <PieChart>
           <Pie
             data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
@@ -48,6 +53,7 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
             nameKey="key"
             innerRadius="60%"
             stroke="var(--card)"
+            strokeWidth={2}
             isAnimationActive={false}
           >
             {slices.map((slice) => (
@@ -106,7 +112,12 @@ export function TrendChart({
           </pattern>
         </defs>
       </svg>
-      <ChartContainer config={TREND_CONFIG} className="h-48 w-full" aria-label="Income and expenses by month chart">
+      <ChartContainer
+        config={TREND_CONFIG}
+        className="h-48 w-full"
+        role="img"
+        aria-label="Income and expenses by month chart"
+      >
         <BarChart data={data}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} />
