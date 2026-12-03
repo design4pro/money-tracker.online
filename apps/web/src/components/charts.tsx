@@ -65,15 +65,24 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
           </Pie>
         </PieChart>
       </ChartContainer>
+      {/*
+        A row's shape follows the legend's width, never the amounts. Below 21rem: the swatch, the name and the
+        percentage on the first line, the amount under the name. From 21rem: one line, the amount last in a 9.5rem box.
+        Either way the amount's box is as wide whether amounts show or are hidden, so "••••" moves no percentage, and
+        an 11-digit amount fits at 12px or more.
+      */}
       <ul
-        className="grid max-w-md min-w-0 flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm"
+        className="@container/legend grid max-w-md min-w-0 flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm"
         aria-label="Spending structure"
       >
         {slices.map((slice) => (
-          <li key={slice.key} className="flex items-center gap-2">
+          <li
+            key={slice.key}
+            className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto] items-center gap-x-2 @min-[21rem]/legend:grid-cols-[0.75rem_minmax(0,1fr)_auto_9.5rem]"
+          >
             <span
               aria-hidden="true"
-              className={`size-3 shrink-0 ${SWATCH_SHAPES[slice.series ?? MAX_SLICES]}`}
+              className={`size-3 ${SWATCH_SHAPES[slice.series ?? MAX_SLICES]}`}
               style={{ background: SERIES_VAR(slice.series) }}
             />
             {/*
@@ -86,9 +95,10 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
             >
               {slice.label}
             </span>
-            <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{shareText(slice)}</span>
-            {/* 8rem holds an amount up to "USD 9,999,999.99", so the "••••" of Hide amounts moves no percentage. */}
-            <Money amount={slice.amount} currency={currency} className="min-w-32 shrink-0 text-right" />
+            <span className="text-right tabular-nums text-muted-foreground">{shareText(slice)}</span>
+            <span className="@container col-span-2 col-start-2 min-w-0 @min-[21rem]/legend:col-span-1 @min-[21rem]/legend:col-start-4 @min-[21rem]/legend:text-right">
+              <Money amount={slice.amount} currency={currency} fit="100cqi" />
+            </span>
           </li>
         ))}
       </ul>

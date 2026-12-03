@@ -192,15 +192,16 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                     </CardTitle>
                   </CardHeader>
                   {/*
-                   * Hiding amounts must not change a card's height at any width. So the lines break by the card's own
-                   * width, not by how long their text is: below 28rem each part sits on its own line, wider they join.
-                   * Every goal with a target date has the "a month needed" line ("Nothing more needed" once reached).
+                   * Hiding amounts must not change a card's size or move anything in it, at any width. So every amount
+                   * sits in a box whose width comes from the card, never from the amount, and is the last thing on its
+                   * line; text that changes when amounts are hidden (the status) is last on its line too. Every goal
+                   * with a target date has the "Needed each month" line ("nothing more" once reached).
                    */}
                   <CardContent className="@container grid gap-3">
                     {/*
                      * A goal past its target shows a full bar; the text keeps the real percentage. While amounts are
                      * hidden every goal looks the same: an empty bar on the `fill` track with no value (no
-                     * `aria-valuenow`), "•••• of ••••" and no percentage. The bar keeps its height, so nothing moves.
+                     * `aria-valuenow`), "••••" and "of ••••", and no percentage. The bar keeps its height.
                      */}
                     {amountsHidden ? (
                       <Progress
@@ -216,16 +217,23 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                         aria-valuetext={formatPercent(goal.percent)}
                       />
                     )}
-                    <p>
-                      <Money amount={goal.backed} currency={goal.currencyCode} className="block @md:inline" />{' '}
-                      <span className="block @md:inline">
-                        of <Money amount={goal.targetAmount} currency={goal.currencyCode} />
-                        {!amountsHidden && (
-                          <>
-                            {' '}
-                            <span className="text-muted-foreground tabular-nums">({formatPercent(goal.percent)})</span>
-                          </>
-                        )}
+                    {/* The saved amount with the percentage at the bar's end, then the target. */}
+                    <p className="grid">
+                      <span className="flex items-center gap-2">
+                        <span className="@container min-w-0 flex-1">
+                          <Money amount={goal.backed} currency={goal.currencyCode} fit="100cqi" />
+                        </span>
+                        <span className="h-5 w-16 shrink-0 text-right text-sm text-muted-foreground tabular-nums">
+                          {!amountsHidden && formatPercent(goal.percent)}
+                        </span>
+                      </span>
+                      {/* The spaces are for screen readers and copied text; the flex gap spaces the words on screen. */}
+                      <span className="flex gap-1">
+                        {' '}
+                        of{' '}
+                        <span className="@container min-w-0 flex-1">
+                          <Money amount={goal.targetAmount} currency={goal.currencyCode} fit="100cqi" />
+                        </span>
                       </span>
                     </p>
                     {goal.accounts.some((a) => a.rateMissing) && (
@@ -239,36 +247,34 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                         zero for now.
                       </p>
                     )}
-                    <p className="text-sm text-muted-foreground">
-                      <span className="block @md:inline">
+                    <div className="text-sm text-muted-foreground">
+                      <p>
                         {amountsHidden && goal.progress !== 'no_accounts'
                           ? PROGRESS_HIDDEN
                           : PROGRESS_TEXT[goal.progress]}
                         {goal.status !== 'active' && `, ${goal.status}`}
-                      </span>
+                      </p>
                       {goal.targetDate && (
                         <>
-                          <span className="hidden @md:inline">, </span>
-                          <span className="block first-letter:uppercase @md:inline">
-                            target {formatDate(goal.targetDate)}
-                          </span>
+                          <p>Target {formatDate(goal.targetDate)}</p>
                           {/*
-                           * A reached goal needs nothing more a month, and says so. Hidden, every goal with a date
-                           * reads "•••• a month needed", so the words do not mark a reached goal.
+                           * Below a 28rem card the amount gets a line of its own, so 11 digits fit at 12px or more.
+                           * A reached goal needs nothing more; hidden, every goal shows "••••" here, so the words do
+                           * not mark a reached goal.
                            */}
-                          <span className="hidden @2xl:inline">, </span>
-                          <span className="block first-letter:uppercase @2xl:inline">
-                            {amountsHidden || goal.monthlyNeeded ? (
-                              <>
-                                <Money amount={goal.monthlyNeeded ?? '0'} currency={goal.currencyCode} /> a month needed
-                              </>
-                            ) : (
-                              'nothing more needed'
-                            )}
-                          </span>
+                          <p className="grid @md:flex @md:gap-1">
+                            <span>Needed each month: </span>
+                            <span className="@container min-w-0 flex-1">
+                              {amountsHidden || goal.monthlyNeeded ? (
+                                <Money amount={goal.monthlyNeeded ?? '0'} currency={goal.currencyCode} fit="100cqi" />
+                              ) : (
+                                'nothing more'
+                              )}
+                            </span>
+                          </p>
                         </>
                       )}
-                    </p>
+                    </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Label htmlFor={`${id}-status-${goal.id}`} className="sr-only">
                         {`Status of ${goal.name}`}

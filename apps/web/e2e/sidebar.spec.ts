@@ -180,7 +180,7 @@ test.describe('with a coarse pointer', () => {
   });
 
   test('in the icon rail the logo link is 44px square, like the rail buttons', async ({ page, context }) => {
-    await signUp(page);
+    await signUpByApi(page);
     await context.addCookies([
       { name: 'mt_sidebar', value: encodeURIComponent('open:0'), url: test.info().project.use.baseURL! },
     ]);

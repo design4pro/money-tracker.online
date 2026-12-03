@@ -47,7 +47,7 @@ test('an assignment below the spending shows the line over, and another month ke
   await page.getByLabel('Assigned for Food').fill('20');
   await page.getByRole('button', { name: 'Set Food' }).click();
   await expect(row).toContainText('−USD 10.00');
-  await expect(row).toContainText('over');
+  await expect(row).toContainText('overspent');
 
   // Another month has nothing spent and keeps its own assignment.
   await page.getByRole('link', { name: 'Next month' }).click();

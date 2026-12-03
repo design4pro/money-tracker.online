@@ -100,8 +100,10 @@ afterEach(() => {
 describe('GroupTotal', () => {
   it('prints an approximate total with a hidden "≈" and an sr-only "approximately"', () => {
     const { container } = render(<GroupTotal total={{ amount: '1234', currency: 'PLN', approx: true }} />);
-    const sign = within(container).getByText('≈', { exact: false });
-    expect(sign).toHaveAttribute('aria-hidden', 'true');
+    // One "≈" for each row shape (under the icon on two lines, before the figure on one); CSS shows one of them.
+    const signs = within(container).getAllByText('≈', { exact: false });
+    expect(signs).toHaveLength(2);
+    for (const sign of signs) expect(sign).toHaveAttribute('aria-hidden', 'true');
     expect(within(container).getByText('approximately', { exact: false })).toHaveClass('sr-only');
     expect(container).toHaveTextContent(/PLN\s?1,234\.00/);
   });
@@ -301,7 +303,7 @@ describe('AppSidebar', () => {
     const nav = screen.getByRole('navigation', { name: 'Accounts' });
     const groups = within(nav).getAllByRole('button', { name: /^(Cash|Credit cards)/ });
     expect(groups.map((g) => g.textContent?.replace(/\s/g, ' '))).toEqual([
-      expect.stringMatching(/^Cash≈ approximately PLN.293\.00$/),
+      expect.stringMatching(/^Cash≈≈ approximately PLN.293\.00$/),
       expect.stringMatching(/^Credit cards−PLN.300\.00$/),
     ]);
     expect(

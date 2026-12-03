@@ -277,17 +277,17 @@ describe('an overspent Budget line', () => {
   const leftCell = (name: string) =>
     screen.getByRole('row', { name: new RegExp(`^${name}`) }).querySelectorAll('td')[4]!;
 
-  it('says "over" in the danger colour while amounts show', () => {
+  it('says "overspent" in the danger colour while amounts show', () => {
     render(view);
-    expect(within(leftCell('Food')).getByText('over')).toHaveClass('text-destructive');
-    expect(within(leftCell('Fuel')).queryByText('over')).not.toBeInTheDocument();
+    expect(within(leftCell('Food')).getByText('overspent')).toHaveClass('text-destructive');
+    expect(within(leftCell('Fuel')).queryByText('overspent')).not.toBeInTheDocument();
   });
 
   it('looks like any other line while amounts are hidden', () => {
     render(<Hidden>{view}</Hidden>);
     const food = leftCell('Food');
     const fuel = leftCell('Fuel');
-    expect(within(food).queryByText('over')).not.toBeInTheDocument();
+    expect(within(food).queryByText('overspent')).not.toBeInTheDocument();
     expect(food.querySelector('.text-destructive')).toBeNull();
     expect(food.innerHTML).toBe(fuel.innerHTML);
     expect(food.className).toBe(fuel.className);
@@ -354,18 +354,17 @@ describe('a goal while amounts are hidden', () => {
     const bar = screen.getByRole('progressbar', { name: 'Progress of Holiday' });
     expect(bar).toHaveAttribute('aria-valuenow', '30');
     expect(bar).toHaveAttribute('aria-valuetext', '30%');
-    expect(screen.getByText('(30%)')).toBeInTheDocument();
+    expect(screen.getByText('30%')).toBeInTheDocument();
     expect(screen.getByText(/^In progress/)).toBeInTheDocument();
   });
 
-  it('says a reached goal with a date needs nothing more a month, and hides that like any amount', () => {
+  it('says a reached goal with a date needs nothing more each month, and hides that like any amount', () => {
     const { container, rerender } = render(
       <GoalsPanel goals={[halfway, reached]} accounts={[]} onChanged={() => {}} />,
     );
     const [ongoing, done] = [...container.querySelectorAll('li')];
-    expect(ongoing).toHaveTextContent('USD 200.00 a month needed');
-    expect(done).toHaveTextContent('nothing more needed');
-    expect(done).not.toHaveTextContent('a month needed');
+    expect(ongoing).toHaveTextContent('Needed each month: USD 200.00');
+    expect(done).toHaveTextContent('Needed each month: nothing more');
 
     rerender(
       <Hidden>
@@ -373,8 +372,8 @@ describe('a goal while amounts are hidden', () => {
       </Hidden>,
     );
     for (const card of container.querySelectorAll('li')) {
-      expect(card).toHaveTextContent('••••amount hidden a month needed');
-      expect(card).not.toHaveTextContent('nothing more needed');
+      expect(card).toHaveTextContent('Needed each month: ••••amount hidden');
+      expect(card).not.toHaveTextContent('nothing more');
     }
   });
 

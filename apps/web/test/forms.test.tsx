@@ -823,7 +823,7 @@ describe('BudgetView', () => {
   it('shows totals, flags an overspent line in words and the spending outside any line', () => {
     render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
     const row = screen.getByRole('row', { name: /Groceries/ });
-    expect(row).toHaveTextContent('over');
+    expect(row).toHaveTextContent('overspent');
     expect(row).toHaveTextContent('Food');
     expect(screen.getByRole('row', { name: /Total/ })).toBeInTheDocument();
     expect(screen.getByText(/Not in any line/)).toHaveTextContent('USD 7.00');
@@ -937,8 +937,10 @@ describe('GoalsPanel', () => {
   it('shows progress in numbers and words, not colour alone', () => {
     render(<GoalsPanel goals={[goal]} accounts={[account]} onChanged={vi.fn()} />);
     expect(screen.getByRole('progressbar', { name: 'Progress of Holiday' })).toHaveAttribute('aria-valuenow', '12');
-    // The status words, the target date and the monthly amount are one paragraph, read as one sentence.
-    expect(screen.getByText(/In progress/).closest('p')).toHaveTextContent(/^In progress, target .+ a month needed$/);
+    // The status words, the target date and the monthly amount are a line each.
+    const status = screen.getByText('In progress');
+    expect(status.nextElementSibling).toHaveTextContent(/^Target .+$/);
+    expect(status.nextElementSibling?.nextElementSibling).toHaveTextContent(/^Needed each month: USD .+$/);
     expect(screen.getByText(/12%/)).toBeInTheDocument();
   });
 

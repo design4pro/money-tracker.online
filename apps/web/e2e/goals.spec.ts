@@ -28,7 +28,7 @@ test('a goal is added and backed by an account, and shows its progress', async (
   await page.getByLabel('How Savings backs Holiday').selectOption('share');
   await page.getByLabel('Value for Savings').fill('100');
   await page.getByRole('button', { name: 'Save accounts' }).click();
-  await expect(page.getByText(/\(25%\)/)).toBeVisible();
+  await expect(page.getByText('25%', { exact: true })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Progress of Holiday' })).toHaveAttribute('aria-valuenow', '25');
   await expect(page.getByText('In progress')).toBeVisible();
 });

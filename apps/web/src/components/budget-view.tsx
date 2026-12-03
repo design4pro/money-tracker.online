@@ -66,29 +66,12 @@ function ListLabel({ children }: { children: string }) {
 }
 
 /**
- * In the table, a figure of the Assigned column that is not a field (the header, the total, a masked amount) ends
- * where the figures in the fields end: it takes the field's width and padding, and an unseen copy of the "Set" button
- * keeps the button's place. A wider figure overflows to the left. In the list layout the label sits on the left and
- * the figure on the right, as on the other lines.
+ * A figure of the Assigned column that is not a field: the total, or a masked amount. In the table it ends at the
+ * cell's right edge, like the other columns' figures, so an 11-digit total has the cell's whole width (more than
+ * `AMOUNT_BOX`). In the list layout the label sits on the left and the figure on the right, as on the other lines.
  */
 function AssignedFigure({ children }: { children: ReactNode }) {
-  return (
-    <span className="flex items-center justify-between gap-3 @min-[55rem]:justify-start @min-[55rem]:gap-2">
-      <span className="contents @min-[55rem]:flex @min-[55rem]:w-24 @min-[55rem]:justify-end @min-[55rem]:border @min-[55rem]:border-transparent @min-[55rem]:px-3">
-        {children}
-      </span>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        tabIndex={-1}
-        aria-hidden="true"
-        className="invisible hidden @min-[55rem]:inline-flex"
-      >
-        Set
-      </Button>
-    </span>
-  );
+  return <span className="flex items-center justify-between gap-3 @min-[55rem]:justify-end">{children}</span>;
 }
 
 /** A month of the budget: assign amounts to lines, see what is spent and left, add, edit and delete lines. */
@@ -276,8 +259,8 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
             <TableHeader className="@max-[55rem]:hidden">
               <TableRow className="hover:bg-transparent">
                 <TableHead scope="col">Line</TableHead>
-                <TableHead scope="col" className="w-44">
-                  <AssignedFigure>Assigned</AssignedFigure>
+                <TableHead scope="col" className="w-44 text-right">
+                  Assigned
                 </TableHead>
                 <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
                   Carried in
@@ -307,9 +290,9 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                     )}
                   </TableCell>
                   {amountsHidden ? (
-                    // The dots end where the field's figure ends, like the header and the total. In the list the line
-                    // is as tall as the field (36px), so the rows below it stay where they were.
-                    <TableCell className={cn(LIST.assigned, '@max-[55rem]:leading-9')}>
+                    // The dots end at the cell's right edge, like the total. The line is as tall as the
+                    // field (36px, 44px on touch), so the rows below it stay where they were.
+                    <TableCell className={cn(LIST.assigned, 'leading-9 pointer-coarse:leading-11')}>
                       <AssignedFigure>
                         <ListLabel>Assigned</ListLabel>
                         <Money amount={line.assigned} currency={currency} fit={AMOUNT_BOX} />
@@ -358,15 +341,18 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                   </TableCell>
                   <TableCell className={cn('text-right font-medium', LIST.remaining)}>
                     <ListLabel>Left</ListLabel>
-                    <span>
-                      <Money amount={line.remaining} currency={currency} fit={AMOUNT_BOX} />
-                      {/*
-                        In the table the minus and the danger colour say it; the list spells it out. While amounts are
-                        hidden the word goes too, so an overspent line looks like any other.
-                      */}
+                    {/*
+                      In the table the minus and the danger colour say it; the list spells it out, before the amount, so
+                      the amount ends where it would without the word. While amounts are hidden the word goes too, so an
+                      overspent line looks like any other. The box is as wide as the line less its label.
+                    */}
+                    <span className="block @max-[55rem]:flex @max-[55rem]:min-w-0 @max-[55rem]:flex-1 @max-[55rem]:items-baseline @max-[55rem]:justify-end @max-[55rem]:gap-2">
                       {!amountsHidden && line.remaining.startsWith('-') && (
-                        <span className="ml-1 hidden text-sm text-destructive @max-[55rem]:inline">over</span>
+                        <span className="hidden text-sm leading-none font-normal text-destructive @max-[55rem]:inline">
+                          overspent
+                        </span>
                       )}
+                      <Money amount={line.remaining} currency={currency} fit={AMOUNT_BOX} />
                     </span>
                   </TableCell>
                   <TableCell className={cn('py-1', LIST.actions)}>

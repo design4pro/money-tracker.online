@@ -258,11 +258,11 @@ export function DashboardView({
                 <p className="text-sm text-muted-foreground">{label}</p>
               </CardHeader>
               {/*
-              The figure scales with the card. A long amount shrinks further, by its length, to fit the card's width
-              less its 2rem of padding, but never below 14px. From a 15rem card 13 digits fit on one line at 14px. A
-              narrower card always keeps room for two lines, amounts shown or hidden, and a long amount breaks after
-              its currency code. The line keeps the height of the usual size, so hiding amounts moves nothing.
-            */}
+                The figure scales with the card. A long amount shrinks further, by its length, to fit the card's width
+                less its 2rem of padding, but never below 14px. From a 15rem card 13 digits fit on one line at 14px. A
+                narrower card always keeps room for two lines, amounts shown or hidden, and a long amount breaks after
+                its currency code. The line keeps the height of the usual size, so hiding amounts moves nothing.
+              */}
               <CardContent className="text-[clamp(1.125rem,8cqi,1.75rem)] leading-tight font-semibold @max-[15rem]:min-h-[calc(2lh+2rem)]">
                 <Money
                   amount={amount}
@@ -293,10 +293,11 @@ export function DashboardView({
               <p className="text-sm text-muted-foreground">No transactions yet.</p>
             ) : (
               // The amount has a 7.5rem column, so hiding amounts leaves the text beside it as wide as it was. Each
-              // item has two lines (the text and its date); a long amount may take both.
+              // item has two lines (the text and its date); a long amount may take both. Both columns stretch to the
+              // item's height, so the amount's box is as tall whether it shows, wraps or is hidden.
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 text-sm">
                 {recent.map((t) => (
-                  <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-baseline gap-3">
+                  <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3">
                     <span className="min-w-0">
                       <span className="block truncate">{t.note ?? name(t.categoryId)}</span>
                       <time dateTime={t.time} className="text-caption text-muted-foreground">
