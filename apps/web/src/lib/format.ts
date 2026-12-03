@@ -72,6 +72,23 @@ export function formatMoney({
   return `${prefix}${body}`;
 }
 
+/**
+ * A stored amount as an input field shows it: a plain decimal padded to the currency's decimals ("430" in PLN
+ * becomes "430.00"), with no code and no grouping, so it can be sent back as typed. Extra decimals are kept, never
+ * rounded away; custom codes and text that is not a decimal come back unchanged.
+ */
+export function amountForInput(amount: string, currency: string): string {
+  const decimals = currencyDecimals(currency);
+  if (decimals === null) return amount;
+  try {
+    const value = new Big(amount.trim());
+    const places = amount.trim().split('.')[1]?.length ?? 0;
+    return value.toFixed(Math.max(decimals, places));
+  } catch {
+    return amount;
+  }
+}
+
 /** The opposite sign of a decimal string, without converting it to a number. */
 export function negate(amount: string): string {
   const trimmed = amount.trim();

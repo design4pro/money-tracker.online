@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccountDto, CategoryDto, TransactionDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, TransactionDto, TransferDto } from '@mt/shared';
 
 const { apiSend, apiGet } = vi.hoisted(() => ({ apiSend: vi.fn(), apiGet: vi.fn() }));
 vi.mock('~/lib/api-client', () => ({
@@ -28,6 +29,8 @@ import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { DeleteUserForm } from '~/components/delete-user-form';
+import { useEditTransfer } from '~/components/edit-transfer-dialog';
+import { FormError } from '~/components/form-error';
 import { GoalsPanel } from '~/components/goals-panel';
 import { ImportExportPanel } from '~/components/import-export-panel';
 import { PayeesPanel } from '~/components/payees-panel';
@@ -455,6 +458,43 @@ describe('TransferForm', () => {
     );
   });
 
+  it('clears the received amount when the target currency changes and keeps it when it does not', async () => {
+    apiSend.mockResolvedValue({});
+    const onDone = vi.fn();
+    render(
+      <TransferForm
+        accounts={[
+          acc('a', 'Wallet', 'USD'),
+          acc('e', 'Euro', 'EUR'),
+          acc('p', 'Zloty', 'PLN'),
+          acc('q', 'Bank', 'PLN'),
+        ]}
+        onDone={onDone}
+        onCancel={vi.fn()}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText(/Amount sent/), '100');
+    await userEvent.type(screen.getByLabelText(/Amount received \(EUR\)/), '80');
+
+    await userEvent.selectOptions(screen.getByLabelText('To account'), 'p');
+    const received = screen.getByLabelText(/Amount received \(PLN\)/);
+    expect(received).toHaveValue('');
+    expect(received).toBeRequired();
+    await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    expect(apiSend).not.toHaveBeenCalled();
+
+    await userEvent.type(received, '400');
+    await userEvent.selectOptions(screen.getByLabelText('To account'), 'q');
+    expect(screen.getByLabelText(/Amount received \(PLN\)/)).toHaveValue('400');
+    await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    expect(apiSend).toHaveBeenCalledWith(
+      'POST',
+      '/api/transfers',
+      expect.objectContaining({ toAccountId: 'q', fromAmount: '100', toAmount: '400' }),
+    );
+    expect(onDone).toHaveBeenCalled();
+  });
+
   it('shows the server error and stays open', async () => {
     apiSend.mockRejectedValue(new Error('a transfer needs two different accounts'));
     const onDone = vi.fn();
@@ -469,6 +509,207 @@ describe('TransferForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('two different accounts');
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  describe('editing', () => {
+    const transfer: TransferDto = {
+      transferId: 'tr1',
+      fromTransactionId: 'l1',
+      toTransactionId: 'l2',
+      fromAccountId: 'b',
+      toAccountId: 'c',
+      fromCurrencyCode: 'USD',
+      toCurrencyCode: 'USD',
+      fromAmount: '30',
+      toAmount: '30',
+      refAmount: '30',
+      time: '2026-01-10T08:15:00.000Z',
+      note: 'Rainy day',
+      trashed: false,
+    };
+    const accounts = [acc('a', 'Wallet', 'USD'), acc('b', 'Savings', 'USD'), acc('c', 'Cash', 'USD')];
+
+    it('starts with the transfer and saves both legs with PATCH', async () => {
+      apiSend.mockResolvedValue({});
+      const onDone = vi.fn();
+      render(<TransferForm accounts={accounts} transfer={transfer} onDone={onDone} onCancel={vi.fn()} />);
+      expect(screen.getByLabelText('From account')).toHaveValue('b');
+      expect(screen.getByLabelText('To account')).toHaveValue('c');
+      expect(screen.getByLabelText('Transfer date')).toHaveValue('2026-01-10');
+      // Amounts start at the currency's precision: the stored 30 shows as 30.00.
+      expect(screen.getByLabelText(/Amount sent/)).toHaveValue('30.00');
+      expect(screen.getByLabelText('Transfer note')).toHaveValue('Rainy day');
+      expect(screen.queryByLabelText(/Amount received/)).not.toBeInTheDocument();
+
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'a');
+      await userEvent.clear(screen.getByLabelText(/Amount sent/));
+      await userEvent.type(screen.getByLabelText(/Amount sent/), '45');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', {
+        fromAccountId: 'b',
+        toAccountId: 'a',
+        fromAmount: '45',
+        toAmount: '45',
+        note: 'Rainy day',
+      });
+      expect(onDone).toHaveBeenCalled();
+      expect(screen.getByLabelText(/Amount sent/)).toHaveValue('45');
+    });
+
+    it('sends the time only when the date changed', async () => {
+      apiSend.mockResolvedValue({});
+      render(<TransferForm accounts={accounts} transfer={transfer} onDone={vi.fn()} onCancel={vi.fn()} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend.mock.calls[0]![2]).not.toHaveProperty('time');
+
+      const date = screen.getByLabelText('Transfer date');
+      await userEvent.clear(date);
+      await userEvent.type(date, '2026-02-03');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend.mock.calls[1]![2]).toMatchObject({ time: '2026-02-03T12:00:00.000Z' });
+    });
+
+    it('shows the received amount only for two currencies', async () => {
+      apiSend.mockResolvedValue({});
+      render(
+        <TransferForm
+          accounts={[acc('a', 'Wallet', 'USD'), acc('p', 'Zloty', 'PLN')]}
+          transfer={{ ...transfer, fromAccountId: 'a', toAccountId: 'p', toCurrencyCode: 'PLN', toAmount: '108' }}
+          onDone={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.getByLabelText(/Amount received \(PLN\)/)).toHaveValue('108.00');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith(
+        'PATCH',
+        '/api/transfers/tr1',
+        expect.objectContaining({ fromAmount: '30.00', toAmount: '108.00' }),
+      );
+    });
+
+    it('asks for the received amount, empty and required, when a one-currency transfer moves to another currency', async () => {
+      apiSend.mockResolvedValue({});
+      const onDone = vi.fn();
+      render(
+        <TransferForm
+          accounts={[...accounts, acc('p', 'Zloty', 'PLN')]}
+          transfer={transfer}
+          onDone={onDone}
+          onCancel={vi.fn()}
+        />,
+      );
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'p');
+      const received = screen.getByLabelText(/Amount received \(PLN\)/);
+      // The stored 30 is in USD, so it is not offered as the PLN amount.
+      expect(received).toHaveValue('');
+      expect(received).toBeRequired();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).not.toHaveBeenCalled();
+      expect(onDone).not.toHaveBeenCalled();
+
+      await userEvent.type(received, '108.5');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', {
+        fromAccountId: 'b',
+        toAccountId: 'p',
+        fromAmount: '30.00',
+        toAmount: '108.5',
+        note: 'Rainy day',
+      });
+      expect(onDone).toHaveBeenCalled();
+    });
+
+    it('clears the received amount when the target moves to another currency and keeps it within one', async () => {
+      apiSend.mockResolvedValue({});
+      const onDone = vi.fn();
+      render(
+        <TransferForm
+          accounts={[
+            acc('a', 'Wallet', 'USD'),
+            acc('p', 'Zloty', 'PLN'),
+            acc('q', 'Bank', 'PLN'),
+            acc('e', 'Euro', 'EUR'),
+          ]}
+          transfer={{ ...transfer, fromAccountId: 'a', toAccountId: 'p', toCurrencyCode: 'PLN', toAmount: '108' }}
+          onDone={onDone}
+          onCancel={vi.fn()}
+        />,
+      );
+      const stored = screen.getByLabelText(/Amount received \(PLN\)/);
+      await userEvent.clear(stored);
+      await userEvent.type(stored, '110');
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'q');
+      expect(screen.getByLabelText(/Amount received \(PLN\)/)).toHaveValue('110');
+
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'e');
+      const received = screen.getByLabelText(/Amount received \(EUR\)/);
+      // The 110 is in PLN, so it is not offered as the EUR amount.
+      expect(received).toHaveValue('');
+      expect(received).toBeRequired();
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).not.toHaveBeenCalled();
+
+      await userEvent.type(received, '25');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', {
+        fromAccountId: 'a',
+        toAccountId: 'e',
+        fromAmount: '30.00',
+        toAmount: '25',
+        note: 'Rainy day',
+      });
+      expect(onDone).toHaveBeenCalled();
+    });
+
+    it('drops the received amount when a two-currency transfer moves into one currency', async () => {
+      apiSend.mockResolvedValue({});
+      render(
+        <TransferForm
+          accounts={[acc('a', 'Wallet', 'USD'), acc('p', 'Zloty', 'PLN'), acc('c', 'Cash', 'USD')]}
+          transfer={{ ...transfer, fromAccountId: 'a', toAccountId: 'p', toCurrencyCode: 'PLN', toAmount: '108' }}
+          onDone={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'c');
+      expect(screen.queryByLabelText(/Amount received/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith(
+        'PATCH',
+        '/api/transfers/tr1',
+        expect.objectContaining({ toAccountId: 'c', fromAmount: '30.00', toAmount: '30.00' }),
+      );
+    });
+
+    it('focuses the first field, clears an empty note to null and cancels without saving', async () => {
+      apiSend.mockResolvedValue({});
+      const onCancel = vi.fn();
+      render(<TransferForm accounts={accounts} transfer={transfer} onDone={vi.fn()} onCancel={onCancel} />);
+      expect(screen.getByLabelText('From account')).toHaveFocus();
+
+      await userEvent.clear(screen.getByLabelText('Transfer note'));
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', expect.objectContaining({ note: null }));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(onCancel).toHaveBeenCalledOnce();
+      expect(apiSend).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the dialog content and shows the API error when the save fails', async () => {
+      apiSend.mockRejectedValue(new Error('no exchange rate GBP/PLN on or before 2026-01-10; send refAmount'));
+      const onDone = vi.fn();
+      render(<TransferForm accounts={accounts} transfer={transfer} onDone={onDone} onCancel={vi.fn()} />);
+      await userEvent.clear(screen.getByLabelText(/Amount sent/));
+      await userEvent.type(screen.getByLabelText(/Amount sent/), '45');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('send refAmount');
+      expect(onDone).not.toHaveBeenCalled();
+      expect(screen.getByLabelText(/Amount sent/)).toHaveValue('45');
+      expect(screen.getByRole('button', { name: 'Save transfer' })).toBeEnabled();
+    });
   });
 });
 
@@ -1116,5 +1357,112 @@ describe('RestoreBackupForm', () => {
     await user.upload(screen.getByLabelText('Backup file'), file('{}'));
     await user.click(screen.getByRole('button', { name: 'Restore backup' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('without accounts and transactions');
+  });
+});
+
+describe('useEditTransfer', () => {
+  const accounts = [
+    { id: 'a', name: 'Wallet', currencyCode: 'USD' },
+    { id: 'b', name: 'Savings', currencyCode: 'EUR' },
+  ] as AccountDto[];
+  const transfer: TransferDto = {
+    transferId: 'tr1',
+    fromTransactionId: 'l1',
+    toTransactionId: 'l2',
+    fromAccountId: 'a',
+    toAccountId: 'b',
+    fromCurrencyCode: 'USD',
+    toCurrencyCode: 'EUR',
+    fromAmount: '30',
+    toAmount: '27.5',
+    refAmount: '30',
+    time: '2026-01-10T08:15:00.000Z',
+    note: 'Rainy day',
+    trashed: false,
+  };
+
+  /** A page in small: an Edit button, the error line above the list, and the dialog. */
+  function Page({ crossCurrency = true }: { crossCurrency?: boolean }) {
+    const [error, setError] = useState<string | null>(null);
+    const editor = useEditTransfer({ accounts, onDone: vi.fn(), onError: setError });
+    return (
+      <>
+        <button onClick={() => void editor.open('tr1', crossCurrency)}>Edit</button>
+        <FormError message={error} />
+        {editor.dialog}
+      </>
+    );
+  }
+
+  /** Holds the request for the transfer until the test answers it. */
+  function holdRequest() {
+    const held: { resolve: (value: TransferDto) => void; reject: (error: Error) => void } = {
+      resolve: () => {},
+      reject: () => {},
+    };
+    apiGet.mockReturnValue(
+      new Promise<TransferDto>((resolve, reject) => {
+        held.resolve = resolve;
+        held.reject = reject;
+      }),
+    );
+    return held;
+  }
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it('opens at once with a placeholder the size of the form, then shows the form', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit transfer' });
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Loading transfer…');
+    // A two-currency transfer has six fields, "Amount received" included.
+    expect(dialog.querySelectorAll('[data-slot="skeleton-field"]')).toHaveLength(6);
+    expect(apiGet).toHaveBeenCalledWith('/api/transfers/tr1');
+    await act(async () => held.resolve(transfer));
+    expect(within(dialog).getByLabelText('Amount received (EUR)')).toHaveValue('27.50');
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('gives a one-currency transfer a five-field placeholder', async () => {
+    holdRequest();
+    render(<Page crossCurrency={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit transfer' });
+    expect(dialog.querySelectorAll('[data-slot="skeleton-field"]')).toHaveLength(5);
+  });
+
+  it('stays closed when the dialog is closed before the transfer arrives', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('dialog', { name: 'Edit transfer' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await act(async () => held.resolve(transfer));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('closes the dialog when loading fails and shows the error on the page', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('dialog', { name: 'Edit transfer' })).toBeInTheDocument();
+    await act(async () => held.reject(new Error('Transfer not found')));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('alert')).toHaveTextContent('Transfer not found');
+    // Focus goes back to what opened the dialog.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus());
+  });
+
+  it('drops a late failure after the dialog was closed', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await userEvent.keyboard('{Escape}');
+    await act(async () => held.reject(new Error('Transfer not found')));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

@@ -69,10 +69,11 @@ Audit as of 2026-12-03 on `origin/staging` (cf260ab, after PR #62).
   - account edit/delete/balance adjustment;
   - moving a transaction to another account, filters, bulk API, purge cron;
   - transfer form;
+  - transfer editing and permanent delete of a trashed transfer;
   - category edit/nesting/delete with reassignment/default set.
 - **Left to port:**
-  - P0: transfer editing (both legs in LedgerDO), planned and exclude-from-stats toggles in the form, bulk exclude/note in the UI, totals summary, credit limit and account summaries in the UI, a full base-currency lock.
-  - P1: Google/GitHub OAuth (code done, needs the owner's app keys), dashboard data APIs (including `GET /analytics/balance-history`), user settings, recurring periods.
+  - P0: planned and exclude-from-stats toggles in the form, bulk exclude/note in the UI, totals summary, credit limit and account summaries in the UI, a full base-currency lock.
+  - P1: Google/GitHub OAuth (code done, needs the owner's app keys), dashboard data APIs (including `GET /analytics/balance-history`), user settings, recurring periods, linking and unlinking transactions as a transfer.
   - P2: passkeys, recurring types, tag reminders, attachments, templates, automations, groups, refunds, trackers, loans, goal/budget extensions, analytics pages, OFX/YNAB import, notifications, MCP, Polar, Sentry/PostHog.
   - P3: demo, vehicles, sharing, i18n, AI.
 - **Landing page:** about 4/14 upstream sections, partial. Upstream landing source is not in `legacy/`, so we write our own copy and screenshots. Drop: the bank sections. Hold: pricing (Polar), testimonials (PRODUCT.md), automation (missing feature).
@@ -136,13 +137,13 @@ shadcn components to add (web): `select`, `switch`, `tabs`, `collapsible` (accou
 ### Phase 4 — remaining features (Port: porter (behaviour spec) → planner → implementer → tester → verifier [+ designer/ui-critic for UI] → deployer)
 
 - **P0:**
-  - transfer editing (opus, LedgerDO);
   - form toggles, bulk exclude/note, totals summary;
   - credit limit and account summaries;
   - base-currency lock.
 - **P1:**
   - Google/GitHub OAuth (code done, needs the owner's app keys);
-  - recurring periods.
+  - recurring periods;
+  - link/unlink transactions as a transfer (opus, LedgerDO).
 - **P2, with Cloudflare mapping:**
   - passkeys (Better Auth plugin);
   - attachments (R2 + Cron sweep);

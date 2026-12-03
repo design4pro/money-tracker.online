@@ -6,6 +6,7 @@ import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { formatDate } from '~/lib/format';
+import { shortenNote, transferName } from '~/lib/transfers';
 import { cn } from '~/lib/utils';
 import { listTransactionsFn } from '~/server/api';
 
@@ -20,8 +21,8 @@ import {
   type TransactionPageDto,
 } from '@mt/shared';
 
-/** Names a row for assistive technology: its note, or its id when there is none. */
-const label = (transaction: TransactionDto) => transaction.note ?? transaction.id;
+/** Names a transaction for assistive technology: its note, shortened, or its id when there is none. */
+const label = (transaction: TransactionDto) => (transaction.note ? shortenNote(transaction.note) : transaction.id);
 
 /**
  * List pattern (DESIGN.md, Tables): when the table's container is narrower than 48rem, each row becomes a two-line
@@ -55,10 +56,18 @@ interface Props {
   initialPage: TransactionPageDto;
   /** The filters `initialPage` was loaded with; further pages are loaded with the same ones. */
   filters?: TransactionFilters;
-  /** Each handler adds its action to every row. */
-  onEdit?: (transaction: TransactionDto) => void;
+  /**
+   * Each handler adds its action to every row. For a transfer leg, `legs` holds every leg of that transfer that is
+   * loaded in the table, the picked one included.
+   */
+  onEdit?: (transaction: TransactionDto, legs: TransactionDto[]) => void;
   onTrash?: (transaction: TransactionDto) => void;
   onRestore?: (transaction: TransactionDto) => void;
+  /**
+   * Adds "Delete permanently" to the rows that are transfer legs. `legs` holds every leg of that transfer that is
+   * loaded in the table, the picked one included.
+   */
+  onDeleteTransfer?: (transaction: TransactionDto, legs: TransactionDto[]) => void;
   emptyText?: string;
   /** Adds a checkbox column; the owner keeps the selected ids. */
   selection?: {
@@ -80,6 +89,7 @@ export function TransactionsTable({
   onEdit,
   onTrash,
   onRestore,
+  onDeleteTransfer,
   emptyText = 'No transactions yet.',
   selection,
   loadPage = (data) => listTransactionsFn({ data }),
@@ -92,7 +102,7 @@ export function TransactionsTable({
   const payeeNames = new Map(payees.map((payee) => [payee.id, payee.name]));
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const selectable = items.filter((t) => !t.transferId);
-  const hasActions = Boolean(onEdit || onTrash || onRestore);
+  const hasActions = Boolean(onEdit || onTrash || onRestore || onDeleteTransfer);
   const at = selection ? 1 : 0;
 
   async function loadMore() {
@@ -165,6 +175,13 @@ export function TransactionsTable({
             const detail = [payee ? transaction.note : null, tagText ? `Tags: ${tagText}` : null]
               .filter(Boolean)
               .join(' · ');
+            const legs = transaction.transferId
+              ? items.filter((item) => item.transferId === transaction.transferId)
+              : [transaction];
+            // A leg's actions act on the whole transfer, so their names describe the transfer.
+            const name = transaction.transferId
+              ? transferName(legs, (id) => accountNames.get(id) ?? id)
+              : `transaction ${label(transaction)}`;
             const actions: RowAction[] = [];
             if (onTrash)
               actions.push({
@@ -172,6 +189,13 @@ export function TransactionsTable({
                 icon: Trash2,
                 destructive: true,
                 onSelect: () => onTrash(transaction),
+              });
+            if (onDeleteTransfer && transaction.transferId)
+              actions.push({
+                label: 'Delete permanently',
+                icon: Trash2,
+                destructive: true,
+                onSelect: () => onDeleteTransfer(transaction, legs),
               });
             return (
               <TableRow
@@ -228,12 +252,12 @@ export function TransactionsTable({
                 {hasActions && (
                   <TableCell className={cn(LIST_CELL, 'py-1', LIST_PLACE.actions[at])}>
                     <RowActions
-                      name={`transaction ${label(transaction)}`}
+                      name={name}
                       primary={
                         onRestore
                           ? { label: 'Restore', icon: RotateCcw, onSelect: () => onRestore(transaction) }
-                          : onEdit && !transaction.transferId
-                            ? { label: 'Edit', icon: Pencil, onSelect: () => onEdit(transaction) }
+                          : onEdit
+                            ? { label: 'Edit', icon: Pencil, onSelect: () => onEdit(transaction, legs) }
                             : undefined
                       }
                       items={actions}

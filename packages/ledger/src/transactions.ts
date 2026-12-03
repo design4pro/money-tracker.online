@@ -241,7 +241,7 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
         current: from.currentBalance.minus(oldEffect),
         refCurrent: from.refCurrentBalance.minus(oldRefEffect),
         expectedVersion: from.version,
-        alsoRequire: { accountId: targetId, version: to.version },
+        alsoRequire: [{ accountId: targetId, version: to.version }],
       }),
       casBalances(db, {
         accountId: targetId,
