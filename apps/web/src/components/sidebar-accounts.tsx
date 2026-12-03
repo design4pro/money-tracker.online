@@ -23,6 +23,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '~/components/ui/sidebar';
+import { ACCOUNT_GROUP_ICONS } from '~/lib/account-group-icons';
 import type { AccountGroup, GroupTotal as Total } from '~/lib/account-groups';
 
 import type { AccountDto } from '@mt/shared';
@@ -52,7 +53,7 @@ export function GroupTotal({ total }: { total: Total | null }) {
   );
 }
 
-/** One account type: a trigger row with the type and its total, then the accounts while open. */
+/** One account type: a trigger row with the type's icon, name and total, then the accounts while open. */
 function AccountGroupItem({
   group,
   open,
@@ -64,6 +65,7 @@ function AccountGroupItem({
   onOpenChange: (open: boolean) => void;
   currentAccountId: string | undefined;
 }) {
+  const TypeIcon = ACCOUNT_GROUP_ICONS[group.key];
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} className="group/collapsible">
       <SidebarGroup className="p-0">
@@ -76,6 +78,7 @@ function AccountGroupItem({
               aria-hidden="true"
               className="text-subtle motion-safe:transition-transform group-data-[state=open]/collapsible:rotate-90"
             />
+            <TypeIcon aria-hidden="true" className="text-subtle" />
             <span className="min-w-0 flex-1 truncate text-left" title={group.label}>
               {group.label}
             </span>

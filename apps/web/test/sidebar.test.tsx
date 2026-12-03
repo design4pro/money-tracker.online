@@ -200,6 +200,25 @@ describe('AppSidebar', () => {
     expect(document.cookie).toContain('cash%3A0');
   });
 
+  it('shows a hidden type icon right after each group chevron, without changing the group name', async () => {
+    const accounts = [
+      account({ id: 'a1', name: 'Wallet', category: 'cash', currentBalance: '250', refCurrentBalance: '250' }),
+      account({ id: 'a2', name: 'Card', category: 'credit-card', currentBalance: '-3', refCurrentBalance: '-3' }),
+    ];
+    await renderAt('/dashboard', sidebar({ accounts, baseCurrencyCode: 'PLN' }));
+    const nav = screen.getByRole('navigation', { name: 'Accounts' });
+    const groups = within(nav).getAllByRole('button', { name: /^(Cash|Credit cards)/ });
+    expect(groups).toHaveLength(2);
+    for (const group of groups) {
+      const [chevron, type] = Array.from(group.querySelectorAll(':scope > svg'));
+      expect(chevron).toHaveClass('lucide-chevron-right');
+      expect(type).toBeDefined();
+      expect(type).toHaveAttribute('aria-hidden', 'true');
+      expect(chevron?.nextElementSibling).toBe(type);
+    }
+    expect(groups[0]).toHaveAccessibleName(/^CashPLN.250\.00$/);
+  });
+
   it('renders closed groups and hidden zero balances from the saved state', async () => {
     const accounts = [
       account({ id: 'a1', name: 'Wallet', category: 'cash', currentBalance: '5' }),
