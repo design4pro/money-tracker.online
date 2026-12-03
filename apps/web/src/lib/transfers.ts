@@ -5,7 +5,19 @@ import type { TransactionDto } from '@mt/shared';
 /** How many characters of a note a title or an accessible name shows before it is cut. */
 export const NOTE_LIMIT = 60;
 
-const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
+let graphemes: Intl.Segmenter | null | undefined;
+
+/**
+ * Splits text into characters as they read (grapheme clusters). The segmenter is made on first use, so a module
+ * that imports this file still loads in a browser without `Intl.Segmenter` (Firefox before 125). There the text is
+ * split into code points instead, which can split a flag or a family emoji but never half of one code point.
+ */
+function characters(text: string): string[] {
+  if (graphemes === undefined) {
+    graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
+  }
+  return graphemes ? Array.from(graphemes.segment(text), (part) => part.segment) : Array.from(text);
+}
 
 /**
  * Shortens a note for a title or an accessible name. Notes can be 2048 characters long, so a long one is cut at the
@@ -15,7 +27,7 @@ const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
  * of spaces become one space.
  */
 export function shortenNote(note: string, limit = NOTE_LIMIT): string {
-  const chars = Array.from(graphemes.segment(note.trim().replace(/\s+/g, ' ')), (part) => part.segment);
+  const chars = characters(note.trim().replace(/\s+/g, ' '));
   if (chars.length <= limit) return chars.join('');
   const head = chars.slice(0, limit);
   // A break right after the limit means the head already ends on a whole word.

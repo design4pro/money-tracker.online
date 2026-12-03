@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseAliases } from '~/lib/aliases';
 import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
@@ -176,6 +176,29 @@ describe('shortenNote', () => {
   it('keeps the cut as it is when trimming its punctuation would leave nothing', () => {
     expect(shortenNote('.'.repeat(100))).toBe('.'.repeat(NOTE_LIMIT) + '…');
     expect(shortenNote('- '.repeat(50))).toBe('- '.repeat(NOTE_LIMIT / 2 - 1) + '-…');
+  });
+
+  describe('without Intl.Segmenter', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    });
+
+    it('loads and still shortens notes, counting code points', async () => {
+      // Everything else in Intl stays: date and money formats are made when the module loads.
+      vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }));
+      vi.resetModules();
+      const fresh = await import('~/lib/transfers');
+      expect(fresh.shortenNote('Rainy day')).toBe('Rainy day');
+      expect(fresh.shortenNote('Rent\n\n  for   March')).toBe('Rent for March');
+      const note = 'Savings for the summer holiday in Portugal, booked with the travel agent in March 2026';
+      expect(fresh.shortenNote(note)).toBe('Savings for the summer holiday in Portugal, booked with the…');
+      expect(fresh.shortenNote('x'.repeat(2048))).toBe('x'.repeat(NOTE_LIMIT) + '…');
+      // A code point is never split: 60 emoji stay whole.
+      expect(fresh.shortenNote('😀'.repeat(100))).toBe('😀'.repeat(NOTE_LIMIT) + '…');
+      // Code points, not graphemes: a flag is two code points, so 60 of them hold 30 flags.
+      expect(fresh.shortenNote('🇵🇹'.repeat(100))).toBe('🇵🇹'.repeat(NOTE_LIMIT / 2) + '…');
+    });
   });
 });
 

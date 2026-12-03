@@ -271,3 +271,42 @@ test('a transfer is edited, trashed and deleted for good with the keyboard', asy
 
   await expectBalances(page, '100\\.00', '0\\.00');
 });
+
+test('a delete dialog titled by a long note without spaces stays inside the dialog and the screen', async ({
+  page,
+}) => {
+  const note = 'https://bank.example.com/statements/2026/11/transfer?ref=PL611090101400000712198';
+  expect(note).toHaveLength(80);
+  await setUpTransfer(page, note);
+  await rowAction(page, 'transfer https://bank.example.com', 'Move to trash');
+  await expect(page.getByText('No transactions yet.')).toBeVisible();
+  await page.getByRole('link', { name: 'Show trash' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Trash' })).toBeVisible();
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await rowAction(page, 'transfer https://bank.example.com', 'Delete permanently');
+    const confirm = page.getByRole('dialog', { name: /^Delete transfer “https:\/\/bank\.example\.com/ });
+    await expect(confirm).toBeVisible();
+
+    // Nothing inside is wider than the dialog: the title wraps inside the word instead of pushing the content out.
+    const widths = await confirm.evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
+    expect(widths.scroll, `content width at ${viewport.width}px`).toBeLessThanOrEqual(widths.client);
+
+    // Both buttons are whole, inside the dialog and on screen.
+    const box = (await confirm.boundingBox())!;
+    for (const name of ['Cancel', 'Delete transfer']) {
+      const button = (await confirm.getByRole('button', { name, exact: true }).boundingBox())!;
+      expect(button.x, `${name} left edge at ${viewport.width}px`).toBeGreaterThanOrEqual(Math.max(0, box.x));
+      expect(button.x + button.width, `${name} right edge at ${viewport.width}px`).toBeLessThanOrEqual(
+        Math.min(viewport.width, box.x + box.width),
+      );
+    }
+
+    await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(confirm).toBeHidden();
+  }
+});
