@@ -13,7 +13,7 @@ const RANGES = { designer: 5180, 'ui-critic': 5190, tester: 5200, verifier: 5210
 const OTHER = 5220;
 
 const [role, wanted] = process.argv.slice(2);
-if (!role || (wanted && !/^\d+$/.test(wanted))) {
+if (!role || (wanted && !(/^\d+$/.test(wanted) && wanted >= 1 && wanted <= 65535))) {
   console.error(
     `Usage: dev-port.mjs <role> [port]  (${Object.keys(RANGES).join(', ')}; anything else uses ${OTHER}-${OTHER + 9})`,
   );
