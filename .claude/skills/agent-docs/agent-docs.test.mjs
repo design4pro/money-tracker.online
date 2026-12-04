@@ -7,8 +7,9 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-const SCRIPT = new URL('./agent-docs.mjs', import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL('./agent-docs.mjs', import.meta.url));
 const tmp = mkdtempSync(join(tmpdir(), 'agent-docs-test-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -16,7 +17,7 @@ const README_TABLE = `<!-- agent-docs:team:start -->
 | Agent | Model | Tools (built-ins) | MCP | Use it for | Writes |
 | --- | --- | --- | --- | --- | --- |
 | \`alpha\` | sonnet | Read, Grep | none | Alpha work | nothing |
-| \`beta\` | opus | Read, Edit | context7 (T0), playwright (T1, 1 denied) | Beta work | \`src/\` |
+| \`beta\` | opus | Read, Edit | context7 (T0), playwright (T0/T1, 2 tools) | Beta work | \`src/\` |
 <!-- agent-docs:team:end -->`;
 
 const GOOD = {
@@ -50,8 +51,7 @@ You may edit \`.claude/skills/**\` (a glob, not a path).
 name: beta
 description: Does beta.
 model: opus
-tools: Read, Edit, mcp__context7__*, mcp__playwright__*
-disallowedTools: mcp__playwright__browser_run_code_unsafe
+tools: Read, Edit, mcp__context7__*, mcp__playwright__browser_snapshot, mcp__playwright__browser_click
 skills: [agent-handoff]
 ---
 
@@ -67,9 +67,11 @@ Beta.
 - \`mcp__context7__*\`
 - Sentry: \`mcp__plugin_sentry_sentry__search_issues\`, \`mcp__plugin_sentry_sentry__find_releases\`
 
+- \`mcp__playwright__browser_snapshot\`
+
 ## T1
 
-- \`mcp__playwright__*\`
+- \`mcp__playwright__browser_click\`
 
 ## T2
 
@@ -77,7 +79,7 @@ Beta.
 `,
   '.mcp.json': JSON.stringify({ mcpServers: { context7: {}, playwright: {} } }),
   'docs/agents/README.md': `# Team\n\n${README_TABLE}\n\n## Tools\n\n\`.mcp.json\` adds context7 and playwright.\n`,
-  'docs/agents/retros/2026-01-01-one.md': '# One\n\n- Lessons:\n  - alpha: do x. Seen 1 time.\n',
+  'docs/agents/retros/2026-01-01-one.md': '# One\n\n- Lessons:\n  - `alpha/do-x`: do x. Seen 1 time.\n',
   'docs/agents/retros/2026-01-02-two.md': `# Two
 
 - Outcome: merged
@@ -172,7 +174,12 @@ test('frontmatter: unknown key, block forms and a name that differs from the fil
   fails({ [alpha]: replace('tools: Read, Grep', 'tools:\n  - Read') }, /extend the allowlist/);
   fails({ [alpha]: replace('tools: Read, Grep', 'tools: [Read, Grep') }, /extend the allowlist/);
   fails({ [alpha]: replace('tools: Read, Grep', 'tools: &a Read') }, /extend the allowlist/);
+  fails({ [alpha]: replace('description: "Does alpha: carefully."', 'description: Does alpha: carefully.') }, /form/);
   fails({ [alpha]: replace('name: alpha', 'name: alfa') }, /name "alfa" .*file name/);
+  fails(
+    { '.claude/agents/beta.md': replace('[agent-handoff]', '[agent-handoff, agent-handof]') },
+    /skills: agent-handof /,
+  );
   fails({ [alpha]: replace('---\n\nRead', '\nRead') }, /frontmatter/);
 });
 
@@ -192,20 +199,20 @@ test('readme: a stale block and a .mcp.json server missing from Tools fail', () 
   fails({ 'docs/agents/README.md': replace('<!-- agent-docs:team:end -->', '') }, /agent-docs:team/);
 });
 
-test('mcp tiers: every agent has tools:, grants only T0 or T1, and a server wildcard denies its T2 tools', () => {
+test('mcp tiers: every agent has tools:, grants only T0 or T1, and a wildcard only for an all-T0 server', () => {
   const alpha = '.claude/agents/alpha.md';
   const beta = '.claude/agents/beta.md';
+  const MCP = '.claude/skills/agent-handoff/mcp.md';
   const grant = (tool) => ({ [alpha]: replace('tools: Read, Grep', `tools: Read, Grep, ${tool}`) });
   fails(grant('mcp__cloudflare__execute'), /alpha\.md: grants mcp__cloudflare__execute.*T2/);
   fails(grant('mcp__plugin_sentry_sentry__update_issue'), /update_issue.*does not list as T0 or T1/);
   fails({ ...grant('mcp__context7__*'), '.claude/skills/agent-handoff/mcp.md': null }, /no tier table/);
+  fails({ [beta]: (text) => text.replace(/^tools: .*\n/m, '') }, /beta\.md: has no tools:/);
+  fails(grant('mcp__playwright__browser_run_code_unsafe'), /browser_run_code_unsafe.*T2/);
+  const wildcardT0 = (text) => text.replace('- `mcp__playwright__browser_snapshot`', '- `mcp__playwright__*`');
   fails(
-    { [beta]: replace('tools: Read, Edit, mcp__context7__*, mcp__playwright__*\n', '') },
-    /beta\.md: has no tools:/,
-  );
-  fails(
-    { [beta]: replace('disallowedTools: mcp__playwright__browser_run_code_unsafe\n', '') },
-    /beta\.md: grants mcp__playwright__\* but not mcp__playwright__browser_run_code_unsafe/,
+    { [beta]: replace('mcp__playwright__browser_snapshot', 'mcp__playwright__*'), [MCP]: wildcardT0 },
+    /beta\.md: grants mcp__playwright__\*, but only a server whose tools are all T0/,
   );
   const ok = run(tree(grant('mcp__context7__*')), '--check');
   assert.equal(ok.status, 1, 'README block now differs, nothing else');
@@ -236,6 +243,8 @@ test('learnings: format, IDs, refs and status clauses', () => {
   fails({ [active]: replace('## beta\n\n- `beta/', '## beta\n\n- `alpha/') }, /alpha\/do-y.*heading beta/);
   fails({ [active]: replace('## beta', '## gamma') }, /heading "gamma"/);
   fails({ [archive]: replace('`.claude/agents/alpha.md:3`', '`.claude/agents/zeta.md:3`') }, /zeta\.md/);
+  fails({ [archive]: replace('`.claude/agents/alpha.md:3`', '`.claude/agents/alpha.md:7`') }, /alpha\.md:7.*blank/);
+  fails({ [archive]: replace('`.claude/agents/alpha.md:3`', '`.claude/agents/alpha.md:99`') }, /alpha\.md:99.*past/);
   fails({ [archive]: replace('`check:gate`', '`check:nope`') }, /check:nope/);
   fails({ [archive]: replace('Stale after 2026-01-01-one.', 'Stale after 2026-01-07-none.') }, /2026-01-07-none/);
   fails({ [archive]: replace(' Addressed in #1.', ' Addressed in PR 1.') }, /line \d+.*lesson format/);
@@ -261,6 +270,25 @@ test('seen counts: a wrong count or an unknown ID fails; refs to newer retros an
   );
 });
 
+test('retros: a new retro fails closed on a Lessons variant or a lesson without an ID; legacy ones do not', () => {
+  const two = 'docs/agents/retros/2026-01-02-two.md';
+  const bold = (text) => text.replace('- Lessons:', '- **Lessons**:').replace('Seen 2 times', 'Seen 7 times');
+  fails({ [two]: bold }, /2026-01-02-two\.md: needs one "- Lessons:".*\*\*Lessons\*\*/);
+  fails({ [two]: replace('- Lessons:', '## Lessons') }, /2026-01-02-two\.md: needs one "- Lessons:"/);
+  fails({ [two]: replace('`alpha/do-x`: do x.', 'alpha: do x.') }, /2026-01-02-two\.md: lesson "alpha: do x\..*ID/);
+  fails(
+    { [two]: replace('  - `alpha/do-x`', '  * alpha does x\n  - `alpha/do-x`') },
+    /two\.md: lesson "alpha does x.*ID/,
+  );
+  fails({ [two]: replace('- Lessons:\n', '- Lessons:\n  1. `alpha/z` numbered.\n') }, /two\.md: text under/);
+  fails({ 'docs/agents/retros/2026-01-04-four.md': '# Four\n\n- Went well: all\n' }, /2026-01-04-four\.md: needs one/);
+  const legacy = {
+    'docs/agents/retros/2026-12-03-sidebar.md': '# Sidebar\n\n- **Lessons**:\n  - planner: x. Seen 1.\n',
+  };
+  const res = run(tree(legacy), '--check');
+  assert.equal(res.status, 0, res.out);
+});
+
 test('--stale orders retros by date, then by name without git, then by commit time with git', () => {
   const zeta = { 'docs/agents/retros/2026-01-03-zeta.md': '# Zeta\n' };
   const stale = (root, n) => run(root, '--stale', String(n));
@@ -269,6 +297,11 @@ test('--stale orders retros by date, then by name without git, then by commit ti
   assert.equal(one.status, 0, one.out);
   assert.match(one.out, /alpha\/do-x .*Stale after 2026-01-03-three\./);
   assert.match(one.out, /beta\/do-y .*Stale after 2026-01-02-two\./);
+  assert.match(
+    stale(noGit, 0).out,
+    /among the 0 newest cites \(\)\n.*alpha\/do-x.*\n.*beta\/do-y/,
+    '--stale 0 means 0',
+  );
   const two = stale(noGit, 2);
   assert.doesNotMatch(two.out, /alpha\/do-x/);
   assert.match(two.out, /beta\/do-y/);
@@ -296,7 +329,7 @@ test('--write regenerates the README block and is idempotent', () => {
   assert.equal(run(root, '--write').status, 0);
   const once = readFileSync(join(root, 'docs/agents/README.md'), 'utf8');
   assert.match(once, /\| `alpha` +\| sonnet +\| Read, Grep +\| none +\| Alpha work +\| nothing +\|/);
-  assert.match(once, /\| `beta` +\| opus +\| Read, Edit +\| context7 \(T0\), playwright \(T1, 1 denied\) +\|/);
+  assert.match(once, /\| `beta` +\| opus +\| Read, Edit +\| context7 \(T0\), playwright \(T0\/T1, 2 tools\) +\|/);
   const res = run(root, '--check');
   assert.equal(res.status, 0, res.out);
   run(root, '--write');

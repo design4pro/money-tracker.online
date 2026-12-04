@@ -35,19 +35,29 @@ lessons.
 node .claude/skills/agent-docs/agent-docs.mjs --check | --write | --stale [N]
 ```
 
-- `--check` exits 1 with one line per problem: agent frontmatter outside the allowed keys (`name`, `description`,
-  `model`, `tools`, `disallowedTools`, `skills`) and one-line forms; the lead's `Agent(...)` list, its Team table and
-  `.claude/agents/` naming different agents; the README agent table out of date, or a `.mcp.json` server missing from
-  README Tools; an agent without a `tools:` allowlist; a granted `mcp__*` tool that `.claude/skills/agent-handoff/mcp.md`
-  (`## T0`, `## T1`, `## T2` sections of backticked names) does not list as T0 or T1, or a `mcp__<server>__*` grant
-  whose server's T2 names are missing from `disallowedTools`; an undefined `check:<id>` or a missing
-  `.claude/skills/...` path; LEARNINGS lines off the format above; a retro whose "Seen N times" differs from the
-  retros its lesson's line cites up to that retro (only retros whose lessons carry IDs).
+- `--check` exits 1 with one line per problem:
+  - Agent frontmatter: keys outside `name`, `description`, `model`, `tools`, `disallowedTools`, `skills`; forms other
+    than one-line scalars and `[a, b]` lists; a plain scalar containing `: ` or ` #` (quote it); a `skills:` name
+    without `.claude/skills/<name>/SKILL.md`.
+  - Team: the lead's `Agent(...)` list, its Team table and `.claude/agents/` naming different agents; the README agent
+    table out of date, or a `.mcp.json` server missing from README Tools.
+  - MCP: an agent without a `tools:` allowlist; a granted `mcp__*` tool that `.claude/skills/agent-handoff/mcp.md`
+    (`## T0`, `## T1`, `## T2` sections of backticked names) does not list as T0 or T1; a `mcp__<server>__*` grant
+    for a server with any listed tool outside T0.
+  - Refs: an undefined `check:<id>`, a missing `.claude/skills/...` path, a ``Covered by `<path>:<line>` `` whose line
+    is blank or past the end.
+  - LEARNINGS lines off the format above.
+  - Retros: a "Seen N times" that differs from the retros its lesson's line cites up to that retro. Every retro except
+    the 12 written before lesson IDs (listed in the script) has exactly one `- Lessons:` (or `- Lessons: none`) line,
+    and each lesson under it is a ` -` bullet that starts with its ID.
 - `--write` regenerates the README table from the frontmatter and the lead's Team table.
-- `--stale [N]` lists the decay candidates (default 8) and changes nothing.
+- `--stale [N]` lists the decay candidates (default 8; `0` counts no retro as recent) and changes nothing.
 
 A new frontmatter key or form is an error until it is added to the allowlist in the script, after checking the
-Claude Code docs.
+Claude Code docs. The lint covers the docs; whether Claude Code resolves each agent's frontmatter (tool names, MCP
+tools, preloaded skills) is checked only by the tool smoke: `claude --agent <name> -p "List the names of every tool
+you can call, one per line. Do nothing else."` for each changed agent, compared with its `tools:`. Known limits: a
+typo in a built-in tool name (`Reed`) passes the lint, and agents in subdirectories of `.claude/agents/` are not read.
 
 ## Stale worktrees and servers
 
@@ -55,11 +65,14 @@ Claude Code docs.
 node .claude/skills/agent-docs/worktrees.mjs [--gh]
 ```
 
-It lists every worktree except the main checkout and the one you run it from: branch or `detached`, `merged` into
-`origin/staging` or not (`--gh` adds the PR state), uncommitted paths, `locked`, the `review-env` owner role, and the
-last commit date. Then the servers listening on 5180-5229 with their working directories. Last, the commands that
-would clean up: `git worktree remove` and `git branch -d` for merged, clean, unlocked worktrees, `review-env down`
-for review worktrees, `kill` for servers running from a removable worktree, and `keep — <reason>` for the rest. It runs
-none of them and changes nothing; the user runs what they choose.
+Needs git 2.36 or later. It lists every worktree except the main checkout and the one you run it from: branch or
+`detached`; `merged`, `fresh` or `open` against `origin/staging` (`--gh` adds the PR state); uncommitted paths;
+`locked`; the `review-env` owner role; the last commit date. `merged` needs evidence beyond ancestry: a merge commit
+brought the branch tip into the base, or (`--gh`) its PR merged at that tip. A tip on the base's first-parent line is
+`fresh`, a branch cut from the base with no commits of its own, and is kept even after the base moves on. Then the
+servers listening on 5180-5229 with their working directories. Last, the commands that would clean up:
+`git worktree remove` and `git branch -d` for merged, clean, unlocked worktrees without an open PR, `review-env down`
+for review worktrees, `kill` for servers running from a removable worktree, and `keep — <reason>` for the rest. It
+runs none of them and changes nothing; the user runs what they choose.
 
 Tests for both scripts: `node --test .claude/skills/agent-docs/`.

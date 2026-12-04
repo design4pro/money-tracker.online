@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const STALE_AFTER = 8;
 const KEYS = ['name', 'description', 'model', 'tools', 'disallowedTools', 'skills'];
@@ -21,7 +22,7 @@ const LESSON = new RegExp(
 
 const args = process.argv.slice(2);
 const opt = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
-const root = resolve(opt('--root') ?? new URL('../../..', import.meta.url).pathname);
+const root = resolve(opt('--root') ?? fileURLToPath(new URL('../../..', import.meta.url)));
 const problems = [];
 const problem = (file, message) => problems.push(`${file}: ${message}`);
 const exists = (rel) => existsSync(join(root, rel));
@@ -47,7 +48,7 @@ function frontmatter(file, text) {
       const v = m[2].trim();
       const ok = v.startsWith('[')
         ? /^\[[^[\]{}]*\]$/.test(v)
-        : /^"[^"]*"$|^'[^']*'$/.test(v) || (!/^[|>&*!{}[\]%@`#,?:'"-]/.test(v) && !v.includes(' #'));
+        : /^"[^"]*"$|^'[^']*'$/.test(v) || !(/^[|>&*!{}[\]%@`#,?:'"-]/.test(v) || / #|: /.test(v));
       if (ok) fm[m[1]] = v.replace(/^(["'])(.*)\1$/, '$2');
       else problem(file, `frontmatter "${m[1]}" has a form other than a one-line scalar or [a, b] list; ${allow}`);
     }
@@ -74,6 +75,8 @@ for (const f of list('.claude/agents', '.md')) {
   const fm = (agents[f.slice(0, -3)] = frontmatter(file, read(file)));
   if (fm.name !== undefined && fm.name !== f.slice(0, -3))
     problem(file, `name "${fm.name}" differs from the file name`);
+  for (const skill of items(fm.skills ?? ''))
+    if (!exists(`.claude/skills/${skill}/SKILL.md`)) problem(file, `skills: ${skill} is not in .claude/skills/`);
 }
 for (const required of ['.claude/agents/lead.md', 'docs/agents/LEARNINGS.md', 'docs/agents/LEARNINGS-archive.md'])
   if (!exists(required)) problem(required, 'is missing (is --root the repo root?)');
@@ -92,13 +95,13 @@ for (const name of new Set([...fromTools, ...fromTable, ...fromFiles])) {
 }
 
 // MCP tiers: every agent has a tools: allowlist (without one it inherits every MCP tool in the session), every
-// granted mcp__ tool is listed as T0 or T1, and a mcp__<server>__* grant denies that server's T2 tools.
+// granted mcp__ tool is listed as T0 or T1, and only a server whose listed tools are all T0 is granted whole (`__*`).
 const tiersText = read(`${HANDOFF}/mcp.md`);
 const tiers = {};
 for (const [, tier, body] of tiersText.matchAll(/^## (T\d)\b[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/gm))
   for (const [, name] of body.matchAll(/`(mcp__[^`]+)`/g)) tiers[name] = tier;
+const notAllT0 = (prefix) => Object.entries(tiers).some(([t, tier]) => tier !== 'T0' && t.startsWith(prefix));
 const granted = (fm) => items(fm.tools ?? '').filter((t) => t.startsWith('mcp__'));
-const denied = (fm) => items(fm.disallowedTools ?? '').filter((t) => t.startsWith('mcp__'));
 for (const [name, fm] of Object.entries(agents)) {
   const file = `.claude/agents/${name}.md`;
   if (fm.tools === undefined) problem(file, 'has no tools: allowlist, so it inherits every MCP tool in the session');
@@ -107,21 +110,18 @@ for (const [name, fm] of Object.entries(agents)) {
     else if (tiers[tool] === 'T2') problem(file, `grants ${tool}, which mcp.md lists as T2 (user only)`);
     else if (!['T0', 'T1'].includes(tiers[tool]))
       problem(file, `grants ${tool}, which mcp.md does not list as T0 or T1`);
-    else if (tool.endsWith('__*'))
-      for (const t2 of Object.keys(tiers))
-        if (tiers[t2] === 'T2' && t2.startsWith(tool.slice(0, -1)) && !denied(fm).includes(t2))
-          problem(file, `grants ${tool} but not ${t2} (T2) in disallowedTools`);
+    else if (tool.endsWith('__*') && notAllT0(tool.slice(0, -1)))
+      problem(file, `grants ${tool}, but only a server whose tools are all T0 may be granted whole; list the tools`);
   }
 }
 
-/** "context7 (T0)", "sentry (T0, 4 tools)", "playwright (T1, 2 denied)": one entry per granted server. */
+/** "context7 (T0)", "sentry (T0, 4 tools)", "playwright (T0/T1, 22 tools)": one entry per granted server. */
 function mcpCell(fm) {
   const byServer = Map.groupBy(granted(fm), (t) => t.split('__')[1]);
   const cell = [...byServer].map(([server, tools]) => {
-    const tier = [...new Set(tools.map((t) => tiers[t] ?? '?'))].join('/');
+    const tier = [...new Set(tools.map((t) => tiers[t] ?? '?'))].sort().join('/');
     const whole = tools.includes(`mcp__${server}__*`);
-    const off = denied(fm).filter((t) => t.startsWith(`mcp__${server}__`)).length;
-    const extra = whole ? (off ? `, ${off} denied` : '') : `, ${tools.length} tool${tools.length > 1 ? 's' : ''}`;
+    const extra = whole ? '' : `, ${tools.length} tool${tools.length > 1 ? 's' : ''}`;
     return `${server.replace(/^plugin_[^_]+_/, '')} (${tier}${extra})`;
   });
   return cell.join(', ') || 'none';
@@ -153,15 +153,12 @@ function teamTable() {
 const README = 'docs/agents/README.md';
 const readme = read(README);
 const [from, to] = [readme.indexOf(START), readme.indexOf(END)];
-const rowsOf = (text) => text.split('\n').filter((l) => l.startsWith('|'));
+/** The table rows, cells trimmed and separator cells cut to one `-`, so column widths do not matter. */
 const normal = (text) =>
-  rowsOf(text)
-    .map((l) =>
-      cells(l)
-        .map((c) => c.replace(/^-+$/, '-'))
-        .join('|'),
-    )
-    .join('\n');
+  (text.match(/^\|.*$/gm) ?? [])
+    .join('\n')
+    .replace(/ *\| */g, '|')
+    .replace(/\|-+(?=\|)/g, '|-');
 if (from < 0 || to < from) problem(README, `the ${START} and ${END} markers are missing`);
 else if (normal(readme.slice(from, to)) !== normal(teamTable()))
   problem(README, 'the agent table differs from what --write generates');
@@ -241,21 +238,35 @@ for (const [file, archive] of [
         problem(file, `${at}: ref "${ref}" is neither a retro in docs/agents/retros/ nor "pre-retro: <source>"`);
     if (archive && !status) problem(file, `${at}: \`${id}\` has no status clause`);
     if (!archive && status) problem(file, `${at}: \`${id}\` is active but has a status clause`);
-    if (covered && !(covered.startsWith('check:') ? checkIds.has(covered) : exists(covered.replace(/:\d+$/, ''))))
+    const [, path, n] = covered?.match(/^(.+?)(?::(\d+))?$/) ?? [];
+    if (covered && !(path.startsWith('check:') ? checkIds.has(path) : exists(path)))
       problem(file, `${at}: covered by ${covered}, which does not exist`);
+    else if (n && !/\S/.test(read(path).split('\n')[n - 1] ?? ''))
+      problem(file, `${at}: covered by ${covered}, but that line is blank or past the end`);
     if (staleAfter && !(staleAfter in rank)) problem(file, `${at}: stale after ${staleAfter}, which is not a retro`);
   }
 }
 
-// Seen counts, for retros whose Lessons name lesson IDs.
+// Retros written before lesson IDs. Any other retro has one "- Lessons:" line and an ID on each lesson under it, and
+// each "Seen N times" matches the retros its LEARNINGS line cites up to that retro.
+const LEGACY = new Set(
+  `2026-12-03-a11y-split 2026-12-03-agent-team-and-deploy-fix 2026-12-03-full-width 2026-12-03-kumo-foundation
+  2026-12-03-parity-refresh 2026-12-03-sidebar 2026-12-03-test-speed-and-hydration 2026-12-03-transfer-edit
+  2026-12-04-staging-batch-93-99 2026-12-04-staging-batch-101-105 2026-12-04-staging-batch-107-111
+  2026-12-04-staging-batch-113-115`.split(/\s+/),
+);
 for (const retro of retros) {
   const file = `docs/agents/retros/${retro}.md`;
-  const section =
-    read(file)
-      .split(/^- Lessons:/m)[1]
-      ?.split(/^- /m)[0] ?? '';
-  for (const bullet of section.split(/^ {2}- /m).slice(1)) {
+  const text = read(file);
+  const strict = !LEGACY.has(retro);
+  const heads = text.split('\n').filter((l) => /^[\s>#*_-]*lessons\b/i.test(l));
+  if (strict && (heads.length !== 1 || !/^- Lessons:(?: none)?$/.test(heads[0])))
+    problem(file, `needs one "- Lessons:" or "- Lessons: none" line, found ${JSON.stringify(heads)}`);
+  const [before, ...bullets] = (text.split(/^- Lessons:/m)[1]?.split(/^(?:- |#)/m)[0] ?? '').split(/^\s*[-*+] /m);
+  if (strict && !/^(?: none)?\s*$/.test(before)) problem(file, 'text under "- Lessons:" that is not a "  - " lesson');
+  for (const bullet of bullets) {
     const id = bullet.match(/^`([a-z][a-z-]*\/[a-z0-9-]+)`/)?.[1];
+    if (!id && strict) problem(file, `lesson "${bullet.trim().slice(0, 40)}" does not start with an <agent>/<slug> ID`);
     if (!id) continue;
     const seen = bullet.replace(/\s+/g, ' ').match(/Seen (\d+) times?/)?.[1];
     const lesson = lessons[id];
@@ -271,8 +282,8 @@ for (const retro of retros) {
 }
 
 if (args.includes('--stale')) {
-  const n = Number(opt('--stale')) || STALE_AFTER;
-  const recent = new Set(retros.slice(-n));
+  const n = /^\d+$/.test(opt('--stale') ?? '') ? Number(opt('--stale')) : STALE_AFTER;
+  const recent = new Set(n ? retros.slice(-n) : []);
   console.log(`Decay candidates: active lessons no retro among the ${n} newest cites (${[...recent].join(', ')})`);
   for (const [id, l] of Object.entries(lessons)) {
     if (l.archive || l.refs.some((r) => recent.has(r))) continue;
