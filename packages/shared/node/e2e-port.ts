@@ -16,16 +16,30 @@ export interface E2EPortOptions {
   repoRoot?: string;
 }
 
+/** `CI` counts as set unless it is empty, `0` or `false` (any case). */
+function isCI(value: string | undefined): boolean {
+  const v = value?.trim().toLowerCase();
+  return !!v && v !== '0' && v !== 'false';
+}
+
 /**
- * Picks the port a Playwright run serves on. In CI it is `E2E_PORT` or `ciPort`. Locally it refuses to
+ * Picks the port a Playwright run serves on. In CI (see `isCI`) it is `E2E_PORT` or `ciPort`. Locally it refuses to
  * start without its own `E2E_PORT`, on one of the owner's dev ports, or from the main checkout (where `.git`
  * is a directory; in a worktree it is a file) unless `E2E_ALLOW_MAIN_CHECKOUT=1`.
  */
 export function resolveE2EPort({ pkg, ciPort, env = process.env, repoRoot = REPO_ROOT }: E2EPortOptions): number {
   const raw = env.E2E_PORT?.trim();
-  if (env.CI) return Number(raw || ciPort);
+  if (isCI(env.CI)) return Number(raw || ciPort);
 
-  const usage = `Run e2e on your own port from your own worktree: E2E_PORT=<port> pnpm -F ${pkg} e2e e2e/<name>.spec.ts`;
+  const usage = [
+    `Run e2e on your own port from your own worktree: E2E_PORT=<port> pnpm -F ${pkg} e2e e2e/<name>.spec.ts`,
+    ...(pkg === '@mt/web'
+      ? [
+          'http://localhost:<port> must be in TRUSTED_ORIGINS in apps/api/.dev.vars, or Better Auth answers "Invalid origin";',
+          '`node .claude/skills/dev-port/dev-port.mjs <role>` picks a free port and adds it there.',
+        ]
+      : []),
+  ].join('\n');
   const refuse = (reason: string) => new Error(`${reason}\n${usage}`);
 
   if (!raw) throw refuse('E2E_PORT is not set.');

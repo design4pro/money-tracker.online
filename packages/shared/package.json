@@ -7,10 +7,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./transfers": "./src/transfers.ts",
-    "./e2e-port": "./src/e2e-port.ts"
+    "./e2e-port": "./node/e2e-port.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p node",
     "test": "vitest run"
   },
   "dependencies": {
