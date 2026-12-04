@@ -27,10 +27,43 @@ export function watchHydration(page: Page): string[] {
   return messages;
 }
 
-/** Opens a page and waits until React has hydrated it, so typed input and submits reach the handlers. */
+/**
+ * Opens a page and waits until React has hydrated it, so typed input and submits reach the handlers. `goto` returns
+ * at the load event, but the router fetches the page's modules (about 240 under `vite dev`) after it and hydrates only
+ * once all of them are in, so the wait covers that loading too. A failure says how far the page got.
+ */
 export async function gotoHydrated(page: Page, path: string): Promise<void> {
   await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  try {
+    await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  } catch (error) {
+    throw new Error(`${path} did not hydrate: ${await loadReport(page)}`, { cause: error });
+  }
+}
+
+/**
+ * How far the current document got: its URL, how it was reached (a `reload` means something reloaded it after
+ * `goto`), the time since its load event, and the requests answered after that event. The browser lists a request
+ * only once it is answered, so a last answer long before the timeout means the page stopped loading, and one close
+ * to it means it was still loading.
+ */
+async function loadReport(page: Page): Promise<string> {
+  return page
+    .evaluate(() => {
+      const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+      const loadEnd = navigation?.loadEventEnd ?? 0;
+      const modules = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter(
+        (entry) => entry.startTime >= loadEnd,
+      );
+      const lastAnswer = Math.max(loadEnd, ...modules.map((entry) => entry.responseEnd));
+      return [
+        `url ${location.pathname}${location.search}`,
+        `navigation ${navigation?.type ?? 'unknown'}`,
+        `${Math.round(performance.now() - loadEnd)} ms since load`,
+        `${modules.length} requests answered after load, the last ${Math.round(lastAnswer - loadEnd)} ms after it`,
+      ].join(', ');
+    })
+    .catch((reason: unknown) => `no report (${String(reason)})`);
 }
 
 export async function signUp(page: Page, email = uniqueEmail()): Promise<string> {
