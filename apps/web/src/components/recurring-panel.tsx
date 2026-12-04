@@ -11,6 +11,7 @@ import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
 import { formatDate } from '~/lib/format';
 import { scheduleText } from '~/lib/recurrence-text';
@@ -26,12 +27,17 @@ interface Props {
   onChanged: () => void | Promise<void>;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+/**
+ * Today in UTC, the day the API marks a rule overdue by and the scheduled job records due payments up to, so the
+ * upcoming list agrees with the rules table.
+ */
+const utcToday = () => new Date().toISOString().slice(0, 10);
 const HORIZONS = [30, 90, 365] as const;
 
 /** Adds, edits, records, skips, pauses and deletes recurring payments. */
 export function RecurringPanel({ rules, accounts, categories, onChanged }: Props) {
   const id = useId();
+  const today = useLocalToday();
   const nameField = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<RecurringPaymentDto | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -193,7 +199,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                   type="date"
                   required
                   disabled={!!editing}
-                  defaultValue={editing?.startDate ?? today()}
+                  defaultValue={editing?.startDate ?? today ?? ''}
                 />
               </Field>
               <Field>
@@ -263,7 +269,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
               </div>
             </div>
             <UpcomingTable
-              occurrences={upcomingOccurrences(rules, today(), addDays(today(), horizon))}
+              occurrences={upcomingOccurrences(rules, utcToday(), addDays(utcToday(), horizon))}
               accounts={accountNames}
               horizon={horizon}
             />
