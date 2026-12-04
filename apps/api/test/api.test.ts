@@ -129,6 +129,35 @@ describe('accounts', () => {
     expect(ok.body).toMatchObject({ currentBalance: '100', refCurrentBalance: '400' });
   });
 
+  it('opens a foreign-currency account with a zero balance without a rate, and names what needs one', async () => {
+    await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } });
+    for (const initialBalance of [undefined, '0', '0.00', '-0']) {
+      const res = await alice.json('/api/accounts', { body: { name: 'US', currencyCode: 'USD', initialBalance } });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({
+        initialBalance: '0',
+        currentBalance: '0',
+        refInitialBalance: '0',
+        refCurrentBalance: '0',
+      });
+    }
+
+    const balance = await alice.json('/api/accounts', {
+      body: { name: 'US', currencyCode: 'USD', initialBalance: '0.01', creditLimit: '1000' },
+    });
+    expect(balance.status).toBe(422);
+    expect(balance.body.message).toMatch(/^no exchange rate USD\/PLN on or before \d{4}-\d{2}-\d{2}; send refAmount$/);
+
+    const limit = await alice.json('/api/accounts', {
+      body: { name: 'US', currencyCode: 'USD', initialBalance: '0', creditLimit: '1000' },
+    });
+    expect(limit.status).toBe(422);
+    expect(limit.body.message).toMatch(
+      /^no exchange rate USD\/PLN on or before \d{4}-\d{2}-\d{2}; send refCreditLimit$/,
+    );
+    expect((await alice.json<unknown[]>('/api/accounts')).body).toHaveLength(4);
+  });
+
   it('validates input', async () => {
     for (const body of [
       { name: '', currencyCode: 'USD' },

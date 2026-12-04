@@ -188,9 +188,29 @@ describe('AccountForm credit limit', () => {
     );
     render(<AccountForm currencies={currencies} onCreated={vi.fn()} />);
     await userEvent.type(screen.getByLabelText('Name'), 'Card');
+    await userEvent.type(screen.getByLabelText('Opening balance'), '250');
     await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'There is no EUR to PLN exchange rate yet, so the opening balance cannot be saved. Try again tomorrow.',
+    );
+  });
+
+  it('puts a missing exchange rate for the limit of a new account in plain words', async () => {
+    apiSend.mockRejectedValueOnce(
+      new ApiError('no exchange rate EUR/PLN on or before 2026-12-04; send refCreditLimit', 422),
+    );
+    render(<AccountForm currencies={currencies} onCreated={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Card');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    await userEvent.type(screen.getByLabelText('Credit limit (USD)'), '1000');
+    await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+    expect(apiSend).toHaveBeenLastCalledWith(
+      'POST',
+      '/api/accounts',
+      expect.objectContaining({ initialBalance: '0', creditLimit: '1000' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'There is no EUR to PLN exchange rate yet, so the credit limit cannot be saved. Try again tomorrow.',
     );
   });
 });

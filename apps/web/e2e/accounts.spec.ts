@@ -101,8 +101,35 @@ test('a limit the type does not use reads as an amount, and a missing exchange r
   await add.getByLabel('Credit limit (EUR)').fill('1000');
   await add.getByRole('button', { name: 'Add account' }).click();
   await expect(add.getByRole('alert')).toHaveText(
+    /^There is no EUR to USD exchange rate yet, so the credit limit cannot be saved\. Try again tomorrow\.$/,
+  );
+  await add.getByLabel('Opening balance').fill('-120');
+  await add.getByRole('button', { name: 'Add account' }).click();
+  await expect(add.getByRole('alert')).toHaveText(
     /^There is no EUR to USD exchange rate yet, so the opening balance cannot be saved\. Try again tomorrow\.$/,
   );
+  // An empty balance and no limit are 0 in any currency, so the card is added without a rate.
+  await add.getByLabel('Opening balance').fill('');
+  await add.getByLabel('Credit limit (EUR)').fill('');
+  await add.getByRole('button', { name: 'Add account' }).click();
+  await expect(add).toBeHidden();
+  await expect(page.getByRole('row', { name: /Euro card/ })).toBeVisible();
+});
+
+test('on a phone, the Account type field stays put when the type brings in the credit limit', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await withAccounts(page, []);
+  const add = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
+  await expect(add.getByLabel(/Credit limit/)).toHaveCount(0);
+  await add.evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
+  const type = add.getByLabel('Account type');
+  const before = await type.boundingBox();
+  const dialogBefore = await add.boundingBox();
+  await type.selectOption('Credit card');
+  await expect(add.getByLabel('Credit limit (USD)')).toBeVisible();
+  expect(await type.boundingBox()).toEqual(before);
+  // The hidden reserve holds the field's room, so the dialog keeps its size too.
+  expect(await add.boundingBox()).toEqual(dialogBefore);
 });
 
 test('a dialog opened with the keyboard from a row menu gives focus back to that row', async ({ page }) => {

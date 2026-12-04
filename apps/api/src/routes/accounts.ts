@@ -77,9 +77,10 @@ export const accountsRoute = new Hono<AppEnv>()
     const [settings] = await db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, userId));
     const baseCurrency = settings?.baseCurrencyCode ?? null;
     const needsConversion = baseCurrency !== null && baseCurrency !== body.currencyCode;
+    // An opening balance of 0 is 0 in any currency, so it needs no rate, like a credit limit of 0.
     const refInitial =
       body.refInitialBalance ??
-      (needsConversion
+      (needsConversion && !new Big(body.initialBalance).eq(0)
         ? await computeRefAmount(db, {
             userId,
             currencyCode: body.currencyCode,
