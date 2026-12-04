@@ -3,13 +3,14 @@
 // classification, the printed commands, and that the worktrees and branches are the same afterwards.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-const SCRIPT = new URL('./worktrees.mjs', import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL('./worktrees.mjs', import.meta.url));
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-test-')));
 const MAIN = join(tmp, 'main');
 const wt = (name) => join(tmp, name);
@@ -75,7 +76,9 @@ before(async () => {
     '-m',
     'open',
   ]);
+  // A fresh branch with no commits of its own, then the base moves on: its tip is now an ancestor of the base.
   git('worktree', 'add', '-q', '-b', 'fresh', wt('fresh'));
+  git('commit', '-q', '--allow-empty', '-m', 'base moves on');
   git('worktree', 'add', '-q', '--detach', wt('detached'));
   git('worktree', 'add', '-q', '-b', 'locked', wt('locked'), 'merged-clean');
   git('worktree', 'lock', wt('locked'));
@@ -125,13 +128,14 @@ test('classifies each worktree and prints commands without running them', () => 
   assert.match(commands, /^git branch -d -- -dash$/m, 'a branch starting with - comes after --');
   assert.match(commands, new RegExp(`^keep — ${wt('merged-dirty')} — 1 uncommitted path$`, 'm'));
   assert.match(commands, new RegExp(`^keep — ${wt('open')} — branch not merged$`, 'm'));
-  assert.match(commands, new RegExp(`^keep — ${wt('fresh')} — no commits beyond staging$`, 'm'));
+  assert.match(commands, new RegExp(`^keep — ${wt('fresh')} — fresh, no commits of its own on staging$`, 'm'));
+  assert.match(out, new RegExp(`^${wt('fresh')}  fresh, fresh, dirty 0,`, 'm'));
   assert.match(commands, new RegExp(`^keep — ${wt('detached')} — detached$`, 'm'));
   assert.match(commands, new RegExp(`^keep — ${wt('locked')} — locked$`, 'm'));
   assert.match(commands, new RegExp(`^node .claude/skills/review-env/review-env.mjs down ${wt('review')}$`, 'm'));
   assert.match(commands, /^git worktree prune$/m, 'a worktree whose directory is gone');
   assert.match(out, new RegExp(`^${wt('review')}  detached, dirty 0, review-env verifier, last commit `, 'm'));
-  assert.doesNotMatch(commands, /git branch -d -- (open|fresh|locked|merged-dirty)$/m);
+  assert.doesNotMatch(commands, /git (branch -d --|worktree remove) .*(open|fresh|locked|merged-dirty)$/m);
 });
 
 test('lists a server on an agent port and suggests killing it when its worktree is removable', (t) => {
@@ -157,4 +161,26 @@ test('without gh or lsof on PATH, --gh reports the PR state as unknown and serve
   const out = lister({ env: { ...process.env, PATH: bin } }, '--gh');
   assert.match(out, new RegExp(`^${wt('open')}  open, open, PR unknown`, 'm'));
   assert.match(out, /^servers: not checked \(no lsof\)$/m);
+});
+
+test('--gh: a merged PR at the tip counts as merged, an open PR keeps a merged branch', () => {
+  const bin = join(tmp, 'fake-gh');
+  mkdirSync(bin, { recursive: true });
+  const freshSha = git('rev-parse', 'fresh').trim();
+  writeFileSync(
+    join(bin, 'gh'),
+    `#!/bin/sh
+case "$*" in
+  *--head=fresh\\ *) echo '[{"number":7,"state":"MERGED","headRefOid":"${freshSha}"}]' ;;
+  *--head=merged-clean\\ *) echo '[{"number":8,"state":"OPEN","headRefOid":"x"}]' ;;
+  *) echo '[]' ;;
+esac
+`,
+  );
+  chmodSync(join(bin, 'gh'), 0o755);
+  const out = lister({ env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }, '--gh');
+  const commands = out.slice(out.indexOf('Commands for the user'));
+  assert.match(out, new RegExp(`^${wt('fresh')}  fresh, merged, PR #7 MERGED,`, 'm'));
+  assert.match(commands, new RegExp(`^git worktree remove ${wt('fresh')}$`, 'm'));
+  assert.match(commands, new RegExp(`^keep — ${wt('merged-clean')} — PR open$`, 'm'));
 });

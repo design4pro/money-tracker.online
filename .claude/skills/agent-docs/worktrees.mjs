@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // Lists this repo's worktrees and the agent dev servers on ports 5180-5229, then prints the commands that would clean
-// them up. It changes nothing: it runs only `git worktree list`, `status`, `merge-base`, `log`, `gh pr list` and
-// `lsof`, each through execFileSync with a fixed argument array, and the user decides which commands to run.
+// them up. It changes nothing: it runs only `git --version`, `worktree list`, `status`, `merge-base`, `rev-list`,
+// `log`, `gh pr list` and `lsof`, each through execFileSync with a fixed argument array; the user decides what to run.
 //   node .claude/skills/agent-docs/worktrees.mjs [--gh] [--base <ref>]
-// --gh adds each branch's PR state; --base is the branch merges land in (default origin/staging).
+// --gh adds each branch's PR state; --base is the branch merges land in (default origin/staging). A branch counts as
+// merged only on evidence beyond ancestry: a merge commit brought its tip into the base (the tip is an ancestor of the
+// base but off its first-parent line), or, with --gh, its PR merged at that tip. A tip on the first-parent line is a
+// branch cut from the base with no commits of its own, kept as fresh even after the base moves on.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -23,6 +26,12 @@ function run(cmd, argv, cwd) {
 }
 // --no-optional-locks keeps `git status` from refreshing the index, so even that stays read-only.
 const git = (argv, cwd) => run('git', ['--no-optional-locks', ...argv], cwd).out;
+const version = git(['--version'])?.trim() ?? 'no git';
+const [major, minor] = (version.match(/(\d+)\.(\d+)/) ?? [0, 0, 0]).slice(1).map(Number);
+if (major < 2 || (major === 2 && minor < 36)) {
+  console.error(`worktrees.mjs: needs git 2.36 or later (for \`git worktree list -z\`), found: ${version}`);
+  process.exit(1);
+}
 const real = (path) => {
   try {
     return realpathSync(path);
@@ -66,11 +75,15 @@ function reviewEnvRole(path) {
   }
 }
 
-function prState(branch) {
-  const res = run('gh', ['pr', 'list', `--head=${branch}`, '--state', 'all', '--json', 'number,state', '--limit', '1']);
-  if (res.out === null) return 'PR unknown (gh missing or not logged in)';
-  const [pr] = JSON.parse(res.out);
-  return pr ? `PR #${pr.number} ${pr.state}` : 'no PR';
+/** The branch's latest PR as `{ text, open, mergedAt }`, where mergedAt is the head SHA of a merged PR. */
+function pr(branch) {
+  const json = ['--json', 'number,state,headRefOid', '--limit', '1'];
+  const res = run('gh', ['pr', 'list', `--head=${branch}`, '--state', 'all', ...json]);
+  if (res.out === null) return { text: 'PR unknown (gh missing or not logged in)' };
+  const [found] = JSON.parse(res.out);
+  if (!found) return { text: 'no PR' };
+  const { number, state, headRefOid } = found;
+  return { text: `PR #${number} ${state}`, open: state === 'OPEN', mergedAt: state === 'MERGED' && headRefOid };
 }
 
 function servers() {
@@ -100,6 +113,8 @@ const inside = (dir, path) => dir === path || dir.startsWith(path + sep);
 const current = all.filter((wt) => inside(here, real(wt.path))).sort((a, b) => b.path.length - a.path.length)[0];
 const listed = all.slice(1).filter((wt) => wt !== current);
 const baseSha = git(['log', '-1', '--format=%H', '--end-of-options', base])?.trim();
+const firstParents = baseSha && git(['rev-list', '--first-parent', '--end-of-options', baseSha]);
+const mainline = new Set(firstParents?.split('\n'));
 
 const lines = [];
 const commands = { kill: [], remove: [], branch: [], prune: [], keep: [] };
@@ -116,11 +131,15 @@ for (const wt of listed) {
   const dirty = (git(['status', '--porcelain'], wt.path) ?? '').split('\n').filter(Boolean).length;
   const role = reviewEnvRole(wt.path);
   let merged = null;
+  let prInfo = {};
   if (wt.branch && baseSha) {
     const isAncestor = git(['merge-base', '--is-ancestor', '--end-of-options', wt.sha, baseSha]) !== null;
-    merged = wt.sha === baseSha ? 'no commits' : isAncestor ? 'merged' : 'open';
+    prInfo = withGh ? pr(wt.branch) : {};
+    if (!isAncestor) merged = 'open';
+    else if ((firstParents && !mainline.has(wt.sha)) || prInfo.mergedAt === wt.sha) merged = 'merged';
+    else merged = 'fresh';
     facts.push(merged);
-    if (withGh) facts.push(prState(wt.branch));
+    if (withGh) facts.push(prInfo.text);
   }
   facts.push(`dirty ${dirty}`);
   if (wt.locked) facts.push('locked');
@@ -132,8 +151,9 @@ for (const wt of listed) {
   else if (dirty) keep = `${dirty} uncommitted path${dirty === 1 ? '' : 's'}`;
   else if (role) commands.remove.push(`node .claude/skills/review-env/review-env.mjs down ${quote(wt.path)}`);
   else if (!wt.branch) keep = 'detached';
-  else if (merged !== 'merged') keep = merged === 'no commits' ? `no commits beyond ${base}` : 'branch not merged';
-  else if (withGh && / OPEN$/.test(facts.find((f) => f.startsWith('PR #')) ?? '')) keep = 'PR open';
+  else if (merged !== 'merged')
+    keep = merged === 'fresh' ? `fresh, no commits of its own on ${base}` : 'branch not merged';
+  else if (prInfo.open) keep = 'PR open';
   else {
     removable.add(real(wt.path));
     commands.remove.push(`git worktree remove ${quote(wt.path)}`);
