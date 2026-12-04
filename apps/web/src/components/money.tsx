@@ -34,6 +34,35 @@ function budgetEm(text: string): number {
   return Math.max(text.length * CHAR_EM, byGlyph);
 }
 
+/** The text `Money` prints for an amount, shown. */
+function moneyText(
+  amount: string,
+  currency: string,
+  {
+    flow,
+    change = false,
+    code = true,
+    exact = false,
+  }: { flow?: 'in' | 'out'; change?: boolean; code?: boolean; exact?: boolean },
+): string {
+  const value = flow === 'out' ? negate(amount) : amount;
+  const full = formatMoney({ amount: value, currency, sign: flow || change ? 'always' : 'auto', exact });
+  // The code and the no-break space after it go; a sign before the code stays.
+  return code ? full : full.replace(/^([+−]?)[^\u00a0]*\u00a0/, '$1');
+}
+
+/**
+ * The width, in em, that `fit` budgets for an amount as `Money` would print it with the same options. It reads the
+ * amount, never the Hide amounts state, so a box sized from it is the same whether amounts show or not.
+ */
+export function moneyWidthEm(
+  amount: string,
+  currency: string,
+  opts: { flow?: 'in' | 'out'; change?: boolean; code?: boolean; exact?: boolean } = {},
+): number {
+  return budgetEm(moneyText(amount, currency, opts));
+}
+
 /**
  * An amount in Inter with tabular figures, so digits line up in columns. Meaning never rests on colour alone:
  * the sign is always printed.
@@ -101,10 +130,7 @@ export function Money({
       </span>
     );
   }
-  const value = flow === 'out' ? negate(amount) : amount;
-  const full = formatMoney({ amount: value, currency, sign: flow || change ? 'always' : 'auto', exact });
-  // The code and the no-break space after it go; a sign before the code stays.
-  const text = code ? full : full.replace(/^([+−]?)[^\u00a0]*\u00a0/, '$1');
+  const text = moneyText(amount, currency, { flow, change, code, exact });
   const negative = text.startsWith('−');
   const positive = text.startsWith('+');
   // With `wrap` the no-break space after the code becomes a plain one, the only place the amount can break.

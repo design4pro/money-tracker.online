@@ -154,6 +154,14 @@ export function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : dateFormat.format(date);
 }
 
+const dayMonthFormat = new Intl.DateTimeFormat(DISPLAY_LOCALE, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+/** A `YYYY-MM-DD` day as "19 Dec", for places where the year is plain from the context, such as chart ticks. */
+export function formatDayMonth(value: string): string {
+  const date = new Date(`${value.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? value : dayMonthFormat.format(date);
+}
+
 /**
  * A moment as "2 Dec 2026, 14:05", in the given time zone or the runtime's own. The server runs in UTC and the browser
  * in the reader's zone, so server-rendered markup shows a moment through `<LocalDateTime>`, which calls this without a

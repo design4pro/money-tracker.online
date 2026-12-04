@@ -3,6 +3,7 @@ import {
   amountForInput,
   formatCount,
   formatDate,
+  formatDayMonth,
   formatMoney,
   formatPercent,
   MINUS,
@@ -110,6 +111,13 @@ describe('formatPercent', () => {
 describe('formatCount', () => {
   it('groups thousands', () => {
     expect(formatCount(1204)).toBe('1,204');
+  });
+});
+
+describe('formatDayMonth', () => {
+  it('shows the day and the short month, with no year', () => {
+    expect(formatDayMonth('2026-12-19')).toBe('19 Dec');
+    expect(formatDayMonth('2027-01-03')).toBe('3 Jan');
   });
 });
 

@@ -1,6 +1,7 @@
 import { categoryName } from '~/components/analytics-cards';
 import { ChartSwatch, shareText, SpendingRing } from '~/components/charts';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
+import { WidgetEmpty } from '~/components/dashboard/widget-empty';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { sumDecimals } from '~/lib/dashboard-figures';
@@ -18,7 +19,7 @@ const LIST = '@max-[21rem]:p-0';
  * the ring sit above the table, and beside it from a 44rem card (a 42rem panel, where Net worth goes side by side
  * too), in two equal columns as on Net worth, so where the two widgets span the same columns their tables line up.
  * From an 80rem card the total and the ring keep a 20rem column and the table stops at 48rem, so each name stays near
- * its figures. On the Dashboard the card spans two columns from 2 columns on and keeps its own height (`self-start`).
+ * its figures. On the Dashboard the card spans two columns from 3 columns on and keeps its own height (`self-start`).
  */
 export function ExpensesStructureWidget({
   overview,
@@ -46,7 +47,7 @@ export function ExpensesStructureWidget({
       action={<WidgetLink to="/analytics" search={{ month: overview.month }} label="Open analytics" />}
     >
       {overview.byCategory.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No spending this month.</p>
+        <WidgetEmpty>No spending this month.</WidgetEmpty>
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 @min-[44rem]/expenses:grid-cols-2 @min-[44rem]/expenses:items-start @min-[44rem]/expenses:gap-x-10 @7xl/expenses:grid-cols-[20rem_minmax(0,1fr)]">
           <div className="grid content-start gap-6">

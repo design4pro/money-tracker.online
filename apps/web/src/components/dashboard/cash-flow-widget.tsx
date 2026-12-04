@@ -4,6 +4,7 @@ import { CashFlowTable, chartMonths } from '~/components/cash-flow-table';
 import { TrendChart } from '~/components/charts';
 import { ChangeBadge } from '~/components/dashboard/net-worth-widget';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
+import { WidgetEmpty } from '~/components/dashboard/widget-empty';
 import { Money } from '~/components/money';
 import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
 import { percentChange, savingsRate } from '~/lib/dashboard-figures';
@@ -95,41 +96,44 @@ export function CashFlowWidget({ overview, months }: { overview: OverviewDto; mo
               </div>
             )}
           </div>
-          <dl className="@container/figures grid grid-cols-[minmax(0,1fr)] gap-1 @min-[34rem]/figures:grid-cols-3 @min-[34rem]/figures:gap-4">
-            <div className={FIGURE}>
-              <dt className="text-sm text-muted-foreground">Income</dt>
-              <dd className={FIGURE_VALUE}>
-                <Money amount={totals.income} currency={currency} flow="in" fit="100cqi" />
-              </dd>
-            </div>
-            <div className={FIGURE}>
-              <dt className="text-sm text-muted-foreground">Expenses</dt>
-              <dd className={FIGURE_VALUE}>
-                <Money amount={totals.expense} currency={currency} flow="out" fit="100cqi" />
-              </dd>
-            </div>
-            <div className={FIGURE}>
-              <dt className="text-sm text-muted-foreground">Saved</dt>
-              <dd className={`${FIGURE_VALUE} tabular-nums`}>
-                {saved === null ? (
-                  <>
-                    <span aria-hidden="true">—</span>
-                    <span className="sr-only">no income</span>
-                  </>
-                ) : saved < 0 ? (
-                  // Spending more than came in: the true minus, as on every other figure.
-                  formatChangePercent(saved)
-                ) : (
-                  formatPercent(saved)
-                )}
-              </dd>
-            </div>
-          </dl>
+          {/* The container is a wrapper: a container query never applies to the container itself. */}
+          <div className="@container/figures">
+            <dl className="grid grid-cols-[minmax(0,1fr)] gap-1 @min-[34rem]/figures:grid-cols-3 @min-[34rem]/figures:gap-4">
+              <div className={FIGURE}>
+                <dt className="text-sm text-muted-foreground">Income</dt>
+                <dd className={FIGURE_VALUE}>
+                  <Money amount={totals.income} currency={currency} flow="in" fit="100cqi" />
+                </dd>
+              </div>
+              <div className={FIGURE}>
+                <dt className="text-sm text-muted-foreground">Expenses</dt>
+                <dd className={FIGURE_VALUE}>
+                  <Money amount={totals.expense} currency={currency} flow="out" fit="100cqi" />
+                </dd>
+              </div>
+              <div className={FIGURE}>
+                <dt className="text-sm text-muted-foreground">Saved</dt>
+                <dd className={`${FIGURE_VALUE} tabular-nums`}>
+                  {saved === null ? (
+                    <>
+                      <span aria-hidden="true">—</span>
+                      <span className="sr-only">no income</span>
+                    </>
+                  ) : saved < 0 ? (
+                    // Spending more than came in: the true minus, as on every other figure.
+                    formatChangePercent(saved)
+                  ) : (
+                    formatPercent(saved)
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </div>
         </div>
         {quiet ? (
-          <p className="text-sm text-muted-foreground">
+          <WidgetEmpty link={{ to: '/transactions', label: 'Add one on Transactions' }}>
             No income or expenses in the last {overview.trend.length} months.
-          </p>
+          </WidgetEmpty>
         ) : (
           <>
             <TrendChart months={chartMonths(overview.trend)} currency={currency} className="h-48" />

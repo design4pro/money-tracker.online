@@ -33,7 +33,7 @@ const CHARTS = [
 ];
 /** Chart colours allowed below 3:1 on `base` under the Chart Text Rule (DESIGN.md, Chart). */
 const CHART_EXCEPTIONS: Record<Mode, string[]> = {
-  light: ['chart-2', 'chart-5', 'chart-other', 'chart-warning', 'chart-neutral', 'chart-disabled', 'chart-skeleton'],
+  light: ['chart-2', 'chart-5', 'chart-other', 'chart-neutral', 'chart-disabled', 'chart-skeleton'],
   dark: ['chart-skeleton'],
 };
 

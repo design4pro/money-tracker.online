@@ -44,9 +44,9 @@ async function expectMutedChartTicks(page: Page): Promise<void> {
  * chart may be a Tab stop: Recharts' accessibility layer and the pie's root layer would add ones with no visible
  * focus and no name.
  */
-async function expectChartsOutOfTabOrder(page: Page): Promise<void> {
+async function expectChartsOutOfTabOrder(page: Page, count: number): Promise<void> {
   const charts = page.locator('[role="img"][data-slot="chart"]');
-  await expect(charts).toHaveCount(2);
+  await expect(charts).toHaveCount(count);
   const tabStops = await charts.evaluateAll((elements) =>
     elements.flatMap((chart) =>
       [chart, ...chart.querySelectorAll('*')]
@@ -66,7 +66,9 @@ async function open(page: Page, path: string, heading: string): Promise<void> {
 
 /**
  * Gives the signed-in user a base currency, an account and an expense and an income for today, so the dashboard
- * and analytics draw their charts. The data goes in through the API: the screens that create it are covered by
+ * and analytics draw their charts. Every dashboard widget gets its figures too: a budget line with 30 assigned for the
+ * 40 expense (overspent), a goal half backed by the account, a credit card over its limit, and two monthly rules, one
+ * 3 days overdue and one due tomorrow. The data goes in through the API: the screens that create it are covered by
  * their own specs, and here only the pages showing it are under test.
  */
 async function seed(page: Page): Promise<void> {
@@ -88,6 +90,38 @@ async function seed(page: Page): Promise<void> {
   const transaction = { accountId: account.id, time };
   await send('POST', '/api/transactions', { ...transaction, type: 'expense', amount: '40', categoryId: food?.id });
   await send('POST', '/api/transactions', { ...transaction, type: 'income', amount: '300' });
+
+  const line = await send<{ id: string }>('POST', '/api/budget/lines', { name: 'Food', categoryIds: [food?.id] });
+  await send('PUT', `/api/budget/lines/${line.id}/assignments/${time.slice(0, 7)}`, { amount: '30' });
+  const goal = await send<{ id: string }>('POST', '/api/goals', {
+    name: 'Holiday',
+    currencyCode: 'USD',
+    targetAmount: '2520',
+    targetDate: '2030-06-30',
+  });
+  await send('PUT', `/api/goals/${goal.id}/accounts`, { accounts: [{ accountId: account.id, sharePercent: '100' }] });
+  await send('POST', '/api/accounts', {
+    name: 'Card',
+    category: 'credit-card',
+    currencyCode: 'USD',
+    initialBalance: '-1200',
+    creditLimit: '1000',
+  });
+  const now = new Date();
+  for (const [name, days] of [
+    ['Gym', -3],
+    ['Phone', 1],
+  ] as const) {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + days));
+    await send('POST', '/api/recurring', {
+      name,
+      accountId: account.id,
+      type: 'expense',
+      amount: '25',
+      unit: 'month',
+      startDate: start.toISOString().slice(0, 10),
+    });
+  }
 }
 
 /** The app pages checked with data in place, each with the checks it needs beyond axe. */
@@ -98,14 +132,20 @@ const pages: { path: string; heading: string; label: string; extra?: (page: Page
     label: 'dashboard',
     extra: async (page) => {
       await expectMutedChartTicks(page);
-      await expectChartsOutOfTabOrder(page);
+      // Cash flow, Expenses structure and Recurring.
+      await expectChartsOutOfTabOrder(page, 3);
     },
   },
   { path: '/transactions', heading: 'Transactions', label: 'transactions' },
   { path: '/accounts', heading: 'Accounts', label: 'accounts' },
   { path: '/settings/categories', heading: 'Categories', label: 'settings categories' },
   { path: '/goals', heading: 'Goals', label: 'goals with the Planning navigation' },
-  { path: '/analytics', heading: 'Analytics', label: 'analytics', extra: expectChartsOutOfTabOrder },
+  {
+    path: '/analytics',
+    heading: 'Analytics',
+    label: 'analytics',
+    extra: (page) => expectChartsOutOfTabOrder(page, 2),
+  },
 ];
 
 /** The User navigation: in the sidebar on a desktop, in the opened sheet on a phone. */

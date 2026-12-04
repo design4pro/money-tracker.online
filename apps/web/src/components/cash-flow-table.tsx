@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
+import type { CSSProperties, ReactNode } from 'react';
+import { useAmountsHidden } from '~/components/hide-amounts';
+import { AMOUNT_BOX, AMOUNT_COLUMN, Money, moneyWidthEm } from '~/components/money';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { DISPLAY_LOCALE } from '~/lib/format';
 import { monthLabel } from '~/lib/months';
@@ -44,8 +45,12 @@ function LineLabel({ children }: { children: string }) {
  * An amount's box: 10rem (`AMOUNT_BOX`) whatever the amount, at the end of its cell, so hiding amounts moves nothing
  * in any layout.
  */
-function AmountBox({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('ml-auto block w-40 shrink-0 text-right', className)}>{children}</span>;
+function AmountBox({ children, className, slot }: { children: ReactNode; className?: string; slot?: string }) {
+  return (
+    <span data-slot={slot} className={cn('ml-auto block w-40 shrink-0 text-right', className)}>
+      {children}
+    </span>
+  );
 }
 
 /**
@@ -66,6 +71,11 @@ export function CashFlowTable({
 }) {
   const trendMax = largest(overview.trend.flatMap((m) => [m.income, m.expense]));
   const worthOf = new Map(overview.netWorthTrend.map((m) => [m.month, m.netWorth]));
+  const hidden = useAmountsHidden();
+  // In's box in the two-line list: as wide as the widest In of these months would print, at most 10rem. It reads the
+  // amounts, never the Hide amounts state, so hiding them keeps the box.
+  const inEm = Math.max(0, ...overview.trend.map((m) => moneyWidthEm(m.income, currency)));
+  const inBox = { '--in-box': `min(10rem, ${inEm.toFixed(2)}em)` } as CSSProperties;
 
   return (
     // The columns have fixed widths (table-fixed), so showing or hiding amounts moves nothing. Amounts, the net
@@ -73,12 +83,16 @@ export function CashFlowTable({
     // 9rem once the bars show and take it instead. Each extra column shows only where the month still fits beside
     // it: the net worth from 52.5rem, the bars from 62.5rem. Below 41.5rem not even the month and three amounts
     // fit, so the table becomes a list and the column names stay for screen readers only. From 25rem each month
-    // takes two lines: the month and Net, then In and Out, each amount in its 10rem box after its label (In's
-    // amount at the box's left, right after its label; Net's and Out's at the row's right edge). Below 25rem
+    // takes two lines: the month and Net, then In and Out, each amount in a box after its label (In's box as wide as
+    // the widest In, at most 10rem, right after its label; Net's and Out's 10rem at the row's right edge). Below 25rem
     // two boxes no longer fit side by side, so each month takes four lines: the month, then In, Out and Net, one
     // amount a line. The table stops at 72rem, so on a wide screen the bars (at most about 19rem) stay next to their
     // figures.
-    <Table aria-label="Income and expenses by month" className="table-fixed max-w-6xl @max-[41.5rem]:block">
+    <Table
+      aria-label="Income and expenses by month"
+      className="table-fixed max-w-6xl @max-[41.5rem]:block"
+      style={inBox}
+    >
       <TableHeader className="@max-[41.5rem]:sr-only">
         <TableRow>
           <TableHead scope="col" className={cn(worthAndBars && 'w-36 @max-[62.5rem]:w-auto')}>
@@ -122,10 +136,19 @@ export function CashFlowTable({
             >
               <LineLabel>In</LineLabel>
               {/*
-                In the two-line list, In's box follows its label and its amount starts at the box's left edge, right
-                after "In", so it never reads as Out's, whose label comes next on the line.
+                In the two-line list, In's box follows its label, so its amount never reads as Out's, whose label comes
+                next on the line. The box is as wide as the widest In of the months and its amount sits at its right
+                edge, so the In amounts of every month end in one column. While hidden, "••••" sits at its left edge,
+                right after "In", so its place gives no hint of the amount's length (`data-slot="in-box"` tells the Hide amounts
+                spec that this amount keeps its box's left edge, not its own).
               */}
-              <AmountBox className="@min-[25rem]:@max-[41.5rem]:ml-0 @min-[25rem]:@max-[41.5rem]:text-left">
+              <AmountBox
+                slot="in-box"
+                className={cn(
+                  '@min-[25rem]:@max-[41.5rem]:ml-0 @min-[25rem]:@max-[41.5rem]:w-(--in-box)',
+                  hidden ? '@min-[25rem]:@max-[41.5rem]:text-left' : '@min-[25rem]:@max-[41.5rem]:text-right',
+                )}
+              >
                 <Money amount={m.income} currency={currency} fit={AMOUNT_BOX} />
               </AmountBox>
             </TableCell>

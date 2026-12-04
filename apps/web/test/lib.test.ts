@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { moneyWidthEm } from '~/components/money';
 import { parseAliases } from '~/lib/aliases';
 import { missingRateMessage, parseCreditLimit, usesCreditLimit } from '~/lib/credit-limit';
 import { monthLabel, shiftMonth } from '~/lib/months';
@@ -351,6 +352,7 @@ describe('upcomingOccurrences', () => {
     categoryId: null,
     type: 'expense',
     amount: '10',
+    refAmount: '10',
     note: null,
     unit: 'month',
     interval: 1,
@@ -417,6 +419,7 @@ describe('isOverdue', () => {
     categoryId: null,
     type: 'expense',
     amount: '10',
+    refAmount: '10',
     note: null,
     unit: 'month',
     interval: 1,
@@ -460,5 +463,19 @@ describe('cn', () => {
       '@max-3xl:text-caption @max-3xl:text-muted-foreground',
     );
     expect(cn('text-sm', 'text-caption')).toBe('text-caption');
+  });
+});
+
+describe('moneyWidthEm', () => {
+  it('budgets the text Money would print, sign and code included', () => {
+    // "USD 1,234.56": 12 characters at 0.6em is more than its glyphs' own budget (6 digits at 0.65, 3 separators at 0.3).
+    expect(moneyWidthEm('1234.56', 'USD')).toBeCloseTo(7.2, 5);
+    expect(moneyWidthEm('1234.56', 'USD', { flow: 'in' })).toBeCloseTo(7.8, 5);
+    expect(moneyWidthEm('1234.56', 'USD', { code: false })).toBeCloseTo(4.8, 5);
+    // A long run of exact decimals is budgeted by its digits: 20 digits at 0.65, the space and the point at 0.3.
+    expect(moneyWidthEm('1.1234567890123456789', 'USD', { exact: true })).toBeCloseTo(
+      0.6 * 3 + 0.3 + 0.3 + 20 * 0.65,
+      5,
+    );
   });
 });

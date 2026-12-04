@@ -1,15 +1,29 @@
 import { Link } from '@tanstack/react-router';
+import { BudgetWidget } from '~/components/dashboard/budget-widget';
 import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
+import { CreditUtilizationWidget } from '~/components/dashboard/credit-utilization-widget';
 import { DashboardGrid } from '~/components/dashboard/dashboard-grid';
 import { ExpensesStructureWidget } from '~/components/dashboard/expenses-structure-widget';
+import { GoalsWidget } from '~/components/dashboard/goals-widget';
 import { LatestTransactionsWidget } from '~/components/dashboard/latest-transactions-widget';
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
+import { RecurringWidget } from '~/components/dashboard/recurring-widget';
 
-import type { AccountDto, CategoryDto, OverviewDto, PayeeDto, TagDto, TransactionDto } from '@mt/shared';
+import type {
+  AccountDto,
+  BudgetDto,
+  CategoryDto,
+  GoalDto,
+  OverviewDto,
+  PayeeDto,
+  RecurringPaymentDto,
+  TagDto,
+  TransactionDto,
+} from '@mt/shared';
 
 /**
  * The dashboard: the chosen month's figures as a grid of widgets. Without an account there are no figures yet, so it
- * shows one message instead of four empty widgets.
+ * shows one message instead of eight empty widgets.
  */
 export function DashboardView({
   overview,
@@ -18,6 +32,10 @@ export function DashboardView({
   accounts,
   tags,
   payees,
+  budget,
+  goals,
+  rules,
+  loadedOn,
   months,
 }: {
   overview: OverviewDto;
@@ -26,6 +44,12 @@ export function DashboardView({
   accounts: AccountDto[];
   tags: TagDto[];
   payees: PayeeDto[];
+  /** The chosen month's budget; null when it could not be loaded. */
+  budget: BudgetDto | null;
+  goals: GoalDto[];
+  rules: RecurringPaymentDto[];
+  /** The UTC day the data was loaded on, `YYYY-MM-DD`: Recurring's today until the reader's own date is known. */
+  loadedOn: string;
   /** How many months the Cash flow chart covers: 12, or 6 when absent. */
   months?: 12;
 }) {
@@ -39,6 +63,7 @@ export function DashboardView({
       </p>
     );
   }
+  const currency = overview.currencyCode ?? '';
   return (
     <DashboardGrid>
       {{
@@ -54,6 +79,10 @@ export function DashboardView({
         ),
         'cash-flow': <CashFlowWidget overview={overview} months={months} />,
         'expenses-structure': <ExpensesStructureWidget overview={overview} categories={categories} />,
+        recurring: <RecurringWidget rules={rules} accounts={accounts} loadedOn={loadedOn} currency={currency} />,
+        budget: <BudgetWidget budget={budget} month={overview.month} />,
+        goals: <GoalsWidget goals={goals} />,
+        'credit-utilization': <CreditUtilizationWidget accounts={accounts} currency={currency} />,
       }}
     </DashboardGrid>
   );

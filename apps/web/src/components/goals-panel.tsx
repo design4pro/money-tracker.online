@@ -11,6 +11,7 @@ import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select'
 import { Progress } from '~/components/ui/progress';
 import { ApiError, apiSend } from '~/lib/api-client';
 import { formatDate, formatPercent } from '~/lib/format';
+import { PROGRESS_HIDDEN, PROGRESS_TEXT } from '~/lib/goal-progress';
 
 import type { AccountDto, GoalDto } from '@mt/shared';
 
@@ -19,19 +20,6 @@ interface Props {
   accounts: AccountDto[];
   onChanged: () => void | Promise<void>;
 }
-
-const PROGRESS_TEXT: Record<GoalDto['progress'], string> = {
-  no_accounts: 'No accounts linked',
-  in_progress: 'In progress',
-  reached: 'Reached',
-  overdue: 'Past the target date',
-};
-
-/**
- * While amounts are hidden, "In progress", "Reached" and "Past the target date" all read as this, so the words do not
- * tell how far a goal is or whether it was reached by its date. "No accounts linked" stays.
- */
-const PROGRESS_HIDDEN = 'Progress hidden';
 
 const ERRORS: Record<string, string> = {
   share_over_capacity: 'The shares of this account would add up to more than 100% across your goals.',

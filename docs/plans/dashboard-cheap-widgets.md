@@ -11,9 +11,19 @@ The dashboard gets four more widgets. Each one is built from data the API alread
 - **Recurring (next 30 days):** what goes out and comes in from today to 30 days ahead. A bar chart shows the money per day, and a table lists each payment. A payment that is overdue or due within three days gets a badge.
 - **Budget:** this month's budget lines. Each line shows a progress bar of spent against budgeted. An overspent line says so in words and with a minus sign, not only in colour.
 - **Goals:** each active goal's progress toward its target, and its target date.
-- **Credit utilization:** how much of the credit limits is in use, as one bar for all accounts, then a table with a row per account that has a limit. A "Credit limit" field in the account form makes this widget usable.
+- **Credit utilization:** how much of the credit limits is in use, as one bar for all accounts, then a table with a row per account that has a limit. The "Credit limit" field and the API behind it ship first, in their own PR (`feat/account-credit-limit`, see "Lead decisions"); this branch only reads `creditLimit` and `refCreditLimit` from `AccountDto`.
 
 The branch also clears the follow-up nits from PR #111. The free cell at 2560px gets the Recurring widget, and all eight widgets get a place at 1, 2, 3 and 4 columns.
+
+**Shape round done (step 7).** The section "UI" below is the settled design: layouts, states, components and copy for each widget. Where it and an older line of this plan disagree, "UI" wins.
+
+## Lead decisions (shape round)
+
+The lead answered the three open questions before the shape round:
+
+1. **The credit-limit API and the form field ship first, in a separate PR** (`feat/account-credit-limit`). That PR owns old Decision 2, Decision 8, the `account-form.tsx` / `account-panels.tsx` / API / `LedgerDO` changes, their tests, the DESIGN.md Inputs line and PARITY row 107. This branch starts after it is merged into `staging` (rebase onto it), and only consumes `AccountDto.creditLimit` and `refCreditLimit`.
+2. **Latest transactions amount column: 7.5rem**, as on Transactions (bound 11 digits), with the date moved into the caption.
+3. **Hide amounts hides the progress bars and percentages** on Budget, Goals and Credit utilization, as on the Goals page, and nothing moves.
 
 Out of scope (Phase 2 or later): Balance trend, Categories watchlist, FIRE, Customize, multi-month periods, budget pace ("ahead of plan"), upstream's "% of income" summary for subscriptions, and reached-goal toggles. Each of these needs a new API or user preferences.
 
@@ -25,13 +35,13 @@ Every brief for this branch repeats these rules:
   - `legacy/moneymatter/packages/frontend/src/components/widgets/{upcoming-payments-strip.ts,subscriptions-overview.vue,budget-widget.vue,goals-widget/index.vue,credit-utilization-widget.vue}`
   - `common/utils/account-balance.ts` (`computeCreditUsed`)
   - The new lib files say in a one-line comment which upstream widget their rules follow. `NOTICE.md` already covers ported rules ("Modifications"), so it does not change.
-- **shadcn only.** Every component this plan needs is already in `apps/web/src/components/ui`: `card`, `chart`, `table`, `badge`, `progress`, `popover`, `tooltip`, `button`, `field`, `input`. No file in `components/ui/` changes. A new colour on `Progress` comes from a class on its root (`*:data-[slot=progress-indicator]:bg-…`), never from editing `progress.tsx`.
+- **shadcn only.** Every component this plan needs is already in `apps/web/src/components/ui`: `card`, `chart`, `table`, `badge`, `progress`, `popover`, `tooltip`, `button`. No `pnpm dlx shadcn@latest add` is needed. No file in `components/ui/` changes. A new colour on `Progress` comes from a class on its root (`*:data-[slot=progress-indicator]:bg-…`), never from editing `progress.tsx`.
 - **Charts** use only shadcn `Chart` (Recharts) and follow the Chart Text Rule: every chart has a table next to it with the same figures. Set `accessibilityLayer={false}`, give the container `role="img"` and an `aria-label`, and put a `formatter` on every tooltip (`test/amount-output.test.ts`).
 - **Colour:** Kumo semantic tokens only. No palette classes, no hex values and no `dark:` colour classes (`test/colour-rules.test.ts`). The meaning of each colour:
   - `chart-income`: income, or low utilization.
   - `chart-expense`: over budget, over 70% utilization, or overdue.
   - `chart-warning`: due soon, or 40–70% utilization.
-  - `chart-neutral`: an ordinary payment.
+  - `chart-1`: an ordinary payment on the Recurring strip (its bars must reach 3:1, see DESIGN.md's Chart Text Rule).
   - Goals keep the default brand `Progress`, as on the Goals page.
 - **Money:**
   - Amounts are decimal strings, and all arithmetic on them goes through big.js. Amounts are shown only through `Money`.
@@ -40,8 +50,9 @@ Every brief for this branch repeats these rules:
 - **Hide amounts** moves nothing at any width:
   - Amounts sit in boxes whose width never depends on the amount (`table-fixed` columns, `AMOUNT_BOX`, or the width of a line).
   - Progress follows the Goals rule. While amounts are hidden, every bar is an empty `fill` track with no value and `aria-valuetext="progress hidden"`, and its percent box stays empty.
-  - Status words that give the amount away ("over budget", "over limit") go too, as Budget's "overspent" does. The status line keeps its height.
-  - Dates, counts and the "overdue" and "due" badges stay.
+  - Status words that give the amount away ("overspent", "over limit") go too, as Budget's "overspent" does. The status line keeps its height.
+  - A percent headline (Credit utilization) shows "••••" in `text-subtle`, read as "share hidden", like a masked amount.
+  - Dates, counts and the "overdue" and "due soon" badges stay. Charts stay, as on Cash flow; their tooltips mask amounts through `Money`.
 - **Time zones:** "today" is `useLocalToday()`, or the loader's `loadedOn` until hydration, as on Recurring. Overdue is `overdueBefore(today, loadedOn)`. Nothing that depends on the user's date is rendered differently by the server and the first client render.
 - **Checks:**
   - Every commit passes `pnpm -F @mt/web exec tsc --noEmit && pnpm -F @mt/web test`.
@@ -112,10 +123,10 @@ Every brief for this branch repeats these rules:
 
 ## Decisions
 
-These are made in this plan. The designer can change the shapes in the shape round, but not the data rules.
+These are made in this plan. The designer can change the shapes in the shape round, but not the data rules. Decisions 1, 2 and 8 now belong to `feat/account-credit-limit` (Lead decision 1); they stay here as the record of what that PR does.
 
 1. **No D1 migration.** The credit limit columns exist (Fact 6).
-2. **Credit limit API (an opus step, through `LedgerDO`).**
+2. **Credit limit API (an opus step, through `LedgerDO`). Moved to `feat/account-credit-limit`.**
    - `AccountDto` gains `creditLimit: string` and `refCreditLimit: string`.
    - `POST /api/accounts` converts the limit to the base currency at today's rate (`computeRefAmount`). A request may also send `refCreditLimit`, as it may send `refInitialBalance`.
    - `PATCH /api/accounts/:id` accepts `creditLimit`. It calls a new `LedgerDO.setCreditLimit({ accountId, creditLimit })`, which writes both columns inside the DO's serial queue.
@@ -125,15 +136,15 @@ These are made in this plan. The designer can change the shapes in the shape rou
    - `RecurringPaymentDto` gains `refAmount: string | null`: the amount in the base currency at the latest stored rate on or before today (`refConverter(db, userId).convert({ …, time: new Date() })`).
    - It is `null` when no rate is stored. Without a base currency it equals `amount`.
    - Every route that returns the DTO fills it in, so `toDto` becomes async or takes a converter.
-   - The chart sums `refAmount`. An occurrence with a `null` value is listed in its own currency with "No exchange rate, not in the chart", which is upstream's skip, made visible.
-4. **Recurring window.** It runs from today through today + 30, the same as the 30-day choice on the Recurring page, so the two agree. The chart has 31 day bars, today first.
+   - The chart and the headline sum `refAmount`. An occurrence with a `null` value is listed in its own currency, its account caption ends in "· no exchange rate", and a note under the table says it is not in the total or the chart: upstream's skip, made visible.
+4. **Recurring window.** It runs from today through today + 30, the same as the 30-day choice on the Recurring page, so the two agree. The chart has 31 day slots, today first. It draws what goes out (the headline's figure); income is listed in the table, not drawn (UI → Recurring).
    - **Overdue:** every unrecorded overdue occurrence is listed with its own date and an "overdue" badge, as Recurring lists them. The chart puts its amount on today's bar, as upstream does.
-   - **Due:** not overdue, and dated within 3 days of the user's today. Before hydration, "due" is not shown at all. Its badge sits in a fixed slot, so its arrival after hydration moves nothing.
-   - **Overdue beats due** on a shared day.
+   - **Due soon:** not overdue, and dated within 3 days of the user's today. Before hydration, "due soon" is not shown at all. Its badge sits in a fixed slot, so its arrival after hydration moves nothing. (The shape round renamed the badge from "due" to "due soon": every row in the list is due at some point.)
+   - **Overdue beats due soon** on a shared day.
 5. **Budget line figures**, in big.js, in `lib/budget-progress.ts`:
    - budget = assigned + carriedIn.
    - share = spent ÷ budget × 100, rounded half-up to 1 decimal, and `null` when budget ≤ 0.
-   - A line is over when `remaining < 0`. Its bar is full, its share stays as text (for example "120%"), and "over budget" is spelled out before the Left amount.
+   - A line is over when `remaining < 0`. Its bar is full, its share stays as text (for example "120%"), and "overspent" (the Budget page's word) is spelled out with the Left amount (UI → Budget).
    - Spending below 0 (refunds) gives 0%.
    - **Order:** lines over budget first (most negative `remaining` first), then the rest by share, highest first.
    - The widget shows at most 6 lines, then "{n} more on Budget".
@@ -148,53 +159,166 @@ These are made in this plan. The designer can change the shapes in the shape rou
    - Bands by share: below 40 (`chart-income`), 40 to below 70 (`chart-warning`), 70 and over (`chart-expense`). The share is always printed, so the colour only repeats it.
    - The total is Σ base used (from `refCurrentBalance`) ÷ Σ `refCreditLimit`, with no total when Σ limit is 0.
    - Rows are sorted by share, highest first, then by name.
-8. **Credit limit field.** "Credit limit" goes into the account form and the Edit account panel.
+8. **Credit limit field. Moved to `feat/account-credit-limit`.** "Credit limit" goes into the account form and the Edit account panel.
    - It is shown for the Credit card and Overdraft types. Another type keeps a non-zero limit, read-only, with a note.
    - It is optional, defaults to 0, and takes the same decimal input as "Opening balance".
-   - The designer settles the shape. This is the smallest UI that lets a user fill the widget. Open question 1 asks whether it moves to its own PR.
+   - The designer settles the shape in that PR's own shape round. This is the smallest UI that lets a user fill the widget.
 9. **What the widgets follow.** Budget follows the dashboard's month (`MonthNav`). Recurring, Goals and Credit utilization show now, whatever the month, and their captions say so, as "Most recent, all months" does on Latest transactions.
 10. **Places (all eight).** Placement keeps DOM order equal to reading order. The new widgets come after Expenses structure in the order Recurring, Budget, Goals, Credit utilization. NW is Net worth, LT Latest transactions, CF Cash flow, ES Expenses structure, RC Recurring, BU Budget, GO Goals and CU Credit utilization.
 
-    | Columns | Rows                                      |
-    | ------- | ----------------------------------------- |
-    | 1       | NW / LT / CF / ES / RC / BU / GO / CU     |
-    | 2       | NW NW / LT CF / ES CF / RC BU / GO CU     |
-    | 3       | NW LT CF / ES ES CF / RC BU BU / GO GO CU |
-    | 4       | NW NW LT CF / ES ES RC CF / BU BU GO CU   |
+    | Columns | Rows (shape round)                            |
+    | ------- | --------------------------------------------- |
+    | 1       | NW / LT / CF / ES / RC / BU / GO / CU         |
+    | 2       | NW NW / LT CF / ES CF / RC BU / GO GO / CU CU |
+    | 3       | NW LT CF / ES ES CF / RC BU BU / GO GO CU     |
+    | 4       | NW NW LT CF / ES ES RC CF / BU BU GO CU       |
+    - **Changed in the shape round:** at 2 columns Goals and Credit utilization each span both columns (the plan had `GO CU`). Goals with 6 items is about 600px tall at 25rem and Credit with 1–3 accounts about 300px, so a shared row would stretch Credit into a tall, mostly empty panel. Across both columns Goals gets its 2-column list and Credit its 4-column table.
     - At 4 columns RC fills the free cell beside Cash flow and is `self-start` there, like ES, so a 12-month Cash flow does not stretch it.
-    - The rows below Cash flow are implicit `auto` rows, and their cards stretch to the row (panels fill), so they end together.
-    - The designer may switch a bottom row to `self-start` if one card is far shorter than its neighbour.
+    - **A row in the middle of the grid stretches** (`RC BU` at 2 columns, `RC BU BU` at 3): both cards hold capped lists of about the same height (UI → heights), so they end together.
+    - **The grid's last row keeps its own height** (`self-start`): `GO GO CU` at 3 columns, `BU BU GO CU` at 4. Nothing sits below it, so a shorter card leaves no hole, only a ragged bottom edge, and never a tall empty panel. At 2 columns the last rows hold one card each, so the class does nothing there.
 
 11. **Latest transactions.**
     - The amount column becomes the Transactions "Two lines" shape:
       - a `[--amount-box:7.5rem]` box in an 8.5rem column (`w-34`);
       - `Money` with `fit="var(--amount-box)" wrap`, spanning both lines of the row;
       - the date moves into the caption ("{category or account} · {date}", the date in `<time>`).
-    - That frees 2.5rem for titles at every width.
-    - The design bound for this widget becomes 11 digits, the bound for a single transaction on Transactions. Today it is 12 digits at the floor, and that guarantee is dropped here. Open question 2 asks whether to use 8.5rem instead and keep 12 digits.
-    - The "+N" badge and the narrow count badge become `Popover` triggers (the Badge as a `button`, 24px target, 44px on coarse pointers) listing every tag of the row. This makes the names reachable by keyboard and touch. A named badge keeps its `title`.
+    - That frees 2.5rem for titles at every width (measured on staging at 1280: titles are 94px beside the 11rem column; they become about 160px).
+    - The design bound for this widget becomes 11 digits, the bound for a single transaction on Transactions (Lead decision 2). Today it is 12 digits at the floor, and that guarantee is dropped here.
+    - **Changed in the shape round:** each row's whole tag group becomes one `Popover` trigger (a `button` around the badges), not only the "+N" and count badges. A row with one long tag shows no "+N", so its truncated name would otherwise be reachable by hover alone. The popover lists every tag of the row in full. One Tab stop per row with tags (at most 6). UI → Latest transactions.
     - From 3 columns (`@6xl/dashboard`) the widget shows 6 lines, and 5 below that. The 6th line is rendered always and hidden below 3 columns, in both row layouts. The loader keeps `6 * 2` transactions.
 12. **Cash flow two-line statement.** In's box takes the width of the widest In amount of the table's months, capped at 10rem.
     - In's amount is right-aligned in it, so the In figures form a column from month to month. The box still starts 8px after "In".
     - The width comes from a pure helper next to `Money` (`moneyWidthEm(amount, currency, opts)` in `money.tsx`, from the same `budgetEm`). It is computed from the real amounts whether they are shown or hidden, so Hide amounts never changes the box.
     - While hidden, "••••" sits at the box's left edge, so its position gives no hint of the amount's length. Out's and Net's boxes are anchored at the row's right edge and do not depend on In's box.
 13. **Net worth at 320px.** Below a 21rem table, the month-end table becomes the two-line list Expenses structure uses: the month on the first line and the amount under it, in a box as wide as the row. Month names never wrap, and the amount keeps its 12-digit box.
+    - Confirmed in the shape round. The widest label, "September 2026", is 114px at the row header's 600 14px; the table needs 114 + 16 + 176 = 306px for it. That fits at 375 (311px) with 5px to spare, too little to rely on, so 21rem (336px), the Expenses structure threshold, stays: both widgets are lists on a phone, and both are tables from a 336px panel.
+
+## UI
+
+The settled design from the shape round (step 7). Class names are the intent; the implementer may reorder them. Tokens only: no hex, no palette classes, no `dark:` colour classes. Every component named here is already in `components/ui/` (`card`, `chart`, `table`, `badge`, `progress`, `popover`, `tooltip`, `button`); nothing is added and no file there changes. DESIGN.md carries the same rules in its own sections (Grids, Tables, Cards, Chart, Badges, Hide amounts).
+
+Measured on staging (60e41d8) for this round: a column's panel is 256px at 320, 311px at 375, 404px (25.25rem) at 1280, 467px (29.2rem) at 1920 and 498px (31rem) at 2560; two columns span 856, 981 and 1044px. Nothing scrolls sideways at any width. The JSON and screenshots are in the designer's worktree under `.design-review/feat-dashboard-cheap-widgets/shape/`.
+
+Compared with the MoneyMatter demo dashboard (layout only): its cards have one fixed height and scroll inside, so a Credit utilization card with one account is mostly empty. Here cards keep their own height and the lists are capped instead, with a "{n} more" link to the page that has them all. Its Recurring strip is the model for ours: outflow only, three labelled ticks, due days coloured.
+
+### Shared parts
+
+- **Headline** (Budget, Recurring, Credit): the Cash flow pattern. A caption line (`text-sm text-muted-foreground`, as on Cash flow and Net worth), the figure (`text-3xl font-semibold tabular-nums`, `Money fit="100cqi" fitMin="14px"`) on a fixed line, then one more line of its own height. The card body is `@container`, so `100cqi` is the panel's width.
+- **Empty state** (every widget, Latest transactions and Expenses structure included, so all eight agree): one sentence in `text-sm text-muted-foreground`, then an optional inline link (`text-link underline underline-offset-4`), centred in the panel: `flex min-h-32 flex-col items-center justify-center gap-1 text-center`. No icon and no button: the card's action link is already there.
+- **"{n} more on {Page}"** footer: an inline link under the list, `text-sm`, `pointer-coarse:min-h-11 pointer-coarse:inline-flex pointer-coarse:items-center`, to the page with the same month where it has one. It is not shown when nothing is left out.
+- **Row captions** (the second line of a row: an account, a date, a status) are `text-caption text-muted-foreground`, as on Latest transactions.
+- **Status words** are text first; colour only repeats them (Sign Before Colour Rule). "overspent" (Budget, the Budget page's word), "over limit" (Credit), "overdue" and "due soon" (Recurring badges). Every share is printed next to its bar.
+
+### Meter (`components/dashboard/meter.tsx`)
+
+`Meter({ label, share, tone = 'brand', percent = true, valueText })` wraps the shadcn `Progress`. **Changed in the shape round:** it reads `useAmountsHidden()` itself instead of taking a `hidden` prop, as `Money` does, so no caller can forget it.
+
+- **Layout:** `grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-2` with the bar in column 1 and the percent box (`h-5 text-right text-sm text-muted-foreground tabular-nums`) in column 2, the Goals page's box. With `percent={false}` it is the bar alone (the Credit headline, whose share is the figure above it).
+- **Tone** (a class on the `Progress` root): `bg-fill` track always. `income`, `warning` and `expense` add `*:data-[slot=progress-indicator]:bg-chart-income` (`-warning`, `-expense`); `brand` keeps the shadcn indicator (`bg-primary`). The bar is `h-2`, as the shadcn default.
+- **Value:** `Math.min(share, 100)`. Over 100 the bar is full and the percent box carries the figure ("112%").
+- **No share** (`share === null`, budget 0 with spending): an empty bar, "—" in the percent box, and `aria-valuetext` from `valueText` (Budget passes "no budget set").
+- **Hidden:** `value={null}`, no tone class (the track is `bg-fill` and the indicator is not drawn), `aria-valuetext="progress hidden"`, the percent box rendered but empty. Its size does not change, so nothing moves.
+- **Name:** `aria-label={label}` ("Food: share of budget spent"); `aria-valuetext={formatPercent(share)}` when shown.
+
+### Progress rows (Budget lines, Credit accounts)
+
+One table shape, a list below 44rem. `table-fixed`, `@container` on the wrapper.
+
+- **Table, from a 44rem table** (at 2 columns spanning both, at 3 columns Budget spans 2):
+  - Row header (free width): line 1 the name (`truncate font-medium`, `title`), with `AccountAvatar` before it on Credit; line 2 the `Meter` with its percent.
+  - Three `AMOUNT_COLUMN` columns, right-aligned, `align-top`: Budget is Spent | Budget | Left; Credit is Used | Limit | Available.
+  - The last cell's line 2 holds the status word, right-aligned, `text-caption text-danger`: "overspent" on Budget, "over limit" on Credit. It is not rendered while hidden; the line keeps its height through the meter in the row header.
+- **List, below 44rem** (every single column, and Credit at 3 and 4 columns): the row becomes `grid` with three lines.
+  - Line 1: the name (and avatar), then a 4rem status slot over the percent box, on every row: the status word (`text-caption text-danger`) when the row is over, else empty, so the word is never cut and nothing moves when amounts hide.
+  - Line 2: the `Meter` and its percent.
+  - Line 3: the label ("Left" / "Available", `text-caption text-muted-foreground`), then the amount in a 10rem box on the right (`AMOUNT_BOX`).
+  - Spent, Budget, Used and Limit are not in the list. The table's sr-only header still names them, and the full figures are one link away.
+- Budget tone: `expense` when over, `warning` from 80%, else `income`. Credit tone: its band (Decision 7).
+
+### Recurring (`recurring-widget.tsx`)
+
+- **Headline:** the caption "Going out in the next 30 days"; the figure `Money flow="out"` of Σ day `out` in the base currency; then "{n} payments · {m} overdue" in `text-sm text-muted-foreground` (n is every occurrence in the table, in or out; the overdue part is left out when m is 0). Counts are not amounts, so they stay while hidden.
+- **Chart** (shadcn `ChartContainer` + `BarChart`, `className="h-24 w-full"`): 31 day slots, today first.
+  - **Changed in the shape round: outflow only.** One series, `out`. Income is in the table and not drawn: the figure above the chart is what goes out, and two series in 31 thin slots would read as noise.
+  - `Cell` fill per day: overdue → `var(--chart-expense)`, due soon → `var(--chart-warning)`, else `var(--chart-1)`. The table's badges say the same in words.
+  - `barCategoryGap="20%"`, `radius={2}`, `minPointSize` 2 on non-zero days only. A `ReferenceLine y={0}` in `var(--border)` is the baseline, so a month with one payment still reads as a strip. No Y axis and no grid.
+  - X axis: exactly three ticks, days 0, 15 and 30 (`ticks={[d0, d15, d30]}`), reading "Today", then `formatDayMonth` ("19 Dec", "3 Jan"). The first is anchored `start`, the last `end`, so neither is clipped at 256px. Ticks are muted (`expectMutedChartTicks`).
+  - Tooltip: the day (`formatDate`) and `Money flow="out"`; masked while hidden, as on Cash flow.
+  - `accessibilityLayer={false}`, `role="img"`, `aria-label="Going out by day, next 30 days"`.
+- **Table** "Recurring payments in the next 30 days", `table-fixed`, in the order of `upcomingOccurrences` (overdue first, then by date). **Changed in the shape round: capped at 5 rows.** A daily rule would otherwise give 31 rows and a 1,500px card.
+  - From a 28rem table: Date (`w-26`; `<time>` on line 1, the badge slot on line 2) | Name (free; the rule's name `truncate` with `title`, the account in `text-caption text-muted-foreground` under it) | Amount (`AMOUNT_COLUMN`, right; `Money flow` of `refAmount` in the base currency).
+  - Below 28rem (every phone): line 1 the date, then the amount in a 10rem box on the right; line 2 the name, full width; line 3 the account, then the badge slot (`w-16`, right). The existing "Date and amount, then name" shape, with the badge slot added.
+  - **Badges:** `Badge variant="danger"` "overdue", `variant="warning"` "due soon", in a slot that is always rendered (`h-5`), so a badge that arrives after hydration moves nothing.
+  - **No exchange rate** (`refAmount === null`): `Money` of `amount` in the account's currency, and the account caption ends in " · no exchange rate".
+  - **The rest row** (a `tfoot` row when more than 5 occurrences are in the window): the link "{k} more on Recurring" with "through {formatDate(through)}" under it, and in the amount column Σ of the rest going out (`Money flow="out"`), with Σ of the rest coming in under it (`Money flow="in"`, `text-sm`) when not 0. With the headline, the table then carries every figure the chart draws; this is the documented exception to the Chart Text Rule (DESIGN.md).
+  - **Note** under the table when any occurrence has no rate: "{k} payments in other currencies are not in the total or the chart: no exchange rate is stored yet." (`text-sm text-muted-foreground`).
+- **Empty:** no rules: "No recurring payments yet." with "Add one on Recurring"; rules but nothing in the window: "Nothing is due in the next 30 days." No headline, chart or table in either.
+
+### Budget (`budget-widget.tsx`)
+
+- **Headline:** the caption "Left in {monthLabel}", or "Overspent in {monthLabel}" when shown and `totals.remaining < 0` (always "Left in …" while hidden). The figure is `Money` of `totals.remaining` as a level (red, "−"). Then the total's `Meter` with its percent (label "Budget: share spent", tone by the line rule).
+- **Lines:** the progress rows above, from `dashboardLines` (at most 6).
+- **Footer:** "{n} more on Budget" (to `/budget?month=`), then "Not in any line: {Money}" in `text-sm text-muted-foreground` when `unbudgeted ≠ 0`.
+- **Empty:** "No budget for {monthLabel}." with "Set up a budget" (`/budget?month=`). **Error** (`budget === null`): "The budget could not be loaded." The other widgets still render.
+
+### Goals (`goals-widget.tsx`)
+
+- The caption "Active goals" above a `ul` (named by it) that has 2 columns from a 36rem panel (`grid gap-x-6 gap-y-5 @xl:grid-cols-2`), so at 2 columns (spanning both) and at 3 columns (spanning 2) it is two columns of goals.
+- Each `li` is `@container`, four lines:
+  - Line 1: the name, `truncate font-medium` with `title`.
+  - Line 2: the `Meter`, tone `brand`, share `goal.percent`, label "{name}: progress".
+  - Line 3: "{backed} of {target}" on one line from a 22rem item; below that the backed amount on one line and "of {target}" on the next. Each `Money` in the goal's currency, `fit` to its line less the words.
+  - Line 4: the status from `PROGRESS_TEXT` on the left (`text-caption text-muted-foreground`; `PROGRESS_HIDDEN` while hidden, except "No accounts linked"), and "Target {formatDate}" in `<time>` on the right when the goal has a date.
+  - When a linked account has `rateMissing`: a fifth line, "An account has no exchange rate yet and counts as zero."
+- **Footer:** "{n} more on Goals". **Empty:** "No active goals." with "Set a goal".
+
+### Credit utilization (`credit-utilization-widget.tsx`)
+
+- **Headline:** the caption "In use now". The figure is the total share as text (`text-3xl font-semibold tabular-nums`, `formatPercent`). When more is in use than the limits (big.js on the amounts, not the rounded share), "over limit" follows it in `text-sm text-danger`; exactly at the limit it reads 100% with no word. With no total: "—" and an sr-only "no total". While hidden: "••••" in `text-subtle`, read as "share hidden", the width of the figure line unchanged (the line is fixed height and the figure left-aligned).
+- Then a `Meter` with `percent={false}` and the band's tone.
+- Then a `dl` of Used, Limit and Available in the base currency (the Cash flow figure pattern): one row each below 34rem, three columns from 34rem. Available = limit − used, below 0 as a level ("−").
+- **Rows:** the progress rows above, in each account's own currency, sorted by share (Decision 7). There is no cap: credit accounts are few.
+- **Empty:** "No accounts with a credit limit." with "Set a limit on Accounts" (`/accounts`).
+
+### Latest transactions (`latest-transactions-widget.tsx`)
+
+- **Amount:** an 8.5rem column (`w-34`, `[--amount-box:7.5rem]`), `Money fit="var(--amount-box)" wrap`, `align-top`, spanning both lines of the row (Lead decision 2).
+- **Caption:** "{category or account} · {date}". The label part is `min-w-0 truncate`, the `<time>` is `shrink-0`, so the date is never cut.
+- **Narrow third line stays** below a 24rem table: two columns at 375 would leave a title of about 85px. The third line holds only the amount, full width.
+- **Tags: the whole tag group is one Popover trigger** (`PopoverTrigger asChild` on a `button type="button"`, `group/tags relative inline-flex min-w-0 rounded-full`, the 3px focus ring of `Badge`):
+  - `after:absolute after:-inset-y-1` gives a 24px target with a mouse; `pointer-coarse:after:-inset-y-3` gives 44px on touch.
+  - Its badges get `group-hover/tags:bg-accent`, so the group reads as one control.
+  - Its name is its visible text (WCAG 2.5.3): "household, work, +2 more tags", or "3 tags" for the narrow count badge, or the tag's name alone for a single tag.
+  - `PopoverContent align="start" className="w-auto max-w-[min(20rem,calc(100vw-2rem))] p-3"`, `aria-label="Tags of {title}"`. A `PopoverTitle` "Tags", then a `ul` of outline badges, each `whitespace-normal wrap-anywhere`, so a long tag is shown whole.
+  - Esc and outside click close it; focus returns to the trigger (Radix). At most one Tab stop per row.
+- **6 lines from 3 columns:** the 6th row gets `hidden @6xl/dashboard:table-row`, and in the narrow layout `@6xl/dashboard:grid` (whatever display the narrow row uses).
+- Measured effect at 1280: titles go from 94px to about 160px.
+
+### Cash flow In box and Net worth at 320
+
+- Decision 12 and Decision 13 stand as written. Staging at 1280 measures the In right edges at 926, 988, 934 and 897px, a 91px spread; after the change they agree within 1px.
+
+### Heights at 1280 (two columns, 404px panels)
+
+Estimates for the seeded data, so the stretched middle rows do not open a hole: Recurring (headline 96 + chart 96 + 5 rows and the rest row about 290) ≈ 560px; Budget (headline 110 + 6 list rows of 3 lines about 380 + footer 40) ≈ 600px. They end within one row of each other; the shorter panel's extra space falls below its last row, not inside a figure. Goals and Credit span both columns, so their heights are their own.
 
 ## Changes
 
-All paths are under `apps/web/src/` unless noted. **UI** marks work for the designer (shape before the implementer, polish after). **API/DB** marks work for the implementer alone. **Opus** marks the step that goes through `LedgerDO`.
+All paths are under `apps/web/src/` unless noted. Where a widget entry below and the section "UI" disagree, "UI" wins. **UI** marks work for the designer (shape before the implementer, polish after). **API/DB** marks work for the implementer alone. **Opus** marks the step that goes through `LedgerDO`.
 
 ### `packages/shared/src/index.ts` (API/DB)
 
-- `AccountDto`: add `creditLimit: string` and `refCreditLimit: string` (decimal strings; `'0'` = no limit).
+- `AccountDto` gains `creditLimit: string` and `refCreditLimit: string` in `feat/account-credit-limit` (with its 18 fixtures). This branch reads them.
 - `RecurringPaymentDto`: add `refAmount: string | null`, with a doc comment naming the rule from Decision 3.
-- **Consumers:** the type changes break every test fixture that builds these DTOs. `AccountDto` fixtures are in 7 files under `apps/web/test` (`sidebar`, `hide-amounts`, `dashboard-widgets`, `filter-bar`, `components`, `account-groups`, `forms`, 18 objects). `RecurringPaymentDto` fixtures are in `forms.test.tsx`, `lib.test.ts` and `apps/api/test/api.test.ts`. Add the fields there; do not make them optional.
+- **Consumers:** `RecurringPaymentDto` fixtures are in `forms.test.tsx`, `lib.test.ts` and `apps/api/test/api.test.ts`. Add the field there; do not make it optional.
 
 ### `apps/api/src/routes/recurring.ts` (API/DB)
 
 - Every response fills `refAmount` (Decision 3). Build one `refConverter` per request, not one per rule.
 
-### `apps/api/src/routes/accounts.ts`, `apps/api/src/ledger-do.ts`, `apps/api/src/lib/revalue.ts`, `packages/ledger/src/revalue.ts` (API/DB, **opus**)
+### `apps/api/src/routes/accounts.ts`, `apps/api/src/ledger-do.ts`, `apps/api/src/lib/revalue.ts`, `packages/ledger/src/revalue.ts` (API/DB, **opus**). Moved to `feat/account-credit-limit`.
+
+This branch makes none of these changes. They are kept as the record of what that PR does. `AccountDto.creditLimit` and `refCreditLimit` arrive with it.
 
 - **Create:**
   - `createBody` gains optional `refCreditLimit`.
@@ -210,18 +334,18 @@ All paths are under `apps/web/src/` unless noted. **UI** marks work for the desi
   - `ApplyRevalueInput` gains `refCreditLimit: string`, and the account `UPDATE` in `applyRevalue` sets `ref_credit_limit` with the other mirrors.
   - `revalueUser` converts `account.creditLimit` at `new Date()`. When the rate is missing, it passes the old value and counts the account in `skipped`.
 
-### `components/account-form.tsx`, `components/account-panels.tsx` (UI)
+### `components/account-form.tsx`, `components/account-panels.tsx` (UI). Moved to `feat/account-credit-limit`.
 
-- Add the "Credit limit" field (Decision 8). The panel sends `creditLimit` only when it changed. The 422 for a missing rate shows through the existing `FormError`, with the same text as the opening-balance case.
+- That PR adds the "Credit limit" field (Decision 8). The panel sends `creditLimit` only when it changed. The 422 for a missing rate shows through the existing `FormError`, with the same text as the opening-balance case.
 
 ### New: `lib/payment-days.ts`
 
 Pure, using big.js, no React.
 
 - `paymentDays(occurrences: Occurrence[], from: string, through: string, today: string | null): PaymentDay[]` returns one entry per day from `from` to `through`.
-  - Each entry is `{ date, out: string, in: string, state: 'overdue' | 'due' | null, unconverted: number }`.
+  - Each entry is `{ date, out: string, in: string, state: 'overdue' | 'due-soon' | null, unconverted: number }`.
   - An overdue occurrence counts on `from`.
-  - `due` is set only when `today !== null` and the date is ≤ `addDays(today, 3)`.
+  - `due-soon` is set only when `today !== null` and the date is ≤ `addDays(today, 3)`.
   - Sums come from `refAmount`. An occurrence with `refAmount === null` adds to `unconverted` instead.
 - `DUE_SOON_DAYS = 3`.
 - One-line comment: the rules follow MoneyMatter's upcoming-payments strip.
@@ -244,7 +368,12 @@ Pure, using big.js, no React.
 - `utilizationShare(used: string, limit: string): number | null`.
 - `utilizationBand(share: number): 'low' | 'medium' | 'high'`.
 - `creditRows(accounts: AccountDto[]): CreditRow[]`, sorted.
-- `creditTotal(rows): { used: string; limit: string; share: number | null }`, in the base currency from the `ref*` fields.
+- Each `CreditRow` carries `available` = limit − used (big.js; below 0 when over the limit), for the Available column (UI → Progress rows).
+- `creditTotal(rows): { used: string; limit: string; available: string; share: number | null }`, in the base currency from the `ref*` fields.
+
+### `lib/format.ts`
+
+- Add `formatDayMonth(value: string): string` ("19 Dec"), `DISPLAY_LOCALE`, `day: 'numeric', month: 'short'`, for the Recurring chart's ticks. Unit test next to `formatDate`.
 - One-line comment: the rules follow MoneyMatter's credit utilization widget.
 
 ### `components/money.tsx` (shared; every amount in the app)
@@ -262,110 +391,46 @@ Pure, using big.js, no React.
 
 ### New: `components/dashboard/meter.tsx` (UI)
 
-`Meter({ label, share, tone, hidden })` wraps the shadcn `Progress`. Budget, Goals and Credit utilization all use it.
-
-- **Tone** (a root class): `income | warning | expense | brand`, mapped to `*:data-[slot=progress-indicator]:bg-chart-…` and the `bg-fill` track. `brand` keeps the defaults.
-- **Value:** `Math.min(share ?? 0, 100)`. Over 100 the bar is full and the text carries the figure.
-- **Percent box:** a fixed `w-16` box at the line's end, `tabular-nums`, with `formatPercent(share)`. Empty while hidden.
-- **Hidden:** `value={null}`, `bg-fill`, `aria-valuetext="progress hidden"`, no tone (the Goals rule).
-- **Accessible name:** `aria-label={label}` (for example "Food: share of budget spent"), and `aria-valuetext={formatPercent(share)}` when shown.
+- As in UI → Meter. It reads `useAmountsHidden()` itself. Budget, Goals and Credit utilization use it.
 
 ### `components/dashboard/widget-card.tsx` (UI)
 
 - `WidgetLink.to` adds `'/recurring' | '/budget' | '/goals'`. `search` stays `{ month }`, which Budget uses.
 - **Consumers:** all eight widgets.
 
+### New: `components/dashboard/widget-empty.tsx` (UI)
+
+- `WidgetEmpty({ children, link? })`: the empty state from UI → Shared parts. Used by the four new widgets, and by Latest transactions and Expenses structure in place of their current empty paragraphs (same words, now centred). See open question 9.
+
 ### New: `components/dashboard/recurring-widget.tsx` (UI)
 
 - Title "Recurring". Action: `WidgetLink` to `/recurring`, "Open recurring".
 - **Props:** `rules`, `accounts`, `loadedOn`. Inside: `today = useLocalToday()`, `from = today ?? loadedOn`, `through = addDays(from, 30)`, `before = overdueBefore(today, loadedOn)`, and `occurrences = upcomingOccurrences(rules, before, through)`.
-- **Headline:**
-  - The caption is "Next 30 days".
-  - The figure is the total going out: `Money flow="out"` of Σ day `out`, in the base currency, `fit="100cqi" fitMin="14px"`, on a fixed line.
-  - A second, caption-sized line: "{n} payments · {m} overdue". The overdue part is left out when m is 0. Counts are not amounts, so they stay while hidden.
-- **Chart:** a shadcn `BarChart` of `paymentDays(…)`, `className="h-32"`.
-  - Series `out` with a `Cell` fill per day: overdue → `chart-expense`, due → `chart-warning`, else `chart-neutral`.
-  - Series `in`: `chart-income`.
-  - X axis: the day as "4 Dec", `interval="equidistantPreserveStart"`, with today's tick reading "Today".
-  - `minPointSize={2}` on non-zero days, so small payments show beside rent.
-  - Tooltip `formatter` through `Money`.
-  - `accessibilityLayer={false}`, `role="img"`, `aria-label="Recurring payments by day, next 30 days"`.
-- **Table:** "Recurring payments in the next 30 days", `table-fixed`, one row per occurrence, in the order of `upcomingOccurrences`.
-  - **Date:** `w-26`, `<time>`, then the status badge in a fixed slot under it: `Badge variant="danger"` "overdue", or `variant="warning"` "due".
-  - **Name:** free width. The rule's name, truncated with a `title`, and the account under it in caption style.
-  - **Amount:** `AMOUNT_COLUMN`, right.
-    - Normally `Money flow` of `refAmount` in the base currency.
-    - With `refAmount === null`: `Money` of `amount` in the account's currency, and the caption "No exchange rate, not in the chart".
-  - Below a 24rem table it becomes the existing "Date and amount, then name" list shape (DESIGN.md, Tables).
-- **Empty states:**
-  - No rules: "No recurring payments yet.", with the link "Add one on Recurring".
-  - Rules, but nothing in the window: "Nothing is due in the next 30 days." (the Recurring page's words). No chart and no table.
-- **Note under the table** when `unconverted > 0`: "{k} payments in other currencies are not in the chart: no exchange rate is stored yet."
+- Headline, chart (outflow only, three ticks), table (cap 5 and the rest row), badges, note and empty states: UI → Recurring.
 
 ### New: `components/dashboard/budget-widget.tsx` (UI)
 
 - Title "Budget". Action: `WidgetLink` to `/budget` with `{ month }`, "Open budget".
 - **Props:** `budget: BudgetDto | null`, `month`.
-- **Headline:**
-  - The caption is `monthLabel(month)`.
-  - The figure is `Money` of `totals.remaining` (a level: red with "−" when below 0), `fit="100cqi" fitMin="14px"`.
-  - The words after it are "left", or "over budget" when below 0. While hidden, "left" shows for every budget, so the words do not give it away.
-  - A second line holds a `Meter` for the totals (spent ÷ (assigned + carriedIn)).
-- **Lines:** a table "Budget lines", `table-fixed`, one row per line from `dashboardLines`.
-  - The row header is the name (truncated with a `title`), with the `Meter` on the line under it and its percent at the bar's end.
-  - Spent is `Money` in `AMOUNT_COLUMN`, with "of {budget}" `Money` in caption style under it.
-  - Left is `Money` in `AMOUNT_COLUMN`. On an over line, "over budget" is spelled out before it (gone while hidden).
-  - Below a width the designer picks (about 30rem), the row takes the statement shape (DESIGN.md, Tables): name and bar, then "Spent … of …" and "Left …" on lines of their own.
-  - Tone is `expense` when over, `warning` from 80% (DESIGN.md: "near a limit"), else `income`.
-- **"{n} more on Budget"** is a link when `more > 0`.
-- **"Not in any line: {Money}"** shows in caption style when `unbudgeted ≠ 0`.
-- **Empty and error states:**
-  - No lines: "No budget for {month label}.", with "Set up a budget" linking to `/budget?month=`.
-  - `budget === null`: "The budget could not be loaded." The other widgets still render.
+- Headline, progress rows, footer, empty and error states: UI → Budget and UI → Progress rows.
 
 ### New: `components/dashboard/goals-widget.tsx` (UI)
 
 - Title "Goals". Action: `WidgetLink` to `/goals`, "Open goals".
 - **Props:** `goals`.
-- A caption above the list: "Active goals". A `ul` named "Active goals" holds one `li` per goal from `dashboardGoals`:
-  - **Line 1:** the name (truncated, `title`), and the status text from `PROGRESS_TEXT` at the right (`PROGRESS_HIDDEN` while hidden, except "No accounts linked").
-  - **Line 2:** `Meter` with tone `brand`, its share `goal.percent`, and the label "{name}: progress".
-  - **Line 3:** "{backed} of {target}". Each amount is `Money` in the goal's currency, in a box as wide as the line less its words, as on the Goals cards.
-  - **Line 4** (only with a target date): "Target {formatDate}" in `<time>`.
-  - When any linked account has `rateMissing`, a caption on the item says "An account has no exchange rate yet and counts as zero."
-- From a 36rem panel the list has 2 columns (`@xl`), as upstream does.
-- **"{n} more on Goals"** is a link when `more > 0`.
-- **Empty:** "No active goals.", with "Set a goal" linking to `/goals`.
+- List, items, footer and empty state: UI → Goals.
 
 ### New: `components/dashboard/credit-utilization-widget.tsx` (UI)
 
 - Title "Credit utilization". Action: `WidgetLink` to `/accounts`, "Open accounts".
 - **Props:** `accounts`, `currency` (base).
-- **Headline:**
-  - The caption is "In use now".
-  - The figure is the total share as text (`text-3xl`, `formatPercent`). It is "—" with an sr-only "no limit" when there is no total.
-  - Then "{used} of {limit}" (`Money`, base currency) on a fixed line.
-  - Then a `Meter` with the band's tone.
-  - "over limit" is spelled out after the share when it is ≥ 100.
-  - While hidden, the share, the meter and "over limit" are hidden (the Goals rule).
-- **Table:** "Credit accounts", `table-fixed`, one row per `creditRows` account, in the account's own currency.
-  - Account: row header, `AccountAvatar` plus the name, truncated with a `title`.
-  - Used: `Money`, `AMOUNT_COLUMN`.
-  - Limit: `Money`, `AMOUNT_COLUMN`, from `@2xl` only. Below that it becomes "of {limit}" in caption style under Used.
-  - Share: a `Meter` over the row's second line, its percent in `w-16`.
-  - Below 24rem the row becomes a two-line list shape (name and share, then the amounts).
-- **Empty:** "No accounts with a credit limit.", with "Set a limit on Accounts" linking to `/accounts`.
+- Headline, `dl`, progress rows and empty state: UI → Credit utilization and UI → Progress rows.
 
 ### `components/dashboard/latest-transactions-widget.tsx` (UI)
 
-- `LATEST_COUNT` is now 6, and `LATEST_NARROW_COUNT = 5`. The 6th item's row gets `hidden @6xl/dashboard:table-row`, and in the narrow (`@max-[24rem]`) row layout `@6xl/dashboard:block`. The implementer checks both layouts in the browser.
-- The amount column, the date in the caption and the tag popovers follow Decision 11.
-  - `NARROW_ROW` and `NARROW_TEXT` stay for the third-line layout below 24rem, but the date is now in the caption, so the third line holds only the amount.
-  - The designer confirms whether the narrow third line is still needed at 7.5rem.
-- `MoreTags` and the narrow count badge become `<Popover><PopoverTrigger asChild><Badge asChild variant="outline"><button type="button" aria-label="{n} more tags: …">`.
-  - The popover lists every tag of the row as a list of outline badges.
-  - Esc closes it and focus returns to the trigger (Radix default).
-  - Each trigger is one Tab stop, so at most 6 extra Tab stops per page.
+- `LATEST_COUNT` is now 6, and `LATEST_NARROW_COUNT = 5`. The 6th row is hidden below 3 columns in both row layouts (UI → Latest transactions). The implementer checks both layouts in the browser.
+- The amount column, the date in the caption and the tag-group popover follow Decision 11 and UI → Latest transactions. `MoreTags` and the narrow count badge are folded into one `TagGroup` trigger per row.
+- `NARROW_ROW` and `NARROW_TEXT` stay for the third-line layout below 24rem; the third line holds only the amount.
 - **Consumer:** `routes/_app/dashboard.tsx` reads `LATEST_COUNT` for the loader slice.
 
 ### `components/dashboard/net-worth-widget.tsx` (UI)
@@ -375,16 +440,18 @@ Pure, using big.js, no React.
 ### `components/dashboard/expenses-structure-widget.tsx`
 
 - Line 21, comment: "On the Dashboard the card spans two columns from 3 columns on and keeps its own height (`self-start`)."
+- Its empty paragraph becomes `WidgetEmpty` (same words), as in Latest transactions.
 
 ### `components/dashboard/dashboard-grid.tsx` (UI)
 
 - `DashboardWidgetId` adds `'recurring' | 'budget' | 'goals' | 'credit-utilization'`.
 - `DASHBOARD_LAYOUT` in DOM order, with literal classes (Decision 10). Suggested place strings; the implementer verifies them with the layout spec:
   - recurring: `@min-[120rem]/dashboard:col-start-3 @min-[120rem]/dashboard:row-start-2 @min-[120rem]/dashboard:self-start`
-  - budget: `@6xl/dashboard:col-span-2`
-  - goals: `@6xl/dashboard:col-span-2 @min-[120rem]/dashboard:col-span-1`
-  - credit-utilization: `''`
-  - The four existing entries are unchanged. Auto-placement fills the rest in DOM order; check that it gives the table in Decision 10 at every column count.
+  - budget: `@6xl/dashboard:col-span-2 @min-[120rem]/dashboard:self-start`
+  - goals: `self-start @3xl/dashboard:col-span-2 @min-[120rem]/dashboard:col-span-1`
+  - credit-utilization: `self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-1`
+  - The four existing entries are unchanged. Auto-placement fills the rest in DOM order. The designer traced it by hand at 2, 3 and 4 columns and it gives the table in Decision 10; the layout spec confirms it.
+  - Goals and Credit are always in the last row (or alone in their row at 1 and 2 columns), so `self-start` on them is safe at every width. Budget is `self-start` only at 4 columns, where it is in the last row; at 2 and 3 columns it stretches with Recurring.
 - Update the doc comment's layout list to the table in Decision 10.
 
 ### `components/dashboard-view.tsx`
@@ -409,15 +476,33 @@ Pure, using big.js, no React.
 - `at(day)` becomes `at(day, index)`: `T09:${mm}:00Z`, from a per-day counter in creation order, so same-day transactions have distinct, increasing times.
 - `created` records the time and type.
 - `newest` sorts by time, newest first, and picks the labelled rows from expenses only. The salary never gets a payee.
-- Data for the new widgets:
-  - `creditLimit: '3000.00'` on the Overdraft line, with a −1,200 balance.
-  - One EUR recurring payment on Holiday savings. Locally its `refAmount` is `null` when no EUR→PLN rate is stored, which exercises the "not in the chart" note.
-  - A Transport line already over budget (kept).
-  - `--extreme`:
-    - a credit card with an 11-digit limit and a 12-digit balance below zero;
-    - a budget line with 11-digit assigned and spent amounts;
-    - a goal with a 12-digit target;
-    - a daily recurring rule, so 31 rows fill the window.
+- **Seed requirements from the shape round.** Every field a widget shows is in the seed, with its extreme. The base seed must show each state at a glance; `--extreme` adds the longest values.
+  - **Recurring:**
+    - Record the past occurrences of most rules (the seed's rules start in July to November, so about 25 overdue occurrences show today). Leave 1–2 rules with one unrecorded past occurrence, so "overdue" shows without filling the table.
+    - One rule due within 3 days (a "due soon" badge), one income rule in the window (the rest row's "in"), and one EUR rule on Holiday savings with no EUR→PLN rate stored for today, so its `refAmount` is `null` (the "no exchange rate" caption and the note). If the seed's stored EUR rate makes it convertible, use a currency with no rate (for example a USD account with the USD rate left out of the latest day), and say which in `SKILL.md`.
+    - More than 5 occurrences in the window, so the rest row shows.
+    - `--extreme`: a daily rule (31 occurrences), and a rule with a 12-digit amount on an account with a long, unbroken name.
+  - **Budget** (the current month and the two before it):
+    - 8 or more lines, so "{n} more on Budget" shows (2 more).
+    - One line over (Transport, kept), one at 80–99% (the warning tone), one with assigned 0 and some spending (share "—", "overspent"), and one well under.
+    - Spending outside every line, so "Not in any line" is not 0.
+    - `--extreme`: a line with 11-digit assigned and spent and a long, unbroken name.
+  - **Goals:**
+    - 7 or more active goals, so "{n} more on Goals" shows; one paused goal (left out).
+    - One past its target date (overdue), one reached, one with no linked accounts, one with no target date, and one linked to the EUR Holiday account with no rate (`rateMissing`).
+    - `--extreme`: a 12-digit target and a long, unbroken name.
+  - **Credit utilization**, one account per band and state:
+    - a card at about 15% (low);
+    - an EUR card at about 55% (medium), so its row is in EUR and `refCreditLimit` differs from `creditLimit`;
+    - a card at about 92% (high);
+    - the Overdraft with limit 3,000 and balance −3,360 (112%, "over limit");
+    - a card with a positive balance (used 0, 0%);
+    - an excluded account and an archived account, each with a limit (both left out).
+    - `--extreme`: an 11-digit limit with a 12-digit negative balance.
+    - Until `feat/account-credit-limit` merges, the seed sends `creditLimit` on create only, as it does for the card today.
+  - **Latest transactions:** the newest 6 rows, at distinct same-day times, include one with a single long tag, one with 3 or more tags, one with a payee and no category, and, in `--extreme`, an 11-digit amount.
+  - **Cash flow:** In amounts of different lengths across the 6 months (already true).
+  - **Net worth:** September within the 6 months (true until the end of February 2027; after that, the widest label is whichever month is longest in the window, and the check reads it from the page).
 - Update `SKILL.md` to say what the seed now covers.
 
 ### Docs
@@ -427,14 +512,10 @@ Pure, using big.js, no React.
   - Line 451: "Analytics looks and behaves as before, except the accepted two-line Cash flow table from 25rem to 41.5rem."
 - **DESIGN.md:**
   - Layout, Grids: the eight-widget table (Decision 10) replaces the four-widget one. Remove "the free cell is the next slot".
-  - Tables, Two lines: Latest transactions now has the 7.5rem amount, the date in the caption and tag popovers; it shows 6 lines from 3 columns.
-  - Two-line statement: In is right-aligned in a box as wide as the widest In.
-  - Money, "At the floor": Latest transactions' bound is 11 digits.
-  - Money, Hide amounts: dashboard Budget, Goals and Credit utilization follow the Goals progress rule, and "over budget" and "over limit" go while hidden.
-  - Chart: the Recurring chart's colours and ticks.
-  - Inputs: the Credit limit field.
+  - Done in the shape round (step 7), on this branch: Grids (eight widgets, row rules), Tables (Latest transactions, Progress rows, Recurring widget list, Net worth list), Two-line statement, Money ("At the floor", Hide amounts), Chart (the Recurring strip, the capped-table exception), Cards (widget empty state, footer, percent headline), Badges ("overdue", "due soon"), Dates (day and month ticks), and the `meter` component. Step 19 updates them only where the build differs.
+  - Inputs, the Credit limit field: in `feat/account-credit-limit`.
 - **`docs/cloudflare-port/PARITY.md`** (Polish without diacritics, as the file uses):
-  - Row 107: "limit kredytowy w `AccountDto`, formularzu konta i edycji (przez `LedgerDO`); `ref_credit_limit` przeliczany przy zmianie waluty bazowej". The status stays W toku if the account summaries are still missing.
+  - Row 107: updated by `feat/account-credit-limit`, not here.
   - Row 230: remove "wykorzystanie kredytu, cykliczne 30 dni" from the missing list, and add "budzet, cele" to the done list.
   - Section 9: note `refAmount` on `GET /recurring`.
 
@@ -442,7 +523,7 @@ Pure, using big.js, no React.
 
 Write the tests in each step first. Each step is one or more commits that pass the checks in Constraints.
 
-0. **Branch and baseline.** Cut `feat/dashboard-cheap-widgets` from `origin/staging`.
+0. **Branch and baseline.** `feat/dashboard-cheap-widgets` exists (cut from f5b0916 for the shape round). After `feat/account-credit-limit` merges into `staging`, rebase this branch onto `origin/staging`, so `AccountDto.creditLimit` and `refCreditLimit` are there before step 12.
    - Seed review-env (`node .claude/skills/review-env/seed.mts <url>`, and again with `--extreme`).
    - Screenshot `/dashboard`, `/analytics`, `/accounts` and the sidebar edge at 320, 375, 1280, 1920 and 2560, light and dark.
 1. **Nits with no UI change** (implementer):
@@ -454,19 +535,19 @@ Write the tests in each step first. Each step is one or more commits that pass t
 3. **Recurring `refAmount`** (API/DB):
    - Tests first, in `apps/api/test/api.test.ts` "recurring payments": same currency as the base, a foreign currency with a stored rate (converted and rounded to the base decimals), no rate (`null`), and no base currency (equals `amount`), on GET, POST and PATCH.
    - Then `packages/shared` and `routes/recurring.ts`, and update the web fixtures.
-4. **Credit limit through `LedgerDO`** (API/DB, **opus implementer**):
+4. **Credit limit through `LedgerDO`. Moved to `feat/account-credit-limit`** (Lead decision 1). Kept as the record of that PR's tests:
    - Tests first:
      - `api.test.ts` "accounts": POST with a limit in the base currency; in another currency with a rate (converted) and without one (422 unless `refCreditLimit` is sent); a limit of 0 needs no rate; PATCH `creditLimit` updates both columns, another user's account is a 404, and a negative value is a 422.
      - `ledger-do.test.ts`: `setCreditLimit` is serialized with `revalue` (start a revaluation, set a limit, and the final `ref_credit_limit` matches the new limit at the new base rate).
      - `packages/ledger/test/ledger.test.ts`: `applyRevalue` writes `ref_credit_limit`.
      - The settings test where the base currency changes: `refCreditLimit` follows the new base.
    - Then the code from Changes. `AccountDto` gains both fields; update the web fixtures.
-5. **Credit limit field** (UI: designer shape → implementer):
+5. **Credit limit field. Moved to `feat/account-credit-limit`.**
    - Tests first: `test/forms.test.tsx` covers the field shown for Credit card and Overdraft, sent on create, sent on edit only when changed, and the 422 message.
    - Then `account-form.tsx` and `account-panels.tsx`.
 6. **Pure libs** (implementer): `lib/payment-days.ts`, `lib/budget-progress.ts`, `lib/goal-progress.ts` (with the move from `goals-panel.tsx`), `lib/credit-utilization.ts` and `moneyWidthEm`. Unit tests come first (see Tests).
-7. **Designer shape round** for the four widgets, the Latest transactions amount and tags, the Cash flow In box and the Net worth list at 320. The output is class-level notes per file in the plan's PR thread. The data rules in Decisions are fixed.
-8. **`Meter` and `WidgetLink`** (UI): component tests first.
+7. **Designer shape round. Done:** the section "UI", Decision 10's grid, Decisions 11 to 13, the seed requirements, and the DESIGN.md sections, committed on this branch.
+8. **`Meter`, `WidgetLink` and `WidgetEmpty`** (UI): component tests first.
 9. **Recurring widget** (UI): component tests first, then the widget.
 10. **Budget widget** (UI): component tests first, then the widget.
 11. **Goals widget** (UI): component tests first, then the widget. `GoalsPanel` tests pass unchanged after the string move.
@@ -475,9 +556,9 @@ Write the tests in each step first. Each step is one or more commits that pass t
 14. **Latest transactions** (UI): tests first (6 items, the date in the caption, a popover with all tags reachable by keyboard), then the widget and the loader slice.
 15. **Cash flow In box** (UI, shared with Analytics): tests first (the In box's inline width from the widest In; unchanged while hidden), then `cash-flow-table.tsx`. Check Analytics at the same widths as step 0.
 16. **Net worth at 320** (UI): test first, then the widget.
-17. **Sidebar handle ring** (UI, timeboxed): reproduce, fix, and tighten `sidebar-resize.spec.ts`, or record it as out of scope in the PR.
+17. **Sidebar handle ring** (UI, timeboxed): reproduce, fix, and tighten `sidebar-resize.spec.ts`, or record it as out of scope in the PR. Outcome: not reproduced. The focused edge's 3px line shows in the `sidebar-ring` colour at 768, 1280 and 2560px in both schemes and is on top along its whole height, so no class changed; `sidebar-resize.spec.ts` now checks the width, the colour (polled past the transition) and the hit test at the top, middle and bottom, in light and dark.
 18. **e2e** (tester): update and add the specs under Tests. Time each test, and split any that takes 10s or more.
-19. **Docs**: DESIGN.md and PARITY.md.
+19. **Docs**: DESIGN.md where the build differs from the shape round, and PARITY.md (row 230, section 9).
 20. **Designer polish, then review.** Take after screenshots at step 0's widths and modes with both seeds. Then the verifier and ui-critic run (the colour grep, no `components/ui` edits, no new dependency, money through big.js), then the full checks, then the PR into `staging`. The PR body asks the user to merge it because of the seed change.
 
 ## Tests
@@ -489,9 +570,9 @@ Write the tests in each step first. Each step is one or more commits that pass t
 - A monthly payment due in 10 days lands on day 10, and the window has 31 days.
 - A weekly payment repeats on 5 days.
 - An overdue payment counts on day 0 with `overdue`, and its later occurrences keep their own days.
-- `due` is set for days 0 to 3 only when `today` is known, and never before hydration (`today = null`).
-- Overdue beats due on day 0, in either input order.
-- Income goes to `in` and expenses to `out`.
+- `due-soon` is set for days 0 to 3 only when `today` is known, and never before hydration (`today = null`).
+- Overdue beats due soon on day 0, in either input order.
+- Income goes to `in` and expenses to `out` (the chart draws `out` only; `in` feeds the rest row).
 - Sums use big.js: `'0.1' + '0.2'` gives `'0.3'`, and two 12-digit amounts lose no precision.
 - A `null` `refAmount` counts in `unconverted` and in no sum.
 - A Jan 31 monthly rule lands on Feb 28 and then Mar 31 (through `nextOccurrenceAfter`).
@@ -519,40 +600,46 @@ Write the tests in each step first. Each step is one or more commits that pass t
 - Band edges: 39.9 is low, 40 is medium, 69.9 is medium, 70 is high.
 - Archived, excluded and limit-0 accounts are left out.
 - The total uses the `ref*` fields across two currencies.
+- `available` is limit − used per row and in the total, below 0 at 112%.
 - With no limits the total share is `null`.
 
-`test/lib.test.ts`: add `moneyWidthEm` cases. `"USD 1,234.56"` equals `budgetEm` of the same text, and the result does not depend on the Hide amounts state.
+`test/lib.test.ts`: `formatDayMonth('2026-12-19')` is "19 Dec". Add `moneyWidthEm` cases. `"USD 1,234.56"` equals `budgetEm` of the same text, and the result does not depend on the Hide amounts state.
 
 `test/dashboard-widgets.test.tsx` (new blocks):
 
 - **`Meter`:**
   - Shown: `aria-valuenow` capped at 100, the percent text, and the tone class.
-  - Hidden: no `aria-valuenow`, `aria-valuetext="progress hidden"`, an empty percent box, and no tone class.
+  - `share === null`: "—" and the caller's `aria-valuetext`.
+  - Hidden (through the Hide amounts provider, not a prop): no `aria-valuenow`, `aria-valuetext="progress hidden"`, an empty percent box, and no tone class.
+- **`WidgetEmpty`:** the sentence and the link.
 - **`RecurringWidget`:**
   - Rendered with fake timers set to a day whose `useLocalToday` differs from `loadedOn`.
-  - It shows the headline "Going out" sum, one bar chart (`role="img"` with its name) and the table rows in order.
+  - The headline "Going out in the next 30 days" sum and "{n} payments · {m} overdue".
+  - One bar chart (`role="img"`, "Going out by day, next 30 days") with one series; its three ticks read "Today", day 15 and day 30.
+  - At most 5 table rows in order; with more, the rest row's "{k} more on Recurring" link, "through {date}" and its out and in sums.
   - An overdue row gets the "overdue" badge.
-  - A row due tomorrow gets "due" after hydration, and no badge in the server render (render with the hydrated flag off, then on).
-  - The `null` `refAmount` row shows "No exchange rate, not in the chart" and the note under the table.
+  - A row due tomorrow gets "due soon" after hydration, and an empty badge slot in the server render (render with the hydrated flag off, then on).
+  - The `null` `refAmount` row's account caption ends in "· no exchange rate", and the note under the table.
   - Both empty states.
 - **`BudgetWidget`:**
-  - The headline "left" and the "over budget" variants with "−" in the text.
-  - The over line spells "over budget" and shows "120%".
-  - "{n} more on Budget".
-  - "Not in any line".
+  - The headline "Left in {month}" and "Overspent in {month}" with "−" in the text.
+  - The over line spells "overspent" and shows "120%"; the assigned-0 line shows "—".
+  - Table columns Spent, Budget and Left (in jsdom both shapes are in the DOM; assert by role and name).
+  - "{n} more on Budget" and "Not in any line".
   - The empty state and the `null` error state.
-  - Hidden: no percent, no "over budget", and every meter hidden.
-- **`GoalsWidget`:** the order, "{backed} of {target}", "Target {date}", the status text, the rate-missing caption and the empty state. Hidden: `PROGRESS_HIDDEN` and every meter hidden.
+  - Hidden: "Left in {month}" for an over budget, no percent, no "overspent", and every meter hidden.
+- **`GoalsWidget`:** the order, "{backed} of {target}", "Target {date}", the status text, the rate-missing line, "{n} more on Goals" and the empty state. Hidden: `PROGRESS_HIDDEN` and every meter hidden.
 - **`CreditUtilizationWidget`:**
-  - The headline share, "of" and the limit, and the rows sorted by share.
-  - "over limit" at 112%.
+  - The headline share, the Used, Limit and Available terms, and the rows sorted by share.
+  - "over limit" at 112%, in the headline and on the row.
   - The account currency is used per row.
+  - "—" with "no total" when no row has a base value.
   - The empty state.
-  - Hidden: the share, the meter and "over limit" are hidden.
+  - Hidden: the share reads "••••" (named "share hidden"), and the meters and "over limit" are hidden.
 - **`LatestTransactionsWidget`** (updated):
   - 6 items are rendered and the 6th row has the 3-column class.
-  - The date is in the caption.
-  - The "+N" badge is a button that opens a popover listing every tag.
+  - The caption is "{category or account} · {date}" with the date in `<time>`.
+  - A row's tag group is one button, named by its visible text; it opens a popover listing every tag in full. A row with one tag has a button too; a row without tags has none.
   - The "lists at most five lines" test becomes "renders six lines, the sixth only from 3 columns".
 - **`CashFlowTable`:** the In box's `--in-box` is set from the widest In and is the same while hidden.
 - **`NetWorthWidget`:** the month cell keeps one line (no `whitespace-normal`) and gets the narrow list classes.
@@ -563,19 +650,17 @@ Write the tests in each step first. Each step is one or more commits that pass t
 - Hidden: no `/[A-Z]{3}\s\d/` anywhere in the view.
 - `describe('Money colour')` moves here (step 1).
 
-`test/forms.test.tsx`: the Credit limit field (step 5).
-
-API (`apps/api/test/api.test.ts`, `ledger-do.test.ts`) and ledger (`packages/ledger/test/ledger.test.ts`): as in steps 3 and 4.
+API (`apps/api/test/api.test.ts`): as in step 3. The credit-limit form, API, `LedgerDO` and ledger tests are in `feat/account-credit-limit`.
 
 `test/amount-output.test.ts`, `test/colour-rules.test.ts` and `test/tokens.test.ts` pass unchanged. They cover the new files on their own.
 
 ### e2e (Playwright)
 
-Each test runs in under 10 seconds. Data goes in through `/api` (the `sharedUser` and `client.send` pattern), never through forms, except the one form test in `accounts.spec.ts`.
+Each test runs in under 10 seconds. Data goes in through `/api` (the `sharedUser` and `client.send` pattern), never through forms.
 
 **`e2e/dashboard.spec.ts`**: extend the seed with:
 
-- a credit card with limit 1,000 and balance −600, plus an overdraft with limit 500 and balance −450;
+- a credit card with limit 1,000 and balance −600, plus an overdraft with limit 500 and balance −450 (`creditLimit` through the API from `feat/account-credit-limit`);
 - a budget line "Food" assigned 30 (so the 40 expense is over) and "Fun" assigned 100;
 - an active goal backed 50% with a target date;
 - a monthly rule due tomorrow and one 3 days overdue.
@@ -583,17 +668,17 @@ Each test runs in under 10 seconds. Data goes in through `/api` (the `sharedUser
 Then add these tests:
 
 1. **The four new widgets show their figures.**
-   - Recurring: the "overdue" and "due" badges, the "Recurring payments by day, next 30 days" chart, and table rows.
-   - Budget: "Food" with "over budget", a "−" Left amount and "133.3%".
+   - Recurring: the "overdue" and "due soon" badges, the "Going out by day, next 30 days" chart, and table rows.
+   - Budget: "Food" with "overspent", a "−" Left amount and "133.3%".
    - Goals: "50%" and "Target …".
    - Credit utilization: the total "70%" (1,050 of 1,500), the overdraft row first at "90%", and the card at "60%".
 2. **Widget links.** "Open recurring", "Open budget" (with `?month=`), "Open goals" and "Open accounts".
 3. **Budget follows the month.** "Previous month" shows "No budget for {month}."; Recurring, Goals and Credit stay the same.
-4. **Latest transactions tags.** Tab to the "+N" button and press Enter: a popover lists every tag. Esc returns focus to the button. A tap does the same with `hasTouch`.
+4. **Latest transactions tags.** Tab to a row's tag group and press Enter: a popover lists every tag. Esc returns focus to the trigger. A tap does the same with `hasTouch`, and the trigger's hit area is at least 44px high on a coarse pointer.
 
 **`e2e/local-today.spec.ts`**: add tests under `test.use({ timezoneId })`, one per zone:
 
-- `America/Los_Angeles`: a rule due on the local today shows "due" and not "overdue" on the dashboard, though the UTC day is later.
+- `America/Los_Angeles`: a rule due on the local today shows "due soon" and not "overdue" on the dashboard, though the UTC day is later.
 - `Pacific/Kiritimati` (UTC+14): a rule due on the UTC today is "overdue" only if it is before the local today.
 - Both check `watchHydration(page)` has no errors, and the Recurring row count matches `/recurring` at 30 days.
 
@@ -603,6 +688,8 @@ Then add these tests:
 - `layoutAt` gets the rows and spans from Decision 10 for 1280, 1920 and 2560.
 - 320 and 375 stack eight in DOM order.
 - Recurring sits at row 2, column 3 at 2560, and keeps its height (`self-start`) at 12M.
+- At 1280 (2 columns) Goals and Credit utilization each span both columns.
+- The last row's cards keep their own height at 1920 and 2560 (`self-start`): no card in it is taller than its content by more than 1px. Recurring and Budget end together at 1280 and 1920.
 - One test per width, so each stays under 10s.
 - The 11- and 12-digit block covers the new widgets: every `[data-slot="money"]` stays inside its box (the existing check), and nothing scrolls sideways at 320, 375, 1280, 1920 and 2560.
 - Latest transactions: every title is at least 80px wide (or its full width) beside its tags. Check that titles are wider at 1280 than on staging; the PR records the before and after numbers.
@@ -613,11 +700,9 @@ Then add these tests:
 
 - The dashboard table count rises from 4 to 7: Net worth, Latest transactions, Cash flow, Expenses structure, Recurring, Budget and Credit accounts. Goals is a list.
 - At 375, 1280 and 2560, compare the box of every `[data-widget]`, headline, figure, meter, Recurring badge slot and table cell, hidden against shown.
-- At 1280, hidden: `#main` has no `FIGURE`, and there is no "over budget" or "over limit" text. Every `[data-slot="progress"]` has no `aria-valuenow`. Badges and dates stay.
+- At 1280, hidden: `#main` has no `FIGURE`, and there is no "overspent" or "over limit" text. Every `[data-slot="progress"]` has no `aria-valuenow`. The Credit headline reads "••••". Badges, dates and counts stay.
 
 **`e2e/a11y.spec.ts`**: the dashboard row keeps `expectMutedChartTicks` and `expectChartsOutOfTabOrder`, which now cover the Recurring chart. axe runs at 375 and 1280 in both colour schemes, with amounts shown and hidden. No new violations.
-
-**`e2e/accounts.spec.ts`**: add a Credit card with a limit through the form, edit the limit, and see it on the dashboard's Credit utilization.
 
 **`e2e/sidebar-resize.spec.ts`** (if step 17 fixes it): after the keyboard focuses the handle, `elementFromPoint` at the `::after` centre returns the handle, and the `::after` background colour equals the computed `--sidebar-ring`, in light and dark.
 
@@ -648,14 +733,14 @@ Then add these tests:
   - A slip would show as a `ConcurrencyError` on base-currency change, or as a stale `ref_credit_limit`. The settings test catches the second.
 - **Fixture churn.** Adding required DTO fields breaks about 20 fixtures in 10 test files. That is expected, and typecheck finds them all.
 - **The Cash flow In box on Analytics.** The two-line statement is shared. Step 15 compares Analytics screenshots at 25–41.5rem panel widths, and `hide-amounts.spec.ts` keeps the tooltip test.
-- **Hide amounts leaks.** A full red bar or "over budget" would give hidden amounts away. The Goals rule applies to all meters; the unit tests and `hide-amounts.spec.ts` check it.
+- **Hide amounts leaks.** A full red bar, "overspent" or "over limit" would give hidden amounts away. The Goals rule applies to all meters; the unit tests and `hide-amounts.spec.ts` check it.
 - **Hydration.** Recurring changes its window and labels after hydration in time zones away from UTC, as the Recurring page does. Badges sit in fixed slots, so nothing moves. Rows can be added or removed at the window's edges, which is accepted, as on Recurring. The `local-today.spec.ts` checks and `watchHydration` catch a mismatch.
 - **Tall widgets.**
-  - A daily rule gives Recurring 31 rows, and many budget lines are capped at 6. The `--extreme` seed covers both.
+  - A daily rule gives Recurring 31 occurrences (5 rows and the rest row), and budget lines and goals are capped at 6. The `--extreme` seed covers both.
   - At 2560, Recurring beside a 12M Cash flow is `self-start`, so it never stretches.
-  - If the bottom rows look uneven, the designer can make them `self-start` (Decision 10).
-- **Latest transactions at 7.5rem.** 12-digit amounts no longer fit at 12px. This is accepted as outside the bound (open question 2). The extreme layout check uses 11 digits for this widget.
-- **The popover adds Tab stops** (at most 6). Rows without hidden tags add none.
+  - The grid's last row is `self-start` (Decision 10); Recurring is capped at 5 rows and a rest row.
+- **Latest transactions at 7.5rem.** 12-digit amounts no longer fit at 12px. This is accepted as outside the bound (Lead decision 2). The extreme layout check uses 11 digits for this widget.
+- **The popover adds Tab stops** (at most 6, one per row with tags). Rows without tags add none.
 - **Seed timing.** If `seed.mts` runs near midnight UTC, `dayOf(0, …)` can still clamp to today. The distinct times fix only the order within a day.
 - **The sidebar ring fix** could need `components/ui/sidebar.tsx`. If so, it moves out of scope (step 17) and the PR lists it.
 - **Upstream drift.** Overdue counting differs from upstream on purpose: we list every unrecorded occurrence, as Recurring does. The PR says so.
@@ -664,18 +749,19 @@ Then add these tests:
 
 - [ ] Branched from `origin/staging`. The PR goes into `staging`, and its body asks the user to merge (seed change).
 - [ ] `/dashboard` shows eight `WidgetCard` regions in DOM order: Net worth, Latest transactions, Cash flow, Expenses structure, Recurring, Budget, Goals, Credit utilization.
-- [ ] The places match the table in Decision 10 at 1, 2, 3 and 4 columns (`dashboard-layout.spec.ts` at 320, 375, 1280, 1920 and 2560, at 6M and 12M). The 2560 free cell holds Recurring.
-- [ ] Recurring shows the 31-day chart and the table with the same figures, plus "overdue" and "due" badges from the time-zone-safe helpers. There are no hydration errors in `America/Los_Angeles` or `Pacific/Kiritimati`.
-- [ ] Budget follows the month. Overspent lines say "over budget" with a "−" amount and the percent as text.
+- [ ] The places match the table in Decision 10 at 1, 2, 3 and 4 columns (`dashboard-layout.spec.ts` at 320, 375, 1280, 1920 and 2560, at 6M and 12M). The 2560 free cell holds Recurring. No card is a tall, mostly empty panel.
+- [ ] Recurring shows the 31-day outflow chart; the headline, the 5 rows and the rest row carry its figures. "overdue" and "due soon" badges come from the time-zone-safe helpers. There are no hydration errors in `America/Los_Angeles` or `Pacific/Kiritimati`.
+- [ ] Budget follows the month. Overspent lines say "overspent" with a "−" amount and the percent as text.
 - [ ] Goals shows active goals with progress, "{saved} of {target}", the status and target dates.
-- [ ] Credit utilization shows the total and a table per account. 100% and over reads "over limit".
-- [ ] The credit limit can be set when creating and editing an account. `AccountDto` has `creditLimit` and `refCreditLimit`, and `refCreditLimit` follows the base currency.
-- [ ] **No D1 migration.** The credit-limit writes go through `LedgerDO`.
+- [ ] Credit utilization shows the total and a table per account. More in use than the limit (compared on the amounts with big.js, not the rounded share) reads "over limit"; exactly at the limit it reads 100% with no word.
+- [ ] Credit utilization reads `creditLimit` and `refCreditLimit` from `AccountDto` as `feat/account-credit-limit` ships them; this branch adds no API or form change for them.
+- [ ] **No D1 migration.**
 - [ ] Every chart has a table, no chart is a Tab stop (`a11y.spec.ts`), and every progress bar prints its figure.
-- [ ] Hide amounts moves no widget, figure, meter, badge slot or table cell at 375, 1280 or 2560 (`hide-amounts.spec.ts`). Meters and over words are hidden, and dates and badges stay.
+- [ ] Hide amounts moves no widget, figure, meter, badge slot or table cell at 375, 1280 or 2560 (`hide-amounts.spec.ts`). Meters, percentages and over words are hidden, the Credit headline reads "••••", and dates, counts and badges stay.
 - [ ] Light and dark: axe shows no new violations at 375 and 1280, and the chart ticks are muted in both modes.
 - [ ] Extreme data (11–12 digit amounts, long names, a daily rule): nothing overflows its box and nothing scrolls sideways from 320 to 2560, in light and dark.
-- [ ] Empty states: no accounts (one message), no rules, nothing due, no budget lines, no active goals, no credit limits, and a budget that failed to load.
+- [ ] Empty states: no accounts (one message), no rules, nothing due, no budget lines, no active goals, no credit limits, and a budget that failed to load. Each is centred in its panel with its link.
+- [ ] Every tag of a Latest transactions row is reachable by keyboard and touch through its tag group (one Tab stop per row).
 - [ ] Every PR #111 nit is done:
   - the comment;
   - the `dashboard-grid.md` lines;
@@ -690,11 +776,19 @@ Then add these tests:
 - [ ] Only `components/ui` components are used, no file in it changed, and `package.json` has no new dependency.
 - [ ] No palette, hex or `dark:` colour classes. `formatMoney` is used only in `money.tsx`. All money arithmetic uses big.js.
 - [ ] Every new or changed e2e test runs in under 10 seconds.
-- [ ] DESIGN.md (Grids, Tables, Money, Chart, Inputs) and PARITY.md (rows 107 and 230, section 9) are updated.
+- [ ] DESIGN.md matches the build (the shape round wrote Grids, Tables, Money, Chart, Cards, Badges, Dates and the `meter` component) and PARITY.md (row 230, section 9) is updated.
 - [ ] `pnpm format:check && pnpm typecheck && pnpm test && pnpm -F @mt/web e2e` pass.
 
 ## Open questions for the user
 
-1. Should the Credit limit field in the account form (Decision 8) stay in this PR, or ship as its own PR first (roadmap Phase 4 P0, "credit limit and account summaries")? Without the field, users cannot fill the widget except through the API.
-2. Latest transactions amount: a 7.5rem box (as on Transactions, bound 11 digits) or 8.5rem (keeps today's 12-digit guarantee, 1rem less room for titles)? The plan assumes 7.5rem.
-3. While Hide amounts is on, the plan hides progress bars and percentages on Budget, Goals and Credit utilization (the Goals rule), so an over-budget or over-limit state does not show. Is that right, or should the percentages stay visible as on Cash flow's "Saved"?
+Questions 1 to 3 were answered by the lead before the shape round (see Lead decisions 1 to 3).
+
+1. ~~Credit limit field in this PR or its own?~~ Its own PR, first: `feat/account-credit-limit`.
+2. ~~Latest transactions amount: 7.5rem or 8.5rem?~~ 7.5rem, bound 11 digits.
+3. ~~Progress bars and percentages while hidden?~~ Hidden, as on Goals; nothing moves.
+4. **Recurring capped at 5 rows with a rest row.** The table no longer lists every day the chart draws; the rest row gives their sums and links to Recurring. DESIGN.md records it as an exception to the Chart Text Rule. Accept, or list every occurrence (a daily rule makes a 1,500px card)?
+5. **Recurring chart draws outflow only** (the plan had an `in` series). Income is listed in the table and summed in the rest row. Accept?
+6. **"due soon" instead of "due"** for the badge within 3 days. Accept?
+7. **"overspent" instead of "over budget"** on Budget, the Budget page's word. Accept?
+8. **Recurring page vs widget:** the widget shows "overdue" as a badge in a slot under the date; the Recurring page shows it as a caption in `text-destructive`. Should the page move to the badge in a later PR, so the two agree?
+9. **Empty states of Latest transactions and Expenses structure** move to the centred `WidgetEmpty` with the same words, so all eight widgets agree. In scope here, or a follow-up?

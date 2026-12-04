@@ -9,10 +9,53 @@ let auth: Cookie[] = [];
 const LONG_PAYEE = 'Swimming club Delfin Warszawa - Ursynow branch, pool entrance from the car park';
 const TAGS = ['household', 'work', 'reimbursable-for-the-company-trip-to-lisbon', 'kids', 'shared'];
 
+/** The UTC day `days` from today, as `YYYY-MM-DD`. */
+function daysFromToday(days: number): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + days))
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * Gives Recurring, Budget, Goals and Credit utilization something to show: a monthly rule of `amount` due in 5 days
+ * on `accountId`, a "Food" line (Food & drinks) with `amount` assigned this month, a goal of `amount` with a date, and a
+ * credit card at `-amount` of a `limit` limit.
+ */
+async function seedNewWidgets(client: Api, accountId: string, food: string | undefined, amount: string, limit: string) {
+  await client.send('POST', '/api/recurring', {
+    name: 'Rent',
+    accountId,
+    type: 'expense',
+    amount,
+    unit: 'month',
+    interval: 1,
+    startDate: daysFromToday(5),
+  });
+  const { month } = await client.get<{ month: string }>('/api/budget');
+  const line = await client.send('POST', '/api/budget/lines', { name: 'Food', categoryIds: [food] });
+  await client.send('PUT', `/api/budget/lines/${line.id}/assignments/${month}`, { amount });
+  const goal = await client.send('POST', '/api/goals', {
+    name: 'Bike',
+    currencyCode: 'USD',
+    targetAmount: amount,
+    targetDate: daysFromToday(200),
+  });
+  await client.send('PUT', `/api/goals/${goal.id}/accounts`, { accounts: [{ accountId, sharePercent: '10' }] });
+  await client.send('POST', '/api/accounts', {
+    name: 'Card',
+    category: 'credit-card',
+    currencyCode: 'USD',
+    initialBalance: `-${amount}`,
+    creditLimit: limit,
+  });
+}
+
 /**
  * USD as the base currency and a Wallet of 1,000. Today: a 300 income, a 40 Food & drinks expense at "Lidl" tagged
  * "household" and "work", and a 12 expense at a payee of 80 characters with five tags, one of them 42 characters long.
- * Yesterday: a 5 expense tagged "kids" with no payee.
+ * Yesterday: a 5 expense tagged "kids" with no payee. Recurring, Budget, Goals and Credit utilization get 100 each
+ * (`seedNewWidgets`), the card's limit 1,000.
  */
 test.beforeAll(async ({ browser }) => {
   ({ cookies: auth } = await sharedUser(browser, async (client) => {
@@ -36,6 +79,7 @@ test.beforeAll(async ({ browser }) => {
       'work',
     ]);
     await label(await createTransaction(client, { accountId, amount: '12', categoryId: food }), LONG_PAYEE, TAGS);
+    await seedNewWidgets(client, accountId, food, '100', '1000');
   }));
 });
 
@@ -44,7 +88,26 @@ test.beforeEach(async ({ context }) => {
 });
 
 type Box = { x: number; y: number; width: number; height: number };
-type Id = 'net-worth' | 'latest-transactions' | 'cash-flow' | 'expenses-structure';
+type Id =
+  | 'net-worth'
+  | 'latest-transactions'
+  | 'cash-flow'
+  | 'expenses-structure'
+  | 'recurring'
+  | 'budget'
+  | 'goals'
+  | 'credit-utilization';
+
+const IDS: Id[] = [
+  'net-worth',
+  'latest-transactions',
+  'cash-flow',
+  'expenses-structure',
+  'recurring',
+  'budget',
+  'goals',
+  'credit-utilization',
+];
 
 /** Each widget's box, rounded to whole pixels, in the order the widgets come in the page. */
 async function widgets(page: Page): Promise<[Id, Box][]> {
@@ -84,7 +147,7 @@ async function expectLayout(
 ) {
   await page.setViewportSize({ width, height: 900 });
   await gotoHydrated(page, months === 12 ? '/dashboard?months=12' : '/dashboard');
-  await expect(page.locator('[data-widget]')).toHaveCount(4);
+  await expect(page.locator('[data-widget]')).toHaveCount(8);
   const boxes = await widgets(page);
   expect(rows(boxes), `rows at ${width}px`).toEqual(expected);
 
@@ -109,6 +172,28 @@ async function expectLayout(
   return { box, grid };
 }
 
+/**
+ * How far below its content each card reaches: from the bottom of the last thing in its body to the body's bottom edge,
+ * less the body's padding. A card that keeps its own height has 0; a card stretched by its row has the extra space.
+ */
+async function slack(page: Page): Promise<Record<Id, number>> {
+  const entries = await page.locator('[data-widget]').evaluateAll((cards) =>
+    cards.map((card) => {
+      const body = card.querySelector<HTMLElement>('[data-slot="card-content"]')!;
+      const last = body.lastElementChild!.getBoundingClientRect().bottom;
+      const end = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom);
+      return [(card as HTMLElement).dataset.widget, end - last] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as Record<Id, number>;
+}
+
+/** The cards in `ids` are no taller than their content (to 1px). */
+async function expectOwnHeight(page: Page, ids: Id[], label: string) {
+  const extra = await slack(page);
+  for (const id of ids) expect(extra[id], `${label}: ${id} keeps its own height`).toBeLessThanOrEqual(1);
+}
+
 /** The page and `#main` never scroll sideways. */
 async function expectNoSidewaysScroll(page: Page, label: string) {
   const overflow = await page.evaluate(() =>
@@ -117,27 +202,43 @@ async function expectNoSidewaysScroll(page: Page, label: string) {
   expect(overflow, `sideways scroll at ${label}`).toEqual([0, 0]);
 }
 
-test('on a phone the widgets stack in one column and the page never scrolls sideways', async ({ page }) => {
-  for (const width of [320, 375]) {
+for (const width of [320, 375]) {
+  test(`at ${width}px the eight widgets stack in one column and the page never scrolls sideways`, async ({ page }) => {
     await expectLayout(
       page,
       width,
-      [['net-worth'], ['latest-transactions'], ['cash-flow'], ['expenses-structure']],
-      { 'net-worth': 1, 'latest-transactions': 1, 'cash-flow': 1, 'expenses-structure': 1 },
+      IDS.map((id) => [id]),
+      Object.fromEntries(IDS.map((id) => [id, 1])) as Record<Id, number>,
       1,
     );
     await expectNoSidewaysScroll(page, `${width}px`);
-  }
-});
+    // Net worth's month ends are a two-line list on a phone, and no month name wraps.
+    const months = await page
+      .getByRole('table', { name: 'Net worth at month end' })
+      .getByRole('rowheader')
+      .evaluateAll((headers) =>
+        headers.map((header) => {
+          const range = document.createRange();
+          range.selectNodeContents(header);
+          return [header.textContent, new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size];
+        }),
+      );
+    expect(months.length, `Net worth months at ${width}px`).toBe(6);
+    for (const [month, lines] of months) expect(lines, `${month} on one line at ${width}px`).toBe(1);
+  });
+}
 
 /**
  * From 2 columns Cash flow, the tallest widget, takes the last column and two rows; the others fill the columns beside
  * it. Expenses structure is under the first row at the grid's left edge, and keeps its own height beside a 12-month
- * Cash flow, which reaches below it. Widgets in the first row are as tall as each other.
+ * Cash flow, which reaches below it. Widgets in the first row are as tall as each other. Checks 12 months, then 6, and
+ * returns the 6-month layout, the page left on it.
  */
 async function expectCashFlowBeside(page: Page, width: number, firstRow: Id[]) {
-  for (const months of [6, 12] as const) {
-    const { box, grid } = await expectLayout(page, width, ...layoutAt[width]!, months);
+  let six: Awaited<ReturnType<typeof expectLayout>> | undefined;
+  for (const months of [12, 6] as const) {
+    const layout = await expectLayout(page, width, ...layoutAt[width]!, months);
+    const { box, grid } = layout;
     const label = `${width}px, ${months} months`;
     const cashFlow = box['cash-flow'];
     const expenses = box['expenses-structure'];
@@ -155,46 +256,118 @@ async function expectCashFlowBeside(page: Page, width: number, firstRow: Id[]) {
     expect(Math.max(...heights) - Math.min(...heights), `${label}: first row's cards equally tall`).toBeLessThanOrEqual(
       1,
     );
+    if (months === 12 && width >= 2560) await expectOwnHeight(page, ['recurring'], label);
+    six = layout;
   }
+  return six!;
 }
 
+/** The rows (by top edge, Cash flow's two rows counted at its top), the spans and the column count per width. */
 const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
   1280: [
-    [['net-worth'], ['latest-transactions', 'cash-flow'], ['expenses-structure']],
-    { 'net-worth': 2, 'latest-transactions': 1, 'cash-flow': 1, 'expenses-structure': 1 },
+    [
+      ['net-worth'],
+      ['latest-transactions', 'cash-flow'],
+      ['expenses-structure'],
+      ['recurring', 'budget'],
+      ['goals'],
+      ['credit-utilization'],
+    ],
+    {
+      'net-worth': 2,
+      'latest-transactions': 1,
+      'cash-flow': 1,
+      'expenses-structure': 1,
+      recurring: 1,
+      budget: 1,
+      goals: 2,
+      'credit-utilization': 2,
+    },
     2,
   ],
   1920: [
-    [['net-worth', 'latest-transactions', 'cash-flow'], ['expenses-structure']],
-    { 'net-worth': 1, 'latest-transactions': 1, 'cash-flow': 1, 'expenses-structure': 2 },
+    [
+      ['net-worth', 'latest-transactions', 'cash-flow'],
+      ['expenses-structure'],
+      ['recurring', 'budget'],
+      ['goals', 'credit-utilization'],
+    ],
+    {
+      'net-worth': 1,
+      'latest-transactions': 1,
+      'cash-flow': 1,
+      'expenses-structure': 2,
+      recurring: 1,
+      budget: 2,
+      goals: 2,
+      'credit-utilization': 1,
+    },
     3,
   ],
   2560: [
-    [['net-worth', 'latest-transactions', 'cash-flow'], ['expenses-structure']],
-    { 'net-worth': 2, 'latest-transactions': 1, 'cash-flow': 1, 'expenses-structure': 2 },
+    [
+      ['net-worth', 'latest-transactions', 'cash-flow'],
+      ['expenses-structure', 'recurring'],
+      ['budget', 'goals', 'credit-utilization'],
+    ],
+    {
+      'net-worth': 2,
+      'latest-transactions': 1,
+      'cash-flow': 1,
+      'expenses-structure': 2,
+      recurring: 1,
+      budget: 2,
+      goals: 1,
+      'credit-utilization': 1,
+    },
     4,
   ],
 };
 
+/** Recurring and Budget share a row in the middle of the grid, so it stretches them and they end together. */
+function expectEndTogether(box: Record<Id, Box>, label: string) {
+  const end = (id: Id) => box[id].y + box[id].height;
+  expect(Math.abs(end('recurring') - end('budget')), `${label}: Recurring and Budget end together`).toBeLessThanOrEqual(
+    1,
+  );
+}
+
 test('at 1280px the grid has two columns, Cash flow beside Latest transactions and Expenses structure', async ({
   page,
 }) => {
-  await expectCashFlowBeside(page, 1280, ['net-worth']);
-  const { box } = await expectLayout(page, 1280, ...layoutAt[1280]!);
+  const { box } = await expectCashFlowBeside(page, 1280, ['net-worth']);
   expect(box['expenses-structure'].x, 'Expenses structure under Latest transactions').toBe(
     box['latest-transactions'].x,
   );
+  expectEndTogether(box, '1280px');
+  // Goals and Credit utilization each span both columns, one under the other.
+  expect(box['credit-utilization'].y, 'Credit utilization under Goals').toBeGreaterThan(box.goals.y);
+  // Cash flow's months are two-line statements here; their In amounts end in one column.
+  const ins = await page
+    .getByRole('table', { name: 'Income and expenses by month' })
+    .locator('tbody tr')
+    .evaluateAll((rows) =>
+      rows.map((row) => row.querySelector('td [data-slot="money"]')!.getBoundingClientRect().right),
+    );
+  expect(ins.length).toBeGreaterThan(1);
+  expect(Math.max(...ins) - Math.min(...ins), 'In amounts end together').toBeLessThanOrEqual(1);
 });
 
 test('at 1920px the grid has three columns, Expenses structure across two beside Cash flow', async ({ page }) => {
-  await expectCashFlowBeside(page, 1920, ['net-worth', 'latest-transactions']);
+  const { box } = await expectCashFlowBeside(page, 1920, ['net-worth', 'latest-transactions']);
+  expectEndTogether(box, '1920px');
+  await expectOwnHeight(page, ['goals', 'credit-utilization'], '1920px');
 });
 
 test('at 2560px the grid has four columns and Expenses structure spans two, its ring beside its table', async ({
   page,
 }) => {
-  await expectCashFlowBeside(page, 2560, ['net-worth', 'latest-transactions']);
-  await expectLayout(page, 2560, ...layoutAt[2560]!);
+  const { box, grid } = await expectCashFlowBeside(page, 2560, ['net-worth', 'latest-transactions']);
+  // Recurring is in the third column of the second row, beside Cash flow.
+  const column = (grid.width - grid.gap * 3) / 4;
+  expect(Math.abs(box.recurring.x - (grid.left + 2 * (column + grid.gap))), 'Recurring in column 3').toBeLessThan(2);
+  expect(box.recurring.y, 'Recurring in row 2').toBe(box['expenses-structure'].y);
+  await expectOwnHeight(page, ['recurring', 'budget', 'goals', 'credit-utilization'], '2560px');
   const expenses = page.locator('[data-widget="expenses-structure"]');
   const ring = await expenses.locator('[data-slot="chart"]').boundingBox();
   const table = await expenses.getByRole('table', { name: 'Spending by category' }).boundingBox();
@@ -239,6 +412,9 @@ test('every Latest transactions title stays readable beside its tags, from 320px
       expect(line.past, `${label}: tags inside the line`).toBeLessThanOrEqual(0.5);
       expect(line.sets, `${label}: one set of tag badges`).toBe(line.tagged ? 1 : 0);
     }
+    // Beside the 8.5rem amount column a cut title at 1280px is about 160px.
+    if (width === 1280)
+      expect(Math.max(...lines.map((line) => line.shown)), 'longest title at 1280px').toBeGreaterThan(150);
     const table = await latest
       .locator('[data-slot="table-container"]')
       .evaluate((container) => container.scrollWidth - container.clientWidth);
@@ -253,11 +429,13 @@ test.describe('with 11- and 12-digit amounts', () => {
   /**
    * This month: a 987,654,321,098.76 income, a 98,765,432,109.87 expense and a transfer of 987,654,321,098.76, so the
    * net result is +USD 888,888,888,988.89. Last month: a 987,654,321,098.76 expense, so Cash flow has its badge.
+   * Recurring, Budget, Goals and Credit utilization get 987,654,321,098.76 each, the card's limit 98,765,432,109.87.
    */
   test.beforeAll(async ({ browser }) => {
     ({ cookies: large } = await sharedUser(browser, async (client) => {
       await setBaseCurrency(client);
-      const wallet = await createAccount(client, 'Wallet', '0');
+      // The Wallet's opening balance offsets the card's, so Net worth stays within 12 digits.
+      const wallet = await createAccount(client, 'Wallet', '987654321098.76');
       const savings = await createAccount(client, 'Savings', '0');
       const food = (await categoryIds(client))['Food & drinks'];
       const now = new Date();
@@ -273,6 +451,7 @@ test.describe('with 11- and 12-digit amounts', () => {
         time: at(),
         note: null,
       });
+      await seedNewWidgets(client, wallet, food, '987654321098.76', '98765432109.87');
     }));
   });
 
@@ -280,26 +459,39 @@ test.describe('with 11- and 12-digit amounts', () => {
     await context.addCookies(large);
   });
 
-  test('every amount stays inside its box and nothing scrolls sideways from 320px to 2560px', async ({ page }) => {
-    for (const width of [320, 375, 1280, 1920, 2560]) {
-      await page.setViewportSize({ width, height: 900 });
-      await gotoHydrated(page, '/dashboard');
-      await expect(page.getByRole('region', { name: 'Cash flow', exact: true })).toContainText('vs previous month');
-      // Each line of an amount (a wrapped one has two) against the box its `fit` is measured on, its parent.
-      const outside = await page.locator('[data-widget] [data-slot="money"]').evaluateAll((amounts) =>
-        amounts.flatMap((amount) => {
-          const box = amount.parentElement!.getBoundingClientRect();
-          const range = document.createRange();
-          range.selectNodeContents(amount);
-          return [...range.getClientRects()]
-            .filter((line) => line.left < box.left - 0.5 || line.right > box.right + 0.5)
-            .map((line) => `${amount.textContent} (${Math.round(line.width)}px in ${Math.round(box.width)}px)`);
-        }),
-      );
-      expect(outside, `amounts outside their box at ${width}px`).toEqual([]);
-      await expectNoSidewaysScroll(page, `${width}px with 12-digit amounts`);
-    }
-  });
+  for (const widths of [
+    [320, 375],
+    [1280, 1920, 2560],
+  ]) {
+    test(`every amount stays inside its box and nothing scrolls sideways at ${widths.join(', ')}px`, async ({
+      page,
+    }) => {
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoHydrated(page, '/dashboard');
+        await expect(page.getByRole('region', { name: 'Cash flow', exact: true })).toContainText('vs previous month');
+        // Each line of an amount (a wrapped one has two) against the box its `fit` is measured on, its parent. Latest
+        // transactions shares the Transactions page's box and its bound, 11 digits for a single transaction, so its
+        // 12-digit amounts are left out there (DESIGN.md, Money). Amounts only screen readers get (Recurring's list of
+        // days) have no box on screen.
+        const outside = await page.locator('[data-widget] [data-slot="money"]').evaluateAll((amounts) =>
+          amounts.flatMap((amount) => {
+            if (amount.closest('.sr-only')) return [];
+            const digits = (amount.textContent!.split('.')[0]!.match(/\d/g) ?? []).length;
+            if (amount.closest('[data-widget="latest-transactions"]') && digits > 11) return [];
+            const box = amount.parentElement!.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(amount);
+            return [...range.getClientRects()]
+              .filter((line) => line.left < box.left - 0.5 || line.right > box.right + 0.5)
+              .map((line) => `${amount.textContent} (${Math.round(line.width)}px in ${Math.round(box.width)}px)`);
+          }),
+        );
+        expect(outside, `amounts outside their box at ${width}px`).toEqual([]);
+        await expectNoSidewaysScroll(page, `${width}px with 12-digit amounts`);
+      }
+    });
+  }
 });
 
 test.describe('change badges', () => {

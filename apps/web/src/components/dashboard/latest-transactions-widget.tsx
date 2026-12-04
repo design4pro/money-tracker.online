@@ -1,43 +1,62 @@
 import { ArrowLeftRight, Tag } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
 import { categoryName } from '~/components/analytics-cards';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
-import { AMOUNT_COLUMN, Money } from '~/components/money';
+import { WidgetEmpty } from '~/components/dashboard/widget-empty';
+import { Money } from '~/components/money';
 import { Avatar, AvatarFallback } from '~/components/ui/avatar';
 import { Badge } from '~/components/ui/badge';
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '~/components/ui/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { formatDate } from '~/lib/format';
 import { latestItems, type LatestItem } from '~/lib/latest-transactions';
+import { cn } from '~/lib/utils';
 
 import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionDto } from '@mt/shared';
 
-/** How many lines the widget lists. A transfer is one line, so the loader passes it twice as many transactions. */
-export const LATEST_COUNT = 5;
+/**
+ * How many lines the widget lists from three dashboard columns, where it sits in the first row beside Net worth and
+ * Cash flow; below that it shows `LATEST_NARROW_COUNT`. A transfer is one line, so the loader passes it twice as many
+ * transactions.
+ */
+export const LATEST_COUNT = 6;
+export const LATEST_NARROW_COUNT = 5;
 
 /**
- * Below a 24rem table the amount and the date move to a third line, which has the row's whole width. Literal class
- * names, so Tailwind finds them.
+ * Below a 24rem table the amount moves to a third line, which has the row's whole width. Literal class names, so
+ * Tailwind finds them.
  */
 const NARROW_ROW = '@max-[24rem]:block @max-[24rem]:px-2 @max-[24rem]:py-2';
 const NARROW_TEXT = '@max-[24rem]:block @max-[24rem]:p-0';
+/**
+ * The lines past `LATEST_NARROW_COUNT`: rendered always, shown from three dashboard columns only, in the table and in
+ * the narrow layout.
+ */
+const WIDE_ONLY_ROW = 'hidden @max-[24rem]:hidden @6xl/dashboard:table-row @6xl/dashboard:@max-[24rem]:block';
 
 /**
- * A line's text beside its avatar: the title, with tag badges after it, and a caption under it. The line is a
- * container (`line`), so the badges take only the room its width leaves the title. Beside named badges the title keeps
- * at least 7.5rem (about 15 characters); below an 18rem line one count badge of about 2.5rem takes their place, so the
- * title keeps the rest. A title longer than its room is cut short with "…".
+ * A line's text beside its avatar: the title, with its tag group after it, and a caption under it, the label and then
+ * the date ("Groceries · 2 Dec 2026"): the label is cut short with "…" and shown whole on hover, the date never. The
+ * line is a container (`line`), so the tags take only the room its width leaves the title. Beside named badges the
+ * title keeps at least 7.5rem (about 15 characters); below an 18rem line one count badge of about 2.5rem takes their
+ * place, so the title keeps the rest. A title longer than its room is cut short with "…".
  */
 function Described({
   avatar,
   title,
   badges,
   caption,
+  captionText,
+  time,
 }: {
   avatar: ReactNode;
   title: string;
   badges?: ReactNode;
   caption: ReactNode;
+  /** The caption as plain text, shown whole on hover when "…" cuts it. */
+  captionText: string;
+  time: string;
 }) {
   return (
     <span className="@container/line grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3">
@@ -48,27 +67,42 @@ function Described({
         </span>
         {badges}
       </span>
-      <span className="truncate text-caption text-muted-foreground">{caption}</span>
+      <span data-caption="" className="flex min-w-0 text-caption text-muted-foreground">
+        <span className="min-w-0 truncate" title={captionText}>
+          {caption}
+        </span>
+        <span className="shrink-0">
+          {'\u00a0· '}
+          <time dateTime={time}>{formatDate(time)}</time>
+        </span>
+      </span>
     </span>
   );
 }
 
-/** A tag's badge, its name cut short with "…" past `className`'s max width; its `title` has the whole name. */
+/** A tag group's badges take the hover fill together, so the group reads as one control. */
+const TAG_HOVER = 'py-0 group-hover/tags:bg-accent group-hover/tags:text-accent-foreground';
+
+/** A tag's badge, its name cut short with "…" past `className`'s max width; the popover shows it whole. */
 function TagBadge({ name, className }: { name: string; className: string }) {
   return (
-    <Badge variant="outline" className={`py-0 ${className}`} title={name}>
+    <Badge variant="outline" className={cn(TAG_HOVER, className)}>
       <span className="min-w-0 truncate">{name}</span>
     </Badge>
   );
 }
 
-/** "+N" for the tags not shown by name; its `title` lists them. */
-function MoreTags({ names }: { names: string[] }) {
-  if (names.length === 0) return null;
+/** "+N" for the tags not shown by name, read as "+N more tags". */
+function MoreTags({ count }: { count: number }) {
+  if (count === 0) return null;
   return (
-    <Badge variant="outline" className="py-0" title={names.join(', ')}>
-      +{names.length}
-    </Badge>
+    <>
+      <span className="sr-only">, </span>
+      <Badge variant="outline" className={TAG_HOVER}>
+        +{count}
+        <span className="sr-only">{count === 1 ? ' more tag' : ' more tags'}</span>
+      </Badge>
+    </>
   );
 }
 
@@ -80,27 +114,27 @@ function MoreTags({ names }: { names: string[] }) {
  * - from 18rem: the first by name, at most 5rem, then "+N";
  * - below 18rem: one badge with a tag icon and how many tags there are.
  *
- * Only one of the three shows at a time, so a screen reader reads that one.
+ * Only one of the three shows at a time, so it alone names the button around them ("household, work, +2 more tags",
+ * "3 tags"): the name is the visible text (WCAG 2.5.3).
  */
 function TagBadges({ names }: { names: string[] }) {
-  if (names.length === 0) return null;
   return (
     <>
-      <span data-tags="wide" className="hidden shrink-0 items-center gap-1.5 @min-[26rem]/line:flex">
-        {names.slice(0, 2).map((name) => (
-          <TagBadge key={name} name={name} className="max-w-24" />
+      <span data-tags="wide" className="hidden items-center gap-1.5 @min-[26rem]/line:flex">
+        {names.slice(0, 2).map((name, i) => (
+          <Fragment key={name}>
+            {i > 0 && <span className="sr-only">, </span>}
+            <TagBadge name={name} className="max-w-24" />
+          </Fragment>
         ))}
-        <MoreTags names={names.slice(2)} />
+        <MoreTags count={Math.max(0, names.length - 2)} />
       </span>
-      <span
-        data-tags="medium"
-        className="hidden shrink-0 items-center gap-1.5 @min-[18rem]/line:flex @min-[26rem]/line:hidden"
-      >
+      <span data-tags="medium" className="hidden items-center gap-1.5 @min-[18rem]/line:flex @min-[26rem]/line:hidden">
         <TagBadge name={names[0]!} className="max-w-20" />
-        <MoreTags names={names.slice(1)} />
+        <MoreTags count={names.length - 1} />
       </span>
-      <span data-tags="narrow" className="flex shrink-0 @min-[18rem]/line:hidden">
-        <Badge variant="outline" className="py-0 tabular-nums" title={names.join(', ')}>
+      <span data-tags="narrow" className="flex @min-[18rem]/line:hidden">
+        <Badge variant="outline" className={cn(TAG_HOVER, 'tabular-nums')}>
           <Tag aria-hidden="true" />
           {names.length}
           <span className="sr-only">{names.length === 1 ? ' tag' : ' tags'}</span>
@@ -111,16 +145,53 @@ function TagBadges({ names }: { names: string[] }) {
 }
 
 /**
- * The amount and the date of a line. The amount's box is as wide as its column (11rem less the cell's padding), or,
- * on the narrow layout's third line, as wide as the line less the date, so hiding amounts moves nothing.
+ * A line's whole tag group as one button, which opens a popover listing every tag in full, so a name cut short by "…"
+ * is reachable by keyboard and touch as well as by mouse. One Tab stop per line. The button's hit area is centred on
+ * its badges (`after:`), at least 24px square with a mouse and 44px on a touch screen, without making the row taller.
  */
-function AmountCell({ children, time }: { children: ReactNode; time: string }) {
+function TagGroup({ names, title }: { names: string[]; title: string }) {
+  if (names.length === 0) return null;
   return (
-    <TableCell className="text-right @max-[24rem]:mt-1 @max-[24rem]:flex @max-[24rem]:flex-row-reverse @max-[24rem]:items-baseline @max-[24rem]:justify-between @max-[24rem]:gap-2 @max-[24rem]:p-0">
-      <span className="@container block @max-[24rem]:min-w-0 @max-[24rem]:flex-1">{children}</span>
-      <time dateTime={time} className="block text-caption text-muted-foreground @max-[24rem]:shrink-0">
-        {formatDate(time)}
-      </time>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="group/tags relative inline-flex shrink-0 cursor-pointer rounded-full outline-none after:absolute after:top-1/2 after:left-1/2 after:h-6 after:w-full after:min-w-6 after:-translate-x-1/2 after:-translate-y-1/2 focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:after:h-11 pointer-coarse:after:min-w-11"
+        >
+          <TagBadges names={names} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={8}
+        aria-label={`Tags of ${title}`}
+        className="grid w-auto max-w-[min(20rem,calc(100vw-2rem))] gap-2 p-3"
+      >
+        <PopoverTitle className="text-sm">Tags</PopoverTitle>
+        <ul className="flex flex-wrap gap-1.5">
+          {names.map((name) => (
+            <li key={name} className="flex min-w-0">
+              <Badge variant="outline" className="h-auto min-w-0 shrink whitespace-normal wrap-anywhere">
+                {name}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/**
+ * The amount of a line, top-aligned beside both its lines. Its box is 7.5rem (the 8.5rem column less the cell's
+ * padding) and two lines high, so an amount too long for it at 12px breaks after its currency code into the second
+ * line without making the row taller. On the narrow layout's third line the box is the line's whole width, where 12
+ * digits fit on one line. The box never depends on the amount, so hiding amounts moves nothing.
+ */
+function AmountCell({ children }: { children: ReactNode }) {
+  return (
+    <TableCell className="text-right align-top @max-[24rem]:mt-1 @max-[24rem]:block @max-[24rem]:p-0">
+      <span className="@container block min-h-10 @max-[24rem]:min-h-0">{children}</span>
     </TableCell>
   );
 }
@@ -148,30 +219,39 @@ export function LatestTransactionsWidget({
   const category = categoryName(categories);
   const accountName = (id: string) => accountNames.get(id) ?? 'Unknown account';
   const items = latestItems(recent, LATEST_COUNT);
+  const rowClass = (index: number) => cn(NARROW_ROW, index >= LATEST_NARROW_COUNT && WIDE_ONLY_ROW);
 
-  const transactionLine = (t: TransactionDto) => {
+  const transactionLine = (t: TransactionDto, index: number) => {
     const payee = t.payeeId ? payeeNames.get(t.payeeId) : undefined;
     const title = payee ?? (t.categoryId ? category(t.categoryId) : null) ?? t.note ?? 'Transaction';
     const caption = payee && t.categoryId ? category(t.categoryId) : accountName(t.accountId);
     const tagList = t.tagIds.flatMap((id) => tagNames.get(id) ?? []);
     return (
-      <TableRow key={t.id} className={NARROW_ROW}>
+      <TableRow key={t.id} className={rowClass(index)}>
         <TableCell className={NARROW_TEXT}>
           <Described
             avatar={<AccountAvatar id={t.payeeId ?? t.categoryId ?? t.id} name={title} className="size-8" />}
             title={title}
-            badges={<TagBadges names={tagList} />}
+            badges={<TagGroup names={tagList} title={title} />}
             caption={caption}
+            captionText={caption}
+            time={t.time}
           />
         </TableCell>
-        <AmountCell time={t.time}>
-          <Money amount={t.amount} currency={t.currencyCode} flow={t.type === 'income' ? 'in' : 'out'} fit="100cqi" />
+        <AmountCell>
+          <Money
+            amount={t.amount}
+            currency={t.currencyCode}
+            flow={t.type === 'income' ? 'in' : 'out'}
+            fit="100cqi"
+            wrap
+          />
         </AmountCell>
       </TableRow>
     );
   };
 
-  const transferLine = (item: Extract<LatestItem, { kind: 'transfer' }>) => {
+  const transferLine = (item: Extract<LatestItem, { kind: 'transfer' }>, index: number) => {
     const leg = (item.from ?? item.to)!;
     const caption =
       item.from && item.to ? (
@@ -184,8 +264,14 @@ export function LatestTransactionsWidget({
       ) : (
         `to ${accountName(leg.accountId)}`
       );
+    const captionText =
+      item.from && item.to
+        ? `${accountName(item.from.accountId)} → ${accountName(item.to.accountId)}`
+        : item.from
+          ? `from ${accountName(item.from.accountId)}`
+          : `to ${accountName(leg.accountId)}`;
     return (
-      <TableRow key={item.id} className={NARROW_ROW}>
+      <TableRow key={item.id} className={rowClass(index)}>
         <TableCell className={NARROW_TEXT}>
           <Described
             avatar={
@@ -197,11 +283,13 @@ export function LatestTransactionsWidget({
             }
             title="Transfer"
             caption={caption}
+            captionText={captionText}
+            time={item.time}
           />
         </TableCell>
         {/* A transfer is neither income nor an expense, so its amount is plain. */}
-        <AmountCell time={item.time}>
-          <Money amount={leg.amount} currency={leg.currencyCode} fit="100cqi" />
+        <AmountCell>
+          <Money amount={leg.amount} currency={leg.currencyCode} fit="100cqi" wrap />
         </AmountCell>
       </TableRow>
     );
@@ -214,26 +302,36 @@ export function LatestTransactionsWidget({
       action={<WidgetLink to="/transactions" label="Open transactions" />}
     >
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No transactions yet.</p>
+        <WidgetEmpty>No transactions yet.</WidgetEmpty>
       ) : (
-        <div className="@container grid gap-2">
+        // The table's wrapper does not clip (`overflow-visible`): the first row's tag target reaches 44px on a touch
+        // screen by overlapping the gap above the table. The table never scrolls sideways (table-fixed, every text cut
+        // short with "…"), so it needs no scroll box.
+        <div className="@container grid gap-2 [&>[data-slot=table-container]]:overflow-visible">
           {/* The month switcher sets the other widgets' month; this list is the newest whatever the month. */}
           <p className="text-sm text-muted-foreground">Most recent, all months</p>
           {/*
-            Two columns of fixed widths (table-fixed): the line's text takes the free width and the amount 11rem, room
-            for 11 digits at the 12px floor of `fit`. The column names are for screen readers only.
+            Two columns of fixed widths (table-fixed): the line's text takes the free width and the amount 8.5rem, the
+            Transactions page's box, room for 11 digits at the 12px floor of `fit` on two lines. The column names are
+            for screen readers only, so their row is out of the table's layout and the widths come from `colgroup`.
           */}
           <Table aria-label="Newest transactions" className="table-fixed @max-[24rem]:block">
+            <colgroup className="@max-[24rem]:hidden">
+              <col />
+              <col className="w-34" />
+            </colgroup>
             <TableHeader className="sr-only">
               <TableRow>
                 <TableHead scope="col">Transaction</TableHead>
-                <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
+                <TableHead scope="col" className="text-right">
                   Amount
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="@max-[24rem]:block">
-              {items.map((item) => (item.kind === 'transfer' ? transferLine(item) : transactionLine(item.transaction)))}
+              {items.map((item, index) =>
+                item.kind === 'transfer' ? transferLine(item, index) : transactionLine(item.transaction, index),
+              )}
             </TableBody>
           </Table>
         </div>

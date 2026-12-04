@@ -2221,6 +2221,39 @@ describe('recurring payments', () => {
     expect((await alice.json<{ nextDate: string }[]>('/api/recurring')).body[0]!.nextDate).toBe('2026-02-28');
   });
 
+  it('gives each rule its amount in the base currency at the newest stored rate, or null without one', async () => {
+    const usd = await createAccount(alice);
+    const own = (await rule(alice, usd.id, { amount: '40.5' })).body;
+    // Without a base currency the base value is the amount itself.
+    expect(own.refAmount).toBe('40.5');
+
+    await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } });
+    const pln = await createAccount(alice, { name: 'Złoty', currencyCode: 'PLN', initialBalance: '0' });
+    const eur = await createAccount(alice, { name: 'Euro', currencyCode: 'EUR', initialBalance: '0' });
+    const local = (await rule(alice, pln.id, { name: 'Local', amount: '12.34' })).body;
+    expect(local.refAmount).toBe('12.34');
+    // No EUR/PLN rate is stored yet.
+    const foreign = (await rule(alice, eur.id, { name: 'Foreign', amount: '10' })).body;
+    expect(foreign.refAmount).toBeNull();
+
+    await storeRates(getDb(env.DB), 'test', [
+      { baseCode: 'EUR', quoteCode: 'USD', date: '2026-01-10', rate: '1.25' },
+      { baseCode: 'EUR', quoteCode: 'PLN', date: '2026-01-10', rate: '4.333' },
+    ]);
+    const patched = await alice.json(`/api/recurring/${foreign.id}`, { method: 'PATCH', body: { amount: '10.01' } });
+    // 10.01 × 4.333 = 43.37333, rounded to the złoty's 2 decimals.
+    expect(patched.body.refAmount).toBe('43.37');
+
+    const listed = (await alice.json<{ name: string; refAmount: string | null }[]>('/api/recurring')).body;
+    expect(Object.fromEntries(listed.map((r) => [r.name, r.refAmount]))).toEqual({
+      Rent: '140.39', // 40.5 USD × 0.8 EUR × 4.333 = 140.3892, through the EUR pivot
+      Local: '12.34',
+      Foreign: '43.37',
+    });
+    const skipped = await alice.json(`/api/recurring/${local.id}/skip`, { method: 'POST' });
+    expect(skipped.body.refAmount).toBe('12.34');
+  });
+
   it('removes the rules of a deleted account and keeps the recorded transactions of a deleted rule', async () => {
     const account = await createAccount(alice);
     const created = (await rule(alice, account.id)).body;

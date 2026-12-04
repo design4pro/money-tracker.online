@@ -7,6 +7,8 @@ import { ExpensesStructureWidget } from '~/components/dashboard/expenses-structu
 import { LatestTransactionsWidget } from '~/components/dashboard/latest-transactions-widget';
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
+import { HideAmountsProvider } from '~/components/hide-amounts';
+import { moneyWidthEm } from '~/components/money';
 import { MonthNav } from '~/components/month-nav';
 
 import type { AccountDto, CategoryDto, OverviewDto, PayeeDto, TagDto, TransactionDto } from '@mt/shared';
@@ -229,6 +231,23 @@ describe('NetWorthWidget', () => {
         .map((row) => row.textContent),
     ).toEqual(['May 2026', 'April 2026', 'March 2026', 'February 2026', 'January 2026', 'December 2025']);
   });
+
+  it('becomes a two-line list below a 21rem table: the month on one line, its amount under it', async () => {
+    await renderPage(
+      <div data-testid="page">
+        <NetWorthWidget overview={overview} />
+      </div>,
+    );
+    const table = screen.getByRole('table', { name: 'Net worth at month end' });
+    // Container queries do not run in jsdom, so this checks the classes that pick the layout.
+    expect(table.closest('[data-slot="table-container"]')!.parentElement!.className).toMatch(/(^| )@container( |$)/);
+    expect(table.className).toContain('@max-[21rem]:block');
+    expect(table.querySelector('thead')!.className).toContain('@max-[21rem]:sr-only');
+    for (const header of within(table).getAllByRole('rowheader')) {
+      expect(header.className).not.toContain('whitespace-normal');
+      expect(header.closest('tr')!.className).toContain('@max-[21rem]:grid');
+    }
+  });
 });
 
 /** The figure a `dl` lists under `label`: the `dd` after the `dt` with that text. */
@@ -298,6 +317,31 @@ describe('CashFlowWidget', () => {
     expect(screen.getByLabelText('Income and expenses by month chart')).toBeInTheDocument();
   });
 
+  it("sizes In's box from the widest In of the months, the same whether amounts show or are hidden", async () => {
+    const wide = {
+      ...overview,
+      trend: [...overview.trend, { month: '2026-04', income: '98765.5', expense: '0', net: '98765.5' }],
+    };
+    const inBox = async (hidden: boolean) => {
+      const { unmount } = await renderPage(
+        <HideAmountsProvider initialHidden={hidden}>
+          <div data-testid="page">
+            <CashFlowWidget overview={wide} />
+          </div>
+        </HideAmountsProvider>,
+      );
+      const table = screen.getByRole('table', { name: 'Income and expenses by month' });
+      const style = table.style.getPropertyValue('--in-box');
+      // While hidden "••••" sits at the box's left edge, so its place says nothing about the amount's length.
+      const box = within(table).getAllByRole('row')[1]!.querySelectorAll('td')[0]!.querySelector('span:last-child')!;
+      unmount();
+      return { style, left: box.className.includes(':text-left') };
+    };
+    const em = moneyWidthEm('98765.5', 'USD').toFixed(2);
+    expect(await inBox(false)).toEqual({ style: `min(10rem, ${em}em)`, left: false });
+    expect(await inBox(true)).toEqual({ style: `min(10rem, ${em}em)`, left: true });
+  });
+
   it('says so when no month had income or expenses, and keeps the figures', async () => {
     const quiet = {
       ...overview,
@@ -311,6 +355,10 @@ describe('CashFlowWidget', () => {
     );
     const region = screen.getByRole('region', { name: 'Cash flow' });
     expect(region).toHaveTextContent('No income or expenses in the last 2 months.');
+    expect(within(region).getByRole('link', { name: 'Add one on Transactions' })).toHaveAttribute(
+      'href',
+      '/transactions',
+    );
     expect(within(region).queryByRole('table')).not.toBeInTheDocument();
     expect(within(region).queryByLabelText('Income and expenses by month chart')).not.toBeInTheDocument();
     expect(figure(region, 'Income')).toHaveTextContent('USD 0.00');
@@ -468,31 +516,54 @@ describe('LatestTransactionsWidget', () => {
     return screen.getByRole('region', { name: 'Latest transactions' });
   }
 
-  it('names a transaction by its payee, with its category, tags, amount and date', async () => {
+  it('names a transaction by its payee, with its category, date, tags and amount', async () => {
     const region = await renderWidget([tx({ payeeId: 'p1', categoryId: 'c1', tagIds: ['g1', 'g2', 'g3'] })]);
     const table = within(region).getByRole('table', { name: 'Newest transactions' });
     const row = within(table).getByRole('row', { name: /Corner shop/ });
     expect(within(row).getByTitle('Corner shop')).toHaveTextContent('Corner shop');
-    expect(row).toHaveTextContent('Food');
+    // The date is in the caption, after the category.
+    const date = within(row).getByText('2 Mar 2026');
+    expect(date).toHaveAttribute('dateTime', '2026-03-02T12:00:00.000Z');
+    expect(date.closest('[data-caption]')).toHaveTextContent(/^Food · 2 Mar 2026$/);
     // One set of badges per line width; CSS (container queries, not run in jsdom) shows one of them.
-    const badges = (width: string) =>
-      [...row.querySelectorAll(`[data-tags="${width}"] [data-slot="badge"]`)].map((badge) => [
-        badge.textContent,
-        badge.getAttribute('title'),
-      ]);
-    expect(badges('wide')).toEqual([
-      ['household', 'household'],
-      ['weekly', 'weekly'],
-      ['+1', 'shared'],
-    ]);
-    expect(badges('medium')).toEqual([
-      ['household', 'household'],
-      ['+2', 'weekly, shared'],
-    ]);
-    expect(badges('narrow')).toEqual([['3 tags', 'household, weekly, shared']]);
+    const badges = (width: string) => [...row.querySelectorAll(`[data-tags="${width}"]`)].map((set) => set.textContent);
+    expect(badges('wide')).toEqual(['household, weekly, +1 more tag']);
+    expect(badges('medium')).toEqual(['household, +2 more tags']);
+    expect(badges('narrow')).toEqual(['3 tags']);
     expect(row).toHaveTextContent('\u2212USD 40.00');
-    expect(within(row).getByText('2 Mar 2026')).toHaveAttribute('dateTime', '2026-03-02T12:00:00.000Z');
     expect(within(region).getByRole('link', { name: 'Open transactions' })).toHaveAttribute('href', '/transactions');
+  });
+
+  it('opens a popover with every tag of a row in full from its tag group, and Esc returns focus', async () => {
+    const user = userEvent.setup();
+    const region = await renderWidget([
+      tx({ id: 'a', payeeId: 'p1', tagIds: ['g1', 'g2', 'g3'] }),
+      tx({ id: 'b', note: 'Coffee' }),
+      tx({ id: 'c', note: 'Bus', tagIds: ['g2'] }),
+    ]);
+    // One button per row with tags, and none for a row without.
+    const triggers = within(region).getAllByRole('button');
+    expect(triggers).toHaveLength(2);
+    expect(triggers[0]).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(within(triggers[1]!).queryByText(/more/)).not.toBeInTheDocument();
+
+    // The widget's link, the table (a scroll region), then the first row's tag group.
+    await user.tab();
+    expect(within(region).getByRole('link', { name: 'Open transactions' })).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    expect(triggers[0]).toHaveFocus();
+    await user.keyboard('{Enter}');
+    const popover = await screen.findByRole('dialog', { name: 'Tags of Corner shop' });
+    expect(within(popover).getByText('Tags')).toBeInTheDocument();
+    expect(
+      within(popover)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['household', 'weekly', 'shared']);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(triggers[0]).toHaveFocus();
   });
 
   it('names a transaction without a payee by its category, then its note, with the account under it', async () => {
@@ -503,7 +574,7 @@ describe('LatestTransactionsWidget', () => {
     ]);
     const rows = within(region).getAllByRole('row').slice(1);
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/^F?Food\s*Wallet\+USD\u00a0300\.00/),
+      expect.stringMatching(/^F?Food\s*Wallet\s·\s2\sMar\s2026\+USD\s300\.00/),
       expect.stringMatching(/^C?Coffee\s*Wallet/),
       expect.stringMatching(/^T?Transaction\s*Wallet/),
     ]);
@@ -516,7 +587,7 @@ describe('LatestTransactionsWidget', () => {
     ]);
     const rows = within(region).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveAccessibleName(/^Transfer\s*Wallet to Savings\s*USD\s100\.00/);
+    expect(rows[0]).toHaveAccessibleName(/^Transfer\s*Wallet to Savings\s*· 2 Mar 2026\s*USD\s100\.00/);
     expect(within(rows[0]!).getByText('→')).toHaveAttribute('aria-hidden', 'true');
     expect(rows[0]).not.toHaveTextContent('\u2212USD');
   });
@@ -572,8 +643,12 @@ describe('LatestTransactionsWidget', () => {
     expect(within(region).queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('lists at most five lines', async () => {
+  it('lists six lines, the sixth shown only from three dashboard columns', async () => {
     const region = await renderWidget(Array.from({ length: 8 }, (_, i) => tx({ id: `t${i}` })));
-    expect(within(region).getAllByRole('row').slice(1)).toHaveLength(5);
+    const rows = within(region).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(6);
+    expect(rows.slice(0, 5).every((row) => !row.className.includes('@6xl/dashboard'))).toBe(true);
+    expect(rows[5]!.className).toMatch(/(^| )hidden( |$)/);
+    expect(rows[5]!.className).toContain('@6xl/dashboard:table-row');
   });
 });

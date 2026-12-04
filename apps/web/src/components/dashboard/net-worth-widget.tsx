@@ -14,6 +14,9 @@ import type { OverviewDto } from '@mt/shared';
 /** How many month ends the table lists. */
 const MONTH_ENDS = 6;
 
+/** Classes of the table's list layout, below a 21rem table: two lines per month, the amount on the second. */
+const LIST = '@max-[21rem]:p-0';
+
 /**
  * A change in percent as a badge: green and ↗ for a rise, red and ↘ for a fall, plain for none. The sign is in the
  * text, so the colour and the arrow only repeat it. A percent is not an amount, so it stays while amounts are hidden.
@@ -79,29 +82,38 @@ export function NetWorthWidget({ overview }: { overview: OverviewDto }) {
               </div>
             )}
           </div>
-          {/* Fixed widths (table-fixed), so hiding amounts moves nothing; a long month name wraps instead. */}
-          <Table aria-label="Net worth at month end" className="table-fixed">
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Month</TableHead>
-                <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
-                  Net worth
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {monthEnds.map((m) => (
-                <TableRow key={m.month}>
-                  <TableHead scope="row" className="whitespace-normal">
-                    {monthLabel(m.month)}
+          {/*
+            Fixed widths (table-fixed), so hiding amounts moves nothing. Below a 21rem table (a phone) the amount's
+            column would leave the month too little room, so each month takes two lines, as on Expenses structure: the
+            month, then its amount in a box as wide as the row. A month name never wraps.
+          */}
+          <div className="@container min-w-0">
+            <Table aria-label="Net worth at month end" className="table-fixed @max-[21rem]:block">
+              <TableHeader className="@max-[21rem]:sr-only">
+                <TableRow>
+                  <TableHead scope="col">Month</TableHead>
+                  <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
+                    Net worth
                   </TableHead>
-                  <TableCell className="text-right">
-                    <Money amount={m.netWorth} currency={currency} fit={AMOUNT_BOX} />
-                  </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody className="@max-[21rem]:block">
+                {monthEnds.map((m) => (
+                  <TableRow
+                    key={m.month}
+                    className="@max-[21rem]:grid @max-[21rem]:grid-cols-[minmax(0,1fr)] @max-[21rem]:gap-y-0.5 @max-[21rem]:px-2 @max-[21rem]:py-2"
+                  >
+                    <TableHead scope="row" className={`${LIST} @max-[21rem]:h-auto`}>
+                      {monthLabel(m.month)}
+                    </TableHead>
+                    <TableCell className={`text-right ${LIST}`}>
+                      <Money amount={m.netWorth} currency={currency} fit={AMOUNT_BOX} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </div>
       </div>
     </WidgetCard>
