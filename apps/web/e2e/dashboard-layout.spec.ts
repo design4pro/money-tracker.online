@@ -1,6 +1,6 @@
 import { expect, test, type Cookie, type Page } from '@playwright/test';
 
-import { at, categoryIds, createAccount, createTransaction, setBaseCurrency, sharedUser } from './api';
+import { at, categoryIds, createAccount, createTransaction, setBaseCurrency, sharedUser, type Api } from './api';
 import { gotoHydrated } from './helpers';
 
 // The tests only read the data, so one user per worker, seeded through the API, serves them all.
@@ -180,6 +180,120 @@ test.describe('with 11- and 12-digit amounts', () => {
         }),
       );
       expect(outside, `amounts outside their box at ${width}px`).toEqual([]);
+    }
+  });
+});
+
+test.describe('change badges', () => {
+  let small: Cookie[] = [];
+  let huge: Cookie[] = [];
+
+  /** A Wallet of 0 with `before` of income on the 1st of last month and `now` of income today. */
+  const grew = (before: string, now: string) => async (client: Api) => {
+    await setBaseCurrency(client);
+    const accountId = await createAccount(client, 'Wallet', '0');
+    const today = new Date();
+    const lastMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+    await createTransaction(client, { accountId, amount: before, type: 'income', day: lastMonth });
+    await createTransaction(client, { accountId, amount: now, type: 'income' });
+  };
+
+  /**
+   * Small: 100 last month and 50 more this month, so Net worth rises 50% and Cash flow falls 50%. Huge: 0.01 last month
+   * and 987,654,321,098.76 this month, so both badges read about +9,876,543,210,987,600%.
+   */
+  test.beforeAll(async ({ browser }) => {
+    ({ cookies: small } = await sharedUser(browser, grew('100', '50')));
+    ({ cookies: huge } = await sharedUser(browser, grew('0.01', '987654321098.76')));
+  });
+
+  type Rect = { top: number; bottom: number; left: number; right: number; width: number };
+  type Placement = { card: Rect; figure: Rect; badge: Rect };
+
+  /** The card, the change figure's box (the parent `fit` measures) and the badge of a widget. */
+  async function placement(page: Page, id: 'net-worth' | 'cash-flow'): Promise<Placement> {
+    const card = page.locator(`[data-widget="${id}"]`);
+    // Net worth's change is in its "Change in …" group; Cash flow's is its headline, the widget's first amount.
+    const scope = id === 'net-worth' ? card.getByRole('group', { name: /^Change in / }) : card;
+    const rect = (element: Element) => {
+      const { top, bottom, left, right, width } = element.getBoundingClientRect();
+      return { top, bottom, left, right, width };
+    };
+    return {
+      card: await card.evaluate(rect),
+      figure: await scope
+        .locator('[data-slot="money"]')
+        .first()
+        .evaluate((money) => {
+          const { top, bottom, left, right, width } = money.parentElement!.getBoundingClientRect();
+          return { top, bottom, left, right, width };
+        }),
+      badge: await scope.locator('[data-slot="badge"]').first().evaluate(rect),
+    };
+  }
+
+  const wrapped = ({ figure, badge }: Placement) => badge.top >= figure.bottom - 0.5;
+  const beside = ({ figure, badge }: Placement) =>
+    badge.left >= figure.right - 0.5 && badge.top < figure.bottom && badge.bottom > figure.top;
+
+  /** The badge never covers its figure and stays inside its card; the figure keeps the room for 12 digits. */
+  function expectClear(p: Placement, label: string) {
+    expect(wrapped(p) || beside(p), `${label}: badge beside or below its figure`).toBe(true);
+    expect(p.badge.left, `${label}: badge inside the card`).toBeGreaterThanOrEqual(p.card.left - 0.5);
+    expect(p.badge.right, `${label}: badge inside the card`).toBeLessThanOrEqual(p.card.right + 0.5);
+    expect(p.figure.width, `${label}: room for 12 digits`).toBeGreaterThanOrEqual(176);
+  }
+
+  test('a small badge sits beside its figure from 1280px', async ({ context, page }) => {
+    await context.addCookies(small);
+    for (const width of [1280, 1920, 2560]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoHydrated(page, '/dashboard');
+      for (const id of ['net-worth', 'cash-flow'] as const) {
+        const p = await placement(page, id);
+        expectClear(p, `${id} at ${width}px`);
+        expect(beside(p), `${id} at ${width}px: badge beside its figure`).toBe(true);
+      }
+    }
+  });
+
+  test('a badge too wide to sit beside its figure wraps below it, at the right on Net worth', async ({
+    context,
+    page,
+  }) => {
+    await context.addCookies(huge);
+    for (const width of [320, 375, 1280, 1920, 2560]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoHydrated(page, '/dashboard');
+      await expect(page.locator('[data-widget="cash-flow"] [data-slot="badge"]')).toContainText('%');
+      for (const id of ['net-worth', 'cash-flow'] as const) {
+        const p = await placement(page, id);
+        expectClear(p, `${id} at ${width}px`);
+        if (width <= 375) expect(wrapped(p), `${id} at ${width}px: badge below its figure`).toBe(true);
+        if (id === 'net-worth' && wrapped(p)) {
+          expect(
+            Math.abs(p.badge.right - p.figure.right),
+            `net-worth at ${width}px: wrapped badge at the right`,
+          ).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  });
+
+  test('hiding amounts moves neither a badge nor its figure', async ({ context, page }) => {
+    await context.addCookies(huge);
+    for (const width of [1280, 2560]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoHydrated(page, '/dashboard');
+      const main = page.locator('#main');
+      const shown = [await placement(page, 'net-worth'), await placement(page, 'cash-flow')];
+      await page.getByRole('button', { name: 'Hide amounts' }).click();
+      await expect(main).toContainText('••••');
+      const hidden = [await placement(page, 'net-worth'), await placement(page, 'cash-flow')];
+      expect(hidden, `badges and figures at ${width}px`).toEqual(shown);
+      await expect(page.locator('[data-widget="net-worth"] [data-slot="badge"]')).toContainText('%');
+      await page.getByRole('button', { name: 'Show amounts' }).click();
+      await expect(main).not.toContainText('••••');
     }
   });
 });
