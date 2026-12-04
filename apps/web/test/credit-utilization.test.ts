@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { creditRows, creditTotal, creditUsed, utilizationBand, utilizationShare } from '~/lib/credit-utilization';
+
+import type { AccountDto } from '@mt/shared';
+
+const account = (name: string, over: Partial<AccountDto> = {}): AccountDto => ({
+  id: name,
+  name,
+  category: 'credit-card',
+  status: 'active',
+  currencyCode: 'USD',
+  initialBalance: '0',
+  currentBalance: '0',
+  refCurrentBalance: '0',
+  creditLimit: '1000',
+  refCreditLimit: '1000',
+  excludeFromStats: false,
+  ...over,
+});
+
+describe('credit utilization figures', () => {
+  it('uses what is below zero, and nothing for a positive balance', () => {
+    expect(creditUsed('-600')).toBe('600');
+    expect(creditUsed('50')).toBe('0');
+    expect(creditUsed('0')).toBe('0');
+  });
+
+  it('gives the share of the limit in use, not capped, rounded half up to one decimal', () => {
+    expect(utilizationShare('600', '1000')).toBe(60);
+    expect(utilizationShare('1120', '1000')).toBe(112);
+    expect(utilizationShare('1', '3')).toBe(33.3);
+    expect(utilizationShare('2', '3')).toBe(66.7);
+    expect(utilizationShare('5', '0')).toBeNull();
+  });
+
+  it('bands the share: below 40, below 70, then high', () => {
+    expect(utilizationBand(0)).toBe('low');
+    expect(utilizationBand(39.9)).toBe('low');
+    expect(utilizationBand(40)).toBe('medium');
+    expect(utilizationBand(69.9)).toBe('medium');
+    expect(utilizationBand(70)).toBe('high');
+    expect(utilizationBand(112)).toBe('high');
+  });
+});
+
+describe('creditRows', () => {
+  it('lists active, counted accounts with a limit, by share, highest first, then by name', () => {
+    const rows = creditRows([
+      account('Card', { currentBalance: '-600' }),
+      account('Overdraft', { currentBalance: '-1120' }),
+      account('Positive', { currentBalance: '50' }),
+      account('Also positive', { currentBalance: '10' }),
+      account('Archived', { status: 'archived', currentBalance: '-900' }),
+      account('Excluded', { excludeFromStats: true, currentBalance: '-900' }),
+      account('No limit', { creditLimit: '0', refCreditLimit: '0', currentBalance: '-900' }),
+    ]);
+    expect(rows.map((row) => [row.account.name, row.used, row.share, row.band])).toEqual([
+      ['Overdraft', '1120', 112, 'high'],
+      ['Card', '600', 60, 'medium'],
+      ['Also positive', '0', 0, 'low'],
+      ['Positive', '0', 0, 'low'],
+    ]);
+    expect(rows[0]!.available).toBe('-120');
+    expect(rows[1]!.available).toBe('400');
+  });
+});
+
+describe('creditTotal', () => {
+  it('adds the base-currency values across currencies', () => {
+    const rows = creditRows([
+      account('Euro card', {
+        currencyCode: 'EUR',
+        currentBalance: '-100',
+        refCurrentBalance: '-430',
+        creditLimit: '200',
+        refCreditLimit: '860',
+      }),
+      account('Card', { currentBalance: '-1120', refCurrentBalance: '-1120', creditLimit: '1000' }),
+    ]);
+    expect(creditTotal(rows)).toEqual({ used: '1550', limit: '1860', available: '310', share: 83.3 });
+  });
+
+  it('goes below zero when over the limits, and has no share without a limit', () => {
+    const over = creditRows([account('Card', { currentBalance: '-1120', refCurrentBalance: '-1120' })]);
+    expect(creditTotal(over)).toEqual({ used: '1120', limit: '1000', available: '-120', share: 112 });
+    expect(creditTotal([])).toEqual({ used: '0', limit: '0', available: '0', share: null });
+  });
+});
