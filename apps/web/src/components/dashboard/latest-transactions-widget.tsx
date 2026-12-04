@@ -37,22 +37,25 @@ const WIDE_ONLY_ROW = 'hidden @max-[24rem]:hidden @6xl/dashboard:table-row @6xl/
 
 /**
  * A line's text beside its avatar: the title, with its tag group after it, and a caption under it, the label and then
- * the date ("Groceries · 2 Dec 2026"): the label is cut short with "…", the date never. The line is a container
- * (`line`), so the tags take only the room its width leaves the title. Beside named badges the title keeps at least
- * 7.5rem (about 15 characters); below an 18rem line one count badge of about 2.5rem takes their place, so the title
- * keeps the rest. A title longer than its room is cut short with "…".
+ * the date ("Groceries · 2 Dec 2026"): the label is cut short with "…" and shown whole on hover, the date never. The
+ * line is a container (`line`), so the tags take only the room its width leaves the title. Beside named badges the
+ * title keeps at least 7.5rem (about 15 characters); below an 18rem line one count badge of about 2.5rem takes their
+ * place, so the title keeps the rest. A title longer than its room is cut short with "…".
  */
 function Described({
   avatar,
   title,
   badges,
   caption,
+  captionText,
   time,
 }: {
   avatar: ReactNode;
   title: string;
   badges?: ReactNode;
   caption: ReactNode;
+  /** The caption as plain text, shown whole on hover when "…" cuts it. */
+  captionText: string;
   time: string;
 }) {
   return (
@@ -65,7 +68,9 @@ function Described({
         {badges}
       </span>
       <span data-caption="" className="flex min-w-0 text-caption text-muted-foreground">
-        <span className="min-w-0 truncate">{caption}</span>
+        <span className="min-w-0 truncate" title={captionText}>
+          {caption}
+        </span>
         <span className="shrink-0">
           {'\u00a0· '}
           <time dateTime={time}>{formatDate(time)}</time>
@@ -141,8 +146,8 @@ function TagBadges({ names }: { names: string[] }) {
 
 /**
  * A line's whole tag group as one button, which opens a popover listing every tag in full, so a name cut short by "…"
- * is reachable by keyboard and touch as well as by mouse. One Tab stop per line. The button's hit area reaches past
- * its badges (`after:`), 24px high with a mouse and 44px on a touch screen, without making the row taller.
+ * is reachable by keyboard and touch as well as by mouse. One Tab stop per line. The button's hit area is centred on
+ * its badges (`after:`), at least 24px square with a mouse and 44px on a touch screen, without making the row taller.
  */
 function TagGroup({ names, title }: { names: string[]; title: string }) {
   if (names.length === 0) return null;
@@ -151,13 +156,14 @@ function TagGroup({ names, title }: { names: string[]; title: string }) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="group/tags relative inline-flex shrink-0 cursor-pointer rounded-full outline-none after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:after:-inset-y-[13px]"
+          className="group/tags relative inline-flex shrink-0 cursor-pointer rounded-full outline-none after:absolute after:top-1/2 after:left-1/2 after:h-6 after:w-full after:min-w-6 after:-translate-x-1/2 after:-translate-y-1/2 focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:after:h-11 pointer-coarse:after:min-w-11"
         >
           <TagBadges names={names} />
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
+        collisionPadding={8}
         aria-label={`Tags of ${title}`}
         className="grid w-auto max-w-[min(20rem,calc(100vw-2rem))] gap-2 p-3"
       >
@@ -228,6 +234,7 @@ export function LatestTransactionsWidget({
             title={title}
             badges={<TagGroup names={tagList} title={title} />}
             caption={caption}
+            captionText={caption}
             time={t.time}
           />
         </TableCell>
@@ -257,6 +264,12 @@ export function LatestTransactionsWidget({
       ) : (
         `to ${accountName(leg.accountId)}`
       );
+    const captionText =
+      item.from && item.to
+        ? `${accountName(item.from.accountId)} → ${accountName(item.to.accountId)}`
+        : item.from
+          ? `from ${accountName(item.from.accountId)}`
+          : `to ${accountName(leg.accountId)}`;
     return (
       <TableRow key={item.id} className={rowClass(index)}>
         <TableCell className={NARROW_TEXT}>
@@ -270,6 +283,7 @@ export function LatestTransactionsWidget({
             }
             title="Transfer"
             caption={caption}
+            captionText={captionText}
             time={item.time}
           />
         </TableCell>

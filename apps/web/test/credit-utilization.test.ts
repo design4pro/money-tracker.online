@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { creditRows, creditTotal, creditUsed, utilizationBand, utilizationShare } from '~/lib/credit-utilization';
+import {
+  creditRows,
+  creditTotal,
+  creditUsed,
+  overLimit,
+  utilizationBand,
+  utilizationShare,
+} from '~/lib/credit-utilization';
 
 import type { AccountDto } from '@mt/shared';
 
@@ -31,6 +38,14 @@ describe('credit utilization figures', () => {
     expect(utilizationShare('1', '3')).toBe(33.3);
     expect(utilizationShare('2', '3')).toBe(66.7);
     expect(utilizationShare('5', '0')).toBeNull();
+  });
+
+  it('is over the limit from the amounts, not the rounded share; exactly the limit is not over', () => {
+    expect(utilizationShare('999.96', '1000')).toBe(100);
+    expect(overLimit('999.96', '1000')).toBe(false);
+    expect(overLimit('1000', '1000')).toBe(false);
+    expect(overLimit('1000.01', '1000')).toBe(true);
+    expect(overLimit('5', '0')).toBe(false);
   });
 
   it('bands the share: below 40, below 70, then high', () => {
@@ -77,12 +92,12 @@ describe('creditTotal', () => {
       }),
       account('Card', { currentBalance: '-1120', refCurrentBalance: '-1120', creditLimit: '1000' }),
     ]);
-    expect(creditTotal(rows)).toEqual({ used: '1550', limit: '1860', available: '310', share: 83.3 });
+    expect(creditTotal(rows)).toEqual({ used: '1550', limit: '1860', available: '310', share: 83.3, over: false });
   });
 
   it('goes below zero when over the limits, and has no share without a limit', () => {
     const over = creditRows([account('Card', { currentBalance: '-1120', refCurrentBalance: '-1120' })]);
-    expect(creditTotal(over)).toEqual({ used: '1120', limit: '1000', available: '-120', share: 112 });
-    expect(creditTotal([])).toEqual({ used: '0', limit: '0', available: '0', share: null });
+    expect(creditTotal(over)).toEqual({ used: '1120', limit: '1000', available: '-120', share: 112, over: true });
+    expect(creditTotal([])).toEqual({ used: '0', limit: '0', available: '0', share: null, over: false });
   });
 });

@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 
 /**
  * A widget with nothing to show: one sentence that says what is missing, then at most one link to where it is fixed,
- * centred in the panel. No icon and no button; the card's header already links to the page.
+ * centred in the panel, 44px tall on a touch screen. No icon and no button; the card's header already links to the
+ * page.
  */
 export function WidgetEmpty({
   children,
@@ -20,7 +21,11 @@ export function WidgetEmpty({
     <div className="flex min-h-32 flex-col items-center justify-center gap-1 text-center">
       <p className="text-sm text-muted-foreground">{children}</p>
       {link && (
-        <Link to={link.to} search={link.search} className="text-sm text-link underline underline-offset-4">
+        <Link
+          to={link.to}
+          search={link.search}
+          className="text-sm text-link underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+        >
           {link.label}
         </Link>
       )}

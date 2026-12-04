@@ -24,8 +24,10 @@ const CHART_CONFIG = { out: { label: 'Going out' } } satisfies ChartConfig;
 const DAY_FILL: Record<Exclude<PaymentState, null> | 'none', string> = {
   overdue: 'var(--color-chart-expense)',
   'due-soon': 'var(--color-chart-warning)',
-  none: 'var(--color-chart-neutral)',
+  none: 'var(--color-chart-1)',
 };
+
+const STATE_WORDS: Record<Exclude<PaymentState, null>, string> = { overdue: 'overdue', 'due-soon': 'due soon' };
 
 /** Below a 28rem table each payment is a list row of three lines. Literal class names, so Tailwind finds them. */
 const NARROW_CELL = '@max-[28rem]:p-0';
@@ -149,9 +151,8 @@ function RecurringBody({
                     {rule.name}
                   </span>
                   <span className="flex items-start gap-2">
-                    <span className="min-w-0 flex-1 truncate text-caption text-muted-foreground" title={account?.name}>
-                      {account?.name}
-                      {rule.refAmount === null && ' · no exchange rate'}
+                    <span className="min-w-0 flex-1 text-caption wrap-break-word text-muted-foreground">
+                      {[account?.name, rule.refAmount === null && 'no exchange rate'].filter(Boolean).join(' · ')}
                     </span>
                     <BadgeSlot state={state} className="w-16 shrink-0 justify-end @min-[28rem]:hidden" />
                   </span>
@@ -159,15 +160,16 @@ function RecurringBody({
                 <TableCell
                   className={`text-right align-top ${NARROW_CELL} @max-[28rem]:col-start-2 @max-[28rem]:row-start-1`}
                 >
-                  {rule.refAmount === null ? (
-                    <Money
-                      amount={rule.amount}
-                      currency={account?.currencyCode ?? currency}
-                      flow={flow}
-                      fit={AMOUNT_BOX}
-                    />
-                  ) : (
+                  {rule.refAmount !== null ? (
                     <Money amount={rule.refAmount} currency={currency} flow={flow} fit={AMOUNT_BOX} />
+                  ) : account ? (
+                    <Money amount={rule.amount} currency={account.currencyCode} flow={flow} fit={AMOUNT_BOX} />
+                  ) : (
+                    // No rate and no account: the amount's currency is unknown, so no amount is shown.
+                    <>
+                      <span aria-hidden="true">—</span>
+                      <span className="sr-only">amount unknown</span>
+                    </>
                   )}
                 </TableCell>
               </TableRow>
@@ -260,8 +262,9 @@ function DayTick({
 
 /**
  * What goes out per day as 31 thin bars, today first. A day with an overdue payment is drawn in the expense colour,
- * one with a payment due soon in the warning colour; the table's badges say the same in words. The table and the
- * headline hold the figures, so the chart takes no keyboard focus.
+ * one with a payment due soon in the warning colour, the others in `chart-1`; the table's badges say the same in
+ * words. The chart takes no keyboard focus. Each day's figure is in the tooltip, and in a list after the chart that
+ * only screen readers get (the table lists 5 payments); the Recurring page lists every payment.
  */
 function PaymentStrip({ days, currency }: { days: PaymentDay[]; currency: string }) {
   const data = days.map((day) => ({ date: day.date, out: Number(day.out), text: day.out, state: day.state }));
@@ -269,49 +272,62 @@ function PaymentStrip({ days, currency }: { days: PaymentDay[]; currency: string
   const middle = days[Math.floor(days.length / 2)]!.date;
   const last = days[days.length - 1]!.date;
   return (
-    <ChartContainer
-      config={CHART_CONFIG}
-      className="aspect-auto h-24 w-full"
-      role="img"
-      aria-label="Going out by day, next 30 days"
-    >
-      <BarChart
-        data={data}
-        accessibilityLayer={false}
-        barCategoryGap="20%"
-        margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+    <>
+      <ChartContainer
+        config={CHART_CONFIG}
+        className="aspect-auto h-24 w-full"
+        role="img"
+        aria-label="Going out by day, next 30 days"
       >
-        <XAxis
-          dataKey="date"
-          ticks={[first, middle, last]}
-          interval={0}
-          tickLine={false}
-          axisLine={false}
-          tick={<DayTick first={first} last={last} />}
-        />
-        <ReferenceLine y={0} stroke="var(--color-border)" />
-        <ChartTooltip
-          content={
-            <ChartTooltipContent
-              formatter={(_value, _name, item) => (
-                <span className="flex w-full justify-between gap-4">
-                  <span>Going out</span>
-                  <Money amount={(item.payload as { text: string }).text} currency={currency} flow="out" />
-                </span>
-              )}
-              labelFormatter={(_label, payload) => {
-                const date = (payload?.[0]?.payload as { date?: string } | undefined)?.date;
-                return date ? formatDate(date) : null;
-              }}
-            />
-          }
-        />
-        <Bar dataKey="out" radius={2} isAnimationActive={false} minPointSize={(value) => ((value ?? 0) > 0 ? 2 : 0)}>
-          {data.map((day) => (
-            <Cell key={day.date} fill={DAY_FILL[day.state ?? 'none']} />
+        <BarChart
+          data={data}
+          accessibilityLayer={false}
+          barCategoryGap="20%"
+          margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+        >
+          <XAxis
+            dataKey="date"
+            ticks={[first, middle, last]}
+            interval={0}
+            tickLine={false}
+            axisLine={false}
+            tick={<DayTick first={first} last={last} />}
+          />
+          <ReferenceLine y={0} stroke="var(--color-border)" />
+          <ChartTooltip
+            content={
+              <ChartTooltipContent
+                formatter={(_value, _name, item) => (
+                  <span className="flex w-full justify-between gap-4">
+                    <span>Going out</span>
+                    <Money amount={(item.payload as { text: string }).text} currency={currency} flow="out" />
+                  </span>
+                )}
+                labelFormatter={(_label, payload) => {
+                  const date = (payload?.[0]?.payload as { date?: string } | undefined)?.date;
+                  return date ? formatDate(date) : null;
+                }}
+              />
+            }
+          />
+          <Bar dataKey="out" radius={2} isAnimationActive={false} minPointSize={(value) => ((value ?? 0) > 0 ? 2 : 0)}>
+            {data.map((day) => (
+              <Cell key={day.date} fill={DAY_FILL[day.state ?? 'none']} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ChartContainer>
+      <ul className="sr-only" aria-label="Going out by day">
+        {days
+          .filter((day) => !new Big(day.out).eq(0))
+          .map((day) => (
+            <li key={day.date}>
+              <time dateTime={day.date}>{formatDate(day.date)}</time>:{' '}
+              <Money amount={day.out} currency={currency} flow="out" />
+              {day.state && `, ${STATE_WORDS[day.state]}`}
+            </li>
           ))}
-        </Bar>
-      </BarChart>
-    </ChartContainer>
+      </ul>
+    </>
   );
 }

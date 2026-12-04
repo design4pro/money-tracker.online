@@ -24,6 +24,8 @@ vi.mock('recharts', async (importOriginal) => ({
 // The hydrated flag, off for the server render and while React hydrates, on after.
 const hydration = vi.hoisted(() => ({ done: true }));
 vi.mock('~/hooks/use-hydrated', () => ({ useHydrated: () => hydration.done }));
+// The reader's local date, 10 Mar 2026 once hydrated, so the tests pass in every time zone.
+vi.mock('~/hooks/use-local-today', () => ({ useLocalToday: () => (hydration.done ? '2026-03-10' : null) }));
 
 const page = (ui: ReactNode, hidden = false) =>
   renderPage(
@@ -198,18 +200,46 @@ describe('RecurringWidget', () => {
   });
 
   it('shows "due soon" only once the local date is known, in a slot that is there before', async () => {
+    const phone = [rule({ name: 'Phone', startDate: '2026-03-11', nextDate: '2026-03-11' })];
     hydration.done = false;
-    const { unmount } = await page(widget([rule({ name: 'Phone', startDate: '2026-03-09', nextDate: '2026-03-09' })]));
-    // The server render counts from the load day: 9 Mar is not overdue there and nothing is due soon.
+    const { unmount } = await page(widget(phone));
+    // The server render counts from the load day, 8 Mar, and knows no "due soon".
     const before = screen.getAllByRole('row')[1]!;
     expect(before).not.toHaveTextContent(/overdue|due soon/);
-    const slots = before.querySelectorAll('.h-5');
+    const slots = [...before.querySelectorAll('[data-slot="badge-slot"]')];
     expect(slots.length).toBeGreaterThan(0);
     unmount();
 
     hydration.done = true;
-    await page(widget([rule({ name: 'Phone', startDate: '2026-03-11', nextDate: '2026-03-11' })]));
-    expect(screen.getAllByRole('row')[1]).toHaveTextContent('due soon');
+    await page(widget(phone));
+    const after = screen.getAllByRole('row')[1]!;
+    expect(after).toHaveTextContent('due soon');
+    expect(after.querySelectorAll('[data-slot="badge-slot"]')).toHaveLength(slots.length);
+  });
+
+  it('shows no amount for a payment with no exchange rate whose account is gone', async () => {
+    await page(widget([rule({ name: 'Ferry', accountId: 'gone', amount: '10', refAmount: null })]));
+    const row = screen.getAllByRole('row').find((r) => r.textContent?.includes('Ferry'))!;
+    expect(row).toHaveTextContent('—amount unknown');
+    expect(row).not.toHaveTextContent(/USD|EUR/);
+    expect(row).toHaveTextContent('no exchange rate');
+    expect(row).not.toHaveTextContent('· no exchange rate');
+  });
+
+  it('lists each day that has money going out for screen readers, with its state', async () => {
+    await page(widget());
+    const days = screen.getByRole('list', { name: 'Going out by day' });
+    const items = within(days)
+      .getAllByRole('listitem')
+      // Money puts a no-break space after the currency code.
+      .map((item) => item.textContent?.replace(/\s/g, ' '));
+    expect(items[0]).toBe('10 Mar 2026: −USD 1,200.00, overdue');
+    expect(items[1]).toBe('11 Mar 2026: −USD 50.00, due soon');
+    // Rent twice (the overdue one today), Phone once and Gym five times, each on a day of its own; the Salary comes in
+    // and the Ferry has no rate.
+    expect(items).toHaveLength(8);
+    expect(items[2]).toBe('12 Mar 2026: −USD 20.00, due soon');
+    expect(items[3]).toBe('19 Mar 2026: −USD 20.00');
   });
 
   it('says so when there are no rules, or nothing in the window', async () => {
@@ -442,6 +472,53 @@ describe('CreditUtilizationWidget', () => {
   it('says "over limit" by the headline from 100%', async () => {
     await page(<CreditUtilizationWidget accounts={[accounts[1]!]} currency="USD" />);
     expect(screen.getByRole('region', { name: 'Credit utilization' })).toHaveTextContent('In use now112%over limit');
+  });
+
+  it('says "over limit" from the amounts, not the rounded share', async () => {
+    // 999.96 of 1000 rounds to 100.0%, with 0.04 still available: not over the limit.
+    const { unmount } = await page(
+      <CreditUtilizationWidget
+        accounts={[card('Card', { currentBalance: '-999.96', refCurrentBalance: '-999.96' })]}
+        currency="USD"
+      />,
+    );
+    let region = screen.getByRole('region', { name: 'Credit utilization' });
+    expect(region).toHaveTextContent('In use now100%');
+    expect(region).toHaveTextContent('AvailableUSD 0.04');
+    expect(region).not.toHaveTextContent('over limit');
+    unmount();
+
+    // Exactly at the limit: 100%, nothing available, and no "over limit".
+    const { unmount: again } = await page(
+      <CreditUtilizationWidget
+        accounts={[card('Card', { currentBalance: '-1000', refCurrentBalance: '-1000' })]}
+        currency="USD"
+      />,
+    );
+    region = screen.getByRole('region', { name: 'Credit utilization' });
+    expect(region).toHaveTextContent('In use now100%');
+    expect(region).toHaveTextContent('AvailableUSD 0.00');
+    expect(region).not.toHaveTextContent('over limit');
+    again();
+
+    // A cent over it is over.
+    await page(
+      <CreditUtilizationWidget
+        accounts={[card('Card', { currentBalance: '-1000.01', refCurrentBalance: '-1000.01' })]}
+        currency="USD"
+      />,
+    );
+    region = screen.getByRole('region', { name: 'Credit utilization' });
+    expect(region).toHaveTextContent('In use now100%over limit');
+    expect(within(screen.getByRole('row', { name: /Card/ })).getAllByText('over limit').length).toBeGreaterThan(0);
+  });
+
+  it('puts a row\'s "over limit" on its name\'s line as well, where it never shrinks', async () => {
+    await page(<CreditUtilizationWidget accounts={accounts} currency="USD" />);
+    const name = within(screen.getByRole('row', { name: /Overdraft/ })).getByRole('rowheader');
+    const word = within(name).getByText('over limit');
+    expect(word).toHaveClass('min-w-16', 'shrink-0', 'whitespace-nowrap', 'text-danger');
+    expect(word.closest('.truncate')).toBeNull();
   });
 
   it('has no total when no limit has a base value', async () => {

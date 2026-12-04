@@ -477,14 +477,17 @@ test.describe('with 11-digit amounts', () => {
       document.documentElement.dataset.boxNext = String(next);
       const spill = Math.max(
         0,
-        ...[...root.querySelectorAll('[data-slot="money"]')].map((money) => {
-          let cell = money.closest('td, th') ?? money.parentElement;
-          while (cell && getComputedStyle(cell).display === 'inline') cell = cell.parentElement;
-          if (!cell) return 0;
-          const inner = money.getBoundingClientRect();
-          const outer = cell.getBoundingClientRect();
-          return Math.round(Math.max(inner.right - outer.right, outer.left - inner.left));
-        }),
+        // Amounts only screen readers get (Recurring's list of days) have no box on screen.
+        ...[...root.querySelectorAll('[data-slot="money"]')]
+          .filter((money) => !money.closest('.sr-only'))
+          .map((money) => {
+            let cell = money.closest('td, th') ?? money.parentElement;
+            while (cell && getComputedStyle(cell).display === 'inline') cell = cell.parentElement;
+            if (!cell) return 0;
+            const inner = money.getBoundingClientRect();
+            const outer = cell.getBoundingClientRect();
+            return Math.round(Math.max(inner.right - outer.right, outer.left - inner.left));
+          }),
       );
       return { boxes, starts, spill };
     });

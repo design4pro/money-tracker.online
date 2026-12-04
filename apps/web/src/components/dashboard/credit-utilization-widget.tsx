@@ -20,8 +20,9 @@ const FIGURE_VALUE =
 /**
  * Credit utilization: how much of the credit limits is in use now, as a share of all of them (in the base currency)
  * with a bar, the used, limit and available totals, then a row per account with a limit, in its own currency, the
- * most used first. From 100% the headline and the row say "over limit". While amounts are hidden, the share reads
- * "••••" ("share hidden"), and the bars and the "over limit" words go.
+ * most used first. When more is in use than the limit, by the amounts and not the rounded share, the headline and the
+ * row say "over limit"; exactly at the limit they show 100% and 0 available, with no word. While amounts are hidden,
+ * the share reads "••••" ("share hidden"), and the bars and the "over limit" words go.
  */
 export function CreditUtilizationWidget({ accounts, currency }: { accounts: AccountDto[]; currency: string }) {
   const hidden = useAmountsHidden();
@@ -59,9 +60,7 @@ export function CreditUtilizationWidget({ accounts, currency }: { accounts: Acco
                     formatPercent(total.share)
                   )}
                 </span>
-                {!hidden && total.share !== null && total.share >= 100 && (
-                  <span className="text-sm text-danger">over limit</span>
-                )}
+                {!hidden && total.over && <span className="text-sm text-danger">over limit</span>}
               </p>
             </div>
             <Meter
@@ -109,7 +108,7 @@ export function CreditUtilizationWidget({ accounts, currency }: { accounts: Acco
               },
               currency: row.account.currencyCode,
               amounts: [row.used, row.limit, row.available],
-              status: row.share !== null && row.share >= 100 ? 'over limit' : null,
+              status: row.over ? 'over limit' : null,
             }))}
           />
         </div>

@@ -4,6 +4,7 @@ import { CashFlowTable, chartMonths } from '~/components/cash-flow-table';
 import { TrendChart } from '~/components/charts';
 import { ChangeBadge } from '~/components/dashboard/net-worth-widget';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
+import { WidgetEmpty } from '~/components/dashboard/widget-empty';
 import { Money } from '~/components/money';
 import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
 import { percentChange, savingsRate } from '~/lib/dashboard-figures';
@@ -130,9 +131,9 @@ export function CashFlowWidget({ overview, months }: { overview: OverviewDto; mo
           </div>
         </div>
         {quiet ? (
-          <p className="text-sm text-muted-foreground">
+          <WidgetEmpty link={{ to: '/transactions', label: 'Add one on Transactions' }}>
             No income or expenses in the last {overview.trend.length} months.
-          </p>
+          </WidgetEmpty>
         ) : (
           <>
             <TrendChart months={chartMonths(overview.trend)} currency={currency} className="h-48" />

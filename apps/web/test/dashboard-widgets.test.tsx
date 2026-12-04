@@ -355,6 +355,10 @@ describe('CashFlowWidget', () => {
     );
     const region = screen.getByRole('region', { name: 'Cash flow' });
     expect(region).toHaveTextContent('No income or expenses in the last 2 months.');
+    expect(within(region).getByRole('link', { name: 'Add one on Transactions' })).toHaveAttribute(
+      'href',
+      '/transactions',
+    );
     expect(within(region).queryByRole('table')).not.toBeInTheDocument();
     expect(within(region).queryByLabelText('Income and expenses by month chart')).not.toBeInTheDocument();
     expect(figure(region, 'Income')).toHaveTextContent('USD 0.00');

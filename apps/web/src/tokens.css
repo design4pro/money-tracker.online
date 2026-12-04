@@ -98,7 +98,8 @@
   /* Charts, semantic: polarity and state. */
   --color-chart-income: #00a63e;
   --color-chart-expense: #fc574a;
-  --color-chart-warning: #f8a054;
+  /* Darker than Kumo's #f8a054 in light mode, which is 2.1:1 on white; this one is 4.1:1, and 3.3:1 on `fill`. */
+  --color-chart-warning: light-dark(#c06400, #f8a054);
   --color-chart-neutral: light-dark(#b9d6ff, #8ec5ff);
   --color-chart-disabled: light-dark(#cbcbcb, #878787);
   --color-chart-skeleton: light-dark(#dddddd, #5c5c5c);

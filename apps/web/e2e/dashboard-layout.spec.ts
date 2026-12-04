@@ -412,7 +412,7 @@ test('every Latest transactions title stays readable beside its tags, from 320px
       expect(line.past, `${label}: tags inside the line`).toBeLessThanOrEqual(0.5);
       expect(line.sets, `${label}: one set of tag badges`).toBe(line.tagged ? 1 : 0);
     }
-    // Beside the 8.5rem amount column a cut title at 1280px is about 160px; beside the 11rem column it was 94px.
+    // Beside the 8.5rem amount column a cut title at 1280px is about 160px.
     if (width === 1280)
       expect(Math.max(...lines.map((line) => line.shown)), 'longest title at 1280px').toBeGreaterThan(150);
     const table = await latest
@@ -472,9 +472,11 @@ test.describe('with 11- and 12-digit amounts', () => {
         await expect(page.getByRole('region', { name: 'Cash flow', exact: true })).toContainText('vs previous month');
         // Each line of an amount (a wrapped one has two) against the box its `fit` is measured on, its parent. Latest
         // transactions shares the Transactions page's box and its bound, 11 digits for a single transaction, so its
-        // 12-digit amounts are left out there (DESIGN.md, Money).
+        // 12-digit amounts are left out there (DESIGN.md, Money). Amounts only screen readers get (Recurring's list of
+        // days) have no box on screen.
         const outside = await page.locator('[data-widget] [data-slot="money"]').evaluateAll((amounts) =>
           amounts.flatMap((amount) => {
+            if (amount.closest('.sr-only')) return [];
             const digits = (amount.textContent!.split('.')[0]!.match(/\d/g) ?? []).length;
             if (amount.closest('[data-widget="latest-transactions"]') && digits > 11) return [];
             const box = amount.parentElement!.getBoundingClientRect();

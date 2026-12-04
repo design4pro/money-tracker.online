@@ -23,8 +23,10 @@ const LIST_CELL = '@max-[44rem]:p-0';
 /**
  * A table of named bars, each with three amounts (Budget's lines, Credit utilization's accounts). From a 44rem table
  * the name with its bar under it takes the free width, then three amount columns, the status word under the last.
- * Below that each row is a list row of three lines: the name, the bar, then the result with its label and status
- * word, and the amount in a 10rem box; the middle amounts are left out (the hidden header still names them).
+ * Below that each row is a list row of three lines: the name with a 4rem status slot at its end, over the bar's
+ * percent box, then the bar, then the result's label and its amount in a 10rem box; the middle amounts are left out
+ * (the hidden header still names them). Every row has the slot, so the name is cut at the same width whether the row
+ * is over or not and whether amounts show, and the status word in it is never cut.
  * While amounts are hidden, the status words go and the bars hide themselves; every box keeps its size.
  */
 export function ProgressRows({
@@ -65,8 +67,11 @@ export function ProgressRows({
                 <TableHead scope="row" className={`h-auto py-2 align-top font-normal ${LIST_CELL}`}>
                   <span className="flex min-w-0 items-center gap-2">
                     {row.avatar}
-                    <span className="min-w-0 truncate font-medium" title={row.name}>
+                    <span className="min-w-0 flex-1 truncate font-medium" title={row.name}>
                       {row.name}
+                    </span>
+                    <span className="hidden h-4.5 min-w-16 shrink-0 text-right text-caption whitespace-nowrap text-danger @max-[44rem]:inline">
+                      {status}
                     </span>
                   </span>
                   <span className="mt-1 block">
@@ -83,7 +88,6 @@ export function ProgressRows({
                 >
                   <span className="hidden min-w-0 flex-1 truncate text-left text-caption text-muted-foreground @max-[44rem]:inline">
                     {columns[2]}
-                    {status && <span className="text-danger"> {status}</span>}
                   </span>
                   <span className="block @max-[44rem]:w-40 @max-[44rem]:shrink-0">
                     <Money amount={row.amounts[2]} currency={row.currency} fit={AMOUNT_BOX} />

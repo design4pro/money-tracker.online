@@ -16,6 +16,8 @@ export interface CreditRow {
   available: string;
   share: number | null;
   band: UtilizationBand;
+  /** More is in use than the limit allows, from the amounts, not the rounded share: 1000.01 of 1000 is over. */
+  over: boolean;
 }
 
 /** What is in use of a credit line: the balance below zero, or nothing. */
@@ -28,6 +30,12 @@ export function creditUsed(balance: string): string {
 export function utilizationShare(used: string, limit: string): number | null {
   const whole = new Big(limit);
   return whole.lte(0) ? null : percentOf(new Big(used), whole);
+}
+
+/** Whether more is in use than a limit above 0 allows; exactly the limit is not over it. */
+export function overLimit(used: string, limit: string): boolean {
+  const whole = new Big(limit);
+  return whole.gt(0) && new Big(used).gt(whole);
 }
 
 /** Below 40% low, below 70% medium, else high. */
@@ -52,6 +60,7 @@ export function creditRows(accounts: AccountDto[]): CreditRow[] {
         available: new Big(account.creditLimit).minus(used).toFixed(),
         share,
         band: utilizationBand(share ?? 0),
+        over: overLimit(used, account.creditLimit),
       };
     })
     .sort((a, b) => (b.share ?? 0) - (a.share ?? 0) || a.account.name.localeCompare(b.account.name));
@@ -63,6 +72,7 @@ export function creditTotal(rows: CreditRow[]): {
   limit: string;
   available: string;
   share: number | null;
+  over: boolean;
 } {
   let used = new Big(0);
   let limit = new Big(0);
@@ -75,5 +85,6 @@ export function creditTotal(rows: CreditRow[]): {
     limit: limit.toFixed(),
     available: limit.minus(used).toFixed(),
     share: utilizationShare(used.toFixed(), limit.toFixed()),
+    over: overLimit(used.toFixed(), limit.toFixed()),
   };
 }

@@ -41,7 +41,7 @@ Every brief for this branch repeats these rules:
   - `chart-income`: income, or low utilization.
   - `chart-expense`: over budget, over 70% utilization, or overdue.
   - `chart-warning`: due soon, or 40–70% utilization.
-  - `chart-neutral`: an ordinary payment.
+  - `chart-1`: an ordinary payment on the Recurring strip (its bars must reach 3:1, see DESIGN.md's Chart Text Rule).
   - Goals keep the default brand `Progress`, as on the Goals page.
 - **Money:**
   - Amounts are decimal strings, and all arithmetic on them goes through big.js. Amounts are shown only through `Money`.
@@ -229,9 +229,9 @@ One table shape, a list below 44rem. `table-fixed`, `@container` on the wrapper.
   - Three `AMOUNT_COLUMN` columns, right-aligned, `align-top`: Budget is Spent | Budget | Left; Credit is Used | Limit | Available.
   - The last cell's line 2 holds the status word, right-aligned, `text-caption text-danger`: "overspent" on Budget, "over limit" on Credit. It is not rendered while hidden; the line keeps its height through the meter in the row header.
 - **List, below 44rem** (every single column, and Credit at 3 and 4 columns): the row becomes `grid` with three lines.
-  - Line 1: the name (and avatar), full width.
+  - Line 1: the name (and avatar), then a 4rem status slot over the percent box, on every row: the status word (`text-caption text-danger`) when the row is over, else empty, so the word is never cut and nothing moves when amounts hide.
   - Line 2: the `Meter` and its percent.
-  - Line 3: the label ("Left" / "Available", `text-caption text-muted-foreground`) and the status word after it (`text-caption text-danger`), then the amount in a 10rem box on the right (`AMOUNT_BOX`).
+  - Line 3: the label ("Left" / "Available", `text-caption text-muted-foreground`), then the amount in a 10rem box on the right (`AMOUNT_BOX`).
   - Spent, Budget, Used and Limit are not in the list. The table's sr-only header still names them, and the full figures are one link away.
 - Budget tone: `expense` when over, `warning` from 80%, else `income`. Credit tone: its band (Decision 7).
 
@@ -240,7 +240,7 @@ One table shape, a list below 44rem. `table-fixed`, `@container` on the wrapper.
 - **Headline:** the caption "Going out in the next 30 days"; the figure `Money flow="out"` of Σ day `out` in the base currency; then "{n} payments · {m} overdue" in `text-sm text-muted-foreground` (n is every occurrence in the table, in or out; the overdue part is left out when m is 0). Counts are not amounts, so they stay while hidden.
 - **Chart** (shadcn `ChartContainer` + `BarChart`, `className="h-24 w-full"`): 31 day slots, today first.
   - **Changed in the shape round: outflow only.** One series, `out`. Income is in the table and not drawn: the figure above the chart is what goes out, and two series in 31 thin slots would read as noise.
-  - `Cell` fill per day: overdue → `var(--chart-expense)`, due soon → `var(--chart-warning)`, else `var(--chart-neutral)`. The table's badges say the same in words.
+  - `Cell` fill per day: overdue → `var(--chart-expense)`, due soon → `var(--chart-warning)`, else `var(--chart-1)`. The table's badges say the same in words.
   - `barCategoryGap="20%"`, `radius={2}`, `minPointSize` 2 on non-zero days only. A `ReferenceLine y={0}` in `var(--border)` is the baseline, so a month with one payment still reads as a strip. No Y axis and no grid.
   - X axis: exactly three ticks, days 0, 15 and 30 (`ticks={[d0, d15, d30]}`), reading "Today", then `formatDayMonth` ("19 Dec", "3 Jan"). The first is anchored `start`, the last `end`, so neither is clipped at 256px. Ticks are muted (`expectMutedChartTicks`).
   - Tooltip: the day (`formatDate`) and `Money flow="out"`; masked while hidden, as on Cash flow.
@@ -274,7 +274,7 @@ One table shape, a list below 44rem. `table-fixed`, `@container` on the wrapper.
 
 ### Credit utilization (`credit-utilization-widget.tsx`)
 
-- **Headline:** the caption "In use now". The figure is the total share as text (`text-3xl font-semibold tabular-nums`, `formatPercent`). From 100%, "over limit" follows it in `text-sm text-danger`. With no total: "—" and an sr-only "no total". While hidden: "••••" in `text-subtle`, read as "share hidden", the width of the figure line unchanged (the line is fixed height and the figure left-aligned).
+- **Headline:** the caption "In use now". The figure is the total share as text (`text-3xl font-semibold tabular-nums`, `formatPercent`). When more is in use than the limits (big.js on the amounts, not the rounded share), "over limit" follows it in `text-sm text-danger`; exactly at the limit it reads 100% with no word. With no total: "—" and an sr-only "no total". While hidden: "••••" in `text-subtle`, read as "share hidden", the width of the figure line unchanged (the line is fixed height and the figure left-aligned).
 - Then a `Meter` with `percent={false}` and the band's tone.
 - Then a `dl` of Used, Limit and Available in the base currency (the Cash flow figure pattern): one row each below 34rem, three columns from 34rem. Available = limit − used, below 0 as a level ("−").
 - **Rows:** the progress rows above, in each account's own currency, sorted by share (Decision 7). There is no cap: credit accounts are few.
