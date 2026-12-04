@@ -12,7 +12,7 @@ apply, and the return format.
 | `planner`     | task; slug; branch and absolute worktree path; research or porter output                                                                                                |
 | `porter`      | feature; its PARITY rows                                                                                                                                                |
 | `designer`    | mode (shape, build or polish); plan path; branch and worktree; port; the `check:` classes the ui-critic will run                                                        |
-| `implementer` | plan path; branch and worktree; the `check:` classes the reviewers will run; peers running in parallel and their files                                                  |
+| `implementer` | plan path; branch and worktree, created by the lead from `origin/staging`; the `check:` classes the reviewers will run; peers running in parallel and their files       |
 | `tester`      | plan path; branch and worktree; port                                                                                                                                    |
 | `verifier`    | plan path; branch; its own worktree `<scratchpad>/wt-verifier-<tag>`; port; `check:` classes (round 1); last reviewed SHA (round 2 and later)                           |
 | `ui-critic`   | as verifier, plus scope (change or full)                                                                                                                                |
@@ -24,7 +24,8 @@ apply, and the return format.
 
 - Tool steps name the skill and its step, copied from the tool's current `SKILL.md`, never a paraphrased command:
   `review-env up` creates the reviewer's worktree and refuses one it did not create, so a brief never adds
-  `git worktree add` first.
+  `git worktree add` first. Makers' worktrees the lead creates with `git worktree add -b <branch> <path> origin/staging`;
+  `isolation: "worktree"` branches from `main`, and the guard hook blocks it.
 - Every reviewer gets its own worktree path, `<scratchpad>/wt-<role>-<tag>`, and its own port. Ports come from
   `.claude/skills/dev-port/SKILL.md`, one range per role, so `verifier` and `ui-critic` can run side by side; two
   agents with the same role running at once get one port each.

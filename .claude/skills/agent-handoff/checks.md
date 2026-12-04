@@ -97,10 +97,21 @@ Reviewers run each class the brief lists, plus any whose trigger the diff hits (
 ## check:retro-facts
 
 - When: `docs/agents/`, `.claude/agents/` or `.claude/skills/agent-*` changes. By: verifier.
-- Run: `node .claude/skills/agent-docs/agent-docs.mjs --check` and `node --test .claude/skills/agent-docs/`. In a
-  retro, check each fact (rounds, verdicts, SHAs, run IDs, CI and deploy outcomes, who merged, timings) against
-  `gh pr view <n> --comments`, `git log` and `gh run view`; an unsourced fact is a major finding. No e2e.
+- Run: `node .claude/skills/agent-docs/agent-docs.mjs --check` and `node --test .claude/skills/`. In a retro, check
+  each fact (rounds, verdicts, SHAs, run IDs, CI and deploy outcomes, who merged, timings) against
+  `gh pr view <n> --comments`, `git log` and `gh run view`, and its `- Metrics:` field against a fresh
+  `metrics.mjs` run (`.claude/skills/agent-ops/SKILL.md`); an unsourced fact is a major finding. No e2e.
 - Evidence: script output, facts and sources.
+
+## check:permissions
+
+- When: `.claude/settings.json` permissions or hook matchers change, or `.claude/hooks/guard.mjs` changes. By:
+  verifier.
+- Run: parse the settings as JSON; `node .claude/hooks/guard.test.mjs` (with the old-hook comparison it prints);
+  check each `deny` entry against the commands the agents' prompts and skills run. Settings changes also get
+  `permission-probe.mjs` (`.claude/skills/agent-ops/SKILL.md`), run by the user in `bypassPermissions` and `default`
+  modes, since it costs money.
+- Evidence: parse result, guard test summary, the probe tables or `not run (cost)`.
 
 ## check:workflow
 

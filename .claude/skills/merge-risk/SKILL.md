@@ -39,6 +39,7 @@ The assessment covers one commit: the PR's head SHA when you read it. A push aft
   - deploy and build config: root and `apps/*/package.json` (the deploy scripts), `pnpm-lock.yaml`, `turbo.json`, `apps/*/{vite,astro}.config.*`
   - cron triggers (`triggers.crons` in `wrangler.jsonc`, the `scheduled` handler in `apps/api/src/index.ts`)
   - `.claude/hooks`, `.claude/agents`, `.claude/skills`, `.claude/settings.json` and `.claude/settings.local.json`
+  - `CLAUDE.md`, `.mcp.json`, `.agents/` (vendored skills), `legacy/` (the upstream snapshot), `NOTICE.md`, `LICENSE`
   - `.github/` (CI, Dependabot, templates)
 - **Verification** (poor ⚠️ / decent 👀 / good ✅): the behaviour is proven. ✅ needs a verifier PASS on this head.
   - UI changes (`apps/web/src`, `apps/site`) need a ui-critic PASS and screenshots of the changed screens; without both, ⚠️.
