@@ -98,6 +98,12 @@ describe('Money in a narrow box', () => {
     expect(money(container).style.getPropertyValue('--money-fit')).toBe('calc(9.5rem / 7.80)');
     expect(money(container).style.getPropertyValue('--money-min')).toBe('12px');
 
+    // A long run of decimals is wider than 0.6em a character, so it is budgeted by its glyphs: 17 digits at 0.65em
+    // and the point at 0.3em ("123.12345678901234", 18 characters, would be 10.80em at 0.6em each).
+    const decimals = render(<Money amount="123.12345678901234" currency="PLN" code={false} exact fit="9.5rem" />);
+    expect(money(decimals.container).textContent).toBe('123.12345678901234');
+    expect(money(decimals.container).style.getPropertyValue('--money-fit')).toBe('calc(9.5rem / 11.35)');
+
     const kpi = render(<Money amount="1" currency="USD" fit="calc(100cqi - 2rem)" fitMin="14px" />);
     expect(money(kpi.container).style.getPropertyValue('--money-min')).toBe('14px');
 

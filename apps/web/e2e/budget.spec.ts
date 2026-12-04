@@ -83,6 +83,67 @@ test('the Assigned field shows the text a browser put back into it before hydrat
   expect(shown, `what the field shows, holding "${held}"`).toBe(held);
 });
 
+test('the Assigned field shows at rest the digits it holds, decimals beyond the currency included', async ({
+  page,
+}) => {
+  await seedAssignedFood(page, { amount: '1400.125', currency: 'PLN' });
+  await openBudget(page);
+  const field = page.getByLabel('Assigned for Food');
+  const atRest = await assignedShownAndHeld(field);
+  expect(atRest).toEqual({ held: '1400.125', shown: '1,400.125' });
+  await field.focus();
+  const focused = await assignedShownAndHeld(field);
+  expect(focused).toEqual({ held: '1400.125', shown: '1400.125' });
+  // Focus only drops the commas.
+  expect(atRest.shown.replaceAll(',', '')).toBe(focused.shown);
+  // Hydrated, the draft decides what shows, so the pre-hydration pattern is gone.
+  await expect(field).not.toHaveAttribute('pattern');
+});
+
+// The table at 1440px, the list at 375px and at 320px, where "Assigned" sits above the field. The widest focused value
+// (12 digits with 3 decimals), and a long run of decimals, wider a character than the 0.6em budget.
+const LONG_ASSIGNED = [
+  { amount: '987654321098.765', shown: '987,654,321,098.765', name: '12 digits with 3 decimals' },
+  { amount: '123.12345678901234', shown: '123.12345678901234', name: '14 decimals' },
+];
+for (const { amount, shown, name } of LONG_ASSIGNED)
+  for (const width of [320, 375, 1440])
+    test(`the Assigned field shows ${name} whole at rest at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await seedAssignedFood(page, { amount, currency: 'PLN' });
+      await openBudget(page);
+      const figure = page.locator('form [data-slot="money"]');
+      await expect(figure).toHaveText(shown);
+      const fits = await figure.evaluate((money) => {
+        const input = money.closest('form')!.querySelector('input')!.getBoundingClientRect();
+        const box = money.getBoundingClientRect();
+        return {
+          inside: box.left >= input.left && box.right <= input.right,
+          cut: money.scrollWidth > money.clientWidth,
+          size: parseFloat(getComputedStyle(money).fontSize),
+        };
+      });
+      expect(fits).toEqual({ inside: true, cut: false, size: expect.any(Number) });
+      expect(fits.size).toBeGreaterThanOrEqual(12);
+    });
+
+test.describe('before the page hydrates', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the Assigned field shows text typed into it instead of the saved figure', async ({ page }) => {
+    await seedAssignedFood(page, { amount: '1400.125', currency: 'PLN' });
+    await page.goto('/budget');
+    const field = page.getByLabel('Assigned for Food');
+    const figure = page.locator('form [data-slot="money"]');
+    expect(await assignedShownAndHeld(field)).toEqual({ held: '1400.125', shown: '1,400.125' });
+
+    await field.fill('777');
+    await field.blur();
+    expect(await assignedShownAndHeld(field)).toEqual({ held: '777', shown: '777' });
+    await expect(figure).toBeHidden();
+  });
+});
+
 test('Set keeps keyboard focus on the button it pressed', async ({ page }) => {
   await seedAssignedFood(page);
   await openBudget(page);
@@ -92,6 +153,17 @@ test('Set keeps keyboard focus on the button it pressed', async ({ page }) => {
   await expect(page.getByLabel('Assigned for Food')).toHaveValue('20.00');
   await expect(set).toBeEnabled();
   await expect(set).toBeFocused();
+});
+
+test('Enter in the Assigned field sets the amount and keeps focus in the field', async ({ page }) => {
+  await seedAssignedFood(page);
+  await openBudget(page);
+  const field = page.getByLabel('Assigned for Food');
+  await field.fill('20');
+  await field.press('Enter');
+  await expect(field).toHaveValue('20.00');
+  await expect(page.getByRole('button', { name: 'Set Food' })).toBeEnabled();
+  await expect(field).toBeFocused();
 });
 
 test('a budget line is deleted from its row menu', async ({ page }) => {

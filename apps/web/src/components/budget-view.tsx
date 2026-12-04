@@ -92,6 +92,11 @@ function AssignedFigure({ children, wraps = false }: { children: ReactNode; wrap
  */
 const STACKED = '@max-[20.5rem]:basis-full @max-[20.5rem]:leading-5';
 
+/** A `pattern` that only `text` matches, character for character. */
+function exactPattern(text: string): string {
+  return text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
+}
+
 /**
  * The Assigned field of a line. In the table it takes the cell's width less the Set button and the gap: 10.25rem
  * (164px) of the 14.5rem column. In the list it takes the row less the "Assigned" label and the Set button, up to
@@ -103,9 +108,11 @@ const STACKED = '@max-[20.5rem]:basis-full @max-[20.5rem]:leading-5';
  * At rest (not focused, and still holding the saved amount) the field's own text is transparent and the saved amount
  * shows over it, grouped and without the code ("98,765,432,109.87"), shrunk to fit the field (`fit`, never below
  * 12px). So a long amount is never cut to its first digits, which would read as a smaller number. Focused, or once
- * the text differs from the saved amount, the field shows what is typed. Both show the saved amount with the
- * currency's decimals ("1,400.00" at rest, "1400.00" focused), so focus only drops the grouping. Only the ring
- * animates: the text and the figure swap at once, so the two never show together. The figure is `aria-hidden`;
+ * the text differs from the saved amount, the field shows what is typed. Both show the digits the field holds: the
+ * saved amount padded to the currency's decimals and never rounded (`exact`: "1,400.00" at rest and "1400.00" focused
+ * for 1400 PLN, "1,400.125" and "1400.125" for 1400.125), so focus only drops the grouping. The resting figure holds
+ * at least what the focused field shows whole, 12 digits with 3 decimals; an amount longer than the field at 12px
+ * ends in "…" at rest, as it scrolls when focused. Only the ring animates: the text and the figure swap at once, so the two never show together. The figure is `aria-hidden`;
  * screen readers hear the field's value. The figure sits inside the field's padding (8px each side), and so does
  * typed text, which is set with `geometricPrecision` like the figure, so its width is the same on every platform.
  */
@@ -122,9 +129,11 @@ function AssignedField({ line, currency }: { line: BudgetLineDto; currency: stri
   // The field is server-rendered, and a browser may put text typed before a reload or a Back back into it before
   // hydration, without an input event (Firefox does, unless autocomplete is off). The draft starts from what the field
   // holds, so the resting figure shows only when the field really holds the saved amount.
+  const [hydrated, setHydrated] = useState(false);
   useLayoutEffect(() => {
     const value = field.current?.value;
     if (value !== undefined) setDraft(value);
+    setHydrated(true);
   }, []);
   const atRest = draft === saved;
   return (
@@ -135,9 +144,13 @@ function AssignedField({ line, currency }: { line: BudgetLineDto; currency: stri
         inputMode="decimal"
         autoComplete="off"
         aria-label={`Assigned for ${line.name}`}
+        // Until hydration only CSS can tell that the text differs from the saved amount: text typed into the
+        // server-rendered field does not match this pattern, so the field is `:invalid` and shows its text. Once
+        // hydrated the draft decides, and the pattern goes, so a new amount is never announced as invalid.
+        pattern={hydrated ? undefined : exactPattern(saved)}
         className={cn(
           'peer px-2 text-right tabular-nums transition-[box-shadow] [text-rendering:geometricPrecision]',
-          atRest && 'text-transparent focus:text-foreground',
+          atRest && 'text-transparent focus:text-foreground invalid:text-foreground',
         )}
         value={draft}
         onChange={(event) => setDraft(event.currentTarget.value)}
@@ -145,9 +158,16 @@ function AssignedField({ line, currency }: { line: BudgetLineDto; currency: stri
       {atRest && (
         <span
           aria-hidden="true"
-          className="@container pointer-events-none absolute inset-y-0 right-2.25 left-2.25 flex items-center justify-end text-base peer-focus:hidden md:text-sm"
+          className="@container pointer-events-none absolute inset-y-0 right-2.25 left-2.25 flex items-center justify-end text-base peer-invalid:hidden peer-focus:hidden md:text-sm"
         >
-          <Money amount={line.assigned} currency={currency} code={false} fit="100cqi" className="min-w-0 truncate" />
+          <Money
+            amount={line.assigned}
+            currency={currency}
+            code={false}
+            exact
+            fit="100cqi"
+            className="min-w-0 truncate"
+          />
         </span>
       )}
     </span>
@@ -393,6 +413,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                   ) : (
                     <TableCell className={LIST.assigned}>
                       <form
+                        noValidate
                         onSubmit={(event) => handleAssign(event, line)}
                         className="flex items-center gap-2 @min-[63rem]:justify-end @max-[20.5rem]:flex-wrap @max-[20.5rem]:gap-y-1"
                       >

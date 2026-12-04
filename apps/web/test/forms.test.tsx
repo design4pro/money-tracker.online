@@ -841,6 +841,25 @@ describe('BudgetView', () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it('shows at rest the digits the Assigned field holds, extra decimals included, and sends them on Set', async () => {
+    apiSend.mockResolvedValue({});
+    const exact = {
+      ...budget,
+      currencyCode: 'PLN',
+      lines: [{ ...budget.lines[0]!, assigned: '1400.125' }],
+    };
+    render(<BudgetView budget={exact} categories={cats} onChanged={vi.fn()} />);
+    const input = screen.getByLabelText<HTMLInputElement>('Assigned for Groceries');
+    // At rest the figure after the field covers it; focused, the field shows its own text.
+    const atRest = input.nextElementSibling?.textContent;
+    expect(atRest).toBe('1,400.125');
+    await userEvent.click(input);
+    expect(input).toHaveValue('1400.125');
+    expect(atRest?.replaceAll(',', '')).toBe(input.value);
+    await userEvent.click(screen.getByRole('button', { name: 'Set Groceries' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/budget/lines/l1/assignments/2026-01', { amount: '1400.125' });
+  });
+
   it('adds a line with the ticked categories and explains a category conflict', async () => {
     apiSend.mockResolvedValueOnce({}).mockRejectedValueOnce(new ApiError('conflict', 409));
     render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);

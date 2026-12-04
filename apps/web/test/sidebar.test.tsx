@@ -100,7 +100,7 @@ afterEach(() => {
 describe('GroupTotal', () => {
   it('prints an approximate total with a hidden "≈" and an sr-only "approximately"', () => {
     const { container } = render(<GroupTotal total={{ amount: '1234', currency: 'PLN', approx: true }} />);
-    // One "≈", in the total's box before the figure, in both row shapes.
+    // One "≈", hung just left of the total's box (`absolute right-full`), so the figure starts at the box's edge.
     const signs = within(container).getAllByText('≈', { exact: false });
     expect(signs).toHaveLength(1);
     expect(signs[0]).toHaveAttribute('aria-hidden', 'true');
