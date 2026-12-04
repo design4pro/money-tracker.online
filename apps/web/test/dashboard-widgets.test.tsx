@@ -189,6 +189,16 @@ describe('CashFlowWidget', () => {
     expect(saved).toHaveTextContent('no income');
   });
 
+  it('prints a negative share saved with the true minus', async () => {
+    const overspent = { ...overview, totals: { month: '2026-03', income: '100', expense: '150', net: '-50' } };
+    await renderPage(
+      <div data-testid="page">
+        <CashFlowWidget overview={overspent} />
+      </div>,
+    );
+    expect(figure(document.body, 'Saved').textContent).toBe('−50%');
+  });
+
   it('lists every month of the chart in a table, newest first, without the net worth', async () => {
     await renderPage(
       <div data-testid="page">

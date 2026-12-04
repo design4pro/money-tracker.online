@@ -7,7 +7,7 @@ import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { Money } from '~/components/money';
 import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
 import { percentChange, savingsRate } from '~/lib/dashboard-figures';
-import { formatPercent } from '~/lib/format';
+import { formatChangePercent, formatPercent } from '~/lib/format';
 import { monthLabel } from '~/lib/months';
 
 import type { OverviewDto } from '@mt/shared';
@@ -109,6 +109,9 @@ export function CashFlowWidget({ overview, months }: { overview: OverviewDto; mo
                     <span aria-hidden="true">—</span>
                     <span className="sr-only">no income</span>
                   </>
+                ) : saved < 0 ? (
+                  // Spending more than came in: the true minus, as on every other figure.
+                  formatChangePercent(saved)
                 ) : (
                   formatPercent(saved)
                 )}
