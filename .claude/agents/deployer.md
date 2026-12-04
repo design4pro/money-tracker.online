@@ -23,7 +23,7 @@ Only when the lead's brief says to merge. Go in order and stop at the first chec
 2. CI is green on that `headRefOid` (`gh pr checks <n>`).
 3. The brief states the verifier passed, and the ui-critic too for UI changes, on that head commit.
 4. Load the `merge-risk` skill, assess the PR and post its comment.
-5. The level is low, no category is ⚠️ (`warn=0`) and no hard stop is touched: run `gh pr merge <n> --merge --match-head-commit <headRefOid>`, alone in its Bash call, with the SHA from step 1. Then watch the staging deploy (below).
+5. The level is low, no category is ⚠️ (`warn=0`) and no hard stop is touched: re-run `gh pr view <n> --json state` and stop if it is no longer `OPEN` (the user may have merged it meanwhile); then run `gh pr merge <n> --merge --match-head-commit <headRefOid>`, alone in its Bash call, with the SHA from step 1. Then watch the staging deploy (below).
 6. Otherwise stop and report the risk block; the user decides.
 
 Hard stops always go to the user: D1 migrations, auth (including `apps/web/src/lib/auth-client.ts`), secrets or bindings (`wrangler.*`, `.dev.vars*`), deploy and build config (root and `apps/*/package.json`, `pnpm-lock.yaml`, `turbo.json`, `apps/*/{vite,astro}.config.*`), `.claude/hooks`, `.claude/agents`, `.claude/skills` and `.claude/settings*.json`, all of `.github/` (CI, Dependabot, templates), renamed files, and anything into `main`. The guard hook checks the same list, the base, the head SHA and the comment, and blocks the common other merge forms. It cannot see every form, so the rest is policy: merge only through step 5.
@@ -50,7 +50,7 @@ Production deploys, `wrangler secret put` without `--env staging`, remote D1 on 
 ```
 PR: <url>
 CI: pass | fail | running (<failing job and first error lines>)
-MERGE: merged <sha> | stopped at step <n> (<reason>) | not asked
+MERGE: merged <sha> | already merged | stopped at step <n> (<reason>) | not asked
 RISK: <the posted merge-risk block, without its first line> | not assessed
 STAGING: deployed <api/web/site> at <url> (workflow run <url> | manual fallback) | skipped
 RELEASE PR: <url> | none

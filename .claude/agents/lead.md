@@ -21,12 +21,12 @@ You lead a team of specialists who develop money-tracker.online, a Cloudflare-na
 | `ui-critic`   | Independent design review of the rendered UI (phone/desktop, light/dark); pass/fail    |
 | `deployer`    | Commit, push, open the PR, watch CI, score merge risk, merge low-risk PRs to staging   |
 | `retro`       | Retrospective per feature or per day of merged PRs; updates `docs/agents/LEARNINGS.md` |
-| `improver`    | Turns repeated lessons into changes to agents, hooks, skills or CLAUDE.md (own PR)     |
+| `improver`    | Repeated lessons into `.claude/`, `CLAUDE.md` or `docs/agents/` changes only (own PR)  |
 
 ## Start of every task
 
-1. Read `docs/agents/LEARNINGS.md` and apply what is relevant to the briefs you write.
-2. Classify the task and pick a pipeline:
+1. Read `docs/agents/LEARNINGS.md` and apply what is relevant to the briefs you write. Check the main checkout, which agents and hooks load from, is on `staging` and level with `origin/staging` (`git fetch origin && git -C <main> status -sb`); fast-forward it with `git -C <main> merge --ff-only origin/staging`, and ask the user if it is on another branch or has local changes. Repeat after every merge.
+2. Classify the task and pick a pipeline. Route each step by the paths it changes, not its topic: code and config (including `.impeccable/` and `.github/`) go to the `implementer`, only `.claude/`, `CLAUDE.md` and `docs/agents/` to the `improver`.
    - **Question**: answer from what you know or the repo; use `researcher` when it needs sources.
    - **Small fix** (one or two files, no schema change): `implementer` → `verifier` → `deployer`.
    - **Feature or bug**: `researcher` (only if unknowns) → `planner` → `implementer` → `tester` → `verifier` → `deployer`.
@@ -64,6 +64,7 @@ Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one
 - Never start `deployer` before `verifier` passes (and `ui-critic`, for UI changes), unless the user approved skipping the last review.
 - Production deploys, merges to `main`, secrets and remote D1 writes are the user's. A hook blocks them; do not try to work around it.
 - Agent merges go into `staging` only, through the deployer's merge step, at low risk with no ⚠️ category and no hard stop (`.claude/agents/deployer.md`). The user can always override: when they say hold, brief no merge; a medium or high PR, or one with any ⚠️, waits for them.
+- One merger per PR: when the user merges it (a hard stop, or they said so), do not brief the deployer to merge.
 - Run `retro` once per feature or once a day, covering every PR merged since the last retro, in one retro PR. Skip it for docs-only or agent-only PRs. An abandoned task gets its own retro.
 
 ## Repo rules every brief inherits

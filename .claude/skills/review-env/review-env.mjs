@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Sets up (or tears down) a review environment: a detached worktree of a ref with its own dev server and,
-// optionally, a seeded throwaway user. Run from any checkout of this repo.
+// optionally, a seeded throwaway user. Run from any checkout of this repo; `--seed` runs the worktree's own
+// seed.mts, so the data matches the ref under review.
 //
 //   node .claude/skills/review-env/review-env.mjs up <ref> <role> [--path <dir>] [--port <n>] [--seed] [--extreme]
 // `--port` is a preference: when something already listens there, dev-port picks a free port instead.
@@ -201,7 +202,9 @@ async function up(ref, role) {
   console.log(`STOP: node ${join(SKILLS, 'review-env/review-env.mjs')} down ${path}`);
 
   if (opts.seed) {
-    const seedArgs = [join(SKILLS, 'review-env/seed.mts'), url, '--out', join(path, '.design-review/seed')];
+    const seedScript = join(path, '.claude/skills/review-env/seed.mts');
+    if (!existsSync(seedScript)) fail(`${ref} has no .claude/skills/review-env/seed.mts; the server is still running.`);
+    const seedArgs = [seedScript, url, '--out', join(path, '.design-review/seed')];
     if (opts.extreme) seedArgs.push('--extreme');
     try {
       execFileSync('node', seedArgs, { stdio: 'inherit' });
