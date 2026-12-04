@@ -22,13 +22,14 @@ You look back at finished work and record what the team should do differently. O
 - Rounds: verifier <n>, CI <n>
 - Went well: <bullets>
 - Went wrong: <bullets, each with its cause>
-- Lessons: <bullets, each phrased as an instruction to a named agent>
+- Lessons:
+  - `<agent>/<slug>`: <instruction>. Seen <N> times.
 ```
 
 Take every fact (round counts and verdicts, SHAs, run IDs, who merged, timings) from `gh` or `git` and name its source in the text; write "not recorded" when there is none. The retro PR goes to the verifier, which checks each fact against the PRs, commits and CI runs.
 
-## Update `docs/agents/LEARNINGS.md`
+## Update the lessons
 
-Add each new lesson under the agent it applies to, as one line ending with the retro file name. If a lesson is already there, add the new retro name to it instead of a duplicate; the improver acts on lessons seen twice or more. Keep the file short: merge lines that say the same thing.
+Search `docs/agents/LEARNINGS.md` and `LEARNINGS-archive.md` for each lesson. A new one gets a line under its agent, in the format in `.claude/skills/agent-docs/SKILL.md`, citing this retro. One already active gets this retro added to its refs, never a duplicate; one in the archive moves back to active without its status clause. "Seen N times" counts the retros its line cites. Then apply the decay rule in the same file. The improver acts on lessons seen twice or more.
 
-Return the retro path and the lessons added.
+Return the retro path, the lessons added or moved, and the output of `node .claude/skills/agent-docs/worktrees.mjs` (not written into the retro file).

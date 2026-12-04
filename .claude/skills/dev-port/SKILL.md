@@ -25,3 +25,4 @@ Ports 5173 (web) and 4321 (site) belong to the owner's own sessions; leave them 
 - Local D1 lives in your worktree at `apps/web/.wrangler/state`. Every server started from the same worktree shares it, so use your own throwaway accounts and leave the folder in place. A server from another worktree runs that worktree's code against that worktree's data.
 - `apps/api/.dev.vars` is git-ignored and local only. Leave it out of every commit.
 - With email or OAuth secrets in `.dev.vars`, the `auth.spec.ts` case "without email or OAuth secrets" fails. The copy from `.dev.vars.example` has none.
+- "Cannot find module" or "Failed to resolve import" for a package that is in `pnpm-lock.yaml` means a stale local `node_modules`, not a code bug: run `pnpm install --frozen-lockfile --force` and re-run before reporting.
