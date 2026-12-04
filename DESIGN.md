@@ -553,6 +553,7 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 - A date field keeps the 3px ring while focus is on its calendar button. Chrome does not count that as `:focus-visible` on the input, so `Input` also draws the ring on `:focus-within` for `type="date"`.
 - A select whose chosen value is too long ends in an ellipsis instead of cutting a letter.
 - Checkboxes use the shadcn `Checkbox`. The box is 16px; an invisible area around it takes the tap, 24px wide with a mouse and 44px on a touch screen (`pointer: coarse`). When a checkbox has a visible label, the label is 44px tall on a touch screen too. File inputs style their button with the control border. Any remaining native checkbox, radio or `progress` takes `accent-color: brand`.
+- **Credit limit** (`CreditLimitField` in `components/account-form.tsx`): the account form and the Edit account panel show it for Credit card and Overdraft, under "Opening balance" or "Account type", with the hint "0 means no limit." It takes the same decimal input as "Opening balance" and is checked with big.js (0 or more) before sending. Another type that still has a limit shows it read-only, with a note to choose one of those types; without a limit it shows no field.
 - Progress bars use the shadcn `Progress`: an 8px round track in 20% brand with a brand fill. Its figure is always printed as text next to it. Give it an `aria-label` and an `aria-valuetext` such as "45%".
 
 ### Badges and alerts

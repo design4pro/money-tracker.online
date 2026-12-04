@@ -1,4 +1,6 @@
+import Big from 'big.js';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { CreditLimitField } from '~/components/account-form';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
 import { useAmountsHidden } from '~/components/hide-amounts';
@@ -11,6 +13,8 @@ import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { ApiError, apiSend } from '~/lib/api-client';
+import { CREDIT_LIMIT_INVALID, parseCreditLimit } from '~/lib/credit-limit';
+import { amountForInput } from '~/lib/format';
 
 import { ACCOUNT_CATEGORIES, ACCOUNT_CATEGORY_LABELS } from '@mt/shared';
 import type { AccountDto } from '@mt/shared';
@@ -47,21 +51,31 @@ function useSubmit(onDone: PanelProps['onDone'], describe?: (error: ApiError) =>
       setPending(false);
     }
   }
-  return { error, pending, submit };
+  return { error, setError, pending, submit };
 }
 
+/** Edits the account's details; the credit limit is sent only when it changed. */
 export function EditAccountPanel({ account, onDone, onCancel }: PanelProps) {
   const id = useId();
-  const { error, pending, submit } = useSubmit(onDone);
+  const { error, setError, pending, submit } = useSubmit(onDone);
+  const [category, setCategory] = useState(account.category);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const typedLimit = data.get('creditLimit');
+    const creditLimit = typedLimit === null ? undefined : parseCreditLimit(String(typedLimit));
+    if (creditLimit === null) {
+      setError(CREDIT_LIMIT_INVALID);
+      return;
+    }
+    const limitChanged = creditLimit !== undefined && !new Big(creditLimit).eq(account.creditLimit);
     void submit(() =>
       apiSend('PATCH', `/api/accounts/${account.id}`, {
         name: String(data.get('name')),
         category: String(data.get('category')),
         excludeFromStats: data.get('excludeFromStats') === 'on',
+        ...(limitChanged ? { creditLimit } : {}),
       }),
     );
   }
@@ -75,7 +89,12 @@ export function EditAccountPanel({ account, onDone, onCancel }: PanelProps) {
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-category`}>Account type</FieldLabel>
-          <NativeSelect id={`${id}-category`} name="category" defaultValue={account.category}>
+          <NativeSelect
+            id={`${id}-category`}
+            name="category"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+          >
             {ACCOUNT_CATEGORIES.map((category) => (
               <NativeSelectOption key={category} value={category}>
                 {ACCOUNT_CATEGORY_LABELS[category]}
@@ -83,6 +102,11 @@ export function EditAccountPanel({ account, onDone, onCancel }: PanelProps) {
             ))}
           </NativeSelect>
         </Field>
+        <CreditLimitField
+          id={id}
+          category={category}
+          saved={new Big(account.creditLimit).eq(0) ? '' : amountForInput(account.creditLimit, account.currencyCode)}
+        />
         <div className="flex items-center gap-2">
           <Checkbox id={`${id}-exclude`} name="excludeFromStats" defaultChecked={account.excludeFromStats} />
           <Label htmlFor={`${id}-exclude`}>Exclude from statistics</Label>

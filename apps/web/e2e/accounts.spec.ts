@@ -19,6 +19,32 @@ test('an account is added through the dialog', async ({ page }) => {
   await expect(page.getByRole('row', { name: /Wallet.*USD\s100\.00/ })).toBeVisible();
 });
 
+test("a credit card's limit is set when it is added and changed in the edit dialog", async ({ page }) => {
+  await withAccounts(page, []);
+  const limits = async () =>
+    (await api(page).get<{ name: string; creditLimit: string; refCreditLimit: string }[]>('/api/accounts')).map(
+      ({ name, creditLimit, refCreditLimit }) => ({ name, creditLimit, refCreditLimit }),
+    );
+
+  const add = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
+  await add.getByLabel('Name', { exact: true }).fill('Visa');
+  await expect(add.getByLabel('Credit limit')).toHaveCount(0);
+  await add.getByLabel('Account type').selectOption('Credit card');
+  await add.getByLabel('Credit limit').fill('2500');
+  await add.getByRole('button', { name: 'Add account' }).click();
+  await expect(add).toBeHidden();
+  await expect(page.getByRole('row', { name: /Visa/ })).toBeVisible();
+  expect(await limits()).toEqual([{ name: 'Visa', creditLimit: '2500', refCreditLimit: '2500' }]);
+
+  await rowAction(page, 'account Visa', 'Edit');
+  const edit = page.getByRole('dialog', { name: 'Edit account Visa' });
+  await expect(edit.getByLabel('Credit limit')).toHaveValue('2500.00');
+  await edit.getByLabel('Credit limit').fill('3000.5');
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(edit).toBeHidden();
+  expect(await limits()).toEqual([{ name: 'Visa', creditLimit: '3000.5', refCreditLimit: '3000.5' }]);
+});
+
 test('a dialog opened with the keyboard from a row menu gives focus back to that row', async ({ page }) => {
   await withAccounts(page, [['Empty', '0']]);
   const more = page.getByRole('button', { name: 'More actions for account Empty' });

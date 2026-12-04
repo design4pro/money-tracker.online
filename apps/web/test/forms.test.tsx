@@ -24,7 +24,7 @@ vi.mock('~/lib/api-client', () => ({
 }));
 
 import { AccountForm } from '~/components/account-form';
-import { DeleteAccountPanel } from '~/components/account-panels';
+import { DeleteAccountPanel, EditAccountPanel } from '~/components/account-panels';
 import { BaseCurrencyForm } from '~/components/base-currency-form';
 import { BudgetView } from '~/components/budget-view';
 import { BulkActions } from '~/components/bulk-actions';
@@ -112,6 +112,146 @@ describe('AccountForm', () => {
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('unknown currency');
     expect(onCreated).not.toHaveBeenCalled();
+  });
+});
+
+describe('AccountForm credit limit', () => {
+  it('shows the field for credit cards and overdrafts only, and sends it from those types', async () => {
+    apiSend.mockResolvedValue({});
+    render(<AccountForm currencies={currencies} onCreated={vi.fn()} />);
+    expect(screen.queryByLabelText('Credit limit')).toBeNull();
+    await userEvent.type(screen.getByLabelText('Name'), 'Visa');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Overdraft');
+    expect(screen.getByLabelText('Credit limit')).toHaveAccessibleDescription('0 means no limit.');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    await userEvent.type(screen.getByLabelText('Credit limit'), '2500.50');
+    await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/accounts', {
+      name: 'Visa',
+      category: 'credit-card',
+      currencyCode: 'USD',
+      initialBalance: '0',
+      creditLimit: '2500.5',
+    });
+  });
+
+  it('sends 0 for an empty limit and nothing once the type has no limit', async () => {
+    apiSend.mockResolvedValue({});
+    render(<AccountForm currencies={currencies} onCreated={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Card');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/accounts', expect.objectContaining({ creditLimit: '0' }));
+
+    await userEvent.type(screen.getByLabelText('Name'), 'Cash');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    await userEvent.type(screen.getByLabelText('Credit limit'), '100');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Cash');
+    await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+    expect(apiSend.mock.lastCall?.[2]).not.toHaveProperty('creditLimit');
+  });
+
+  it('refuses a negative or non-numeric limit without calling the API', async () => {
+    const onCreated = vi.fn();
+    render(<AccountForm currencies={currencies} onCreated={onCreated} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Card');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    for (const typed of ['-5', 'lots']) {
+      await userEvent.clear(screen.getByLabelText('Credit limit'));
+      await userEvent.type(screen.getByLabelText('Credit limit'), typed);
+      await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Enter a credit limit of 0 or more, such as 1500.00.');
+    }
+    expect(apiSend).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+});
+
+describe('EditAccountPanel credit limit', () => {
+  const card: AccountDto = {
+    id: 'a1',
+    name: 'Visa',
+    category: 'credit-card',
+    status: 'active',
+    currencyCode: 'USD',
+    initialBalance: '0',
+    currentBalance: '-200',
+    refCurrentBalance: '-200',
+    creditLimit: '1000',
+    refCreditLimit: '1000',
+    excludeFromStats: false,
+  };
+  const metadata = { name: 'Visa', category: 'credit-card', excludeFromStats: false };
+
+  it('starts at the currency precision and sends the limit only when it changed', async () => {
+    apiSend.mockResolvedValue({});
+    const onDone = vi.fn();
+    render(<EditAccountPanel account={card} onDone={onDone} onCancel={vi.fn()} />);
+    const field = screen.getByLabelText('Credit limit');
+    expect(field).toHaveValue('1000.00');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenLastCalledWith('PATCH', '/api/accounts/a1', metadata);
+
+    await userEvent.clear(field);
+    await userEvent.type(field, '1500');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenLastCalledWith('PATCH', '/api/accounts/a1', { ...metadata, creditLimit: '1500' });
+    expect(onDone).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a cleared limit as 0 and refuses a negative one', async () => {
+    apiSend.mockResolvedValue({});
+    render(<EditAccountPanel account={card} onDone={vi.fn()} onCancel={vi.fn()} />);
+    const field = screen.getByLabelText('Credit limit');
+    await userEvent.clear(field);
+    await userEvent.type(field, '-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a credit limit of 0 or more, such as 1500.00.');
+    expect(apiSend).not.toHaveBeenCalled();
+
+    await userEvent.clear(field);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenLastCalledWith('PATCH', '/api/accounts/a1', { ...metadata, creditLimit: '0' });
+  });
+
+  it('shows the API message when no exchange rate is stored for the limit', async () => {
+    apiSend.mockRejectedValueOnce(new ApiError('no exchange rate USD/PLN on or before 2026-12-04', 422));
+    const onDone = vi.fn();
+    render(<EditAccountPanel account={card} onDone={onDone} onCancel={vi.fn()} />);
+    await userEvent.clear(screen.getByLabelText('Credit limit'));
+    await userEvent.type(screen.getByLabelText('Credit limit'), '2000');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('no exchange rate USD/PLN on or before 2026-12-04');
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('keeps the limit of another type read-only with a note, and makes it editable on a type with a limit', async () => {
+    apiSend.mockResolvedValue({});
+    render(<EditAccountPanel account={{ ...card, category: 'general' }} onDone={vi.fn()} onCancel={vi.fn()} />);
+    const field = screen.getByLabelText('Credit limit');
+    expect(field).toHaveAttribute('readonly');
+    expect(field).toHaveValue('1000.00');
+    expect(field).toHaveAccessibleDescription(
+      'Credit limits apply to credit cards and overdrafts. Choose one of those types to change it.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend.mock.lastCall?.[2]).not.toHaveProperty('creditLimit');
+
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Overdraft');
+    expect(screen.getByLabelText('Credit limit')).not.toHaveAttribute('readonly');
+  });
+
+  it('has no field on another type without a limit', async () => {
+    render(
+      <EditAccountPanel
+        account={{ ...card, category: 'general', creditLimit: '0', refCreditLimit: '0' }}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText('Credit limit')).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    expect(screen.getByLabelText('Credit limit')).toHaveValue('');
   });
 });
 
