@@ -61,4 +61,47 @@ describe('latestItems', () => {
     const rows = [tx({ id: 'c' }), tx({ id: 'a' }), tx({ id: 'b' })];
     expect(latestItems(rows, 2).map((item) => item.kind === 'transaction' && item.transaction.id)).toEqual(['c', 'a']);
   });
+
+  it('keeps each leg of a transfer between currencies as it is, amount, currency and base amount', () => {
+    const out = tx({
+      id: 'out',
+      transferId: 'fx',
+      accountId: 'holiday',
+      currencyCode: 'EUR',
+      amount: '100',
+      refAmount: '430',
+      transferCurrencyCode: 'PLN',
+    });
+    const into = tx({
+      id: 'in',
+      transferId: 'fx',
+      type: 'income',
+      accountId: 'main',
+      currencyCode: 'PLN',
+      amount: '430',
+      refAmount: '430',
+      transferCurrencyCode: 'EUR',
+    });
+    const [item] = latestItems([out, into], 5);
+    expect(item).toEqual({ kind: 'transfer', id: 'fx', time: out.time, from: out, to: into });
+    if (item?.kind !== 'transfer') throw new Error('expected a transfer');
+    expect([item.from?.currencyCode, item.from?.amount, item.from?.refAmount]).toEqual(['EUR', '100', '430']);
+    expect([item.to?.currencyCode, item.to?.amount]).toEqual(['PLN', '430']);
+  });
+
+  it('keeps two transfers apart, each with its own legs', () => {
+    const a1 = tx({ id: 'a1', transferId: 'a', type: 'expense' });
+    const b1 = tx({ id: 'b1', transferId: 'b', type: 'expense' });
+    const a2 = tx({ id: 'a2', transferId: 'a', type: 'income' });
+    const b2 = tx({ id: 'b2', transferId: 'b', type: 'income' });
+    expect(latestItems([a1, b1, a2, b2], 5)).toEqual([
+      { kind: 'transfer', id: 'a', time: a1.time, from: a1, to: a2 },
+      { kind: 'transfer', id: 'b', time: b1.time, from: b1, to: b2 },
+    ]);
+  });
+
+  it('gives no items for no transactions or a count of 0', () => {
+    expect(latestItems([], 5)).toEqual([]);
+    expect(latestItems([tx({})], 0)).toEqual([]);
+  });
 });

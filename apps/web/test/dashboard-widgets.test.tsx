@@ -126,6 +126,89 @@ describe('NetWorthWidget', () => {
     expect(change.querySelector('[data-slot="badge"]')).toBeNull();
   });
 
+  it('shows no change when the month is the first of its trend or not in it', async () => {
+    const { unmount } = await renderPage(
+      <div data-testid="page">
+        <NetWorthWidget overview={{ ...overview, netWorthTrend: [overview.netWorthTrend[1]!] }} />
+      </div>,
+    );
+    expect(screen.getByRole('region', { name: 'Net worth' })).toHaveTextContent('TodayUSD 1,484.50');
+    expect(screen.queryByRole('group', { name: /Change in/ })).not.toBeInTheDocument();
+    unmount();
+
+    await renderPage(
+      <div data-testid="page">
+        <NetWorthWidget overview={{ ...overview, month: '2026-04' }} />
+      </div>,
+    );
+    expect(screen.queryByRole('group', { name: /Change in/ })).not.toBeInTheDocument();
+  });
+
+  it('subtracts the month ends with big.js, and shows a fall below zero', async () => {
+    await renderPage(
+      <div data-testid="page">
+        <NetWorthWidget
+          overview={{
+            ...overview,
+            netWorth: '-172445.52',
+            netWorthTrend: [
+              { month: '2026-02', netWorth: '0.1' },
+              { month: '2026-03', netWorth: '-0.2' },
+            ],
+          }}
+        />
+      </div>,
+    );
+    const region = screen.getByRole('region', { name: 'Net worth' });
+    expect(region).toHaveTextContent('Today\u2212USD 172,445.52');
+    const change = within(region).getByRole('group', { name: 'Change in March 2026' });
+    expect(change).toHaveTextContent('\u2212USD 0.30');
+    expect(within(change).getByText('\u2212300%')).toHaveAttribute('data-variant', 'danger');
+  });
+
+  it('prints figures in a base currency with no decimals and in one with three', async () => {
+    const { unmount } = await renderPage(
+      <div data-testid="page">
+        <NetWorthWidget
+          overview={{
+            ...overview,
+            currencyCode: 'JPY',
+            netWorth: '150000',
+            netWorthTrend: [
+              { month: '2026-02', netWorth: '100000' },
+              { month: '2026-03', netWorth: '150000' },
+            ],
+          }}
+        />
+      </div>,
+    );
+    let region = screen.getByRole('region', { name: 'Net worth' });
+    expect(region).toHaveTextContent('TodayJPY 150,000');
+    expect(within(region).getByRole('group', { name: 'Change in March 2026' })).toHaveTextContent('+JPY 50,000');
+    expect(within(region).getByText('+50%')).toBeInTheDocument();
+    unmount();
+
+    await renderPage(
+      <div data-testid="page">
+        <NetWorthWidget
+          overview={{
+            ...overview,
+            currencyCode: 'KWD',
+            netWorth: '1.125',
+            netWorthTrend: [
+              { month: '2026-02', netWorth: '1' },
+              { month: '2026-03', netWorth: '1.125' },
+            ],
+          }}
+        />
+      </div>,
+    );
+    region = screen.getByRole('region', { name: 'Net worth' });
+    expect(region).toHaveTextContent('TodayKWD 1.125');
+    expect(within(region).getByRole('group', { name: 'Change in March 2026' })).toHaveTextContent('+KWD 0.125');
+    expect(within(region).getByText('+12.5%')).toBeInTheDocument();
+  });
+
   it('keeps the last six months in its table', async () => {
     const months = ['2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05'];
     await renderPage(
@@ -421,6 +504,44 @@ describe('LatestTransactionsWidget', () => {
     expect(rows[0]).toHaveAccessibleName(/^Transfer\s*Wallet to Savings\s*USD\s100\.00/);
     expect(within(rows[0]!).getByText('→')).toHaveAttribute('aria-hidden', 'true');
     expect(rows[0]).not.toHaveTextContent('\u2212USD');
+  });
+
+  it('shows a transfer between currencies with the amount sent, in the sending currency, never the base amount', async () => {
+    const region = await renderWidget([
+      tx({
+        id: 'sent',
+        transferId: 'fx',
+        currencyCode: 'EUR',
+        amount: '100',
+        refAmount: '430',
+        transferCurrencyCode: 'USD',
+      }),
+      tx({
+        id: 'received',
+        transferId: 'fx',
+        type: 'income',
+        accountId: 'savings',
+        amount: '107.5',
+        refAmount: '430',
+        transferCurrencyCode: 'EUR',
+      }),
+    ]);
+    const rows = within(region).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('EUR 100.00');
+    expect(rows[0]).not.toHaveTextContent('430');
+    expect(rows[0]).not.toHaveTextContent('107.50');
+  });
+
+  it('shows an expense in its own currency, with the decimals that currency has', async () => {
+    const region = await renderWidget([
+      tx({ id: 'yen', currencyCode: 'JPY', amount: '1500', refAmount: '40' }),
+      tx({ id: 'dinar', currencyCode: 'KWD', amount: '1.25', refAmount: '16' }),
+    ]);
+    const rows = within(region).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('\u2212JPY 1,500');
+    expect(rows[0]).not.toHaveTextContent('1,500.');
+    expect(rows[1]).toHaveTextContent('\u2212KWD 1.250');
   });
 
   it('says which way a transfer with one listed leg went', async () => {
