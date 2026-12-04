@@ -74,17 +74,20 @@ export function CashFlowWidget({ overview, months }: { overview: OverviewDto; mo
             The net result's line has a fixed height and its box takes the width the badge leaves, so a long amount
             shrinks by its length (never below 14px) and "••••" takes its place without moving the badge. Below a 24rem
             panel the badge goes on a line of its own under the figure, so the figure has the panel's whole width: 12
-            digits with sign and code need 193px at 14px.
+            digits with sign and code need 193px at 14px. From 24rem the badge sits beside the figure while the figure
+            keeps at least 12.25rem (196px); a change too large for that (a net result that grew from nearly nothing)
+            wraps the badge to its own line, at the right as before. The wrap depends on the badge's width only, never
+            on the amount, so hiding amounts moves nothing.
           */}
-          <div className="grid gap-2 @min-[24rem]:flex @min-[24rem]:items-end @min-[24rem]:gap-4">
-            <div className="min-w-0 flex-1">
+          <div className="grid gap-2 @min-[24rem]:flex @min-[24rem]:flex-wrap @min-[24rem]:items-end @min-[24rem]:gap-x-4">
+            <div className="min-w-0 @min-[24rem]:flex-[1_1_12.25rem]">
               <p className="text-sm text-muted-foreground">{monthLabel(overview.month)}</p>
               <p className="@container text-3xl leading-9 font-semibold">
                 <Money amount={totals.net} currency={currency} change fit="100cqi" fitMin="14px" />
               </p>
             </div>
             {change !== null && (
-              <div className="flex items-center gap-2 @min-[24rem]:grid @min-[24rem]:shrink-0 @min-[24rem]:justify-items-end @min-[24rem]:gap-1 @min-[24rem]:pb-1">
+              <div className="flex items-center gap-2 @min-[24rem]:ml-auto @min-[24rem]:grid @min-[24rem]:shrink-0 @min-[24rem]:justify-items-end @min-[24rem]:gap-1 @min-[24rem]:pb-1">
                 <ChangeBadge percent={change} />
                 <span className="text-caption text-muted-foreground">vs previous month</span>
               </div>

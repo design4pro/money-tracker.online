@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~
 import { percentChange } from '~/lib/dashboard-figures';
 import { formatChangePercent } from '~/lib/format';
 import { monthLabel } from '~/lib/months';
+import { cn } from '~/lib/utils';
 
 import type { OverviewDto } from '@mt/shared';
 
@@ -17,10 +18,10 @@ const MONTH_ENDS = 6;
  * A change in percent as a badge: green and ↗ for a rise, red and ↘ for a fall, plain for none. The sign is in the
  * text, so the colour and the arrow only repeat it. A percent is not an amount, so it stays while amounts are hidden.
  */
-export function ChangeBadge({ percent }: { percent: number }) {
+export function ChangeBadge({ percent, className }: { percent: number; className?: string }) {
   const variant = percent > 0 ? 'success' : percent < 0 ? 'danger' : 'outline';
   return (
-    <Badge variant={variant} className="tabular-nums">
+    <Badge variant={variant} className={cn('tabular-nums', className)}>
       {percent > 0 && <ArrowUpRight aria-hidden="true" />}
       {percent < 0 && <ArrowDownRight aria-hidden="true" />}
       {formatChangePercent(percent)}
@@ -63,11 +64,15 @@ export function NetWorthWidget({ overview }: { overview: OverviewDto }) {
                 <p id="net-worth-change" className="text-sm text-muted-foreground">
                   Change in {monthLabel(overview.month)}
                 </p>
-                <p className="flex h-7 items-center gap-3 text-lg leading-7 font-medium">
-                  <span className="@container min-w-0 flex-1">
+                {/*
+                  The change keeps at least 11rem, room for 12 digits with sign and code at 12px; a badge too wide to
+                  sit beside that wraps to the line below, at the right. The wrap depends on the badge only.
+                */}
+                <p className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-lg leading-7 font-medium">
+                  <span className="@container min-w-0 flex-[1_1_11rem]">
                     <Money amount={change} currency={currency} change fit="100cqi" />
                   </span>
-                  {percent !== null && <ChangeBadge percent={percent} />}
+                  {percent !== null && <ChangeBadge percent={percent} className="ml-auto" />}
                 </p>
               </div>
             )}
