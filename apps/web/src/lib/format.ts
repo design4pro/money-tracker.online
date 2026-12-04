@@ -24,21 +24,39 @@ function currencyDecimals(currency: string): number | null {
   }
 }
 
+/** The decimals written in a decimal string: 3 for "1400.125", 0 for "430". */
+function writtenDecimals(amount: string): number {
+  return amount.trim().split('.')[1]?.length ?? 0;
+}
+
+/** Groups the whole part of a plain unsigned decimal ("1400.125") in thousands ("1,400.125"), digit for digit. */
+function groupThousands(plain: string): string {
+  const [whole = '', fraction] = plain.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ',');
+  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
+}
+
 /**
  * Formats a decimal string (the API never sends money as a JS number) for display: the ISO code before the
  * figure, thousands always grouped, a true minus. The amount is rounded with big.js to the currency's decimals
  * before the sign is chosen, so −0.004 USD shows as "USD 0.00" and never as a negative zero. `Intl.NumberFormat`
  * formats the rounded string exactly, so no digit is lost to floating point. `sign: 'always'` adds "+" to positive
  * amounts, for changes such as a net result. Input that is not a decimal shows as "—".
+ *
+ * `exact` keeps every decimal written in the amount instead of rounding, padded to the currency's decimals: the
+ * digits of `amountForInput`, grouped ("PLN 1,400.125" where the field holds "1400.125"). It is for a figure that
+ * stands in for a field's value. The grouping is done on the string, so no digit passes through a float.
  */
 export function formatMoney({
   amount,
   currency,
   sign = 'auto',
+  exact = false,
 }: {
   amount: string;
   currency: string;
   sign?: 'auto' | 'always';
+  exact?: boolean;
 }): string {
   let value: Big;
   try {
@@ -48,6 +66,13 @@ export function formatMoney({
     return NO_AMOUNT;
   }
   const decimals = currencyDecimals(currency);
+  if (exact) {
+    const negative = value.lt(0);
+    const positive = value.gt(0) && sign === 'always';
+    const prefix = negative ? MINUS : positive ? '+' : '';
+    const figure = groupThousands(value.abs().toFixed(Math.max(decimals ?? 0, writtenDecimals(amount))));
+    return `${prefix}${currency}${NBSP}${figure}`;
+  }
   const shown = decimals === null ? value : value.round(decimals, Big.roundHalfUp);
   const negative = shown.lt(0);
   const positive = shown.gt(0) && sign === 'always';
@@ -81,9 +106,7 @@ export function amountForInput(amount: string, currency: string): string {
   const decimals = currencyDecimals(currency);
   if (decimals === null) return amount;
   try {
-    const value = new Big(amount.trim());
-    const places = amount.trim().split('.')[1]?.length ?? 0;
-    return value.toFixed(Math.max(decimals, places));
+    return new Big(amount.trim()).toFixed(Math.max(decimals, writtenDecimals(amount)));
   } catch {
     return amount;
   }

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Fixture test for guard.mjs: `node .claude/hooks/guard.test.mjs`. Run it after every hook edit.
-// Builds throwaway repos (on main, on a feature branch, a feature worktree, a detached HEAD) and checks the exit code
-// and stderr of each case. `node .claude/hooks/guard.test.mjs <old-guard.mjs>` also runs an older copy on every case,
-// prints both results, and fails if the new hook lets through anything the old one blocked, except cases marked
-// FIXED (text the old hook blocked by mistake).
+// Builds throwaway repos (on main, on a feature branch, a feature worktree, a detached HEAD) and a fake `gh` on PATH, and
+// checks the exit code and stderr of each case. `node .claude/hooks/guard.test.mjs <old-guard.mjs>` also runs an older
+// copy on every case, prints both results, and fails if the new hook lets through anything the old one blocked, except
+// cases marked FIXED (text the old hook blocked by mistake) or GATED (a merge the merge-risk gate allows).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -31,6 +31,48 @@ execFileSync('git', ['-C', FEAT, 'worktree', 'add', '-q', '--detach', DETACHED])
 symlinkSync(join(tmp, 'loop-b'), join(tmp, 'loop-a'));
 symlinkSync(join(tmp, 'loop-a'), join(tmp, 'loop-b'));
 
+// Fake gh: `gh api user` is "agent"; `gh pr view <n>` answers PRS[n] over a mergeable PR; an unknown n exits 1.
+const SHA = 'a'.repeat(40);
+const BIN = join(tmp, 'bin');
+mkdirSync(BIN);
+const fakeGh = () => {
+  const [cmd, sub, n] = process.argv.slice(2);
+  if (cmd === 'api' && sub === 'user') return console.log(JSON.stringify({ login: 'agent' }));
+  const sha = 'a'.repeat(40);
+  const note = (level, at = sha, login = 'agent', warn = ' warn=0') => ({
+    author: { login },
+    body: `<!-- merge-risk: ${level}${warn} sha=${at} -->\n**Merge risk: ${level}**`,
+  });
+  const file = (path, changeType = 'MODIFIED') => ({ path, changeType });
+  const PRS = {
+    1: {},
+    2: { baseRefName: 'main' },
+    3: { comments: [] },
+    4: { comments: [note('low', 'b'.repeat(40))] },
+    5: { comments: [note('medium')] },
+    6: { comments: [note('low', sha, 'someone-else')] },
+    7: { comments: [note('low'), note('high')] },
+    8: { files: [file('packages/db/migrations/0011_x.sql', 'ADDED')] },
+    9: { files: [file('apps/api/wrangler.jsonc')] },
+    10: { files: [file('.claude/hooks/guard.mjs')] },
+    11: { files: [file('.github/workflows/ci.yml')] },
+    12: { files: [file('packages/auth/src/auth.ts')] },
+    13: { files: [file('apps/api/src/middleware/auth.ts')] },
+    14: { files: [file('.claude/settings.json')] },
+    15: { files: [file('apps/web/src/y.tsx', 'RENAMED')] },
+    16: { files: [file('apps/web/src/x.tsx')], changedFiles: 150 },
+    18: { comments: [note('low', sha, 'agent', ' warn=1')] },
+    19: { comments: [note('low', sha, 'agent', '')] },
+  };
+  if (cmd === 'pr' && sub === 'view' && n === '17') return console.log('not json');
+  if (cmd !== 'pr' || sub !== 'view' || !(n in PRS)) process.exit(1);
+  const pr = { baseRefName: 'staging', headRefOid: sha, files: [file('apps/web/src/x.tsx')], comments: [note('low')] };
+  Object.assign(pr, PRS[n]);
+  console.log(JSON.stringify({ changedFiles: pr.files.length, ...pr }));
+};
+writeFileSync(join(BIN, 'gh'), `#!/usr/bin/env node\n(${fakeGh})();\n`);
+chmodSync(join(BIN, 'gh'), 0o755);
+
 const FORCE = 'Force pushes are blocked.';
 const TO_MAIN = 'Pushing to main is blocked.';
 const ON_MAIN = 'is on main, or its branch cannot be read';
@@ -40,8 +82,19 @@ const ALIAS = 'Inline git aliases are blocked.';
 const NESTED = 'This git command runs a git push';
 const CONFIG = 'Config that changes what git push sends is blocked.';
 const RUNTIME = 'A refspec built at run time';
-const PIPE = 'Piping a push into';
-const MERGE = 'Merging PRs is for the user.';
+const PIPE = 'Piping a push';
+const SHELL_MERGE = 'gh merges and approvals inside sh -c or eval are blocked.';
+const MERGE = 'Merge gate: agents run only';
+const MERGE_FLAG = 'Merge gate: --admin, --auto';
+const MERGE_BASE = 'agents merge only into staging';
+const MERGE_RISK = 'is not "low warn=0" for head';
+const MERGE_HEAD = 'is not the head';
+const MERGE_STOP = 'is a hard stop';
+const MERGE_FILES = 'did not list every changed file';
+const MERGE_GH = 'Merge gate: could not check the PR';
+const APPROVE = 'Approving PRs is for the user.';
+const GH_API = 'Merging through gh api is for the user.';
+const GH_ALIAS = 'gh aliases that merge';
 const DEPLOY = 'Production deploys are blocked.';
 const SECRETS = 'Production secrets are for the user.';
 const D1 = 'Remote production D1 is blocked.';
@@ -57,8 +110,10 @@ const raw = (input) => ({ input });
 
 // Marks a case the old hook blocked by mistake (a commit message or other text that mentions git push).
 const FIXED = 'fixed';
+// Marks a merge the merge-risk gate allows; the old hook blocked every gh pr merge.
+const GATED = 'gated';
 
-// [starting folder, command or raw(input), expected block message or null when the command must pass, FIXED?]
+// [starting folder, command or raw(input), expected block message or null when the command must pass, FIXED or GATED?]
 const cases = [
   [MAIN, 'git push', ON_MAIN],
   [MAIN, 'git push origin feature', null],
@@ -96,7 +151,7 @@ const cases = [
   [FEAT, 'git push -f', FORCE],
   [FEAT, 'git push origin +x', FORCE],
   [FEAT, 'gh pr merge 1', MERGE],
-  [FEAT, 'gh pr merge 1 --auto --squash', MERGE],
+  [FEAT, 'gh pr merge 1 --auto --squash', MERGE_FLAG],
   [FEAT, 'pnpm wrangler deploy', DEPLOY],
   [FEAT, 'npx wrangler versions deploy', DEPLOY],
   [FEAT, 'pnpm wrangler rollback', DEPLOY],
@@ -292,6 +347,84 @@ const cases = [
   [FEAT, "echo 'git push origin main' | sh", PIPE],
   [FEAT, 'echo main | xargs git push origin', PIPE],
   [FEAT, 'git log --oneline | head -5', null],
+  // Merges: only the plain command with --match-head-commit <head>, into staging, with no hard-stop file and a
+  // "low warn=0" merge-risk comment for the head.
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA}`, null, GATED],
+  [FEAT, `gh  pr merge 1   --merge  --match-head-commit ${SHA}`, null, GATED],
+  [
+    FEAT,
+    `gh pr merge 1 --merge --repo design4pro/money-tracker.online --delete-branch=false --match-head-commit ${SHA}`,
+    null,
+    GATED,
+  ],
+  [FEAT, `gh pr merge 1 --match-head-commit ${SHA} --merge`, null, GATED],
+  [FEAT, 'gh pr merge 1 --merge', MERGE],
+  [FEAT, 'gh pr merge 1 --merge --repo design4pro/money-tracker.online --delete-branch=false', MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${'b'.repeat(40)}`, MERGE_HEAD],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} --match-head-commit ${'b'.repeat(40)}`, MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit=${SHA}`, MERGE],
+  [FEAT, `gh pr merge 2 --merge --match-head-commit ${SHA}`, MERGE_BASE],
+  // 3 no comment, 4 stale SHA, 5 medium, 6 another user, 7 high after low, 18 low with a ⚠️, 19 low without warn.
+  ...[3, 4, 5, 6, 7, 18, 19].map((n) => [FEAT, `gh pr merge ${n} --merge --match-head-commit ${SHA}`, MERGE_RISK]),
+  ...[8, 9, 10, 11, 12, 13, 14, 15].map((n) => [
+    FEAT,
+    `gh pr merge ${n} --merge --match-head-commit ${SHA}`,
+    MERGE_STOP,
+  ]),
+  [FEAT, `gh pr merge 16 --merge --match-head-commit ${SHA}`, MERGE_FILES],
+  [FEAT, `gh pr merge 17 --merge --match-head-commit ${SHA}`, MERGE_GH],
+  [FEAT, `gh pr merge 99 --merge --match-head-commit ${SHA}`, MERGE_GH],
+  [join(tmp, 'missing'), `gh pr merge 1 --merge --match-head-commit ${SHA}`, MERGE_GH],
+  ...['--admin', '--auto', '--squash', '-s', '--rebase', '-r', '--body x', '-b x', '--body-file f', '-F f']
+    .concat(['--subject x', '-t x', '--delete-branch', '-d', '--delete-branch=true', '--auto=true'])
+    .map((flag) => [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} ${flag}`, MERGE_FLAG]),
+  [FEAT, 'gh pr merge 1', MERGE],
+  [FEAT, `gh pr merge 1 --match-head-commit ${SHA}`, MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} --repo other/repo`, MERGE],
+  [FEAT, 'gh pr merge 1 --merge --match-head-commit abc', MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} --disable-auto`, MERGE],
+  [FEAT, `gh pr merge --merge --match-head-commit ${SHA}`, MERGE],
+  [FEAT, `gh pr merge "1" --merge --match-head-commit ${SHA}`, MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} # low`, MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} > /tmp/merge.log`, MERGE],
+  // Chained and wrapped merges.
+  ...[
+    'M && echo ok',
+    'pnpm test && M',
+    'M; git status',
+    'M | cat',
+    'M &',
+    'M\nM',
+    '(M)',
+    '{ M; }',
+    'echo $(M)',
+    'echo `M`',
+    'GH_REPO=x/y M',
+    'command M',
+    'timeout 30 M',
+    '/usr/local/bin/M',
+    '\\M',
+  ].map((form) => [FEAT, form.replaceAll('M', `gh pr merge 1 --merge --match-head-commit ${SHA}`), MERGE]),
+  [FEAT, `bash -c 'gh pr merge 1 --merge --match-head-commit ${SHA}'`, SHELL_MERGE],
+  [FEAT, `eval 'gh pr merge 1 --merge --match-head-commit ${SHA}'`, SHELL_MERGE],
+  [FEAT, "eval 'gh pr review 1 --approve'", SHELL_MERGE],
+  [FEAT, `echo 'gh pr merge 1 --merge --match-head-commit ${SHA}' | sh`, PIPE],
+  [FEAT, `echo 1 | xargs gh pr merge --merge --match-head-commit ${SHA}`, PIPE],
+  [FEAT, "gh pr list --json number --jq '.[].number' | xargs -n1 gh pr view --json mergeable", null],
+  [FEAT, `gh pr -R design4pro/money-tracker.online merge 1 --merge --match-head-commit ${SHA}`, MERGE],
+  // Other ways to merge or approve; reading and commenting still pass.
+  [FEAT, 'gh api -X PUT repos/design4pro/money-tracker.online/pulls/1/merge', GH_API],
+  [FEAT, 'gh api --method PUT repos/{owner}/{repo}/pulls/1/merge -f merge_method=merge', GH_API],
+  [FEAT, `gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'`, GH_API],
+  [FEAT, `gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }'`, GH_API],
+  [FEAT, 'gh pr review 1 --approve', APPROVE],
+  [FEAT, 'gh pr review 1 -a', APPROVE],
+  [FEAT, "gh alias set pm 'pr merge --admin'", GH_ALIAS],
+  [FEAT, 'gh api repos/{owner}/{repo}/pulls/1', null],
+  [FEAT, 'gh pr review 1 --comment -b ok', null],
+  [FEAT, 'gh pr checks 1 --watch', null],
+  [FEAT, 'gh pr comment 1 --body-file /tmp/merge-risk.md', null],
+  [FEAT, "gh pr create --base staging --title 'Gate merges' --body 'then gh pr merge 1 --merge'", null],
   // An unreadable `cd` target must not crash the hook or hide what follows it.
   ...BAD_CD.flatMap((dir) => [
     [FEAT, `cd ${dir} && git push --force`, FORCE],
@@ -307,6 +440,7 @@ const runHook = (hook, cwd, command) =>
     input: typeof command === 'string' ? JSON.stringify({ cwd, tool_input: { command } }) : command.input,
     encoding: 'utf8',
     timeout: 15000,
+    env: { ...process.env, PATH: `${BIN}:${process.env.PATH}` },
   });
 const where = (cwd) => ({ [MAIN]: 'main', [FEAT]: 'feat', [WT]: 'wt', [DETACHED]: 'detached' })[cwd] ?? 'norepo';
 const label = (command) => {
@@ -317,6 +451,7 @@ const label = (command) => {
 let failed = 0;
 let looser = 0;
 let fixed = 0;
+let gated = 0;
 for (const [cwd, command, message, mark] of cases) {
   const run = runHook(HOOK, cwd, command);
   const want = message ? { status: 2, stderr: `Blocked by .claude/hooks/guard.mjs: ` } : { status: 0, stderr: '' };
@@ -333,8 +468,10 @@ for (const [cwd, command, message, mark] of cases) {
     // Only exit code 2 blocks; any other code lets the command run.
     const isLooser = old.status === 2 && run.status !== 2;
     if (isLooser && mark === FIXED) fixed++;
+    else if (isLooser && mark === GATED) gated++;
     else if (isLooser) looser++;
-    const note = isLooser ? (mark === FIXED ? ' looser (fixed false block)' : ' LOOSER') : '';
+    const notes = { [FIXED]: ' looser (fixed false block)', [GATED]: ' looser (gated merge)' };
+    const note = isLooser ? (notes[mark] ?? ' LOOSER') : '';
     console.log(
       `| ${where(cwd)} | \`${label(command).slice(1, -1)}\` | ${old.status} | ${run.status} | ${ok ? 'ok' : 'FAIL'}${note} |`,
     );
@@ -345,5 +482,6 @@ console.log(`${cases.length - failed}/${cases.length} passed`);
 if (BASELINE) {
   console.log(`${looser} cases where the new hook lets through a command the old one blocked`);
   console.log(`${fixed} FIXED cases where the old hook blocked text that only mentions git push`);
+  console.log(`${gated} GATED cases: merges the merge-risk gate allows`);
 }
 process.exit(failed || looser ? 1 : 0);

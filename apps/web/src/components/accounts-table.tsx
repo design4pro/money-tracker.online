@@ -24,13 +24,20 @@ interface Props {
 }
 
 /**
- * List pattern (DESIGN.md, Tables): below a 48rem container each row has two lines: the name, then the type (and
- * "Archived"). The balance sits beside both in a fixed 7.5rem column, so hiding amounts leaves the name as wide as it
- * was; a balance too long for one line at 12px breaks after its currency code into the second line.
+ * List pattern (DESIGN.md, Tables): below a 48rem container each row has two lines. The name has the first line to
+ * itself, with "Archived" after it when the account is archived and the "…" button at the line's end; the name's cell
+ * spans the whole line and keeps the button's width (and the gap) free as padding, so the name gets the row less
+ * the button. The second line holds the type on the left and the balance on the right, in an 11rem box that never
+ * depends on the amount, so hiding amounts moves nothing.
+ *
+ * The balance's box is 11rem in the table too (column 12rem): 24 characters ("−KWD 987,654,321,098.765") fit on one
+ * line at 12px, 24 × 0.6em × 12px = 172.8px. On the second line at 375px the type keeps 131px, enough for the longest
+ * ("Current account", 100px); at 320px it keeps 76px and "Current account" is cut.
  */
 const LIST_ROW =
-  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_7.5rem] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
-const LIST_ROW_ACTIONS = '@max-3xl:grid-cols-[minmax(0,1fr)_7.5rem_auto]';
+  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_11rem] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
+/** The name's room for the "…" button (32px, 44px on touch) and the 12px gap before it. */
+const LIST_NAME_ACTIONS = '@max-3xl:pr-11 @max-3xl:pointer-coarse:pr-14';
 
 export function AccountsTable({ accounts, onAction }: Props) {
   if (accounts.length === 0) return <p className="py-6 text-muted-foreground">No accounts yet.</p>;
@@ -47,7 +54,7 @@ export function AccountsTable({ accounts, onAction }: Props) {
             <TableHead scope="col" className="w-28">
               Status
             </TableHead>
-            <TableHead scope="col" className="w-44 text-right">
+            <TableHead scope="col" className="w-48 text-right">
               Balance
             </TableHead>
             {onAction && (
@@ -70,33 +77,38 @@ export function AccountsTable({ accounts, onAction }: Props) {
                 ]
               : [];
             return (
-              <TableRow key={account.id} className={cn(LIST_ROW, onAction && LIST_ROW_ACTIONS)}>
+              <TableRow key={account.id} className={LIST_ROW}>
+                {/* The line is 22px tall in the list (the badge's height), so an archived row is as tall as any. */}
                 <TableCell
-                  className="truncate font-medium @max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:p-0"
-                  title={account.name}
+                  className={cn(
+                    'font-medium @max-3xl:col-span-2 @max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:flex @max-3xl:min-h-5.5 @max-3xl:items-center @max-3xl:gap-2 @max-3xl:p-0',
+                    onAction && LIST_NAME_ACTIONS,
+                  )}
                 >
-                  {account.name}
+                  <span className="block truncate" title={account.name}>
+                    {account.name}
+                  </span>
+                  {/* In the list the status shows after the name, and only when it is not the usual one. */}
+                  {archived && (
+                    <Badge variant="secondary" className="hidden @max-3xl:inline-flex">
+                      Archived
+                    </Badge>
+                  )}
                 </TableCell>
-                <TableCell className="truncate text-muted-foreground @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:inline @max-3xl:p-0 @max-3xl:text-caption">
+                <TableCell
+                  className="truncate text-muted-foreground @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:self-baseline @max-3xl:p-0 @max-3xl:text-caption"
+                  title={typeLabel(account.category)}
+                >
                   {typeLabel(account.category)}
-                  {/* In the list layout the status follows the type, and only when it is not the usual one. */}
-                  {archived && <span className="hidden @max-3xl:inline"> · Archived</span>}
                 </TableCell>
                 <TableCell className="@max-3xl:hidden">
                   <Badge variant={archived ? 'secondary' : 'outline'}>{archived ? 'Archived' : 'Active'}</Badge>
                 </TableCell>
-                {/* In the table the balance stays on one line in its 10rem box; in the list it may take both lines. */}
-                <TableCell className="text-right [--amount-box:10rem] @max-3xl:col-start-2 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:flex @max-3xl:items-center @max-3xl:justify-end @max-3xl:self-stretch @max-3xl:p-0 @max-3xl:[--amount-box:7.5rem]">
-                  <Money
-                    amount={account.currentBalance}
-                    currency={account.currencyCode}
-                    fit="var(--amount-box)"
-                    wrap
-                    className="@3xl:whitespace-nowrap"
-                  />
+                <TableCell className="text-right @max-3xl:col-start-2 @max-3xl:row-start-2 @max-3xl:self-baseline @max-3xl:p-0">
+                  <Money amount={account.currentBalance} currency={account.currencyCode} fit="11rem" />
                 </TableCell>
                 {onAction && (
-                  <TableCell className="py-1 @max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:p-0">
+                  <TableCell className="py-1 @max-3xl:col-start-2 @max-3xl:row-start-1 @max-3xl:justify-self-end @max-3xl:p-0">
                     <RowActions
                       name={`account ${account.name}`}
                       primary={{ label: 'Edit', icon: Pencil, onSelect: () => onAction('edit', account) }}
