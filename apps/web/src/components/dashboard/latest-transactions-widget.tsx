@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
 import { categoryName } from '~/components/analytics-cards';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
+import { WidgetEmpty } from '~/components/dashboard/widget-empty';
 import { AMOUNT_COLUMN, Money } from '~/components/money';
 import { Avatar, AvatarFallback } from '~/components/ui/avatar';
 import { Badge } from '~/components/ui/badge';
@@ -214,7 +215,7 @@ export function LatestTransactionsWidget({
       action={<WidgetLink to="/transactions" label="Open transactions" />}
     >
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No transactions yet.</p>
+        <WidgetEmpty>No transactions yet.</WidgetEmpty>
       ) : (
         <div className="@container grid gap-2">
           {/* The month switcher sets the other widgets' month; this list is the newest whatever the month. */}

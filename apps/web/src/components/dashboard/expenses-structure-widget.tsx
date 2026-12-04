@@ -1,6 +1,7 @@
 import { categoryName } from '~/components/analytics-cards';
 import { ChartSwatch, shareText, SpendingRing } from '~/components/charts';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
+import { WidgetEmpty } from '~/components/dashboard/widget-empty';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { sumDecimals } from '~/lib/dashboard-figures';
@@ -46,7 +47,7 @@ export function ExpensesStructureWidget({
       action={<WidgetLink to="/analytics" search={{ month: overview.month }} label="Open analytics" />}
     >
       {overview.byCategory.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No spending this month.</p>
+        <WidgetEmpty>No spending this month.</WidgetEmpty>
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 @min-[44rem]/expenses:grid-cols-2 @min-[44rem]/expenses:items-start @min-[44rem]/expenses:gap-x-10 @7xl/expenses:grid-cols-[20rem_minmax(0,1fr)]">
           <div className="grid content-start gap-6">

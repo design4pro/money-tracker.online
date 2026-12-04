@@ -573,7 +573,7 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 
 - **Percent headline.** Where the headline is a share, not an amount (Credit utilization, "68.1%"), it uses the same size and fixed line, a bar under it with no percent box (the figure is above it), and its status word after it ("over limit", `text-sm text-danger`). With no total it is "—" (read as "no total").
 - **Row captions** inside a widget (an account under a payment, a status under a goal) are `text-caption text-muted-foreground`.
-- **Empty state.** One sentence that says what is missing, then at most one link to where it is fixed ("No active goals." "Set a goal"), centred in the panel (`min-h-32`, `items-center justify-center text-center`). No icon and no button; the header's link is already there. "The budget could not be loaded." is the error form, without a link. Every widget uses `WidgetEmpty` for this.
+- **Empty state.** One sentence that says what is missing, then at most one link to where it is fixed ("No active goals." "Set a goal"), centred in the panel (`min-h-32`, `items-center justify-center text-center`). No icon and no button; the header's link is already there. "The budget could not be loaded." is the error form, without a link. Budget counts as empty ("No budget for {month}.") when no line has anything assigned or carried in for the month, since every line is listed in every month. Every widget uses `WidgetEmpty` for this.
 - **"{n} more on {Page}".** A capped list ends in this link (to the page, keeping the month where the page has one), `text-sm`, 44px tall on a touch screen. It is not shown when nothing is left out.
 
 ### Inputs and native controls
