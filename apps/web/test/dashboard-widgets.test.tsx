@@ -11,12 +11,13 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
 import { ExpensesStructureWidget } from '~/components/dashboard/expenses-structure-widget';
+import { LatestTransactionsWidget } from '~/components/dashboard/latest-transactions-widget';
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { MonthNav } from '~/components/month-nav';
 import { TooltipProvider } from '~/components/ui/tooltip';
 
-import type { CategoryDto, OverviewDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, OverviewDto, PayeeDto, TagDto, TransactionDto } from '@mt/shared';
 
 // jsdom has no layout, so Recharts' ResponsiveContainer would draw nothing.
 vi.mock('recharts', async (importOriginal) => ({
@@ -345,5 +346,114 @@ describe('ExpensesStructureWidget', () => {
     expect(region).toHaveTextContent('No spending this month.');
     expect(within(region).queryByRole('table')).not.toBeInTheDocument();
     expect(within(region).queryByRole('img')).not.toBeInTheDocument();
+  });
+});
+
+describe('LatestTransactionsWidget', () => {
+  const account = (id: string, name: string): AccountDto => ({
+    id,
+    name,
+    category: 'general',
+    status: 'active',
+    currencyCode: 'USD',
+    initialBalance: '0',
+    currentBalance: '0',
+    refCurrentBalance: '0',
+    excludeFromStats: false,
+  });
+  const accounts = [account('wallet', 'Wallet'), account('savings', 'Savings')];
+  const tag = (id: string, name: string): TagDto => ({ id, name, color: '', usage: 1 });
+  const tags = [tag('g1', 'household'), tag('g2', 'weekly'), tag('g3', 'shared')];
+  const payees: PayeeDto[] = [{ id: 'p1', name: 'Corner shop', aliases: [], usage: 1 }];
+  const tx = (over: Partial<TransactionDto>): TransactionDto => ({
+    id: 't1',
+    accountId: 'wallet',
+    categoryId: null,
+    currencyCode: 'USD',
+    amount: '40',
+    refAmount: '40',
+    type: 'expense',
+    time: '2026-03-02T12:00:00.000Z',
+    note: null,
+    isPlanned: false,
+    transferId: null,
+    transferCurrencyCode: null,
+    tagIds: [],
+    splits: [],
+    payeeId: null,
+    ...over,
+  });
+
+  async function renderWidget(recent: TransactionDto[]) {
+    await renderPage(
+      <div data-testid="page">
+        <LatestTransactionsWidget
+          recent={recent}
+          accounts={accounts}
+          categories={categories}
+          tags={tags}
+          payees={payees}
+        />
+      </div>,
+    );
+    return screen.getByRole('region', { name: 'Latest transactions' });
+  }
+
+  it('names a transaction by its payee, with its category, tags, amount and date', async () => {
+    const region = await renderWidget([tx({ payeeId: 'p1', categoryId: 'c1', tagIds: ['g1', 'g2', 'g3'] })]);
+    const table = within(region).getByRole('table', { name: 'Newest transactions' });
+    const row = within(table).getByRole('row', { name: /Corner shop/ });
+    expect(within(row).getByTitle('Corner shop')).toHaveTextContent('Corner shop');
+    expect(row).toHaveTextContent('Food');
+    const badges = [...row.querySelectorAll('[data-slot="badge"]')];
+    expect(badges.map((badge) => badge.textContent)).toEqual(['household', 'weekly', '+1']);
+    expect(badges[2]).toHaveAttribute('title', 'shared');
+    expect(row).toHaveTextContent('\u2212USD 40.00');
+    expect(within(row).getByText('2 Mar 2026')).toHaveAttribute('dateTime', '2026-03-02T12:00:00.000Z');
+    expect(within(region).getByRole('link', { name: 'Open transactions' })).toHaveAttribute('href', '/transactions');
+  });
+
+  it('names a transaction without a payee by its category, then its note, with the account under it', async () => {
+    const region = await renderWidget([
+      tx({ id: 'a', categoryId: 'c1', type: 'income', amount: '300' }),
+      tx({ id: 'b', note: 'Coffee' }),
+      tx({ id: 'c' }),
+    ]);
+    const rows = within(region).getAllByRole('row').slice(1);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^F?Food\s*Wallet\+USD\u00a0300\.00/),
+      expect.stringMatching(/^C?Coffee\s*Wallet/),
+      expect.stringMatching(/^T?Transaction\s*Wallet/),
+    ]);
+  });
+
+  it('shows a transfer as one row, from one account to the other, with the amount sent', async () => {
+    const region = await renderWidget([
+      tx({ id: 'sent', transferId: 'tr1', amount: '100' }),
+      tx({ id: 'received', transferId: 'tr1', type: 'income', accountId: 'savings', amount: '100' }),
+    ]);
+    const rows = within(region).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveAccessibleName(/^Transfer\s*Wallet to Savings\s*USD\s100\.00/);
+    expect(within(rows[0]!).getByText('→')).toHaveAttribute('aria-hidden', 'true');
+    expect(rows[0]).not.toHaveTextContent('\u2212USD');
+  });
+
+  it('says which way a transfer with one listed leg went', async () => {
+    const region = await renderWidget([
+      tx({ id: 'received', transferId: 'tr1', type: 'income', accountId: 'savings' }),
+    ]);
+    expect(within(region).getByRole('row', { name: /Transfer/ })).toHaveTextContent('to Savings');
+  });
+
+  it('says so when there are no transactions', async () => {
+    const region = await renderWidget([]);
+    expect(region).toHaveTextContent('No transactions yet.');
+    expect(within(region).queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('lists at most five lines', async () => {
+    const region = await renderWidget(Array.from({ length: 8 }, (_, i) => tx({ id: `t${i}` })));
+    expect(within(region).getAllByRole('row').slice(1)).toHaveLength(5);
   });
 });

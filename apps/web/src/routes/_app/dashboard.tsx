@@ -1,8 +1,16 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { DashboardView } from '~/components/dashboard-view';
+import { LATEST_COUNT } from '~/components/dashboard/latest-transactions-widget';
 import { MonthNav } from '~/components/month-nav';
 import { PageDataError } from '~/components/route-status';
-import { getOverviewFn, listCategoriesFn, listTransactionsFn } from '~/server/api';
+import {
+  getOverviewFn,
+  listAccountsFn,
+  listCategoriesFn,
+  listPayeesFn,
+  listTagsFn,
+  listTransactionsFn,
+} from '~/server/api';
 
 import { MONTH_PATTERN } from '@mt/shared';
 
@@ -17,12 +25,16 @@ export const Route = createFileRoute('/_app/dashboard')({
   }),
   loaderDeps: ({ search }) => ({ month: search.month, months: search.months }),
   loader: async ({ deps }) => {
-    const [overview, categories, page] = await Promise.all([
+    const [overview, categories, page, accounts, tags, payees] = await Promise.all([
       getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
       listCategoriesFn(),
       listTransactionsFn({ data: {} }),
+      listAccountsFn(),
+      listTagsFn(),
+      listPayeesFn(),
     ]);
-    return { overview, categories, recent: page.items.slice(0, 5) };
+    // A transfer's two legs make one line, so twice as many transactions always fill the list.
+    return { overview, categories, recent: page.items.slice(0, LATEST_COUNT * 2), accounts, tags, payees };
   },
   head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
   component: DashboardPage,

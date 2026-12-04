@@ -1,0 +1,201 @@
+import { ArrowLeftRight } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { AccountAvatar } from '~/components/account-avatar';
+import { categoryName } from '~/components/analytics-cards';
+import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
+import { AMOUNT_COLUMN, Money } from '~/components/money';
+import { Avatar, AvatarFallback } from '~/components/ui/avatar';
+import { Badge } from '~/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { formatDate } from '~/lib/format';
+import { latestItems, type LatestItem } from '~/lib/latest-transactions';
+
+import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionDto } from '@mt/shared';
+
+/** How many lines the widget lists. A transfer is one line, so the loader passes it twice as many transactions. */
+export const LATEST_COUNT = 5;
+
+/** Tags shown as badges; the rest are counted in one "+N" badge. */
+const TAG_BADGES = 2;
+
+/** Below a 24rem table the amount and the date move to a third line, which has the row's whole width. */
+const NARROW = '@max-[24rem]';
+
+/** A line's text beside its avatar: the title, with tag badges after it, and a caption under it. */
+function Described({
+  avatar,
+  title,
+  badges,
+  caption,
+}: {
+  avatar: ReactNode;
+  title: string;
+  badges?: ReactNode;
+  caption: ReactNode;
+}) {
+  return (
+    <span className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3">
+      <span className="row-span-2">{avatar}</span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="min-w-0 truncate font-medium" title={title}>
+          {title}
+        </span>
+        {badges}
+      </span>
+      <span className="truncate text-caption text-muted-foreground">{caption}</span>
+    </span>
+  );
+}
+
+/** Tag badges: the first two by name, cut short with "…", then "+N" for the others, which its `title` lists. */
+function TagBadges({ names }: { names: string[] }) {
+  if (names.length === 0) return null;
+  const shown = names.slice(0, TAG_BADGES);
+  const rest = names.slice(TAG_BADGES);
+  return (
+    <>
+      {shown.map((name) => (
+        <Badge key={name} variant="outline" className="max-w-24 py-0" title={name}>
+          <span className="min-w-0 truncate">{name}</span>
+        </Badge>
+      ))}
+      {rest.length > 0 && (
+        <Badge variant="outline" className="py-0" title={rest.join(', ')}>
+          +{rest.length}
+        </Badge>
+      )}
+    </>
+  );
+}
+
+/**
+ * The amount and the date of a line. The amount's box is as wide as its column (11rem less the cell's padding), or,
+ * on the narrow layout's third line, as wide as the line less the date, so hiding amounts moves nothing.
+ */
+function AmountCell({ children, time }: { children: ReactNode; time: string }) {
+  return (
+    <TableCell
+      className={`text-right ${NARROW}:mt-1 ${NARROW}:flex ${NARROW}:flex-row-reverse ${NARROW}:items-baseline ${NARROW}:justify-between ${NARROW}:gap-2 ${NARROW}:p-0`}
+    >
+      <span className={`@container block ${NARROW}:min-w-0 ${NARROW}:flex-1`}>{children}</span>
+      <time dateTime={time} className={`block text-caption text-muted-foreground ${NARROW}:shrink-0`}>
+        {formatDate(time)}
+      </time>
+    </TableCell>
+  );
+}
+
+/**
+ * Latest transactions: the newest lines of the ledger, each with an avatar, its name, tags, amount and date. The two
+ * legs of a transfer make one line, with the amount sent.
+ */
+export function LatestTransactionsWidget({
+  recent,
+  accounts,
+  categories,
+  tags,
+  payees,
+}: {
+  recent: TransactionDto[];
+  accounts: AccountDto[];
+  categories: CategoryDto[];
+  tags: TagDto[];
+  payees: PayeeDto[];
+}) {
+  const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
+  const payeeNames = new Map(payees.map((payee) => [payee.id, payee.name]));
+  const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
+  const category = categoryName(categories);
+  const accountName = (id: string) => accountNames.get(id) ?? 'Unknown account';
+  const items = latestItems(recent, LATEST_COUNT);
+
+  const transactionLine = (t: TransactionDto) => {
+    const payee = t.payeeId ? payeeNames.get(t.payeeId) : undefined;
+    const title = payee ?? (t.categoryId ? category(t.categoryId) : null) ?? t.note ?? 'Transaction';
+    const caption = payee && t.categoryId ? category(t.categoryId) : accountName(t.accountId);
+    const tagList = t.tagIds.flatMap((id) => tagNames.get(id) ?? []);
+    return (
+      <TableRow key={t.id} className={`${NARROW}:block ${NARROW}:px-2 ${NARROW}:py-2`}>
+        <TableCell className={`${NARROW}:block ${NARROW}:p-0`}>
+          <Described
+            avatar={<AccountAvatar id={t.payeeId ?? t.categoryId ?? t.id} name={title} className="size-8" />}
+            title={title}
+            badges={<TagBadges names={tagList} />}
+            caption={caption}
+          />
+        </TableCell>
+        <AmountCell time={t.time}>
+          <Money amount={t.amount} currency={t.currencyCode} flow={t.type === 'income' ? 'in' : 'out'} fit="100cqi" />
+        </AmountCell>
+      </TableRow>
+    );
+  };
+
+  const transferLine = (item: Extract<LatestItem, { kind: 'transfer' }>) => {
+    const leg = (item.from ?? item.to)!;
+    const caption =
+      item.from && item.to ? (
+        <>
+          {accountName(item.from.accountId)} <span aria-hidden="true">→</span>
+          <span className="sr-only">to</span> {accountName(item.to.accountId)}
+        </>
+      ) : item.from ? (
+        `from ${accountName(item.from.accountId)}`
+      ) : (
+        `to ${accountName(leg.accountId)}`
+      );
+    return (
+      <TableRow key={item.id} className={`${NARROW}:block ${NARROW}:px-2 ${NARROW}:py-2`}>
+        <TableCell className={`${NARROW}:block ${NARROW}:p-0`}>
+          <Described
+            avatar={
+              <Avatar aria-hidden="true" className="size-8">
+                <AvatarFallback>
+                  <ArrowLeftRight aria-hidden="true" className="size-4" />
+                </AvatarFallback>
+              </Avatar>
+            }
+            title="Transfer"
+            caption={caption}
+          />
+        </TableCell>
+        {/* A transfer is neither income nor an expense, so its amount is plain. */}
+        <AmountCell time={item.time}>
+          <Money amount={leg.amount} currency={leg.currencyCode} fit="100cqi" />
+        </AmountCell>
+      </TableRow>
+    );
+  };
+
+  return (
+    <WidgetCard
+      id="latest-transactions"
+      title="Latest transactions"
+      action={<WidgetLink to="/transactions" label="Open transactions" />}
+    >
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No transactions yet.</p>
+      ) : (
+        <div className="@container">
+          {/*
+            Two columns of fixed widths (table-fixed): the line's text takes the free width and the amount 11rem, room
+            for 11 digits at the 12px floor of `fit`. The column names are for screen readers only.
+          */}
+          <Table aria-label="Newest transactions" className={`table-fixed ${NARROW}:block`}>
+            <TableHeader className="sr-only">
+              <TableRow>
+                <TableHead scope="col">Transaction</TableHead>
+                <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
+                  Amount
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className={`${NARROW}:block`}>
+              {items.map((item) => (item.kind === 'transfer' ? transferLine(item) : transactionLine(item.transaction)))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </WidgetCard>
+  );
+}
