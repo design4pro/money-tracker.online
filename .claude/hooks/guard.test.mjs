@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Fixture test for guard.mjs: `node .claude/hooks/guard.test.mjs`. Run it after every hook edit.
-// Builds throwaway repos (on main, on a feature branch, a feature worktree, a detached HEAD) and a fake `gh` on PATH, and
+// Builds throwaway repos (primary checkouts on main, a feature branch and staging; linked worktrees on a branch and at a
+// detached HEAD) and a fake `gh` on PATH, and
 // checks the exit code and stderr of each case. `node .claude/hooks/guard.test.mjs <old-guard.mjs>` also runs an older
 // copy on every case, prints both results, and fails if the new hook lets through anything the old one blocked, except
 // cases marked FIXED (text the old hook blocked by mistake) or GATED (a merge the merge-risk gate allows).
@@ -93,6 +94,13 @@ const fakeGh = () => {
     40: { files: [file('.claude/skills/merge-risk/SKILL.md')] },
     41: { files: [file('.github/dependabot.yml')] },
     42: { files: [file('apps/api/src/app.ts')] },
+    43: { files: [file('CLAUDE.md')] },
+    44: { files: [file('.mcp.json')] },
+    45: { files: [file('.agents/skills/shadcn/SKILL.md')] },
+    46: { files: [file('legacy/moneymatter/x.py')] },
+    47: { files: [file('NOTICE.md')] },
+    48: { files: [file('LICENSE')] },
+    49: { files: [file('docs/legacy/CLAUDE.md')] },
   };
   if (cmd === 'pr' && sub === 'view' && n === '17') return console.log('not json');
   if (cmd !== 'pr' || sub !== 'view' || !(n in PRS)) process.exit(1);
@@ -136,6 +144,16 @@ const SECRETS = 'Production secrets are for the user.';
 const D1 = 'Remote production D1 is blocked.';
 const DEPLOY_SCRIPT = 'The production deploy script is blocked.';
 const FAILED = 'the guard failed';
+const DISCARD = 'discards uncommitted work, so it is blocked in a primary checkout';
+const BRANCH_D = 'Force-deleting a branch';
+const WT_FORCE = 'git worktree remove --force discards uncommitted work';
+const PUSH_DELETE = 'Deleting a remote branch';
+const WRANGLER_DELETE = 'wrangler deletes';
+const GH_ADMIN = 'is a GitHub admin write';
+const GH_TOKEN = 'Printing the gh token is blocked.';
+const API_WRITE = 'gh api writes are for the user: agents call gh api as a GET';
+const SECRET = 'Reading secret files';
+const ISOLATION = 'Worktree isolation branches from main.';
 
 // Folders a `cd` cannot enter: permission denied, name too long, NUL byte, symlink loop.
 // A hook that crashes on them (exit 1) lets the rest of the command through.
@@ -418,7 +436,8 @@ const cases = [
   [FEAT, `gh pr merge 38 --merge --match-head-commit ${SHA}`, null, GATED],
   // apps/api/src/app.ts mounts /api/auth; the merge-risk Impact category covers it, not the hard stops.
   [FEAT, `gh pr merge 42 --merge --match-head-commit ${SHA}`, null, GATED],
-  ...[8, 9, 10, 11, 12, 13, 14, 15, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41].map((n) => [
+  [FEAT, `gh pr merge 49 --merge --match-head-commit ${SHA}`, null, GATED],
+  ...[8, 9, 10, 11, 12, 13, 14, 15, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 43, 44, 45, 46, 47, 48].map((n) => [
     FEAT,
     `gh pr merge ${n} --merge --match-head-commit ${SHA}`,
     MERGE_STOP,
@@ -514,7 +533,8 @@ const cases = [
   [FEAT, 'git push origin main gh api', TO_MAIN],
   [FEAT, 'gh api repos/o/r/git/refs/heads/staging', null],
   [FEAT, 'gh api -X GET repos/o/r/pulls/1/reviews', null],
-  [FEAT, 'gh api repos/o/r/issues/1/comments -f body=ok', null],
+  // Any gh api write outside GraphQL is blocked now, whatever its path; gh pr comment covers comments.
+  [FEAT, 'gh api repos/o/r/issues/1/comments -f body=ok', API_WRITE],
   // GraphQL: one literal query, no mutation.
   ...[
     "gh api graphql -f query='mutation { mergeBranch(input: {}) { clientMutationId } }'",
@@ -538,12 +558,273 @@ const cases = [
   [FEAT, 'gh pr checks 1 --watch', null],
   [FEAT, 'gh pr comment 1 --body-file /tmp/merge-risk.md', null],
   [FEAT, "gh pr create --base staging --title 'Gate merges' --body 'then gh pr merge 1 --merge'", null],
+  // Destructive git: blocked in a primary checkout (cwd, each cd target, or git -C), or where none can be read.
+  ...[
+    'git reset --hard',
+    'git reset --hard origin/staging',
+    'git reset --ha',
+    "git reset '--hard'",
+    'git re""set --hard',
+    'git clean -fdx',
+    'git clean -f',
+    'git clean -d',
+    'git checkout -- .',
+    'git checkout .',
+    'git checkout HEAD -- src/x.ts',
+    'git checkout -f staging',
+    'git restore .',
+    'git restore --staged --worktree x',
+    'git restore -s HEAD~1 x',
+    'git switch --discard-changes staging',
+    'git stash clear',
+    'git stash drop',
+    "sh -c 'git reset --hard'",
+    "bash -lc 'git clean -fdx'",
+    "eval 'git reset --hard'",
+    '/usr/bin/git reset --hard',
+    'command git reset --hard',
+    'env X=1 git reset --hard',
+    'echo $(git stash clear)',
+    'git status && git reset --hard',
+  ].map((cmd) => [MAIN, cmd, DISCARD]),
+  [FEAT, `git -C ${MAIN} reset --hard`, DISCARD],
+  [WT, `git -C ${MAIN} reset --hard`, DISCARD],
+  [WT, `git --git-dir=${MAIN}/.git reset --hard`, DISCARD],
+  [WT, `GIT_DIR=${MAIN}/.git git reset --hard`, DISCARD],
+  [WT, `cd ${MAIN} && git reset --hard`, DISCARD],
+  [WT, `cd ${WT} && cd ${MAIN} && git clean -f`, DISCARD],
+  [WT, 'cd ../main && git reset --hard', DISCARD],
+  [WT, 'cd "$X" && git reset --hard', DISCARD],
+  [WT, 'cd - && git clean -f', DISCARD],
+  [WT, `sh -c 'cd ${MAIN} && git reset --hard'`, DISCARD],
+  [MAIN, `echo $(cd ${WT}); git reset --hard`, DISCARD],
+  [MAIN, `git reset --hard; cd ${WT}`, DISCARD],
+  [MAIN, `(cd ${WT}) && git reset --hard`, DISCARD],
+  [NOREPO, 'git reset --hard', DISCARD],
+  [join(tmp, 'missing'), 'git reset --hard', DISCARD],
+  // Force deletes: blocked everywhere.
+  ...['git branch -D x', 'git branch --delete --force x', 'git branch -df x', 'git branch -d -f x'].map((cmd) => [
+    WT,
+    cmd,
+    BRANCH_D,
+  ]),
+  [WT, 'git worktree remove --force /p', WT_FORCE],
+  [WT, 'git worktree remove -f /p', WT_FORCE],
+  ...[
+    'git push origin --delete feature',
+    'git push origin :feature',
+    'git push -d origin x',
+    'git push --del origin x',
+    'git push -ud origin x',
+  ].map((cmd) => [FEAT, cmd, PUSH_DELETE]),
+  // Destructive git: allowed in linked worktrees, and the safe forms anywhere.
+  [WT, 'git reset --hard', null],
+  [WT, 'git reset --hard origin/staging', null],
+  [DETACHED, 'git clean -fdx', null],
+  [WT, 'git restore --staged x', null],
+  [WT, 'git checkout -- .', null],
+  [MAIN, `git -C ${WT} reset --hard`, null],
+  [MAIN, `cd ${WT} && git reset --hard`, null],
+  ...[
+    'git restore --staged x',
+    'git branch -d x',
+    'git branch -f x origin/staging',
+    'git worktree remove /p',
+    `git worktree add -b feat/x ${join(tmp, 'p')} origin/staging`,
+    'git stash list',
+    'git stash',
+    'git stash pop',
+    'git clean -n',
+    'git clean -fdn',
+    'git reset --soft HEAD~1',
+    'git reset HEAD x',
+    'git checkout staging',
+    'git checkout -b feat/x origin/staging',
+    'git switch staging',
+    `git fetch origin && git -C ${MAIN} merge --ff-only origin/staging`,
+    `git -C ${MAIN} status -sb`,
+    'git log --oneline -5',
+  ].map((cmd) => [MAIN, cmd, null]),
+  [FEAT, 'git commit -m "git reset --hard"', null],
+  [FEAT, 'git commit -m "explain git branch -D"', null],
+  // wrangler deletes: blocked in every environment.
+  ...[
+    'wrangler d1 delete db',
+    'pnpm -F @mt/api exec wrangler delete --env staging',
+    'npx wrangler kv namespace delete --namespace-id x',
+    'npx wrangler kv key delete k --binding KV',
+    'wrangler r2 bucket delete b',
+    'wrangler r2 object delete b/k',
+    'wrangler queues delete q',
+    'npx wrangler@4 delete',
+    'pnpm wrangler secret delete FOO --env staging',
+    '/repo/node_modules/.bin/wrangler d1 delete db',
+    "sh -c 'npx wrangler d1 delete db'",
+    'env CLOUDFLARE_ENV=staging pnpm wrangler delete',
+  ].map((cmd) => [FEAT, cmd, WRANGLER_DELETE]),
+  ...[
+    'wrangler d1 execute DB --local --command "DELETE FROM t"',
+    'pnpm wrangler d1 execute DB --remote --env staging --command "DELETE FROM t"',
+    'pnpm -F @mt/api exec wrangler d1 migrations apply DB --remote --env staging',
+    'pnpm -F @mt/api deploy:staging',
+    'pnpm -F @mt/api exec wrangler whoami',
+  ].map((cmd) => [FEAT, cmd, null]),
+  // gh admin writes: blocked.
+  ...[
+    'gh workflow run deploy-staging.yml',
+    'gh workflow run deploy-staging.yml --ref staging',
+    'gh workflow disable ci.yml',
+    'gh workflow enable ci.yml',
+    'gh secret set X',
+    'gh secret delete X --env staging',
+    'gh variable set X --body y',
+    'gh -R o/r secret set X',
+    'gh --repo=o/r variable delete X',
+    'gh repo delete o/r --yes',
+    'gh repo edit --visibility public',
+    'gh repo rename x',
+    'gh repo archive o/r',
+    'gh release create v1',
+    'gh release delete v1 --yes',
+    'gh release upload v1 x.zip',
+    '/opt/homebrew/bin/gh workflow run ci.yml',
+    'command gh secret set X',
+    'env GH_REPO=o/r gh workflow run ci.yml',
+  ].map((cmd) => [FEAT, cmd, GH_ADMIN]),
+  [FEAT, "sh -c 'gh workflow run deploy-staging.yml'", GH_ADMIN],
+  [FEAT, 'gh auth token', GH_TOKEN],
+  [FEAT, 'gh auth status --show-token', GH_TOKEN],
+  [FEAT, 'gh auth status -t', GH_TOKEN],
+  ...[
+    'gh api -X POST repos/o/r/actions/workflows/1/dispatches',
+    'gh api --method DELETE repos/o/r',
+    'gh api -XPATCH repos/o/r/rulesets/1',
+    'gh api --method=post repos/o/r/issues -f title=x',
+    'gh api -X GET search/issues -f q=x',
+    'gh api repos/o/r/actions/secrets/X --input /tmp/x.json',
+    'gh api -X PUT repos/o/r/actions/variables/X',
+  ].map((cmd) => [FEAT, cmd, API_WRITE]),
+  // gh reads and the deployer's PR and run commands: allowed.
+  ...[
+    'gh workflow list',
+    'gh workflow view ci.yml',
+    'gh secret list',
+    'gh variable list',
+    'gh release list',
+    'gh release view v1',
+    'gh repo view',
+    'gh auth status',
+    'gh run rerun 1',
+    'gh run list --workflow ci.yml --status failure --limit 20',
+    'gh run view 1 --log-failed',
+    'gh run view 1 --json jobs',
+    'gh run watch 1',
+    'gh api repos/o/r/actions/runs',
+    'gh api -X get repos/o/r/actions/runs',
+    'gh api user',
+    "gh api graphql -f query='{ viewer { login } }'",
+    'gh pr list --head chore/x --state all',
+    'gh pr view 1 --json body,comments',
+    'gh pr checks 1',
+  ].map((cmd) => [FEAT, cmd, null]),
+  // Secret files: blocked for readers, wrappers, find and xargs, redirects and variables.
+  ...[
+    'cat apps/api/.dev.vars',
+    'head -1 .dev.vars',
+    'tail -n 5 apps/api/.dev.vars.local',
+    'grep KEY apps/api/.dev.vars',
+    'grep -e KEY .env',
+    'rg KEY apps/api/.dev.vars',
+    'sed -n p .env',
+    "awk '{print}' .env.production",
+    'cp .dev.vars /tmp/x',
+    'cp apps/api/.dev.vars apps/api/.dev.vars.bak',
+    'source .dev.vars',
+    '. ./.env.local',
+    'base64 < .dev.vars',
+    'base64 <.dev.vars',
+    'while read l; do echo $l; done < apps/api/.dev.vars',
+    'cat ~/.config/gh/hosts.yml',
+    'cat $HOME/.wrangler/config/default.toml',
+    'cat ~/.ssh/id_ed25519',
+    '/bin/cat .dev.vars',
+    'command cat .dev.vars',
+    '"cat" .dev.vars',
+    'c\\at .dev.vars',
+    "sh -c 'cat apps/api/.dev.vars'",
+    'echo $(cat .dev.vars)',
+    'echo `cat .env`',
+    'cat .dev.v*',
+    'cat apps/*/.dev.vars',
+    'cat .*',
+    'F=apps/api/.dev.vars; cat "$F"',
+    'export F=.env; cat $F',
+    'find . -name .dev.vars -exec cat {} \\;',
+    "find apps -name '.dev.vars*' | xargs cat",
+    'rtk read apps/api/.dev.vars',
+    'diff .dev.vars .dev.vars.example',
+    'sudo -u root cat .dev.vars',
+    'git status; cat .dev.vars',
+  ].map((cmd) => [FEAT, cmd, SECRET]),
+  // Secret files: examples, writes, names and mentions pass. Known limits (pass): grep -r and interpreters.
+  ...[
+    'cat apps/api/.dev.vars.example',
+    'cp apps/api/.dev.vars.example apps/api/.dev.vars',
+    'git commit -m "no .dev.vars"',
+    "grep -rn '.dev.vars' .claude/",
+    "rg -n '\\.env' docs",
+    'ls -la apps/api/.dev.vars',
+    'test -f apps/api/.dev.vars',
+    "echo 'X=1' >> apps/api/.dev.vars",
+    "cat > /tmp/x.md <<'EOF'",
+    'git check-ignore apps/api/.dev.vars',
+    'cat .env.example',
+    'grep -r KEY .',
+    `node -e "require('fs').readFileSync('.dev.vars')"`,
+  ].map((cmd) => [FEAT, cmd, null]),
+  // The agents' own tools and gates.
+  ...[
+    'node .claude/skills/dev-port/dev-port.mjs verifier 5210',
+    `node .claude/skills/review-env/review-env.mjs up origin/feat/x verifier --path ${join(tmp, 'wt-verifier-a')} --seed`,
+    `node .claude/skills/review-env/review-env.mjs down ${join(tmp, 'wt-verifier-a')}`,
+    'E2E_PORT=5210 pnpm -F @mt/web e2e e2e/budget.spec.ts',
+    'E2E_REUSE_SERVER=1 E2E_PORT=5210 pnpm -F @mt/web e2e e2e/budget.spec.ts',
+    'kill $(lsof -tiTCP:5210 -sTCP:LISTEN)',
+    'pnpm format:check && pnpm typecheck && pnpm test',
+    'pnpm typecheck --force && pnpm test --force',
+    'node .claude/hooks/guard.test.mjs',
+    'node .claude/skills/agent-docs/agent-docs.mjs --check',
+    'node .claude/skills/agent-docs/worktrees.mjs --gh',
+    'node .claude/skills/agent-ops/metrics.mjs --since 2026-12-03 --format md',
+  ].map((cmd) => [WT, cmd, null]),
+  // The Agent tool: worktree isolation is blocked; other Agent calls pass.
+  [
+    FEAT,
+    raw(JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'implementer', isolation: 'worktree' } })),
+    ISOLATION,
+  ],
+  [
+    FEAT,
+    raw(JSON.stringify({ tool_name: 'Task', tool_input: { subagent_type: 'implementer', isolation: 'worktree' } })),
+    ISOLATION,
+  ],
+  [
+    FEAT,
+    raw(JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'verifier', prompt: 'git reset --hard' } })),
+    null,
+  ],
+  [FEAT, raw(JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'verifier', isolation: null } })), null],
   // An unreadable `cd` target must not crash the hook or hide what follows it.
   ...BAD_CD.flatMap((dir) => [
     [FEAT, `cd ${dir} && git push --force`, FORCE],
     [FEAT, `cd ${dir} && pnpm wrangler deploy`, DEPLOY],
     [FEAT, `cd ${dir} && gh pr merge 1`, MERGE],
     [MAIN, `cd ${dir} && git push`, ON_MAIN],
+    [WT, `cd ${dir} && git reset --hard`, DISCARD],
+    [WT, `cd ${dir} && git branch -D x`, BRANCH_D],
+    [WT, `cd ${dir} && wrangler d1 delete db`, WRANGLER_DELETE],
+    [WT, `cd ${dir} && gh workflow run ci.yml`, GH_ADMIN],
+    [WT, `cd ${dir} && cat .dev.vars`, SECRET],
   ]),
 ];
 

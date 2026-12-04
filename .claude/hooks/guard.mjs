@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// PreToolUse guard for Bash: blocks commands that only the user may run
-// (production deploys and secrets, remote production D1, pushes to main or staging, force pushes, PR merges outside the
-// gate). It is a guardrail against mistakes, not a sandbox: see "Known limits" in docs/agents/README.md.
+// PreToolUse guard for Bash and Agent: blocks what only the user may do (production deploys and secrets, remote
+// production D1, pushes to main or staging, force pushes and remote branch deletes, PR merges outside the gate,
+// destructive git in a primary checkout, wrangler deletes, GitHub admin writes, secret file reads) and Agent calls with
+// worktree isolation. It is a guardrail against mistakes, not a sandbox: see "Known limits" in docs/agents/README.md.
 // Exit code 2 blocks the call and shows the reason to the agent. Any error inside the hook also blocks.
 import { execFileSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 const block = (reason) => {
@@ -20,6 +23,13 @@ try {
       process.stdin.on('end', () => resolve(data || '{}'));
     }),
   );
+
+  // Agent worktree isolation branches from the default branch (main), not origin/staging. An Agent call has no command,
+  // so the checks below pass it.
+  if (/^(Agent|Task)$/.test(input?.tool_name) && /worktree/i.test(String(input?.tool_input?.isolation ?? '')))
+    block(
+      'Worktree isolation branches from main. Create the worktree with `git worktree add -b <branch> <path> origin/staging` and name it in the brief.',
+    );
 
   const command = input?.tool_input?.command ?? '';
   const cwd = input?.cwd || process.cwd();
@@ -38,6 +48,11 @@ try {
   // Both a plain split and one that joins backslash-newline and skips quoted separators are checked, so a quote the
   // scanner misreads can only add segments, never hide one.
   function split(text) {
+    return [...scan(text), ...tidy(text.split(/&&|\|\||;|\||(?<![<>])&(?!>)|\n/))];
+  }
+
+  // The quote-aware split alone, in command order.
+  function scan(text) {
     const s = text.replace(/\\\n/g, '');
     const parts = [];
     let quote = ''; // ', " or $' (the last two take backslash escapes)
@@ -53,7 +68,7 @@ try {
       }
     }
     parts.push(s.slice(start));
-    return [...tidy(parts), ...tidy(text.split(/&&|\|\||;|\||(?<![<>])&(?!>)|\n/))];
+    return tidy(parts);
   }
 
   // Shell words with quotes and backslash escapes removed. An unclosed quote runs to the end.
@@ -112,6 +127,8 @@ try {
       block('git push inside sh -c or eval is blocked. Run the git push directly so the guard can check it.');
     if (GH_MERGE.test(script)) block('gh merges and approvals inside sh -c or eval are blocked.');
     texts.push(script);
+    // eval joins its words and runs them, so `eval 'git reset --hard'` runs git reset --hard.
+    if (m[1]) texts.push(words(script).join(' '));
   }
   for (const pipeline of command.replace(/\\\n/g, '').split(/&&|\|\||;|\n/))
     if (
@@ -122,6 +139,20 @@ try {
         'Piping a push or gh merge into sh, bash, zsh or xargs is blocked. Run it directly so the guard can check it.',
       );
   const segments = new Set(texts.flatMap(split));
+
+  // The folders each cd or pushd in this call moves to, in order, for the primary-checkout check; null when a target is
+  // not a literal path ($, a backtick, a glob, cd - or ~user). Empty when the call has no cd.
+  const cdDirs = [];
+  let at = cwd;
+  for (const s of texts.flatMap(scan)) {
+    const w = words(s);
+    if (!/^(cd|pushd)$/.test(w[0] ?? '')) continue;
+    const target = w.slice(1).find((x) => x !== '--' && !/^-[LPe@]+$/.test(x));
+    if (target === undefined) at = homedir();
+    else if (at === null || /[$`*?[]|^-$|^~[^/]/.test(target)) at = null;
+    else at = resolve(at, target.replace(/^~(?=\/|$)/, homedir()));
+    cdDirs.push(at);
+  }
 
   const isStaging = (s) => /(--env[ =]|-e )\s*staging\b/.test(s) || /CLOUDFLARE_ENV=staging\b/.test(s);
 
@@ -150,6 +181,8 @@ try {
 
   function check(s) {
     const t = words(s);
+    const secret = checkSecrets(t);
+    if (secret) return secret;
     let i = t.findIndex((w) => !/^\w+=/.test(w));
     if (WRAPPER.test(t[i] ?? '')) i = t.findIndex((w, k) => k > i && TOOL.test(w));
     const tool = TOOL.exec(t[i] ?? '')?.[1] ?? s.match(TOOL_START)?.[1];
@@ -166,6 +199,10 @@ try {
     if (g[0] === 'alias' && /^(set|import)$/.test(g[1] ?? '')) return 'gh alias set and import are blocked.';
     if (g[0] === 'pr' && g[1] === 'edit' && t.some((w) => /^(--base(=|$)|-B)/.test(w)))
       return "Changing a PR's base is for the user.";
+    if (GH_ADMIN.get(g[0])?.test(g[1] ?? ''))
+      return `gh ${g[0]} ${g[1]} is a GitHub admin write (workflows, secrets, variables, repo settings, releases); it is for the user.`;
+    if (g[0] === 'auth' && (g[1] === 'token' || (g[1] === 'status' && t.some((w) => /^(-t|--show-token)$/.test(w)))))
+      return 'Printing the gh token is blocked.';
     const raw = s.trim().split(/\s+/);
     const at = raw.findIndex((w) => /(^|\/)gh$/.test(w.replace(/['"\\]/g, '')));
     const unquoted = (w) => w.replace(/'[^']*('|$)|"[^"]*("|$)/g, ''); // an unclosed quote was cut at a separator
@@ -179,7 +216,18 @@ try {
     return checkCloudflare(s);
   }
 
-  // gh api: no writes to merge, review, PR or ref endpoints, and GraphQL only as one literal query without a mutation.
+  // gh subcommands that change workflows, secrets, variables, repo settings or releases.
+  const GH_ADMIN = new Map([
+    ['workflow', /^(run|enable|disable)$/],
+    ['secret', /^(set|delete|remove)$/],
+    ['variable', /^(set|delete|remove)$/],
+    ['repo', /^(delete|edit|rename|archive|unarchive|transfer)$/],
+    ['release', /^(create|edit|delete|delete-asset|upload)$/],
+    ['ruleset', /^(create|edit|delete)$/],
+  ]);
+
+  // gh api: GET reads only (no other method, no fields or --input), and GraphQL only as one literal query without a
+  // mutation.
   function checkApi(t, g) {
     const fields = [];
     let method;
@@ -199,7 +247,61 @@ try {
     const PATHS = /pulls\/[^/]+(\/.*(merge|reviews)|\/?$)|(^|\/)merges\b|git\/refs\b/;
     if (writes && t.some((w) => !w.includes('=') && (PATHS.test(w) || /[$`]/.test(w))))
       return 'gh api writes to merges, reviews, PRs or refs are for the user. Use gh pr commands.';
+    if (writes)
+      return 'gh api writes are for the user: agents call gh api as a GET, with no -X other than GET and no -f, -F, --field, --raw-field or --input. Use gh pr commands for PR comments.';
     return null;
+  }
+
+  // Secret files: .dev.vars and .env files (not *.example, *.sample, *.template), the gh and wrangler logins, ssh keys.
+  const SECRET =
+    /(^|\/)\.(dev\.vars|env)(\.[\w-]+)*$|\.config\/gh\/hosts\.ya?ml$|(^|\/)\.wrangler\/config\/|(^|\/)\.ssh\//;
+  const READER =
+    /^(?:\S*\/)?(cat|tac|nl|head|tail|less|more|bat|grep|egrep|fgrep|rg|ag|awk|gawk|sed|cut|strings|xxd|od|hexdump|base64|diff|cp|source|\.)$/;
+  // A path that names a secret file, or a glob whose fixed start could expand to one (.dev.v*, .e*, .*).
+  function isSecret(word) {
+    if (SECRET.test(word)) return !/\.(example|sample|template)$/.test(word);
+    const base = word.slice(word.lastIndexOf('/') + 1);
+    const glob = base.search(/[*?[]/);
+    const fixed = glob < 0 ? '' : base.slice(0, glob);
+    return fixed.startsWith('.') && ['.dev.vars', '.env'].some((n) => n.startsWith(fixed) || fixed.startsWith(n));
+  }
+
+  // Blocks a reader (cat, grep, cp, source, ...) given a secret file, directly, after a wrapper, or run by find or
+  // xargs; a < redirect from one; and a variable set to one. Write targets (> file, cp's destination) and the pattern
+  // of grep, rg, sed and awk do not count.
+  const SECRET_READ =
+    'Reading secret files (.dev.vars, .env, gh, wrangler or ssh credentials) is blocked. Ask the user for key names, or use .dev.vars.example.';
+  function checkSecrets(t) {
+    const reason = SECRET_READ;
+    const plain = (w) => w.replace(/^\d*</, '');
+    if (t.some((w, k) => (/^\d*<$/.test(w) && isSecret(t[k + 1] ?? '')) || (/^\d*<[^<]/.test(w) && isSecret(plain(w)))))
+      return reason;
+    if (t.some((w) => /^\w+=./.test(w) && isSecret(w.replace(/^\w+=/, '')))) return reason;
+    const i = t.findIndex((w) => !/^\w+=/.test(w));
+    if (i < 0) return null;
+    let r = -1;
+    let all = false;
+    if (READER.test(t[i])) r = i;
+    else if (/^(?:\S*\/)?rtk$/.test(t[i]) && t[i + 1] === 'read') r = i + 1;
+    else if (WRAPPER.test(t[i]) || /^(?:\S*\/)?(xargs|find|fd)$/.test(t[i])) {
+      r = t.findIndex((w, k) => k > i && READER.test(w));
+      all = !WRAPPER.test(t[i]);
+    }
+    if (r < 0) return null;
+    if (all && t.some(isSecret)) return reason;
+    const tool = t[r].replace(/^.*\//, '');
+    const args = [];
+    for (let k = r + 1; k < t.length; k++) {
+      if (/^(\d*|&)>>?\|?$/.test(t[k])) k++;
+      else if (/^(\d*|&)>/.test(t[k])) continue;
+      else if (/^(-e|--regexp)$/.test(t[k]) && /^(e|f)?grep$|^(rg|ag|sed)$/.test(tool)) k++;
+      else args.push(plain(t[k]));
+    }
+    const positional = args.filter((w) => !w.startsWith('-'));
+    if (/^(e|f)?grep$|^(rg|ag|sed|awk|gawk)$/.test(tool) && !t.some((w) => /^(-e|-f|--regexp|--file)(=|$)/.test(w)))
+      positional.shift();
+    if (tool === 'cp' && !t.some((w) => /^(-t|--target-directory)(=|$)/.test(w))) positional.pop();
+    return positional.some(isSecret) ? reason : null;
   }
 
   // Positional words after gh, wherever it appears in the segment (so xargs and other wrappers count), skipping -R values.
@@ -232,6 +334,9 @@ try {
     /^apps\/api\/src\/middleware\/auth\./,
     /^apps\/web\/src\/lib\/auth-client\.ts$/,
     /^packages\/db\/src\/schema\/auth\./,
+    /^(CLAUDE|NOTICE)\.md$|^LICENSE$|^\.mcp\.json$/, // agent instructions, MCP servers, licence notices
+    /^\.agents\//, // skills symlinked into .claude/skills
+    /^legacy\//, // the read-only AGPL upstream snapshot
   ];
 
   function mergeGate() {
@@ -263,7 +368,7 @@ try {
         (f) => !/^(ADDED|MODIFIED|DELETED|CHANGED)$/.test(f.changeType) || HARD_STOPS.some((r) => r.test(f.path)),
       );
       if (stop)
-        return `Merge gate: ${stop.path} (${stop.changeType}) is a hard stop (migrations, auth, secrets or bindings, deploy or build config, .claude hooks, settings, agents or skills, .github, or a rename). The user merges this PR.`;
+        return `Merge gate: ${stop.path} (${stop.changeType}) is a hard stop (migrations, auth, secrets or bindings, deploy or build config, .claude hooks, settings, agents or skills, .agents, CLAUDE.md, .mcp.json, legacy, NOTICE.md, LICENSE, .github, or a rename). The user merges this PR.`;
       // The latest comment by the gh user that mentions merge-risk at all must start with exactly this line.
       const mark = pr.comments.filter((c) => c.author?.login === me && /merge-risk/i.test(c.body)).at(-1);
       if (mark?.body.split(/\r?\n/)[0] !== `<!-- merge-risk: low warn=0 sha=${pr.headRefOid} -->`)
@@ -306,12 +411,15 @@ try {
     // Skip global options to reach the subcommand, following -C and --git-dir for the branch lookup.
     let dir = cwd;
     let gitDir;
+    const dashC = [];
     let i = at + 1;
     for (; i < t.length && t[i].startsWith('-'); i++) {
       const name = t[i].split('=')[0];
       const value = GIT_VALUE_OPTS.has(t[i]) ? (t[++i] ?? '') : t[i].slice(name.length + 1);
-      if (name === '-C') dir = resolve(dir, value);
-      else if (name === '--git-dir') gitDir = value;
+      if (name === '-C') {
+        dir = resolve(dir, value);
+        dashC.push(value);
+      } else if (name === '--git-dir') gitDir = value;
       else if (name !== '--work-tree') checked.push(name, value);
       if ((name === '-c' || name === '--config-env') && configReason(value.split('=')[0]))
         return configReason(value.split('=')[0]);
@@ -338,6 +446,28 @@ try {
     }
     if (/\bgit\b[\s\S]*\bpush\b/.test(checked.join(' ').replace(/['"\\]/g, '')))
       return 'This git command runs a git push (from -x/--exec, an editor, an alias, a -c value or a variable). Run the git push directly so the guard can check it.';
+    const rest = t.slice(i + 1);
+    const anywhere = forceDeletes(sub, rest);
+    if (anywhere) return anywhere;
+    const local = discards(sub, rest);
+    if (local) {
+      // The checkouts this may run in: every cd target of the call, and cwd unless the call starts with cd; then git -C.
+      // GIT_DIR and friends point elsewhere, so they count as unreadable.
+      const bases = /^\s*(cd|pushd)(\s|$)/.test(command) ? cdDirs : [cwd, ...cdDirs];
+      const redirected = t.slice(0, at).some((w) => /^GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE)=/.test(w));
+      if (
+        redirected ||
+        bases.some(
+          (b) =>
+            b === null ||
+            isPrimary(
+              dashC.reduce((d, v) => resolve(d, v), b),
+              gitDir,
+            ),
+        )
+      )
+        return `git ${local} discards uncommitted work, so it is blocked in a primary checkout (one that is not a linked worktree), or where the checkout cannot be read. Run it in your own worktree, or ask the user.`;
+    }
     if (sub !== 'push') return null;
 
     // Push arguments without redirections (a target after > or 2> is not a refspec).
@@ -376,6 +506,11 @@ try {
     if (target) return `Pushing to ${target} is blocked. Push the feature branch and open a PR.`;
     if (refs.some((a) => /[$`{]/.test(a)))
       return 'A refspec built at run time ($, a backtick or {…}) is blocked. Write the branch name.';
+    if (
+      args.some((a) => /^-[a-zA-Z]*d[a-zA-Z]*$/.test(a) || isPrefixOf(a, ['delete'])) ||
+      refs.some((a) => /^:./.test(a))
+    )
+      return 'Deleting a remote branch (push --delete, -d or :<branch>) is for the user.';
     // Pushes the current branch: no refspec, or HEAD or @ (with or without :<dst>).
     const pushesCurrent =
       refs.length < 2 || loose.length < 2 || plain.some((a) => /^(head|@)(:|$)/i.test(a) || /[$`]/.test(a));
@@ -385,7 +520,80 @@ try {
     return null;
   }
 
+  // Short options as one cluster (-fdx), and long options by any prefix git accepts.
+  const hasShort = (a, c) => a.some((w) => /^-[a-zA-Z]+$/.test(w) && w.includes(c));
+  const hasLong = (a, names) => a.some((w) => isPrefixOf(w, names));
+
+  // Subcommands that lose work wherever they run: force-deleting a branch or a worktree.
+  function forceDeletes(sub, a) {
+    const force = hasShort(a, 'f') || hasLong(a, ['force']);
+    if (sub === 'branch' && (hasShort(a, 'D') || ((hasShort(a, 'd') || hasLong(a, ['delete'])) && force)))
+      return 'Force-deleting a branch (branch -D, --delete --force) is for the user. git branch -d deletes a merged one.';
+    if (sub === 'worktree' && a.find((w) => !w.startsWith('-')) === 'remove' && force)
+      return 'git worktree remove --force discards uncommitted work; it is for the user. Remove a clean worktree without --force.';
+    return null;
+  }
+
+  // Subcommands that discard uncommitted work in the checkout they run in; the form, or null.
+  function discards(sub, a) {
+    const positional = a.filter((w) => !w.startsWith('-'));
+    if (sub === 'reset' && hasLong(a, ['hard'])) return 'reset --hard';
+    if (sub === 'clean' && !hasShort(a, 'n') && !hasLong(a, ['dry-run'])) return 'clean';
+    if (
+      sub === 'checkout' &&
+      (a.includes('--') ||
+        positional.some((w) => /^(\.|\.\/|:\/|\*)$/.test(w)) ||
+        hasShort(a, 'f') ||
+        hasLong(a, ['force']))
+    )
+      return 'checkout of paths or --force';
+    if (
+      sub === 'restore' &&
+      (!(hasShort(a, 'S') || hasLong(a, ['staged'])) || hasShort(a, 'W') || hasLong(a, ['worktree']))
+    )
+      return 'restore of the working tree';
+    if (sub === 'switch' && (hasShort(a, 'f') || hasLong(a, ['force', 'discard-changes'])))
+      return 'switch --discard-changes';
+    if (sub === 'stash' && /^(drop|clear)$/.test(positional[0] ?? '')) return `stash ${positional[0]}`;
+    return null;
+  }
+
+  // A primary checkout's git dir is its common dir; a linked worktree's is not. Anything unreadable counts as primary.
+  function isPrimary(dir, gitDir) {
+    try {
+      const gitDirArgs = gitDir === undefined ? [] : ['--git-dir', gitDir];
+      const out = execFileSync(
+        'git',
+        [...gitDirArgs, 'rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'],
+        {
+          cwd: dir,
+          encoding: 'utf8',
+          timeout: 3000,
+          stdio: ['ignore', 'pipe', 'ignore'],
+        },
+      )
+        .trim()
+        .split('\n');
+      return out.length !== 2 || !out[0] || realpathSync(out[0]) === realpathSync(out[1]);
+    } catch {
+      return true;
+    }
+  }
+
   function checkCloudflare(s) {
+    // delete among the first three positional words after wrangler (wrangler delete, d1 delete, kv namespace delete,
+    // r2 bucket delete, queues delete, ...), in any environment.
+    const w = words(s);
+    const wr = w.findIndex((x) => /(^|\/)wrangler(@[^/\s]*)?$/.test(x));
+    if (
+      wr >= 0 &&
+      w
+        .slice(wr + 1)
+        .filter((x) => !x.startsWith('-'))
+        .slice(0, 3)
+        .includes('delete')
+    )
+      return 'wrangler deletes (Workers, D1, KV, R2, queues, ...) cannot be undone; they are for the user in every environment.';
     if (/\bwrangler\b/.test(s)) {
       if (/\b(deploy|versions\s+deploy|rollback)\b/.test(s) && !isStaging(s))
         return 'Production deploys are blocked. Use --env staging (or the deploy:staging script); the user runs production.';
@@ -402,6 +610,15 @@ try {
   for (const s of segments) {
     const reason = check(s);
     if (reason) block(reason);
+  }
+  // A secret file name piped into xargs and a reader (find … | xargs cat).
+  for (const pipeline of command.replace(/\\\n/g, '').split(/&&|\|\||;|\n/)) {
+    const parts = pipeline.split('|').map(words);
+    const xargsReads = parts.some((w) => {
+      const x = w.findIndex((v) => /(^|\/)xargs$/.test(v));
+      return x >= 0 && w.slice(x + 1).some((v) => READER.test(v));
+    });
+    if (xargsReads && parts.flat().some(isSecret)) block(SECRET_READ);
   }
   process.exit(0);
 } catch (error) {
