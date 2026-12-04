@@ -22,7 +22,7 @@ function daysFromToday(days: number): string {
  * on `accountId`, a "Food" line (Food & drinks) with `amount` assigned this month, a goal of `amount` with a date, and a
  * credit card at `-amount` of a `limit` limit.
  */
-async function seedNewWidgets(client: Api, accountId: string, food: string, amount: string, limit: string) {
+async function seedNewWidgets(client: Api, accountId: string, food: string | undefined, amount: string, limit: string) {
   await client.send('POST', '/api/recurring', {
     name: 'Rent',
     accountId,
