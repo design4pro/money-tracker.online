@@ -173,10 +173,29 @@ needs these permissions:
 - Account: Workers Scripts Edit, D1 Edit, Workers KV Storage Edit, Account Settings Read.
 - Zone `money-tracker.online`: Workers Routes Edit, DNS Edit (for the Custom Domains).
 
-The workflow runs its own build and deploy commands and, before each wrangler call, checks the config wrangler will
-deploy against allowlists of the staging Worker names, D1 database and hosts written in the workflow, so a changed
-package script or config cannot point it at production. That only covers the workflow's own commands: still scope the
-token to the staging Workers and the `money-tracker-staging` database where Cloudflare allows it.
+The workflow keeps the repository's code away from the token. The `build` job has no environment and no secrets: it
+installs the dependencies (install scripts included), builds the web app and the site with `CLOUDFLARE_ENV=staging`,
+bundles the API with `wrangler deploy --dry-run --outdir`, and uploads those outputs as an artifact. The `deploy` job
+gets the token and runs nothing from the repository. It installs the wrangler version pinned in the workflow from npm,
+outside the checkout and without install scripts, reads only `apps/api/wrangler.jsonc` and the D1 migrations from the
+checkout, and deploys the API bundle with `--no-bundle` and the web and site outputs with their generated configs.
+Before each wrangler call it checks the config that call reads:
+
+- the Worker name, D1 databases (also the one `d1 migrations apply` picks), KV namespace ids, route hosts, and the
+  Workers named by service bindings, Durable Object and Workflow bindings, tail consumers and class transfers must be
+  on the staging allowlists in the workflow;
+- no `build.command`, `account_id`, config redirect (`.wrangler/deploy/config.json`) or `.env*` file in the app
+  directory, and no binding type the check does not know;
+- the files wrangler uploads (main module, assets, source maps, migrations) must come from the build output or the
+  migrations folder, with no symbolic links.
+
+Not covered: what the deployed code does on staging, the SQL in the migrations, the contents of the uploaded assets,
+and the dependencies npm resolves for the pinned wrangler (they are not locked). The checks are not a security
+boundary. The token can still change the production Workers and the production D1 database, so a config the check
+misreads would reach them. The boundary is a token that cannot: scope it to the staging Workers and the
+`money-tracker-staging` database where Cloudflare allows it, or issue it from a separate Cloudflare account for
+staging. That is the repository owner's step. When `wrangler` moves in `pnpm-lock.yaml`, move `WRANGLER_VERSION` in the
+workflow with it.
 
 The manual commands above stay the fallback (add `pnpm -F @mt/site deploy:staging` for the site).
 

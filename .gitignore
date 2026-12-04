@@ -7,10 +7,12 @@ packages/frontend/dist
 docker/dev/certs/*
 !docker/dev/certs/README.md
 
-# local env files
+# local env files (wrangler loads .env, .env.<environment> and their .local variants into its environment)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
 
 # Log files
 npm-debug.log*

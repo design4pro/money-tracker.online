@@ -1,10 +1,20 @@
 name: Deploy staging
 
 # Deploys the `staging` environment of every Worker (env.staging in each wrangler.jsonc).
-# The deploy job runs its own build and wrangler commands (not the `deploy:staging` package scripts) and, before each
-# wrangler call that gets the Cloudflare token, checks the config wrangler resolves for it against the staging
-# allowlists below. A change to a package script, vite.config.*, astro.config.* or wrangler.jsonc that points a deploy
-# at a production Worker, D1 database, service or route fails the job instead of deploying.
+#
+# The repository's code runs only in jobs without the Cloudflare token. `build` installs the dependencies (with their
+# install scripts), builds the web app and the site, bundles the API and uploads the outputs as an artifact. `deploy`
+# gets the token and runs nothing from the repository: it installs the wrangler version pinned below from npm outside
+# the checkout, uses the checkout only for apps/api/wrangler.jsonc and the D1 migrations, and runs wrangler from an
+# empty directory with an explicit --config and the API base URL set. Before each wrangler call that gets the token,
+# it checks the config that call reads against the staging allowlists below (the list is above CHECK_DEPLOY_CONFIG).
+#
+# Not covered: what the deployed code does once it runs on staging, the SQL in the D1 migrations, the contents of the
+# uploaded assets, and the dependencies npm resolves for the pinned wrangler (they are not locked). The checks are not
+# a security boundary: the token can still change the production Workers and D1 database, and a config the check
+# misreads would reach them. The boundary is a token that cannot: one scoped to the staging resources where Cloudflare
+# allows it, or one issued in a separate Cloudflare account for staging. Setting that up is the repository owner's step
+# (see README.md, Staging).
 
 on:
   push:
@@ -57,47 +67,142 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
+  # Runs the repository's code (install scripts, vite.config.ts, astro.config.mjs, the API bundling) without an
+  # environment or secrets, and hands the deploy job only the build outputs.
+  build:
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # CLOUDFLARE_ENV=staging makes the Cloudflare Vite plugin resolve env.staging and write a flattened config
+      # (dist/server/wrangler.json) for the staging Worker next to the built code.
+      - name: Build web (staging)
+        run: pnpm -F @mt/web exec vite build
+        env:
+          CLOUDFLARE_ENV: staging
+      - name: Build site (staging)
+        run: pnpm -F @mt/site exec astro build
+        env:
+          CLOUDFLARE_ENV: staging
+      # A dry run needs no token; it writes the bundled Worker to apps/api/dist for an upload with --no-bundle.
+      - name: Bundle API (staging)
+        run: pnpm -F @mt/api exec wrangler deploy --env staging --dry-run --outdir dist
+      # Hidden files are kept for the .assetsignore files in the asset directories.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: staging-build
+          path: |
+            apps/api/dist
+            apps/web/dist/server
+            apps/web/dist/client
+            apps/site/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
   deploy:
-    needs: [check, e2e]
+    needs: [check, e2e, build]
     # Only the staging branch deploys, also for runs started by hand.
     if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     environment:
       name: staging
       url: https://staging.money-tracker.online
     env:
+      # The wrangler that reads, checks and deploys the configs. It is pinned here rather than taken from the lockfile,
+      # so a change outside this file cannot swap it; keep it at the version in pnpm-lock.yaml when that one moves.
+      WRANGLER_VERSION: 4.170.0
       # Staging allowlists, space separated. Production names (money-tracker-api, money-tracker-web,
       # money-tracker-site, the D1 database money-tracker, the host money-tracker.online) are deliberately absent.
       STAGING_WORKERS: money-tracker-api-staging money-tracker-web-staging money-tracker-site-staging
       STAGING_D1_NAMES: money-tracker-staging
       STAGING_D1_IDS: 2571bef7-9069-4260-af38-431a361e1679
+      STAGING_KV_IDS: f5c974eb252e4dfaae4552503e079da0
       STAGING_ROUTE_HOSTS: staging.money-tracker.online site-staging.money-tracker.online
-      # Run with `node -e` in an app directory. It resolves the config the same way `wrangler deploy --env staging`
-      # does there (wrangler's readConfig, following the build's .wrangler/deploy/config.json redirect when present)
-      # and fails unless:
-      # - the Worker name is EXPECTED_WORKER and in STAGING_WORKERS;
-      # - every D1 binding's database_id is in STAGING_D1_IDS and its database_name in STAGING_D1_NAMES;
-      # - every service binding targets a Worker in STAGING_WORKERS;
+      # Run with `node -e` from the directory the wrangler steps run in. It reads DEPLOY_CONFIG with the pinned wrangler
+      # exactly as the next wrangler step does (`--config "$DEPLOY_CONFIG"`, plus `--env "$DEPLOY_ENV"` when that is
+      # set) and fails unless:
+      # - no .env* file sits in APP_DIR, next to DEPLOY_CONFIG or in the working directory (wrangler loads them into
+      #   its environment), and APP_DIR has no .wrangler or node_modules (the deploy job creates neither);
+      # - wrangler finds no deploy config redirect from APP_DIR; with DEPLOYS_USER_CONFIG=true, the config wrangler
+      #   finds there is DEPLOY_CONFIG itself;
+      # - with a generated config (no DEPLOY_ENV), the build targeted the staging environment and no_bundle is true;
+      # - the Worker name is EXPECTED_WORKER and in STAGING_WORKERS, and no account_id or build.command is set;
+      # - every D1 binding's database_id is in STAGING_D1_IDS, its database_name in STAGING_D1_NAMES, and it sets no
+      #   database_internal_env;
+      # - with D1_MIGRATIONS_TARGET set, the first D1 binding whose database_name or binding equals it (the one
+      #   `wrangler d1 migrations apply <target>` picks) has a database_id in STAGING_D1_IDS;
+      # - every KV namespace id is in STAGING_KV_IDS;
+      # - every service binding, Durable Object and Workflow script_name, tail consumer and Durable Object class
+      #   transfer (migrations[].transferred_classes[].from_script) names a Worker in STAGING_WORKERS;
       # - every route host is in STAGING_ROUTE_HOSTS;
-      # - with REQUIRE_BUILD_OUTPUT=true, the config is the one generated by the build, not the source wrangler.jsonc;
-      # - with D1_MIGRATIONS_TARGET set, a D1 binding has that database_name (the migrations step resolves it there).
+      # - no other binding or resource list (R2, queues, Hyperdrive, containers, unsafe, ...) and no file map
+      #   (wasm_modules, text_blobs, data_blobs, site) is in use;
+      # - the main module, base_dir, assets directory and, with upload_source_maps, every sourceMappingURL resolve
+      #   inside ARTIFACT_DIR, which holds no symbolic link; with MIGRATIONS_DIR set, every D1 migrations_dir is inside
+      #   it and it holds no symbolic link.
       CHECK_DEPLOY_CONFIG: |
-        const { unstable_readConfig } = require('wrangler');
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const wrangler = require(path.join(process.env.RUNNER_TEMP, 'wrangler/node_modules/wrangler'));
         const list = (name) => (process.env[name] ?? '').split(/\s+/).filter(Boolean);
         const workers = list('STAGING_WORKERS');
         const d1Names = list('STAGING_D1_NAMES');
         const d1Ids = list('STAGING_D1_IDS');
+        const kvIds = list('STAGING_KV_IDS');
         const hosts = list('STAGING_ROUTE_HOSTS');
+        const appDir = process.env.APP_DIR;
+        const deployConfig = process.env.DEPLOY_CONFIG;
+        const deployEnv = process.env.DEPLOY_ENV || undefined;
         const errors = [];
-        const config = unstable_readConfig({ env: 'staging' }, { useRedirectIfAvailable: true, hideWarnings: true });
-        if (process.env.REQUIRE_BUILD_OUTPUT === 'true' && config.configPath === config.userConfigPath) {
-          errors.push(`wrangler would deploy ${config.configPath}, not the config generated by the staging build`);
+        for (const dir of new Set([appDir, path.dirname(deployConfig), process.cwd()])) {
+          for (const entry of fs.readdirSync(dir)) {
+            if (entry.startsWith('.env')) errors.push(`${path.join(dir, entry)}: wrangler would load it into its environment`);
+          }
         }
-        if (config.name !== process.env.EXPECTED_WORKER || !workers.includes(config.name)) {
+        for (const entry of ['.wrangler', 'node_modules']) {
+          if (fs.existsSync(path.join(appDir, entry))) errors.push(`${path.join(appDir, entry)} exists in a fresh checkout`);
+        }
+        const workDir = process.cwd();
+        try {
+          process.chdir(appDir);
+          const found = wrangler.experimental_readRawConfig({}, { useRedirectIfAvailable: true });
+          if (found.redirected || found.configPath !== found.userConfigPath) {
+            errors.push(`${found.deployConfigPath} redirects wrangler from ${found.userConfigPath} to ${found.configPath}`);
+          }
+          if (process.env.DEPLOYS_USER_CONFIG === 'true' && found.userConfigPath !== deployConfig) {
+            errors.push(`wrangler finds ${found.userConfigPath} in ${appDir}, not ${deployConfig}`);
+          }
+        } catch (error) {
+          errors.push(`looking up the wrangler config in ${appDir} failed: ${error.message}`);
+        } finally {
+          process.chdir(workDir);
+        }
+        if (!deployEnv) {
+          const { rawConfig } = wrangler.experimental_readRawConfig({ config: deployConfig });
+          if (rawConfig.targetEnvironment !== 'staging') {
+            errors.push(`${deployConfig} was built for "${rawConfig.targetEnvironment ?? 'the top-level Worker'}", not staging`);
+          }
+        }
+        const config = wrangler.unstable_readConfig({ config: deployConfig, env: deployEnv }, { hideWarnings: true });
+        const staging = (worker) => workers.includes(worker);
+        if (config.name !== process.env.EXPECTED_WORKER || !staging(config.name)) {
           errors.push(`Worker name "${config.name}" is not the staging Worker "${process.env.EXPECTED_WORKER}"`);
         }
+        if (config.account_id) errors.push(`account_id "${config.account_id}" is set; the deploy takes it from the secret`);
+        if (config.build?.command) errors.push(`build.command "${config.build.command}" would run with the token`);
         for (const db of config.d1_databases ?? []) {
+          if (db.database_internal_env !== undefined) errors.push(`D1 binding ${db.binding}: database_internal_env is set`);
           if (!d1Ids.includes(db.database_id)) {
             errors.push(`D1 binding ${db.binding}: database_id "${db.database_id}" is not a staging database`);
           }
@@ -106,22 +211,104 @@ jobs:
           }
         }
         const target = process.env.D1_MIGRATIONS_TARGET;
-        if (target && !(d1Names.includes(target) && (config.d1_databases ?? []).some((db) => db.database_name === target))) {
-          errors.push(`the D1 migrations target "${target}" is not a staging D1 binding of this config`);
-        }
-        for (const service of config.services ?? []) {
-          if (!workers.includes(service.service)) {
-            errors.push(`service binding ${service.binding}: "${service.service}" is not a staging Worker`);
+        if (target) {
+          const db = (config.d1_databases ?? []).find((d) => d.database_name === target || d.binding === target);
+          if (!db) errors.push(`no D1 binding matches the migrations target "${target}"`);
+          else if (!d1Ids.includes(db.database_id)) {
+            errors.push(`the migrations target "${target}" resolves to database_id "${db.database_id}", not a staging database`);
           }
+        }
+        for (const kv of config.kv_namespaces ?? []) {
+          if (!kvIds.includes(kv.id)) errors.push(`KV binding ${kv.binding}: id "${kv.id}" is not a staging namespace`);
+        }
+        // Durable Object and Workflow bindings without a script_name use this Worker's own classes.
+        const references = [
+          ...(config.services ?? []).map((s) => [`service binding ${s.binding}`, s.service]),
+          ...(config.durable_objects?.bindings ?? []).filter((d) => d.script_name !== undefined)
+            .map((d) => [`Durable Object binding ${d.name}`, d.script_name]),
+          ...(config.workflows ?? []).filter((w) => w.script_name !== undefined)
+            .map((w) => [`Workflow binding ${w.binding}`, w.script_name]),
+          ...(config.tail_consumers ?? []).map((t) => ['tail consumer', t.service]),
+          ...(config.streaming_tail_consumers ?? []).map((t) => ['streaming tail consumer', t.service]),
+          ...(config.migrations ?? []).flatMap((m) =>
+            (m.transferred_classes ?? []).map((t) => [`migration ${m.tag}: class transfer ${t.from}`, t.from_script]),
+          ),
+        ];
+        for (const [what, worker] of references) {
+          if (!staging(worker)) errors.push(`${what}: "${worker}" is not a staging Worker`);
         }
         for (const route of [...(config.routes ?? []), ...(config.route ? [config.route] : [])]) {
           const pattern = typeof route === 'string' ? route : route.pattern;
           const host = pattern.replace(/^https?:\/\//, '').split('/')[0];
           if (!hosts.includes(host)) errors.push(`route "${pattern}" is not on a staging host`);
         }
+        const checkedLists = new Set([
+          'definedEnvironments', 'compatibility_flags', 'rules', 'routes', 'migrations', 'd1_databases', 'kv_namespaces',
+          'services', 'workflows', 'tail_consumers', 'streaming_tail_consumers',
+        ]);
+        for (const [key, value] of Object.entries(config)) {
+          const inUse = Array.isArray(value)
+            ? value.length > 0 && !checkedLists.has(key)
+            : key !== 'durable_objects' && Array.isArray(value?.bindings) && value.bindings.length > 0;
+          if (inUse) errors.push(`"${key}" is set; this check does not know it, so it cannot tell staging from production`);
+        }
+        if ((config.queues?.producers ?? []).length > 0 || (config.queues?.consumers ?? []).length > 0) {
+          errors.push('"queues" is set; this check does not know it, so it cannot tell staging from production');
+        }
+        if (Object.keys(config.unsafe ?? {}).length > 0) errors.push('"unsafe" is set');
+        for (const key of ['wasm_modules', 'text_blobs', 'data_blobs']) {
+          if (Object.keys(config[key] ?? {}).length > 0) errors.push(`"${key}" is set; it uploads files from paths the check does not limit`);
+        }
+        if (config.site) errors.push('"site" (Workers Sites) is set; it uploads a directory the check does not limit');
+        // Files the token-bearing wrangler reads and uploads must come from the build output (or, for the SQL, the
+        // migrations folder of the checkout), so the config cannot make it upload other files of the runner.
+        const real = (p) => {
+          try {
+            return fs.realpathSync(p);
+          } catch {
+            return path.resolve(p);
+          }
+        };
+        const inside = (p, root) => real(p) === root || real(p).startsWith(root + path.sep);
+        const walk = (dir, visit) => {
+          for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const file = path.join(dir, entry.name);
+            if (entry.isSymbolicLink()) errors.push(`${file} is a symbolic link`);
+            else if (entry.isDirectory()) walk(file, visit);
+            else visit?.(file);
+          }
+        };
+        const configDir = path.dirname(deployConfig);
+        const artifactDir = real(process.env.ARTIFACT_DIR);
+        const reads = [
+          ...(deployEnv ? [] : [['main', config.main]]),
+          ...(config.base_dir ? [['base_dir', config.base_dir]] : []),
+          ...(config.assets?.directory ? [['assets.directory', path.resolve(configDir, config.assets.directory)]] : []),
+        ];
+        for (const [what, p] of reads) {
+          if (!inside(p, artifactDir)) errors.push(`${what} "${p}" is outside the build output ${artifactDir}`);
+        }
+        if (!deployEnv && config.no_bundle !== true) errors.push('no_bundle is not true: wrangler would bundle the build output');
+        walk(artifactDir, (file) => {
+          if (!config.upload_source_maps) return;
+          for (const match of fs.readFileSync(file, 'utf8').matchAll(/\/\/[#@]\s*sourceMappingURL=(.*)/g)) {
+            const url = match[1].trim();
+            if (!url.startsWith('data:') && !inside(path.join(path.dirname(file), url), artifactDir)) {
+              errors.push(`${file}: source map "${url}" is outside the build output`);
+            }
+          }
+        });
+        if (process.env.MIGRATIONS_DIR) {
+          const migrationsDir = real(process.env.MIGRATIONS_DIR);
+          walk(migrationsDir);
+          for (const db of config.d1_databases ?? []) {
+            const dir = path.resolve(configDir, db.migrations_dir ?? 'migrations');
+            if (!inside(dir, migrationsDir)) errors.push(`D1 binding ${db.binding}: migrations_dir "${dir}" is not ${migrationsDir}`);
+          }
+        }
         for (const error of errors) console.log(`::error::${error}`);
         if (errors.length > 0) process.exit(1);
-        console.log(`${config.configPath}: ${config.name} uses only staging resources`);
+        console.log(`${deployConfig}: ${config.name} uses only staging resources`);
     steps:
       - name: Check Cloudflare credentials
         env:
@@ -136,65 +323,96 @@ jobs:
             echo "::error::CLOUDFLARE_ACCOUNT_ID is not set. Add it as a secret of the GitHub environment 'staging' (see README.md, Staging)."
             exit 1
           fi
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      # Pinned here, not read from .nvmrc, so nothing outside this file picks the runtime of the token-bearing steps.
       - uses: actions/setup-node@v6
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      # Only the credential check and the wrangler steps get the Cloudflare token; the builds and checks do not.
-      - run: pnpm install --frozen-lockfile
-      # CLOUDFLARE_ENV=staging makes the Cloudflare Vite plugin resolve env.staging and write the flattened config
-      # (dist/server/wrangler.json, targetEnvironment "staging") that .wrangler/deploy/config.json redirects wrangler to.
-      - name: Build web (staging)
-        run: pnpm -F @mt/web exec vite build
-        env:
-          CLOUDFLARE_ENV: staging
-      - name: Build site (staging)
-        run: pnpm -F @mt/site exec astro build
-        env:
-          CLOUDFLARE_ENV: staging
-      # Guards both the migrations and the API deploy: `d1 migrations apply` picks the database_id from the
-      # env.staging binding named money-tracker-staging.
+          node-version: 24.22.1
+      # Installed outside the checkout, so no .npmrc or lockfile of the repository applies. Install scripts are skipped:
+      # deploying needs neither the esbuild nor the workerd postinstall check.
+      - name: Install wrangler
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir wrangler wrangler-cwd
+          npm install --prefix wrangler --ignore-scripts --no-audit --no-fund \
+            --registry=https://registry.npmjs.org/ "wrangler@$WRANGLER_VERSION"
+          installed=$(node -p "require('./wrangler/node_modules/wrangler/package.json').version")
+          if [ "$installed" != "$WRANGLER_VERSION" ]; then
+            echo "::error::Installed wrangler $installed, expected $WRANGLER_VERSION"
+            exit 1
+          fi
+      # The migrations SQL and the API's wrangler.jsonc come from the checkout; nothing in it is run.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: staging-build
+          path: ${{ runner.temp }}/build
+      # The wrangler steps run from the empty wrangler-cwd directory with an explicit --config: wrangler loads .env
+      # files from its working directory and follows .wrangler/deploy/config.json only when no --config is given.
+      # CLOUDFLARE_API_BASE_URL is set to Cloudflare's API so no other source (such as a .env file) can change it.
       - name: Check API config (staging)
-        working-directory: apps/api
+        working-directory: ${{ runner.temp }}/wrangler-cwd
         run: node -e "$CHECK_DEPLOY_CONFIG"
         env:
+          APP_DIR: ${{ github.workspace }}/apps/api
+          DEPLOY_CONFIG: ${{ github.workspace }}/apps/api/wrangler.jsonc
+          ARTIFACT_DIR: ${{ runner.temp }}/build/api/dist
+          MIGRATIONS_DIR: ${{ github.workspace }}/packages/db/migrations
+          DEPLOY_ENV: staging
+          DEPLOYS_USER_CONFIG: 'true'
           EXPECTED_WORKER: money-tracker-api-staging
           D1_MIGRATIONS_TARGET: money-tracker-staging
       # Wrangler accepts its confirmation prompt on its own when it runs in CI.
       - name: Apply D1 migrations (staging)
-        run: pnpm -F @mt/api exec wrangler d1 migrations apply money-tracker-staging --remote --env staging
+        working-directory: ${{ runner.temp }}/wrangler-cwd
+        run: >-
+          "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" d1 migrations apply money-tracker-staging --remote
+          --env staging --config "$GITHUB_WORKSPACE/apps/api/wrangler.jsonc"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      # The API goes first: the web Worker binds to it through a service binding.
+          CLOUDFLARE_API_BASE_URL: https://api.cloudflare.com/client/v4
+      # The API goes first: the web Worker binds to it through a service binding. It uploads the bundle from the build
+      # job as it is (--no-bundle), with the bindings of env.staging in apps/api/wrangler.jsonc.
       - name: Deploy API (staging)
-        run: pnpm -F @mt/api exec wrangler deploy --env staging
+        working-directory: ${{ runner.temp }}/wrangler-cwd
+        run: >-
+          "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy --env staging
+          --config "$GITHUB_WORKSPACE/apps/api/wrangler.jsonc" --no-bundle "$RUNNER_TEMP/build/api/dist/index.js"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_BASE_URL: https://api.cloudflare.com/client/v4
+      # The generated configs are already flattened to env.staging, so they are deployed without --env (with it,
+      # wrangler would treat staging as a new environment of the flattened Worker and deploy "<name>-staging").
       - name: Check web config (staging)
-        working-directory: apps/web
+        working-directory: ${{ runner.temp }}/wrangler-cwd
         run: node -e "$CHECK_DEPLOY_CONFIG"
         env:
+          APP_DIR: ${{ github.workspace }}/apps/web
+          DEPLOY_CONFIG: ${{ runner.temp }}/build/web/dist/server/wrangler.json
+          ARTIFACT_DIR: ${{ runner.temp }}/build/web/dist
           EXPECTED_WORKER: money-tracker-web-staging
-          REQUIRE_BUILD_OUTPUT: 'true'
-      # With a generated config, `--env staging` makes wrangler reject a build made for another named environment;
-      # a production build (no target environment) is caught by the check above.
       - name: Deploy web (staging)
-        run: pnpm -F @mt/web exec wrangler deploy --env staging
+        working-directory: ${{ runner.temp }}/wrangler-cwd
+        run: '"$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy --config "$RUNNER_TEMP/build/web/dist/server/wrangler.json"'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_BASE_URL: https://api.cloudflare.com/client/v4
       - name: Check site config (staging)
-        working-directory: apps/site
+        working-directory: ${{ runner.temp }}/wrangler-cwd
         run: node -e "$CHECK_DEPLOY_CONFIG"
         env:
+          APP_DIR: ${{ github.workspace }}/apps/site
+          DEPLOY_CONFIG: ${{ runner.temp }}/build/site/dist/server/wrangler.json
+          ARTIFACT_DIR: ${{ runner.temp }}/build/site/dist
           EXPECTED_WORKER: money-tracker-site-staging
-          REQUIRE_BUILD_OUTPUT: 'true'
       - name: Deploy site (staging)
-        run: pnpm -F @mt/site exec wrangler deploy --env staging
+        working-directory: ${{ runner.temp }}/wrangler-cwd
+        run: '"$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy --config "$RUNNER_TEMP/build/site/dist/server/wrangler.json"'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_BASE_URL: https://api.cloudflare.com/client/v4
