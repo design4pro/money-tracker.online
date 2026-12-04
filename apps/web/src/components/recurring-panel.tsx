@@ -15,7 +15,7 @@ import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
 import { formatDate } from '~/lib/format';
 import { scheduleText } from '~/lib/recurrence-text';
-import { addDays, isOverdue, upcomingOccurrences } from '~/lib/upcoming';
+import { addDays, isOverdue, overdueBefore, upcomingOccurrences } from '~/lib/upcoming';
 
 import { categoryPath, RECURRENCE_UNITS } from '@mt/shared';
 import type { AccountDto, CategoryDto, RecurringPaymentDto } from '@mt/shared';
@@ -49,8 +49,10 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
   const selectable = categories.filter((c) => c.type === 'custom' && !c.archived);
   const confirmingRule = rules.find((rule) => rule.id === confirming);
   // Overdue labels follow the user's local date, so the rules table and the upcoming list agree with the form's
-  // default first date. While that date is unknown no label shows. In the table layouts each row's two-line name cell
-  // sets its height, so a label that appears after hydration does not change it.
+  // default first date. While that date is unknown, a date before the day before `loadedOn` is labelled, as it is
+  // overdue in every time zone; the day before `loadedOn` and later get their label after hydration. A narrow upcoming
+  // list stacks the label under the date and grows, so the server render already labels most overdue rows.
+  const overdueFrom = overdueBefore(today, loadedOn);
   const upcomingFrom = today ?? loadedOn;
 
   // The form is reused for editing, so focus moves into it when a rule is picked (WCAG 2.4.3).
@@ -274,7 +276,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
               </div>
             </div>
             <UpcomingTable
-              occurrences={upcomingOccurrences(rules, today, addDays(upcomingFrom, horizon))}
+              occurrences={upcomingOccurrences(rules, overdueFrom, addDays(upcomingFrom, horizon))}
               accounts={accountNames}
               horizon={horizon}
             />
@@ -331,7 +333,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
               {rules.map((rule) => {
                 const account = accountNames.get(rule.accountId);
                 const active = rule.status === 'active';
-                const overdue = isOverdue(rule, today);
+                const overdue = isOverdue(rule, overdueFrom);
                 const next = rule.nextDate ? formatDate(rule.nextDate) : 'Ended';
                 const items: RowAction[] = [
                   ...(rule.nextDate

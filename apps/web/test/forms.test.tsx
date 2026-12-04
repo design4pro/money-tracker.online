@@ -43,6 +43,8 @@ import { TagsPanel } from '~/components/tags-panel';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransferForm } from '~/components/transfer-form';
 import { ApiError } from '~/lib/api-client';
+import { localToday } from '~/lib/local-date';
+import { addDays } from '~/lib/upcoming';
 
 const currencies = [
   { code: 'USD', name: 'US Dollar' },
@@ -1066,14 +1068,65 @@ describe('RecurringPanel', () => {
     );
     const onRecoverableError = vi.fn();
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let root: ReturnType<typeof hydrateRoot> | undefined;
     try {
       await act(async () => {
-        hydrateRoot(container, panel, { onRecoverableError });
+        root = hydrateRoot(container, panel, { onRecoverableError });
       });
       expect(onRecoverableError).not.toHaveBeenCalled();
       expect(consoleError).not.toHaveBeenCalled();
       expect(within(container).getByRole('row', { name: /Rent.*Every month/ })).toHaveTextContent('overdue');
     } finally {
+      act(() => root?.unmount());
+      consoleError.mockRestore();
+      container.remove();
+    }
+  });
+
+  it('labels dates two days before the load day overdue on the server and later ones after hydration', async () => {
+    // The load day is the UTC date; every time zone's local date is that day, the day before or the day after.
+    const loadedOn = new Date().toISOString().slice(0, 10);
+    const old = { ...rule, id: 'r-old', name: 'Gym', nextDate: addDays(loadedOn, -2) };
+    const edge = { ...rule, id: 'r-edge', name: 'Phone', nextDate: addDays(loadedOn, -1) };
+    const panel = (
+      <RecurringPanel
+        rules={[old, edge]}
+        accounts={[account]}
+        categories={[]}
+        onChanged={vi.fn()}
+        loadedOn={loadedOn}
+      />
+    );
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(panel);
+    document.body.appendChild(container);
+    const upcomingRow = (date: string) =>
+      within(container)
+        .getByRole('table', { name: 'Upcoming recurring payments' })
+        .querySelector(`time[datetime="${date}"]`)!
+        .closest('tr')!;
+    const ruleRow = (name: RegExp) =>
+      within(within(container).getByRole('table', { name: 'Recurring payments' })).getByRole('row', { name });
+    const onRecoverableError = vi.fn();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    try {
+      expect(upcomingRow(old.nextDate)).toHaveTextContent('overdue');
+      expect(ruleRow(/Gym/)).toHaveTextContent('overdue');
+      expect(upcomingRow(edge.nextDate)).not.toHaveTextContent('overdue');
+      expect(ruleRow(/Phone/)).not.toHaveTextContent('overdue');
+      await act(async () => {
+        root = hydrateRoot(container, panel, { onRecoverableError });
+      });
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(upcomingRow(old.nextDate)).toHaveTextContent('overdue');
+      // After hydration the day before the load day is overdue only where the local date has moved past it.
+      const edgeOverdue = edge.nextDate < localToday();
+      expect(upcomingRow(edge.nextDate).textContent?.includes('overdue')).toBe(edgeOverdue);
+      expect(ruleRow(/Phone/).textContent?.includes('overdue')).toBe(edgeOverdue);
+    } finally {
+      act(() => root?.unmount());
       consoleError.mockRestore();
       container.remove();
     }

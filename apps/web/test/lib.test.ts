@@ -5,7 +5,7 @@ import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest, toSlices } from '~/lib/shares';
 import { splitRemainder } from '~/lib/splits';
 import { deleteTransferTitle, listedAsCrossCurrency, NOTE_LIMIT, shortenNote, transferName } from '~/lib/transfers';
-import { addDays, isOverdue, upcomingOccurrences } from '~/lib/upcoming';
+import { addDays, isOverdue, overdueBefore, upcomingOccurrences } from '~/lib/upcoming';
 import { cn } from '~/lib/utils';
 
 import type { RecurringPaymentDto, TransactionDto } from '@mt/shared';
@@ -399,6 +399,17 @@ describe('isOverdue', () => {
     expect(isOverdue(rule({ nextDate: '2026-01-01' }), null)).toBe(false);
     expect(isOverdue(rule({ nextDate: '2026-01-01', status: 'paused' }), '2026-06-14')).toBe(false);
     expect(isOverdue(rule({ nextDate: null }), '2026-06-14')).toBe(false);
+  });
+});
+
+describe('overdueBefore', () => {
+  it("is the user's local date once it is known", () => {
+    expect(overdueBefore('2026-06-14', '2026-06-15')).toBe('2026-06-14');
+  });
+
+  it('is the day before the load day while the local date is unknown, and null without either', () => {
+    expect(overdueBefore(null, '2026-03-01')).toBe('2026-02-28');
+    expect(overdueBefore(null, undefined)).toBeNull();
   });
 });
 

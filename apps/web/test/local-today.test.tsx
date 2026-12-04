@@ -58,14 +58,16 @@ describe('useLocalToday', () => {
     document.body.appendChild(container);
     const onRecoverableError = vi.fn();
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let root: ReturnType<typeof hydrateRoot> | undefined;
     try {
       await act(async () => {
-        hydrateRoot(container, <Today />, { onRecoverableError });
+        root = hydrateRoot(container, <Today />, { onRecoverableError });
       });
       expect(onRecoverableError).not.toHaveBeenCalled();
       expect(consoleError).not.toHaveBeenCalled();
       expect(container).toHaveTextContent(localToday());
     } finally {
+      act(() => root?.unmount());
       consoleError.mockRestore();
       container.remove();
     }
