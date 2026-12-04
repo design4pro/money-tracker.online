@@ -8,8 +8,8 @@ import { cn } from '~/lib/utils';
 
 /**
  * A dashboard widget: a LayerCard that is a region named by its title. Its panel fills the card, so cards that share
- * a grid row are as tall as each other. The header's controls overlap its padding, so the strip is 44px tall with or
- * without them, on a touch screen too.
+ * a grid row are as tall as each other. The header's controls overlap its padding, so the strip is 44px tall (12px,
+ * the title's 20px line, 12px) with or without them, on a touch screen too.
  */
 export function WidgetCard({
   id,
@@ -37,7 +37,13 @@ export function WidgetCard({
         <CardTitle role="heading" aria-level={2} id={`${id}-title`} className="text-lg">
           {title}
         </CardTitle>
-        {action && <CardAction className="-my-1.5 flex items-center gap-1 pointer-coarse:-my-3">{action}</CardAction>}
+        {/*
+          One row: the action keeps to the title's row (CardAction spans two by default, which would add the empty
+          second row and its gap to the strip).
+        */}
+        {action && (
+          <CardAction className="row-span-1 -my-1.5 flex items-center gap-1 pointer-coarse:-my-3">{action}</CardAction>
+        )}
       </CardHeader>
       <CardContent className="min-w-0 flex-1">{children}</CardContent>
     </Card>

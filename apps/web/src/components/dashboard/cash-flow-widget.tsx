@@ -51,9 +51,11 @@ export function CashFlowWidget({ overview, months }: { overview: OverviewDto; mo
             onValueChange={(value) => {
               // Radix sends an empty value when the item that is on is pressed again; one item always stays on.
               if (!value) return;
+              // The page stays where it is, so the toggle keeps its place on screen with the focus on it.
               void navigate({
                 to: '/dashboard',
                 search: (prev) => ({ ...prev, months: value === '12' ? 12 : undefined }),
+                resetScroll: false,
               });
             }}
           >

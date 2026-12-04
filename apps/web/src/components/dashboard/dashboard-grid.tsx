@@ -3,40 +3,45 @@ import type { ReactNode } from 'react';
 export type DashboardWidgetId = 'net-worth' | 'latest-transactions' | 'cash-flow' | 'expenses-structure';
 
 /**
- * The dashboard's widgets in the order they show, each with its width: `one` column, `wide` (two columns from two),
- * or `full` (two columns of two or three, all four of four). With these spans the grid has no gaps at any column count:
+ * The dashboard's widgets in the order they show, each with its place in the grid by column count. Cash flow is the
+ * tallest widget (its month table has a row per month), so from 2 columns it takes the last column and two rows, and
+ * the other widgets fill the columns beside it:
  *
  * - 1 column: every widget on its own row.
- * - 2 columns: Net worth | Latest transactions, Cash flow | Expenses structure.
- * - 3 columns: Net worth, Latest transactions | Cash flow, Expenses structure.
- * - 4 columns: Net worth, Latest transactions, Cash flow | Expenses structure.
+ * - 2 columns: Net worth across both; Latest transactions, then Expenses structure, beside Cash flow.
+ * - 3 columns: Net worth and Latest transactions, then Expenses structure across two columns, beside Cash flow.
+ * - 4 columns: Net worth across two columns and Latest transactions, then Expenses structure across two columns,
+ *   beside Cash flow. The cell under Latest transactions is free for the next widget.
  *
- * Every widget listed here shows.
+ * The classes are literal, so Tailwind finds them. Every widget listed here shows.
  */
-export const DASHBOARD_LAYOUT: { id: DashboardWidgetId; span: 'one' | 'wide' | 'full' }[] = [
-  { id: 'net-worth', span: 'wide' },
-  { id: 'latest-transactions', span: 'one' },
-  { id: 'cash-flow', span: 'one' },
-  { id: 'expenses-structure', span: 'full' },
+export const DASHBOARD_LAYOUT: { id: DashboardWidgetId; place: string }[] = [
+  {
+    id: 'net-worth',
+    place: '@3xl/dashboard:col-span-2 @6xl/dashboard:col-span-1 @min-[120rem]/dashboard:col-span-2',
+  },
+  { id: 'latest-transactions', place: '' },
+  {
+    id: 'cash-flow',
+    place:
+      '@3xl/dashboard:col-start-2 @3xl/dashboard:row-span-2 @3xl/dashboard:row-start-2 @6xl/dashboard:col-start-3 @6xl/dashboard:row-start-1 @min-[120rem]/dashboard:col-start-4',
+  },
+  // It keeps its own height: beside a 12-month Cash flow the row is far taller than its content.
+  { id: 'expenses-structure', place: 'self-start @6xl/dashboard:col-span-2' },
 ];
-
-/** Literal class names, so Tailwind finds them. */
-const SPAN_CLASS = {
-  one: '',
-  wide: '@3xl/dashboard:col-span-2',
-  full: '@3xl/dashboard:col-span-2 @min-[120rem]/dashboard:col-span-4',
-} as const;
 
 /**
  * The dashboard's widget grid. Its columns follow the content's width, not the window's, since the sidebar can be
- * resized: 1 column, 2 from 48rem, 3 from 72rem and 4 from 120rem. Cards in a row stretch to the row's height.
+ * resized: 1 column, 2 from 48rem, 3 from 72rem and 4 from 120rem. Cards in a row stretch to the row's height. The row
+ * beside the lower part of Cash flow is the flexible one (`1fr`), so a taller Cash flow grows that row only and the
+ * rows above it keep their content's height.
  */
 export function DashboardGrid({ children }: { children: Record<DashboardWidgetId, ReactNode> }) {
   return (
     <div className="@container/dashboard">
-      <div className="grid grid-cols-1 gap-4 @3xl/dashboard:grid-cols-2 @6xl/dashboard:grid-cols-3 @min-[120rem]/dashboard:grid-cols-4">
-        {DASHBOARD_LAYOUT.map(({ id, span }) => (
-          <div key={id} className={`min-w-0 ${SPAN_CLASS[span]}`}>
+      <div className="grid grid-cols-1 gap-4 @3xl/dashboard:grid-cols-2 @3xl/dashboard:grid-rows-[auto_auto_1fr] @6xl/dashboard:grid-cols-3 @6xl/dashboard:grid-rows-[auto_1fr] @min-[120rem]/dashboard:grid-cols-4">
+        {DASHBOARD_LAYOUT.map(({ id, place }) => (
+          <div key={id} className={`min-w-0 ${place}`}>
             {children[id]}
           </div>
         ))}

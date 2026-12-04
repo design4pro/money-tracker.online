@@ -69,14 +69,16 @@ export function SpendingRing({
       role="img"
       aria-label="Spending structure chart"
     >
-      <PieChart accessibilityLayer={false}>
+      {/* With text in its centre the ring has no margin, so its radii are shares of the box's half (96px for 12rem). */}
+      <PieChart accessibilityLayer={false} {...(children ? { margin: { top: 0, right: 0, bottom: 0, left: 0 } } : {})}>
         <Pie
           rootTabIndex={-1}
           data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
           dataKey="value"
           nameKey="key"
-          // With text in its centre the ring fills its box and its hole is 74% of it (a 192px ring has a 142px hole),
-          // so "Total" and the centre's 7rem by 2.5rem amount box under it clear the ring by at least 8px.
+          // With text in its centre the ring fills its box (96% of the half, 2 × 92px for a 192px box) and its hole is
+          // 74% of the half (142px across), so "Total" and the centre's 7rem by 2.5rem amount box under it clear the
+          // ring by at least 8px. Without, Recharts' 5px margin and 80% and 60% of what is left.
           innerRadius={children ? '74%' : '60%'}
           outerRadius={children ? '96%' : '80%'}
           stroke="var(--card)"

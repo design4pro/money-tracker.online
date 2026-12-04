@@ -472,9 +472,22 @@ describe('LatestTransactionsWidget', () => {
     const row = within(table).getByRole('row', { name: /Corner shop/ });
     expect(within(row).getByTitle('Corner shop')).toHaveTextContent('Corner shop');
     expect(row).toHaveTextContent('Food');
-    const badges = [...row.querySelectorAll('[data-slot="badge"]')];
-    expect(badges.map((badge) => badge.textContent)).toEqual(['household', 'weekly', '+1']);
-    expect(badges[2]).toHaveAttribute('title', 'shared');
+    // One set of badges per line width; CSS (container queries, not run in jsdom) shows one of them.
+    const badges = (width: string) =>
+      [...row.querySelectorAll(`[data-tags="${width}"] [data-slot="badge"]`)].map((badge) => [
+        badge.textContent,
+        badge.getAttribute('title'),
+      ]);
+    expect(badges('wide')).toEqual([
+      ['household', 'household'],
+      ['weekly', 'weekly'],
+      ['+1', 'shared'],
+    ]);
+    expect(badges('medium')).toEqual([
+      ['household', 'household'],
+      ['+2', 'weekly, shared'],
+    ]);
+    expect(badges('narrow')).toEqual([['3 tags', 'household, weekly, shared']]);
     expect(row).toHaveTextContent('\u2212USD 40.00');
     expect(within(row).getByText('2 Mar 2026')).toHaveAttribute('dateTime', '2026-03-02T12:00:00.000Z');
     expect(within(region).getByRole('link', { name: 'Open transactions' })).toHaveAttribute('href', '/transactions');

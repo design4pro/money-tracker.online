@@ -71,6 +71,7 @@ test('the four widgets show the month’s figures', async ({ page }) => {
   await expect(expenses.getByRole('row', { name: /Food & drinks\s*100%/ })).toBeVisible();
 
   const latest = widget(page, 'Latest transactions');
+  await expect(latest.getByText('Most recent, all months')).toBeVisible();
   await expect(latest.getByRole('row', { name: /Corner shop/ })).toContainText('household');
   await expect(latest.getByRole('row', { name: /^Transfer/ })).toHaveCount(1);
 });
@@ -96,6 +97,35 @@ test('12M is kept in the URL across a month switch and a reload', async ({ page 
   await expect(page).toHaveURL(/months=12/);
   await expect(page.getByText('No spending this month.')).toBeVisible();
   await expect(widget(page, 'Net worth')).toContainText('USD 1,735.00');
+});
+
+test('switching 6M and 12M keeps the page where it is, with the focus on the toggle', async ({ page }) => {
+  // On a phone Cash flow is far down the page.
+  await page.setViewportSize({ width: 375, height: 700 });
+  await open(page);
+  const toggle = widget(page, 'Cash flow').getByRole('radio', { name: '12 months' });
+  await toggle.scrollIntoViewIfNeeded();
+  const scrolled = () => page.evaluate(() => window.scrollY + document.getElementById('main')!.scrollTop);
+  const before = { scroll: await scrolled(), top: (await toggle.boundingBox())!.y };
+  expect(before.scroll, 'the page is scrolled down to Cash flow').toBeGreaterThan(0);
+
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(page).toHaveURL(/months=12/);
+  await expect(monthRows(page)).toHaveCount(12);
+  expect(await scrolled()).toBe(before.scroll);
+  expect((await toggle.boundingBox())!.y).toBe(before.top);
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toBeInViewport();
+
+  const six = widget(page, 'Cash flow').getByRole('radio', { name: '6 months' });
+  await page.keyboard.press('ArrowLeft');
+  await expect(six).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page).not.toHaveURL(/months=12/);
+  await expect(monthRows(page)).toHaveCount(6);
+  expect(await scrolled()).toBe(before.scroll);
+  await expect(six).toBeInViewport();
 });
 
 test('the widget links open Transactions and the month on Analytics', async ({ page }) => {

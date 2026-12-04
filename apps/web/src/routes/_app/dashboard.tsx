@@ -61,9 +61,15 @@ function DashboardPage() {
   }
   return (
     <>
+      {/*
+        Below 640px the month switcher has a line of its own under the title, so the title's web font, which comes in
+        after the first paint and is wider than the fallback, never pushes it onto the next line (no layout shift).
+      */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-2xl">Dashboard</h1>
-        <MonthNav to="/dashboard" month={overview.month} />
+        <div className="max-sm:basis-full">
+          <MonthNav to="/dashboard" month={overview.month} />
+        </div>
       </div>
       <DashboardView
         overview={overview}

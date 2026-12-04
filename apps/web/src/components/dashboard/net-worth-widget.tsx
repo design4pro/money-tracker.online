@@ -61,18 +61,20 @@ export function NetWorthWidget({ overview }: { overview: OverviewDto }) {
             </div>
             {change !== null && (
               <div role="group" aria-labelledby="net-worth-change">
-                <p id="net-worth-change" className="text-sm text-muted-foreground">
-                  Change in {monthLabel(overview.month)}
-                </p>
                 {/*
-                  The change keeps at least 11rem, room for 12 digits with sign and code at 12px; a badge too wide to
-                  sit beside that wraps to the line below, at the right. The wrap depends on the badge only.
+                  The badge follows the caption, whose width never depends on an amount, so it sits by the figure at
+                  every width and hiding amounts moves nothing. A badge too wide for the rest of the line wraps under
+                  the caption.
                 */}
-                <p className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-lg leading-7 font-medium">
-                  <span className="@container min-w-0 flex-[1_1_11rem]">
-                    <Money amount={change} currency={currency} change fit="100cqi" />
-                  </span>
-                  {percent !== null && <ChangeBadge percent={percent} className="ml-auto" />}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p id="net-worth-change" className="text-sm text-muted-foreground">
+                    Change in {monthLabel(overview.month)}
+                  </p>
+                  {percent !== null && <ChangeBadge percent={percent} />}
+                </div>
+                {/* The figure's box is as wide as its line, so a long change shrinks by its length (never below 12px). */}
+                <p className="@container text-lg leading-7 font-medium">
+                  <Money amount={change} currency={currency} change fit="100cqi" />
                 </p>
               </div>
             )}

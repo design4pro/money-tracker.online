@@ -73,7 +73,8 @@ export function CashFlowTable({
     // 9rem once the bars show and take it instead. Each extra column shows only where the month still fits beside
     // it: the net worth from 52.5rem, the bars from 62.5rem. Below 41.5rem not even the month and three amounts
     // fit, so the table becomes a list and the column names stay for screen readers only. From 25rem each month
-    // takes two lines: the month and Net, then In and Out, each amount in its 10rem box after its label. Below 25rem
+    // takes two lines: the month and Net, then In and Out, each amount in its 10rem box after its label (In's
+    // amount at the box's left, right after its label; Net's and Out's at the row's right edge). Below 25rem
     // two boxes no longer fit side by side, so each month takes four lines: the month, then In, Out and Net, one
     // amount a line. The table stops at 72rem, so on a wide screen the bars (at most about 19rem) stay next to their
     // figures.
@@ -120,8 +121,11 @@ export function CashFlowTable({
               className={`${MONTH_DETAIL} @max-[41.5rem]:col-start-1 @max-[41.5rem]:row-start-2 @min-[25rem]:@max-[41.5rem]:gap-2`}
             >
               <LineLabel>In</LineLabel>
-              {/* In the two-line list, In's box follows its label, so it never reads as Out's. */}
-              <AmountBox className="@min-[25rem]:@max-[41.5rem]:ml-0">
+              {/*
+                In the two-line list, In's box follows its label and its amount starts at the box's left edge, right
+                after "In", so it never reads as Out's, whose label comes next on the line.
+              */}
+              <AmountBox className="@min-[25rem]:@max-[41.5rem]:ml-0 @min-[25rem]:@max-[41.5rem]:text-left">
                 <Money amount={m.income} currency={currency} fit={AMOUNT_BOX} />
               </AmountBox>
             </TableCell>
