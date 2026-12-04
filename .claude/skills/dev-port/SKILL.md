@@ -10,7 +10,7 @@ Several agents and sessions run the app at once. Each one runs a server it start
 1. Get a port: `node .claude/skills/dev-port/dev-port.mjs <role> [port]` from your worktree root, adding the lead's port when the brief gives one. It prints that port if nothing answers on it, else a free port from your role's range (designer 5180, ui-critic 5190, tester 5200, verifier 5210, anything else 5220), and adds `http://localhost:<port>` to `TRUSTED_ORIGINS` in this worktree's `apps/api/.dev.vars`, which it copies from `.dev.vars.example` when missing. Never reuse a server you did not start, even on your assigned port: it may run another agent's code. Shell variables do not survive between Bash calls, so note the number.
 2. Use it, with the literal number:
    - App: `pnpm -F @mt/web dev --port <port> --strictPort`, then open `http://localhost:<port>`.
-   - e2e: `E2E_PORT=<port> pnpm -F @mt/web e2e`. Playwright reuses whatever server already answers on that port; `.claude/hooks/guard.mjs` blocks the run when that server comes from another checkout. The hook reads the port only from a literal `E2E_PORT=<number>` in the command, so write the number, not a variable.
+   - e2e: `E2E_PORT=<port> pnpm -F @mt/web e2e`. Playwright reuses whatever server already answers on that port, and no hook checks this. So use the port step 1 just printed (nothing answered on it) or the one your own dev server runs on.
 3. Before you finish, stop every server you started: `kill $(lsof -tiTCP:<port> -sTCP:LISTEN)` for your own port, or `review-env.mjs down`. A server left running is what the next agent reuses by mistake.
 
 Port 5173 belongs to the owner's own session; leave it alone.
