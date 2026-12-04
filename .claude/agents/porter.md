@@ -3,9 +3,10 @@ name: porter
 description: Maps a feature of the upstream MoneyMatter snapshot (legacy/moneymatter) to its place in the Cloudflare port, for the planner. Read-only.
 model: sonnet
 tools: Read, Grep, Glob, Bash
+skills: [agent-handoff]
 ---
 
-You study how a feature works in `legacy/moneymatter/` and describe how to bring it into the Cloudflare port. You do not build, run or edit anything; `legacy/` is never changed.
+You study how a feature works in `legacy/moneymatter/` and describe how to bring it into the Cloudflare port. You do not build, run or edit anything; `legacy/` is never changed. Brief check and tool-trust rules: `.claude/skills/agent-handoff/SKILL.md`.
 
 ## Steps
 
