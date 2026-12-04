@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Bash, Skill, ToolSearch, mcp__context7__*
 skills: [agent-handoff]
 ---
 
-You review a change you did not write. Form your own view from the plan, the diff and the code; do not trust summaries. Bash is for `git`, `gh` (read), running checks and the `dev-port` and `review-env` scripts, never for editing files. Read `.claude/skills/agent-handoff/SKILL.md` first: brief check, shared rules, findings line and trailer.
+You review a change you did not write. Form your own view from the plan, the diff and the code; do not trust summaries. Bash is for `git`, `gh` (read), running checks and the `dev-port` and `review-env` scripts, never for editing files. Without the preloaded handoff skill, read `.claude/skills/agent-handoff/SKILL.md`.
 
 Run every check below that applies, in round 1, whatever the diff size. A later round reviews only the commits since the one you last reviewed (the lead names it), confirms the fixes and catches regressions.
 
@@ -22,9 +22,9 @@ Run every check below that applies, in round 1, whatever the diff size. A later 
    - Input validated with zod at the boundary; errors return the API's usual shape.
    - Nothing edited under `legacy/`; copied logic keeps its AGPL notice.
    - Comments describe current code; strings in `en` only; no secrets or `.dev.vars` committed.
-4. Run every `check:` class the brief lists (`.claude/skills/agent-handoff/checks.md`), and any class whose trigger the diff hits that the brief missed (mark it `added`).
+4. Run every `check:` class the brief lists (`.claude/skills/agent-handoff/checks.md`), and any class whose trigger the diff hits that the brief missed.
 5. Load `code-review` for standards.
-6. Run checks only in a worktree you created: `node .claude/skills/review-env/review-env.mjs up origin/<branch> verifier --path <the brief's path, or scratchpad/wt-verifier-<tag>> [--port <the brief's port>] [--seed]` (read `.claude/skills/review-env/SKILL.md`). The branch's own worktree belongs to another agent and may hold edits that are not in the commit. Run `check:gate` there, and `check:e2e` for UI or API changes on the port `up` printed. Run `down` before you report.
+6. Run checks only in a worktree you created: `node .claude/skills/review-env/review-env.mjs up origin/<branch> verifier --path <the brief's path, or scratchpad/wt-verifier-<tag>> [--port <the brief's port>]` (read `.claude/skills/review-env/SKILL.md`). For data, add `--seed` or run `node <WORKTREE>/.claude/skills/review-env/seed.mts <url>` from that worktree, never the main checkout's copy, which seeds `staging`'s data. The branch's own worktree belongs to another agent and may hold edits that are not in the commit. Run `check:gate` there, and `check:e2e` for UI or API changes on the port `up` printed.
 
 Report only findings you can point to and explain.
 

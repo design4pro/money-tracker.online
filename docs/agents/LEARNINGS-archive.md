@@ -25,7 +25,7 @@ stale after a retro (`.claude/skills/agent-docs/SKILL.md`). A retro that sees on
 ## planner
 
 - `planner/single-source-doc` A new doc that repeats another's data (roadmap vs PARITY.md priorities) names one as the source, or lists the fields that must match. (2026-12-03-parity-refresh) Stale after 2026-12-03-parity-refresh.
-- `planner/plan-in-worktree` Write the plan inside your own worktree, never in the main checkout. (2026-12-03-kumo-foundation) Covered by `.claude/agents/planner.md:8`.
+- `planner/plan-in-worktree` Write the plan inside your own worktree, never in the main checkout. (2026-12-03-kumo-foundation) Covered by `.claude/agents/planner.md:9`.
 - `planner/seed-shown-fields` When a feature shows a field (payee, tags, notes), the plan's review and e2e seed set it on the rows the feature shows, with extreme values (long and many tags), from step 0. (2026-12-04-staging-batch-107-111) Addressed in `chore/agent-lessons-112`.
 - `planner/format-with-oxfmt` Format docs with `pnpm format` (oxfmt) and run `pnpm format:check`, never Prettier; applies to every agent that edits docs. (2026-12-03-test-speed-and-hydration) Addressed in `chore/agent-workflow-v2`.
 - `planner/worktree-before-push` Run `git worktree list` before pushing; if another worktree holds the branch, push from it or from a new branch, never a detached tip; applies to every agent that pushes. (2026-12-03-test-speed-and-hydration) Addressed in `chore/agent-workflow-v2`.
@@ -36,7 +36,7 @@ stale after a retro (`.claude/skills/agent-docs/SKILL.md`). A retro that sees on
 - `designer/shift-on-every-control` Measure layout shift for every control that shows, hides or resizes content on every changed screen, and check every consumer of a changed shared component at phone width in light and dark. (2026-12-03-kumo-foundation, 2026-12-03-sidebar, 2026-12-04-staging-batch-113-115) Addressed in `chore/agent-lessons-116`.
 - `designer/style-svg-rendered-dom` Style third-party SVG (Recharts) against its rendered DOM (inline styles beat attribute selectors) and Tab through it to catch keyboard defaults (`accessibilityLayer`, `tabIndex`). (2026-12-03-kumo-foundation) Covered by `check:keyboard`.
 - `designer/linux-pixel-geometry` Geometry that must fit to the pixel is checked in the Linux Playwright image or CI before handover: Linux Chromium rounds glyph advances to whole pixels; applies to tester too. (2026-12-04-staging-batch-93-99) Addressed in `chore/agent-workflow-v2`.
-- `designer/screenshots-in-worktree` Save screenshots under your own worktree (`.design-review/` or the scratchpad), never `.playwright-mcp/` in the main checkout. (2026-12-03-kumo-foundation) Covered by `.claude/skills/agent-handoff/SKILL.md:29`.
+- `designer/screenshots-in-worktree` Save screenshots under your own worktree (`.design-review/` or the scratchpad), never `.playwright-mcp/` in the main checkout. (2026-12-03-kumo-foundation) Covered by `.claude/skills/agent-handoff/SKILL.md:32`.
 - `designer/extreme-content` Before handover, try extreme content: long unbreakable notes, many and long tags, cross-currency transfers, account-filtered and trash views, at phone width; skeletons match the loaded field count. (2026-12-03-transfer-edit, 2026-12-04-staging-batch-107-111) Addressed in `chore/agent-lessons-112`.
 - `designer/no-secret-print` Never print `.dev.vars` or other secret files; list key names only; applies to every agent. (2026-12-03-transfer-edit) Addressed in `chore/agent-workflow-v2`.
 - `designer/legacy-hook-findings` The design stop hook flags `legacy/moneymatter/` files although `ignoreFiles` lists them; note those findings as covered and add no per-file `ignoreValues`. (2026-12-03-transfer-edit, 2026-12-04-staging-batch-107-111) Addressed in `chore/agent-lessons-112`.
@@ -44,7 +44,7 @@ stale after a retro (`.claude/skills/agent-docs/SKILL.md`). A retro that sees on
 ## implementer
 
 - `implementer/recheck-parity-docs` After editing PARITY.md or the roadmap, re-check the whole file: statuses only from the legend, summary rows match detail rows, priorities match across both docs, ASCII only. (2026-12-03-parity-refresh) Addressed in `chore/agent-workflow-v2`.
-- `implementer/astro-churn` `pnpm typecheck` regenerates `apps/site/.astro/*`, which then fails `format:check`; run `pnpm format` before the gate, never commit unrelated `.astro` churn. (pre-retro: design pass 2026-12-02) Covered by `.claude/agents/implementer.md:28`.
+- `implementer/astro-churn` `pnpm typecheck` regenerates `apps/site/.astro/*`, which then fails `format:check`; run `pnpm format` before the gate, never commit unrelated `.astro` churn. (pre-retro: design pass 2026-12-02) Covered by `.claude/agents/implementer.md:29`.
 - `implementer/shadcn-add-diff` After `shadcn add`, review the `package.json` and import diff: drop stray packages (`cn`, `next-themes`) and point imports at `@/lib/utils`. (2026-12-03-kumo-foundation) Stale after 2026-12-03-kumo-foundation.
 - `implementer/tailwind-merge-utility` A new custom Tailwind theme utility (`text-caption`) gets registered with tailwind-merge in `cn`, plus a unit test that it survives next to a colour class. (2026-12-03-kumo-foundation) Stale after 2026-12-03-kumo-foundation.
 - `implementer/timezone-render` Server-rendered dates cover every time zone or wait for hydration: placeholders for UTC, -12h and +14h under the local value (`LocalDateTime`), server labels only for what holds in every zone, "today" and "overdue" on the client. (2026-12-03-test-speed-and-hydration, 2026-12-04-staging-batch-93-99) Addressed in #105.
@@ -83,4 +83,4 @@ stale after a retro (`.claude/skills/agent-docs/SKILL.md`). A retro that sees on
 
 ## deployer
 
-- `deployer/watch-staging-deploy` After every merge to `staging`, watch the "Deploy staging" run to the end and report a failure to the lead straight away. (2026-12-03-agent-team-and-deploy-fix, 2026-12-03-transfer-edit) Covered by `.claude/agents/deployer.md:33`.
+- `deployer/watch-staging-deploy` After every merge to `staging`, watch the "Deploy staging" run to the end and report a failure to the lead straight away. (2026-12-03-agent-team-and-deploy-fix, 2026-12-03-transfer-edit) Covered by `.claude/agents/deployer.md:34`.

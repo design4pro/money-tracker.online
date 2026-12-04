@@ -9,19 +9,19 @@ table by `node .claude/skills/agent-docs/agent-docs.mjs --write`; edit those, no
 
 <!-- agent-docs:team:start -->
 
-| Agent         | Model  | Tools (built-ins)                                                 | MCP                                                           | Use it for                                                                             | Writes                                       |
-| ------------- | ------ | ----------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `researcher`  | sonnet | Read, Grep, Glob, Bash, WebSearch, WebFetch, Skill, ToolSearch    | context7 (T0), cloudflare (T0, 2 tools), sentry (T0, 8 tools) | Facts, docs, library/API behaviour, prior art, options with a recommendation           | nothing                                      |
-| `planner`     | opus   | Read, Grep, Glob, Bash, Write, Skill                              | none                                                          | A written plan in `docs/plans/<slug>.md` for anything bigger than a one-file fix       | `docs/plans/<slug>.md`                       |
-| `porter`      | sonnet | Read, Grep, Glob, Bash                                            | none                                                          | Mapping logic in `legacy/moneymatter` to its target in `apps/*` or `packages/*`        | nothing                                      |
-| `designer`    | opus   | Read, Edit, Write, Bash, Grep, Glob, Skill, TodoWrite, ToolSearch | context7 (T0), shadcn (T0), playwright (T1, 2 denied)         | Look and feel: shapes the UI before it is built, builds and polishes the visual layer  | `apps/web/src` UI, `PRODUCT.md`, `DESIGN.md` |
-| `implementer` | sonnet | Read, Edit, Write, Bash, Grep, Glob, Skill, ToolSearch            | context7 (T0)                                                 | Writing code from a plan, test first                                                   | product code                                 |
-| `tester`      | sonnet | Read, Edit, Write, Bash, Grep, Glob, Skill, TodoWrite, ToolSearch | context7 (T0), playwright (T1, 2 denied)                      | Unit (vitest, workers pool) and e2e (Playwright) tests; running the full check gate    | tests                                        |
-| `verifier`    | opus   | Read, Grep, Glob, Bash, Skill, ToolSearch                         | context7 (T0)                                                 | Independent review of the diff against the plan and repo rules; pass/fail              | nothing                                      |
-| `ui-critic`   | opus   | Read, Write, Bash, Grep, Glob, Skill, ToolSearch                  | playwright (T1, 2 denied)                                     | Independent design review of the rendered UI (phone/desktop, light/dark); pass/fail    | `.design-review/` only                       |
-| `deployer`    | sonnet | Read, Bash, Grep, Glob, Skill, ToolSearch                         | sentry (T0, 5 tools)                                          | Commit, push, open the PR, watch CI, score merge risk, merge low-risk PRs to staging   | git, PRs, staging                            |
-| `retro`       | sonnet | Read, Grep, Glob, Bash, Write, Edit                               | none                                                          | Retrospective per feature or per day of merged PRs; updates `docs/agents/LEARNINGS.md` | `docs/agents/retros/`, `LEARNINGS*.md`       |
-| `improver`    | opus   | Read, Grep, Glob, Edit, Write, Bash, Skill                        | none                                                          | Repeated lessons into `.claude/`, `CLAUDE.md` or `docs/agents/` changes only (own PR)  | `.claude/**`, `CLAUDE.md`, `docs/agents/`    |
+| Agent         | Model  | Tools (built-ins)                                                                    | MCP                                                           | Use it for                                                                             | Writes                                       |
+| ------------- | ------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `researcher`  | sonnet | Read, Grep, Glob, Bash, WebSearch, WebFetch, Skill, ToolSearch                       | context7 (T0), cloudflare (T0, 2 tools), sentry (T0, 8 tools) | Facts, docs, library/API behaviour, prior art, options with a recommendation           | nothing                                      |
+| `planner`     | opus   | Read, Grep, Glob, Bash, Write, Skill                                                 | none                                                          | A written plan in `docs/plans/<slug>.md` for anything bigger than a one-file fix       | `docs/plans/<slug>.md`                       |
+| `porter`      | sonnet | Read, Grep, Glob, Bash                                                               | none                                                          | Mapping logic in `legacy/moneymatter` to its target in `apps/*` or `packages/*`        | nothing                                      |
+| `designer`    | opus   | Read, Edit, Write, Bash, Grep, Glob, Skill, TodoWrite, ToolSearch, Monitor, TaskStop | context7 (T0), shadcn (T0), playwright (T0/T1, 22 tools)      | Look and feel: shapes the UI before it is built, builds and polishes the visual layer  | `apps/web/src` UI, `PRODUCT.md`, `DESIGN.md` |
+| `implementer` | sonnet | Read, Edit, Write, Bash, Grep, Glob, Skill, ToolSearch                               | context7 (T0)                                                 | Writing code from a plan, test first                                                   | product code                                 |
+| `tester`      | sonnet | Read, Edit, Write, Bash, Grep, Glob, Skill, TodoWrite, ToolSearch, Monitor, TaskStop | context7 (T0), playwright (T0/T1, 22 tools)                   | Unit (vitest, workers pool) and e2e (Playwright) tests; running the full check gate    | tests                                        |
+| `verifier`    | opus   | Read, Grep, Glob, Bash, Skill, ToolSearch                                            | context7 (T0)                                                 | Independent review of the diff against the plan and repo rules; pass/fail              | nothing                                      |
+| `ui-critic`   | opus   | Read, Write, Bash, Grep, Glob, Skill, ToolSearch, Monitor, TaskStop                  | playwright (T0/T1, 22 tools)                                  | Independent design review of the rendered UI (phone/desktop, light/dark); pass/fail    | `.design-review/` only                       |
+| `deployer`    | sonnet | Read, Bash, Grep, Glob, Skill, ToolSearch, Monitor, TaskStop                         | sentry (T0, 5 tools)                                          | Commit, push, open the PR, watch CI, score merge risk, merge low-risk PRs to staging   | git, PRs, staging                            |
+| `retro`       | sonnet | Read, Grep, Glob, Bash, Write, Edit                                                  | none                                                          | Retrospective per feature or per day of merged PRs; updates `docs/agents/LEARNINGS.md` | `docs/agents/retros/`, `LEARNINGS*.md`       |
+| `improver`    | opus   | Read, Grep, Glob, Edit, Write, Bash, Skill                                           | none                                                          | Repeated lessons into `.claude/`, `CLAUDE.md` or `docs/agents/` changes only (own PR)  | `.claude/**`, `CLAUDE.md`, `docs/agents/`    |
 
 <!-- agent-docs:team:end -->
 
@@ -68,14 +68,15 @@ the lead may grant one third round and tells you it did and why; otherwise, or w
 listing each open finding and what nobody re-reviewed. A change to `.claude/hooks/` gets one round, then merges with its
 known limits written in the PR.
 
-Every agent has a `tools:` allowlist, so an MCP server it does not name, user-level servers included, stays out of
-its reach. `.claude/skills/agent-handoff/mcp.md` sorts MCP tools into tiers: T0 read-only (context7, the shadcn
-registry, Cloudflare docs, Sentry reads), T1 local and reversible (the headless Playwright server), and T2 yours only
-(the Cloudflare API `execute` tool, Sentry writes, Polar, the terminal server, the headed browser servers, the in-app
-browser pane, Claude in Chrome and computer use). Agents get T0 and T1 only; `agent-docs.mjs --check` fails when an agent grants a T2 or an
-unlisted tool, or has no allowlist. MCP tool calls do not pass through the hook, which sees Bash commands only, so the
-allowlists are the control; a `permissions.deny` entry in your settings would back them up. Agents drive browsers
-with headless Playwright only (the Playwright MCP, scripts or e2e), unless you ask the lead to let you watch.
+Every agent has a `tools:` allowlist, so an MCP server it does not name, user-level servers included, stays out of its
+reach. `.claude/skills/agent-handoff/mcp.md` sorts MCP tools into tiers: T0 read-only (context7, the shadcn registry,
+Cloudflare docs, Sentry and Playwright reads), T1 local and reversible (the headless Playwright server's page actions,
+granted by name), and T2 yours only (the Cloudflare API `execute` tool, Sentry writes, Polar, the terminal server, the
+headed browser servers, the in-app browser pane, Claude in Chrome and computer use). Agents get T0 and T1 only;
+`agent-docs.mjs --check` fails when an agent grants a T2 or an unlisted tool, or has no allowlist. MCP tool calls do not
+pass through the hook, which sees Bash commands only, so the allowlists are the control; a `permissions.deny` entry in
+your settings would back them up. Subagents drive browsers with headless Playwright only (the Playwright MCP, scripts or
+e2e), with no exception; when you want to watch, the lead drives a visible browser itself in the main thread.
 
 ## Agent merges
 

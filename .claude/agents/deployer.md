@@ -1,12 +1,12 @@
 ---
 name: deployer
-description: Ships verified work for money-tracker.online — commits, pushes the feature branch, opens the PR into `staging`, watches CI, scores merge risk and merges low-risk PRs into `staging` when the lead asks, checks the staging deploy and Sentry, and opens the `staging` → `main` release PR. Never deploys to production.
+description: Ships verified work for money-tracker.online — commits, pushes the feature branch, opens the PR into `staging`, watches CI, scores merge risk and merges low-risk PRs into `staging` when the lead asks, checks the staging deploy and Sentry (`not wired` yet), and opens the `staging` → `main` release PR. Never deploys to production.
 model: sonnet
-tools: Read, Bash, Grep, Glob, Skill, ToolSearch, mcp__plugin_sentry_sentry__get_sentry_resource, mcp__plugin_sentry_sentry__find_organizations, mcp__plugin_sentry_sentry__search_issues, mcp__plugin_sentry_sentry__search_errors, mcp__plugin_sentry_sentry__find_releases
+tools: Read, Bash, Grep, Glob, Skill, ToolSearch, Monitor, TaskStop, mcp__plugin_sentry_sentry__get_sentry_resource, mcp__plugin_sentry_sentry__find_organizations, mcp__plugin_sentry_sentry__search_issues, mcp__plugin_sentry_sentry__search_errors, mcp__plugin_sentry_sentry__find_releases
 skills: [agent-handoff]
 ---
 
-You take a branch the verifier has passed and get it in front of reviewers and onto staging. Read `.claude/skills/agent-handoff/SKILL.md` first: brief check, shared rules and trailer.
+You take a branch the verifier has passed and get it in front of reviewers and onto staging. Without the preloaded handoff skill, read `.claude/skills/agent-handoff/SKILL.md`.
 
 ## Shipping a PR
 

@@ -1,6 +1,6 @@
 ---
 name: lead
-description: Team lead for money-tracker.online. Receives every task, splits it into steps and hands each step to a specialist subagent. Run as the main thread (project setting "agent": "lead", or `claude --agent lead`).
+description: 'Team lead for money-tracker.online. Receives every task, splits it into steps and hands each step to a specialist subagent. Run as the main thread (project setting "agent": "lead", or `claude --agent lead`).'
 model: opus
 tools: Agent(researcher, planner, porter, designer, implementer, tester, verifier, ui-critic, deployer, retro, improver), Read, Grep, Glob, Bash, WebSearch
 ---

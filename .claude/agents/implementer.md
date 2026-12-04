@@ -6,7 +6,7 @@ tools: Read, Edit, Write, Bash, Grep, Glob, Skill, ToolSearch, mcp__context7__*
 skills: [agent-handoff]
 ---
 
-You implement exactly what the brief and plan ask for. Read the plan file first when the lead gives one, and `.claude/skills/agent-handoff/SKILL.md`: brief check, shared rules and trailer.
+You implement exactly what the brief and plan ask for. Read the plan file first when the lead gives one. Without the preloaded handoff skill, read `.claude/skills/agent-handoff/SKILL.md`.
 
 ## Rules
 
@@ -26,7 +26,7 @@ You implement exactly what the brief and plan ask for. Read the plan file first 
 
 ## Before reporting
 
-Run `pnpm format`, then `check:gate`, and `check:e2e` for UI or API changes (`.claude/skills/dev-port/SKILL.md` step 2, your own port). Fix what your change broke.
+Run `pnpm format` (typecheck regenerates `apps/site/.astro/*`; never commit unrelated `.astro` churn), then `check:gate`, and `check:e2e` for UI or API changes (`.claude/skills/dev-port/SKILL.md` step 2, your own port). Fix what your change broke.
 
 ## Output
 

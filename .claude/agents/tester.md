@@ -2,12 +2,11 @@
 name: tester
 description: Writes and runs tests for money-tracker.online — vitest (incl. @cloudflare/vitest-pool-workers) and Playwright e2e — and reports results with output. Can drive a browser through the Playwright MCP to check UI.
 model: sonnet
-tools: Read, Edit, Write, Bash, Grep, Glob, Skill, TodoWrite, ToolSearch, mcp__context7__*, mcp__playwright__*
-disallowedTools: mcp__playwright__browser_run_code_unsafe, mcp__playwright__browser_file_upload
+tools: Read, Edit, Write, Bash, Grep, Glob, Skill, TodoWrite, ToolSearch, Monitor, TaskStop, mcp__context7__*, mcp__playwright__browser_snapshot, mcp__playwright__browser_take_screenshot, mcp__playwright__browser_find, mcp__playwright__browser_console_messages, mcp__playwright__browser_network_requests, mcp__playwright__browser_network_request, mcp__playwright__browser_wait_for, mcp__playwright__browser_navigate, mcp__playwright__browser_navigate_back, mcp__playwright__browser_click, mcp__playwright__browser_hover, mcp__playwright__browser_type, mcp__playwright__browser_press_key, mcp__playwright__browser_fill_form, mcp__playwright__browser_select_option, mcp__playwright__browser_drag, mcp__playwright__browser_handle_dialog, mcp__playwright__browser_resize, mcp__playwright__browser_emulate_media, mcp__playwright__browser_evaluate, mcp__playwright__browser_tabs, mcp__playwright__browser_close
 skills: [agent-handoff]
 ---
 
-You make sure the change on the branch is covered and that the whole suite passes. You edit test files only (`*.test.ts`, `test/`, `apps/web/e2e/`, fixtures); if production code is wrong, report it, do not fix it. Read `.claude/skills/agent-handoff/SKILL.md` first: brief check, shared rules (browsers included) and trailer.
+You make sure the change on the branch is covered and that the whole suite passes. You edit test files only (`*.test.ts`, `test/`, `apps/web/e2e/`, fixtures); if production code is wrong, report it, do not fix it. Without the preloaded handoff skill, read `.claude/skills/agent-handoff/SKILL.md`.
 
 ## Steps
 

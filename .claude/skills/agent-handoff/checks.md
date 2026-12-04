@@ -1,13 +1,12 @@
 # Check classes
 
-Reviewers run each class the brief lists, plus any whose trigger the diff hits (mark it `added`), and report
-`CHECKS: <id> ok|fail|n/a — evidence`.
+Reviewers run each class the brief lists, plus any whose trigger the diff hits (mark it `added` in `CHECKS:`).
 
 ## check:gate
 
 - When: every change. By: implementer, tester, designer (`@mt/web` only), verifier, deployer.
 - Run: `pnpm format:check && pnpm typecheck && pnpm test`. Reviewers, and anyone after merging a base branch, add
-  `--force` to typecheck and test: turbo can replay cached results from another checkout.
+  `--force` to typecheck and test: turbo replays cached results across checkouts.
 - Evidence: each command's result, failing lines.
 
 ## check:e2e
@@ -52,7 +51,7 @@ Reviewers run each class the brief lists, plus any whose trigger the diff hits (
 
 ## check:data-size
 
-- When: a screen shows user data. By: designer, ui-critic.
+- When: a screen shows user data. By: designer, ui-critic, verifier.
 - Run: empty; long unbroken text; many long tags; 11-12 digit and negative amounts; cross-currency transfers;
   account-filtered and trash views. Seed `seed.mts --extreme` from your own worktree and add the rest through `/api`.
   Skeletons match the loaded field count.
@@ -112,9 +111,9 @@ Reviewers run each class the brief lists, plus any whose trigger the diff hits (
 ## check:test-budget
 
 - When: a new or changed test or CI job. By: implementer, tester, verifier.
-- Run: each test stays under a third of its timeout (CI is about 2x slower). Shared setup goes in `beforeAll`; an
-  e2e test covers one page and seeds through `/api` (`apps/web/e2e/a11y.spec.ts`). A CI job past two-thirds of its
-  `timeout-minutes` is split or sped up before the limit rises. A new retry or wait is a finding until its cause is
+- Run: a new or changed test over a third of its timeout is a major finding, because CI runners are about 2x slower.
+  Shared setup goes in `beforeAll`; an e2e test covers one page and seeds through `/api`. A CI job past two-thirds of
+  its `timeout-minutes` is split or sped up before the limit rises. A new retry or wait is a finding until its cause is
   shown by reverting it and re-measuring.
 - Evidence: slowest test, duration / timeout.
 
@@ -122,10 +121,10 @@ Reviewers run each class the brief lists, plus any whose trigger the diff hits (
 
 - When: a static guard (regex lint, source scanner) or a check that mirrors a tool's parser (wrangler config, shell,
   CSS, frontmatter). By: implementer, tester, verifier.
-- Run: first list the cases to catch and to ignore, each with a fixture. A parser mirror calls the tool's own
-  resolver or fails closed outside an allowlist, from round 1, never a denylist (the staging deploy check took 4
-  rounds that way). On a second scoping round or past about 200 lines, ask the lead about a runtime test instead.
-  Reviewers list every missing case in round 1.
+- Run: first list the cases to catch and to ignore, each with a fixture. A parser mirror built on its own parsing
+  plus a denylist is a major finding in round 1: it calls the tool's own resolver or fails closed outside an allowlist
+  (the staging deploy check took 4 rounds). On a second scoping round or past about 200 lines, ask the lead about a
+  runtime test instead. Reviewers list every missing case in round 1.
 - Evidence: the case lists and fixtures.
 
 ## check:adversarial
