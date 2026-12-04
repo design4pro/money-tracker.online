@@ -130,6 +130,11 @@ export interface RecurringPaymentDto {
   type: 'income' | 'expense';
   /** Unsigned decimal in the account's currency. */
   amount: string;
+  /**
+   * `amount` in the user's base currency at the newest exchange rate stored on or before the day of the request,
+   * rounded to the base currency's decimals. Equal to `amount` without a base currency, null when no rate is stored.
+   */
+  refAmount: string | null;
   note: string | null;
   unit: 'day' | 'week' | 'month' | 'year';
   interval: number;

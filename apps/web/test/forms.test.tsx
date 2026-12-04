@@ -1238,6 +1238,7 @@ describe('RecurringPanel', () => {
     categoryId: null,
     type: 'expense' as const,
     amount: '800',
+    refAmount: '800',
     note: null,
     unit: 'month' as const,
     interval: 1,
