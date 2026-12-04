@@ -36,7 +36,9 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 - Release: `deployer` checks staging (smoke e2e, Sentry) and opens the `staging` → `main` PR; you merge it with a
   merge commit, and production is run by you.
 - After merges: one `retro` per feature or per day, covering all PRs merged since the last one, in one PR. No retro
-  for docs-only or agent-only PRs. When a lesson repeats: `improver`.
+  for docs-only or agent-only PRs. The retro PR goes `retro` → `verifier` (facts and `LEARNINGS.md` format) →
+  `deployer` gated merge, like any other PR; only you can waive a review, and then you merge. When a lesson repeats:
+  `improver`.
 
 ## Guardrails
 
