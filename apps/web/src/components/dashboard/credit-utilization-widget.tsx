@@ -72,26 +72,28 @@ export function CreditUtilizationWidget({ accounts, currency }: { accounts: Acco
               valueText="no total"
             />
           </div>
-          <dl className="@container/figures grid grid-cols-[minmax(0,1fr)] gap-1 @min-[34rem]/figures:grid-cols-3 @min-[34rem]/figures:gap-4">
-            <div className={FIGURE}>
-              <dt className="text-sm text-muted-foreground">Used</dt>
-              <dd className={FIGURE_VALUE}>
-                <Money amount={total.used} currency={currency} fit="100cqi" />
-              </dd>
-            </div>
-            <div className={FIGURE}>
-              <dt className="text-sm text-muted-foreground">Limit</dt>
-              <dd className={FIGURE_VALUE}>
-                <Money amount={total.limit} currency={currency} fit="100cqi" />
-              </dd>
-            </div>
-            <div className={FIGURE}>
-              <dt className="text-sm text-muted-foreground">Available</dt>
-              <dd className={FIGURE_VALUE}>
-                <Money amount={total.available} currency={currency} fit="100cqi" />
-              </dd>
-            </div>
-          </dl>
+          <div className="@container/figures">
+            <dl className="grid grid-cols-[minmax(0,1fr)] gap-1 @min-[34rem]/figures:grid-cols-3 @min-[34rem]/figures:gap-4">
+              <div className={FIGURE}>
+                <dt className="text-sm text-muted-foreground">Used</dt>
+                <dd className={FIGURE_VALUE}>
+                  <Money amount={total.used} currency={currency} fit="100cqi" />
+                </dd>
+              </div>
+              <div className={FIGURE}>
+                <dt className="text-sm text-muted-foreground">Limit</dt>
+                <dd className={FIGURE_VALUE}>
+                  <Money amount={total.limit} currency={currency} fit="100cqi" />
+                </dd>
+              </div>
+              <div className={FIGURE}>
+                <dt className="text-sm text-muted-foreground">Available</dt>
+                <dd className={FIGURE_VALUE}>
+                  <Money amount={total.available} currency={currency} fit="100cqi" />
+                </dd>
+              </div>
+            </dl>
+          </div>
           <ProgressRows
             label="Credit accounts"
             columns={['Used', 'Limit', 'Available']}

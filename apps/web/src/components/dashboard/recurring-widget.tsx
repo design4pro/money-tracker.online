@@ -177,7 +177,7 @@ function RecurringBody({
         {rest.length > 0 && (
           <TableFooter className="bg-transparent font-normal @max-[28rem]:block">
             <TableRow className="hover:bg-transparent @max-[28rem]:grid @max-[28rem]:grid-cols-[minmax(0,1fr)_10rem] @max-[28rem]:gap-x-3 @max-[28rem]:px-3 @max-[28rem]:py-2">
-              <TableCell colSpan={2} className={`align-top ${NARROW_CELL}`}>
+              <TableCell colSpan={2} className={`align-top whitespace-normal ${NARROW_CELL}`}>
                 <Link
                   to="/recurring"
                   className="text-sm text-link underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
