@@ -3,6 +3,7 @@
 // optionally, a seeded throwaway user. Run from any checkout of this repo.
 //
 //   node .claude/skills/review-env/review-env.mjs up <ref> <role> [--path <dir>] [--port <n>] [--seed] [--extreme]
+// `--port` is a preference: when something already listens there, dev-port picks a free port instead.
 //   node .claude/skills/review-env/review-env.mjs down <path> [--keep-worktree]
 //
 // `up` on an existing worktree moves it to the ref and restarts its server, so a follow-up round reuses the install.
@@ -145,7 +146,8 @@ async function up(ref, role) {
   logged('pnpm', ['install', '--frozen-lockfile'], path, join(env, 'install.log'));
   logged('pnpm', ['-F', '@mt/web', 'db:migrate'], path, join(env, 'migrate.log'));
 
-  const port = opts.port ?? run('node', [join(SKILLS, 'dev-port/dev-port.mjs'), role], path);
+  const devPort = [join(SKILLS, 'dev-port/dev-port.mjs'), role, ...(opts.port ? [opts.port] : [])];
+  const port = run('node', devPort, path);
   const url = `http://localhost:${port}`;
   const log = join(env, 'server.log');
   const out = openSync(log, 'w');

@@ -11,7 +11,7 @@ From any checkout of this repo:
 node .claude/skills/review-env/review-env.mjs up <ref> <role> --path <scratchpad>/wt-<role>-<tag> --seed [--extreme]
 ```
 
-- `<ref>`: what to run, e.g. `origin/feat/budget`. `<role>`: `designer`, `ui-critic`, `tester`, `verifier` (picks the port range, see `dev-port`). `--port <n>` when the lead gave you one.
+- `<ref>`: what to run, e.g. `origin/feat/budget`. `<role>`: `designer`, `ui-critic`, `tester`, `verifier` (picks the port range, see `dev-port`). `--port <n>` when the lead gave you one; if something already answers there, you get a free port instead, so read `URL`.
 - Without `--path` the worktree goes under the system temp folder.
 - It prints `WORKTREE`, `URL`, and, with `--seed`, JSON with `email`, `password` and `storageState`. The password is throwaway.
 - Run `up` again on the same path for a follow-up round. It moves the worktree to the new commit and restarts the server, and the install is quick.

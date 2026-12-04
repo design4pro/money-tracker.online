@@ -40,11 +40,12 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 
 `.claude/hooks/guard.mjs` runs before every Bash call and blocks production deploys (`wrangler deploy` without
 `--env staging`, the `deploy` scripts), production secrets, remote production D1, pushes to `main`, force pushes and
-`gh pr merge`. Run those yourself.
+`gh pr merge`. Run those yourself. `node .claude/hooks/guard.test.mjs` checks these rules against fixtures; run it
+after every hook edit, with the old hook's path as an argument to confirm nothing it blocked now passes.
 
 Agents that run the app each use their own port from `.claude/skills/dev-port/` (one range per role; 5173 stays
-yours). Its script lists that port in the worktree's git-ignored `apps/api/.dev.vars`, so parallel agents never test
-each other's server. Reviewers get a worktree, a running server and seeded data in one command from
+yours). Its script only hands out a port that nothing answers on, so an agent never reuses another agent's server,
+and lists that port in the worktree's git-ignored `apps/api/.dev.vars`. No hook checks this. Reviewers get a worktree, a running server and seeded data in one command from
 `.claude/skills/review-env/`.
 
 Agents drive browsers with headless Playwright only (the Playwright MCP, scripts or e2e), never the in-app browser
