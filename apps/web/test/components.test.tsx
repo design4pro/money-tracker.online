@@ -21,6 +21,7 @@ import { AccountsTable } from '~/components/accounts-table';
 import { DashboardView } from '~/components/dashboard-view';
 import { HideAmountsProvider } from '~/components/hide-amounts';
 import { LoginForm, verificationOutcome, verificationURL } from '~/components/login-form';
+import { Money } from '~/components/money';
 import { ForgotPasswordForm, ResetPasswordForm } from '~/components/password-reset-forms';
 import { ConfirmDialog } from '~/components/row-actions';
 import { TransactionsTable } from '~/components/transactions-table';
@@ -572,5 +573,21 @@ describe('Badge', () => {
   it('has status variants', () => {
     render(<Badge variant="success">Paid</Badge>);
     expect(screen.getByText('Paid')).toHaveAttribute('data-variant', 'success');
+  });
+});
+
+describe('Money colour', () => {
+  it('colours an income flow only when it is above zero, where it has its "+"', () => {
+    const { container } = render(
+      <>
+        <Money amount="5" currency="USD" flow="in" />
+        <Money amount="0" currency="USD" flow="in" />
+      </>,
+    );
+    const [income, zero] = container.querySelectorAll('[data-slot="money"]');
+    expect(income).toHaveTextContent(/^\+USD/);
+    expect(income).toHaveClass('text-success');
+    expect(zero).toHaveTextContent(/^USD\s0\.00$/);
+    expect(zero).not.toHaveClass('text-success');
   });
 });

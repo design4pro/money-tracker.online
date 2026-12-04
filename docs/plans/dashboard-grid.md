@@ -111,7 +111,7 @@ What follows from them, and the layout choices made in this plan:
 - **Cards in the first row share a height** (the grid's default stretch). Each card's panel (`CardContent`) gets `flex-1`, so the panel fills the card. Expenses structure does not stretch (see Places).
 - **Cash flow keeps all 12 rows at 12M** (the Chart Text Rule): its two-row span gives the table its height, so it is neither cut nor scrolled.
 - **No income/expense split bar.** The demo has one, but `Progress` is orange, and orange means "act" here (The Orange Means Act Rule). The Income, Expenses and Saved figures already say the same thing as text.
-- **Analytics stays the same.** Its two cards move out of `dashboard-view.tsx` into their own file, and their output does not change.
+- **Analytics is unchanged** except the accepted two-line Cash flow table (from 25rem to 41.5rem, see `cash-flow-table.tsx`). Its two cards move out of `dashboard-view.tsx` into their own file.
 
 ## Changes
 
@@ -448,7 +448,7 @@ Tests:
 - [ ] Latest transactions shows initials avatars, tag badges, one row per transfer, amounts through `Money`, and a link to Transactions.
 - [ ] Every chart has a table with the same figures. Charts are not Tab stops (`a11y.spec.ts`).
 - [ ] With Hide amounts on, `#main` shows no figure, and no widget, figure or table cell moves at 375, 1280 or 2560 (`hide-amounts.spec.ts`).
-- [ ] Analytics looks and behaves as before (screenshots, `hide-amounts.spec.ts` tooltip test).
+- [ ] Analytics looks and behaves as before, except the accepted two-line Cash flow table from 25rem to 41.5rem (screenshots, `hide-amounts.spec.ts` tooltip test).
 - [ ] Budget's month switch works as before.
 - [ ] Only components from `components/ui` are used, no file in `components/ui` changed, and no new dependency was added to `package.json`.
 - [ ] No palette classes, hex values or `dark:` colour classes (`colour-rules.test.ts`). No `formatMoney` outside `Money` (`amount-output.test.ts`).

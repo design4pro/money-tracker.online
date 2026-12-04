@@ -18,7 +18,7 @@ const LIST = '@max-[21rem]:p-0';
  * the ring sit above the table, and beside it from a 44rem card (a 42rem panel, where Net worth goes side by side
  * too), in two equal columns as on Net worth, so where the two widgets span the same columns their tables line up.
  * From an 80rem card the total and the ring keep a 20rem column and the table stops at 48rem, so each name stays near
- * its figures. On the Dashboard the card spans two columns from 2 columns on and keeps its own height (`self-start`).
+ * its figures. On the Dashboard the card spans two columns from 3 columns on and keeps its own height (`self-start`).
  */
 export function ExpensesStructureWidget({
   overview,
