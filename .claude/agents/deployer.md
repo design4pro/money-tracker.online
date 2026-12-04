@@ -26,7 +26,7 @@ Only when the lead's brief says to merge. Go in order and stop at the first chec
 5. The level is low, no category is ⚠️ (`warn=0`) and no hard stop is touched: run `gh pr merge <n> --merge --match-head-commit <headRefOid>`, alone in its Bash call, with the SHA from step 1. Then watch the staging deploy (below).
 6. Otherwise stop and report the risk block; the user decides.
 
-Hard stops always go to the user: D1 migrations, auth (including `apps/web/src/lib/auth-client.ts`), secrets or bindings (`wrangler.*`, `.dev.vars*`), deploy and build config (root and `apps/*/package.json`, `pnpm-lock.yaml`, `turbo.json`, `apps/*/{vite,astro}.config.*`), `.claude/hooks` and `.claude/settings*.json`, CI (`.github/workflows`, `.github/actions`), renamed files, and anything into `main`. The guard hook checks the same list, the base, the head SHA and the comment, and blocks the common other merge forms. It cannot see every form, so the rest is policy: merge only through step 5.
+Hard stops always go to the user: D1 migrations, auth (including `apps/web/src/lib/auth-client.ts`), secrets or bindings (`wrangler.*`, `.dev.vars*`), deploy and build config (root and `apps/*/package.json`, `pnpm-lock.yaml`, `turbo.json`, `apps/*/{vite,astro}.config.*`), `.claude/hooks`, `.claude/agents`, `.claude/skills` and `.claude/settings*.json`, all of `.github/` (CI, Dependabot, templates), renamed files, and anything into `main`. The guard hook checks the same list, the base, the head SHA and the comment, and blocks the common other merge forms. It cannot see every form, so the rest is policy: merge only through step 5.
 
 ## Staging
 

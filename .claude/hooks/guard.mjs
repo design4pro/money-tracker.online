@@ -224,10 +224,10 @@ try {
     /(^|\/)migrations\//, // D1 migrations
     /(^|\/)wrangler\.[^/]*$/, // bindings, crons, vars
     /(^|\/)\.dev\.vars/, // secrets
-    /^\.claude\/(hooks\/|settings(\.local)?\.json$)/, // this guard and its registration
+    /^\.claude\/(hooks\/|agents\/|skills\/|settings(\.local)?\.json$)/, // this guard, its registration, agent prompts
     /^((apps\/[^/]+\/)?package\.json|pnpm-lock\.yaml|turbo\.json)$/, // deploy scripts and build graph
     /^apps\/[^/]+\/(vite|astro)\.config\./,
-    /^\.github\/(workflows|actions)\//, // CI
+    /^\.github\//, // CI, Dependabot, templates
     /^packages\/auth\//, // Better Auth and sessions
     /^apps\/api\/src\/middleware\/auth\./,
     /^apps\/web\/src\/lib\/auth-client\.ts$/,
@@ -263,7 +263,7 @@ try {
         (f) => !/^(ADDED|MODIFIED|DELETED|CHANGED)$/.test(f.changeType) || HARD_STOPS.some((r) => r.test(f.path)),
       );
       if (stop)
-        return `Merge gate: ${stop.path} (${stop.changeType}) is a hard stop (migrations, auth, secrets or bindings, deploy or build config, .claude/hooks or settings, CI, or a rename). The user merges this PR.`;
+        return `Merge gate: ${stop.path} (${stop.changeType}) is a hard stop (migrations, auth, secrets or bindings, deploy or build config, .claude hooks, settings, agents or skills, .github, or a rename). The user merges this PR.`;
       // The latest comment by the gh user that mentions merge-risk at all must start with exactly this line.
       const mark = pr.comments.filter((c) => c.author?.login === me && /merge-risk/i.test(c.body)).at(-1);
       if (mark?.body.split(/\r?\n/)[0] !== `<!-- merge-risk: low warn=0 sha=${pr.headRefOid} -->`)

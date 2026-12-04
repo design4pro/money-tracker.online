@@ -73,8 +73,9 @@ assessment. Hard stops:
 - secrets and bindings: `**/wrangler.*`, `**/.dev.vars*`
 - deploy and build config: root and `apps/*/package.json` (the deploy scripts), `pnpm-lock.yaml`, `turbo.json`,
   `apps/*/{vite,astro}.config.*`
-- `.claude/hooks/**`, `.claude/settings.json` and `.claude/settings.local.json`
-- CI: `.github/workflows/**`, `.github/actions/**`
+- `.claude/hooks/**`, `.claude/agents/**`, `.claude/skills/**`, `.claude/settings.json` and
+  `.claude/settings.local.json`
+- `.github/**`: CI, Dependabot and templates
 - renamed files, and anything into `main`
 
 The gh user's latest comment that mentions `merge-risk` must start with that exact line; any other form blocks. Squash,
@@ -94,16 +95,15 @@ caller can get past it. It does not see:
 - the base branch between its check and the merge: `gh pr edit --base`, `gh api` PR writes and GraphQL mutations are
   blocked, but a base change made by you, a run-time-built command or another tool in that window is not;
 - `gh workflow run`, which can start any workflow, including deploys;
-- files outside the hard-stop list that still steer agents or auth, such as `.claude/agents/**`,
-  `.claude/skills/merge-risk/**` and the `/api/auth` mount in `apps/api/src/app.ts`; the merge-risk Impact category
-  covers the last one.
+- files outside the hard-stop list that still touch auth, such as the `/api/auth` mount in `apps/api/src/app.ts`; the
+  merge-risk Impact category covers it.
 
 The agents share your gh login, so the comment check only proves the comment came from that login, not from the
 `deployer`; a separate bot account with its own token would close this. The server-side fixes are yours:
 
 - add "Require a pull request before merging" and the required status checks to the "Protect staging" ruleset;
-- scope the staging `CLOUDFLARE_API_TOKEN` so it cannot deploy production Workers or D1, or have
-  `deploy-staging.yml` call `wrangler deploy --env staging` directly instead of the package scripts.
+- scope the staging `CLOUDFLARE_API_TOKEN` to the staging Workers and D1, so it cannot touch production;
+- the deploy workflow is being hardened separately, in `chore/staging-deploy-pinned`.
 
 ## Running
 

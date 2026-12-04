@@ -89,6 +89,10 @@ const fakeGh = () => {
     36: { files: [file('.claude/settings.local.json')] },
     37: { files: [file('apps/web/src/lib/auth-client.ts')] },
     38: { files: [file('packages/ledger/package.json')] },
+    39: { files: [file('.claude/agents/deployer.md')] },
+    40: { files: [file('.claude/skills/merge-risk/SKILL.md')] },
+    41: { files: [file('.github/dependabot.yml')] },
+    42: { files: [file('apps/api/src/app.ts')] },
   };
   if (cmd === 'pr' && sub === 'view' && n === '17') return console.log('not json');
   if (cmd !== 'pr' || sub !== 'view' || !(n in PRS)) process.exit(1);
@@ -412,7 +416,9 @@ const cases = [
   ...[21, 22, 23, 24, 25, 26].map((n) => [FEAT, `gh pr merge ${n} --merge --match-head-commit ${SHA}`, MERGE_RISK]),
   [FEAT, `gh pr merge 27 --merge --match-head-commit ${SHA}`, null, GATED],
   [FEAT, `gh pr merge 38 --merge --match-head-commit ${SHA}`, null, GATED],
-  ...[8, 9, 10, 11, 12, 13, 14, 15, 30, 31, 32, 33, 34, 35, 36, 37].map((n) => [
+  // apps/api/src/app.ts mounts /api/auth; the merge-risk Impact category covers it, not the hard stops.
+  [FEAT, `gh pr merge 42 --merge --match-head-commit ${SHA}`, null, GATED],
+  ...[8, 9, 10, 11, 12, 13, 14, 15, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41].map((n) => [
     FEAT,
     `gh pr merge ${n} --merge --match-head-commit ${SHA}`,
     MERGE_STOP,
