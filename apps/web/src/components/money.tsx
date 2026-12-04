@@ -16,11 +16,12 @@ export const AMOUNT_BOX = '10rem';
 /**
  * The width `fit` budgets for each character of an amount, in em. In Inter Variable with tabular figures and
  * `geometricPrecision` a digit (and the minus) is 0.648em wide ("8888888888"), but a grouped amount mixes digits with
- * narrow separators (comma, point and space are 0.269em) and code letters, so on average its characters are
- * narrower: 0.566em for "−PLN 987,654,321,098.76", 0.569em for "987,654,321,098.765". The 0.6em budget holds for every
- * grouped amount with up to 3 decimals, with about 5% to spare. A long run of decimals is wider than that
- * ("1.123456789012345678" averages 0.629em), so `fit` also budgets each digit at `DIGIT_EM` and each separator at
- * `SEPARATOR_EM`, and takes the larger of the two sums.
+ * separators and code letters. Separators pull the average down (comma, point and space are 0.269em); code letters push
+ * it up (0.653em a letter in PLN, 0.703em in USD, 0.854em in MWK). So "−PLN 987,654,321,098.76" averages 0.566em a
+ * character and "987,654,321,098.765" 0.569em; the tightest case, "−KRW 987,654,321,098", averages 0.590em. The 0.6em
+ * budget holds for every grouped amount with up to 3 decimals, with at least 1.6% to spare. A long run of decimals is
+ * wider than that ("1.123456789012345678" averages 0.629em), so `fit` also budgets each digit at `DIGIT_EM` and each
+ * separator at `SEPARATOR_EM`, and takes the larger of the two sums.
  */
 const CHAR_EM = 0.6;
 const DIGIT_EM = 0.65;
@@ -45,13 +46,13 @@ function budgetEm(text: string): number {
  * Long amounts (DESIGN.md, Money): an amount sits in a box whose width never depends on the amount, so hiding
  * amounts moves nothing.
  *
- * - `fit` is that box's width, a CSS length. An amount too long for it at the size of the text around it shrinks by
- *   its length (0.6em a character, `CHAR_EM`, or its glyphs' own widths where a run of digits is wider) to fit on one
- *   line, never below `fitMin` (12px by default). The size
- *   comes from the parent, so a caller sets the text size on the parent, not in `className`. The amount keeps the
- *   parent's line height and sits at the top of the line, so a smaller amount never makes its line taller. It is set
- *   with `text-rendering: geometricPrecision`: without it Chromium on Linux rounds each glyph's advance to a whole
- *   pixel, which makes an amount up to 0.608em a character wide at some sizes, more than the box allows for.
+ * - `fit` is that box's width, a CSS length. An amount too long for it at the size of the text around it shrinks by its
+ *   length (0.6em a character, `CHAR_EM`, or its glyphs' own widths where a run of digits is wider) to fit on one line,
+ *   never below `fitMin` (12px by default). The size comes from the parent, so a caller sets the text size on the
+ *   parent, not in `className`. The amount keeps the parent's line height and sits at the top of the line, so a smaller
+ *   amount never makes its line taller. It is set with `text-rendering: geometricPrecision`: without it Chromium on
+ *   Linux rounds each glyph's advance to a whole pixel, which makes an amount up to 0.608em a character wide at some
+ *   sizes, more than the box allows for.
  * - `wrap` lets an amount that is still too long break after the currency code. Only for a box that keeps room for
  *   two lines whatever the amount (a list row that always has two lines, the KPI card), so the break moves nothing.
  * - `code={false}` leaves the currency code out ("98,765,432,109.87"), for a figure that stands in for a field's value,

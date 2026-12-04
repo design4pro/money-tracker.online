@@ -34,8 +34,8 @@ const CARRY_LABELS = {
 
 /**
  * List pattern (DESIGN.md, Tables): below a 63rem container, where the table's fixed columns (53rem) would leave the
- * line's name less than 10rem, each budget line becomes a statement. The name (and its categories) and the "…" menu come
- * first, then one figure per line in the table's order: Assigned, Carried in, Spent and Left. Each figure has its
+ * line's name less than 10rem, each budget line becomes a statement. The name (and its categories) and the "…" menu
+ * come first, then one figure per line in the table's order: Assigned, Carried in, Spent and Left. Each figure has its
  * label on the left and its amount on the right, so an amount always has the row's width less its label, and no two
  * amounts share a line. The rows are as tall whether amounts show or are hidden.
  */
@@ -106,15 +106,16 @@ function exactPattern(text: string): string {
  * 14px in the table; in the list at 16px, 165px at 360px, 180px at 375px and 194px at 320px.
  *
  * At rest (not focused, and still holding the saved amount) the field's own text is transparent and the saved amount
- * shows over it, grouped and without the code ("98,765,432,109.87"), shrunk to fit the field (`fit`, never below
- * 12px). So a long amount is never cut to its first digits, which would read as a smaller number. Focused, or once
- * the text differs from the saved amount, the field shows what is typed. Both show the digits the field holds: the
- * saved amount padded to the currency's decimals and never rounded (`exact`: "1,400.00" at rest and "1400.00" focused
- * for 1400 PLN, "1,400.125" and "1400.125" for 1400.125), so focus only drops the grouping. The resting figure holds
- * at least what the focused field shows whole, 12 digits with 3 decimals; an amount longer than the field at 12px
- * ends in "…" at rest, as it scrolls when focused. Only the ring animates: the text and the figure swap at once, so the two never show together. The figure is `aria-hidden`;
- * screen readers hear the field's value. The figure sits inside the field's padding (8px each side), and so does
- * typed text, which is set with `geometricPrecision` like the figure, so its width is the same on every platform.
+ * shows over it, grouped and without the code ("98,765,432,109.87"), shrunk to fit the field (`fit`, never below 12px).
+ * So an amount within the design bound (12 digits with 3 decimals) is never cut to its first digits, which would read
+ * as a smaller number. Focused, or once the text differs from the saved amount, the field shows what is typed. Both
+ * show the digits the field holds: the saved amount padded to the currency's decimals and never rounded (`exact`:
+ * "1,400.00" at rest and "1400.00" focused for 1400 PLN, "1,400.125" and "1400.125" for 1400.125), so focus only drops
+ * the grouping. The resting figure holds at least what the focused field shows whole, 12 digits with 3 decimals; an
+ * amount longer than the field at 12px ends in "…" at rest, as it scrolls when focused. Only the ring animates: the
+ * text and the figure swap at once, so the two never show together. The figure is `aria-hidden`; screen readers hear
+ * the field's value. The figure sits inside the field's padding (8px each side), and so does typed text, which is set
+ * with `geometricPrecision` like the figure, so its width is the same on every platform.
  */
 function AssignedField({ line, currency }: { line: BudgetLineDto; currency: string }) {
   const saved = amountForInput(line.assigned, currency);
