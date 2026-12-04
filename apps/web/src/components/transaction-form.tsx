@@ -6,6 +6,7 @@ import { Checkbox } from '~/components/ui/checkbox';
 import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
+import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
 import { cn } from '~/lib/utils';
 
@@ -44,8 +45,6 @@ export function focusAmountOnOpen(event: Event) {
   (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[name="amount"]')?.focus();
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
-
 export function TransactionForm({
   accounts,
   categories,
@@ -58,6 +57,7 @@ export function TransactionForm({
   bare = false,
 }: Props) {
   const id = useId();
+  const today = useLocalToday();
   const editing = transaction !== undefined;
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -191,7 +191,7 @@ export function TransactionForm({
           name="date"
           type="date"
           required
-          defaultValue={transaction?.time.slice(0, 10) ?? today()}
+          defaultValue={transaction?.time.slice(0, 10) ?? today ?? ''}
         />
       </Field>
       <Field>

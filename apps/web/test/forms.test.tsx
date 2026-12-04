@@ -1,6 +1,8 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccountDto, CategoryDto, TransactionDto, TransferDto } from '@mt/shared';
@@ -41,6 +43,8 @@ import { TagsPanel } from '~/components/tags-panel';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransferForm } from '~/components/transfer-form';
 import { ApiError } from '~/lib/api-client';
+import { localToday } from '~/lib/local-date';
+import { addDays } from '~/lib/upcoming';
 
 const currencies = [
   { code: 'USD', name: 'US Dollar' },
@@ -1026,7 +1030,6 @@ describe('RecurringPanel', () => {
     nextDate: '2026-02-01',
     autoRecord: false,
     status: 'active' as const,
-    overdue: true,
   };
   beforeEach(() => vi.clearAllMocks());
 
@@ -1070,8 +1073,86 @@ describe('RecurringPanel', () => {
     expect(row).toHaveTextContent('overdue');
   });
 
+  it('leaves overdue labels out of the server render and adds them after hydration without a mismatch', async () => {
+    const panel = (
+      <RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} loadedOn="2026-01-15" />
+    );
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(panel);
+    document.body.appendChild(container);
+    expect(container).not.toHaveTextContent('overdue');
+    // The upcoming list is placed by the load day until the local date is known.
+    expect(within(container).getByRole('table', { name: 'Upcoming recurring payments' })).toHaveTextContent(
+      '1 Feb 2026',
+    );
+    const onRecoverableError = vi.fn();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    try {
+      await act(async () => {
+        root = hydrateRoot(container, panel, { onRecoverableError });
+      });
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(within(container).getByRole('row', { name: /Rent.*Every month/ })).toHaveTextContent('overdue');
+    } finally {
+      act(() => root?.unmount());
+      consoleError.mockRestore();
+      container.remove();
+    }
+  });
+
+  it('labels dates two days before the load day overdue on the server and later ones after hydration', async () => {
+    // The load day is the UTC date; every time zone's local date is that day, the day before or the day after.
+    const loadedOn = new Date().toISOString().slice(0, 10);
+    const old = { ...rule, id: 'r-old', name: 'Gym', nextDate: addDays(loadedOn, -2) };
+    const edge = { ...rule, id: 'r-edge', name: 'Phone', nextDate: addDays(loadedOn, -1) };
+    const panel = (
+      <RecurringPanel
+        rules={[old, edge]}
+        accounts={[account]}
+        categories={[]}
+        onChanged={vi.fn()}
+        loadedOn={loadedOn}
+      />
+    );
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(panel);
+    document.body.appendChild(container);
+    const upcomingRow = (date: string) =>
+      within(container)
+        .getByRole('table', { name: 'Upcoming recurring payments' })
+        .querySelector(`time[datetime="${date}"]`)!
+        .closest('tr')!;
+    const ruleRow = (name: RegExp) =>
+      within(within(container).getByRole('table', { name: 'Recurring payments' })).getByRole('row', { name });
+    const onRecoverableError = vi.fn();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    try {
+      expect(upcomingRow(old.nextDate)).toHaveTextContent('overdue');
+      expect(ruleRow(/Gym/)).toHaveTextContent('overdue');
+      expect(upcomingRow(edge.nextDate)).not.toHaveTextContent('overdue');
+      expect(ruleRow(/Phone/)).not.toHaveTextContent('overdue');
+      await act(async () => {
+        root = hydrateRoot(container, panel, { onRecoverableError });
+      });
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(upcomingRow(old.nextDate)).toHaveTextContent('overdue');
+      // After hydration the day before the load day is overdue only where the local date has moved past it.
+      const edgeOverdue = edge.nextDate < localToday();
+      expect(upcomingRow(edge.nextDate).textContent?.includes('overdue')).toBe(edgeOverdue);
+      expect(ruleRow(/Phone/).textContent?.includes('overdue')).toBe(edgeOverdue);
+    } finally {
+      act(() => root?.unmount());
+      consoleError.mockRestore();
+      container.remove();
+    }
+  });
+
   it('lists the upcoming occurrences, longer with a wider horizon, and says when nothing is due', async () => {
-    const monthly = { ...rule, nextDate: '2099-01-31', startDate: '2099-01-31', overdue: false };
+    const monthly = { ...rule, nextDate: '2099-01-31', startDate: '2099-01-31' };
     const { rerender } = render(
       <RecurringPanel rules={[monthly]} accounts={[account]} categories={[]} onChanged={vi.fn()} />,
     );
@@ -1236,7 +1317,9 @@ describe('ImportExportPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Undo import of 3 transactions/ }));
     expect(apiSend).toHaveBeenCalledWith('POST', '/api/import/batches/b1/undo');
     rerender(<ImportExportPanel batches={[{ ...batch, active: 0 }]} onChanged={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /^Undo import/ })).toBeDisabled();
+    const undone = screen.getByRole('button', { name: /^Undone: import of 3 transactions/ });
+    expect(undone).toBeDisabled();
+    expect(undone).toHaveTextContent('Undone');
   });
 });
 

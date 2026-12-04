@@ -148,8 +148,12 @@ export function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : dateFormat.format(date);
 }
 
-/** A moment in the reader's own time zone: "2 Dec 2026, 14:05". */
-export function formatDateTime(value: string): string {
+/**
+ * A moment as "2 Dec 2026, 14:05", in the given time zone or the runtime's own. The server runs in UTC and the browser
+ * in the reader's zone, so server-rendered markup shows a moment through `<LocalDateTime>`, which calls this without a
+ * time zone only in the browser.
+ */
+export function formatDateTime(value: string, timeZone?: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat(DISPLAY_LOCALE, {
@@ -158,5 +162,6 @@ export function formatDateTime(value: string): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone,
   }).format(date);
 }

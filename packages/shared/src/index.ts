@@ -135,8 +135,6 @@ export interface RecurringPaymentDto {
   nextDate: string | null;
   autoRecord: boolean;
   status: 'active' | 'paused';
-  /** `nextDate` is before today (UTC). */
-  overdue: boolean;
 }
 
 export interface MonthFlowDto {

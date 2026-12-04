@@ -1939,7 +1939,6 @@ describe('recurring payments', () => {
       nextDate: '2026-01-31',
       autoRecord: false,
       status: 'active',
-      overdue: true,
     });
 
     expect((await rule(alice, account.id, { name: ' ' })).status).toBe(422);

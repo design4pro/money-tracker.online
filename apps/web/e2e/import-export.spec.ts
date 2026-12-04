@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import type { ImportBatchDto } from '@mt/shared';
+
 import { api, createAccount, signUpByApi } from './api';
-import { gotoHydrated, navigateTo } from './helpers';
+import { gotoHydrated, navigateTo, watchHydration } from './helpers';
 
 const HEADER = 'date,account,type,amount,note';
 const LUNCH_AND_REFUND = ['2026-01-10,Wallet,expense,12.50,Lunch', '2026-01-11,Wallet,income,40,Refund'];
@@ -65,15 +67,69 @@ test('the CSV export has the imported rows and is sent with the session cookie',
   expect(text).toContain(',Refund');
 });
 
+test.describe('in a time zone other than the server one', () => {
+  // The worker renders in UTC; Warsaw is one or two hours ahead of it all year.
+  test.use({ timezoneId: 'Europe/Warsaw' });
+
+  test('the time of an earlier import is the local one and hydrates without a mismatch', async ({ page }) => {
+    await seed(page, { imported: true });
+    const [batch] = await api(page).get<ImportBatchDto[]>('/api/import/batches');
+    const hydration = watchHydration(page);
+    await openDataPage(page);
+
+    const local = await page.evaluate(
+      (createdAt) =>
+        new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(new Date(createdAt)),
+      batch!.createdAt,
+    );
+    const imports = page.getByRole('table', { name: 'Earlier imports' });
+    const when = imports.getByRole('row').nth(1).getByRole('cell').first();
+    await expect(when).toContainText(local);
+    expect(hydration).toEqual([]);
+
+    // The server-rendered sizers already take the width the local text needs, so the text appearing shifts nothing.
+    const widths = await when.locator('time > span').evaluateAll((spans) =>
+      spans.map((span) => ({
+        sizer: span.getAttribute('aria-hidden') === 'true',
+        width: span.getBoundingClientRect().width,
+      })),
+    );
+    const shown = widths.filter((span) => !span.sizer);
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.width).toBeLessThanOrEqual(Math.max(...widths.filter((span) => span.sizer).map((s) => s.width)));
+  });
+});
+
 test('an import is undone from the list of earlier imports', async ({ page }) => {
   await seed(page, { imported: true });
   await openDataPage(page);
 
   await page.getByRole('button', { name: /^Undo import of 2 transactions/ }).click();
-  await expect(page.getByRole('button', { name: /^Undo import of 2 transactions/ })).toBeDisabled();
+  // An undone import keeps its button, disabled, and the button says why.
+  const undone = page.getByRole('button', { name: /^Undone: import of 2 transactions/ });
+  await expect(undone).toBeDisabled();
+  await expect(undone).toHaveText('Undone');
 
   await navigateTo(page, 'Transactions');
   await expect(page.getByRole('row', { name: /Lunch/ })).toHaveCount(0);
+});
+
+test.describe('on a 375px phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('the earlier imports fit the screen, with Undo fully visible', async ({ page }) => {
+    await seed(page, { imported: true });
+    await openDataPage(page);
+
+    const undo = page.getByRole('button', { name: /^Undo import of 2 transactions/ });
+    await expect(undo).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    const box = (await undo.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    // The list shows each count with its label, since the table header is hidden.
+    await expect(page.getByRole('table', { name: 'Earlier imports' })).toContainText('Imported 2');
+  });
 });
 
 test('columns with other names are mapped, and new payees and tags are created', async ({ page }) => {

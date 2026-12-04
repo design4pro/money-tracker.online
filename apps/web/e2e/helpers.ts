@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
 
 export const PASSWORD = 'correct horse battery';
 
@@ -18,19 +18,110 @@ export async function openSignUp(page: Page): Promise<void> {
   }).toPass();
 }
 
-/** Collects console messages about hydration, which would mean the server and the browser rendered differently. */
+/**
+ * Collects console messages and uncaught page errors about hydration, which would mean the server and the browser
+ * rendered differently. React reports a text mismatch ("Hydration failed ...") as a page error, not on the console.
+ */
 export function watchHydration(page: Page): string[] {
   const messages: string[] = [];
   page.on('console', (message) => {
     if (/hydrat/i.test(message.text())) messages.push(message.text());
   });
+  page.on('pageerror', (error) => {
+    if (/hydrat/i.test(error.message)) messages.push(error.message);
+  });
   return messages;
 }
 
-/** Opens a page and waits until React has hydrated it, so typed input and submits reach the handlers. */
+/**
+ * Opens a page and waits until React has hydrated it, so typed input and submits reach the handlers. `goto` returns
+ * at the load event, but the router fetches the page's modules after it (about 280 requests on `/settings/data` under
+ * `vite dev`) and hydrates only once all of them are in, so the wait covers that loading too. A failure says how far
+ * the page got.
+ */
 export async function gotoHydrated(page: Page, path: string): Promise<void> {
-  await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  const requests = trackRequests(page);
+  try {
+    await page.goto(path);
+    requests.markLoaded();
+    try {
+      await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+    } catch (error) {
+      throw new Error(`${path} did not hydrate: ${await loadReport(page)}; ${requests.report()}`, { cause: error });
+    }
+  } finally {
+    requests.stop();
+  }
+}
+
+/**
+ * Follows the page's requests from the test process, which has no cap on how many it sees. `report` counts the
+ * requests started after `goto` returned, says when the last of them finished, and names the ones still pending. A
+ * last finish long before the timeout with a request pending means the page stopped loading on that request; one
+ * close to the timeout means it was still loading.
+ */
+function trackRequests(page: Page) {
+  const pending = new Set<Request>();
+  const afterLoad = new Set<Request>();
+  let loadedAt = Infinity;
+  let finished = 0;
+  let failed = 0;
+  let lastEnd: number | undefined;
+  const onRequest = (request: Request) => {
+    pending.add(request);
+    if (performance.now() >= loadedAt) afterLoad.add(request);
+  };
+  const onEnd = (outcome: 'finished' | 'failed') => (request: Request) => {
+    pending.delete(request);
+    if (!afterLoad.has(request)) return;
+    if (outcome === 'finished') finished += 1;
+    else failed += 1;
+    lastEnd = performance.now();
+  };
+  const onFinished = onEnd('finished');
+  const onFailed = onEnd('failed');
+  page.on('request', onRequest);
+  page.on('requestfinished', onFinished);
+  page.on('requestfailed', onFailed);
+  return {
+    markLoaded() {
+      loadedAt = performance.now();
+    },
+    report(): string {
+      const since = (time: number) => `${Math.round(time - loadedAt)} ms`;
+      const names = [...pending].map((request) => new URL(request.url()).pathname);
+      return [
+        `${since(performance.now())} since goto returned`,
+        `${afterLoad.size} requests started after it`,
+        `of those ${finished} finished, the last ${lastEnd === undefined ? 'never' : `${since(lastEnd)} after it`}`,
+        `${failed} failed`,
+        `${names.length} pending in all${names.length ? `: ${names.slice(0, 3).join(' ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}` : ''}`,
+      ].join(', ');
+    },
+    stop() {
+      page.off('request', onRequest);
+      page.off('requestfinished', onFinished);
+      page.off('requestfailed', onFailed);
+    },
+  };
+}
+
+/**
+ * The current document's URL, how it was reached (a `reload` means something reloaded it after `goto`) and the time
+ * since its load event, or that it has not reached that event.
+ */
+async function loadReport(page: Page): Promise<string> {
+  return page
+    .evaluate(() => {
+      const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+      const loadEnd = navigation?.loadEventEnd ?? 0;
+      return [
+        `url ${location.pathname}${location.search}`,
+        `navigation ${navigation?.type ?? 'unknown'}`,
+        loadEnd > 0 ? `${Math.round(performance.now() - loadEnd)} ms since load` : 'load not reached',
+      ].join(', ');
+    })
+    .catch((reason: unknown) => `no report (${String(reason)})`);
 }
 
 export async function signUp(page: Page, email = uniqueEmail()): Promise<string> {
