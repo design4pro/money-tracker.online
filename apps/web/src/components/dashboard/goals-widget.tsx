@@ -36,9 +36,9 @@ export function GoalsWidget({ goals }: { goals: GoalDto[] }) {
                 <p className="grid grid-cols-[minmax(0,1fr)] gap-x-2 text-sm @min-[22rem]:grid-cols-2">
                   <span className="@container block min-w-0">
                     <Money amount={goal.backed} currency={goal.currencyCode} fit="100cqi" />
-                  </span>
+                  </span>{' '}
                   <span className="flex min-w-0 items-baseline gap-1">
-                    <span className="shrink-0 text-muted-foreground">of</span>
+                    <span className="shrink-0 text-muted-foreground">of</span>{' '}
                     <span className="@container block min-w-0 flex-1">
                       <Money amount={goal.targetAmount} currency={goal.currencyCode} fit="100cqi" />
                     </span>

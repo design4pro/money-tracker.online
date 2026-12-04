@@ -354,7 +354,7 @@ describe('GoalsWidget', () => {
       'C',
     ]);
     expect(items[0]).toHaveTextContent('Past the target date');
-    expect(items[1]).toHaveTextContent('USD 500.00ofUSD 1,000.00');
+    expect(items[1]).toHaveTextContent('USD 500.00 of USD 1,000.00');
     expect(items[1]).toHaveTextContent('In progressTarget 15 Jan 2027');
     expect(within(items[1]!).getByRole('progressbar', { name: 'Car: progress' })).toHaveAttribute(
       'aria-valuetext',

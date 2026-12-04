@@ -12,9 +12,23 @@ function firstOfLastMonth(): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
 }
 
+/** The UTC day `days` from today, as `YYYY-MM-DD`. */
+function daysFromToday(days: number): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + days))
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** A goal's target date, the 30th of June next year. */
+const TARGET = `${new Date().getUTCFullYear() + 1}-06-30`;
+
 /**
  * USD as the base currency, a Wallet of 1,000 and Savings of 500. Today: a 40 Food & drinks expense at "Corner shop"
  * tagged "household", a 300 income and a 100 transfer from Wallet to Savings. The 1st of last month: a 25 expense.
+ * A credit card at −600 of a 1,000 limit and an overdraft at −450 of 500. This month's budget: "Food" (Food & drinks)
+ * with 30, so the 40 expense is over it, and "Fun" with 100. A goal of 200 backed by 100 of Wallet. Two monthly rules:
+ * "Phone" due tomorrow and "Gym" 3 days overdue.
  */
 test.beforeAll(async ({ browser }) => {
   ({ cookies: auth } = await sharedUser(browser, async (client) => {
@@ -37,6 +51,55 @@ test.beforeAll(async ({ browser }) => {
       time: at(),
       note: null,
     });
+
+    await client.send('POST', '/api/accounts', {
+      name: 'Card',
+      category: 'credit-card',
+      currencyCode: 'USD',
+      initialBalance: '-600',
+      creditLimit: '1000',
+    });
+    await client.send('POST', '/api/accounts', {
+      name: 'Overdraft',
+      category: 'overdraft',
+      currencyCode: 'USD',
+      initialBalance: '-450',
+      creditLimit: '500',
+    });
+
+    const { month } = await client.get<{ month: string }>('/api/budget');
+    for (const [name, categoryIds, amount] of [
+      ['Food', [food], '30'],
+      ['Fun', [], '100'],
+    ] as const) {
+      const line = await client.send('POST', '/api/budget/lines', { name, categoryIds });
+      await client.send('PUT', `/api/budget/lines/${line.id}/assignments/${month}`, { amount });
+    }
+
+    const goal = await client.send('POST', '/api/goals', {
+      name: 'Bike',
+      currencyCode: 'USD',
+      targetAmount: '200',
+      targetDate: TARGET,
+    });
+    await client.send('PUT', `/api/goals/${goal.id}/accounts`, {
+      accounts: [{ accountId: wallet, fixedAmount: '100' }],
+    });
+
+    for (const [name, amount, days] of [
+      ['Phone', '30', 1],
+      ['Gym', '20', -3],
+    ] as const) {
+      await client.send('POST', '/api/recurring', {
+        name,
+        accountId: wallet,
+        type: 'expense',
+        amount,
+        unit: 'month',
+        interval: 1,
+        startDate: daysFromToday(days),
+      });
+    }
   }));
 });
 
@@ -56,7 +119,7 @@ const monthRows = (page: Page) => page.getByRole('table', { name: 'Income and ex
 
 test('the four widgets show the month’s figures', async ({ page }) => {
   await open(page);
-  await expect(widget(page, 'Net worth')).toContainText('USD 1,735.00');
+  await expect(widget(page, 'Net worth')).toContainText('USD 685.00');
 
   const cashFlow = widget(page, 'Cash flow');
   await expect(figure(cashFlow, 'Income')).toHaveText('+USD 300.00');
@@ -74,6 +137,59 @@ test('the four widgets show the month’s figures', async ({ page }) => {
   await expect(latest.getByText('Most recent, all months')).toBeVisible();
   await expect(latest.getByRole('row', { name: /Corner shop/ })).toContainText('household');
   await expect(latest.getByRole('row', { name: /^Transfer/ })).toHaveCount(1);
+});
+
+test('Recurring, Budget, Goals and Credit utilization show their figures', async ({ page }) => {
+  await open(page);
+
+  const recurring = widget(page, 'Recurring');
+  await expect(recurring.getByRole('img', { name: 'Going out by day, next 30 days' })).toBeVisible();
+  const payments = recurring.getByRole('table', { name: 'Recurring payments in the next 30 days' });
+  await expect(payments.getByRole('row', { name: /Gym/ }).first()).toContainText('overdue');
+  await expect(payments.getByRole('row', { name: /Phone/ }).first()).toContainText('due soon');
+  await expect(recurring).toContainText('1 overdue');
+
+  const budget = widget(page, 'Budget');
+  await expect(budget).toContainText('USD 90.00');
+  const food = budget.getByRole('row', { name: /Food/ });
+  await expect(food).toContainText('overspent');
+  await expect(food).toContainText('−USD 10.00');
+  await expect(food).toContainText('133.3%');
+
+  const goals = widget(page, 'Goals');
+  const bike = goals.getByRole('listitem').filter({ hasText: 'Bike' });
+  await expect(bike).toContainText('50%');
+  await expect(bike).toContainText('of USD 200.00');
+  await expect(bike).toContainText(`Target 30 Jun ${TARGET.slice(0, 4)}`);
+
+  const credit = widget(page, 'Credit utilization');
+  await expect(credit).toContainText('In use now70%');
+  const rows = credit.getByRole('table', { name: 'Credit accounts' }).getByRole('rowheader');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('Overdraft');
+  await expect(rows.nth(0)).toContainText('90%');
+  await expect(rows.nth(1)).toContainText('Card');
+  await expect(rows.nth(1)).toContainText('60%');
+});
+
+test('Budget follows the month; Recurring, Goals and Credit utilization stay on today', async ({ page }) => {
+  await open(page);
+  const others = ['Recurring', 'Goals', 'Credit utilization'];
+  const before = await Promise.all(others.map((name) => widget(page, name).innerText()));
+
+  await page.getByRole('link', { name: 'Previous month' }).click();
+  const month = new Date(`${firstOfLastMonth()}T00:00:00Z`).toLocaleString('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  const budget = widget(page, 'Budget');
+  await expect(budget).toContainText(`No budget for ${month}.`);
+  await expect(budget.getByRole('link', { name: 'Open budget' })).toHaveAttribute(
+    'href',
+    `/budget?month=${firstOfLastMonth().slice(0, 7)}`,
+  );
+  expect(await Promise.all(others.map((name) => widget(page, name).innerText()))).toEqual(before);
 });
 
 test('12M is kept in the URL across a month switch and a reload', async ({ page }) => {
@@ -96,7 +212,7 @@ test('12M is kept in the URL across a month switch and a reload', async ({ page 
   await page.getByRole('link', { name: 'Previous month' }).click();
   await expect(page).toHaveURL(/months=12/);
   await expect(page.getByText('No spending this month.')).toBeVisible();
-  await expect(widget(page, 'Net worth')).toContainText('USD 1,735.00');
+  await expect(widget(page, 'Net worth')).toContainText('USD 685.00');
 });
 
 test('switching 6M and 12M keeps the page where it is, with the focus on the toggle', async ({ page }) => {
@@ -138,6 +254,22 @@ test('the widget links open Transactions and the month on Analytics', async ({ p
   await widget(page, 'Cash flow').getByRole('link', { name: 'Open analytics' }).click();
   await expect(page).toHaveURL(/\/analytics\?month=\d{4}-\d{2}$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible();
+});
+
+test('the Recurring, Budget, Goals and Credit utilization links open their pages', async ({ page }) => {
+  await open(page);
+  for (const [name, link, url, heading] of [
+    ['Recurring', 'Open recurring', /\/recurring$/, 'Recurring'],
+    ['Budget', 'Open budget', /\/budget\?month=\d{4}-\d{2}$/, 'Budget'],
+    ['Goals', 'Open goals', /\/goals$/, 'Goals'],
+    ['Credit utilization', 'Open accounts', /\/accounts$/, 'Accounts'],
+  ] as const) {
+    await widget(page, name).getByRole('link', { name: link }).click();
+    await expect(page).toHaveURL(url);
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+  }
 });
 
 test('without an account the dashboard asks for one first', async ({ browser, context, page }) => {
