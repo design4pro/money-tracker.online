@@ -295,6 +295,39 @@ test('retros: a new retro fails closed on a Lessons variant or a lesson without 
   assert.equal(res.status, 0, res.out);
 });
 
+test('mcp pins: a local server needs an exact version; remote servers are skipped', () => {
+  const mcp = (args, command = 'npx') =>
+    JSON.stringify({ mcpServers: { context7: { type: 'http', url: 'https://x' }, playwright: { command, args } } });
+  for (const ok of [
+    ['@playwright/mcp@0.0.86', '--headless'],
+    ['-y', 'shadcn@4.24.1', 'mcp'],
+    ['@scope/name@1.2.3-beta.1'],
+  ]) {
+    const res = run(tree({ '.mcp.json': mcp(ok) }), '--check');
+    assert.equal(res.status, 0, `${ok}: ${res.out}`);
+  }
+  assert.equal(run(tree({ '.mcp.json': mcp(['dlx', 'shadcn@4.24.1'], 'pnpm') }), '--check').status, 0);
+  for (const bad of [['@playwright/mcp@latest'], ['shadcn@^4'], ['shadcn@4'], ['shadcn'], ['shadcn@4.x.1'], []])
+    fails({ '.mcp.json': mcp(bad) }, /\.mcp\.json: server playwright runs .*not pinned to an exact version/);
+  fails({ '.mcp.json': mcp(['server.mjs'], 'node') }, /server playwright runs "node", not npx/);
+  fails({ '.mcp.json': mcp(['dlx', 'shadcn@latest'], '/usr/local/bin/pnpm') }, /runs "shadcn@latest"/);
+});
+
+test('retros after the metrics cutoff need one "- Metrics:" line before "- Lessons:"', () => {
+  const five = 'docs/agents/retros/2027-01-01-five.md';
+  const metrics = '- Metrics: 2026-12-31..2027-01-01 (`metrics.mjs`)\n  - PRs merged: 0.\n';
+  const res = run(tree({ [five]: `# Five\n\n- Outcome: merged\n${metrics}- Lessons: none\n` }), '--check');
+  assert.equal(res.status, 0, res.out);
+  fails({ [five]: '# Five\n\n- Outcome: merged\n- Lessons: none\n' }, /five\.md: needs one "- Metrics: …" line/);
+  fails({ [five]: `# Five\n\n${metrics}${metrics}- Lessons: none\n` }, /five\.md: needs one "- Metrics: …" line/);
+  fails({ [five]: `# Five\n\n## Metrics\n\n${metrics}- Lessons: none\n` }, /five\.md: needs one "- Metrics: …"/);
+  fails({ [five]: '# Five\n\n- Metrics:\n- Lessons: none\n' }, /five\.md: needs one "- Metrics: …"/);
+  fails({ [five]: `# Five\n\n- Lessons: none\n${metrics}` }, /five\.md: "- Metrics:" must come before "- Lessons:"/);
+  // Retros up to the cutoff are exempt.
+  const old = run(tree({ 'docs/agents/retros/2026-12-04-old.md': '# Old\n\n- Lessons: none\n' }), '--check');
+  assert.equal(old.status, 0, old.out);
+});
+
 test('--stale orders retros by date, then by name without git, then by commit time with git', () => {
   const zeta = { 'docs/agents/retros/2026-01-03-zeta.md': '# Zeta\n' };
   const stale = (root, n) => run(root, '--stale', String(n));

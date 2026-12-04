@@ -41,6 +41,8 @@ node .claude/skills/agent-docs/agent-docs.mjs --check | --write | --stale [N]
     name without `.claude/skills/<name>/SKILL.md`.
   - Team: the lead's `Agent(...)` list, its Team table and `.claude/agents/` naming different agents; the README agent
     table out of date, or a `.mcp.json` server missing from README Tools.
+  - `.mcp.json`: a `command` server whose package is not pinned to an exact version (`name@x.y.z`), or that runs
+    through anything other than `npx`, `bunx`, `uvx` or `pnpm`/`yarn dlx`.
   - MCP: an agent without a `tools:` allowlist; a granted `mcp__*` tool that `.claude/skills/agent-handoff/mcp.md`
     (`## T0`, `## T1`, `## T2` sections of backticked names) does not list as T0 or T1; a `mcp__<server>__*` grant
     for a server with any listed tool outside T0.
@@ -50,7 +52,8 @@ node .claude/skills/agent-docs/agent-docs.mjs --check | --write | --stale [N]
   - Retros: a "Seen N times" that differs from the retros its lesson's line cites up to that retro. Every retro except
     the 12 written before lesson IDs (listed in the script) has exactly one `- Lessons:` (or `- Lessons: none`) line,
     and it is the last field: no top-level `- ` line or heading follows it. `- Lessons:` needs at least one indented
-    ` -` lesson under it, each starting with its ID.
+    ` -` lesson under it, each starting with its ID. A retro dated after `METRICS_FROM` (2026-12-04) also has exactly
+    one `- Metrics: …` line, the output of `.claude/skills/agent-ops/metrics.mjs`, before `- Lessons:`.
 - `--write` regenerates the README table from the frontmatter and the lead's Team table.
 - `--stale [N]` lists the decay candidates (default 8; `0` counts no retro as recent) and changes nothing.
 
