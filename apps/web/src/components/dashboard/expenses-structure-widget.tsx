@@ -14,8 +14,10 @@ const LIST = '@max-[21rem]:p-0';
 
 /**
  * Expenses structure: the chosen month's total spending, a ring of the six largest categories and "Other", and the
- * same slices as a table with each one's share and amount. The table's swatches stand in for a legend. The ring sits
- * above the table, and beside it once the card is 80rem wide.
+ * same slices as a table with each one's share and amount. The table's swatches stand in for a legend. The total and
+ * the ring sit above the table, and beside it from a 44rem card (a 42rem panel, where Net worth goes side by side too),
+ * in two equal columns as on Net worth, so where the two widgets span the same columns their tables line up. From an 80rem card (all four columns) the total and the ring
+ * keep a 20rem column and the table stops at 48rem, so each name stays near its figures.
  */
 export function ExpensesStructureWidget({
   overview,
@@ -45,7 +47,7 @@ export function ExpensesStructureWidget({
       {overview.byCategory.length === 0 ? (
         <p className="text-sm text-muted-foreground">No spending this month.</p>
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 @7xl/expenses:grid-cols-[auto_minmax(0,1fr)] @7xl/expenses:items-start @7xl/expenses:gap-x-10">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 @min-[44rem]/expenses:grid-cols-2 @min-[44rem]/expenses:items-start @min-[44rem]/expenses:gap-x-10 @7xl/expenses:grid-cols-[20rem_minmax(0,1fr)]">
           <div className="grid content-start gap-6">
             {/* The total's line has a fixed height and its box is the column's width, as on the other widgets. */}
             <div>
@@ -55,18 +57,22 @@ export function ExpensesStructureWidget({
               </p>
             </div>
             {/*
-              The centre repeats the headline for the eye, so screen readers skip it. Its amount has a 6rem box with
-              room for two lines, centred in the ring's hole: a long amount shrinks, and breaks after its currency code,
-              but the box keeps its size and "Total" its place, amounts shown or hidden.
+              The centre repeats the headline for the eye, so screen readers skip it. Its amount has a 7rem box with
+              room for two lines, inside the ring's hole: a long amount shrinks, never below 10px, and breaks after its
+              currency code, but the box keeps its size and "Total" its place, amounts shown or hidden. Up to 12
+              digits fit: the digits' line of "987,654,321,098.76" is about 102px at 10px, in a 112px box.
             */}
-            <SpendingRing slices={slices} className="size-44 justify-self-center @7xl/expenses:justify-self-start">
+            <SpendingRing
+              slices={slices}
+              className="size-48 justify-self-center @min-[44rem]/expenses:justify-self-start"
+            >
               <span className="text-caption text-muted-foreground">Total</span>
-              <span className="@container flex h-10 w-24 flex-col justify-center text-sm leading-5 font-semibold">
+              <span className="@container flex h-10 w-28 flex-col justify-center text-sm leading-5 font-semibold">
                 <Money
                   amount={total}
                   currency={currency}
                   fit="100cqi"
-                  fitMin="8px"
+                  fitMin="10px"
                   wrap
                   className="block text-center"
                 />

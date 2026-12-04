@@ -75,7 +75,10 @@ export function SpendingRing({
           data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
           dataKey="value"
           nameKey="key"
-          innerRadius="60%"
+          // With text in its centre the ring fills its box and its hole is 74% of it (a 192px ring has a 142px hole),
+          // so "Total" and the centre's 7rem by 2.5rem amount box under it clear the ring by at least 8px.
+          innerRadius={children ? '74%' : '60%'}
+          outerRadius={children ? '96%' : '80%'}
           stroke="var(--card)"
           strokeWidth={2}
           isAnimationActive={false}
