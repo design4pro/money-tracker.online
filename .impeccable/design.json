@@ -29,9 +29,9 @@
       "page-title": { "displayName": "Page title", "purpose": "One h1 per page." },
       "section-title": { "displayName": "Section title", "purpose": "h2 inside a page and dialog titles." },
       "card-title": { "displayName": "Card title", "purpose": "Card headings, in Sora like every heading." },
-      "kpi-value": {
-        "displayName": "KPI value",
-        "purpose": "Dashboard figures; scales with the card so it fits on one line."
+      "headline-figure": {
+        "displayName": "Headline figure",
+        "purpose": "The figure a dashboard widget opens with; a long amount shrinks so it stays on one line."
       },
       "money": { "displayName": "Money", "purpose": "Every amount: Inter with tabular figures, never mono." }
     },

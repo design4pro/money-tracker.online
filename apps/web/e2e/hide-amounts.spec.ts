@@ -13,7 +13,8 @@ const FIGURE = /[A-Z]{3}\s\d/;
  * Gives the signed-in user a base currency, a USD account (General) with 1,000, a 40 expense and a 300 income for
  * today, a budget line for the expense's category and a goal of 2,000 backed by the whole account (63%). A second
  * account holds a 123,456.78 Housing expense, so the spending legend has an amount wider than its "••••". Two more
- * goals: one past its target date with no accounts, and one already reached before its target date. The data goes in
+ * goals: one past its target date with no accounts, and one already reached before its target date. The same account
+ * had a 10 income on the 1st of last month, so the dashboard compares the month with the one before. The data goes in
  * through the API, since the screens that create it have their own specs.
  */
 async function seed(page: Page): Promise<void> {
@@ -73,6 +74,14 @@ async function seed(page: Page): Promise<void> {
     type: 'expense',
     amount: '123456.78',
     categoryId: housing?.id,
+  });
+  const now = new Date();
+  const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+  await send('POST', '/api/transactions', {
+    accountId: card.id,
+    time: `${lastMonth}T12:00:00.000Z`,
+    type: 'income',
+    amount: '10',
   });
 }
 
@@ -205,19 +214,25 @@ test.describe('on a desktop', () => {
       await expect(amount).toHaveValue('12.50');
     });
 
-    test('the dashboard tables and the spending legend stay in place when amounts are hidden', async ({ page }) => {
+    test('the dashboard widgets, figures and tables stay in place when amounts are hidden', async ({ page }) => {
       const main = page.locator('#main');
-      // The left edge and width of every table cell and every part of a legend row, rounded to whole pixels.
+      // The box of every widget, headline and figure, then the left edge and width of every table cell and every part
+      // of a legend row, rounded to whole pixels.
       const cells = () =>
-        main.locator('table, ul[aria-label="Spending structure"]').evaluateAll((lists) =>
-          lists.map((list) =>
+        main.evaluate((root) => {
+          const round = (rect: DOMRect) => [rect.x, rect.y, rect.width, rect.height].map(Math.round);
+          const boxes = [...root.querySelectorAll('[data-widget], [data-widget] p:has(> [data-slot="money"]), dd')].map(
+            (element) => round(element.getBoundingClientRect()),
+          );
+          const lists = [...root.querySelectorAll('table, ul[aria-label="Spending structure"]')].map((list) =>
             [...list.querySelectorAll('th, td, li > *')]
               .map((cell) => cell.getBoundingClientRect())
               .filter((rect) => rect.width > 0)
               .map((rect) => [Math.round(rect.x), Math.round(rect.width)]),
-          ),
-        );
-      const toggle = async (name: 'Hide amounts' | 'Show amounts', phone: boolean) => {
+          );
+          return { boxes, lists };
+        });
+      const toggle = async (name: 'Hide amounts' | 'Show amounts', phone = false) => {
         if (phone) await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
         await page.getByRole('navigation', { name: 'User' }).getByRole('button', { name }).click();
         if (phone) {
@@ -228,27 +243,49 @@ test.describe('on a desktop', () => {
       };
 
       await gotoHydrated(page, '/dashboard');
-      await expect(main.getByRole('table')).toHaveCount(2);
+      await expect(main.getByRole('table')).toHaveCount(4);
       const shown = await cells();
-      await toggle('Hide amounts', false);
+      expect(shown.boxes.length, 'widgets, headlines and figures').toBeGreaterThanOrEqual(4 + 2 + 3);
+      await toggle('Hide amounts');
       expect(await cells(), 'desktop').toEqual(shown);
 
-      // On a phone the cash flow table is a list and the spending table keeps two columns.
+      // On a phone the widgets stack, and the cash flow and spending tables are lists.
       await page.setViewportSize({ width: 375, height: 812 });
       const hidden = await cells();
       await toggle('Show amounts', true);
       expect(await cells(), 'phone').toEqual(hidden);
 
-      // From an 80rem card the spending legend and table sit side by side. A fresh load, so the desktop sidebar is
-      // not still sliding in from the phone layout.
-      await page.setViewportSize({ width: 1920, height: 900 });
+      // Four columns, with the ring beside the spending table. A fresh load, so the desktop sidebar is not still
+      // sliding in from the phone layout.
+      await page.setViewportSize({ width: 2560, height: 900 });
       await gotoHydrated(page, '/dashboard');
+      const wide = await cells();
+      await toggle('Hide amounts');
+      expect(await cells(), 'wide').toEqual(wide);
+
+      // On Analytics, from an 80rem card the spending legend and table sit side by side.
+      await page.setViewportSize({ width: 1920, height: 900 });
+      await gotoHydrated(page, '/analytics');
       const legend = await main.getByRole('list', { name: 'Spending structure' }).boundingBox();
       const table = await main.getByRole('table', { name: 'Spending by category' }).boundingBox();
       expect(legend!.x + legend!.width, 'legend beside the table').toBeLessThan(table!.x);
-      const wide = await cells();
-      await toggle('Hide amounts', false);
-      expect(await cells(), 'wide').toEqual(wide);
+      const analytics = await cells();
+      await toggle('Show amounts');
+      expect(await cells(), 'analytics').toEqual(analytics);
+    });
+
+    test('the hidden dashboard shows no figure, but keeps its percentages', async ({ page }) => {
+      await gotoHydrated(page, '/dashboard');
+      await page.getByRole('button', { name: 'Hide amounts' }).click();
+      const main = page.locator('#main');
+      await expectMasked(main);
+      const expenses = page.getByRole('region', { name: 'Expenses structure', exact: true });
+      await expectMasked(expenses.locator('[aria-hidden="true"]', { hasText: 'Total' }));
+      const cashFlow = page.getByRole('region', { name: 'Cash flow', exact: true });
+      await expect(cashFlow.getByText('vs previous month')).toBeVisible();
+      await expect(cashFlow.locator('[data-slot="badge"]')).toHaveText(/^[+−]?[\d,]+(\.\d)?%$/);
+      // The 123,456.78 Housing expense is far more than the 300 income.
+      await expect(cashFlow.locator('dt:text-is("Saved") + dd')).toHaveText('−41,065.6%');
     });
 
     test('Goals hide the progress of every goal', async ({ page }) => {
@@ -445,17 +482,18 @@ test.describe('with 11-digit amounts', () => {
     expect(moved, `${name}: elements that moved`).toEqual([]);
   }
 
-  for (const width of [375, 1440]) {
+  for (const width of [320, 375, 1440, 1920, 2560]) {
     test(`the dashboard keeps its layout at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       const main = page.locator('#main');
       await expectSameLayout(page, '/dashboard', main, `dashboard at ${width}px`);
-      // The KPI figure never goes below 14px.
+      // A widget's headline never goes below 14px.
       await page.context().addCookies([{ name: 'mt_sidebar', value: 'ha:0', url: page.url() }]);
       await gotoHydrated(page, '/dashboard');
       const sizes = await main
-        .locator('section[aria-label="Summary"] [data-slot="money"]')
+        .locator('[data-widget] p.text-3xl > [data-slot="money"]')
         .evaluateAll((figures) => figures.map((figure) => parseFloat(getComputedStyle(figure).fontSize)));
+      expect(sizes).toHaveLength(3);
       expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
     });
   }
@@ -464,7 +502,7 @@ test.describe('with 11-digit amounts', () => {
   const SURFACES: { name: string; path: string; region: (page: Page) => Locator }[] = [
     {
       name: 'the spending legend',
-      path: '/dashboard',
+      path: '/analytics',
       region: (page) => page.getByRole('list', { name: 'Spending structure' }),
     },
     { name: 'analytics', path: '/analytics', region: (page) => page.locator('#main') },
@@ -494,6 +532,13 @@ test.describe('with 11-digit amounts', () => {
 
   test.describe('on a touch screen', () => {
     test.use({ hasTouch: true });
+
+    // The widget headers' controls are 44px tall on touch.
+    for (const width of [375, 1280])
+      test(`the dashboard keeps its layout at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await expectSameLayout(page, '/dashboard', page.locator('#main'), `dashboard on touch at ${width}px`);
+      });
 
     // A tablet with the sidebar open leaves the budget a list, where the Assigned field is 44px tall on touch.
     for (const width of [375, 768, 1024])

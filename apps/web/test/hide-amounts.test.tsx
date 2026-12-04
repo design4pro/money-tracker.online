@@ -29,6 +29,22 @@ afterEach(() => {
   document.cookie = 'mt_sidebar=; path=/; max-age=0';
 });
 
+describe('Money colour', () => {
+  it('colours an income flow only when it is above zero, where it has its "+"', () => {
+    const { container } = render(
+      <>
+        <Money amount="5" currency="USD" flow="in" />
+        <Money amount="0" currency="USD" flow="in" />
+      </>,
+    );
+    const [income, zero] = container.querySelectorAll('[data-slot="money"]');
+    expect(income).toHaveTextContent(/^\+USD/);
+    expect(income).toHaveClass('text-success');
+    expect(zero).toHaveTextContent(/^USD\s0\.00$/);
+    expect(zero).not.toHaveClass('text-success');
+  });
+});
+
 describe('Money while amounts are hidden', () => {
   it('prints four dots for the eye and "amount hidden" for screen readers, with no figure or currency', () => {
     const { container } = render(
