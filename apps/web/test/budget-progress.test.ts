@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetTone, dashboardLines, lineProgress } from '~/lib/budget-progress';
+import { budgetTone, dashboardLines, hasBudget, lineProgress } from '~/lib/budget-progress';
 
 import type { BudgetLineDto } from '@mt/shared';
 
@@ -72,5 +72,15 @@ describe('dashboardLines', () => {
     expect(more).toBe(2);
     expect(dashboardLines(lines.slice(0, 2))).toMatchObject({ more: 0 });
     expect(dashboardLines(lines, 3).shown).toHaveLength(3);
+  });
+});
+
+describe('hasBudget', () => {
+  it('is true once any line has something assigned or carried in for the month', () => {
+    expect(hasBudget([])).toBe(false);
+    // Lines exist in every month; with nothing assigned or carried in, the month has no budget even with spending.
+    expect(hasBudget([line({ assigned: '0', spent: '40', remaining: '-40' }), line({ assigned: '0' })])).toBe(false);
+    expect(hasBudget([line({ assigned: '0' }), line({ assigned: '0.01' })])).toBe(true);
+    expect(hasBudget([line({ assigned: '0', carriedIn: '-5', remaining: '-5' })])).toBe(true);
   });
 });

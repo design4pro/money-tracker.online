@@ -5,7 +5,7 @@ import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { WidgetEmpty, WidgetMore } from '~/components/dashboard/widget-empty';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
-import { budgetTone, dashboardLines, lineProgress } from '~/lib/budget-progress';
+import { budgetTone, dashboardLines, hasBudget, lineProgress } from '~/lib/budget-progress';
 import { monthLabel } from '~/lib/months';
 
 import type { BudgetDto } from '@mt/shared';
@@ -23,7 +23,7 @@ export function BudgetWidget({ budget, month }: { budget: BudgetDto | null; mont
   let body;
   if (budget === null) {
     body = <WidgetEmpty>The budget could not be loaded.</WidgetEmpty>;
-  } else if (budget.lines.length === 0) {
+  } else if (!hasBudget(budget.lines)) {
     body = <WidgetEmpty link={{ to: '/budget', search, label: 'Set up a budget' }}>No budget for {label}.</WidgetEmpty>;
   } else {
     const currency = budget.currencyCode ?? '';

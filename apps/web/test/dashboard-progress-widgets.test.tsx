@@ -302,7 +302,8 @@ describe('BudgetWidget', () => {
   });
 
   it('says when there is no budget for the month, or when it could not be loaded', async () => {
-    const { unmount } = await page(<BudgetWidget budget={budget({ lines: [] })} month="2026-03" />);
+    const empty = budget({ lines: [line('Food', { assigned: '0', spent: '40', remaining: '-40' })] });
+    const { unmount } = await page(<BudgetWidget budget={empty} month="2026-03" />);
     expect(screen.getByRole('region', { name: 'Budget' })).toHaveTextContent('No budget for March 2026.');
     expect(screen.getByRole('link', { name: 'Set up a budget' })).toHaveAttribute('href', '/budget?month=2026-03');
     unmount();

@@ -55,3 +55,11 @@ export function dashboardLines(lines: BudgetLineDto[], max = 6): { shown: Budget
   });
   return { shown: ranked.slice(0, max).map((r) => r.line), more: Math.max(0, ranked.length - max) };
 }
+
+/**
+ * Whether the month has a budget: a line with something assigned or carried in. Every line is listed in every month,
+ * so a month nobody budgeted for has lines with nothing assigned.
+ */
+export function hasBudget(lines: Pick<BudgetLineDto, 'assigned' | 'carriedIn'>[]): boolean {
+  return lines.some((line) => !new Big(line.assigned).eq(0) || !new Big(line.carriedIn).eq(0));
+}
