@@ -279,8 +279,8 @@ test.describe('on a desktop', () => {
       await expect(bar.locator('[data-slot="progress-indicator"]')).toHaveAttribute('style', /translateX\(-100%\)/);
       expect(await heights(), 'desktop').toEqual(desktop);
 
-      // Narrower cards wrap their lines. The reached goal with a target date (Laptop) reads "Needed each month: nothing
-      // more" while amounts show and "Needed each month: ••••" while hidden. The cards still keep their heights on a tablet and a phone.
+      // Narrower cards wrap their lines. The reached goal with a target date (Laptop) reads "Nothing more needed" while
+      // amounts show and "Needed each month: ••••" while hidden. The cards still keep their heights on a tablet and a phone.
       await page.setViewportSize({ width: 768, height: 900 });
       await gotoHydrated(page, '/goals');
       const tablet = await heights();
@@ -288,7 +288,7 @@ test.describe('on a desktop', () => {
       await expect(main).not.toContainText('••••');
       await expect(
         page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Laptop' }) }),
-      ).toContainText('Needed each month: nothing more');
+      ).toContainText('Nothing more needed');
       expect(await heights(), 'tablet').toEqual(tablet);
 
       await page.setViewportSize({ width: 375, height: 812 });
@@ -470,6 +470,7 @@ test.describe('with 11-digit amounts', () => {
     { name: 'analytics', path: '/analytics', region: (page) => page.locator('#main') },
     { name: 'the accounts page', path: '/accounts', region: (page) => page.locator('#main') },
     { name: 'goals', path: '/goals', region: (page) => page.locator('#main') },
+    { name: 'the budget', path: '/budget', region: (page) => page.locator('#main') },
     { name: 'recurring rules and upcoming payments', path: '/recurring', region: (page) => page.locator('#main') },
   ];
   for (const surface of SURFACES)
@@ -508,6 +509,107 @@ test.describe('with 11-digit amounts', () => {
       await expectSameLayout(page, '/transactions', page.getByRole('table', { name: 'Transactions' }), 'transactions');
     });
   }
+
+  // The table at 1440px (Set ends where the total ends), the list at 375px and at 320px, where "Assigned" sits
+  // above the field.
+  for (const width of [320, 375, 1440])
+    test(`the Assigned field shows a saved 11-digit amount in full at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.context().addCookies([{ name: 'mt_sidebar', value: 'ha:0', url: test.info().project.use.baseURL! }]);
+      await gotoHydrated(page, '/budget');
+      const row = page.getByRole('row', { name: /^Home/ });
+      const field = row.getByRole('textbox', { name: 'Assigned for Home' });
+      const figure = row.locator('form [data-slot="money"]');
+      await expect(field).toHaveValue('12345678901.23');
+      // At rest the saved amount shows grouped, whole, inside the field and at 12px or more.
+      await expect(figure).toHaveText('12,345,678,901.23');
+      const fits = await figure.evaluate((money) => {
+        const input = money.closest('form')!.querySelector('input')!.getBoundingClientRect();
+        const box = money.getBoundingClientRect();
+        return {
+          inside: box.left >= input.left && box.right <= input.right,
+          size: parseFloat(getComputedStyle(money).fontSize),
+          cut: money.scrollWidth > money.clientWidth,
+        };
+      });
+      expect(fits).toEqual({ inside: true, size: expect.any(Number), cut: false });
+      expect(fits.size).toBeGreaterThanOrEqual(12);
+      if (width >= 1440) {
+        const set = await row.getByRole('button', { name: 'Set Home' }).boundingBox();
+        const total = await page.locator('tfoot [data-slot="money"]').first().boundingBox();
+        expect(Math.round(set!.x + set!.width), 'Set ends where the total ends').toBe(
+          Math.round(total!.x + total!.width),
+        );
+      }
+
+      // Focused, the field shows its text, whole; typing a new amount keeps the typed text after leaving the field.
+      await field.focus();
+      await expect(figure).toBeHidden();
+      const text = await field.evaluate((input) => ({
+        whole: input.scrollWidth <= input.clientWidth,
+        transition: getComputedStyle(input).transitionProperty,
+      }));
+      expect(text, 'the focused value is not cut, and only the ring animates').toEqual({
+        whole: true,
+        transition: 'box-shadow',
+      });
+      await page.keyboard.press('Tab');
+      await expect(figure).toBeVisible();
+      await field.fill('5');
+      await page.keyboard.press('Tab');
+      await expect(figure).toHaveCount(0);
+      await expect(field).toHaveValue('5');
+    });
+
+  /**
+   * Totals of 12 digits: two USD loans of −98,765,432,109.87 and a small EUR loan, so the Loans group's total is
+   * "≈ −USD 197,530,864,220.82" (25 characters with "≈ "), and two General accounts of ±987,654,321,098.76.
+   */
+  test.describe('and 12-digit totals', () => {
+    let big: Cookie[] = [];
+    test.beforeAll(async ({ browser }) => {
+      ({ cookies: big } = await sharedUser(browser, async (client) => {
+        await setBaseCurrency(client);
+        await client.send('PUT', '/api/settings/currencies', { codes: ['USD', 'EUR'] });
+        await createAccount(client, 'Loan A', '-98765432109.87', { category: 'loan' });
+        await createAccount(client, 'Loan B', '-98765432109.87', { category: 'loan' });
+        await client.send('POST', '/api/accounts', {
+          name: 'Loan C',
+          category: 'loan',
+          currencyCode: 'EUR',
+          initialBalance: '-1.00',
+          refInitialBalance: '-1.08',
+        });
+        await createAccount(client, 'Portfolio', '987654321098.76');
+        await createAccount(client, 'Debt', '-987654321098.76');
+      }));
+    });
+
+    test.beforeEach(async ({ context }) => {
+      await context.addCookies(big);
+    });
+
+    for (const sidebar of [256, 320, 420])
+      test(`sidebar totals stay in their boxes at ${sidebar}px wide`, async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        const region = page.locator('[data-sidebar="sidebar"]').first();
+        await expectSameLayout(page, '/dashboard', region, `sidebar at ${sidebar}px`, `w:${sidebar}`);
+      });
+
+    for (const width of [320, 375, 1280])
+      test(`12-digit balances stay in their boxes on the accounts page at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await expectSameLayout(page, '/accounts', page.locator('#main'), `accounts at ${width}px`);
+        if (width >= 1280) return;
+        // On a phone the name has the first line to itself, less the "…" button; the balance is on the second.
+        const row = page.getByRole('row', { name: /^Portfolio/ });
+        const name = await row.getByRole('cell').first().boundingBox();
+        const balance = await row.locator('[data-slot="money"]').boundingBox();
+        const box = await row.boundingBox();
+        expect(name!.width, 'the name gets the row less the button').toBeGreaterThan(box!.width - 80);
+        expect(balance!.y, 'the balance is under the name').toBeGreaterThanOrEqual(name!.y + name!.height);
+      });
+  });
 });
 
 test('on a phone the sheet footer has Hide amounts, and it masks the page', async ({ page }) => {

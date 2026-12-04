@@ -195,7 +195,7 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                    * Hiding amounts must not change a card's size or move anything in it, at any width. So every amount
                    * sits in a box whose width comes from the card, never from the amount, and is the last thing on its
                    * line; text that changes when amounts are hidden (the status) is last on its line too. Every goal
-                   * with a target date has the "Needed each month" line ("nothing more" once reached).
+                   * with a target date has the "Needed each month" line ("Nothing more needed" once reached).
                    */}
                   <CardContent className="@container grid gap-3">
                     {/*
@@ -259,18 +259,24 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
                           <p>Target {formatDate(goal.targetDate)}</p>
                           {/*
                            * Below a 28rem card the amount gets a line of its own, so 11 digits fit at 12px or more.
-                           * A reached goal needs nothing more; hidden, every goal shows "••••" here, so the words do
-                           * not mark a reached goal.
+                           * A reached goal reads "Nothing more needed" instead; its amount's line stays, empty but
+                           * one line tall, so the card is as tall as with an amount. Hidden, every goal shows
+                           * "Needed each month: ••••", so the words do not mark a reached goal.
                            */}
                           <p className="grid @md:flex @md:gap-1">
-                            <span>Needed each month: </span>
-                            <span className="@container min-w-0 flex-1">
-                              {amountsHidden || goal.monthlyNeeded ? (
-                                <Money amount={goal.monthlyNeeded ?? '0'} currency={goal.currencyCode} fit="100cqi" />
-                              ) : (
-                                'nothing more'
-                              )}
-                            </span>
+                            {amountsHidden || goal.monthlyNeeded ? (
+                              <>
+                                <span>Needed each month: </span>
+                                <span className="@container min-w-0 flex-1">
+                                  <Money amount={goal.monthlyNeeded ?? '0'} currency={goal.currencyCode} fit="100cqi" />
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span>Nothing more needed</span>
+                                <span aria-hidden="true" className="min-h-[1lh]" />
+                              </>
+                            )}
                           </p>
                         </>
                       )}

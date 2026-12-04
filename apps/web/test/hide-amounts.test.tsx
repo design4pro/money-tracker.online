@@ -98,6 +98,12 @@ describe('Money in a narrow box', () => {
     expect(money(container).style.getPropertyValue('--money-fit')).toBe('calc(9.5rem / 7.80)');
     expect(money(container).style.getPropertyValue('--money-min')).toBe('12px');
 
+    // A long run of decimals is wider than 0.6em a character, so it is budgeted by its glyphs: 17 digits at 0.65em
+    // and the point at 0.3em ("123.12345678901234", 18 characters, would be 10.80em at 0.6em each).
+    const decimals = render(<Money amount="123.12345678901234" currency="PLN" code={false} exact fit="9.5rem" />);
+    expect(money(decimals.container).textContent).toBe('123.12345678901234');
+    expect(money(decimals.container).style.getPropertyValue('--money-fit')).toBe('calc(9.5rem / 11.35)');
+
     const kpi = render(<Money amount="1" currency="USD" fit="calc(100cqi - 2rem)" fitMin="14px" />);
     expect(money(kpi.container).style.getPropertyValue('--money-min')).toBe('14px');
 
@@ -247,7 +253,7 @@ describe('the Budget "Assigned" cell', () => {
 
   it('is a field with a "Set" button while amounts show', () => {
     render(view);
-    expect(screen.getByRole('textbox', { name: 'Assigned for Food' })).toHaveValue('300');
+    expect(screen.getByRole('textbox', { name: 'Assigned for Food' })).toHaveValue('300.00');
     expect(screen.getByRole('button', { name: 'Set Food' })).toBeInTheDocument();
   });
 
@@ -358,13 +364,14 @@ describe('a goal while amounts are hidden', () => {
     expect(screen.getByText(/^In progress/)).toBeInTheDocument();
   });
 
-  it('says a reached goal with a date needs nothing more each month, and hides that like any amount', () => {
+  it('says a reached goal with a date needs nothing more, and hides that like any amount', () => {
     const { container, rerender } = render(
       <GoalsPanel goals={[halfway, reached]} accounts={[]} onChanged={() => {}} />,
     );
     const [ongoing, done] = [...container.querySelectorAll('li')];
     expect(ongoing).toHaveTextContent('Needed each month: USD 200.00');
-    expect(done).toHaveTextContent('Needed each month: nothing more');
+    expect(done).toHaveTextContent('Nothing more needed');
+    expect(done).not.toHaveTextContent('Needed each month');
 
     rerender(
       <Hidden>
@@ -373,7 +380,7 @@ describe('a goal while amounts are hidden', () => {
     );
     for (const card of container.querySelectorAll('li')) {
       expect(card).toHaveTextContent('Needed each month: ••••amount hidden');
-      expect(card).not.toHaveTextContent('nothing more');
+      expect(card).not.toHaveTextContent('Nothing more needed');
     }
   });
 

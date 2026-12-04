@@ -100,10 +100,10 @@ afterEach(() => {
 describe('GroupTotal', () => {
   it('prints an approximate total with a hidden "≈" and an sr-only "approximately"', () => {
     const { container } = render(<GroupTotal total={{ amount: '1234', currency: 'PLN', approx: true }} />);
-    // One "≈" for each row shape (under the icon on two lines, before the figure on one); CSS shows one of them.
+    // One "≈", hung just left of the total's box (`absolute right-full`), so the figure starts at the box's edge.
     const signs = within(container).getAllByText('≈', { exact: false });
-    expect(signs).toHaveLength(2);
-    for (const sign of signs) expect(sign).toHaveAttribute('aria-hidden', 'true');
+    expect(signs).toHaveLength(1);
+    expect(signs[0]).toHaveAttribute('aria-hidden', 'true');
     expect(within(container).getByText('approximately', { exact: false })).toHaveClass('sr-only');
     expect(container).toHaveTextContent(/PLN\s?1,234\.00/);
   });
@@ -114,9 +114,11 @@ describe('GroupTotal', () => {
     expect(container.textContent).not.toContain('approximately');
   });
 
-  it('steps a zero total back and shows a negative one in the danger colour', () => {
-    const { container, rerender } = render(<GroupTotal total={{ amount: '0.00', currency: 'PLN', approx: false }} />);
-    expect(container.querySelector('[data-slot="money"]')).toHaveClass('text-subtle');
+  it('sets a total quieter than the group name, and shows a negative one in the danger colour', () => {
+    const { container, rerender } = render(<GroupTotal total={{ amount: '20.00', currency: 'PLN', approx: false }} />);
+    // The name is `text-subtle` at medium weight; the total is a caption at normal weight, like a balance.
+    expect(container.firstElementChild).toHaveClass('text-subtle', 'font-normal');
+    expect(container.querySelector('[data-slot="money"]')).not.toHaveClass('text-destructive');
     rerender(<GroupTotal total={{ amount: '-500', currency: 'PLN', approx: false }} />);
     expect(container.querySelector('[data-slot="money"]')).toHaveClass('text-destructive');
     expect(container.textContent).toContain('−');
@@ -303,7 +305,7 @@ describe('AppSidebar', () => {
     const nav = screen.getByRole('navigation', { name: 'Accounts' });
     const groups = within(nav).getAllByRole('button', { name: /^(Cash|Credit cards)/ });
     expect(groups.map((g) => g.textContent?.replace(/\s/g, ' '))).toEqual([
-      expect.stringMatching(/^Cash≈≈ approximately PLN.293\.00$/),
+      expect.stringMatching(/^Cash≈approximately PLN.293\.00$/),
       expect.stringMatching(/^Credit cards−PLN.300\.00$/),
     ]);
     expect(
