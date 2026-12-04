@@ -51,10 +51,10 @@ test('an assignment below the spending shows the line over, and another month ke
 
   // Another month has nothing spent and keeps its own assignment.
   await page.getByRole('link', { name: 'Next month' }).click();
-  await expect(page.getByLabel('Assigned for Food')).toHaveValue('0');
+  await expect(page.getByLabel('Assigned for Food')).toHaveValue('0.00');
   await expect(page.getByRole('row', { name: /^Food/ })).toContainText('USD 0.00');
   await page.getByRole('link', { name: 'Previous month' }).click();
-  await expect(page.getByLabel('Assigned for Food')).toHaveValue('20');
+  await expect(page.getByLabel('Assigned for Food')).toHaveValue('20.00');
 });
 
 test('a budget line is deleted from its row menu', async ({ page }) => {
@@ -90,7 +90,7 @@ test('a line added with "Unspent amount only" carries the unspent amount to the 
 
   // The month after: nothing assigned yet, but the 80 unspent dollars arrive.
   await page.getByRole('link', { name: 'Next month' }).click();
-  await expect(page.getByLabel('Assigned for Food')).toHaveValue('0');
+  await expect(page.getByLabel('Assigned for Food')).toHaveValue('0.00');
   await expect(page.getByRole('row', { name: /^Food/ })).toContainText('USD 80.00');
 });
 
@@ -103,12 +103,12 @@ test('copying the previous month brings its assignments forward on top of the ca
   await client.send('PUT', `/api/budget/lines/${id}/assignments/${previousMonth(month)}`, { amount: '80' });
 
   await openBudget(page, month);
-  await expect(page.getByLabel('Assigned for Food')).toHaveValue('0');
+  await expect(page.getByLabel('Assigned for Food')).toHaveValue('0.00');
   await expect(page.getByRole('row', { name: /^Food/ })).toContainText('USD 80.00');
 
   await page.getByRole('button', { name: 'Copy previous month' }).click();
   await expect(page.getByRole('status')).toHaveText('Copied 1 assignment.');
-  await expect(page.getByLabel('Assigned for Food')).toHaveValue('80');
+  await expect(page.getByLabel('Assigned for Food')).toHaveValue('80.00');
   await expect(page.getByRole('row', { name: /^Food/ })).toContainText('USD 160.00');
   await page.getByRole('button', { name: 'Copy previous month' }).click();
   await expect(page.getByRole('status')).toHaveText('Nothing to copy.');

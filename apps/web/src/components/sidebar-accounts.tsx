@@ -41,37 +41,28 @@ const ACCOUNTS_LABEL = 'Accounts';
 const TOGGLE_ALL_ENDING = { collapse: ', collapse all groups', expand: ', expand all groups' } as const;
 
 /**
- * Account rows and group rows take one of two shapes. The width of the list (the `accounts` container) picks the
- * shape, never the amounts:
+ * Account rows and group rows have two lines at every width of the list (the 256px to 420px sidebar, the phone
+ * sheet, the rail popover): the name, then the balance under it. 44px tall: a 20px name and an 18px caption. So the
+ * name always has the row's width, and a wider sidebar only shows more of it.
  *
- * - Below 22rem (the 256px and default 320px sidebar, the phone sheet, the rail popover): two lines, the name and
- *   then the balance under it. 44px tall: a 20px name and an 18px caption.
- * - From 22rem (a sidebar of about 384px or wider): one line, with the balance in an 11rem box on the right (11.5rem
- *   for a group total, which may start with "≈"). 36px tall, 44px on touch. At 22rem an account's name keeps 124px
- *   and a group's name 96px.
- *
- * In both shapes the balance's box is as wide whether amounts show or are hidden, so Hide amounts moves nothing. Each
- * box holds 12 digits with sign and code at 12px (`fit`): 24 characters × 0.6em × 12px is 172.8px, within 11rem
- * (176px), and a group total keeps 1em more for "≈ ". The narrowest two-line box (a group total in the 256px
- * sidebar) is 180px.
+ * The balance's box is as wide whether amounts show or are hidden, so Hide amounts moves nothing. Each box holds 12
+ * digits with sign and code at 12px (`fit`): 24 characters × 0.6em × 12px is 172.8px. The narrowest box (a group
+ * total in the 256px sidebar) is 180px.
  */
-const ROW_HEIGHT =
-  'h-11 py-[3px] @min-[22rem]/accounts:h-9 @min-[22rem]/accounts:py-2 @min-[22rem]/accounts:pointer-coarse:h-11';
+const ROW_HEIGHT = 'h-11 py-[3px]';
 
-/** An account's balance: under the name, or in the row's last column from 22rem. */
-const AMOUNT_PLACE = 'col-start-[-2] row-start-2 @min-[22rem]/accounts:row-start-1';
+/** An account's balance, under the name. */
+const AMOUNT_PLACE = 'col-start-[-2] row-start-2';
 
 /**
- * A group's total, in full through `Money`, in its fixed box (see `ROW_HEIGHT`). On one line the box is the row's
- * last column. On two lines it ends at the row's end and starts where `className` puts it: in the sidebar under the
- * type icon, 4px in, so it starts where the account names and balances below start; in the rail popover under the
- * name.
+ * A group's total, in full through `Money`, in its fixed box (see `ROW_HEIGHT`), on the row's second line. The box
+ * ends at the row's end and starts where `className` puts it: in the sidebar under the type icon, 4px in, so it
+ * starts where the account names and balances below start; in the rail popover under the name.
  *
  * The total reads as a caption of the group's name: `text-subtle` at normal weight, like an account's balance; a
- * negative one is red through `Money`. A converted total starts with "≈" (screen readers hear "approximately"). On
- * one line the "≈" sits in the box, which keeps 1em for it, before the right-aligned figure; on two lines it hangs just
- * left of the box, so the figure starts at the box's left edge. Either way the figure keeps the edge it is aligned to
- * when "≈" goes: while amounts are hidden the "≈" goes too, so the total is only the masked `Money`, and nothing moves.
+ * negative one is red through `Money`. A converted total starts with "≈" (screen readers hear "approximately"), which
+ * hangs just left of the box, so the figure starts at the box's left edge whether or not "≈" is there: while amounts
+ * are hidden the "≈" goes too, so the total is only the masked `Money`, and nothing moves.
  */
 export function GroupTotal({ total, className }: { total: Total | null; className?: string }) {
   const hidden = useAmountsHidden();
@@ -80,25 +71,20 @@ export function GroupTotal({ total, className }: { total: Total | null; classNam
   return (
     <span
       className={cn(
-        'col-end-[-1] row-start-2 @min-[22rem]/accounts:col-start-[-2] @min-[22rem]/accounts:row-start-1',
-        '@container relative min-w-0 text-left text-caption font-normal whitespace-nowrap text-subtle tabular-nums @min-[22rem]/accounts:text-right',
-        // On one line "≈" and its space take part of the box; they are narrower than 1em.
-        '[--total-fit:100cqi] @min-[22rem]/accounts:[--total-fit:calc(100cqi_-_1em)]',
+        'col-end-[-1] row-start-2',
+        '@container relative min-w-0 text-left text-caption font-normal whitespace-nowrap text-subtle tabular-nums',
         className,
       )}
     >
       {approx && (
         <>
-          <span
-            aria-hidden="true"
-            className="absolute right-full pr-1 @min-[22rem]/accounts:static @min-[22rem]/accounts:pr-0"
-          >
-            ≈<span className="hidden @min-[22rem]/accounts:inline">&nbsp;</span>
+          <span aria-hidden="true" className="absolute right-full pr-1">
+            ≈
           </span>
           <span className="sr-only">approximately </span>
         </>
       )}
-      <Money amount={total.amount} currency={total.currency} fit={approx ? 'var(--total-fit)' : '100cqi'} />
+      <Money amount={total.amount} currency={total.currency} fit="100cqi" />
     </span>
   );
 }
@@ -128,19 +114,14 @@ export function AccountRows({
               to="/transactions"
               search={{ accountId: account.id }}
               data-account-id={account.id}
-              className="grid grid-cols-[1.25rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-0 @min-[22rem]/accounts:grid-cols-[1.25rem_minmax(0,1fr)_11rem]"
+              className="grid grid-cols-[1.25rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-0"
             >
               <AccountAvatar id={account.id} name={account.name} />
               <span className="min-w-0 truncate" title={account.name}>
                 {account.name}
               </span>
               {/* A div, because the menu button truncates its last span; the balance shrinks to fit instead. */}
-              <div
-                className={cn(
-                  AMOUNT_PLACE,
-                  '@container min-w-0 text-caption font-normal text-subtle @min-[22rem]/accounts:text-right',
-                )}
-              >
+              <div className={cn(AMOUNT_PLACE, '@container min-w-0 text-caption font-normal text-subtle')}>
                 <Money amount={account.currentBalance} currency={account.currencyCode} fit="100cqi" />
               </div>
             </Link>
@@ -153,7 +134,7 @@ export function AccountRows({
 
 /**
  * The grid of a group's row: the chevron (in the sidebar), the type icon and the name on the first line, and the
- * total on the second line (see `GroupTotal`), or on the same line from 22rem (see `ROW_HEIGHT`).
+ * total on the second line (see `GroupTotal`).
  */
 const GROUP_ROW = 'grid content-center items-center gap-x-2 gap-y-0';
 
@@ -178,7 +159,7 @@ function AccountGroupItem({
           className={cn(
             GROUP_ROW,
             ROW_HEIGHT,
-            'w-full grid-cols-[1rem_1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle hover:bg-sidebar-accent/50 focus-visible:ring-[3px] @min-[22rem]/accounts:grid-cols-[1rem_1rem_minmax(0,1fr)_11.5rem]',
+            'w-full grid-cols-[1rem_1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle hover:bg-sidebar-accent/50 focus-visible:ring-[3px]',
           )}
         >
           <CollapsibleTrigger>
@@ -191,7 +172,7 @@ function AccountGroupItem({
               {group.label}
             </span>
             {/* On two lines the total starts under the type icon, 4px in, where the account names start. */}
-            <GroupTotal total={group.total} className="col-start-2 pl-1 @min-[22rem]/accounts:pl-0" />
+            <GroupTotal total={group.total} className="col-start-2 pl-1" />
           </CollapsibleTrigger>
         </SidebarGroupLabel>
         <CollapsibleContent>
@@ -352,7 +333,7 @@ export function AccountsSection({
             </Button>
           </SidebarTip>
         </div>
-        <SidebarGroupContent id={listId} className="@container/accounts mt-2 flex flex-col gap-2">
+        <SidebarGroupContent id={listId} className="mt-2 flex flex-col gap-2">
           {!anyActive ? (
             <p className="px-2 text-caption text-subtle">
               Your accounts show up here.{' '}
@@ -461,13 +442,13 @@ function AccountGroupRailItem({
           sideOffset={8}
           aria-labelledby={titleId}
           onKeyDownCapture={leaveOnTab}
-          className="@container/accounts flex max-h-(--radix-popover-content-available-height) w-80 flex-col gap-1 overflow-y-auto bg-sidebar p-2 text-sidebar-foreground"
+          className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col gap-1 overflow-y-auto bg-sidebar p-2 text-sidebar-foreground"
         >
           <div
             className={cn(
               GROUP_ROW,
               ROW_HEIGHT,
-              'shrink-0 grid-cols-[1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle @min-[22rem]/accounts:grid-cols-[1rem_minmax(0,1fr)_11.5rem]',
+              'shrink-0 grid-cols-[1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle',
             )}
           >
             <TypeIcon aria-hidden="true" className="size-4 shrink-0" />

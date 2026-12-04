@@ -305,7 +305,7 @@ describe('AppSidebar', () => {
     const nav = screen.getByRole('navigation', { name: 'Accounts' });
     const groups = within(nav).getAllByRole('button', { name: /^(Cash|Credit cards)/ });
     expect(groups.map((g) => g.textContent?.replace(/\s/g, ' '))).toEqual([
-      expect.stringMatching(/^Cash≈ approximately PLN.293\.00$/),
+      expect.stringMatching(/^Cash≈approximately PLN.293\.00$/),
       expect.stringMatching(/^Credit cards−PLN.300\.00$/),
     ]);
     expect(

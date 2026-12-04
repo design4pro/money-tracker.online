@@ -510,8 +510,9 @@ test.describe('with 11-digit amounts', () => {
     });
   }
 
-  // The table at 1440px (Set ends where the total ends), the list at 320px (the narrowest field).
-  for (const width of [320, 1440])
+  // The table at 1440px (Set ends where the total ends), the list at 375px and at 320px, where "Assigned" sits
+  // above the field.
+  for (const width of [320, 375, 1440])
     test(`the Assigned field shows a saved 11-digit amount in full at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.context().addCookies([{ name: 'mt_sidebar', value: 'ha:0', url: test.info().project.use.baseURL! }]);
@@ -541,9 +542,17 @@ test.describe('with 11-digit amounts', () => {
         );
       }
 
-      // Focused, the field shows its text; typing a new amount keeps the typed text after leaving the field.
+      // Focused, the field shows its text, whole; typing a new amount keeps the typed text after leaving the field.
       await field.focus();
       await expect(figure).toBeHidden();
+      const text = await field.evaluate((input) => ({
+        whole: input.scrollWidth <= input.clientWidth,
+        transition: getComputedStyle(input).transitionProperty,
+      }));
+      expect(text, 'the focused value is not cut, and only the ring animates').toEqual({
+        whole: true,
+        transition: 'box-shadow',
+      });
       await page.keyboard.press('Tab');
       await expect(figure).toBeVisible();
       await field.fill('5');
@@ -587,10 +596,18 @@ test.describe('with 11-digit amounts', () => {
         await expectSameLayout(page, '/dashboard', region, `sidebar at ${sidebar}px`, `w:${sidebar}`);
       });
 
-    for (const width of [375, 1280])
+    for (const width of [320, 375, 1280])
       test(`12-digit balances stay in their boxes on the accounts page at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await expectSameLayout(page, '/accounts', page.locator('#main'), `accounts at ${width}px`);
+        if (width >= 1280) return;
+        // On a phone the name has the first line to itself, less the "…" button; the balance is on the second.
+        const row = page.getByRole('row', { name: /^Portfolio/ });
+        const name = await row.getByRole('cell').first().boundingBox();
+        const balance = await row.locator('[data-slot="money"]').boundingBox();
+        const box = await row.boundingBox();
+        expect(name!.width, 'the name gets the row less the button').toBeGreaterThan(box!.width - 80);
+        expect(balance!.y, 'the balance is under the name').toBeGreaterThanOrEqual(name!.y + name!.height);
       });
   });
 });

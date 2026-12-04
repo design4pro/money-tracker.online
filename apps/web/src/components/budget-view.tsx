@@ -12,6 +12,7 @@ import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { ApiError, apiSend } from '~/lib/api-client';
+import { amountForInput } from '~/lib/format';
 import { shiftMonth } from '~/lib/months';
 import { cn } from '~/lib/utils';
 
@@ -32,33 +33,33 @@ const CARRY_LABELS = {
 } as const;
 
 /**
- * List pattern (DESIGN.md, Tables): below a 58rem container, where the table's five fixed columns leave the line's
- * name too little room, each budget line becomes a statement. The name (and its categories) and the "…" menu come
+ * List pattern (DESIGN.md, Tables): below a 63rem container, where the table's fixed columns (53rem) would leave the
+ * line's name less than 10rem, each budget line becomes a statement. The name (and its categories) and the "…" menu come
  * first, then one figure per line in the table's order: Assigned, Carried in, Spent and Left. Each figure has its
  * label on the left and its amount on the right, so an amount always has the row's width less its label, and no two
  * amounts share a line. The rows are as tall whether amounts show or are hidden.
  */
 const LIST = {
-  row: '@max-[58rem]:grid @max-[58rem]:grid-cols-[minmax(0,1fr)_auto] @max-[58rem]:items-center @max-[58rem]:gap-x-3 @max-[58rem]:gap-y-1 @max-[58rem]:px-3 @max-[58rem]:py-3',
-  name: '@max-[58rem]:col-start-1 @max-[58rem]:row-start-1 @max-[58rem]:p-0',
-  actions: '@max-[58rem]:col-start-2 @max-[58rem]:row-start-1 @max-[58rem]:p-0',
-  assigned: '@max-[58rem]:col-span-2 @max-[58rem]:row-start-2 @max-[58rem]:p-0',
+  row: '@max-[63rem]:grid @max-[63rem]:grid-cols-[minmax(0,1fr)_auto] @max-[63rem]:items-center @max-[63rem]:gap-x-3 @max-[63rem]:gap-y-1 @max-[63rem]:px-3 @max-[63rem]:py-3',
+  name: '@max-[63rem]:col-start-1 @max-[63rem]:row-start-1 @max-[63rem]:p-0',
+  actions: '@max-[63rem]:col-start-2 @max-[63rem]:row-start-1 @max-[63rem]:p-0',
+  assigned: '@max-[63rem]:col-span-2 @max-[63rem]:row-start-2 @max-[63rem]:p-0',
   carried:
-    '@max-[58rem]:row-start-3 @max-[58rem]:col-span-2 @max-[58rem]:flex @max-[58rem]:justify-between @max-[58rem]:gap-3 @max-[58rem]:p-0 @max-[58rem]:text-caption @max-[58rem]:text-muted-foreground',
+    '@max-[63rem]:row-start-3 @max-[63rem]:col-span-2 @max-[63rem]:flex @max-[63rem]:justify-between @max-[63rem]:gap-3 @max-[63rem]:p-0 @max-[63rem]:text-caption @max-[63rem]:text-muted-foreground',
   spent:
-    '@max-[58rem]:row-start-4 @max-[58rem]:col-span-2 @max-[58rem]:flex @max-[58rem]:justify-between @max-[58rem]:gap-3 @max-[58rem]:p-0 @max-[58rem]:text-caption @max-[58rem]:text-muted-foreground',
+    '@max-[63rem]:row-start-4 @max-[63rem]:col-span-2 @max-[63rem]:flex @max-[63rem]:justify-between @max-[63rem]:gap-3 @max-[63rem]:p-0 @max-[63rem]:text-caption @max-[63rem]:text-muted-foreground',
   remaining:
-    '@max-[58rem]:row-start-5 @max-[58rem]:col-span-2 @max-[58rem]:flex @max-[58rem]:justify-between @max-[58rem]:gap-3 @max-[58rem]:p-0',
+    '@max-[63rem]:row-start-5 @max-[63rem]:col-span-2 @max-[63rem]:flex @max-[63rem]:justify-between @max-[63rem]:gap-3 @max-[63rem]:p-0',
 };
 
 /**
  * A column's name, written next to the figure only in the list layout, where the header row is hidden. It stays
  * quiet (regular weight, muted) in every row, the total included, so only the figures carry weight.
  */
-function ListLabel({ children }: { children: string }) {
+function ListLabel({ children, className }: { children: string; className?: string }) {
   return (
     <>
-      <span className="hidden font-normal whitespace-nowrap text-muted-foreground @max-[58rem]:inline">
+      <span className={cn('hidden font-normal whitespace-nowrap text-muted-foreground @max-[63rem]:inline', className)}>
         {children}
       </span>{' '}
     </>
@@ -69,32 +70,59 @@ function ListLabel({ children }: { children: string }) {
  * A figure of the Assigned column that is not a field: the total, or a masked amount. In the table it ends at the
  * cell's right edge, like the other columns' figures, so an 11-digit total has the cell's whole width (more than
  * `AMOUNT_BOX`). In the list layout the label sits on the left and the figure on the right, as on the other lines.
+ * A masked amount stands in for the field, so below a 20.5rem container it may wrap: its label then goes above it,
+ * as the field's does (`STACKED`).
  */
-function AssignedFigure({ children }: { children: ReactNode }) {
-  return <span className="flex items-center justify-between gap-3 @min-[58rem]:justify-end">{children}</span>;
+function AssignedFigure({ children, wraps = false }: { children: ReactNode; wraps?: boolean }) {
+  return (
+    <span
+      className={cn(
+        'flex items-center justify-between gap-3 @min-[63rem]:justify-end',
+        wraps && '@max-[20.5rem]:flex-wrap @max-[20.5rem]:gap-y-1',
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 /**
- * The Assigned field of a line. In the table it takes the cell's width less the Set button (about 9.1rem); in the
- * list it is at most that wide, and narrower only where the row is (at 320px).
+ * Below a 20.5rem container (phones narrower than 360px) the "Assigned" label of a line has a line of its own, 20px
+ * tall, above the field or the masked amount, 4px apart.
+ */
+const STACKED = '@max-[20.5rem]:basis-full @max-[20.5rem]:leading-5';
+
+/**
+ * The Assigned field of a line. In the table it takes the cell's width less the Set button (about 10.25rem). In the
+ * list it takes the row less the "Assigned" label and the Set button, up to 16rem; below a 20.5rem container (phones
+ * narrower than 360px) the label goes above the field, so the field keeps the row less the Set button. Either way
+ * a saved amount with 12 digits, as the field shows it when focused ("987654321098.765": 140px at 14px, 160px at 16px
+ * in Inter's tabular figures), fits inside the padding: at 14px in the table, at 16px on touch in the list.
  *
  * At rest (not focused, and still holding the saved amount) the field's own text is transparent and the saved amount
  * shows over it, grouped and without the code ("98,765,432,109.87"), shrunk to fit the field (`fit`, never below
  * 12px). So a long amount is never cut to its first digits, which would read as a smaller number. Focused, or once
- * the text differs from the saved amount, the field shows what is typed. The figure is `aria-hidden`; screen readers
- * hear the field's value. The figure sits inside the field's padding (8px each side), and so does typed text.
+ * the text differs from the saved amount, the field shows what is typed. Both show the saved amount with the
+ * currency's decimals ("1,400.00" at rest, "1400.00" focused), so focus only drops the grouping. Only the ring
+ * animates: the text and the figure swap at once, so the two never show together. The figure is `aria-hidden`;
+ * screen readers hear the field's value. The figure sits inside the field's padding (8px each side), and so does
+ * typed text, which is set with `geometricPrecision` like the figure, so its width is the same on every platform.
  */
 function AssignedField({ line, currency }: { line: BudgetLineDto; currency: string }) {
-  const [draft, setDraft] = useState(line.assigned);
-  const atRest = draft === line.assigned;
+  const saved = amountForInput(line.assigned, currency);
+  const [draft, setDraft] = useState(saved);
+  const atRest = draft === saved;
   return (
-    <span className="relative min-w-0 flex-1 @max-[58rem]:max-w-[9.125rem]">
+    <span className="relative min-w-0 flex-1 @max-[63rem]:max-w-64">
       <Input
         name="amount"
         inputMode="decimal"
         aria-label={`Assigned for ${line.name}`}
-        className={cn('peer px-2 text-right tabular-nums', atRest && 'text-transparent focus:text-foreground')}
-        defaultValue={line.assigned}
+        className={cn(
+          'peer px-2 text-right tabular-nums transition-[box-shadow] [text-rendering:geometricPrecision]',
+          atRest && 'text-transparent focus:text-foreground',
+        )}
+        defaultValue={saved}
         onChange={(event) => setDraft(event.currentTarget.value)}
       />
       {atRest && (
@@ -290,11 +318,11 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
         <p className="py-6 text-muted-foreground">No budget lines yet.</p>
       ) : (
         <div className="@container">
-          <Table aria-label={`Budget for ${budget.month}`} className="table-fixed @max-[58rem]:block">
-            <TableHeader className="@max-[58rem]:hidden">
+          <Table aria-label={`Budget for ${budget.month}`} className="table-fixed @max-[63rem]:block">
+            <TableHeader className="@max-[63rem]:hidden">
               <TableRow className="hover:bg-transparent">
                 <TableHead scope="col">Line</TableHead>
-                <TableHead scope="col" className="w-54 text-right">
+                <TableHead scope="col" className="w-58 text-right">
                   Assigned
                 </TableHead>
                 <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
@@ -311,7 +339,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody className="@max-[58rem]:block">
+            <TableBody className="@max-[63rem]:block">
               {budget.lines.map((line) => (
                 <TableRow key={line.id} className={LIST.row}>
                   <TableCell className={LIST.name}>
@@ -328,9 +356,9 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                     // The dots end at the cell's right edge, like the total. The line is as tall as the
                     // field (36px, 44px on touch), so the rows below it stay where they were.
                     <TableCell className={cn(LIST.assigned, 'leading-9 pointer-coarse:leading-11')}>
-                      <AssignedFigure>
-                        <ListLabel>Assigned</ListLabel>
-                        <Money amount={line.assigned} currency={currency} fit={AMOUNT_BOX} />
+                      <AssignedFigure wraps>
+                        <ListLabel className={STACKED}>Assigned</ListLabel>
+                        <Money amount={line.assigned} currency={currency} fit={AMOUNT_BOX} className="ml-auto" />
                       </AssignedFigure>
                     </TableCell>
                   ) : (
@@ -339,11 +367,11 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                       <form
                         key={line.assigned}
                         onSubmit={(event) => handleAssign(event, line)}
-                        className="flex items-center gap-2 @min-[58rem]:justify-end"
+                        className="flex items-center gap-2 @min-[63rem]:justify-end @max-[20.5rem]:flex-wrap @max-[20.5rem]:gap-y-1"
                       >
                         <span
                           aria-hidden="true"
-                          className="mr-auto hidden text-sm text-muted-foreground @max-[58rem]:inline"
+                          className={cn('mr-auto hidden text-sm text-muted-foreground @max-[63rem]:inline', STACKED)}
                         >
                           Assigned
                         </span>
@@ -376,9 +404,9 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                       the amount ends where it would without the word. While amounts are hidden the word goes too, so an
                       overspent line looks like any other. The box is as wide as the line less its label.
                     */}
-                    <span className="block @max-[58rem]:flex @max-[58rem]:min-w-0 @max-[58rem]:flex-1 @max-[58rem]:items-baseline @max-[58rem]:justify-end @max-[58rem]:gap-2">
+                    <span className="block @max-[63rem]:flex @max-[63rem]:min-w-0 @max-[63rem]:flex-1 @max-[63rem]:items-baseline @max-[63rem]:justify-end @max-[63rem]:gap-2">
                       {!amountsHidden && line.remaining.startsWith('-') && (
-                        <span className="hidden text-sm leading-none font-normal text-destructive @max-[58rem]:inline">
+                        <span className="hidden text-sm leading-none font-normal text-destructive @max-[63rem]:inline">
                           overspent
                         </span>
                       )}
@@ -406,7 +434,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                 </TableRow>
               ))}
             </TableBody>
-            <TableFooter className="@max-[58rem]:block">
+            <TableFooter className="@max-[63rem]:block">
               <TableRow className={LIST.row}>
                 <TableHead scope="row" className={cn('h-auto', LIST.name)}>
                   Total
@@ -431,7 +459,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                 </TableCell>
                 {/* In the list layout this keeps the "…" button's height, so the total's first line is as tall as a row's. */}
                 <TableCell className={LIST.actions} aria-hidden="true">
-                  <span className="hidden size-9 pointer-coarse:size-11 @max-[58rem]:block" />
+                  <span className="hidden size-9 pointer-coarse:size-11 @max-[63rem]:block" />
                 </TableCell>
               </TableRow>
             </TableFooter>

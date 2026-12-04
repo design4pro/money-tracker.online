@@ -247,7 +247,7 @@ describe('the Budget "Assigned" cell', () => {
 
   it('is a field with a "Set" button while amounts show', () => {
     render(view);
-    expect(screen.getByRole('textbox', { name: 'Assigned for Food' })).toHaveValue('300');
+    expect(screen.getByRole('textbox', { name: 'Assigned for Food' })).toHaveValue('300.00');
     expect(screen.getByRole('button', { name: 'Set Food' })).toBeInTheDocument();
   });
 
