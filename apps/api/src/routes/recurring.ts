@@ -49,7 +49,6 @@ const patchBody = z
   .refine((b) => Object.keys(b).length > 0, { message: 'nothing to update' });
 
 const notFound = { error: 'NotFoundError' } as const;
-const today = () => new Date().toISOString().slice(0, 10);
 
 type Row = typeof schema.recurringPayments.$inferSelect;
 const toDto = (row: Row): RecurringPaymentDto => ({
@@ -67,7 +66,6 @@ const toDto = (row: Row): RecurringPaymentDto => ({
   nextDate: row.nextDate,
   autoRecord: row.autoRecord,
   status: row.status,
-  overdue: row.nextDate !== null && row.nextDate < today(),
 });
 
 export const recurringRoute = new Hono<AppEnv>()

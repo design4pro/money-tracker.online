@@ -6,12 +6,11 @@ import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Skeleton } from '~/components/ui/skeleton';
+import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
 import { amountForInput } from '~/lib/format';
 
 import type { AccountDto, TransferDto } from '@mt/shared';
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 /**
  * Moves money between two accounts; the received amount is asked for only when the currencies differ.
@@ -38,7 +37,8 @@ export function TransferForm({
   useEffect(() => firstField.current?.focus(), []);
   const [fromId, setFromId] = useState(transfer?.fromAccountId ?? accounts[0]?.id ?? '');
   const [toId, setToId] = useState(transfer?.toAccountId ?? accounts[1]?.id ?? '');
-  const initialDate = transfer ? transfer.time.slice(0, 10) : today();
+  const today = useLocalToday();
+  const initialDate = transfer ? transfer.time.slice(0, 10) : (today ?? '');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
