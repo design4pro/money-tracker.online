@@ -54,7 +54,8 @@ function budgetEm(text: string): number {
  *   Linux rounds each glyph's advance to a whole pixel, which makes an amount up to 0.608em a character wide at some
  *   sizes, more than the box allows for.
  * - `wrap` lets an amount that is still too long break after the currency code. Only for a box that keeps room for
- *   two lines whatever the amount (a list row that always has two lines, the KPI card), so the break moves nothing.
+ *   two lines whatever the amount (a list row that always has two lines, the centre of the dashboard's donut), so the
+ *   break moves nothing.
  * - `code={false}` leaves the currency code out ("98,765,432,109.87"), for a figure that stands in for a field's value,
  *   where the code is not typed (Budget's Assigned field at rest). The sign stays.
  * - `exact` shows every decimal the amount has instead of rounding to the currency's ("1,400.125" for a PLN amount of
