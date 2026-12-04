@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // PreToolUse guard for Bash: blocks commands that only the user may run
-// (production deploys and secrets, remote production D1, pushes to main, force pushes, PR merges).
+// (production deploys and secrets, remote production D1, pushes to main, force pushes, PR merges outside the gate).
 // Exit code 2 blocks the call and shows the reason to the agent. Any error inside the hook also blocks.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -98,8 +98,9 @@ try {
     return rest;
   }
 
-  // Commands inside $(…), <(…), backticks, sh -c '…' and eval are checked too. A git push inside
-  // sh -c or eval is blocked outright, since its quoting cannot be read reliably.
+  // Commands inside $(…), <(…), backticks, sh -c '…' and eval are checked too. A git push or a gh merge or approval
+  // inside sh -c or eval, or piped into a shell or xargs, is blocked outright, since its quoting cannot be read reliably.
+  const GH_MERGE = /\bgh\b[\s\S]*\b(merge|approve|mergePullRequest|enablePullRequestAutoMerge)\b/;
   const texts = [command];
   for (const m of command.matchAll(/\$\(|[<>]\(|`/g))
     texts.push(enclosed(command.slice(m.index + m[0].length), m[0] === '`' ? '`' : ')'));
@@ -108,12 +109,16 @@ try {
     const script = m[1] ? rest.split('\n')[0] : (words(rest).find((w) => !w.startsWith('-')) ?? '');
     if (/\bgit\b/.test(script) && /\bpush\b/.test(script))
       block('git push inside sh -c or eval is blocked. Run the git push directly so the guard can check it.');
+    if (GH_MERGE.test(script)) block('gh merges and approvals inside sh -c or eval are blocked.');
     texts.push(script);
   }
   for (const pipeline of command.replace(/\\\n/g, '').split(/&&|\|\||;|\n/))
-    if (/\|(?:[^|]*[\s/])?(?:(?:ba|da|k|z)?sh|xargs)(?=[\s|]|$)/.test(pipeline) && /\bpush\b/.test(pipeline))
+    if (
+      /\|(?:[^|]*[\s/])?(?:(?:ba|da|k|z)?sh|xargs)(?=[\s|]|$)/.test(pipeline) &&
+      (/\bpush\b/.test(pipeline) || GH_MERGE.test(pipeline))
+    )
       block(
-        'Piping a push into sh, bash, zsh or xargs is blocked. Run the git push directly so the guard can check it.',
+        'Piping a push or gh merge into sh, bash, zsh or xargs is blocked. Run it directly so the guard can check it.',
       );
   const segments = new Set(texts.flatMap(split));
 
@@ -147,13 +152,86 @@ try {
     let i = t.findIndex((w) => !/^\w+=/.test(w));
     if (WRAPPER.test(t[i] ?? '')) i = t.findIndex((w, k) => k > i && TOOL.test(w));
     const tool = TOOL.exec(t[i] ?? '')?.[1] ?? s.match(TOOL_START)?.[1];
+    const g = ghWords(t);
+    if (
+      (tool === 'gh' && (/^\S*\s*gh\s+pr\s+merge\b/.test(s.trim()) || (t[i + 1] === 'pr' && t[i + 2] === 'merge'))) ||
+      (g[0] === 'pr' && g[1] === 'merge')
+    )
+      return mergeGate();
+    if (g[0] === 'pr' && g[1] === 'review' && t.some((w) => /^(--approve|-[a-zA-Z]*a[a-zA-Z]*)(=|$)/.test(w)))
+      return 'Approving PRs is for the user.';
+    if (g[0] === 'api' && /pulls\/[^/\s]+\/merge\b|mergePullRequest|enablePullRequestAutoMerge/i.test(s))
+      return 'Merging through gh api is for the user. Agents merge with the gated gh pr merge only.';
+    if (g[0] === 'alias' && /\b(merge|review|api)\b/.test(s))
+      return 'gh aliases that merge, review or call the API are blocked.';
     if (!tool) return null;
     if (tool === 'git') return checkGit(s, t);
-    if (tool === 'gh')
-      return /^\S*\s*gh\s+pr\s+merge\b/.test(s.trim()) || (t[i + 1] === 'pr' && t[i + 2] === 'merge')
-        ? 'Merging PRs is for the user.'
-        : null;
+    if (tool === 'gh') return null;
     return checkCloudflare(s);
+  }
+
+  // Positional words after gh, wherever it appears in the segment (so xargs and other wrappers count), skipping -R values.
+  function ghWords(t) {
+    const at = t.findIndex((w) => /(^|\/)gh$/.test(w));
+    const out = [];
+    for (let k = at < 0 ? t.length : at + 1; k < t.length; k++) {
+      if (/^(-R|--repo)$/.test(t[k])) k++;
+      else if (!t[k].startsWith('-')) out.push(t[k]);
+    }
+    return out;
+  }
+
+  // Agents may merge only a PR into staging, with the plain command alone in its Bash call, no hard-stop file, and a low
+  // merge-risk comment for the head commit written by the gh user (.claude/skills/merge-risk). Anything else is blocked.
+  const MERGE_FORM =
+    /^gh pr merge (\d+)(?: (?:--merge|--delete-branch=false|--repo[ =]design4pro\/money-tracker\.online|--match-head-commit [0-9a-f]{40}))*$/;
+  const MERGE_FLAGS =
+    /(^|\s)(--admin|--auto|--squash|-s|--rebase|-r|--body|-b|--body-file|-F|--subject|-t|--delete-branch(?!=false( |$))|-d)(=|\s|$)/;
+  const HARD_STOPS = [
+    /(^|\/)migrations\//, // D1 migrations
+    /(^|\/)wrangler\.[^/]*$/, // bindings, crons, vars
+    /(^|\/)\.dev\.vars/, // secrets
+    /^\.claude\/(hooks\/|settings\.json$)/, // this guard and its registration
+    /^\.github\/(workflows|actions)\//, // CI
+    /^packages\/auth\//, // Better Auth and sessions
+    /^apps\/api\/src\/middleware\/auth\./,
+    /^packages\/db\/src\/schema\/auth\./,
+  ];
+
+  function mergeGate() {
+    const plain = command.trim().replace(/[ \t]+/g, ' ');
+    if (MERGE_FLAGS.test(plain))
+      return 'Merge gate: --admin, --auto, --squash, --rebase, --delete-branch, --body and --subject are for the user.';
+    const form = MERGE_FORM.exec(plain);
+    if (!form || !/ --merge( |$)/.test(plain))
+      return 'Merge gate: agents run only `gh pr merge <n> --merge [--match-head-commit <sha>] [--delete-branch=false] [--repo design4pro/money-tracker.online]`, alone in its Bash call.';
+    const repo = /--repo[ =](\S+)/.exec(plain)?.[1];
+    try {
+      const gh = (...args) =>
+        JSON.parse(
+          execFileSync('gh', args, { cwd, encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }),
+        );
+      const fields = 'baseRefName,headRefOid,files,changedFiles,comments';
+      const pr = gh('pr', 'view', form[1], ...(repo ? ['--repo', repo] : []), '--json', fields);
+      const me = gh('api', 'user').login;
+      if (!me || typeof me !== 'string' || !/^[0-9a-f]{40}$/.test(pr.headRefOid))
+        throw new Error('no gh login or head SHA');
+      if (pr.baseRefName !== 'staging')
+        return `Merge gate: PR #${form[1]} targets ${pr.baseRefName}; agents merge only into staging. The user merges it.`;
+      if (pr.files.length !== pr.changedFiles)
+        return 'Merge gate: gh did not list every changed file, so the user merges this PR.';
+      const stop = pr.files.find(
+        (f) => !/^(ADDED|MODIFIED|DELETED|CHANGED)$/.test(f.changeType) || HARD_STOPS.some((r) => r.test(f.path)),
+      );
+      if (stop)
+        return `Merge gate: ${stop.path} (${stop.changeType}) is a hard stop (migrations, auth, secrets or bindings, .claude/hooks or settings, CI, or a rename). The user merges this PR.`;
+      const mark = pr.comments.filter((c) => c.author?.login === me && c.body.startsWith('<!-- merge-risk:')).at(-1);
+      if (mark?.body.split('\n')[0].trim() !== `<!-- merge-risk: low sha=${pr.headRefOid} -->`)
+        return `Merge gate: the latest merge-risk comment by ${me} is not "low" for head ${pr.headRefOid}. Run the merge-risk skill; medium or high goes to the user.`;
+      return null;
+    } catch (error) {
+      return `Merge gate: could not check the PR (${error?.message ?? 'unknown error'}), so the merge is blocked.`;
+    }
   }
 
   // git global options that take the next word as their value (they also accept --opt=value).
