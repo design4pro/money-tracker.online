@@ -304,7 +304,10 @@ export function LatestTransactionsWidget({
       {items.length === 0 ? (
         <WidgetEmpty>No transactions yet.</WidgetEmpty>
       ) : (
-        <div className="@container grid gap-2">
+        // The table's wrapper does not clip (`overflow-visible`): the first row's tag target reaches 44px on a touch
+        // screen by overlapping the gap above the table. The table never scrolls sideways (table-fixed, every text cut
+        // short with "…"), so it needs no scroll box.
+        <div className="@container grid gap-2 [&>[data-slot=table-container]]:overflow-visible">
           {/* The month switcher sets the other widgets' month; this list is the newest whatever the month. */}
           <p className="text-sm text-muted-foreground">Most recent, all months</p>
           {/*

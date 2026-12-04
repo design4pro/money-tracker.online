@@ -753,7 +753,7 @@ Then add these tests:
 - [ ] Recurring shows the 31-day outflow chart; the headline, the 5 rows and the rest row carry its figures. "overdue" and "due soon" badges come from the time-zone-safe helpers. There are no hydration errors in `America/Los_Angeles` or `Pacific/Kiritimati`.
 - [ ] Budget follows the month. Overspent lines say "overspent" with a "−" amount and the percent as text.
 - [ ] Goals shows active goals with progress, "{saved} of {target}", the status and target dates.
-- [ ] Credit utilization shows the total and a table per account. 100% and over reads "over limit".
+- [ ] Credit utilization shows the total and a table per account. More in use than the limit (compared on the amounts with big.js, not the rounded share) reads "over limit"; exactly at the limit it reads 100% with no word.
 - [ ] Credit utilization reads `creditLimit` and `refCreditLimit` from `AccountDto` as `feat/account-credit-limit` ships them; this branch adds no API or form change for them.
 - [ ] **No D1 migration.**
 - [ ] Every chart has a table, no chart is a Tab stop (`a11y.spec.ts`), and every progress bar prints its figure.

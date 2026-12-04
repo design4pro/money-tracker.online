@@ -146,7 +146,14 @@ function RecurringBody({
                   </time>
                   <BadgeSlot state={state} className="@max-[28rem]:hidden" />
                 </TableCell>
-                <TableCell className={`align-top ${NARROW_CELL} @max-[28rem]:col-span-2 @max-[28rem]:row-start-2`}>
+                {/*
+                  The name stays on one line, cut short with "…"; the account and "no exchange rate" under it wrap
+                  (`whitespace-normal` undoes the cell's `nowrap`), so a long account name is read whole and never
+                  pushes the table wider than its card.
+                */}
+                <TableCell
+                  className={`align-top whitespace-normal ${NARROW_CELL} @max-[28rem]:col-span-2 @max-[28rem]:row-start-2`}
+                >
                   <span className="block truncate" title={rule.name}>
                     {rule.name}
                   </span>

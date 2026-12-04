@@ -276,19 +276,107 @@ test('a row’s tag group opens a popover with every tag in full, and Esc return
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, viewport: { width: 375, height: 800 } });
 
-  test('a tap on a row’s tag group opens its popover, and its target is 44px high', async ({ page }) => {
-    await open(page);
-    const tags = widget(page, 'Latest transactions')
-      .getByRole('row', { name: /Corner shop/ })
-      .getByRole('button');
-    const target = await tags.evaluate((button) => {
-      const after = getComputedStyle(button, '::after');
-      return button.getBoundingClientRect().height - parseFloat(after.top) - parseFloat(after.bottom);
-    });
-    expect(target).toBeGreaterThanOrEqual(44);
-    await tags.tap();
-    await expect(page.getByRole('dialog', { name: 'Tags of Corner shop' }).getByRole('listitem')).toHaveCount(2);
+  /** A user whose newest line, the table's first row, has tags: a 12 expense tagged `LONG_TAG` and "household". */
+  let tagged: Cookie[] = [];
+  test.beforeAll(async ({ browser }) => {
+    ({ cookies: tagged } = await sharedUser(browser, async (client) => {
+      await setBaseCurrency(client);
+      const wallet = await createAccount(client, 'Wallet', '100');
+      await createTransaction(client, { accountId: wallet, amount: '5', day: daysFromToday(-1) });
+      const newest = await createTransaction(client, { accountId: wallet, amount: '12', note: 'Taxi' });
+      const tagIds: string[] = [];
+      for (const name of [LONG_TAG, 'household']) tagIds.push((await client.send('POST', '/api/tags', { name })).id);
+      await client.send('PUT', `/api/transactions/${newest}/tags`, { tagIds });
+    }));
   });
+
+  test('the first row’s tag group takes taps over its whole 44px target, its top edge included', async ({ page }) => {
+    await page.context().addCookies(tagged);
+    await gotoHydrated(page, '/dashboard');
+    const rows = widget(page, 'Latest transactions')
+      .getByRole('table', { name: 'Newest transactions' })
+      .locator('tbody tr');
+    await expect(rows.first()).toContainText('Taxi');
+    const tags = rows.first().getByRole('button');
+    await tags.scrollIntoViewIfNeeded();
+    // The target is the button's `::after`, centred on it: its top edge sits 13px above the badge, over the gap
+    // between the table and the line above it.
+    const target = await tags.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const after = getComputedStyle(button, '::after');
+      const height = parseFloat(after.height);
+      const top = box.top + parseFloat(after.top) - height / 2;
+      const x = box.left + box.width / 2;
+      const missed: number[] = [];
+      for (let y = top + 0.5; y < top + height; y += 1) {
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || !button.contains(hit)) missed.push(Math.floor(y - top));
+      }
+      return { x, top, height, missed };
+    });
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    expect(target.missed, 'rows of the target that a tap misses').toEqual([]);
+    await page.touchscreen.tap(target.x, target.top + 1);
+    await expect(page.getByRole('dialog', { name: 'Tags of Taxi' }).getByRole('listitem')).toHaveCount(2);
+  });
+});
+
+test.describe('Recurring with long account names', () => {
+  /** A rule on each account, so both captions show; the EUR one has no exchange rate in local D1. */
+  const CAPTIONS = [
+    'Joint household account with Marek for bills, repairs, school trips and holidays 2027-2028',
+    'Holiday savings for the Lisbon trip with the whole family · no exchange rate',
+  ];
+  let longNames: Cookie[] = [];
+  test.beforeAll(async ({ browser }) => {
+    ({ cookies: longNames } = await sharedUser(browser, async (client) => {
+      await setBaseCurrency(client);
+      const joint = await createAccount(client, CAPTIONS[0]!, '1000');
+      const lisbon = await createAccount(client, 'Holiday savings for the Lisbon trip with the whole family', '0', {
+        currencyCode: 'EUR',
+      });
+      for (const [name, accountId, days] of [
+        ['Shared bills', joint, 2],
+        ['Flat cleaning', lisbon, 4],
+      ] as const) {
+        await client.send('POST', '/api/recurring', {
+          name,
+          accountId,
+          type: 'expense',
+          amount: '60',
+          unit: 'month',
+          interval: 1,
+          startDate: daysFromToday(days),
+        });
+      }
+    }));
+  });
+
+  for (const width of [320, 1280]) {
+    test(`at ${width}px the account captions wrap, whole, and the table does not scroll sideways`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.context().addCookies(longNames);
+      await gotoHydrated(page, '/dashboard');
+      const table = widget(page, 'Recurring').getByRole('table', { name: 'Recurring payments in the next 30 days' });
+      await expect(table.locator('tbody tr')).toHaveCount(2);
+      const wrapper = page.getByRole('region', { name: 'Recurring payments in the next 30 days' });
+      const sideways = await wrapper.evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(sideways, 'the table scrolls sideways by').toBeLessThanOrEqual(0);
+      const frame = (await wrapper.boundingBox())!;
+      for (const text of CAPTIONS) {
+        const caption = table.getByText(text, { exact: true });
+        await expect(caption).toBeVisible();
+        // The whole text is inside its box (nothing cut off on the right), and the box inside the table's.
+        expect(await caption.evaluate((el) => el.scrollWidth - el.clientWidth), `${text}: cut by`).toBeLessThanOrEqual(
+          0,
+        );
+        const box = (await caption.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(frame.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 0.5);
+        expect(box.height, `${text}: wraps onto more than one line`).toBeGreaterThan(20);
+      }
+    });
+  }
 });
 
 test('the widget links open Transactions and the month on Analytics', async ({ page }) => {

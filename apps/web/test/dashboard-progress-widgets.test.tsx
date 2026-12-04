@@ -242,6 +242,24 @@ describe('RecurringWidget', () => {
     expect(items[3]).toBe('19 Mar 2026: −USD 20.00');
   });
 
+  it('keeps each day and its state in the screen-reader list with amounts hidden, and reads "amount hidden"', async () => {
+    await page(widget(), true);
+    const days = screen.getByRole('list', { name: 'Going out by day' });
+    const items = within(days).getAllByRole('listitem');
+    // The same 8 days as with amounts shown, in the same order, each with no figure, sign or currency.
+    expect(items).toHaveLength(8);
+    for (const item of items) {
+      expect(item).toHaveTextContent('amount hidden');
+      expect(item).not.toHaveTextContent(/USD|\d+\.\d{2}|−/);
+      expect(item.querySelector('time')).toHaveAttribute('dateTime', expect.stringMatching(/^2026-0[34]-\d{2}$/));
+    }
+    const read = items.map((item) => item.textContent?.replace(/\s/g, ' ').replace(/•+/g, '').replace(/ +/g, ' '));
+    expect(read[0]).toBe('10 Mar 2026: amount hidden, overdue');
+    expect(read[1]).toBe('11 Mar 2026: amount hidden, due soon');
+    expect(read[2]).toBe('12 Mar 2026: amount hidden, due soon');
+    expect(read[3]).toBe('19 Mar 2026: amount hidden');
+  });
+
   it('says so when there are no rules, or nothing in the window', async () => {
     const { unmount } = await page(widget([]));
     expect(screen.getByRole('region', { name: 'Recurring' })).toHaveTextContent('No recurring payments yet.');

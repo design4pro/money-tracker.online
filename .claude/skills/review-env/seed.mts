@@ -217,6 +217,8 @@ if (extreme) {
   await account('hugeLoan', 'House mortgage', 'loan', 'PLN', -9876543210987);
   // A 12-digit debt on an 11-digit limit.
   await account('platinum', 'Platinum card', 'credit-card', 'PLN', -12345678901234, { limitCents: 9876543210987 });
+  // A long account name in a currency with no rate in local D1, for the recurring payments on it.
+  await account('lisbon', 'Holiday savings for the Lisbon trip with the whole family', 'saving', 'EUR', 0);
 }
 
 let transactions = 0;
@@ -459,6 +461,24 @@ if (extreme) {
     amount: '14.50',
     unit: 'day',
     startDate: today,
+  });
+  // Overdue since yesterday, so they lead the Dashboard's Recurring table: long account names under the payment's
+  // name, one in PLN and one in EUR with no rate ("… · no exchange rate").
+  await recurring({
+    name: 'Shared bills',
+    accountId: acc.joint!.id,
+    type: 'expense',
+    amount: '420.00',
+    unit: 'month',
+    startDate: addDays(today, -1),
+  });
+  await recurring({
+    name: 'Lisbon flat cleaning',
+    accountId: acc.lisbon!.id,
+    type: 'expense',
+    amount: '60.00',
+    unit: 'month',
+    startDate: addDays(today, -1),
   });
   await recurring({
     name: 'Portfolio rebalancing',
