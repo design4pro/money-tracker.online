@@ -173,6 +173,11 @@ needs these permissions:
 - Account: Workers Scripts Edit, D1 Edit, Workers KV Storage Edit, Account Settings Read.
 - Zone `money-tracker.online`: Workers Routes Edit, DNS Edit (for the Custom Domains).
 
+The workflow runs its own build and deploy commands and, before each wrangler call, checks the config wrangler will
+deploy against allowlists of the staging Worker names, D1 database and hosts written in the workflow, so a changed
+package script or config cannot point it at production. That only covers the workflow's own commands: still scope the
+token to the staging Workers and the `money-tracker-staging` database where Cloudflare allows it.
+
 The manual commands above stay the fallback (add `pnpm -F @mt/site deploy:staging` for the site).
 
 ### Branches and releases
