@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { resolveE2EPort } from '../node/e2e-port';
+import { isCI, resolveE2EPort, reuseE2EServer } from '../node/e2e-port';
 
 describe('resolveE2EPort', () => {
   let worktree: string;
@@ -94,5 +94,26 @@ describe('resolveE2EPort', () => {
     const site = () => resolveE2EPort({ pkg: '@mt/site', ciPort: 4321, env: {}, repoRoot: worktree });
     expect(site).toThrow('E2E_PORT=<port> pnpm -F @mt/site e2e e2e/<name>.spec.ts');
     expect(site).not.toThrow('TRUSTED_ORIGINS');
+  });
+});
+
+describe('isCI', () => {
+  it('is set for any value but empty, 0 or false', () => {
+    for (const CI of ['1', 'true', 'TRUE', 'yes']) expect(isCI({ CI })).toBe(true);
+    for (const CI of [undefined, '', ' ', '0', 'false', 'FALSE', 'False']) expect(isCI({ CI })).toBe(false);
+  });
+});
+
+describe('reuseE2EServer', () => {
+  it('refuses a busy port locally unless E2E_REUSE_SERVER=1', () => {
+    expect(reuseE2EServer({})).toBe(false);
+    expect(reuseE2EServer({ E2E_REUSE_SERVER: 'true' })).toBe(false);
+    expect(reuseE2EServer({ E2E_REUSE_SERVER: '1' })).toBe(true);
+    expect(reuseE2EServer({ CI: '0', E2E_REUSE_SERVER: '1' })).toBe(true);
+  });
+
+  it('never reuses a server in CI', () => {
+    expect(reuseE2EServer({ CI: 'true' })).toBe(false);
+    expect(reuseE2EServer({ CI: 'true', E2E_REUSE_SERVER: '1' })).toBe(false);
   });
 });

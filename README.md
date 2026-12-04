@@ -66,7 +66,9 @@ Needs `apps/api/.dev.vars` (see above) with `http://localhost:<port>` in `TRUSTE
 
 Outside CI the Playwright config refuses to start without `E2E_PORT`, on 5173 or 4321 (the dev servers' ports), or from
 the main checkout rather than a git worktree (`E2E_ALLOW_MAIN_CHECKOUT=1` overrides that). In CI (`CI` set to anything
-but empty, `0` or `false`) it defaults to 5173; the `e2e` job runs the same suite.
+but empty, `0` or `false`) it defaults to 5173; the `e2e` job runs the same suite. Playwright starts its own server and
+fails when something already answers on the port, since that could be another worktree's branch; set
+`E2E_REUSE_SERVER=1` to run against a server you started yourself on that port (ignored in CI).
 
 ## License
 

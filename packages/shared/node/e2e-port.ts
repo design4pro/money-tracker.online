@@ -12,14 +12,25 @@ export interface E2EPortOptions {
   pkg: '@mt/web' | '@mt/site';
   /** Port used in CI when `E2E_PORT` is unset. */
   ciPort: number;
-  env?: Record<string, string | undefined>;
+  env?: Env;
   repoRoot?: string;
 }
 
+type Env = Record<string, string | undefined>;
+
 /** `CI` counts as set unless it is empty, `0` or `false` (any case). */
-function isCI(value: string | undefined): boolean {
-  const v = value?.trim().toLowerCase();
+export function isCI(env: Env = process.env): boolean {
+  const v = env.CI?.trim().toLowerCase();
   return !!v && v !== '0' && v !== 'false';
+}
+
+/**
+ * Whether Playwright may run against a server already listening on the e2e port instead of starting its own. Only a
+ * local run with `E2E_REUSE_SERVER=1` may, for a server the caller started itself (such as `review-env up`); any
+ * other server on the port could be another worktree's branch, so by default Playwright fails on a busy port.
+ */
+export function reuseE2EServer(env: Env = process.env): boolean {
+  return !isCI(env) && env.E2E_REUSE_SERVER === '1';
 }
 
 /**
@@ -29,7 +40,7 @@ function isCI(value: string | undefined): boolean {
  */
 export function resolveE2EPort({ pkg, ciPort, env = process.env, repoRoot = REPO_ROOT }: E2EPortOptions): number {
   const raw = env.E2E_PORT?.trim();
-  if (isCI(env.CI)) return Number(raw || ciPort);
+  if (isCI(env)) return Number(raw || ciPort);
 
   const usage = [
     `Run e2e on your own port from your own worktree: E2E_PORT=<port> pnpm -F ${pkg} e2e e2e/<name>.spec.ts`,
