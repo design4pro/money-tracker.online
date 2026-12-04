@@ -31,17 +31,24 @@ node <WORKTREE>/.claude/skills/review-env/seed.mts <url> [--out <dir>] [--extrem
 It signs up through `/api/auth`, with no browser, and creates data with PLN as the base currency:
 
 - an account of every type, including zero-balance accounts, one in EUR and one in USD
-- six months of transactions
+- credit cards in every Credit utilization state: under 40%, 40 to 70% (in EUR), about 92%, over the limit, a positive
+  balance, one excluded from statistics and one archived
+- six months of transactions; several on one day have distinct times, and today has two expenses
 - two transfers, one between currencies
-- budget lines, with Transport overspent this month
-- goals: in progress, reached with a date, reached without a date, overdue, and one with no accounts
-- recurring payments, tags and payees; the four newest transactions have a payee or tags, up to all of them
+- 8 budget lines this month: Transport overspent, Gifts spent with a zero budget, Health near its limit, and some
+  spending in no line
+- goals: in progress, with no date, reached with a date, reached without a date, overdue, one with no accounts, one on
+  the EUR account (no stored rate, so its progress counts the account as zero) and one paused
+- recurring payments, up to date except one overdue; one due soon, an income and one in EUR, which the dashboard leaves
+  out of its total while no rate is stored
+- tags and payees; the four newest expenses have a payee or tags, up to all of them
 
 `--extreme` adds:
 
 - an 83-character email
 - long and unbroken names, a long payee and a long tag on the newest transactions
-- 11-digit and negative amounts
+- 11- and 12-digit and negative amounts: a card far over an 11-digit limit, a budget line, a goal and a monthly payment
+- a daily recurring payment, so the next 30 days hold more payments than the dashboard lists
 
 Signed in, headless:
 
