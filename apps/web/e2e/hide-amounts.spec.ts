@@ -454,14 +454,16 @@ test.describe('with 11-digit amounts', () => {
   /**
    * The position and size of every element in a region, rounded to whole pixels, by a tag each element gets the first
    * time it is measured, except the parts inside an amount or a share (whose text changes) and the progress bar's fill.
-   * For each amount and share, its left and right edge, of which one must stay put. And how far any amount reaches past its cell or its
-   * box.
+   * For each amount and share, its left and right edge, of which one must stay put; for an amount in Cash flow's In box
+   * (`data-slot="in-box"`), also that box's left edge, where "••••" may start instead. And how far any amount reaches
+   * past its cell or its box.
    */
   const layout = (region: Locator) =>
     region.evaluate((root) => {
       const skip = '[data-slot="money"] *, [data-slot="share"] *, [data-slot="progress-indicator"]';
       let next = Number(document.documentElement.dataset.boxNext ?? 0);
       const boxes: Record<string, number[]> = {};
+      const starts: Record<string, number> = {};
       for (const element of root.querySelectorAll<HTMLElement>('*')) {
         if (element.matches(skip)) continue;
         element.dataset.box ??= String(next++);
@@ -469,6 +471,8 @@ test.describe('with 11-digit amounts', () => {
         boxes[element.dataset.box] = element.matches('[data-slot="money"], [data-slot="share"]')
           ? [rect.left, rect.right].map(Math.round)
           : [rect.x, rect.y, rect.width, rect.height].map(Math.round);
+        const inBox = element.matches('[data-slot="money"]') && element.closest('[data-slot="in-box"]');
+        if (inBox) starts[element.dataset.box] = Math.round(inBox.getBoundingClientRect().left);
       }
       document.documentElement.dataset.boxNext = String(next);
       const spill = Math.max(
@@ -482,13 +486,14 @@ test.describe('with 11-digit amounts', () => {
           return Math.round(Math.max(inner.right - outer.right, outer.left - inner.left));
         }),
       );
-      return { boxes, spill };
+      return { boxes, starts, spill };
     });
 
   /**
    * Loads a page with amounts shown (`sidebar` gives the other pairs of `mt_sidebar`), measures a region, presses
    * Hide amounts (in the phone sheet below 768px) and measures it again. Every element that is there in both states
-   * must keep its box; an amount may change width, so it counts as moved only when neither of its edges stays put.
+   * must keep its box; an amount may change width, so it counts as moved only when neither of its edges stays put
+   * (nor, in Cash flow's In box, does it start at the box's left edge).
    * Elements that hiding removes on purpose (Budget's field, "≈", "overspent") have no box to compare.
    */
   async function expectSameLayout(
@@ -519,7 +524,11 @@ test.describe('with 11-digit amounts', () => {
     const moved = Object.entries(shown.boxes).filter(([id, box]) => {
       const other = hidden.boxes[id];
       if (!other) return false;
-      return box.length === 2 ? box[0] !== other[0] && box[1] !== other[1] : box.some((v, i) => v !== other[i]);
+      if (box.length !== 2) return box.some((v, i) => v !== other[i]);
+      // An amount in Cash flow's In box may instead start, hidden, at that box's left edge (the box itself is compared
+      // as an element of its own).
+      const atBoxStart = id in hidden.starts && other[0] === hidden.starts[id];
+      return box[0] !== other[0] && box[1] !== other[1] && !atBoxStart;
     });
     expect(moved, `${name}: elements that moved`).toEqual([]);
   }
