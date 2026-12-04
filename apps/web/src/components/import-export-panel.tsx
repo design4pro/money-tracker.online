@@ -9,6 +9,7 @@ import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { ApiError, apiSend } from '~/lib/api-client';
 import { formatCount } from '~/lib/format';
+import { cn } from '~/lib/utils';
 
 import { CSV_IMPORT_FIELDS, CSV_REQUIRED_FIELDS } from '@mt/shared';
 import type { CsvColumnMapping, CsvImportField, ImportBatchDto, ImportColumnsDto, ImportProblemDto } from '@mt/shared';
@@ -242,28 +243,29 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
         </CardContent>
       </Card>
 
-      {/* Spans the page's grid of cards, between the import and the cards after it. */}
-      <div className="col-span-full">
+      {/* Spans the page's grid of cards, between the import and the cards after it. `min-w-0` keeps the table from
+          widening that grid. */}
+      <div className="col-span-full min-w-0 @container">
         <h2 className="mb-3 text-lg font-semibold">Earlier imports</h2>
         {batches.length === 0 ? (
           <p className="text-muted-foreground">No imports yet.</p>
         ) : (
-          <Table aria-label="Earlier imports">
-            <TableHeader>
+          <Table aria-label="Earlier imports" className="table-fixed @max-3xl:block">
+            <TableHeader className="@max-3xl:hidden">
               <TableRow>
                 <TableHead scope="col">When</TableHead>
-                <TableHead scope="col" className="text-right">
-                  Transactions
+                <TableHead scope="col" className="w-28 text-right">
+                  Imported
                 </TableHead>
-                <TableHead scope="col" className="text-right">
+                <TableHead scope="col" className="w-28 text-right">
                   Still counted
                 </TableHead>
-                <TableHead scope="col">
+                <TableHead scope="col" className="w-26">
                   <span className="sr-only">Actions</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="@max-3xl:block">
               {batches.map((batch) => (
                 <BatchRow
                   key={batch.id}
@@ -285,25 +287,54 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
   );
 }
 
-/** One earlier import; its time is the reader's local one, which the server cannot know, so it appears on hydration. */
+/**
+ * List pattern (DESIGN.md, Tables): below a 48rem container each import has two lines: its time, then the two counts
+ * with their labels in caption style. The Undo button sits beside the lines. Below a 20rem container (a 320px phone)
+ * three-digit counts do not fit on one line, so "Still counted" moves to a third line.
+ */
+const LIST_ROW =
+  '@max-3xl:grid @max-3xl:grid-cols-[auto_minmax(0,1fr)_auto] @max-3xl:items-center @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
+const LIST_COUNT =
+  '@max-3xl:row-start-2 @max-3xl:p-0 @max-3xl:text-left @max-3xl:text-caption @max-3xl:text-muted-foreground';
+
+/**
+ * One earlier import; its time is the reader's local one, which the server cannot know, so it appears on hydration.
+ * An import already undone keeps a disabled button that says so.
+ */
 function BatchRow({ batch, pending, onUndo }: { batch: ImportBatchDto; pending: boolean; onUndo: () => void }) {
   const when = useLocalDateTime(batch.createdAt);
+  const undone = batch.active === 0;
+  const subject = `import of ${batch.rowCount} transactions${when === null ? '' : ` from ${when}`}`;
   return (
-    <TableRow>
-      <TableCell>
+    <TableRow className={LIST_ROW}>
+      <TableCell className="@max-3xl:col-span-2 @max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:p-0">
         <LocalDateTime value={batch.createdAt} />
       </TableCell>
-      <TableCell className="text-right tabular-nums">{formatCount(batch.rowCount)}</TableCell>
-      <TableCell className="text-right tabular-nums">{formatCount(batch.active)}</TableCell>
-      <TableCell>
+      <TableCell className={cn('text-right tabular-nums @max-3xl:col-start-1', LIST_COUNT)}>
+        <span className="hidden @max-3xl:inline">Imported </span>
+        {formatCount(batch.rowCount)}
+      </TableCell>
+      <TableCell
+        className={cn(
+          'text-right tabular-nums @max-3xl:col-start-2 @max-xs:col-span-2 @max-xs:col-start-1 @max-xs:row-start-3',
+          LIST_COUNT,
+        )}
+      >
+        <span aria-hidden="true" className="hidden px-1.5 @max-3xl:inline @max-xs:hidden">
+          ·
+        </span>
+        <span className="hidden @max-3xl:inline">Still counted </span>
+        {formatCount(batch.active)}
+      </TableCell>
+      <TableCell className="pr-3 text-right @max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:p-0 @max-3xl:pl-2 @max-xs:row-span-3">
         <Button
           variant="outline"
           size="sm"
-          disabled={pending || batch.active === 0}
-          aria-label={`Undo import of ${batch.rowCount} transactions${when === null ? '' : ` from ${when}`}`}
+          disabled={pending || undone}
+          aria-label={undone ? `Undone: ${subject}` : `Undo ${subject}`}
           onClick={onUndo}
         >
-          Undo
+          {undone ? 'Undone' : 'Undo'}
         </Button>
       </TableCell>
     </TableRow>

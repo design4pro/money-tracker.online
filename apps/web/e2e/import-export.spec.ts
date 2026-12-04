@@ -105,10 +105,31 @@ test('an import is undone from the list of earlier imports', async ({ page }) =>
   await openDataPage(page);
 
   await page.getByRole('button', { name: /^Undo import of 2 transactions/ }).click();
-  await expect(page.getByRole('button', { name: /^Undo import of 2 transactions/ })).toBeDisabled();
+  // An undone import keeps its button, disabled, and the button says why.
+  const undone = page.getByRole('button', { name: /^Undone: import of 2 transactions/ });
+  await expect(undone).toBeDisabled();
+  await expect(undone).toHaveText('Undone');
 
   await navigateTo(page, 'Transactions');
   await expect(page.getByRole('row', { name: /Lunch/ })).toHaveCount(0);
+});
+
+test.describe('on a 375px phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('the earlier imports fit the screen, with Undo fully visible', async ({ page }) => {
+    await seed(page, { imported: true });
+    await openDataPage(page);
+
+    const undo = page.getByRole('button', { name: /^Undo import of 2 transactions/ });
+    await expect(undo).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    const box = (await undo.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    // The list shows each count with its label, since the table header is hidden.
+    await expect(page.getByRole('table', { name: 'Earlier imports' })).toContainText('Imported 2');
+  });
 });
 
 test('columns with other names are mapped, and new payees and tags are created', async ({ page }) => {

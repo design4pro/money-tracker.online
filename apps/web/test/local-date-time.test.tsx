@@ -19,7 +19,7 @@ describe('formatDateTime', () => {
 });
 
 describe('LocalDateTime', () => {
-  it('renders only invisible sizers on the server, the same in every time zone', () => {
+  it('renders only invisible sizers on the server: the moment in UTC, 12 hours earlier and 14 hours later', () => {
     const html = renderToString(<LocalDateTime value={MOMENT} />);
     expect(html).toContain(`dateTime="${MOMENT}"`);
     expect(html.match(/<span/g)).toHaveLength(3);

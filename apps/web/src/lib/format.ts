@@ -127,8 +127,8 @@ export function formatDate(value: string): string {
 
 /**
  * A moment as "2 Dec 2026, 14:05", in the given time zone or the runtime's own. The server runs in UTC and the browser
- * in the reader's zone, so server-rendered markup shows a moment through `<LocalDateTime>`, which calls this only in
- * the browser.
+ * in the reader's zone, so server-rendered markup shows a moment through `<LocalDateTime>`, which calls this without a
+ * time zone only in the browser.
  */
 export function formatDateTime(value: string, timeZone?: string): string {
   const date = new Date(value);
