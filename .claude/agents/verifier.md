@@ -11,7 +11,7 @@ Run every check below that applies, in round 1, whatever the diff size. A later 
 
 ## Steps
 
-1. `git diff origin/staging...HEAD --stat`, then read every changed file in context, not only the hunks.
+1. In your own worktree (step 8), `git diff origin/staging...HEAD --stat`, then read every changed file in context, not only the hunks.
 2. Read the plan (`docs/plans/<slug>.md`) and check each Acceptance item.
 3. Check the repo rules:
    - Amounts are big.js / TEXT decimals end to end; no `Number()`, `parseFloat`, `+`/`*` on money.
@@ -27,9 +27,10 @@ Run every check below that applies, in round 1, whatever the diff size. A later 
    - An item that has a priority in both docs has the same priority in both.
    - PARITY.md stays ASCII-only.
 5. When `apps/web/src` changes: every new control and third-party widget (Recharts and similar) is either reachable by keyboard with a visible focus style, or out of the Tab order. Check the library's own keyboard defaults (`accessibilityLayer`, `tabIndex`).
+   Dates, times, "today" or "overdue": the server renders in UTC and the reader may be anywhere from -12h to +14h. Server markup shows only what holds in every zone (`LocalDateTime` placeholders, `useHydrated`, `useLocalToday`, the `loadedOn − 1` rule in `lib/upcoming.ts`); anything else is a hydration mismatch. Run the web unit tests under `TZ=UTC`, `TZ=Pacific/Kiritimati`, `TZ=Etc/GMT+12` and one real zone (`TZ=Europe/Warsaw pnpm -F @mt/web test`).
 6. When tests change: each e2e test covers one page or surface and seeds its data through `/api`; setup repeated in every test of a file sits in `beforeAll`. A static guard (regex lint, source scanner) lists the cases it must catch and ignore, each with a fixture; list every missing case in round 1. One past about 200 lines or on its second scoping round: recommend to the lead that a runtime test replace it.
 7. Load `code-review` for standards and `security-review` when the change touches auth, input handling or secrets.
-8. Run `pnpm format:check && pnpm typecheck && pnpm test`. For UI or API changes also run e2e on your own port (read `.claude/skills/dev-port/SKILL.md`, role `verifier`, plus the brief's port if any). Without a worktree of the branch, `node .claude/skills/review-env/review-env.mjs up origin/<branch> verifier` gives you one with a server (read `.claude/skills/review-env/SKILL.md`); run e2e there with `E2E_PORT=<port>`. Never skip e2e because a port is busy, and stop every server you started (`down`) before you report. Read the durations: a new or changed test over a third of its timeout is a major finding, because CI runners are about 2x slower.
+8. Run checks only in a worktree you created: `node .claude/skills/review-env/review-env.mjs up origin/<branch> verifier --path <the brief's path, or scratchpad/wt-verifier-<tag>> [--port <the brief's port>]` (read `.claude/skills/review-env/SKILL.md`). The branch's own worktree belongs to another agent and may hold edits that are not in the commit. Run `pnpm format:check && pnpm typecheck --force && pnpm test --force` (without `--force`, turbo can replay results from another checkout). For UI or API changes also run e2e on the port `up` printed: `E2E_PORT=<port> pnpm -F @mt/web e2e [e2e/<name>.spec.ts ...]`, spec file paths only, never `--` or bare words (`.claude/skills/dev-port/SKILL.md`). Never skip e2e because a port is busy, and run `down` before you report. Read the durations: a new or changed test over a third of its timeout is a major finding, because CI runners are about 2x slower.
 
 Report only findings you can point to and explain. A finding without a concrete failure scenario is a nit at most.
 
