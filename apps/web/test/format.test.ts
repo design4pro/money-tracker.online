@@ -66,6 +66,24 @@ describe('formatMoney', () => {
     expect(formatMoney({ amount: '', currency: 'BTC!' })).toBe(NO_AMOUNT);
   });
 
+  it('with `exact`, keeps every written decimal, padded to the currency, as the field holds it', () => {
+    expect(formatMoney({ amount: '1400.125', currency: 'PLN', exact: true })).toBe(nb('PLN 1,400.125'));
+    expect(formatMoney({ amount: '430', currency: 'PLN', exact: true })).toBe(nb('PLN 430.00'));
+    expect(formatMoney({ amount: '987654321098.765', currency: 'PLN', exact: true })).toBe(
+      nb('PLN 987,654,321,098.765'),
+    );
+    expect(formatMoney({ amount: '0.123456789012345678', currency: 'USD', exact: true })).toBe(
+      nb('USD 0.123456789012345678'),
+    );
+    expect(formatMoney({ amount: '-1234.5', currency: 'JPY', exact: true })).toBe(`${MINUS}${nb('JPY 1,234.5')}`);
+    expect(formatMoney({ amount: '0.10', currency: 'BTC!', exact: true })).toBe(nb('BTC! 0.10'));
+    expect(formatMoney({ amount: 'abc', currency: 'USD', exact: true })).toBe(NO_AMOUNT);
+    for (const amount of ['1400.125', '430', '987654321098.765', '0.5', '12345678901.23']) {
+      const shown = formatMoney({ amount, currency: 'PLN', exact: true }).replace(/^PLN\u00a0/, '');
+      expect(shown.replaceAll(',', '')).toBe(amountForInput(amount, 'PLN'));
+    }
+  });
+
   it('keeps every decimal of a non-ISO code, in the same layout', () => {
     expect(formatMoney({ amount: '0.00012345', currency: 'BTC!' })).toBe(nb('BTC! 0.00012345'));
     expect(formatMoney({ amount: '-1234.5', currency: 'BTC!' })).toBe(`${MINUS}${nb('BTC! 1,234.5')}`);
