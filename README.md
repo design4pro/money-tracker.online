@@ -57,9 +57,16 @@ pnpm -F @mt/web dev          # http://localhost:5173, starts the API Worker alon
 
 ### End-to-end tests
 
-`pnpm -F @mt/web e2e` runs Playwright against `vite dev` (it migrates the local D1 first). Install the browser once with
+`E2E_PORT=<port> pnpm -F @mt/web e2e e2e/<name>.spec.ts` runs Playwright against its own `vite dev` on `<port>` (it
+migrates the local D1 first); leave out the spec paths to run the whole suite. Install the browser once with
 `pnpm -F @mt/web exec playwright install chromium`, or point `PLAYWRIGHT_CHROMIUM_PATH` at an existing Chromium.
-Needs `apps/api/.dev.vars` (see above). CI runs the same suite in the `e2e` job.
+Needs `apps/api/.dev.vars` (see above) with `http://localhost:<port>` in `TRUSTED_ORIGINS`, or sign-in fails with
+"Invalid origin". `node .claude/skills/dev-port/dev-port.mjs <role>` prints a free port and adds it there, copying
+`.dev.vars` from the example first when it is missing.
+
+Outside CI the Playwright config refuses to start without `E2E_PORT`, on 5173 or 4321 (the dev servers' ports), or from
+the main checkout rather than a git worktree (`E2E_ALLOW_MAIN_CHECKOUT=1` overrides that). In CI (`CI` set to anything
+but empty, `0` or `false`) it defaults to 5173; the `e2e` job runs the same suite.
 
 ## License
 
@@ -191,9 +198,9 @@ Astro 7 with the Cloudflare adapter and React components copied from shadcn/ui (
 
 ```sh
 pnpm -F @mt/site dev
-pnpm -F @mt/site e2e                # Playwright with axe (WCAG 2.2 AA, light and dark)
-pnpm -F @mt/site deploy             # https://money-tracker.online
-pnpm -F @mt/site deploy:staging     # https://site-staging.money-tracker.online
+E2E_PORT=<port> pnpm -F @mt/site e2e e2e/<name>.spec.ts   # Playwright with axe (WCAG 2.2 AA, light and dark)
+pnpm -F @mt/site deploy                                   # https://money-tracker.online
+pnpm -F @mt/site deploy:staging                           # https://site-staging.money-tracker.online
 ```
 
 Staging reuses its existing KV namespace for the adapter's `SESSION` binding (pinned by id in `apps/site/wrangler.jsonc`); the first production deploy creates one, which should then be pinned the same way. The app stays on `app.money-tracker.online`.

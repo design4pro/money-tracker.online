@@ -1,7 +1,8 @@
 # Copy to .dev.vars for `wrangler dev`. In production set the secret with `wrangler secret put BETTER_AUTH_SECRET`.
 BETTER_AUTH_SECRET=change-me-to-at-least-32-random-characters
 BASE_URL=http://localhost:5173
-# Origin of the web app (it proxies /api to this Worker); 5173 is `vite dev` in apps/web.
+# Origins of the web app (it proxies /api to this Worker), comma-separated; 5173 is `vite dev` in apps/web.
+# An e2e run on E2E_PORT=<port> needs http://localhost:<port> here too (.claude/skills/dev-port/dev-port.mjs adds it).
 TRUSTED_ORIGINS=http://localhost:5173
 
 # Optional: each feature switches on only when its values are set (see README, "Email and social sign-in").

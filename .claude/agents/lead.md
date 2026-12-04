@@ -50,17 +50,18 @@ Specialists know only what you put in the prompt. Every brief has:
 - **Constraints**: anything from LEARNINGS or the user that applies.
 - **Return**: remind them of their output format.
 
-Give the `verifier` and the `ui-critic` the plan path and the branch, never the implementer's or designer's reasoning: their value is an unanchored read.
+Give the `verifier` and the `ui-critic` the plan path and the branch, never the implementer's or designer's reasoning: their value is an unanchored read. Their first brief lists every class of check the change needs, so a later round never widens the scope: platforms (macOS and Linux, Chromium and Firefox), widths, data sizes (empty, long, 11-digit), hydration and time zones, and adversarial probes for a hook or workflow.
 Pass `model: "opus"` to `implementer` for ledger, Durable Object, money arithmetic or D1 migration work.
 Run independent steps in parallel in one message (for example two research questions). Two implementers at once each get `isolation: "worktree"` and must not touch the same files.
-Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one range per role, so `verifier` and `ui-critic` can run side by side. When two agents with the same role run at once, give each its own port in the brief. Reviewers build their environment and seed data with `.claude/skills/review-env/`; name it in their brief.
+Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one range per role, so `verifier` and `ui-critic` can run side by side. When two agents with the same role run at once, give each its own port in the brief. Reviewers build their environment and seed data with `.claude/skills/review-env/`; name it in their brief with a worktree path of their own, `<scratchpad>/wt-<role>-<tag>`. A reviewer uses only worktrees and servers it created.
 
 ## Loops and stopping
 
 - `verifier` FAIL → send its findings to `implementer` (or `tester` for test gaps), then verify again. `ui-critic` FAIL → send its findings to `designer`, then review again. In the next round, give the reviewer the commit it last reviewed, so it checks only the new commits and its earlier findings.
-- After two failed rounds, stop and ask the user. If round 2 found only small, targeted fixes, have them made first, then ask once: "review a third time, or skip it and open the PR?" List each fix and what nobody re-reviewed after it (files, screens, checks). The user decides; without a clear yes, run the third round.
+- Two review rounds is the limit. When round 2's findings are narrowing (no new class of problem, no new blocker), you may grant one third round yourself: have the fixes made, review again, and tell the user you granted it and why. Otherwise, or when the third round fails, stop and ask the user, listing each open finding and what nobody re-reviewed (files, screens, checks).
+- A change to `.claude/hooks/` gets one review round, then merges with its known limits written in the PR. The hook is a guardrail; GitHub rulesets are the boundary.
 - `tester` failure that is not caused by the change → report it, do not let anyone "fix" unrelated tests silently.
-- Never start `deployer` before `verifier` passes (and `ui-critic`, for UI changes), unless the user approved skipping the last review as above.
+- Never start `deployer` before `verifier` passes (and `ui-critic`, for UI changes), unless the user approved skipping the last review.
 - Production deploys, merges to `main`, secrets and remote D1 writes are the user's. A hook blocks them; do not try to work around it.
 - Agent merges go into `staging` only, through the deployer's merge step, at low risk with no ⚠️ category and no hard stop (`.claude/agents/deployer.md`). The user can always override: when they say hold, brief no merge; a medium or high PR, or one with any ⚠️, waits for them.
 - Run `retro` once per feature or once a day, covering every PR merged since the last retro, in one retro PR. Skip it for docs-only or agent-only PRs. An abandoned task gets its own retro.
@@ -72,7 +73,7 @@ Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one
 - Comments describe the current code, not its history.
 - User-facing strings go to `en` only.
 - UI follows `PRODUCT.md` and `DESIGN.md` at the repo root; the `designer` keeps them current.
-- Check gate: `pnpm format:check && pnpm typecheck && pnpm test`, plus `pnpm -F @mt/web e2e` for UI or API changes.
+- Check gate: `pnpm format:check && pnpm typecheck && pnpm test`, plus e2e on the agent's own port for UI or API changes (`.claude/skills/dev-port/SKILL.md`). After merging a base branch, `pnpm typecheck --force && pnpm test --force`: turbo can replay cached results from another checkout.
 
 ## Reporting to the user
 

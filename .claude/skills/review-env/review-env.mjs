@@ -6,9 +6,13 @@
 // `--port` is a preference: when something already listens there, dev-port picks a free port instead.
 //   node .claude/skills/review-env/review-env.mjs down <path> [--keep-worktree]
 //
-// `up` on an existing worktree moves it to the ref and restarts its server, so a follow-up round reuses the install.
+// `up` writes an owner marker (<path>/.design-review/env/owner.json) into every worktree it creates. Run again on a
+// path it created for the same role, it moves the worktree to the ref and restarts its server, so a follow-up round
+// reuses the install. It refuses any other existing path, and `down` refuses a path without the marker, so an agent
+// never runs in, stops or removes a worktree another agent made by hand.
 // Logs and the server record go to <path>/.design-review/env/ (git-ignored). `.dev.vars` is never printed.
 import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -52,6 +56,18 @@ function logged(cmd, argv, cwd, log) {
 
 function tail(file) {
   return readFileSync(file, 'utf8').trimEnd().split('\n').slice(-30).join('\n');
+}
+
+/** The marker `up` writes into a worktree it creates; its absence means another agent made the path. */
+const ownerFile = (path) => join(path, '.design-review/env/owner.json');
+
+function readOwner(path) {
+  try {
+    const owner = JSON.parse(readFileSync(ownerFile(path), 'utf8'));
+    return owner.createdBy === 'review-env' ? owner : null;
+  } catch {
+    return null;
+  }
 }
 
 const alive = (pid) => {
@@ -130,17 +146,26 @@ async function up(ref, role) {
     .replace(/^origin\//, '')
     .replace(/[^\w.-]+/g, '-')
     .slice(0, 40);
-  const path = resolve(opts.path ?? join(tmpdir(), 'mt-review', `wt-${role}-${tag}`));
+  // The default path is unique per run, so two reviewers of the same branch never share one.
+  const path = resolve(opts.path ?? join(tmpdir(), 'mt-review', `wt-${role}-${tag}-${randomBytes(3).toString('hex')}`));
+  const env = join(path, '.design-review/env');
 
-  if (existsSync(join(path, '.git'))) {
+  if (existsSync(path)) {
+    const owner = readOwner(path);
+    if (!owner) fail(`${path} exists and review-env did not create it; it may be another agent's. Pick a new --path.`);
+    if (owner.role !== role)
+      fail(`${path} belongs to a ${owner.role} review; pick a new --path for your own ${role} worktree.`);
     await stopServer(path);
     git(path, 'checkout', '--quiet', '--detach', sha);
   } else {
     mkdirSync(dirname(path), { recursive: true });
     git(here, 'worktree', 'add', '--quiet', '--detach', path, sha);
+    mkdirSync(env, { recursive: true });
+    writeFileSync(
+      ownerFile(path),
+      JSON.stringify({ createdBy: 'review-env', role, created: new Date().toISOString() }),
+    );
   }
-  const env = join(path, '.design-review/env');
-  mkdirSync(env, { recursive: true });
 
   const vars = writeDevVars(main, path);
   logged('pnpm', ['install', '--frozen-lockfile'], path, join(env, 'install.log'));
@@ -190,6 +215,8 @@ async function down(target) {
   if (!target) fail('Usage: review-env.mjs down <path> [--keep-worktree]');
   if (!existsSync(target)) fail(`${target} does not exist.`);
   const path = realpathSync(target);
+  if (!readOwner(path))
+    fail(`${path} has no review-env owner marker; review-env did not create it, so it leaves it alone.`);
   await stopServer(path);
   if (opts['keep-worktree']) return console.log(`Stopped the server in ${path}.`);
   const main = realpathSync(dirname(git(path, 'rev-parse', '--path-format=absolute', '--git-common-dir')));
