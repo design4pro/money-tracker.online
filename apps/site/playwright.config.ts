@@ -1,6 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
-const PORT = 4321;
+import { resolveE2EPort } from '@mt/shared/e2e-port';
+
+// Local runs need their own E2E_PORT; CI defaults to 4321.
+const PORT = resolveE2EPort({ pkg: '@mt/site', ciPort: 4321 });
 
 export default defineConfig({
   testDir: './e2e',

@@ -1,7 +1,10 @@
 import { defineConfig } from '@playwright/test';
 
-// Override with E2E_PORT when 5173 is taken; the port must be in the API's TRUSTED_ORIGINS (apps/api/.dev.vars).
-const PORT = Number(process.env.E2E_PORT ?? 5173);
+import { resolveE2EPort } from '@mt/shared/e2e-port';
+
+// Local runs need their own E2E_PORT (CI defaults to 5173); the port must be in the API's TRUSTED_ORIGINS
+// (apps/api/.dev.vars).
+const PORT = resolveE2EPort({ pkg: '@mt/web', ciPort: 5173 });
 
 /** Specs about what Firefox does differently, such as restoring typed text into a field on reload. */
 const FIREFOX_SPECS = /\.firefox\.spec\.ts$/;
