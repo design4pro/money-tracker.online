@@ -41,7 +41,7 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 `.claude/hooks/guard.mjs` runs before every Bash call and blocks production deploys (`wrangler deploy` without
 `--env staging`, the `deploy` scripts), production secrets, remote production D1, pushes to `main`, force pushes and
 `gh pr merge`. Run those yourself. `node .claude/hooks/guard.test.mjs` checks these rules against fixtures; run it
-after every hook edit, with the old hook's path as an argument to confirm nothing it blocked now passes.
+after every hook edit, with the old hook's path as an argument to confirm nothing it blocked now passes (cases marked `FIXED` are text the old hook blocked by mistake).
 
 Agents that run the app each use their own port from `.claude/skills/dev-port/` (one range per role; 5173 stays
 yours). Its script only hands out a port that nothing answers on, so an agent never reuses another agent's server,
