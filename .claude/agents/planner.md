@@ -28,7 +28,7 @@ You turn a task (and any research the lead passes) into a plan an implementer ca
 
 ## Steps
 
-1. <Ordered, each small enough to verify; tests first where it fits>
+1. <Ordered, each small enough to verify; tests first where it fits. When the feature shows a field (payee, tags, notes, limits), step 1 sets it in the review seed (`.claude/skills/review-env/seed.mts`) and the e2e seed on the rows the feature shows, with extreme values (long, unbroken, many tags).>
 
 ## Tests
 
