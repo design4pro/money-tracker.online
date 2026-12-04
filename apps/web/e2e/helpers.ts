@@ -18,11 +18,17 @@ export async function openSignUp(page: Page): Promise<void> {
   }).toPass();
 }
 
-/** Collects console messages about hydration, which would mean the server and the browser rendered differently. */
+/**
+ * Collects console messages and uncaught page errors about hydration, which would mean the server and the browser
+ * rendered differently. React reports a text mismatch ("Hydration failed ...") as a page error, not on the console.
+ */
 export function watchHydration(page: Page): string[] {
   const messages: string[] = [];
   page.on('console', (message) => {
     if (/hydrat/i.test(message.text())) messages.push(message.text());
+  });
+  page.on('pageerror', (error) => {
+    if (/hydrat/i.test(error.message)) messages.push(error.message);
   });
   return messages;
 }

@@ -1,5 +1,6 @@
 import { useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
+import { LocalDateTime, useLocalDateTime } from '~/components/local-date-time';
 import { Button, buttonVariants } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Input } from '~/components/ui/input';
@@ -7,7 +8,7 @@ import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { ApiError, apiSend } from '~/lib/api-client';
-import { formatCount, formatDateTime } from '~/lib/format';
+import { formatCount } from '~/lib/format';
 
 import { CSV_IMPORT_FIELDS, CSV_REQUIRED_FIELDS } from '@mt/shared';
 import type { CsvColumnMapping, CsvImportField, ImportBatchDto, ImportColumnsDto, ImportProblemDto } from '@mt/shared';
@@ -264,32 +265,47 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
             </TableHeader>
             <TableBody>
               {batches.map((batch) => (
-                <TableRow key={batch.id}>
-                  <TableCell>{formatDateTime(batch.createdAt)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatCount(batch.rowCount)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatCount(batch.active)}</TableCell>
-                  <TableCell>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={pending || batch.active === 0}
-                      aria-label={`Undo import of ${batch.rowCount} transactions from ${formatDateTime(batch.createdAt)}`}
-                      onClick={() =>
-                        run(async () => {
-                          await apiSend('POST', `/api/import/batches/${batch.id}/undo`);
-                          await onChanged();
-                        })
-                      }
-                    >
-                      Undo
-                    </Button>
-                  </TableCell>
-                </TableRow>
+                <BatchRow
+                  key={batch.id}
+                  batch={batch}
+                  pending={pending}
+                  onUndo={() =>
+                    run(async () => {
+                      await apiSend('POST', `/api/import/batches/${batch.id}/undo`);
+                      await onChanged();
+                    })
+                  }
+                />
               ))}
             </TableBody>
           </Table>
         )}
       </div>
     </>
+  );
+}
+
+/** One earlier import; its time is the reader's local one, which the server cannot know, so it appears on hydration. */
+function BatchRow({ batch, pending, onUndo }: { batch: ImportBatchDto; pending: boolean; onUndo: () => void }) {
+  const when = useLocalDateTime(batch.createdAt);
+  return (
+    <TableRow>
+      <TableCell>
+        <LocalDateTime value={batch.createdAt} />
+      </TableCell>
+      <TableCell className="text-right tabular-nums">{formatCount(batch.rowCount)}</TableCell>
+      <TableCell className="text-right tabular-nums">{formatCount(batch.active)}</TableCell>
+      <TableCell>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={pending || batch.active === 0}
+          aria-label={`Undo import of ${batch.rowCount} transactions${when === null ? '' : ` from ${when}`}`}
+          onClick={onUndo}
+        >
+          Undo
+        </Button>
+      </TableCell>
+    </TableRow>
   );
 }
