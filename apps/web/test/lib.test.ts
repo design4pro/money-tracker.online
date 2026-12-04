@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseAliases } from '~/lib/aliases';
-import { parseCreditLimit, usesCreditLimit } from '~/lib/credit-limit';
+import { missingRateMessage, parseCreditLimit, usesCreditLimit } from '~/lib/credit-limit';
 import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest, toSlices } from '~/lib/shares';
@@ -249,6 +249,21 @@ describe('credit limit', () => {
     expect(parseCreditLimit('-1')).toBeNull();
     expect(parseCreditLimit('abc')).toBeNull();
     expect(parseCreditLimit('1,500.00')).toBeNull();
+  });
+
+  it('puts a missing exchange rate in plain words, naming both currencies and what cannot be saved', () => {
+    expect(missingRateMessage('no exchange rate EUR/PLN on or before 2026-12-04; send refAmount')).toBe(
+      'There is no EUR to PLN exchange rate yet, so the opening balance cannot be saved. Try again tomorrow.',
+    );
+    for (const message of [
+      'no exchange rate EUR/PLN on or before 2026-12-04; send refCreditLimit',
+      'no exchange rate EUR/PLN on or before 2026-12-04',
+    ]) {
+      expect(missingRateMessage(message)).toBe(
+        'There is no EUR to PLN exchange rate yet, so the credit limit cannot be saved. Try again tomorrow.',
+      );
+    }
+    expect(missingRateMessage('unknown currency')).toBeUndefined();
   });
 });
 
