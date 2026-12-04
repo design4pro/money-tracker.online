@@ -1,5 +1,5 @@
 import { SpendingStructure, TrendChart } from '~/components/charts';
-import { Money } from '~/components/money';
+import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { DISPLAY_LOCALE, formatDate } from '~/lib/format';
@@ -22,9 +22,18 @@ function Bar({ percent, color = 'bg-primary' }: { percent: number; color?: strin
   );
 }
 
-/** The second line of a month in the list layout: quieter, smaller figures. */
-const MONTH_DETAIL =
-  'text-right @max-[34.5rem]:row-start-2 @max-[34.5rem]:p-0 @max-[34.5rem]:text-caption @max-[34.5rem]:text-muted-foreground';
+/**
+ * A figure of a month in the list layout: its own line, the label on the left and the amount on the right. In and Out
+ * are quieter and smaller than the net result.
+ */
+const MONTH_LINE =
+  'text-right @max-[41.5rem]:flex @max-[41.5rem]:justify-between @max-[41.5rem]:gap-3 @max-[41.5rem]:p-0';
+const MONTH_DETAIL = `${MONTH_LINE} @max-[41.5rem]:text-caption @max-[41.5rem]:text-muted-foreground`;
+
+/** The name of a figure, shown only in the list layout, where the header row is hidden. */
+function LineLabel({ children }: { children: string }) {
+  return <span className="hidden text-muted-foreground @max-[41.5rem]:inline">{children}</span>;
+}
 
 /** Category names by id, with "No category" for spending without one. */
 function categoryName(categories: CategoryDto[]) {
@@ -64,62 +73,62 @@ export function CashFlowCard({
       <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
         <TrendChart months={chartMonths} currency={currency} className={chartClassName} />
         {/*
-          The columns have fixed widths (table-fixed), so showing or hiding amounts moves nothing. Amounts get 8.75rem,
-          the net worth 11rem (its header's width); the month takes the free width, or 9rem once the bars show and take
-          it instead. Each extra column shows only where the month still fits beside it: the net worth from 48rem, the
-          bars from 58rem. Below 34.5rem not even the month and three amounts fit, so each month becomes two lines:
-          month and net, then money in and out, with the amounts in a 9rem column.
+          The columns have fixed widths (table-fixed), so showing or hiding amounts moves nothing. Amounts, the net
+          worth included, get 11rem, room for 11 digits at the 12px floor of `fit`. The month takes the free width, or
+          9rem once the bars show and take it instead. Each extra column shows only where the month still fits beside
+          it: the net worth from 52.5rem, the bars from 62.5rem. Below 41.5rem not even the month and three amounts
+          fit, so each month becomes four lines: the month, then In, Out and Net, each with its label on the left and
+          its amount on the right; the column names then stay for screen readers only. The table stops at 72rem, so on
+          a wide screen the bars (at most about 19rem) stay next to their figures.
         */}
-        <Table aria-label="Income and expenses by month" className="table-fixed @max-[34.5rem]:block">
-          <TableHeader className="@max-[34.5rem]:hidden">
+        <Table aria-label="Income and expenses by month" className="table-fixed max-w-6xl @max-[41.5rem]:block">
+          <TableHeader className="@max-[41.5rem]:sr-only">
             <TableRow>
-              <TableHead scope="col" className="w-36 @max-[58rem]:w-auto">
+              <TableHead scope="col" className="w-36 @max-[62.5rem]:w-auto">
                 Month
               </TableHead>
-              <TableHead scope="col" className="w-35 text-right">
+              <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
                 Income
               </TableHead>
-              <TableHead scope="col" className="w-35 text-right">
+              <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
                 Expenses
               </TableHead>
-              <TableHead scope="col" className="w-35 text-right">
+              <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
                 Net
               </TableHead>
-              <TableHead scope="col" className="w-44 text-right @max-3xl:hidden">
+              <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right @max-[52.5rem]:hidden`}>
                 Net worth at month end
               </TableHead>
-              <TableHead scope="col" className="@max-[58rem]:hidden">
+              <TableHead scope="col" className="@max-[62.5rem]:hidden">
                 Income and expenses
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody className="@max-[34.5rem]:block">
+          <TableBody className="@max-[41.5rem]:block">
             {[...overview.trend].reverse().map((m) => (
               <TableRow
                 key={m.month}
-                className="@max-[34.5rem]:grid @max-[34.5rem]:grid-cols-[minmax(0,1fr)_9rem] @max-[34.5rem]:gap-x-3 @max-[34.5rem]:py-2"
+                className="@max-[41.5rem]:grid @max-[41.5rem]:grid-cols-[minmax(0,1fr)] @max-[41.5rem]:gap-y-0.5 @max-[41.5rem]:py-2"
               >
-                <TableHead
-                  scope="row"
-                  className="@max-[34.5rem]:col-start-1 @max-[34.5rem]:row-start-1 @max-[34.5rem]:h-auto @max-[34.5rem]:p-0"
-                >
+                <TableHead scope="row" className="@max-[41.5rem]:row-start-1 @max-[41.5rem]:h-auto @max-[41.5rem]:p-0">
                   {monthLabel(m.month)}
                 </TableHead>
-                <TableCell className={`${MONTH_DETAIL} @max-[34.5rem]:col-start-1 @max-[34.5rem]:text-left`}>
-                  <span className="hidden @max-[34.5rem]:inline">In </span>
-                  <Money amount={m.income} currency={currency} />
+                <TableCell className={`${MONTH_DETAIL} @max-[41.5rem]:row-start-2`}>
+                  <LineLabel>In</LineLabel>
+                  <Money amount={m.income} currency={currency} fit={AMOUNT_BOX} />
                 </TableCell>
-                <TableCell className={`${MONTH_DETAIL} @max-[34.5rem]:col-start-2`}>
-                  <span className="hidden @max-[34.5rem]:inline">Out </span>
-                  <Money amount={m.expense} currency={currency} />
+                <TableCell className={`${MONTH_DETAIL} @max-[41.5rem]:row-start-3`}>
+                  <LineLabel>Out</LineLabel>
+                  <Money amount={m.expense} currency={currency} fit={AMOUNT_BOX} />
                 </TableCell>
-                <TableCell className="text-right @max-[34.5rem]:col-start-2 @max-[34.5rem]:row-start-1 @max-[34.5rem]:p-0">
-                  <Money amount={m.net} currency={currency} change />
+                <TableCell className={`${MONTH_LINE} @max-[41.5rem]:row-start-4`}>
+                  <LineLabel>Net</LineLabel>
+                  <Money amount={m.net} currency={currency} change fit={AMOUNT_BOX} />
                 </TableCell>
-                <TableCell className="text-right @max-3xl:hidden">
-                  <Money amount={worthOf.get(m.month) ?? '0'} currency={currency} />
+                <TableCell className="text-right @max-[52.5rem]:hidden">
+                  <Money amount={worthOf.get(m.month) ?? '0'} currency={currency} fit={AMOUNT_BOX} />
                 </TableCell>
-                <TableCell className="@max-[58rem]:hidden">
+                <TableCell className="@max-[62.5rem]:hidden">
                   <Bar percent={barPercent(m.income, trendMax)} color="bg-chart-income" />
                   <Bar percent={barPercent(m.expense, trendMax)} color="bg-chart-expense" />
                 </TableCell>
@@ -171,7 +180,8 @@ export function SpendingCard({
             <SpendingStructure slices={slices} currency={currency} />
             {/*
               Fixed widths (table-fixed), so showing or hiding amounts moves nothing. The bar takes the free width and
-              sits next to its amount; below 36rem the bar goes and the category takes the free width.
+              sits next to its amount; below 36rem the bar goes and the category takes the free width. The amount's
+              column has room for 11 digits at the 12px floor of `fit`.
             */}
             <Table aria-label="Spending by category" className="table-fixed">
               <TableHeader>
@@ -182,7 +192,7 @@ export function SpendingCard({
                   <TableHead scope="col" className="@max-xl:hidden">
                     Share of the largest
                   </TableHead>
-                  <TableHead scope="col" className="w-36 text-right">
+                  <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
                     Spent
                   </TableHead>
                 </TableRow>
@@ -190,14 +200,17 @@ export function SpendingCard({
               <TableBody>
                 {overview.byCategory.map((row) => (
                   <TableRow key={row.categoryId ?? 'none'}>
-                    <TableCell className="truncate" title={name(row.categoryId)}>
-                      {name(row.categoryId)}
+                    {/* Like the legend: one line with "…" from 768px, two lines on a phone, which has no tooltip. */}
+                    <TableCell title={name(row.categoryId)}>
+                      <span className="block truncate max-md:line-clamp-2 max-md:whitespace-normal max-md:wrap-break-word">
+                        {name(row.categoryId)}
+                      </span>
                     </TableCell>
                     <TableCell className="@max-xl:hidden">
                       <Bar percent={barPercent(row.amount, topSpending)} />
                     </TableCell>
                     <TableCell className="text-right">
-                      <Money amount={row.amount} currency={currency} />
+                      <Money amount={row.amount} currency={currency} fit={AMOUNT_BOX} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -226,29 +239,51 @@ export function DashboardView({
 
   return (
     <>
-      <section aria-label="Summary" className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: 'Net worth', amount: overview.netWorth },
-          { label: 'Income', amount: totals.income },
-          { label: 'Expenses', amount: totals.expense },
-          { label: 'Net result', amount: totals.net, change: true },
-        ].map(({ label, amount, change }) => (
-          <Card key={label} variant="layer" role="group" aria-label={label} className="@container min-w-0">
-            <CardHeader>
-              <p className="text-sm text-muted-foreground">{label}</p>
-            </CardHeader>
-            {/* The figure scales with the card, so seven-digit amounts with a currency code still fit on one line. */}
-            <CardContent className="text-[clamp(1.125rem,8cqi,1.75rem)] leading-tight font-semibold">
-              <Money amount={amount} currency={currency} change={change} />
-            </CardContent>
-          </Card>
-        ))}
-      </section>
+      {/*
+        Columns by the content's width, not the window's: four only where each card is at least 15rem wide, two where
+        each is at least 11rem.
+      */}
+      <div className="mb-8 @container">
+        <section
+          aria-label="Summary"
+          className="grid grid-cols-1 gap-4 @min-[23rem]:grid-cols-2 @min-[63rem]:grid-cols-4"
+        >
+          {[
+            { label: 'Net worth', amount: overview.netWorth },
+            { label: 'Income', amount: totals.income },
+            { label: 'Expenses', amount: totals.expense },
+            { label: 'Net result', amount: totals.net, change: true },
+          ].map(({ label, amount, change }) => (
+            <Card key={label} variant="layer" role="group" aria-label={label} className="@container min-w-0">
+              <CardHeader>
+                <p className="text-sm text-muted-foreground">{label}</p>
+              </CardHeader>
+              {/*
+                The figure scales with the card. A long amount shrinks further, by its length, to fit the card's width
+                less its 2rem of padding, but never below 14px. From a 15rem card 12 digits fit on one line at 14px. A
+                narrower card always keeps room for two lines, amounts shown or hidden, and a long amount breaks after
+                its currency code. The line keeps the height of the usual size, so hiding amounts moves nothing.
+              */}
+              <CardContent className="text-[clamp(1.125rem,8cqi,1.75rem)] leading-tight font-semibold @max-[15rem]:min-h-[calc(2lh+2rem)]">
+                <Money
+                  amount={amount}
+                  currency={currency}
+                  change={change}
+                  fit="calc(100cqi - 2rem)"
+                  fitMin="14px"
+                  wrap
+                />
+              </CardContent>
+            </Card>
+          ))}
+        </section>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <CashFlowCard overview={overview} title={`Last ${overview.trend.length} months`} className="lg:col-span-2" />
 
-        <Card variant="layer" aria-labelledby="recent" className="min-w-0">
+        {/* As tall as its rows: beside the taller cash flow card it does not stretch into an empty panel. */}
+        <Card variant="layer" aria-labelledby="recent" className="min-w-0 self-start">
           <CardHeader>
             <CardTitle role="heading" aria-level={2} id="recent" className="text-lg">
               Recent transactions
@@ -258,21 +293,27 @@ export function DashboardView({
             {recent.length === 0 ? (
               <p className="text-sm text-muted-foreground">No transactions yet.</p>
             ) : (
+              // The amount has a 7.5rem column, so hiding amounts leaves the text beside it as wide as it was. Each
+              // item has two lines (the text and its date); a long amount may take both. Both columns stretch to the
+              // item's height, so the amount's box is as tall whether it shows, wraps or is hidden.
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 text-sm">
                 {recent.map((t) => (
-                  <li key={t.id} className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 flex-1">
+                  <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3">
+                    <span className="min-w-0">
                       <span className="block truncate">{t.note ?? name(t.categoryId)}</span>
                       <time dateTime={t.time} className="text-caption text-muted-foreground">
                         {formatDate(t.time)}
                       </time>
                     </span>
-                    <Money
-                      amount={t.amount}
-                      currency={t.currencyCode}
-                      flow={t.type === 'income' ? 'in' : 'out'}
-                      className="shrink-0"
-                    />
+                    <span className="text-right">
+                      <Money
+                        amount={t.amount}
+                        currency={t.currencyCode}
+                        flow={t.type === 'income' ? 'in' : 'out'}
+                        fit="7.5rem"
+                        wrap
+                      />
+                    </span>
                   </li>
                 ))}
               </ul>

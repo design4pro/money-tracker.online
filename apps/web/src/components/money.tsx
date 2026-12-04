@@ -1,6 +1,25 @@
+import type { CSSProperties } from 'react';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { formatMoney, negate } from '~/lib/format';
 import { cn } from '~/lib/utils';
+
+const NBSP = '\u00a0';
+
+/**
+ * The width of a table column that holds amounts, and the width of the amount's box inside it (the column less the
+ * cell's padding). 11 digits with sign and code ("−PLN 98,765,432,109.87", 22 characters) fit the box at the 12px
+ * floor of `fit` by the budget of `CHAR_EM`: 22 × 0.6 × 12px = 158.4px, within 10rem (160px).
+ */
+export const AMOUNT_COLUMN = 'w-44';
+export const AMOUNT_BOX = '10rem';
+
+/**
+ * The width `fit` budgets for each character of an amount, in em. In Inter with tabular figures and
+ * `geometricPrecision` an amount's character is at most 0.577em wide at any size (measured on macOS and Linux:
+ * 0.5695em for "−USD 98,765,432,109.87", 0.577em for a run of 8s). The budget leaves about 4% to spare, so a box
+ * sized by it holds on every platform rather than only where it was measured.
+ */
+const CHAR_EM = 0.6;
 
 /**
  * An amount in Inter with tabular figures, so digits line up in columns. Meaning never rests on colour alone:
@@ -11,21 +30,40 @@ import { cn } from '~/lib/utils';
  * - `change` is for a difference such as a net result: always signed, coloured by its sign.
  * - Without either the amount is a level (a balance, a total): plain, and red only when it is below zero.
  *
+ * Long amounts (DESIGN.md, Money): an amount sits in a box whose width never depends on the amount, so hiding
+ * amounts moves nothing.
+ *
+ * - `fit` is that box's width, a CSS length. An amount too long for it at the size of the text around it shrinks by
+ *   its length (0.6em a character, `CHAR_EM`) to fit on one line, never below `fitMin` (12px by default). The size
+ *   comes from the parent, so a caller sets the text size on the parent, not in `className`. The amount keeps the
+ *   parent's line height and sits at the top of the line, so a smaller amount never makes its line taller. It is set
+ *   with `text-rendering: geometricPrecision`: without it Chromium on Linux rounds each glyph's advance to a whole
+ *   pixel, which makes an amount up to 0.608em a character wide at some sizes, more than the box allows for.
+ * - `wrap` lets an amount that is still too long break after the currency code. Only for a box that keeps room for
+ *   two lines whatever the amount (a list row that always has two lines, the KPI card), so the break moves nothing.
+ *
  * While amounts are hidden ("Hide amounts" in the sidebar footer) the whole output is replaced: "••••" in
- * `text-subtle` for the eye and "amount hidden" for screen readers, with no figure, sign, currency or colour.
- * `formatMoney` is not called then, so no figure reaches the page. The caller's layout classes stay.
+ * `text-subtle` for the eye and "amount hidden" for screen readers, with no figure, sign, currency or colour, at the
+ * size of the text around it. `formatMoney` is not called then, so no figure reaches the page. The caller's layout
+ * classes stay.
  */
 export function Money({
   amount,
   currency,
   flow,
   change = false,
+  fit,
+  fitMin = '12px',
+  wrap = false,
   className,
 }: {
   amount: string;
   currency: string;
   flow?: 'in' | 'out';
   change?: boolean;
+  fit?: string;
+  fitMin?: string;
+  wrap?: boolean;
   className?: string;
 }) {
   const hidden = useAmountsHidden();
@@ -42,18 +80,30 @@ export function Money({
   const text = formatMoney({ amount: value, currency, sign: flow || change ? 'always' : 'auto' });
   const negative = text.startsWith('−');
   const positive = text.startsWith('+');
+  // With `wrap` the no-break space after the code becomes a plain one, the only place the amount can break.
+  const space = wrap ? text.indexOf(NBSP) : -1;
+  const style = fit
+    ? ({
+        '--money-fit': `calc(${fit} / ${(text.length * CHAR_EM).toFixed(2)})`,
+        '--money-min': fitMin,
+      } as CSSProperties)
+    : undefined;
   return (
     <span
       data-slot="money"
       className={cn(
         'whitespace-nowrap tabular-nums',
+        space > 0 && 'whitespace-normal',
         flow === 'in' && 'text-success',
         change && positive && 'text-success',
         !flow && negative && 'text-destructive',
         className,
+        fit &&
+          'text-[length:max(var(--money-min),min(1em,var(--money-fit)))] align-top leading-[1lh] [text-rendering:geometricPrecision]',
       )}
+      style={style}
     >
-      {text}
+      {space > 0 ? `${text.slice(0, space)} ${text.slice(space + 1)}` : text}
     </span>
   );
 }

@@ -17,15 +17,20 @@ function DataPage() {
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold">Import and export</h1>
-      <ImportExportPanel batches={batches} onChanged={() => router.invalidate()} />
-      <RestoreBackupForm onRestored={() => router.invalidate()} />
-      <DeleteUserForm
-        email={user.email}
-        onDeleted={async () => {
-          await router.invalidate();
-          await router.navigate({ to: '/login' });
-        }}
-      />
+      {/* One card a row; two from a 64rem content width (Export and Import, then Restore and Delete). */}
+      <div className="@container">
+        <div className="grid items-start gap-6 @5xl:grid-cols-2">
+          <ImportExportPanel batches={batches} onChanged={() => router.invalidate()} />
+          <RestoreBackupForm onRestored={() => router.invalidate()} />
+          <DeleteUserForm
+            email={user.email}
+            onDeleted={async () => {
+              await router.invalidate();
+              await router.navigate({ to: '/login' });
+            }}
+          />
+        </div>
+      </div>
     </>
   );
 }

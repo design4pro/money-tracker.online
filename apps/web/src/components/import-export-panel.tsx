@@ -109,7 +109,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
 
   return (
     <>
-      <Card className="mb-6">
+      <Card>
         <CardHeader>
           <CardTitle role="heading" aria-level={2} className="text-lg">
             Export
@@ -144,7 +144,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
         </CardContent>
       </Card>
 
-      <Card className="mb-6">
+      <Card>
         <CardHeader>
           <CardTitle role="heading" aria-level={2} className="text-lg">
             Import
@@ -241,8 +241,8 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
         </CardContent>
       </Card>
 
-      {/* The cards after this panel have no top margin, so the history keeps the cards' 1.5rem gap below it. */}
-      <div className="mb-6">
+      {/* Spans the page's grid of cards, between the import and the cards after it. */}
+      <div className="col-span-full">
         <h2 className="mb-3 text-lg font-semibold">Earlier imports</h2>
         {batches.length === 0 ? (
           <p className="text-muted-foreground">No imports yet.</p>

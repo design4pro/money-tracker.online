@@ -59,19 +59,19 @@ export function RestoreBackupForm({ onRestored }: { onRestored: () => void | Pro
   }
 
   return (
-    <Card className="mb-6">
+    <Card>
       <CardHeader>
         <CardTitle role="heading" aria-level={2} className="text-lg">
           Restore from backup
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="grid max-w-md gap-4">
-          <p className="text-sm text-muted-foreground">
+        <form onSubmit={handleSubmit} className="grid gap-4">
+          <p className="max-w-prose text-sm text-muted-foreground">
             Loads a full backup (JSON) into this account. It works only while the account has no accounts and no
             transactions, and it replaces the default categories with the ones in the file.
           </p>
-          <Field>
+          <Field className="max-w-md">
             <FieldLabel htmlFor={`${id}-file`}>Backup file</FieldLabel>
             <Input id={`${id}-file`} ref={input} type="file" accept="application/json,.json" />
           </Field>

@@ -76,6 +76,42 @@ describe('Money while amounts are hidden', () => {
   });
 });
 
+describe('Money in a narrow box', () => {
+  const money = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-slot="money"]')!;
+
+  it('keeps the code and the figure together by default', () => {
+    const { container } = render(<Money amount="97777813146.39" currency="USD" />);
+    expect(money(container).textContent).toBe('USD\u00a097,777,813,146.39');
+    expect(money(container)).toHaveClass('whitespace-nowrap');
+    expect(money(container).getAttribute('style')).toBeNull();
+  });
+
+  it('with wrap, can break only after the currency code', () => {
+    const { container } = render(<Money amount="97777813146.39" currency="USD" wrap />);
+    expect(money(container).textContent).toBe('USD 97,777,813,146.39');
+    expect(money(container)).toHaveClass('whitespace-normal');
+  });
+
+  it('with fit, sizes the amount by its length and the box, with a floor, and leaves a hidden amount alone', () => {
+    const { container } = render(<Money amount="-1234.5" currency="USD" fit="9.5rem" />);
+    // "−USD 1,234.50" is 13 characters, budgeted at 0.6em each.
+    expect(money(container).style.getPropertyValue('--money-fit')).toBe('calc(9.5rem / 7.80)');
+    expect(money(container).style.getPropertyValue('--money-min')).toBe('12px');
+
+    const kpi = render(<Money amount="1" currency="USD" fit="calc(100cqi - 2rem)" fitMin="14px" />);
+    expect(money(kpi.container).style.getPropertyValue('--money-min')).toBe('14px');
+
+    const hidden = render(
+      <Hidden>
+        <Money amount="-1234.5" currency="USD" fit="9.5rem" wrap />
+      </Hidden>,
+    );
+    expect(money(hidden.container).getAttribute('style')).toBeNull();
+    expect(money(hidden.container)).toHaveClass('whitespace-nowrap');
+    expect(money(hidden.container)).not.toHaveClass('whitespace-normal');
+  });
+});
+
 describe('GroupTotal while amounts are hidden', () => {
   it('leaves out "≈" and "approximately"', () => {
     const { container } = render(
@@ -241,17 +277,17 @@ describe('an overspent Budget line', () => {
   const leftCell = (name: string) =>
     screen.getByRole('row', { name: new RegExp(`^${name}`) }).querySelectorAll('td')[4]!;
 
-  it('says "over" in the danger colour while amounts show', () => {
+  it('says "overspent" in the danger colour while amounts show', () => {
     render(view);
-    expect(within(leftCell('Food')).getByText('over')).toHaveClass('text-destructive');
-    expect(within(leftCell('Fuel')).queryByText('over')).not.toBeInTheDocument();
+    expect(within(leftCell('Food')).getByText('overspent')).toHaveClass('text-destructive');
+    expect(within(leftCell('Fuel')).queryByText('overspent')).not.toBeInTheDocument();
   });
 
   it('looks like any other line while amounts are hidden', () => {
     render(<Hidden>{view}</Hidden>);
     const food = leftCell('Food');
     const fuel = leftCell('Fuel');
-    expect(within(food).queryByText('over')).not.toBeInTheDocument();
+    expect(within(food).queryByText('overspent')).not.toBeInTheDocument();
     expect(food.querySelector('.text-destructive')).toBeNull();
     expect(food.innerHTML).toBe(fuel.innerHTML);
     expect(food.className).toBe(fuel.className);
@@ -318,8 +354,27 @@ describe('a goal while amounts are hidden', () => {
     const bar = screen.getByRole('progressbar', { name: 'Progress of Holiday' });
     expect(bar).toHaveAttribute('aria-valuenow', '30');
     expect(bar).toHaveAttribute('aria-valuetext', '30%');
-    expect(screen.getByText('(30%)')).toBeInTheDocument();
+    expect(screen.getByText('30%')).toBeInTheDocument();
     expect(screen.getByText(/^In progress/)).toBeInTheDocument();
+  });
+
+  it('says a reached goal with a date needs nothing more each month, and hides that like any amount', () => {
+    const { container, rerender } = render(
+      <GoalsPanel goals={[halfway, reached]} accounts={[]} onChanged={() => {}} />,
+    );
+    const [ongoing, done] = [...container.querySelectorAll('li')];
+    expect(ongoing).toHaveTextContent('Needed each month: USD 200.00');
+    expect(done).toHaveTextContent('Needed each month: nothing more');
+
+    rerender(
+      <Hidden>
+        <GoalsPanel goals={[halfway, reached]} accounts={[]} onChanged={() => {}} />
+      </Hidden>,
+    );
+    for (const card of container.querySelectorAll('li')) {
+      expect(card).toHaveTextContent('Needed each month: ••••amount hidden');
+      expect(card).not.toHaveTextContent('nothing more');
+    }
   });
 
   it('shows no percentage or progress value, and every goal looks the same', () => {

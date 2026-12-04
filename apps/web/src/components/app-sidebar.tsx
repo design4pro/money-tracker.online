@@ -387,10 +387,11 @@ export function AppSidebar({
   return (
     <Sidebar variant="inset" collapsible="icon" id={SIDEBAR_ID}>
       <SidebarHeader className={cn(RAIL_GROUP, RAIL_MENU)}>
-        {/* The same 3px focus ring as the sidebar rows, instead of the browser's outline. */}
+        {/* The same 3px focus ring as the sidebar rows, instead of the browser's outline. In the rail it is a square
+            like the rail buttons: 36px, or 44px on touch. */}
         <LogoLink
           to="/dashboard"
-          className="flex h-9 items-center rounded-md px-2 ring-sidebar-ring outline-hidden focus-visible:ring-[3px] pointer-coarse:h-11 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          className="flex h-9 items-center rounded-md px-2 ring-sidebar-ring outline-hidden focus-visible:ring-[3px] pointer-coarse:h-11 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:pointer-coarse:w-11"
         >
           {/* The mark's ring starts 3px inside the lockup; pulled back, it lines up with the row icons at 24px.
               In the rail the mark alone sits centred in the column. */}

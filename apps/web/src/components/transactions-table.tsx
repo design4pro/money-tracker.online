@@ -1,7 +1,7 @@
 import { Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useAmountsHidden } from '~/components/hide-amounts';
-import { Money } from '~/components/money';
+import { AMOUNT_COLUMN, Money } from '~/components/money';
 import { RowActions, type RowAction } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
@@ -28,17 +28,21 @@ const label = (transaction: TransactionDto) => (transaction.note ? shortenNote(t
 /**
  * List pattern (DESIGN.md, Tables): when the table's container is narrower than 48rem, each row becomes a two-line
  * grid. Line one: what it was and the amount. Line two: date and account. Header, account and category cells
- * step aside.
+ * step aside. The amount has a fixed 7.5rem column, so hiding amounts leaves the text beside it as wide as it was. It
+ * spans both lines: an amount too long for one line at 12px breaks after its currency code into the second.
  */
 const LIST_ROW =
-  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
-const LIST_ROW_SELECTABLE = '@max-3xl:grid-cols-[2.25rem_minmax(0,1fr)_auto_auto]';
+  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_7.5rem_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
+const LIST_ROW_SELECTABLE = '@max-3xl:grid-cols-[2.25rem_minmax(0,1fr)_7.5rem_auto]';
 /** Every cell gets an exact place in the list grid; without a checkbox column each moves one column left. */
 const LIST_PLACE = {
   check: '@max-3xl:col-start-1 @max-3xl:row-span-2 @max-3xl:row-start-1',
   date: ['@max-3xl:col-start-1 @max-3xl:row-start-2', '@max-3xl:col-start-2 @max-3xl:row-start-2'],
   description: ['@max-3xl:col-start-1 @max-3xl:row-start-1', '@max-3xl:col-start-2 @max-3xl:row-start-1'],
-  amount: ['@max-3xl:col-start-2 @max-3xl:row-start-1', '@max-3xl:col-start-3 @max-3xl:row-start-1'],
+  amount: [
+    '@max-3xl:col-start-2 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:self-stretch',
+    '@max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:self-stretch',
+  ],
   actions: [
     '@max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1',
     '@max-3xl:col-start-4 @max-3xl:row-span-2 @max-3xl:row-start-1',
@@ -147,10 +151,11 @@ export function TransactionsTable({
             <TableHead scope="col" className="w-[17%]">
               Account
             </TableHead>
-            <TableHead scope="col" className="w-[17%]">
+            {/* From a 96rem table Category shares the free width with Description, so long names show in full. */}
+            <TableHead scope="col" className="w-[17%] @min-[96rem]:w-auto">
               Category
             </TableHead>
-            <TableHead scope="col" className="w-40 text-right">
+            <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
               Amount
             </TableHead>
             {hasActions && (
@@ -229,7 +234,7 @@ export function TransactionsTable({
                   <span className="hidden @max-3xl:inline"> · {account}</span>
                 </TableCell>
                 <TableCell
-                  className={cn(LIST_CELL, 'truncate', LIST_PLACE.description[at])}
+                  className={cn(LIST_CELL, 'truncate @max-3xl:min-h-5', LIST_PLACE.description[at])}
                   title={[title, detail].filter(Boolean).join(' · ') || undefined}
                 >
                   {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
@@ -242,13 +247,24 @@ export function TransactionsTable({
                 <TableCell className={cn('truncate', LIST_HIDDEN)} title={category || undefined}>
                   {category}
                 </TableCell>
-                {/* The API stores amounts as positive decimals; the type carries the direction. */}
-                <TableCell className={cn(LIST_CELL, 'text-right', LIST_PLACE.amount[at])}>
+                {/*
+                  The API stores amounts as positive decimals; the type carries the direction. In the table the amount
+                  stays on one line in its 10rem box; in the list it may break into its second line.
+                */}
+                <TableCell
+                  className={cn(
+                    LIST_CELL,
+                    'text-right [--amount-box:10rem] @max-3xl:[--amount-box:7.5rem]',
+                    LIST_PLACE.amount[at],
+                  )}
+                >
                   <Money
                     amount={transaction.amount}
                     currency={transaction.currencyCode}
                     flow={transaction.type === 'expense' ? 'out' : 'in'}
-                    className="font-medium"
+                    fit="var(--amount-box)"
+                    wrap
+                    className="font-medium @3xl:whitespace-nowrap"
                   />
                 </TableCell>
                 {hasActions && (

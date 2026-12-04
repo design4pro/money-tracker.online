@@ -1,7 +1,7 @@
 import { CircleCheck, Pause, Pencil, Play, SkipForward, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
-import { Money } from '~/components/money';
+import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { ConfirmDialog, RowActions, type RowAction } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
@@ -234,36 +234,40 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
       )}
 
       {rules.length > 0 && (
-        <section aria-labelledby={`${id}-upcoming`} className="mb-6">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 id={`${id}-upcoming`} className="text-lg font-semibold">
-              Upcoming
-            </h2>
-            <div className="flex items-center gap-2">
-              <Label htmlFor={`${id}-horizon`} className="whitespace-nowrap">
-                Show the next
-              </Label>
-              {/* The select's wrapper fills its parent, so this box sets the width and keeps the arrow inside. */}
-              <div className="w-32">
-                <NativeSelect
-                  id={`${id}-horizon`}
-                  value={horizon}
-                  onChange={(event) => setHorizon(Number(event.target.value) as (typeof HORIZONS)[number])}
-                >
-                  {HORIZONS.map((days) => (
-                    <NativeSelectOption key={days} value={days}>
-                      {days} days
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+        // The heading, the "Show the next" picker and the table stop together at 64rem, so the picker stays by the
+        // table on a wide screen. The section is the container the table's columns respond to.
+        <section aria-labelledby={`${id}-upcoming`} className="mb-6 @container">
+          <div className="max-w-5xl">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 id={`${id}-upcoming`} className="text-lg font-semibold">
+                Upcoming
+              </h2>
+              <div className="flex items-center gap-2">
+                <Label htmlFor={`${id}-horizon`} className="whitespace-nowrap">
+                  Show the next
+                </Label>
+                {/* The select's wrapper fills its parent, so this box sets the width and keeps the arrow inside. */}
+                <div className="w-32">
+                  <NativeSelect
+                    id={`${id}-horizon`}
+                    value={horizon}
+                    onChange={(event) => setHorizon(Number(event.target.value) as (typeof HORIZONS)[number])}
+                  >
+                    {HORIZONS.map((days) => (
+                      <NativeSelectOption key={days} value={days}>
+                        {days} days
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
               </div>
             </div>
+            <UpcomingTable
+              occurrences={upcomingOccurrences(rules, today(), addDays(today(), horizon))}
+              accounts={accountNames}
+              horizon={horizon}
+            />
           </div>
-          <UpcomingTable
-            occurrences={upcomingOccurrences(rules, today(), addDays(today(), horizon))}
-            accounts={accountNames}
-            horizon={horizon}
-          />
         </section>
       )}
 
@@ -289,112 +293,122 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
       {rules.length === 0 ? (
         <p className="py-6 text-muted-foreground">No recurring payments yet.</p>
       ) : (
-        <Table aria-label="Recurring payments" className="table-fixed">
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead scope="col">Name</TableHead>
-              <TableHead scope="col" className="w-[22%] max-md:hidden">
-                Schedule
-              </TableHead>
-              <TableHead scope="col" className="w-36 max-sm:hidden">
-                Next payment
-              </TableHead>
-              <TableHead scope="col" className="w-36 text-right">
-                Amount
-              </TableHead>
-              <TableHead scope="col" className="w-22">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rules.map((rule) => {
-              const account = accountNames.get(rule.accountId);
-              const active = rule.status === 'active';
-              const next = rule.nextDate ? formatDate(rule.nextDate) : 'Ended';
-              const items: RowAction[] = [
-                ...(rule.nextDate
-                  ? [
-                      {
-                        label: 'Skip next',
-                        icon: SkipForward,
-                        disabled: pending,
-                        onSelect: () => void run(() => apiSend('POST', `/api/recurring/${rule.id}/skip`)),
-                      },
-                    ]
-                  : []),
-                {
-                  label: active ? 'Pause' : 'Resume',
-                  icon: active ? Pause : Play,
-                  disabled: pending,
-                  onSelect: () =>
-                    void run(() =>
-                      apiSend('PATCH', `/api/recurring/${rule.id}`, { status: active ? 'paused' : 'active' }),
-                    ),
-                },
-                ...(rule.nextDate ? [{ label: 'Edit', icon: Pencil, onSelect: () => setEditing(rule) }] : []),
-                {
-                  label: 'Delete',
-                  icon: Trash2,
-                  destructive: true,
-                  onSelect: () => {
-                    setError(null);
-                    setConfirming(rule.id);
+        // The columns follow the table's own width, not the window's, so the sidebar's width counts. Below 48rem the
+        // schedule goes and the row's actions fold into one "…" menu; below 36rem the next date moves under the
+        // name; below 24rem the amount's box is 7.5rem and an amount too long for it breaks after its currency code
+        // into the second line, which every row has (the account).
+        <div className="@container">
+          <Table aria-label="Recurring payments" className="table-fixed">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead scope="col">Name</TableHead>
+                <TableHead scope="col" className="w-[22%] @max-3xl:hidden">
+                  Schedule
+                </TableHead>
+                <TableHead scope="col" className="w-36 @max-xl:hidden">
+                  Next payment
+                </TableHead>
+                <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right @max-[24rem]:w-34`}>
+                  Amount
+                </TableHead>
+                <TableHead scope="col" className="w-22 @max-3xl:w-15">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rules.map((rule) => {
+                const account = accountNames.get(rule.accountId);
+                const active = rule.status === 'active';
+                const next = rule.nextDate ? formatDate(rule.nextDate) : 'Ended';
+                const items: RowAction[] = [
+                  ...(rule.nextDate
+                    ? [
+                        {
+                          label: 'Skip next',
+                          icon: SkipForward,
+                          disabled: pending,
+                          onSelect: () => void run(() => apiSend('POST', `/api/recurring/${rule.id}/skip`)),
+                        },
+                      ]
+                    : []),
+                  {
+                    label: active ? 'Pause' : 'Resume',
+                    icon: active ? Pause : Play,
+                    disabled: pending,
+                    onSelect: () =>
+                      void run(() =>
+                        apiSend('PATCH', `/api/recurring/${rule.id}`, { status: active ? 'paused' : 'active' }),
+                      ),
                   },
-                },
-              ];
-              return (
-                <TableRow key={rule.id}>
-                  <TableCell className="min-w-0">
-                    <span className="block truncate font-medium" title={rule.name}>
-                      {rule.name}
-                    </span>
-                    <span className="block truncate text-caption text-muted-foreground">
-                      {account?.name}
-                      {rule.autoRecord && ', automatic'}
-                      {!active && ', paused'}
-                    </span>
-                    {/* Below 640px the next date moves under the name. */}
-                    <span className="block text-caption text-muted-foreground sm:hidden">
-                      Next: {next}
-                      {rule.overdue && active && <span className="text-destructive"> (overdue)</span>}
-                    </span>
-                  </TableCell>
-                  <TableCell className="truncate max-md:hidden" title={scheduleText(rule)}>
-                    {scheduleText(rule)}
-                  </TableCell>
-                  <TableCell className="tabular-nums max-sm:hidden">
-                    {rule.nextDate ? <time dateTime={rule.nextDate}>{next}</time> : next}
-                    {rule.overdue && active && <span className="block text-caption text-destructive">overdue</span>}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Money
-                      amount={rule.amount}
-                      currency={account?.currencyCode ?? 'USD'}
-                      flow={rule.type === 'income' ? 'in' : 'out'}
-                    />
-                  </TableCell>
-                  <TableCell className="py-1">
-                    <RowActions
-                      name={`recurring payment ${rule.name}`}
-                      primary={
-                        rule.nextDate
-                          ? {
-                              label: 'Record',
-                              icon: CircleCheck,
-                              disabled: pending,
-                              onSelect: () => void run(() => apiSend('POST', `/api/recurring/${rule.id}/record`)),
-                            }
-                          : { label: 'Edit', icon: Pencil, onSelect: () => setEditing(rule) }
-                      }
-                      items={items}
-                    />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                  ...(rule.nextDate ? [{ label: 'Edit', icon: Pencil, onSelect: () => setEditing(rule) }] : []),
+                  {
+                    label: 'Delete',
+                    icon: Trash2,
+                    destructive: true,
+                    onSelect: () => {
+                      setError(null);
+                      setConfirming(rule.id);
+                    },
+                  },
+                ];
+                return (
+                  <TableRow key={rule.id}>
+                    <TableCell className="min-w-0">
+                      <span className="block truncate font-medium" title={rule.name}>
+                        {rule.name}
+                      </span>
+                      <span className="block truncate text-caption text-muted-foreground">
+                        {account?.name}
+                        {rule.autoRecord && ', automatic'}
+                        {!active && ', paused'}
+                      </span>
+                      {/* Below a 36rem table the next date moves under the name. */}
+                      <span className="block text-caption text-muted-foreground @xl:hidden">
+                        Next: {next}
+                        {rule.overdue && active && <span className="text-destructive"> (overdue)</span>}
+                      </span>
+                    </TableCell>
+                    <TableCell className="truncate @max-3xl:hidden" title={scheduleText(rule)}>
+                      {scheduleText(rule)}
+                    </TableCell>
+                    <TableCell className="tabular-nums @max-xl:hidden">
+                      {rule.nextDate ? <time dateTime={rule.nextDate}>{next}</time> : next}
+                      {rule.overdue && active && <span className="block text-caption text-destructive">overdue</span>}
+                    </TableCell>
+                    <TableCell className="text-right [--amount-box:10rem] @max-[24rem]:[--amount-box:7.5rem]">
+                      <Money
+                        amount={rule.amount}
+                        currency={account?.currencyCode ?? 'USD'}
+                        flow={rule.type === 'income' ? 'in' : 'out'}
+                        fit="var(--amount-box)"
+                        wrap
+                        className="@min-[24rem]:whitespace-nowrap"
+                      />
+                    </TableCell>
+                    <TableCell className="py-1">
+                      <RowActions
+                        name={`recurring payment ${rule.name}`}
+                        primary={
+                          rule.nextDate
+                            ? {
+                                label: 'Record',
+                                icon: CircleCheck,
+                                disabled: pending,
+                                onSelect: () => void run(() => apiSend('POST', `/api/recurring/${rule.id}/record`)),
+                              }
+                            : { label: 'Edit', icon: Pencil, onSelect: () => setEditing(rule) }
+                        }
+                        items={items}
+                        collapse
+                      />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       )}
     </>
   );
@@ -411,29 +425,37 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
   if (occurrences.length === 0) {
     return <p className="text-muted-foreground">Nothing is due in the next {horizon} days.</p>;
   }
+  // Three columns read best close together, so the section stops at 64rem. Between a 48rem and a 64rem section the
+  // table is as wide as the rules table below, and the Amount column takes the width and right padding of that
+  // table's Amount and actions columns (11rem + 5.5rem), so the amounts line up. Narrower, the Amount column is
+  // 11rem with no extra padding. Below 24rem each payment is a list row: the date and the amount on the first line,
+  // the name and the account under them, so the name gets the row's whole width.
   return (
-    <Table aria-label="Upcoming recurring payments" className="table-fixed">
-      <TableHeader>
+    <Table aria-label="Upcoming recurring payments" className="table-fixed @max-[24rem]:block">
+      <TableHeader className="@max-[24rem]:hidden">
         <TableRow className="hover:bg-transparent">
-          <TableHead scope="col" className="w-28">
+          <TableHead scope="col" className="w-26">
             Date
           </TableHead>
           <TableHead scope="col">Name</TableHead>
-          <TableHead scope="col" className="w-36 text-right">
+          <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right @3xl:@max-5xl:w-66 @3xl:@max-5xl:pr-24`}>
             Amount
           </TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody className="@max-[24rem]:block">
         {occurrences.map(({ rule, date, overdue }) => {
           const account = accounts.get(rule.accountId);
           return (
-            <TableRow key={`${rule.id}-${date}`}>
-              <TableCell className="whitespace-nowrap tabular-nums">
+            <TableRow
+              key={`${rule.id}-${date}`}
+              className="@max-[24rem]:grid @max-[24rem]:grid-cols-[minmax(0,1fr)_10rem] @max-[24rem]:gap-x-3 @max-[24rem]:p-2"
+            >
+              <TableCell className="whitespace-nowrap tabular-nums @max-[24rem]:p-0">
                 <time dateTime={date}>{formatDate(date)}</time>
                 {overdue && <span className="block text-caption text-destructive">overdue</span>}
               </TableCell>
-              <TableCell>
+              <TableCell className="@max-[24rem]:col-span-2 @max-[24rem]:row-start-2 @max-[24rem]:p-0">
                 <span className="block truncate" title={rule.name}>
                   {rule.name}
                 </span>
@@ -441,11 +463,12 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
                   {account?.name}
                 </span>
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell className="text-right @max-[24rem]:col-start-2 @max-[24rem]:row-start-1 @max-[24rem]:p-0 @3xl:@max-5xl:pr-24">
                 <Money
                   amount={rule.amount}
                   currency={account?.currencyCode ?? 'USD'}
                   flow={rule.type === 'income' ? 'in' : 'out'}
+                  fit={AMOUNT_BOX}
                 />
               </TableCell>
             </TableRow>

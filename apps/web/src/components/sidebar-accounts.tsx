@@ -2,6 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import Big from 'big.js';
 import { ChevronRight, ChevronsUpDown, Ellipsis, Plus } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
@@ -41,32 +42,77 @@ const ACCOUNTS_LABEL = 'Accounts';
 const TOGGLE_ALL_ENDING = { collapse: ', collapse all groups', expand: ', expand all groups' } as const;
 
 /**
- * A group's total, in full through `Money`. A converted total starts with "≈", which screen readers hear as
- * "approximately". A zero total steps back in `text-subtle`; a negative one is red through `Money`. While amounts
- * are hidden the "≈" goes too, so the total is only the masked `Money`.
+ * Account rows and group rows take one of two shapes. The width of the list (the `accounts` container) picks the
+ * shape, never the amounts:
+ *
+ * - Below 21rem (the default 320px sidebar, the phone sheet, the rail popover): two lines, the name and then the
+ *   balance under it. 44px tall: a 20px name and an 18px caption.
+ * - From 21rem (a sidebar of about 368px or wider): one line, with the balance in a 10rem box on the right (11rem
+ *   for a group total, which may start with "≈"). 36px tall, 44px on touch.
+ *
+ * In both shapes the balance's box is as wide whether amounts show or are hidden, so Hide amounts moves nothing. An
+ * 11-digit balance shrinks to fit its box (`fit`), never below 12px.
+ */
+const ROW_HEIGHT =
+  'h-11 py-[3px] @min-[21rem]/accounts:h-9 @min-[21rem]/accounts:py-2 @min-[21rem]/accounts:pointer-coarse:h-11';
+
+/** The balance or total: under the name, or in the row's last column from 21rem. */
+const AMOUNT_PLACE = 'col-start-[-2] row-start-2 @min-[21rem]/accounts:row-start-1';
+
+/**
+ * A group's total, in full through `Money`, in its fixed box (see `ROW_HEIGHT`), placed in the last column of the
+ * row's grid. A converted total starts with "≈", which screen readers hear as "approximately". On one line the "≈"
+ * sits in the box, before the right-aligned amount; on two lines it hangs in the column before the box (under the type
+ * icon), so the amount starts where the name starts. A zero total steps back in `text-subtle`; a negative one is red
+ * through `Money`. While amounts are hidden the "≈" goes too, so the total is only the masked `Money`, and nothing
+ * moves.
  */
 export function GroupTotal({ total }: { total: Total | null }) {
   const hidden = useAmountsHidden();
   if (!total) return null;
   const zero = new Big(total.amount).eq(0);
+  const approx = total.approx && !hidden;
   return (
-    <span className="inline-flex shrink-0 text-caption font-medium whitespace-nowrap text-default tabular-nums">
-      {total.approx && !hidden && (
-        <>
-          <span aria-hidden="true" className="text-subtle">
-            ≈&nbsp;
-          </span>
-          <span className="sr-only">approximately </span>
-        </>
+    <>
+      {approx && (
+        <span
+          aria-hidden="true"
+          className="col-start-[-3] row-start-2 justify-self-end text-caption text-subtle @min-[21rem]/accounts:hidden"
+        >
+          ≈
+        </span>
       )}
-      <Money amount={total.amount} currency={total.currency} className={zero ? 'text-subtle' : undefined} />
-    </span>
+      <span
+        className={cn(
+          AMOUNT_PLACE,
+          '@container min-w-0 text-left text-caption font-medium whitespace-nowrap text-default tabular-nums @min-[21rem]/accounts:text-right',
+          // On one line "≈" and its space take part of the box; they are narrower than 1em.
+          '[--total-fit:100cqi] @min-[21rem]/accounts:[--total-fit:calc(100cqi_-_1em)]',
+        )}
+      >
+        {approx && (
+          <>
+            <span aria-hidden="true" className="hidden text-subtle @min-[21rem]/accounts:inline">
+              ≈&nbsp;
+            </span>
+            <span className="sr-only">approximately </span>
+          </>
+        )}
+        <Money
+          amount={total.amount}
+          currency={total.currency}
+          fit={approx ? 'var(--total-fit)' : '100cqi'}
+          className={zero ? 'text-subtle' : undefined}
+        />
+      </span>
+    </>
   );
 }
 
 /**
  * A group's accounts: one row each with the avatar, the name and the balance, linking to the account's
- * transactions. The current account's row carries the pill.
+ * transactions. The current account's row carries the pill. The list's width sets the row's shape (see
+ * `ROW_HEIGHT`).
  */
 export function AccountRows({
   accounts,
@@ -79,15 +125,29 @@ export function AccountRows({
     <SidebarMenu>
       {accounts.map((account) => (
         <SidebarMenuItem key={account.id}>
-          <SidebarMenuButton asChild isActive={account.id === currentAccountId} className={CURRENT_PILL}>
-            <Link to="/transactions" search={{ accountId: account.id }} data-account-id={account.id} className="gap-2">
+          <SidebarMenuButton
+            asChild
+            isActive={account.id === currentAccountId}
+            className={cn(CURRENT_PILL, ROW_HEIGHT)}
+          >
+            <Link
+              to="/transactions"
+              search={{ accountId: account.id }}
+              data-account-id={account.id}
+              className="grid grid-cols-[1.25rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-0 @min-[21rem]/accounts:grid-cols-[1.25rem_minmax(0,1fr)_10rem]"
+            >
               <AccountAvatar id={account.id} name={account.name} />
-              <span className="min-w-0 flex-1 truncate" title={account.name}>
+              <span className="min-w-0 truncate" title={account.name}>
                 {account.name}
               </span>
-              {/* A div, because the menu button truncates its last span; the balance never truncates. */}
-              <div className="shrink-0 text-caption font-normal text-subtle">
-                <Money amount={account.currentBalance} currency={account.currencyCode} />
+              {/* A div, because the menu button truncates its last span; the balance shrinks to fit instead. */}
+              <div
+                className={cn(
+                  AMOUNT_PLACE,
+                  '@container min-w-0 text-caption font-normal text-subtle @min-[21rem]/accounts:text-right',
+                )}
+              >
+                <Money amount={account.currentBalance} currency={account.currencyCode} fit="100cqi" />
               </div>
             </Link>
           </SidebarMenuButton>
@@ -96,6 +156,12 @@ export function AccountRows({
     </SidebarMenu>
   );
 }
+
+/**
+ * The grid of a group's row: the chevron (in the sidebar), the type icon and the name on the first line, and the
+ * total under the name, or on the same line from 21rem (see `ROW_HEIGHT`).
+ */
+const GROUP_ROW = 'grid content-center items-center gap-x-2 gap-y-0';
 
 /** One account type: a trigger row with the type's icon, name and total, then the accounts while open. */
 function AccountGroupItem({
@@ -115,7 +181,11 @@ function AccountGroupItem({
       <SidebarGroup className="p-0">
         <SidebarGroupLabel
           asChild
-          className="h-9 w-full gap-2 px-2 text-caption font-medium text-subtle hover:bg-sidebar-accent/50 focus-visible:ring-[3px] pointer-coarse:h-11"
+          className={cn(
+            GROUP_ROW,
+            ROW_HEIGHT,
+            'w-full grid-cols-[1rem_1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle hover:bg-sidebar-accent/50 focus-visible:ring-[3px] @min-[21rem]/accounts:grid-cols-[1rem_1rem_minmax(0,1fr)_11rem]',
+          )}
         >
           <CollapsibleTrigger>
             <ChevronRight
@@ -123,7 +193,7 @@ function AccountGroupItem({
               className="text-subtle motion-safe:transition-transform group-data-[state=open]/collapsible:rotate-90"
             />
             <TypeIcon aria-hidden="true" className="text-subtle" />
-            <span className="min-w-0 flex-1 truncate text-left" title={group.label}>
+            <span className="min-w-0 truncate text-left" title={group.label}>
               {group.label}
             </span>
             <GroupTotal total={group.total} />
@@ -287,7 +357,7 @@ export function AccountsSection({
             </Button>
           </SidebarTip>
         </div>
-        <SidebarGroupContent id={listId} className="mt-2 flex flex-col gap-2">
+        <SidebarGroupContent id={listId} className="@container/accounts mt-2 flex flex-col gap-2">
           {!anyActive ? (
             <p className="px-2 text-caption text-subtle">
               Your accounts show up here.{' '}
@@ -318,6 +388,14 @@ export function AccountsSection({
   );
 }
 
+/** The elements Tab stops at inside `root`, in page order. */
+function tabStops(root: HTMLElement | Document) {
+  const selector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]';
+  return [...root.querySelectorAll<HTMLElement>(selector)].filter(
+    (element) => element.tabIndex >= 0 && element.getClientRects().length > 0,
+  );
+}
+
 /**
  * One account group in the icon rail: its type icon as a button that opens a popover on its right with the group's
  * name, total and accounts, then "Manage accounts". A click popover rather than a hover card, so keyboard and touch
@@ -326,6 +404,10 @@ export function AccountsSection({
  *
  * While the filtered account belongs to the group, the button carries the pill and `aria-current="true"`, since the
  * account's own row is not on screen; inside the popover that row is the current page.
+ *
+ * In the Tab order the popover sits right after its button. Radix would wrap Tab around inside it, so here Tab on its
+ * last item closes it and moves to the next stop after the button (the next group, or Settings). Shift+Tab on its
+ * first item, or on the popover itself (where focus starts), closes it and goes back to the button.
  */
 function AccountGroupRailItem({
   group,
@@ -340,10 +422,30 @@ function AccountGroupRailItem({
   const titleId = useId();
   const TypeIcon = ACCOUNT_GROUP_ICONS[group.key];
   const current = currentAccountId !== undefined && group.accounts.some((account) => account.id === currentAccountId);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Capture phase, so it runs before Radix's own Tab handling on the same element.
+  const leaveOnTab = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+    const popover = event.currentTarget;
+    const inside = tabStops(popover);
+    // -1 while the popover itself has focus, as it does when it opens (Radix does not put first focus on a link).
+    const at = inside.indexOf(document.activeElement as HTMLElement);
+    const leaving = event.shiftKey ? at <= 0 : at === inside.length - 1 || inside.length === 0;
+    if (!leaving) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // Closed with focus inside, Radix returns focus to the button.
+    if (event.shiftKey || !triggerRef.current) return setOpen(false);
+    const page = tabStops(document);
+    const next = page.slice(page.indexOf(triggerRef.current) + 1).find((element) => !popover.contains(element));
+    // Focus leaving the popover closes it, and Radix then leaves focus where it went.
+    if (next) next.focus();
+    else setOpen(false);
+  };
   return (
     <SidebarMenuItem>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
+        <PopoverTrigger asChild ref={triggerRef}>
           <SidebarMenuButton
             tooltip={group.label}
             isActive={current}
@@ -363,11 +465,18 @@ function AccountGroupRailItem({
           align="start"
           sideOffset={8}
           aria-labelledby={titleId}
-          className="flex max-h-(--radix-popover-content-available-height) w-72 flex-col gap-1 overflow-y-auto bg-sidebar p-2 text-sidebar-foreground"
+          onKeyDownCapture={leaveOnTab}
+          className="@container/accounts flex max-h-(--radix-popover-content-available-height) w-80 flex-col gap-1 overflow-y-auto bg-sidebar p-2 text-sidebar-foreground"
         >
-          <div className="flex h-9 shrink-0 items-center gap-2 px-2 text-caption font-medium text-subtle pointer-coarse:h-11">
+          <div
+            className={cn(
+              GROUP_ROW,
+              ROW_HEIGHT,
+              'shrink-0 grid-cols-[1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle @min-[21rem]/accounts:grid-cols-[1rem_minmax(0,1fr)_11rem]',
+            )}
+          >
             <TypeIcon aria-hidden="true" className="size-4 shrink-0" />
-            <span id={titleId} className="min-w-0 flex-1 truncate" title={group.label}>
+            <span id={titleId} className="min-w-0 truncate" title={group.label}>
               {group.label}
             </span>
             <GroupTotal total={group.total} />

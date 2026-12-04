@@ -179,163 +179,178 @@ export function GoalsPanel({ goals, accounts, onChanged }: Props) {
       {goals.length === 0 ? (
         <p className="text-muted-foreground">No goals yet.</p>
       ) : (
-        <ul className="grid gap-4">
-          {goals.map((goal) => (
-            <li key={goal.id}>
-              <Card>
-                <CardHeader>
-                  <CardTitle role="heading" aria-level={2} className="text-lg">
-                    {goal.name}
-                  </CardTitle>
-                </CardHeader>
-                {/*
-                 * Hiding amounts must not change a card's height at any width. So the lines break by the card's own
-                 * width, not by how long their text is: below 28rem each part sits on its own line, wider they join.
-                 * The "a month needed" line is kept for every goal with a target date, even when it is empty.
-                 */}
-                <CardContent className="@container grid gap-3">
+        // A widget grid by the content width, not the window's: at 768px the sidebar leaves about 24rem, room for
+        // one card. Each card is as tall as its own content.
+        <div className="@container">
+          <ul className="grid items-start gap-4 @2xl:grid-cols-2 @6xl:grid-cols-3">
+            {goals.map((goal) => (
+              <li key={goal.id}>
+                <Card>
+                  <CardHeader>
+                    <CardTitle role="heading" aria-level={2} className="text-lg">
+                      {goal.name}
+                    </CardTitle>
+                  </CardHeader>
                   {/*
-                   * A goal past its target shows a full bar; the text keeps the real percentage. While amounts are
-                   * hidden every goal looks the same: an empty bar on the `fill` track with no value (no
-                   * `aria-valuenow`), "•••• of ••••" and no percentage. The bar keeps its height, so nothing moves.
+                   * Hiding amounts must not change a card's size or move anything in it, at any width. So every amount
+                   * sits in a box whose width comes from the card, never from the amount, and is the last thing on its
+                   * line; text that changes when amounts are hidden (the status) is last on its line too. Every goal
+                   * with a target date has the "Needed each month" line ("nothing more" once reached).
                    */}
-                  {amountsHidden ? (
-                    <Progress
-                      value={null}
-                      className="bg-fill"
-                      aria-label={`Progress of ${goal.name}`}
-                      aria-valuetext="progress hidden"
-                    />
-                  ) : (
-                    <Progress
-                      value={Math.min(goal.percent, 100)}
-                      aria-label={`Progress of ${goal.name}`}
-                      aria-valuetext={formatPercent(goal.percent)}
-                    />
-                  )}
-                  <p>
-                    <Money amount={goal.backed} currency={goal.currencyCode} className="block @md:inline" />{' '}
-                    <span className="block @md:inline">
-                      of <Money amount={goal.targetAmount} currency={goal.currencyCode} />
-                      {!amountsHidden && (
+                  <CardContent className="@container grid gap-3">
+                    {/*
+                     * A goal past its target shows a full bar; the text keeps the real percentage. While amounts are
+                     * hidden every goal looks the same: an empty bar on the `fill` track with no value (no
+                     * `aria-valuenow`), "••••" and "of ••••", and no percentage. The bar keeps its height.
+                     */}
+                    {amountsHidden ? (
+                      <Progress
+                        value={null}
+                        className="bg-fill"
+                        aria-label={`Progress of ${goal.name}`}
+                        aria-valuetext="progress hidden"
+                      />
+                    ) : (
+                      <Progress
+                        value={Math.min(goal.percent, 100)}
+                        aria-label={`Progress of ${goal.name}`}
+                        aria-valuetext={formatPercent(goal.percent)}
+                      />
+                    )}
+                    {/* The saved amount with the percentage at the bar's end, then the target. */}
+                    <p className="grid">
+                      <span className="flex items-center gap-2">
+                        <span className="@container min-w-0 flex-1">
+                          <Money amount={goal.backed} currency={goal.currencyCode} fit="100cqi" />
+                        </span>
+                        <span className="h-5 w-16 shrink-0 text-right text-sm text-muted-foreground tabular-nums">
+                          {!amountsHidden && formatPercent(goal.percent)}
+                        </span>
+                      </span>
+                      {/* The spaces are for screen readers and copied text; the flex gap spaces the words on screen. */}
+                      <span className="flex gap-1">
+                        {' '}
+                        of{' '}
+                        <span className="@container min-w-0 flex-1">
+                          <Money amount={goal.targetAmount} currency={goal.currencyCode} fit="100cqi" />
+                        </span>
+                      </span>
+                    </p>
+                    {goal.accounts.some((a) => a.rateMissing) && (
+                      <p role="status" className="text-sm">
+                        No exchange rate is stored yet for{' '}
+                        {goal.accounts
+                          .filter((a) => a.rateMissing)
+                          .map((a) => accounts.find((account) => account.id === a.accountId)?.name ?? a.accountId)
+                          .join(', ')}
+                        , so {goal.accounts.filter((a) => a.rateMissing).length === 1 ? 'it counts' : 'they count'} as
+                        zero for now.
+                      </p>
+                    )}
+                    <div className="text-sm text-muted-foreground">
+                      <p>
+                        {amountsHidden && goal.progress !== 'no_accounts'
+                          ? PROGRESS_HIDDEN
+                          : PROGRESS_TEXT[goal.progress]}
+                        {goal.status !== 'active' && `, ${goal.status}`}
+                      </p>
+                      {goal.targetDate && (
                         <>
-                          {' '}
-                          <span className="text-muted-foreground tabular-nums">({formatPercent(goal.percent)})</span>
+                          <p>Target {formatDate(goal.targetDate)}</p>
+                          {/*
+                           * Below a 28rem card the amount gets a line of its own, so 11 digits fit at 12px or more.
+                           * A reached goal needs nothing more; hidden, every goal shows "••••" here, so the words do
+                           * not mark a reached goal.
+                           */}
+                          <p className="grid @md:flex @md:gap-1">
+                            <span>Needed each month: </span>
+                            <span className="@container min-w-0 flex-1">
+                              {amountsHidden || goal.monthlyNeeded ? (
+                                <Money amount={goal.monthlyNeeded ?? '0'} currency={goal.currencyCode} fit="100cqi" />
+                              ) : (
+                                'nothing more'
+                              )}
+                            </span>
+                          </p>
                         </>
                       )}
-                    </span>
-                  </p>
-                  {goal.accounts.some((a) => a.rateMissing) && (
-                    <p role="status" className="text-sm">
-                      No exchange rate is stored yet for{' '}
-                      {goal.accounts
-                        .filter((a) => a.rateMissing)
-                        .map((a) => accounts.find((account) => account.id === a.accountId)?.name ?? a.accountId)
-                        .join(', ')}
-                      , so {goal.accounts.filter((a) => a.rateMissing).length === 1 ? 'it counts' : 'they count'} as
-                      zero for now.
-                    </p>
-                  )}
-                  <p className="text-sm text-muted-foreground">
-                    <span className="block @md:inline">
-                      {amountsHidden && goal.progress !== 'no_accounts'
-                        ? PROGRESS_HIDDEN
-                        : PROGRESS_TEXT[goal.progress]}
-                      {goal.status !== 'active' && `, ${goal.status}`}
-                    </span>
-                    {goal.targetDate && (
-                      <>
-                        <span className="hidden @md:inline">, </span>
-                        <span className="block first-letter:uppercase @md:inline">
-                          target {formatDate(goal.targetDate)}
-                        </span>
-                        {/* Hidden, the line shows for every goal with a date, so its absence does not mark a reached goal. */}
-                        {(amountsHidden || goal.monthlyNeeded) && <span className="hidden @2xl:inline">, </span>}
-                        <span className="block min-h-[1lh] @2xl:inline">
-                          {(amountsHidden || goal.monthlyNeeded) && (
-                            <>
-                              <Money amount={goal.monthlyNeeded ?? '0'} currency={goal.currencyCode} /> a month needed
-                            </>
-                          )}
-                        </span>
-                      </>
-                    )}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Label htmlFor={`${id}-status-${goal.id}`} className="sr-only">
-                      {`Status of ${goal.name}`}
-                    </Label>
-                    {/* The select's wrapper fills its parent, so this box sets the width and keeps the arrow inside. */}
-                    <div className="w-32">
-                      <NativeSelect
-                        id={`${id}-status-${goal.id}`}
-                        value={goal.status}
-                        disabled={pending}
-                        onChange={(e) =>
-                          run(() => apiSend('PATCH', `/api/goals/${goal.id}`, { status: e.target.value }))
-                        }
-                      >
-                        <NativeSelectOption value="active">Active</NativeSelectOption>
-                        <NativeSelectOption value="paused">Paused</NativeSelectOption>
-                        <NativeSelectOption value="archived">Archived</NativeSelectOption>
-                      </NativeSelect>
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Edit goal ${goal.name}`}
-                      onClick={() => setEditing(goal)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-expanded={linking === goal.id}
-                      aria-label={`Accounts of ${goal.name}`}
-                      onClick={() => setLinking(linking === goal.id ? null : goal.id)}
-                    >
-                      Accounts
-                    </Button>
-                    {confirming === goal.id ? (
-                      <>
-                        <Button
-                          variant="destructive"
-                          size="sm"
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Label htmlFor={`${id}-status-${goal.id}`} className="sr-only">
+                        {`Status of ${goal.name}`}
+                      </Label>
+                      {/* The select's wrapper fills its parent, so this box sets the width and keeps the arrow inside. */}
+                      <div className="w-32">
+                        <NativeSelect
+                          id={`${id}-status-${goal.id}`}
+                          value={goal.status}
                           disabled={pending}
-                          aria-label={`Confirm delete goal ${goal.name}`}
-                          onClick={() =>
-                            run(
-                              () => apiSend('DELETE', `/api/goals/${goal.id}`),
-                              () => setConfirming(null),
-                            )
+                          onChange={(e) =>
+                            run(() => apiSend('PATCH', `/api/goals/${goal.id}`, { status: e.target.value }))
                           }
                         >
-                          Confirm delete
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
-                          Cancel
-                        </Button>
-                      </>
-                    ) : (
+                          <NativeSelectOption value="active">Active</NativeSelectOption>
+                          <NativeSelectOption value="paused">Paused</NativeSelectOption>
+                          <NativeSelectOption value="archived">Archived</NativeSelectOption>
+                        </NativeSelect>
+                      </div>
                       <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
-                        aria-label={`Delete goal ${goal.name}`}
-                        onClick={() => setConfirming(goal.id)}
+                        aria-label={`Edit goal ${goal.name}`}
+                        onClick={() => setEditing(goal)}
                       >
-                        Delete
+                        Edit
                       </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-expanded={linking === goal.id}
+                        aria-label={`Accounts of ${goal.name}`}
+                        onClick={() => setLinking(linking === goal.id ? null : goal.id)}
+                      >
+                        Accounts
+                      </Button>
+                      {confirming === goal.id ? (
+                        <>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            disabled={pending}
+                            aria-label={`Confirm delete goal ${goal.name}`}
+                            onClick={() =>
+                              run(
+                                () => apiSend('DELETE', `/api/goals/${goal.id}`),
+                                () => setConfirming(null),
+                              )
+                            }
+                          >
+                            Confirm delete
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
+                            Cancel
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Delete goal ${goal.name}`}
+                          onClick={() => setConfirming(goal.id)}
+                        >
+                          Delete
+                        </Button>
+                      )}
+                    </div>
+                    {linking === goal.id && (
+                      <LinksForm goal={goal} accounts={accounts} pending={pending} onSubmit={handleLinks} />
                     )}
-                  </div>
-                  {linking === goal.id && (
-                    <LinksForm goal={goal} accounts={accounts} pending={pending} onSubmit={handleLinks} />
-                  )}
-                </CardContent>
-              </Card>
-            </li>
-          ))}
-        </ul>
+                  </CardContent>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </>
   );

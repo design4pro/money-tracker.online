@@ -1,5 +1,6 @@
 import { expect, test, type Cookie, type Locator, type Page } from '@playwright/test';
 
+import { at, categoryIds, createAccount, createTransaction, setBaseCurrency, sharedUser } from './api';
 import { gotoHydrated, openNewTransaction, signUp, watchHydration } from './helpers';
 
 /**
@@ -261,7 +262,7 @@ test.describe('on a desktop', () => {
       const goal = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Holiday' }) });
       const bar = goal.getByRole('progressbar', { name: 'Progress of Holiday' });
       await expect(bar).toHaveAttribute('aria-valuenow', '63');
-      await expect(goal).toContainText('(63%)');
+      await expect(goal).toContainText('63%');
       await expect(goal).toContainText('In progress');
       const late = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Bike' }) });
       await expect(late).toContainText('Past the target date');
@@ -271,20 +272,23 @@ test.describe('on a desktop', () => {
       await expectMasked(goal);
       await expect(goal).not.toContainText('%');
       await expect(goal).toContainText('Progress hidden');
-      await expect(late).toContainText('Progress hidden, target');
+      await expect(late).toContainText('Progress hiddenTarget');
       await expect(late).not.toContainText('Past the target date');
       await expect(bar).not.toHaveAttribute('aria-valuenow');
       await expect(bar).toHaveAttribute('aria-valuetext', 'progress hidden');
       await expect(bar.locator('[data-slot="progress-indicator"]')).toHaveAttribute('style', /translateX\(-100%\)/);
       expect(await heights(), 'desktop').toEqual(desktop);
 
-      // Narrower cards wrap their lines, and the reached goal with a target date (Laptop) gets "•••• a month needed"
-      // only while hidden. The cards still keep their heights on a tablet and on a phone.
+      // Narrower cards wrap their lines. The reached goal with a target date (Laptop) reads "Needed each month: nothing
+      // more" while amounts show and "Needed each month: ••••" while hidden. The cards still keep their heights on a tablet and a phone.
       await page.setViewportSize({ width: 768, height: 900 });
       await gotoHydrated(page, '/goals');
       const tablet = await heights();
       await page.getByRole('navigation', { name: 'User' }).getByRole('button', { name: 'Show amounts' }).click();
       await expect(main).not.toContainText('••••');
+      await expect(
+        page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Laptop' }) }),
+      ).toContainText('Needed each month: nothing more');
       expect(await heights(), 'tablet').toEqual(tablet);
 
       await page.setViewportSize({ width: 375, height: 812 });
@@ -323,6 +327,189 @@ test.describe('on a desktop', () => {
   });
 });
 
+test.describe('with 11-digit amounts', () => {
+  let auth: Cookie[] = [];
+
+  /**
+   * Two USD accounts: Fortune with an 11-digit income and an 11-digit expense today, and Vault with an 11-digit balance.
+   * A budget line over the expense has an 11-digit amount assigned, a monthly rule pays an 11-digit amount, and an
+   * 11-digit goal with a target date is backed by Vault. Every figure is then as long as the layouts are built for:
+   * "−USD 98,765,432,109.87".
+   */
+  test.beforeAll(async ({ browser }) => {
+    ({ cookies: auth } = await sharedUser(browser, async (client) => {
+      await setBaseCurrency(client);
+      const fortune = await createAccount(client, 'Fortune', '0');
+      const vault = await createAccount(client, 'Vault', '12345678901.23');
+      const { Housing: housing } = await categoryIds(client);
+      await createTransaction(client, { accountId: fortune, type: 'income', amount: '12345678901.23' });
+      await createTransaction(client, { accountId: fortune, amount: '98765432109.87', categoryId: housing });
+      const line = await client.send('POST', '/api/budget/lines', { name: 'Home', categoryIds: [housing] });
+      await client.send('PUT', `/api/budget/lines/${line.id}/assignments/${at().slice(0, 7)}`, {
+        amount: '12345678901.23',
+      });
+      await client.send('POST', '/api/recurring', {
+        name: 'Mortgage',
+        accountId: fortune,
+        type: 'expense',
+        amount: '98765432109.87',
+        unit: 'month',
+        startDate: at().slice(0, 10),
+      });
+      const goal = await client.send('POST', '/api/goals', {
+        name: 'Island',
+        currencyCode: 'USD',
+        targetAmount: '98765432109.87',
+        targetDate: '2031-12-31',
+      });
+      await client.send('PUT', `/api/goals/${goal.id}/accounts`, {
+        accounts: [{ accountId: vault, sharePercent: '100' }],
+      });
+    }));
+  });
+
+  test.beforeEach(async ({ context }) => {
+    await context.addCookies(auth);
+  });
+
+  /**
+   * The position and size of every element in a region, rounded to whole pixels, by a tag each element gets the first
+   * time it is measured, except the parts inside an amount (whose text changes) and the progress bar's fill. For each
+   * amount, its left and right edge, of which one must stay put. And how far any amount reaches past its cell or its
+   * box.
+   */
+  const layout = (region: Locator) =>
+    region.evaluate((root) => {
+      const skip = '[data-slot="money"] *, [data-slot="progress-indicator"]';
+      let next = Number(document.documentElement.dataset.boxNext ?? 0);
+      const boxes: Record<string, number[]> = {};
+      for (const element of root.querySelectorAll<HTMLElement>('*')) {
+        if (element.matches(skip)) continue;
+        element.dataset.box ??= String(next++);
+        const rect = element.getBoundingClientRect();
+        boxes[element.dataset.box] = element.matches('[data-slot="money"]')
+          ? [rect.left, rect.right].map(Math.round)
+          : [rect.x, rect.y, rect.width, rect.height].map(Math.round);
+      }
+      document.documentElement.dataset.boxNext = String(next);
+      const spill = Math.max(
+        0,
+        ...[...root.querySelectorAll('[data-slot="money"]')].map((money) => {
+          let cell = money.closest('td, th') ?? money.parentElement;
+          while (cell && getComputedStyle(cell).display === 'inline') cell = cell.parentElement;
+          if (!cell) return 0;
+          const inner = money.getBoundingClientRect();
+          const outer = cell.getBoundingClientRect();
+          return Math.round(Math.max(inner.right - outer.right, outer.left - inner.left));
+        }),
+      );
+      return { boxes, spill };
+    });
+
+  /**
+   * Loads a page with amounts shown (`sidebar` gives the other pairs of `mt_sidebar`), measures a region, presses
+   * Hide amounts (in the phone sheet below 768px) and measures it again. Every element that is there in both states
+   * must keep its box; an amount may change width, so it counts as moved only when neither of its edges stays put.
+   * Elements that hiding removes on purpose (Budget's field, "≈", "overspent") have no box to compare.
+   */
+  async function expectSameLayout(
+    page: Page,
+    path: string,
+    region: Locator,
+    name: string,
+    sidebar = '',
+  ): Promise<void> {
+    const value = ['ha:0', sidebar].filter(Boolean).join(',');
+    await page.context().addCookies([{ name: 'mt_sidebar', value, url: test.info().project.use.baseURL! }]);
+    await gotoHydrated(page, path);
+    await expect(region).not.toContainText('••••');
+    const shown = await layout(region);
+    expect(shown.spill, `${name}: an amount reaches past its cell`).toBeLessThanOrEqual(0);
+
+    if (page.viewportSize()!.width < 768) {
+      await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Sidebar' });
+      await sheet.getByRole('navigation', { name: 'User' }).getByRole('button', { name: 'Hide amounts' }).click();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+    } else {
+      await page.getByRole('navigation', { name: 'User' }).getByRole('button', { name: 'Hide amounts' }).click();
+    }
+    await expect(region).toContainText('••••');
+    const hidden = await layout(region);
+    const moved = Object.entries(shown.boxes).filter(([id, box]) => {
+      const other = hidden.boxes[id];
+      if (!other) return false;
+      return box.length === 2 ? box[0] !== other[0] && box[1] !== other[1] : box.some((v, i) => v !== other[i]);
+    });
+    expect(moved, `${name}: elements that moved`).toEqual([]);
+  }
+
+  for (const width of [375, 1440]) {
+    test(`the dashboard keeps its layout at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const main = page.locator('#main');
+      await expectSameLayout(page, '/dashboard', main, `dashboard at ${width}px`);
+      // The KPI figure never goes below 14px.
+      await page.context().addCookies([{ name: 'mt_sidebar', value: 'ha:0', url: page.url() }]);
+      await gotoHydrated(page, '/dashboard');
+      const sizes = await main
+        .locator('section[aria-label="Summary"] [data-slot="money"]')
+        .evaluateAll((figures) => figures.map((figure) => parseFloat(getComputedStyle(figure).fontSize)));
+      expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
+    });
+  }
+
+  // One surface per test, at the narrowest phone and a wide screen.
+  const SURFACES: { name: string; path: string; region: (page: Page) => Locator }[] = [
+    {
+      name: 'the spending legend',
+      path: '/dashboard',
+      region: (page) => page.getByRole('list', { name: 'Spending structure' }),
+    },
+    { name: 'analytics', path: '/analytics', region: (page) => page.locator('#main') },
+    { name: 'the accounts page', path: '/accounts', region: (page) => page.locator('#main') },
+    { name: 'goals', path: '/goals', region: (page) => page.locator('#main') },
+    { name: 'recurring rules and upcoming payments', path: '/recurring', region: (page) => page.locator('#main') },
+  ];
+  for (const surface of SURFACES)
+    for (const width of [320, 1440])
+      test(`${surface.name} keeps its layout at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await expectSameLayout(page, surface.path, surface.region(page), `${surface.name} at ${width}px`);
+      });
+
+  for (const sidebar of [256, 320, 420])
+    test(`the sidebar keeps its layout at ${sidebar}px wide`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const region = page.locator('[data-sidebar="sidebar"]').first();
+      await expectSameLayout(page, '/dashboard', region, `sidebar at ${sidebar}px`, `w:${sidebar}`);
+    });
+
+  test('a budget line keeps its height at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expectSameLayout(page, '/budget', page.getByRole('row', { name: /^Home/ }), 'budget line');
+  });
+
+  test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true });
+
+    // A tablet with the sidebar open leaves the budget a list, where the Assigned field is 44px tall on touch.
+    for (const width of [375, 768, 1024])
+      test(`the budget list keeps its layout at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await expectSameLayout(page, '/budget', page.locator('#main'), `budget on touch at ${width}px`);
+      });
+  });
+
+  for (const width of [375, 1280]) {
+    test(`a transaction's amount cell keeps its place at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await expectSameLayout(page, '/transactions', page.getByRole('table', { name: 'Transactions' }), 'transactions');
+    });
+  }
+});
+
 test('on a phone the sheet footer has Hide amounts, and it masks the page', async ({ page }) => {
   await signUp(page);
   await seed(page);
@@ -339,14 +526,14 @@ test('on a phone the sheet footer has Hide amounts, and it masks the page', asyn
   await expectMasked(page.locator('#main'));
 });
 
-test('on a phone an overspent budget line hides "over" and its colour with the amounts', async ({ page }) => {
+test('on a phone an overspent budget line hides "overspent" and its colour with the amounts', async ({ page }) => {
   await signUp(page);
   await seed(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await gotoHydrated(page, '/budget');
   // The seeded line has nothing assigned and a 40 expense, so it is overspent.
   const food = page.getByRole('row', { name: /^Food/ });
-  const over = food.getByText('over', { exact: true });
+  const over = food.getByText('overspent', { exact: true });
   const danger = food.locator('.text-destructive');
   await expect(over).toBeVisible();
   await expect(danger).toHaveCount(2);

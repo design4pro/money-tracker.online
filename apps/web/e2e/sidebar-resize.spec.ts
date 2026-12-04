@@ -314,6 +314,42 @@ test.describe('the icon rail', () => {
     await expect(transactions).toHaveAttribute('data-active', 'false');
   });
 
+  test('Tab past the end of a group popover moves on to the next group, and Shift+Tab goes back to its button', async ({
+    page,
+    context,
+  }) => {
+    await signUp(page);
+    await seed(page);
+    const savings = await page.request.post('/api/accounts', {
+      data: { name: 'Rainy day', currencyCode: 'USD', category: 'saving', initialBalance: '100' },
+    });
+    expect(savings.ok()).toBe(true);
+    await setSidebarCookie(context, 'open:0');
+    await gotoHydrated(page, '/dashboard');
+    const rail = page.getByRole('navigation', { name: 'Accounts' });
+
+    await rail.getByRole('button', { name: 'Cash' }).focus();
+    await page.keyboard.press('Enter');
+    const cash = page.getByRole('dialog', { name: 'Cash' });
+    await expect(cash).toBeVisible();
+    // Focus starts on the popover itself; its stops are the account and "Manage accounts".
+    await page.keyboard.press('Tab');
+    await expect(cash.getByRole('link', { name: /Wallet/ })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(cash.getByRole('link', { name: 'Manage accounts' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(cash).toBeHidden();
+    const next = rail.getByRole('button', { name: 'Savings' });
+    await expect(next).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    const popover = page.getByRole('dialog', { name: 'Savings' });
+    await expect(popover).toBeVisible();
+    await page.keyboard.press('Shift+Tab');
+    await expect(popover).toBeHidden();
+    await expect(next).toBeFocused();
+  });
+
   test('on a short window the rail column scrolls, so the last account group still opens', async ({
     page,
     context,
