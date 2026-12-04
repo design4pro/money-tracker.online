@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 // Prints a free local port for `vite dev` / Playwright e2e and lists it in TRUSTED_ORIGINS of this
 // worktree's apps/api/.dev.vars (created from .dev.vars.example when missing).
-// Usage: node .claude/skills/dev-port/dev-port.mjs <role>
-// Each role scans its own range of ten ports, so agents running in parallel do not race for one port.
+// Usage: node .claude/skills/dev-port/dev-port.mjs <role> [port]
+// Prints `port` (e.g. one the lead's brief gave) when nothing listens on it, else the first free port of the role's
+// range of ten, so agents running in parallel do not race for one port or reuse another agent's server.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { join } from 'node:path';
 
 const RANGES = { designer: 5180, 'ui-critic': 5190, tester: 5200, verifier: 5210 };
 const OTHER = 5220;
 
-const role = process.argv[2];
-if (!role) {
+const [role, wanted] = process.argv.slice(2);
+if (!role || (wanted && !/^\d+$/.test(wanted))) {
   console.error(
-    `Usage: dev-port.mjs <role>  (${Object.keys(RANGES).join(', ')}; anything else uses ${OTHER}-${OTHER + 9})`,
+    `Usage: dev-port.mjs <role> [port]  (${Object.keys(RANGES).join(', ')}; anything else uses ${OTHER}-${OTHER + 9})`,
   );
   process.exit(1);
 }
@@ -22,7 +23,8 @@ const base = RANGES[role] ?? OTHER;
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 
-// A port counts as free only when nothing listens on it over IPv4 or IPv6, since `localhost` may resolve to either.
+// A port counts as free only when nothing answers or listens on it over IPv4 or IPv6, since `localhost` may resolve
+// to either. The connect test catches wildcard (`::`) listeners, which macOS still lets us bind next to.
 function canListen(port, host) {
   return new Promise((resolve) => {
     const server = createServer()
@@ -31,10 +33,32 @@ function canListen(port, host) {
       .listen(port, host);
   });
 }
-const isFree = async (port) => (await canListen(port, '127.0.0.1')) && (await canListen(port, '::1'));
+function answers(port, host) {
+  return new Promise((resolve) => {
+    const socket = connect({ port, host, timeout: 500 });
+    const done = (result) => {
+      socket.destroy();
+      resolve(result);
+    };
+    socket
+      .once('connect', () => done(true))
+      .once('timeout', () => done(true))
+      .once('error', () => done(false));
+  });
+}
+async function isFree(port) {
+  for (const host of ['127.0.0.1', '::1']) {
+    if ((await answers(port, host)) || !(await canListen(port, host))) return false;
+  }
+  return true;
+}
 
 let port;
-for (let p = base; p < base + 10; p++) {
+if (wanted) {
+  if (await isFree(Number(wanted))) port = Number(wanted);
+  else console.error(`Port ${wanted} is in use (another agent's server?); picking a free one instead.`);
+}
+for (let p = base; !port && p < base + 10; p++) {
   if (await isFree(p)) {
     port = p;
     break;

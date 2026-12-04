@@ -40,7 +40,8 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 
 `.claude/hooks/guard.mjs` runs before every Bash call and blocks production deploys (`wrangler deploy` without
 `--env staging`, the `deploy` scripts), production secrets, remote production D1, pushes to `main`, force pushes and
-`gh pr merge`. Run those yourself.
+`gh pr merge`. Run those yourself. It also blocks an e2e run when the port's server was started from another
+checkout, since Playwright would reuse it and test that checkout's code.
 
 Agents that run the app each use their own port from `.claude/skills/dev-port/` (one range per role; 5173 stays
 yours). Its script lists that port in the worktree's git-ignored `apps/api/.dev.vars`, so parallel agents never test
