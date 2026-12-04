@@ -184,15 +184,17 @@ config that call reads with the pinned wrangler and checks it:
 
 - every key either keeps the value wrangler gives a config that sets only a name, or is on the workflow's list of
   reviewed keys (`KNOWN`) and passes that key's check; objects and list entries inside those keys set only the fields
-  listed for them. Any other key fails, including keys a newer wrangler adds and keys the pinned wrangler does not
-  resolve. `exports`, `workflows`, `account_id` and `build` are refused outright;
+  listed for them, while the values inside `vars`, `compatibility_flags`, the `assets` settings and the class lists of
+  `migrations` are accepted as they are. Any other key fails, including keys a newer wrangler adds and keys the pinned
+  wrangler does not resolve. `exports`, `workflows`, `account_id` and `build` are refused outright;
 - the Worker name, D1 databases (also the one `d1 migrations apply` picks), KV namespace ids, route hosts, and the
   Workers named by service bindings, Durable Object bindings, tail consumers and class transfers must be on the
   staging allowlists in the workflow;
 - no config redirect (`.wrangler/deploy/config.json`) or `.env*` file in the app directory;
-- the files wrangler uploads (main module, assets, source maps unless `upload_source_maps` is `false`, migrations)
-  must come from the build output or the migrations folder, with no symbolic link in them or on the way to the
-  migrations folder.
+- the main module, assets directory and D1 `migrations_dir` (with `\` read as `/`) must exist, and they and every
+  source map that exists (unless `upload_source_maps` is `false`; each `sourceMappingURL` is read as wrangler reads
+  it, up to the next `\n` and trimmed) must resolve inside the build output or the migrations folder, with no symbolic
+  link in them or on the way to the migrations folder.
 
 Not covered:
 

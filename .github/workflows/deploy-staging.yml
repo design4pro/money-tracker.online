@@ -143,7 +143,9 @@ jobs:
       #   value wrangler gives the name-only config or is in KNOWN with a check that passes. Any other key fails, so a
       #   key this check has not reviewed (a new binding type, `exports`, `workflows`, `ai`, a key a newer wrangler adds)
       #   fails until it is added to KNOWN;
-      # - in the known keys, objects and list entries set only the fields listed for them;
+      # - in the known keys, objects and list entries set only the fields listed for them. The values inside `vars`,
+      #   `compatibility_flags`, the `assets` settings and the class lists of `migrations` (new, renamed, deleted) are
+      #   accepted as they are;
       # - no .env* file sits in APP_DIR, next to DEPLOY_CONFIG or in the working directory (wrangler loads them into
       #   its environment), and APP_DIR has no .wrangler or node_modules (the deploy job creates neither);
       # - wrangler finds no deploy config redirect from APP_DIR; with DEPLOYS_USER_CONFIG=true, the config wrangler
@@ -157,9 +159,11 @@ jobs:
       # - every service binding, Durable Object script_name, tail consumer and Durable Object class transfer
       #   (migrations[].transferred_classes[].from_script) names a Worker in STAGING_WORKERS;
       # - every route host is in STAGING_ROUTE_HOSTS;
-      # - the main module, base_dir, assets directory and, unless upload_source_maps is false, every sourceMappingURL
-      #   resolve inside ARTIFACT_DIR, which holds no symbolic link; with MIGRATIONS_DIR set, MIGRATIONS_DIR is reached
-      #   through no symbolic link, holds none, and every D1 migrations_dir is inside it.
+      # - the main module, base_dir and assets directory exist inside ARTIFACT_DIR, which holds no symbolic link, and
+      #   so does, unless upload_source_maps is false, every existing file a sourceMappingURL in ARTIFACT_DIR names
+      #   (read as wrangler reads it: the rest of the line up to \n, trimmed); with MIGRATIONS_DIR set, MIGRATIONS_DIR
+      #   is reached through no symbolic link, holds none, and every D1 migrations_dir (with \ read as /, as wrangler
+      #   does) exists inside it.
       CHECK_DEPLOY_CONFIG: |
         const fs = require('node:fs');
         const os = require('node:os');
@@ -351,15 +355,20 @@ jobs:
           }
         }
         // Files the token-bearing wrangler reads and uploads must come from the build output (or, for the SQL, the
-        // migrations folder of the checkout), so the config cannot make it upload other files of the runner.
+        // migrations folder of the checkout), so the config cannot make it upload other files of the runner. A path
+        // that does not exist fails the check.
         const real = (p) => {
           try {
             return fs.realpathSync(p);
           } catch {
-            return path.resolve(p);
+            errors.push(`${p} does not exist`);
+            return undefined;
           }
         };
-        const inside = (p, root) => real(p) === root || real(p).startsWith(root + path.sep);
+        const inside = (p, root) => {
+          const r = real(p);
+          return r === undefined || r === root || r.startsWith(root + path.sep);
+        };
         const walk = (dir, visit) => {
           for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
             const file = path.join(dir, entry.name);
@@ -379,13 +388,16 @@ jobs:
           if (!inside(p, artifactDir)) errors.push(`${what} "${p}" is outside the build output ${artifactDir}`);
         }
         if (!deployEnv && config.no_bundle !== true) errors.push('no_bundle is not true: wrangler would bundle the build output');
-        // Wrangler loads the source maps of the uploaded modules unless upload_source_maps is false, resolving each
-        // sourceMappingURL against the module's directory.
+        // Wrangler loads the source maps of the uploaded modules unless upload_source_maps is false: it splits the
+        // module on \n only, trims the line and the URL (String#trim, which also drops \r, U+2028 and U+2029) and
+        // joins the URL to the module's directory. The URL is read the same way here. A URL naming no file is skipped,
+        // since wrangler stops there without reading anything; this covers module text quoted inside .map files.
         walk(artifactDir, (file) => {
           if (config.upload_source_maps === false) return;
-          for (const match of fs.readFileSync(file, 'utf8').matchAll(/\/\/[#@]\s*sourceMappingURL=(.*)/g)) {
+          for (const match of fs.readFileSync(file, 'utf8').matchAll(/\/\/[#@]\s*sourceMappingURL=([^\n]*)/g)) {
             const url = match[1].trim();
-            if (!url.startsWith('data:') && !inside(path.join(path.dirname(file), url), artifactDir)) {
+            const map = path.join(path.dirname(file), url);
+            if (!url.startsWith('data:') && fs.existsSync(map) && !inside(map, artifactDir)) {
               errors.push(`${file}: source map "${url}" is outside the build output`);
             }
           }
@@ -399,8 +411,9 @@ jobs:
             errors.push(`${process.env.MIGRATIONS_DIR} is reached through a symbolic link (it resolves to ${migrationsDir})`);
           }
           walk(migrationsDir);
+          // Wrangler reads migrations_dir with \ turned into / and then posix-normalised.
           for (const db of config.d1_databases ?? []) {
-            const dir = path.resolve(configDir, db.migrations_dir ?? 'migrations');
+            const dir = path.resolve(configDir, path.posix.normalize((db.migrations_dir ?? 'migrations').replace(/\\/g, '/')));
             if (!inside(dir, migrationsDir)) errors.push(`D1 binding ${db.binding}: migrations_dir "${dir}" is not ${migrationsDir}`);
           }
         }
