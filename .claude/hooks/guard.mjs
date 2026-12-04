@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // PreToolUse guard for Bash: blocks commands that only the user may run
-// (production deploys and secrets, remote production D1, pushes to main, force pushes, PR merges outside the gate).
+// (production deploys and secrets, remote production D1, pushes to main or staging, force pushes, PR merges outside the
+// gate). It is a guardrail against mistakes, not a sandbox: see "Known limits" in docs/agents/README.md.
 // Exit code 2 blocks the call and shows the reason to the agent. Any error inside the hook also blocks.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -162,12 +163,43 @@ try {
       return 'Approving PRs is for the user.';
     if (g[0] === 'api' && /pulls\/[^/\s]+\/merge\b|mergePullRequest|enablePullRequestAutoMerge/i.test(s))
       return 'Merging through gh api is for the user. Agents merge with the gated gh pr merge only.';
-    if (g[0] === 'alias' && /\b(merge|review|api)\b/.test(s))
-      return 'gh aliases that merge, review or call the API are blocked.';
+    if (g[0] === 'alias' && /^(set|import)$/.test(g[1] ?? '')) return 'gh alias set and import are blocked.';
+    if (g[0] === 'pr' && g[1] === 'edit' && t.some((w) => /^(--base(=|$)|-B)/.test(w)))
+      return "Changing a PR's base is for the user.";
+    const raw = s.trim().split(/\s+/);
+    const at = raw.findIndex((w) => /(^|\/)gh$/.test(w.replace(/['"\\]/g, '')));
+    const unquoted = (w) => w.replace(/'[^']*('|$)|"[^"]*("|$)/g, ''); // an unclosed quote was cut at a separator
+    if (g.length && at >= 0 && raw.slice(at + 1, at + 4).some((w) => /[$`]/.test(w) || /[*?[]/.test(unquoted(w))))
+      return 'gh with $, a backtick or a glob in its first three words is blocked. Write the gh command plainly.';
+    const api = g[0] === 'api' && checkApi(t, g);
+    if (api) return api;
     if (!tool) return null;
     if (tool === 'git') return checkGit(s, t);
     if (tool === 'gh') return null;
     return checkCloudflare(s);
+  }
+
+  // gh api: no writes to merge, review, PR or ref endpoints, and GraphQL only as one literal query without a mutation.
+  function checkApi(t, g) {
+    const fields = [];
+    let method;
+    for (let k = 0; k < t.length; k++) {
+      if (/^(-X|--method)$/.test(t[k])) method = t[++k];
+      else if (/^(-X|--method=)./.test(t[k])) method = t[k].replace(/^(-X|--method=)/, '');
+      else if (/^(-[fF]|--field|--raw-field|--input)$/.test(t[k])) fields.push(`${t[k]} ${t[++k] ?? ''}`);
+      else if (/^(-[fF]|--field=|--raw-field=|--input=)./.test(t[k])) fields.push(t[k]);
+    }
+    if (g.includes('graphql')) {
+      const query = fields.filter((f) => /^(-[fF] ?|--(raw-)?field[ =])query=/.test(f));
+      if (query.length !== 1 || fields.some((f) => /^--input/.test(f)) || /[$`]|^[^=]*=@|mutation/i.test(query[0]))
+        return "gh api graphql needs one literal query (-f query='…') without $, backticks, a file or a mutation. Mutations are for the user.";
+      return null;
+    }
+    const writes = (method && !/^get$/i.test(method)) || fields.length > 0;
+    const PATHS = /pulls\/[^/]+(\/.*(merge|reviews)|\/?$)|(^|\/)merges\b|git\/refs\b/;
+    if (writes && t.some((w) => !w.includes('=') && (PATHS.test(w) || /[$`]/.test(w))))
+      return 'gh api writes to merges, reviews, PRs or refs are for the user. Use gh pr commands.';
+    return null;
   }
 
   // Positional words after gh, wherever it appears in the segment (so xargs and other wrappers count), skipping -R values.
@@ -192,10 +224,13 @@ try {
     /(^|\/)migrations\//, // D1 migrations
     /(^|\/)wrangler\.[^/]*$/, // bindings, crons, vars
     /(^|\/)\.dev\.vars/, // secrets
-    /^\.claude\/(hooks\/|settings\.json$)/, // this guard and its registration
-    /^\.github\/(workflows|actions)\//, // CI
+    /^\.claude\/(hooks\/|agents\/|skills\/|settings(\.local)?\.json$)/, // this guard, its registration, agent prompts
+    /^((apps\/[^/]+\/)?package\.json|pnpm-lock\.yaml|turbo\.json)$/, // deploy scripts and build graph
+    /^apps\/[^/]+\/(vite|astro)\.config\./,
+    /^\.github\//, // CI, Dependabot, templates
     /^packages\/auth\//, // Better Auth and sessions
     /^apps\/api\/src\/middleware\/auth\./,
+    /^apps\/web\/src\/lib\/auth-client\.ts$/,
     /^packages\/db\/src\/schema\/auth\./,
   ];
 
@@ -228,9 +263,10 @@ try {
         (f) => !/^(ADDED|MODIFIED|DELETED|CHANGED)$/.test(f.changeType) || HARD_STOPS.some((r) => r.test(f.path)),
       );
       if (stop)
-        return `Merge gate: ${stop.path} (${stop.changeType}) is a hard stop (migrations, auth, secrets or bindings, .claude/hooks or settings, CI, or a rename). The user merges this PR.`;
-      const mark = pr.comments.filter((c) => c.author?.login === me && c.body.startsWith('<!-- merge-risk:')).at(-1);
-      if (mark?.body.split('\n')[0].trim() !== `<!-- merge-risk: low warn=0 sha=${pr.headRefOid} -->`)
+        return `Merge gate: ${stop.path} (${stop.changeType}) is a hard stop (migrations, auth, secrets or bindings, deploy or build config, .claude hooks, settings, agents or skills, .github, or a rename). The user merges this PR.`;
+      // The latest comment by the gh user that mentions merge-risk at all must start with exactly this line.
+      const mark = pr.comments.filter((c) => c.author?.login === me && /merge-risk/i.test(c.body)).at(-1);
+      if (mark?.body.split(/\r?\n/)[0] !== `<!-- merge-risk: low warn=0 sha=${pr.headRefOid} -->`)
         return `Merge gate: the latest merge-risk comment by ${me} is not "low warn=0" for head ${pr.headRefOid}. Run the merge-risk skill; medium, high or any ⚠️ goes to the user.`;
       return null;
     } catch (error) {
@@ -336,15 +372,16 @@ try {
     const plain = [...t.slice(i + 1), ...args, ...loose]
       .flatMap((a) => a.split(/\s+/))
       .filter((a) => !a.startsWith('-'));
-    if (plain.some((a) => /(^|:)(refs\/)?(heads\/)?main$/.test(a)))
-      return 'Pushing to main is blocked. Push the feature branch and open a PR.';
+    const target = plain.map((a) => /(^|:)(refs\/)?(heads\/)?(main|staging)$/.exec(a)?.[4]).find(Boolean);
+    if (target) return `Pushing to ${target} is blocked. Push the feature branch and open a PR.`;
     if (refs.some((a) => /[$`{]/.test(a)))
       return 'A refspec built at run time ($, a backtick or {…}) is blocked. Write the branch name.';
     // Pushes the current branch: no refspec, or HEAD or @ (with or without :<dst>).
     const pushesCurrent =
       refs.length < 2 || loose.length < 2 || plain.some((a) => /^(head|@)(:|$)/i.test(a) || /[$`]/.test(a));
-    if (pushesCurrent && currentBranch(dir, gitDir) === 'main')
-      return `${dir} is on main, or its branch cannot be read (cd is not followed; git -C is). Push the branch by name: git push -u origin <branch>.`;
+    const branch = pushesCurrent ? currentBranch(dir, gitDir) : '';
+    if (/^(main|staging)$/.test(branch))
+      return `${dir} is on ${branch}, or its branch cannot be read (cd is not followed; git -C is). Push the branch by name: git push -u origin <branch>.`;
     return null;
   }
 
