@@ -11,11 +11,12 @@ const FIGURE = /[A-Z]{3}\s\d/;
 
 /**
  * Gives the signed-in user a base currency, a USD account (General) with 1,000, a 40 expense and a 300 income for
- * today, a budget line for the expense's category and a goal of 2,000 backed by the whole account (63%). A second
- * account holds a 123,456.78 Housing expense, so the spending legend has an amount wider than its "••••". Two more
- * goals: one past its target date with no accounts, and one already reached before its target date. The same account
- * had a 10 income on the 1st of last month, so the dashboard compares the month with the one before. The data goes in
- * through the API, since the screens that create it have their own specs.
+ * today, a budget line for the expense's category with 30 assigned this month (overspent) and a goal of 2,000 backed
+ * by the whole account (63%). A credit card with a 100,000 limit holds a 123,456.78 Housing expense (over its limit),
+ * so the spending legend has an amount wider than its "••••". Two more goals: one past its target date with no
+ * accounts, and one already reached before its target date. The card had a 10 income on the 1st of last month, so the
+ * dashboard compares the month with the one before. Two monthly rules on the Wallet: one 3 days overdue, one due in 10
+ * days. The data goes in through the API, since the screens that create it have their own specs.
  */
 async function seed(page: Page): Promise<void> {
   async function send<T>(method: 'POST' | 'PUT', url: string, data: unknown): Promise<T> {
@@ -38,7 +39,8 @@ async function seed(page: Page): Promise<void> {
   const transaction = { accountId: account.id, time };
   await send('POST', '/api/transactions', { ...transaction, type: 'expense', amount: '40', categoryId: food?.id });
   await send('POST', '/api/transactions', { ...transaction, type: 'income', amount: '300' });
-  await send('POST', '/api/budget/lines', { name: 'Food', categoryIds: [food?.id] });
+  const line = await send<{ id: string }>('POST', '/api/budget/lines', { name: 'Food', categoryIds: [food?.id] });
+  await send('PUT', `/api/budget/lines/${line.id}/assignments/${time.slice(0, 7)}`, { amount: '30' });
   const goal = await send<{ id: string }>('POST', '/api/goals', {
     name: 'Holiday',
     currencyCode: 'USD',
@@ -65,8 +67,10 @@ async function seed(page: Page): Promise<void> {
   await send('PUT', `/api/goals/${laptop.id}/accounts`, { accounts: [{ accountId: savings.id, sharePercent: '100' }] });
   const card = await send<{ id: string }>('POST', '/api/accounts', {
     name: 'Card',
+    category: 'credit-card',
     currencyCode: 'USD',
     initialBalance: '0',
+    creditLimit: '100000',
   });
   await send('POST', '/api/transactions', {
     accountId: card.id,
@@ -83,6 +87,20 @@ async function seed(page: Page): Promise<void> {
     type: 'income',
     amount: '10',
   });
+  for (const [name, days] of [
+    ['Gym', -3],
+    ['Phone', 10],
+  ] as const) {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + days));
+    await send('POST', '/api/recurring', {
+      name,
+      accountId: account.id,
+      type: 'expense',
+      amount: '25',
+      unit: 'month',
+      startDate: start.toISOString().slice(0, 10),
+    });
+  }
 }
 
 /** Expects a region to show masked amounts and no figure. */
@@ -216,14 +234,23 @@ test.describe('on a desktop', () => {
 
     test('the dashboard widgets, figures and tables stay in place when amounts are hidden', async ({ page }) => {
       const main = page.locator('#main');
-      // The box of every widget, headline and figure, then the left edge and width of every table cell and every part
-      // of a legend row, rounded to whole pixels.
+      // The box of every widget, headline, figure, meter and Recurring badge slot, then the left edge and width of every
+      // table cell and every part of a legend row, rounded to whole pixels.
       const cells = () =>
         main.evaluate((root) => {
           const round = (rect: DOMRect) => [rect.x, rect.y, rect.width, rect.height].map(Math.round);
-          const boxes = [...root.querySelectorAll('[data-widget], [data-widget] p:has(> [data-slot="money"]), dd')].map(
-            (element) => round(element.getBoundingClientRect()),
-          );
+          const boxes = [
+            ...root.querySelectorAll(
+              [
+                '[data-widget]',
+                '[data-widget] p:has(> [data-slot="money"])',
+                '[data-widget] p:has(> .text-3xl)',
+                'dd',
+                '[data-widget] [data-slot="progress"]',
+                '[data-slot="badge-slot"]',
+              ].join(', '),
+            ),
+          ].map((element) => round(element.getBoundingClientRect()));
           const lists = [...root.querySelectorAll('table, ul[aria-label="Spending structure"]')].map((list) =>
             [...list.querySelectorAll('th, td, li > *')]
               .map((cell) => cell.getBoundingClientRect())
@@ -243,9 +270,12 @@ test.describe('on a desktop', () => {
       };
 
       await gotoHydrated(page, '/dashboard');
-      await expect(main.getByRole('table')).toHaveCount(4);
+      // Net worth, Latest transactions, Cash flow, Expenses structure, Recurring, Budget and Credit accounts; Goals is a
+      // list.
+      await expect(main.getByRole('table')).toHaveCount(7);
       const shown = await cells();
-      expect(shown.boxes.length, 'widgets, headlines and figures').toBeGreaterThanOrEqual(4 + 2 + 3);
+      // 8 widgets, 5 headlines, Cash flow's and Credit's 3 figures each, and at least a meter per widget with bars.
+      expect(shown.boxes.length, 'widgets, headlines, figures and meters').toBeGreaterThanOrEqual(8 + 5 + 6 + 3);
       await toggle('Hide amounts');
       expect(await cells(), 'desktop').toEqual(shown);
 
@@ -286,6 +316,18 @@ test.describe('on a desktop', () => {
       await expect(cashFlow.locator('[data-slot="badge"]')).toHaveText(/^[+−]?[\d,]+(\.\d)?%$/);
       // The 123,456.78 Housing expense is far more than the 300 income.
       await expect(cashFlow.locator('dt:text-is("Saved") + dd')).toHaveText('−41,065.6%');
+
+      // The words that would tell an amount go, and every bar is hidden; badges, dates and counts stay.
+      await expect(main).not.toContainText(/overspent|over limit/i);
+      const bars = main.locator('[data-widget] [data-slot="progress"]');
+      expect(await bars.count(), 'meters on the dashboard').toBeGreaterThanOrEqual(5);
+      for (const bar of await bars.all()) await expect(bar).not.toHaveAttribute('aria-valuenow');
+      const credit = page.getByRole('region', { name: 'Credit utilization', exact: true });
+      await expect(credit).toContainText('In use now••••share hidden');
+      const recurring = page.getByRole('region', { name: 'Recurring', exact: true });
+      await expect(recurring).toContainText(/\d payments · 1 overdue/);
+      await expect(recurring.getByRole('row', { name: /Gym/ }).first()).toContainText('overdue');
+      await expect(recurring.getByRole('row', { name: /Phone/ })).toContainText(/\d{1,2} \w{3} \d{4}/);
     });
 
     test('Goals hide the progress of every goal', async ({ page }) => {
@@ -411,20 +453,20 @@ test.describe('with 11-digit amounts', () => {
 
   /**
    * The position and size of every element in a region, rounded to whole pixels, by a tag each element gets the first
-   * time it is measured, except the parts inside an amount (whose text changes) and the progress bar's fill. For each
-   * amount, its left and right edge, of which one must stay put. And how far any amount reaches past its cell or its
+   * time it is measured, except the parts inside an amount or a share (whose text changes) and the progress bar's fill.
+   * For each amount and share, its left and right edge, of which one must stay put. And how far any amount reaches past its cell or its
    * box.
    */
   const layout = (region: Locator) =>
     region.evaluate((root) => {
-      const skip = '[data-slot="money"] *, [data-slot="progress-indicator"]';
+      const skip = '[data-slot="money"] *, [data-slot="share"] *, [data-slot="progress-indicator"]';
       let next = Number(document.documentElement.dataset.boxNext ?? 0);
       const boxes: Record<string, number[]> = {};
       for (const element of root.querySelectorAll<HTMLElement>('*')) {
         if (element.matches(skip)) continue;
         element.dataset.box ??= String(next++);
         const rect = element.getBoundingClientRect();
-        boxes[element.dataset.box] = element.matches('[data-slot="money"]')
+        boxes[element.dataset.box] = element.matches('[data-slot="money"], [data-slot="share"]')
           ? [rect.left, rect.right].map(Math.round)
           : [rect.x, rect.y, rect.width, rect.height].map(Math.round);
       }
@@ -493,7 +535,8 @@ test.describe('with 11-digit amounts', () => {
       const sizes = await main
         .locator('[data-widget] p.text-3xl > [data-slot="money"]')
         .evaluateAll((figures) => figures.map((figure) => parseFloat(getComputedStyle(figure).fontSize)));
-      expect(sizes).toHaveLength(3);
+      // Net worth, Cash flow, Expenses structure, Recurring and Budget.
+      expect(sizes).toHaveLength(5);
       expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
     });
   }
