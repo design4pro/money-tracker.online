@@ -12,10 +12,10 @@ node .claude/skills/review-env/review-env.mjs up <ref> <role> --path <scratchpad
 ```
 
 - `<ref>`: what to run, e.g. `origin/feat/budget`. `<role>`: `designer`, `ui-critic`, `tester`, `verifier` (picks the port range, see `dev-port`). `--port <n>` when the lead gave you one; if something already answers there, you get a free port instead, so read `URL`.
-- Without `--path` the worktree goes under the system temp folder.
-- It prints `WORKTREE`, `URL`, and, with `--seed`, JSON with `email`, `password` and `storageState`. The password is throwaway.
-- Run `up` again on the same path for a follow-up round. It moves the worktree to the new commit and restarts the server, and the install is quick.
-- When you are done: `node .claude/skills/review-env/review-env.mjs down <path>`. This stops the server and removes the worktree. Add `--keep-worktree` to stop only the server.
+- `--path`: the brief's path, else a new one of your own. Without it the worktree goes under the system temp folder, with a random suffix.
+- It prints `WORKTREE`, `URL`, and, with `--seed`, JSON with `email`, `password` and `storageState`. The password is throwaway. e2e against this server, from `WORKTREE`: `E2E_REUSE_SERVER=1 E2E_PORT=<port from URL> pnpm -F @mt/web e2e e2e/<name>.spec.ts`.
+- Use only worktrees and servers you created. `up` writes an owner marker into each worktree it creates and refuses any other existing path, including a path it made for another role. Run `up` again on your own path for a follow-up round: it moves the worktree to the new commit and restarts the server, and the install is quick.
+- When you are done: `node .claude/skills/review-env/review-env.mjs down <path>`. This stops the server and removes the worktree, and only for a path `up` created. Add `--keep-worktree` to stop only the server.
 
 What it does, so you do not repeat it by hand: `git worktree add --detach`, copies the main checkout's `apps/api/.dev.vars` (never printed) and lists every agent port 5180-5229 in its `TRUSTED_ORIGINS`, `pnpm install --frozen-lockfile`, `db:migrate`, `vite dev --port <port> --strictPort`, and waits for `/login`. Logs are in `<path>/.design-review/env/`.
 
@@ -34,12 +34,12 @@ It signs up through `/api/auth`, with no browser, and creates data with PLN as t
 - two transfers, one between currencies
 - budget lines, with Transport overspent this month
 - goals: in progress, reached with a date, reached without a date, overdue, and one with no accounts
-- recurring payments, tags and payees
+- recurring payments, tags and payees; the four newest transactions have a payee or tags, up to all of them
 
 `--extreme` adds:
 
 - an 83-character email
-- long and unbroken names
+- long and unbroken names, a long payee and a long tag on the newest transactions
 - 11-digit and negative amounts
 
 Signed in, headless:

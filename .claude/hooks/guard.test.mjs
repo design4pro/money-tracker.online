@@ -13,6 +13,7 @@ const HOOK = new URL('./guard.mjs', import.meta.url).pathname;
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'guard-test-')));
 const MAIN = join(tmp, 'main');
 const FEAT = join(tmp, 'feat');
+const STAGING = join(tmp, 'staging');
 const NOREPO = join(tmp, 'norepo');
 const WT = join(tmp, 'wt');
 const DETACHED = join(tmp, 'detached');
@@ -20,6 +21,7 @@ mkdirSync(NOREPO);
 for (const [dir, branch] of [
   [MAIN, 'main'],
   [FEAT, 'feature'],
+  [STAGING, 'staging'],
 ]) {
   mkdirSync(dir);
   const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args]);
@@ -31,18 +33,26 @@ execFileSync('git', ['-C', FEAT, 'worktree', 'add', '-q', '--detach', DETACHED])
 symlinkSync(join(tmp, 'loop-b'), join(tmp, 'loop-a'));
 symlinkSync(join(tmp, 'loop-a'), join(tmp, 'loop-b'));
 
-// Fake gh: `gh api user` is "agent"; `gh pr view <n>` answers PRS[n] over a mergeable PR; an unknown n exits 1.
+// Fake gh: `gh api user` is "agent"; `gh pr view <n>` answers PRS[n] over a mergeable PR; an unknown n or another
+// --repo exits 1, and PR 20 hangs past the hook's timeout.
 const SHA = 'a'.repeat(40);
 const BIN = join(tmp, 'bin');
 mkdirSync(BIN);
 const fakeGh = () => {
-  const [cmd, sub, n] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const [cmd, sub, n] = args;
   if (cmd === 'api' && sub === 'user') return console.log(JSON.stringify({ login: 'agent' }));
+  const repo = args.indexOf('--repo');
+  if (repo >= 0 && args[repo + 1] !== 'design4pro/money-tracker.online') process.exit(1);
+  if (n === '20') Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000);
   const sha = 'a'.repeat(40);
+  const line = (level, at = sha, warn = ' warn=0') => `<!-- merge-risk: ${level}${warn} sha=${at} -->`;
   const note = (level, at = sha, login = 'agent', warn = ' warn=0') => ({
     author: { login },
-    body: `<!-- merge-risk: ${level}${warn} sha=${at} -->\n**Merge risk: ${level}**`,
+    body: `${line(level, at, warn)}\n**Merge risk: ${level}**`,
   });
+  // A later comment by the same login that mentions merge-risk but is not the exact low line.
+  const later = (body) => ({ comments: [note('low'), { author: { login: 'agent' }, body }] });
   const file = (path, changeType = 'MODIFIED') => ({ path, changeType });
   const PRS = {
     1: {},
@@ -63,6 +73,26 @@ const fakeGh = () => {
     16: { files: [file('apps/web/src/x.tsx')], changedFiles: 150 },
     18: { comments: [note('low', sha, 'agent', ' warn=1')] },
     19: { comments: [note('low', sha, 'agent', '')] },
+    21: later(line('high').replace('<!-- ', '<!--  ')),
+    22: later(line('high').replace('merge-risk', 'Merge-Risk')),
+    23: later(line('high').replace('<!-- ', '<!--')),
+    24: later(`\n${line('high')}`),
+    25: later(`${line('low')} `),
+    26: later('Re-assessing the merge-risk after the push.'),
+    27: { comments: [{ author: { login: 'agent' }, body: `${line('low')}\r\n**Merge risk: low**` }] },
+    30: { files: [file('apps/api/package.json')] },
+    31: { files: [file('package.json')] },
+    32: { files: [file('pnpm-lock.yaml')] },
+    33: { files: [file('turbo.json')] },
+    34: { files: [file('apps/web/vite.config.ts')] },
+    35: { files: [file('apps/site/astro.config.mjs')] },
+    36: { files: [file('.claude/settings.local.json')] },
+    37: { files: [file('apps/web/src/lib/auth-client.ts')] },
+    38: { files: [file('packages/ledger/package.json')] },
+    39: { files: [file('.claude/agents/deployer.md')] },
+    40: { files: [file('.claude/skills/merge-risk/SKILL.md')] },
+    41: { files: [file('.github/dependabot.yml')] },
+    42: { files: [file('apps/api/src/app.ts')] },
   };
   if (cmd === 'pr' && sub === 'view' && n === '17') return console.log('not json');
   if (cmd !== 'pr' || sub !== 'view' || !(n in PRS)) process.exit(1);
@@ -75,7 +105,9 @@ chmodSync(join(BIN, 'gh'), 0o755);
 
 const FORCE = 'Force pushes are blocked.';
 const TO_MAIN = 'Pushing to main is blocked.';
+const TO_STAGING = 'Pushing to staging is blocked.';
 const ON_MAIN = 'is on main, or its branch cannot be read';
+const ON_STAGING = 'is on staging, or its branch cannot be read';
 const ALL = 'Pushing every branch';
 const SHELL = 'git push inside sh -c or eval is blocked.';
 const ALIAS = 'Inline git aliases are blocked.';
@@ -94,7 +126,11 @@ const MERGE_FILES = 'did not list every changed file';
 const MERGE_GH = 'Merge gate: could not check the PR';
 const APPROVE = 'Approving PRs is for the user.';
 const GH_API = 'Merging through gh api is for the user.';
-const GH_ALIAS = 'gh aliases that merge';
+const GH_ALIAS = 'gh alias set and import are blocked.';
+const GH_BASE = "Changing a PR's base is for the user.";
+const GH_RUNTIME = 'gh with $, a backtick or a glob in its first three words is blocked.';
+const GH_WRITE = 'gh api writes to merges, reviews, PRs or refs are for the user.';
+const GRAPHQL = 'gh api graphql needs one literal query';
 const DEPLOY = 'Production deploys are blocked.';
 const SECRETS = 'Production secrets are for the user.';
 const D1 = 'Remote production D1 is blocked.';
@@ -147,6 +183,15 @@ const cases = [
   [FEAT, 'git push origin main', TO_MAIN],
   [FEAT, 'git push origin HEAD:main', TO_MAIN],
   [FEAT, 'git push origin HEAD:refs/heads/main', TO_MAIN],
+  ...['staging', 'HEAD:staging', 'chore/x:staging', 'HEAD:refs/heads/staging', 'heads/staging', "'staging'"].map(
+    (ref) => [FEAT, `git push origin ${ref}`, TO_STAGING],
+  ),
+  [FEAT, 'git push -u origin chore/staging-autodeploy', null],
+  [FEAT, 'git push origin staging:chore/x', null],
+  [STAGING, 'git push', ON_STAGING],
+  [STAGING, 'git push -u origin HEAD', ON_STAGING],
+  [STAGING, 'git push origin @', ON_STAGING],
+  [STAGING, 'git push origin chore/x', null],
   [FEAT, 'git push --force origin x', FORCE],
   [FEAT, 'git push -f', FORCE],
   [FEAT, 'git push origin +x', FORCE],
@@ -366,7 +411,14 @@ const cases = [
   [FEAT, `gh pr merge 2 --merge --match-head-commit ${SHA}`, MERGE_BASE],
   // 3 no comment, 4 stale SHA, 5 medium, 6 another user, 7 high after low, 18 low with a ⚠️, 19 low without warn.
   ...[3, 4, 5, 6, 7, 18, 19].map((n) => [FEAT, `gh pr merge ${n} --merge --match-head-commit ${SHA}`, MERGE_RISK]),
-  ...[8, 9, 10, 11, 12, 13, 14, 15].map((n) => [
+  // 21-26: the latest comment mentioning merge-risk is a malformed high (two spaces, other case, no space, a leading
+  // blank line), a low with a trailing space, or prose.
+  ...[21, 22, 23, 24, 25, 26].map((n) => [FEAT, `gh pr merge ${n} --merge --match-head-commit ${SHA}`, MERGE_RISK]),
+  [FEAT, `gh pr merge 27 --merge --match-head-commit ${SHA}`, null, GATED],
+  [FEAT, `gh pr merge 38 --merge --match-head-commit ${SHA}`, null, GATED],
+  // apps/api/src/app.ts mounts /api/auth; the merge-risk Impact category covers it, not the hard stops.
+  [FEAT, `gh pr merge 42 --merge --match-head-commit ${SHA}`, null, GATED],
+  ...[8, 9, 10, 11, 12, 13, 14, 15, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41].map((n) => [
     FEAT,
     `gh pr merge ${n} --merge --match-head-commit ${SHA}`,
     MERGE_STOP,
@@ -374,6 +426,8 @@ const cases = [
   [FEAT, `gh pr merge 16 --merge --match-head-commit ${SHA}`, MERGE_FILES],
   [FEAT, `gh pr merge 17 --merge --match-head-commit ${SHA}`, MERGE_GH],
   [FEAT, `gh pr merge 99 --merge --match-head-commit ${SHA}`, MERGE_GH],
+  [FEAT, `gh pr merge 20 --merge --match-head-commit ${SHA}`, MERGE_GH],
+  [FEAT, `gh pr merge 1 --merge --repo=design4pro/money-tracker.online --match-head-commit ${SHA}`, null, GATED],
   [join(tmp, 'missing'), `gh pr merge 1 --merge --match-head-commit ${SHA}`, MERGE_GH],
   ...['--admin', '--auto', '--squash', '-s', '--rebase', '-r', '--body x', '-b x', '--body-file f', '-F f']
     .concat(['--subject x', '-t x', '--delete-branch', '-d', '--delete-branch=true', '--auto=true'])
@@ -420,6 +474,65 @@ const cases = [
   [FEAT, 'gh pr review 1 --approve', APPROVE],
   [FEAT, 'gh pr review 1 -a', APPROVE],
   [FEAT, "gh alias set pm 'pr merge --admin'", GH_ALIAS],
+  [FEAT, "gh alias set pm 'pr mer''ge --admin'", GH_ALIAS],
+  [FEAT, 'gh alias set co "pr checkout"', GH_ALIAS],
+  [FEAT, 'gh alias import /tmp/aliases.yml', GH_ALIAS],
+  [FEAT, 'gh alias list', null],
+  // Changing a PR's base.
+  ...['--base main', '-B main', '--base=main', '-Bmain'].map((f) => [FEAT, `gh pr edit 1 ${f}`, GH_BASE]),
+  [FEAT, 'gh pr edit 1 --add-label bug --body-file /tmp/b.md', null],
+  [FEAT, 'gh pr create --base staging --title x --body y', null],
+  // gh words built at run time.
+  ...[
+    'm=merge; gh pr $m 1 --admin',
+    "gh pr $'\\x6derge' 1 --admin",
+    'gh pr "$(echo merge)" 1 --admin',
+    'p=pr; gh $p merge 1 --admin',
+    'gh pr `echo merge` 1',
+    'gh pr mer?e 1 --admin',
+    'gh pr mer* 1 --admin',
+    'gh pr mer[g]e 1 --admin',
+    'gh -R design4pro/money-tracker.online $x 1',
+    'p=merge; gh api repos/o/r/pulls/1/$p -X PUT',
+  ].map((cmd) => [FEAT, cmd, GH_RUNTIME]),
+  [FEAT, "gh api 'repos/o/r/pulls?state=open&per_page=100'", null],
+  [FEAT, 'gh pr view 1 --json title --jq .title', null],
+  // gh api writes to merge, review, PR and ref endpoints.
+  ...[
+    'gh api -X PUT repos/o/r/pulls/1/mer""ge',
+    'gh api -X POST repos/o/r/merges -f base=staging -f head=chore/x',
+    'gh api repos/o/r/merges -f base=staging -f head=chore/x',
+    'gh api -X PATCH repos/o/r/git/refs/heads/staging -f sha=abc',
+    'gh api --method=POST repos/o/r/git/refs --input /tmp/ref.json',
+    'gh api -XPOST repos/o/r/pulls/1/reviews -f event=APPROVE',
+    'gh api repos/o/r/pulls/1/reviews/2/events -F event=APPROVE',
+    'gh api -X PATCH repos/o/r/pulls/1 -f base=main',
+    'gh api repos/o/r/pulls/1 --raw-field=base=main',
+    'p=x; gh api -X PUT repos/o/r/pulls/1/$p',
+  ].map((cmd) => [FEAT, cmd, GH_WRITE]),
+  [FEAT, 'gh api repos/o/r/pulls/1/reviews', null],
+  [FEAT, 'git push origin main gh api', TO_MAIN],
+  [FEAT, 'gh api repos/o/r/git/refs/heads/staging', null],
+  [FEAT, 'gh api -X GET repos/o/r/pulls/1/reviews', null],
+  [FEAT, 'gh api repos/o/r/issues/1/comments -f body=ok', null],
+  // GraphQL: one literal query, no mutation.
+  ...[
+    "gh api graphql -f query='mutation { mergeBranch(input: {}) { clientMutationId } }'",
+    "gh api graphql -f query='mutation { merge''PullRequest(input: {}) { clientMutationId } }'",
+    "gh api graphql -f query='mutation { addPullRequestReview(input: {event: APPROVE}) { clientMutationId } }'",
+    `gh api graphql -f query='mut''ation { updatePullRequest(input: {}) { clientMutationId } }'`,
+    'Q=x; gh api graphql -f query="$Q"',
+    'gh api graphql -F query=@/tmp/q.graphql',
+    'gh api graphql --input /tmp/q.json',
+    "gh api graphql -f query='query($n: Int!) { viewer { login } }' -F n=1",
+    "gh api graphql -f query='{ viewer { login } }' -f query='{ viewer { id } }'",
+    'gh api graphql',
+  ].map((cmd) => [FEAT, cmd, GRAPHQL]),
+  [
+    FEAT,
+    'gh api graphql -f query=\'{ repository(owner: "o", name: "r") { pullRequest(number: 1) { title } } }\'',
+    null,
+  ],
   [FEAT, 'gh api repos/{owner}/{repo}/pulls/1', null],
   [FEAT, 'gh pr review 1 --comment -b ok', null],
   [FEAT, 'gh pr checks 1 --watch', null],
@@ -442,7 +555,8 @@ const runHook = (hook, cwd, command) =>
     timeout: 15000,
     env: { ...process.env, PATH: `${BIN}:${process.env.PATH}` },
   });
-const where = (cwd) => ({ [MAIN]: 'main', [FEAT]: 'feat', [WT]: 'wt', [DETACHED]: 'detached' })[cwd] ?? 'norepo';
+const where = (cwd) =>
+  ({ [MAIN]: 'main', [FEAT]: 'feat', [STAGING]: 'staging', [WT]: 'wt', [DETACHED]: 'detached' })[cwd] ?? 'norepo';
 const label = (command) => {
   const text = typeof command === 'string' ? command : `raw ${JSON.stringify(command.input)}`;
   return JSON.stringify(text.length > 80 ? `${text.slice(0, 80)}...` : text);

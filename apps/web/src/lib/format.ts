@@ -126,6 +126,12 @@ export function formatPercent(percent: number | string): string {
   );
 }
 
+/** A change in percent, always signed unless it is zero: "+94.7%", "−12%" (true minus), "0%". */
+export function formatChangePercent(percent: number): string {
+  if (percent === 0) return formatPercent(0);
+  return `${percent > 0 ? '+' : MINUS}${formatPercent(Math.abs(percent))}`;
+}
+
 /** A plain count with grouping, such as "1,204". */
 export function formatCount(count: number): string {
   return new Intl.NumberFormat(DISPLAY_LOCALE, { useGrouping: 'always' }).format(count);

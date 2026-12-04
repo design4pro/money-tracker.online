@@ -96,19 +96,20 @@ What follows from them, and the layout choices made in this plan:
 
   Three columns at 1280px would leave each card about 290px wide: too narrow for a 4-column table and 11-digit amounts. The demo shows the cost, with titles wrapping and names cut off.
 
-- **Spans** come from one table in `dashboard-grid.tsx`, so that later widgets only add a row to it. The grid has no gaps at any column count:
+- **Places** come from one list in `dashboard-grid.tsx` (`DASHBOARD_LAYOUT`, an `id` and a `place` class string each), so that later widgets only add a row to it. Cash flow is the tallest widget (a row per month, twelve at 12M), so from 2 columns it takes the last column and two rows, and the others fill the columns beside it:
 
-  | Widget              | 1 col | 2 cols | 3 cols | 4 cols |
-  | ------------------- | ----- | ------ | ------ | ------ |
-  | Net worth           | 1     | 2      | 2      | 2      |
-  | Latest transactions | 1     | 1      | 1      | 1      |
-  | Cash flow           | 1     | 1      | 1      | 1      |
-  | Expenses structure  | 1     | 2      | 2      | 4      |
+  | Columns | Rows                                                      |
+  | ------- | --------------------------------------------------------- |
+  | 1       | NW / LT / CF / ES                                         |
+  | 2       | NW NW / LT CF / ES CF                                     |
+  | 3       | NW LT CF / ES ES CF                                       |
+  | 4       | NW NW LT CF / ES ES · CF (the free cell is the next slot) |
 
-  The rows are: 2 columns: NW | LT CF | ES. 3 columns: NW LT | CF ES. 4 columns: NW LT CF | ES (full width; the ring and the table sit side by side, as on Analytics).
+  The last row is flexible (`grid-rows-[auto_auto_1fr]` at 2 columns, `[auto_1fr]` from 3), so a taller Cash flow grows only that row. Expenses structure is `self-start` and keeps its own height. Round 1 of the review had the first version (equal-height rows, NW | LT CF | ES), where Cash flow's 12 months stretched every card in its row and left them mostly empty from 1280 to 2560px.
 
 - **Every widget shows by default** (decision 5). `DASHBOARD_LAYOUT` lists every built widget, and the grid renders all of them. Customize will later store which ones are off; with nothing stored, all are on.
-- **Cards in a row share a height** (the grid's default stretch). Each card's panel (`CardContent`) gets `flex-1`, so the panel fills the card.
+- **Cards in the first row share a height** (the grid's default stretch). Each card's panel (`CardContent`) gets `flex-1`, so the panel fills the card. Expenses structure does not stretch (see Places).
+- **Cash flow keeps all 12 rows at 12M** (the Chart Text Rule): its two-row span gives the table its height, so it is neither cut nor scrolled.
 - **No income/expense split bar.** The demo has one, but `Progress` is orange, and orange means "act" here (The Orange Means Act Rule). The Income, Expenses and Saved figures already say the same thing as text.
 - **Analytics stays the same.** Its two cards move out of `dashboard-view.tsx` into their own file, and their output does not change.
 
@@ -158,7 +159,8 @@ Pure functions, using big.js, with no React.
 ### New: `components/cash-flow-table.tsx`
 
 - Move the "Income and expenses by month" table out of `CashFlowCard`, unchanged, as `CashFlowTable({ overview, currency, worthAndBars })`.
-- `worthAndBars` turns on the "Net worth at month end" column (from 48rem) and the bars column (from 58rem). Analytics passes `true`; the dashboard widget passes `false`.
+- `worthAndBars` turns on the "Net worth at month end" column (from 52.5rem) and the bars column (from 62.5rem). Analytics passes `true`; the dashboard widget passes `false`.
+- From 25rem to 41.5rem the table is a two-line statement (the month and Net, then In and Out). In's amount starts right after "In" (8px). **Accepted change on Analytics:** its Cash flow card shows the same two-line table at those widths, where it used to show one line per figure.
 - The `Bar` helper moves with it.
 
 ### New: `components/analytics-cards.tsx`
@@ -171,17 +173,17 @@ Pure functions, using big.js, with no React.
 
 - `WidgetCard({ id, title, action, children, className })`:
   - A `Card variant="layer"` with `role="region"`, `aria-labelledby={`${id}-title`}` and `data-widget={id}`.
-  - `CardHeader` with `CardTitle` (`role="heading"`, `aria-level={2}`, `className="text-lg"`) and, when `action` is given, a `CardAction` with `flex items-center gap-1`.
+  - `CardHeader` with `CardTitle` (`role="heading"`, `aria-level={2}`, `className="text-lg"`) and, when `action` is given, a `CardAction` with `flex items-center gap-1 row-span-1`, so the strip has no empty second row and stays 44px tall.
   - `CardContent` with `flex-1 min-w-0`.
 - `WidgetLink({ to, label })`: a TanStack `Link` styled with `buttonVariants({ variant: 'ghost', size: 'icon-sm' })`. It shows an `ArrowUpRight` icon (`aria-hidden`), has `aria-label={label}`, and a shadcn `Tooltip` with the same text. On a touch screen it is 44px, as all controls are.
 
 ### New: `components/dashboard/net-worth-widget.tsx`
 
 - Title "Net worth". Action: `WidgetLink` to `/accounts`, "Open accounts".
-- **Headline:** `Money amount={overview.netWorth}` (plain level), with the caption "Today".
-- **Change:** "Change in {monthLabel(month)}" with `Money change` for (this month's end − last month's end), from `netWorthTrend` via big.js. A Badge (`success` when up, `danger` when down, `outline` when 0) shows `formatChangePercent(percentChange(...))`, with an `ArrowUpRight` or `ArrowDownRight` icon (`aria-hidden`). The Badge is left out when the percent is `null`. The sign is in the text, so colour only repeats it.
+- **Headline:** `Money amount={overview.netWorth}` (plain level, `fit="100cqi"`, `fitMin="14px"`), with the caption "Today".
+- **Change:** "Change in {monthLabel(month)}" with `Money change` for (this month's end − last month's end), from `netWorthTrend` via big.js. A Badge (`success` when up, `danger` when down, `outline` when 0) shows `formatChangePercent(percentChange(...))`, with an `ArrowUpRight` or `ArrowDownRight` icon (`aria-hidden`). The Badge sits on the caption line, after "Change in …", and the change has the line under it to itself. The Badge is left out when the percent is `null`. The sign is in the text, so colour only repeats it.
 - **Table:** "Net worth at month end", the last 6 entries of `netWorthTrend`, newest first. Columns: Month (row header, free width) and Net worth (`w-44`, right). `table-fixed`.
-- **Layout:** the card is a `@container`. Below 40rem the headline block and the table stack. From 40rem they sit side by side (`@2xl:grid-cols-2`); this happens when the card spans 2 columns.
+- **Layout:** the card is a `@container`. Below 42rem the headline block and the table stack. From 42rem they sit side by side (`@2xl:grid-cols-2`); this happens when the card spans 2 columns.
 
 ### New: `components/dashboard/cash-flow-widget.tsx`
 
@@ -189,12 +191,12 @@ Pure functions, using big.js, with no React.
   - A `ToggleGroup` (`type="single"`, `variant="outline"`, `size="sm"`, `aria-label="Months shown"`) with items "6M" and "12M", each with `aria-label` "6 months" and "12 months". "6M" is on when `months` is absent.
   - Then `WidgetLink` to `/analytics` with the current `month`, "Open analytics".
   - When Radix sends an empty value (a click on the item that is already on), ignore it.
-  - On change, call `navigate({ to: '/dashboard', search: (prev) => ({ ...prev, months: value === '12' ? 12 : undefined }) })`.
-- **Headline:** `Money amount={totals.net} change`, with the caption `monthLabel(month)`. On the right, a Badge with `formatChangePercent(percentChange(totals.net, previous month's net))` and the caption "vs previous month". Left out when `null`.
+  - On change, call `navigate({ to: '/dashboard', search: (prev) => ({ ...prev, months: value === '12' ? 12 : undefined }), resetScroll: false })`, so the page keeps its scroll position and the toggle keeps the focus.
+- **Headline:** `Money amount={totals.net} change fit="100cqi" fitMin="14px"`, with the caption `monthLabel(month)`. A Badge with `formatChangePercent(percentChange(totals.net, previous month's net))` and the caption "vs previous month" sits at the right of the figure from a 24rem panel, where the figure keeps at least 12.25rem; a wider badge wraps to its own line, still at the right. Below 24rem it has its own line under the figure. Left out when `null`.
 - **Figures:** a `dl` in a 3-column grid with Income (`Money flow="in"`), Expenses (`Money flow="out"`) and Saved (`formatPercent(savingsRate(...))`, or "—" with the sr-only text "no income" when `null`).
   - Each figure is a `@container`.
-  - The figure is one line at `text-[clamp(0.875rem,9cqi,1.125rem)] leading-6`. Use the same sizing that `fix/ui-followups` settles on for the KPI cards, if it differs.
-  - Below a 22rem card the grid becomes one column, with each label and figure on one row (`flex justify-between`).
+  - The figure is one line at `text-lg leading-7` and shrinks by its length (`fit="100cqi"`).
+  - Below a 34rem `figures` container the grid is one column, with each label and figure on one row (`flex justify-between`).
 - **Chart:** `TrendChart` with the `trend` months (6 or 12), `className="h-48"`.
 - **Table:** `CashFlowTable` with `worthAndBars={false}`.
 - **Empty:** when every income and expense in `trend` is 0, the card shows "No income or expenses in the last {n} months." and no chart or table. The figures stay, at USD 0.00.
@@ -203,7 +205,7 @@ Pure functions, using big.js, with no React.
 
 - Title "Expenses structure". Action: `WidgetLink` to `/analytics` with the month, "Open analytics".
 - **Headline:** `Money amount={sumDecimals(byCategory amounts)}`, with the caption `monthLabel(month)`.
-- **Ring:** `SpendingRing` with `className="size-44"`. Its centre shows "Total" and `Money` of the same sum.
+- **Ring:** `SpendingRing` with `className="size-48"` and no chart margin (2 × 92px outer, a 142px hole). Its centre shows "Total" and `Money` of the same sum.
   - The centre layer is `aria-hidden="true"`: the headline already says the total.
   - It is HTML, not SVG text, so it goes through `Money` and Hide amounts masks it.
 - **Table:** "Spending by category", with the slices from `toSlices` (6 categories and "Other"). It is `table-fixed`, with these columns:
@@ -216,18 +218,19 @@ Pure functions, using big.js, with no React.
 
   The swatch replaces the legend: this table is both the legend and the Chart Text Rule table.
 
-- **Layout:** the card is a `@container/expenses`. The ring sits above the table. From an 80rem card (`@7xl/expenses`) they sit side by side, the same rule as `SpendingCard`.
+- **Layout:** the card is a `@container/expenses`. The total and the ring sit above the table, and beside it from a 44rem card (`@min-[44rem]/expenses`), in two equal columns as on Net worth. From an 80rem card they keep a 20rem column and the table stops at `max-w-3xl`. On the Dashboard the card spans 2 columns from 3 columns on and keeps its own height (`self-start`).
 - **Empty:** "No spending this month." (the same words as today; the e2e test uses them).
 
 ### New: `components/dashboard/latest-transactions-widget.tsx`
 
 - Title "Latest transactions". Action: `WidgetLink` to `/transactions`, "Open transactions".
 - Data: `latestItems(recent, LATEST_COUNT)`. `LATEST_COUNT` is 5, or whatever count `fix/ui-followups` settles on.
-- **Table:** "Latest transactions", `table-fixed`, with an sr-only header row ("Transaction", "Amount"), so the grid stays calm. Two columns:
+- A caption above the table: "Most recent, all months" (the list ignores the month switcher).
+- **Table:** "Newest transactions", `table-fixed`, with an sr-only header row ("Transaction", "Amount"), so the grid stays calm. Two columns:
   - **Transaction** (free width). It holds:
     - An avatar: `AccountAvatar` with `className="size-8"`. The id is `payeeId ?? categoryId ?? id`; the name is the row title.
-    - The title: the payee name, else the category path, else the note, else "Transaction". It is `truncate`, with a `title`.
-    - Tag badges: `Badge variant="outline"`, at most 2 with `max-w-24 truncate`. If there are more, a third Badge "+N" whose `title` lists the rest.
+    - The title: the payee name, else the category path, else the note, else "Transaction". It is `truncate`, with a `title`, and comes first: the line is a container (`@container/line`) and the tags take only the room left.
+    - Tag badges (`Badge variant="outline"`), by the line's width: from 26rem the first two names (`max-w-24`) and "+N"; from 18rem the first name (`max-w-20`) and "+N"; below 18rem one badge with a `Tag` icon and the count (sr-only " tag"/" tags"). Each badge's `title` lists the tags it stands for. Beside named badges the title keeps at least 7.5rem.
     - A caption line: the category, when the title is the payee; else the account name.
   - **Amount** (`w-44`, right). `Money` with `flow` from the type, then `<time>` with `formatDate`, as a caption on the line below.
 - **Transfer row:**
@@ -240,17 +243,17 @@ Pure functions, using big.js, with no React.
 ### New: `components/dashboard/dashboard-grid.tsx`
 
 - `type DashboardWidgetId = 'net-worth' | 'latest-transactions' | 'cash-flow' | 'expenses-structure'`.
-- `DASHBOARD_LAYOUT: { id: DashboardWidgetId; span: 'one' | 'wide' | 'full' }[]`, in this order: net-worth (wide), latest-transactions (one), cash-flow (one), expenses-structure (full). Every widget in it is shown.
-- `SPAN_CLASS`: literal class strings, so Tailwind finds them:
-  - `one: ''`
-  - `wide: '@3xl/dashboard:col-span-2'`
-  - `full: '@3xl/dashboard:col-span-2 @min-[120rem]/dashboard:col-span-4'`
+- `DASHBOARD_LAYOUT: { id: DashboardWidgetId; place: string }[]`, in this order, with literal classes so Tailwind finds them. Every widget in it is shown.
+  - net-worth: `@3xl/dashboard:col-span-2 @6xl/dashboard:col-span-1 @min-[120rem]/dashboard:col-span-2`
+  - latest-transactions: `''`
+  - cash-flow: `@3xl/dashboard:col-start-2 @3xl/dashboard:row-span-2 @3xl/dashboard:row-start-2 @6xl/dashboard:col-start-3 @6xl/dashboard:row-start-1 @min-[120rem]/dashboard:col-start-4`
+  - expenses-structure: `self-start @6xl/dashboard:col-span-2`
 - `DashboardGrid({ children: Record<DashboardWidgetId, ReactNode> })` renders:
 
   ```text
   <div className="@container/dashboard">
-    <div className="grid grid-cols-1 gap-4 @3xl/dashboard:grid-cols-2 @6xl/dashboard:grid-cols-3 @min-[120rem]/dashboard:grid-cols-4">
-      …each child in DASHBOARD_LAYOUT order, wrapped in a div with min-w-0 and its span class
+    <div className="grid grid-cols-1 gap-4 @3xl/dashboard:grid-cols-2 @3xl/dashboard:grid-rows-[auto_auto_1fr] @6xl/dashboard:grid-cols-3 @6xl/dashboard:grid-rows-[auto_1fr] @min-[120rem]/dashboard:grid-cols-4">
+      …each child in DASHBOARD_LAYOUT order, wrapped in a div with min-w-0 and its place classes
     </div>
   </div>
   ```
@@ -268,7 +271,7 @@ Pure functions, using big.js, with no React.
 - `validateSearch` adds `months?: 12`. Only the number 12 (or the string "12") is kept; anything else is dropped.
 - `loaderDeps` adds `months`.
 - The loader calls `getOverviewFn({ data: { month, months: months ?? 6 } })`. It adds `listAccountsFn()`, `listTagsFn()` and `listPayeesFn()` to its `Promise.all`, as `/transactions` does, and passes them on.
-- The header stays as it is: `h1` on the left, `MonthNav` on the right.
+- The header keeps `h1` on the left and `MonthNav` on the right; below 640px `MonthNav` has its own line (`max-sm:basis-full`), so the web font no longer moves it from beside the title to under it (CLS 0.146 → 0.0004 at 375px).
 
 ### Changed: `components/month-nav.tsx` (shared with `/budget` and `/analytics`)
 
@@ -278,7 +281,7 @@ Pure functions, using big.js, with no React.
 ### Docs
 
 - **DESIGN.md:**
-  - Layout, "Grids": replace the widget grid sentence with the container rule and the spans table above.
+  - Layout, "Grids": replace the widget grid sentence with the container rule, the places table above and the flexible last row.
   - Cards: dashboard widgets are `WidgetCard`s. The KPI strip sentence goes.
   - Chart: a donut's centre text is an HTML layer through `Money`, and is `aria-hidden` when a headline says the same figure.
 - **`docs/cloudflare-port/PARITY.md`, section 11** (rows in Polish, no diacritics, as the file uses):
@@ -389,11 +392,12 @@ Tests:
 
 **`e2e/dashboard-layout.spec.ts`**, new. One seeded user is shared through `beforeAll`, as `hide-amounts.spec.ts` does. For each width, read the `[data-widget]` boxes and check the row and column of each widget:
 
-- 375: 1 column, the four widgets stacked in order, and the page never scrolls sideways (`scrollWidth <= clientWidth`).
-- 1280: 2 columns. Net worth is full width. Latest transactions and Cash flow share a row. Expenses structure is full width.
-- 1920: 3 columns. Net worth and Latest transactions share row 1, with Net worth twice as wide. Cash flow and Expenses structure share row 2.
-- 2560: 4 columns. Row 1 is Net worth, Latest transactions and Cash flow. Row 2 is Expenses structure at full width, with the ring beside the table.
-- At each width, cards in the same row have equal heights (±1px).
+- 320 and 375: 1 column, the four widgets stacked in order, and the page never scrolls sideways (`scrollWidth <= clientWidth`).
+- 1280, 1920 and 2560: the places from "Decisions", at 6M and 12M. Cash flow is in the last column beside Expenses structure; the first-row cards have equal heights (±1px); at 12M Expenses structure keeps its own height. At 2560 the ring sits beside the table.
+- Every Latest transactions title stays visible and at least 80px wide (or its full width) beside its tags, with one tag set per row and nothing scrolling sideways, at 320, 375, 768, 1280, 1920 and 2560. The seed has a 42-character tag and a row with five tags.
+- 11- and 12-digit amounts stay in their boxes and nothing scrolls sideways at 320, 375, 1280, 1920 and 2560.
+
+**`e2e/dashboard.spec.ts`** also checks that 6M/12M keeps the page's scroll position and the focus on the toggle (375×700, Space and arrow keys).
 
 **`e2e/hide-amounts.spec.ts`**, updated:
 
@@ -429,7 +433,7 @@ Tests:
 - **Merge conflicts with `fix/ui-followups`**, since both change `dashboard-view.tsx` and `charts.tsx`, and it also changes `Money`, which every widget uses. We avoid them by starting after it merges. If it is still open when this branch starts, stop and ask the lead.
 - **Long amounts in narrow cards.** 11-digit amounts in a 1-column card at 375px. The `--extreme` seed check and the "no sideways scroll" e2e catch an overflow.
 - **Things move on Hide amounts.** Headline lines, Badge positions or card heights could shift. The `[data-widget]` and figure box comparison in `hide-amounts.spec.ts` catches it at three widths.
-- **Rows grow tall at 12M.** The Cash flow table gets 12 rows, and Expenses structure stretches to match in the same row. This is accepted: the table is the chart's text. Check the 1920 screenshot.
+- **Cash flow is tall at 12M.** Its table gets 12 rows. It spans two rows in the last column, and Expenses structure keeps its own height, so no card stretches to match. At 1920 Latest transactions shares the first row with Net worth and is about 130px taller than its rows; accepted.
 - **The toggle needs JavaScript.** Without it, the dashboard renders with 6 months and the toggle does nothing. The no-script hide-amounts test only checks the heading, so it still passes.
 - **A resized sidebar** changes the column count at a given window width. This is intended (container queries). The layout spec uses the default sidebar width.
 
@@ -437,7 +441,7 @@ Tests:
 
 - [ ] Branched from `origin/staging` after `fix/ui-followups` merged. PR into `staging`.
 - [ ] `/dashboard` shows Net worth, Latest transactions, Cash flow and Expenses structure as LayerCard regions, in that order, with no KPI strip. All four show; none can be turned off yet.
-- [ ] The grid has 1, 2, 3 and 4 columns at content widths below 48rem, from 48rem, from 72rem and from 120rem (2 columns at a 1280px window), with the spans from "Decisions" and no gaps (checked by `dashboard-layout.spec.ts`).
+- [ ] The grid has 1, 2, 3 and 4 columns at content widths below 48rem, from 48rem, from 72rem and from 120rem (2 columns at a 1280px window), with the places from "Decisions" (checked by `dashboard-layout.spec.ts`).
 - [ ] The period is one month, set by `MonthNav`.
 - [ ] Cash flow shows net, Income, Expenses and Saved, the bar chart, and the "Income and expenses by month" table. It opens on 6M. 6M/12M changes the months, is kept in `?months=12`, and survives a month change and a reload.
 - [ ] Expenses structure shows the total, a donut with the total in its centre, and a table with a swatch, share and amount per slice.

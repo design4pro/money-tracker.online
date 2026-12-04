@@ -1,4 +1,5 @@
 import Big from 'big.js';
+import type { ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis } from 'recharts';
 import { Money } from '~/components/money';
 import {
@@ -17,7 +18,7 @@ const SERIES_VAR = (series: number | null) =>
   series === null ? 'var(--color-chart-other)' : `var(--chart-${series + 1})`;
 
 /** A share that rounds to zero but is not zero reads "<0.1%", so a real expense never looks like nothing. */
-const shareText = (slice: Slice<never>) =>
+export const shareText = (slice: Slice<never>) =>
   slice.percent === 0 && new Big(slice.amount).gt(0) ? `<${formatPercent(0.1)}` : formatPercent(slice.percent);
 
 /** One shape per series plus the last for "other", so neighbouring swatches differ in shape as well as colour. */
@@ -31,40 +32,89 @@ const SWATCH_SHAPES = [
   'rounded-full',
 ];
 
+/** The swatch of a spending slice: its chart colour and its shape. Decoration; the slice's name is written next to it. */
+export function ChartSwatch({ series }: { series: number | null }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`size-3 ${SWATCH_SHAPES[series ?? MAX_SLICES]}`}
+      style={{ background: SERIES_VAR(series) }}
+    />
+  );
+}
+
+/**
+ * The spending ring, a Recharts pie. It takes no keyboard focus (no accessibility layer, no tab stop on the pie): a
+ * legend or a table beside it carries the same figures. `children` sit over the ring's centre, in an HTML layer that
+ * ignores the pointer, so text there goes through `Money` like any other amount. Screen readers skip that layer: what
+ * it shows must also be written outside the ring.
+ */
+export function SpendingRing({
+  slices,
+  className,
+  children,
+}: {
+  slices: Slice<never>[];
+  /** The ring's size; 10rem unless the page sets it. */
+  className?: string;
+  children?: ReactNode;
+}) {
+  const config: ChartConfig = Object.fromEntries(
+    slices.map((slice) => [slice.key, { label: slice.label, color: SERIES_VAR(slice.series) }]),
+  );
+  const ring = (
+    <ChartContainer
+      config={config}
+      className={cn('aspect-square size-40 shrink-0', children ? 'size-full' : className)}
+      role="img"
+      aria-label="Spending structure chart"
+    >
+      {/* With text in its centre the ring has no margin, so its radii are shares of the box's half (96px for 12rem). */}
+      <PieChart accessibilityLayer={false} {...(children ? { margin: { top: 0, right: 0, bottom: 0, left: 0 } } : {})}>
+        <Pie
+          rootTabIndex={-1}
+          data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
+          dataKey="value"
+          nameKey="key"
+          // With text in its centre the ring fills its box (96% of the half, 2 × 92px for a 192px box) and its hole is
+          // 74% of the half (142px across), so "Total" and the centre's 7rem by 2.5rem amount box under it clear the
+          // ring by at least 8px. Without, Recharts' 5px margin and 80% and 60% of what is left.
+          innerRadius={children ? '74%' : '60%'}
+          outerRadius={children ? '96%' : '80%'}
+          stroke="var(--card)"
+          strokeWidth={2}
+          isAnimationActive={false}
+        >
+          {slices.map((slice) => (
+            <Cell key={slice.key} fill={SERIES_VAR(slice.series)} />
+          ))}
+        </Pie>
+      </PieChart>
+    </ChartContainer>
+  );
+  if (!children) return ring;
+  return (
+    <div className={cn('relative aspect-square size-40 shrink-0', className)}>
+      {ring}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Spending structure. The ring is a Recharts pie; the legend beside it names every slice with its percent and
  * amount, so no information rests on colour. Each swatch also differs in shape. The ring takes no keyboard focus
  * (no accessibility layer, no tab stop on the pie): the legend carries the same figures.
  */
 export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]; currency: string }) {
-  const config: ChartConfig = Object.fromEntries(
-    slices.map((slice) => [slice.key, { label: slice.label, color: SERIES_VAR(slice.series) }]),
-  );
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <ChartContainer
-        config={config}
-        className="aspect-square size-40 shrink-0"
-        role="img"
-        aria-label="Spending structure chart"
-      >
-        <PieChart accessibilityLayer={false}>
-          <Pie
-            rootTabIndex={-1}
-            data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
-            dataKey="value"
-            nameKey="key"
-            innerRadius="60%"
-            stroke="var(--card)"
-            strokeWidth={2}
-            isAnimationActive={false}
-          >
-            {slices.map((slice) => (
-              <Cell key={slice.key} fill={SERIES_VAR(slice.series)} />
-            ))}
-          </Pie>
-        </PieChart>
-      </ChartContainer>
+      <SpendingRing slices={slices} />
       {/*
         A row's shape follows the legend's width, never the amounts. Below 21rem: the swatch, the name and the
         percentage on the first line, the amount under the name. From 21rem: one line, the amount last in a 10rem box.
@@ -80,11 +130,7 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
             key={slice.key}
             className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto] items-center gap-x-2 @min-[21rem]/legend:grid-cols-[0.75rem_minmax(0,1fr)_auto_10rem]"
           >
-            <span
-              aria-hidden="true"
-              className={`size-3 ${SWATCH_SHAPES[slice.series ?? MAX_SLICES]}`}
-              style={{ background: SERIES_VAR(slice.series) }}
-            />
+            <ChartSwatch series={slice.series} />
             {/*
               One line with "…" from 768px, where a pointer can show the full name in the title tooltip. Below that
               (touch, no tooltip) the name gets two lines, so long names stay readable.

@@ -6,16 +6,18 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./transfers": "./src/transfers.ts"
+    "./transfers": "./src/transfers.ts",
+    "./e2e-port": "./node/e2e-port.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p node",
     "test": "vitest run"
   },
   "dependencies": {
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@types/node": "^22.0.0",
     "typescript": "^5.6.0",
     "vitest": "^4.1.0"
   }

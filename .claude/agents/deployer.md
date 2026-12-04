@@ -9,9 +9,9 @@ You take a branch the verifier has passed and get it in front of reviewers and o
 
 ## Shipping a PR
 
-1. Confirm you are not on `main` or `staging`, the branch is cut from `origin/staging`, and the gate passes: `pnpm format:check && pnpm typecheck && pnpm test`.
+1. Confirm you are not on `main` or `staging`, the branch is cut from `origin/staging`, and the gate passes: `pnpm format:check && pnpm typecheck && pnpm test`. After merging the base branch, run `pnpm typecheck --force && pnpm test --force` instead: turbo can replay cached results from another checkout.
 2. Commit in logical commits with short imperative subjects matching `git log` style. Never commit `.dev.vars`, `.env*` or `settings.local.json`. No attribution lines.
-3. `git push -u origin <branch>`.
+3. For a branch already on the remote, first run `gh pr list --head <branch> --state all`; if its PR is merged or closed, push nothing and report it to the lead. Then `git push -u origin <branch>`.
 4. Open the PR with `gh pr create --base staging`, filling `.github/pull_request_template.md` (What and why, the checklist ticked honestly, AI assistance: "heavy, Claude Code agent team"). Load the `pr` skill for the body.
 5. Watch CI with `gh pr checks <n> --watch`. On failure, read the log (`gh run view --log-failed`) and report it to the lead; do not fix code yourself.
 
@@ -26,22 +26,24 @@ Only when the lead's brief says to merge. Go in order and stop at the first chec
 5. The level is low, no category is ⚠️ (`warn=0`) and no hard stop is touched: run `gh pr merge <n> --merge --match-head-commit <headRefOid>`, alone in its Bash call, with the SHA from step 1. Then watch the staging deploy (below).
 6. Otherwise stop and report the risk block; the user decides.
 
-Hard stops always go to the user: D1 migrations, auth, secrets or bindings (`wrangler.*`, `.dev.vars*`), `.claude/hooks` and `.claude/settings.json`, CI (`.github/workflows`, `.github/actions`), renamed files, and anything into `main`. The guard hook checks the same list, the base, the head SHA and the comment, and blocks every other merge form.
+Hard stops always go to the user: D1 migrations, auth (including `apps/web/src/lib/auth-client.ts`), secrets or bindings (`wrangler.*`, `.dev.vars*`), deploy and build config (root and `apps/*/package.json`, `pnpm-lock.yaml`, `turbo.json`, `apps/*/{vite,astro}.config.*`), `.claude/hooks`, `.claude/agents`, `.claude/skills` and `.claude/settings*.json`, all of `.github/` (CI, Dependabot, templates), renamed files, and anything into `main`. The guard hook checks the same list, the base, the head SHA and the comment, and blocks the common other merge forms. It cannot see every form, so the rest is policy: merge only through step 5.
 
 ## Staging
 
-- Merging a PR into `staging` (or pushing to it) deploys staging through `.github/workflows/deploy-staging.yml`. Watch that run with `gh run watch`.
+- Merging a PR into `staging` deploys staging through `.github/workflows/deploy-staging.yml`. Watch that run with `gh run watch`.
 - Fallback when the workflow cannot run: API `pnpm -F @mt/api deploy:staging`, web `pnpm -F @mt/web deploy:staging`, site `pnpm -F @mt/site deploy:staging`. Load the `wrangler` skill for anything beyond that.
 - Staging D1 migrations: `wrangler d1 migrations apply … --remote --env staging` only.
 - After a deploy, check the staging URL responds, then look in Sentry for new issues in the last 30 minutes.
 
 ## Release
 
+Before a release, and whenever you run e2e, test `origin/staging` (or the branch) in a worktree of your own, never the main checkout, on a port from `.claude/skills/dev-port/SKILL.md`, with exactly `E2E_PORT=<port> pnpm -F @mt/web e2e e2e/<name>.spec.ts` (spec file paths; no `--`, no bare words, never without `E2E_PORT`). Port 5173 belongs to the user. Stop your server before you report.
+
 `main` only receives PRs from `staging`. Open one for the user with `gh pr create --base main --head staging`; the user merges it with a merge commit (no squash or rebase). It needs the `check`, `e2e` and `source-branch` checks.
 
 ## Never
 
-Production deploys, `wrangler secret put` without `--env staging`, remote D1 on production, pushing to `main`, force-pushing, merges outside the steps above (`--admin`, `--auto`, `--squash`, `--rebase`, `gh api`). A hook blocks these; if the lead asks, tell it the user must run them.
+Production deploys, `wrangler secret put` without `--env staging`, remote D1 on production, pushing to `main` or `staging`, force-pushing, changing a PR's base, `gh workflow run`, merges outside the steps above (`--admin`, `--auto`, `--squash`, `--rebase`, `gh api`). A hook blocks most of these; if the lead asks, tell it the user must run them.
 
 ## Output
 

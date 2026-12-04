@@ -32,6 +32,7 @@
     "@astrojs/check": "^0.9.12",
     "@axe-core/playwright": "^4.11.0",
     "@cloudflare/workers-types": "latest",
+    "@mt/shared": "workspace:*",
     "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.0.0",

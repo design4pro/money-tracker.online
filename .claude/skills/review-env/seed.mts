@@ -183,6 +183,8 @@ if (extreme) {
 }
 
 let transactions = 0;
+/** The id and day of every transaction, so the newest can get payees and tags at the end. */
+const created: { id: string; day: string }[] = [];
 async function tx(
   key: string,
   type: 'income' | 'expense',
@@ -191,9 +193,9 @@ async function tx(
   category?: string,
   note?: string,
 ) {
-  const { id, currency } = acc[key]!;
-  await call('POST', '/api/transactions', {
-    accountId: id,
+  const { id: accountId, currency } = acc[key]!;
+  const { id } = await call('POST', '/api/transactions', {
+    accountId,
     type,
     amount: money(cents),
     refAmount: currency === 'PLN' ? undefined : ref(currency, cents),
@@ -201,6 +203,7 @@ async function tx(
     categoryId: category ? cat[category] : null,
     note: note ?? null,
   });
+  created.push({ id, day });
   transactions++;
 }
 
@@ -339,10 +342,29 @@ await recurring({
   startDate: dayOf(-3, 1),
 });
 
-for (const tag of ['household', 'work', 'reimbursable']) await call('POST', '/api/tags', { name: tag });
-const payees = ['Biedronka', 'Lidl', 'Orlen'];
-if (extreme) payees.push('Swimming club Delfin Warszawa - Ursynow branch, pool entrance from the car park');
-for (const payee of payees) await call('POST', '/api/payees', { name: payee });
+const tagNames = ['household', 'work', 'reimbursable'];
+if (extreme) tagNames.push('reimbursable-for-the-company-trip-to-lisbon', 'kids');
+const tag: Record<string, string> = {};
+for (const tagName of tagNames) tag[tagName] = (await call('POST', '/api/tags', { name: tagName })).id;
+const payeeNames = ['Biedronka', 'Lidl', 'Orlen'];
+if (extreme) payeeNames.push('Swimming club Delfin Warszawa - Ursynow branch, pool entrance from the car park');
+const payee: Record<string, string> = {};
+for (const payeeName of payeeNames) payee[payeeName] = (await call('POST', '/api/payees', { name: payeeName })).id;
+
+// Payees and tags on the newest transactions, so Latest transactions shows a short and a long payee with one to all
+// tags; --extreme uses its long payee and long tag names.
+const newest = [...created].sort((a, b) => b.day.localeCompare(a.day)).slice(0, 4);
+const labels: { payee?: string; tags: string[] }[] = [
+  { tags: ['household'] },
+  { payee: 'Lidl', tags: ['household', 'work'] },
+  { payee: extreme ? payeeNames.at(-1)! : 'Orlen', tags: tagNames },
+  { tags: extreme ? ['reimbursable-for-the-company-trip-to-lisbon', 'kids'] : ['reimbursable', 'work'] },
+];
+for (const [i, { id }] of newest.entries()) {
+  const { payee: payeeName, tags } = labels[i]!;
+  if (payeeName) await call('PUT', `/api/transactions/${id}/payee`, { payeeId: payee[payeeName] });
+  await call('PUT', `/api/transactions/${id}/tags`, { tagIds: tags.map((name) => tag[name]) });
+}
 
 // ---- Output -----------------------------------------------------------------------------------------------------
 
