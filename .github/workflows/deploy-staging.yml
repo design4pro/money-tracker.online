@@ -2,19 +2,26 @@ name: Deploy staging
 
 # Deploys the `staging` environment of every Worker (env.staging in each wrangler.jsonc).
 #
-# The repository's code runs only in jobs without the Cloudflare token. `build` installs the dependencies (with their
-# install scripts), builds the web app and the site, bundles the API and uploads the outputs as an artifact. `deploy`
-# gets the token and runs nothing from the repository: it installs the wrangler version pinned below from npm outside
-# the checkout, uses the checkout only for apps/api/wrangler.jsonc and the D1 migrations, and runs wrangler from an
-# empty directory with an explicit --config and the API base URL set. Before each wrangler call that gets the token,
-# it checks the config that call reads against the staging allowlists below (the list is above CHECK_DEPLOY_CONFIG).
+# The repository's application code runs only in jobs without the Cloudflare token. `build` installs the dependencies
+# (with their install scripts), builds the web app and the site, bundles the API and uploads the outputs as an
+# artifact. `deploy` gets the token and runs no code from the checkout: it installs the wrangler version pinned below
+# from npm outside the checkout, reads from the checkout only apps/api/wrangler.jsonc, the D1 migrations and the app
+# directories (for config redirects and .env files), and runs wrangler from an empty directory with an explicit
+# --config and the API base URL set. Before each wrangler call that gets the token, it checks the config that call
+# reads against the staging allowlists and the reviewed config keys below (the list is above CHECK_DEPLOY_CONFIG).
 #
-# Not covered: what the deployed code does once it runs on staging, the SQL in the D1 migrations, the contents of the
-# uploaded assets, and the dependencies npm resolves for the pinned wrangler (they are not locked). The checks are not
-# a security boundary: the token can still change the production Workers and D1 database, and a config the check
-# misreads would reach them. The boundary is a token that cannot: one scoped to the staging resources where Cloudflare
-# allows it, or one issued in a separate Cloudflare account for staging. Setting that up is the repository owner's step
-# (see README.md, Staging).
+# Not covered:
+# - this workflow file itself. It comes from the pushed commit, so a pull request merged into `staging` can change the
+#   checks, the allowlists or the deploy steps along with everything else. Mitigate it outside the file: a CODEOWNERS
+#   entry for .github/ with code owner review required on `staging`, or required reviewers on the GitHub environment
+#   `staging` (see README.md, Staging);
+# - what the deployed code does once it runs on staging, the SQL in the D1 migrations, the contents of the uploaded
+#   assets, and the dependencies npm resolves for the pinned wrangler (they are not locked).
+#
+# The checks are not a security boundary: the token can still change the production Workers and D1 database, and a
+# config the check misreads would reach them. The boundary is a token that cannot: one scoped to the staging
+# resources where Cloudflare allows it, or one issued in a separate Cloudflare account for staging. Setting that up is
+# the repository owner's step (see README.md, Staging).
 
 on:
   push:
@@ -131,28 +138,31 @@ jobs:
       STAGING_ROUTE_HOSTS: staging.money-tracker.online site-staging.money-tracker.online
       # Run with `node -e` from the directory the wrangler steps run in. It reads DEPLOY_CONFIG with the pinned wrangler
       # exactly as the next wrangler step does (`--config "$DEPLOY_CONFIG"`, plus `--env "$DEPLOY_ENV"` when that is
-      # set) and fails unless:
+      # set), reads a config that sets only a name the same way, and fails unless:
+      # - every key of the resolved config (top-level and environment keys, as wrangler merges them) either has the
+      #   value wrangler gives the name-only config or is in KNOWN with a check that passes. Any other key fails, so a
+      #   key this check has not reviewed (a new binding type, `exports`, `workflows`, `ai`, a key a newer wrangler adds)
+      #   fails until it is added to KNOWN;
+      # - in the known keys, objects and list entries set only the fields listed for them;
       # - no .env* file sits in APP_DIR, next to DEPLOY_CONFIG or in the working directory (wrangler loads them into
       #   its environment), and APP_DIR has no .wrangler or node_modules (the deploy job creates neither);
       # - wrangler finds no deploy config redirect from APP_DIR; with DEPLOYS_USER_CONFIG=true, the config wrangler
       #   finds there is DEPLOY_CONFIG itself;
       # - with a generated config (no DEPLOY_ENV), the build targeted the staging environment and no_bundle is true;
-      # - the Worker name is EXPECTED_WORKER and in STAGING_WORKERS, and no account_id or build.command is set;
-      # - every D1 binding's database_id is in STAGING_D1_IDS, its database_name in STAGING_D1_NAMES, and it sets no
-      #   database_internal_env;
-      # - with D1_MIGRATIONS_TARGET set, the first D1 binding whose database_name or binding equals it (the one
+      # - the Worker name is EXPECTED_WORKER and in STAGING_WORKERS;
+      # - every D1 binding's database_id is in STAGING_D1_IDS and its database_name in STAGING_D1_NAMES; with
+      #   D1_MIGRATIONS_TARGET set, the first D1 binding whose database_name or binding equals it (the one
       #   `wrangler d1 migrations apply <target>` picks) has a database_id in STAGING_D1_IDS;
       # - every KV namespace id is in STAGING_KV_IDS;
-      # - every service binding, Durable Object and Workflow script_name, tail consumer and Durable Object class
-      #   transfer (migrations[].transferred_classes[].from_script) names a Worker in STAGING_WORKERS;
+      # - every service binding, Durable Object script_name, tail consumer and Durable Object class transfer
+      #   (migrations[].transferred_classes[].from_script) names a Worker in STAGING_WORKERS;
       # - every route host is in STAGING_ROUTE_HOSTS;
-      # - no other binding or resource list (R2, queues, Hyperdrive, containers, unsafe, ...) and no file map
-      #   (wasm_modules, text_blobs, data_blobs, site) is in use;
-      # - the main module, base_dir, assets directory and, with upload_source_maps, every sourceMappingURL resolve
-      #   inside ARTIFACT_DIR, which holds no symbolic link; with MIGRATIONS_DIR set, every D1 migrations_dir is inside
-      #   it and it holds no symbolic link.
+      # - the main module, base_dir, assets directory and, unless upload_source_maps is false, every sourceMappingURL
+      #   resolve inside ARTIFACT_DIR, which holds no symbolic link; with MIGRATIONS_DIR set, MIGRATIONS_DIR is reached
+      #   through no symbolic link, holds none, and every D1 migrations_dir is inside it.
       CHECK_DEPLOY_CONFIG: |
         const fs = require('node:fs');
+        const os = require('node:os');
         const path = require('node:path');
         const wrangler = require(path.join(process.env.RUNNER_TEMP, 'wrangler/node_modules/wrangler'));
         const list = (name) => (process.env[name] ?? '').split(/\s+/).filter(Boolean);
@@ -188,27 +198,149 @@ jobs:
         } finally {
           process.chdir(workDir);
         }
-        if (!deployEnv) {
-          const { rawConfig } = wrangler.experimental_readRawConfig({ config: deployConfig });
-          if (rawConfig.targetEnvironment !== 'staging') {
-            errors.push(`${deployConfig} was built for "${rawConfig.targetEnvironment ?? 'the top-level Worker'}", not staging`);
+        const { rawConfig } = wrangler.experimental_readRawConfig({ config: deployConfig });
+        if (!deployEnv && rawConfig.targetEnvironment !== 'staging') {
+          errors.push(`${deployConfig} was built for "${rawConfig.targetEnvironment ?? 'the top-level Worker'}", not staging`);
+        }
+        const read = (file) => wrangler.unstable_readConfig({ config: file, env: deployEnv }, { hideWarnings: true });
+        let config;
+        try {
+          config = read(deployConfig);
+        } catch (error) {
+          errors.push(`wrangler rejects ${deployConfig}: ${error.message.replace(/\s*\n\s*/g, ' ')}`);
+          for (const e of errors) console.log(`::error::${e}`);
+          process.exit(1);
+        }
+        const minimalDir = fs.mkdtempSync(path.join(os.tmpdir(), 'name-only-config-'));
+        fs.writeFileSync(
+          path.join(minimalDir, 'wrangler.json'),
+          JSON.stringify(deployEnv ? { name: 'name-only', env: { [deployEnv]: {} } } : { name: 'name-only' }),
+        );
+        const minimal = read(path.join(minimalDir, 'wrangler.json'));
+        fs.rmSync(minimalDir, { recursive: true });
+        // A key the resolved config does not carry (unknown to the pinned wrangler, or one it reads some other way,
+        // such as legacy_env) is not reviewed by the comparison below, so it fails here.
+        const wranglerKeys = new Set(['$schema', ...Object.keys(minimal), ...(deployEnv ? ['env'] : [])]);
+        const rawLevels = [['', rawConfig], ...(deployEnv ? [[`env.${deployEnv}.`, rawConfig.env?.[deployEnv] ?? {}]] : [])];
+        for (const [prefix, level] of rawLevels) {
+          for (const key of Object.keys(level)) {
+            if (!wranglerKeys.has(key)) {
+              errors.push(`"${prefix}${key}" is set; wrangler ${process.env.WRANGLER_VERSION} does not resolve it, so this check does not see it`);
+            }
           }
         }
-        const config = wrangler.unstable_readConfig({ config: deployConfig, env: deployEnv }, { hideWarnings: true });
         const staging = (worker) => workers.includes(worker);
-        if (config.name !== process.env.EXPECTED_WORKER || !staging(config.name)) {
-          errors.push(`Worker name "${config.name}" is not the staging Worker "${process.env.EXPECTED_WORKER}"`);
-        }
-        if (config.account_id) errors.push(`account_id "${config.account_id}" is set; the deploy takes it from the secret`);
-        if (config.build?.command) errors.push(`build.command "${config.build.command}" would run with the token`);
-        for (const db of config.d1_databases ?? []) {
-          if (db.database_internal_env !== undefined) errors.push(`D1 binding ${db.binding}: database_internal_env is set`);
-          if (!d1Ids.includes(db.database_id)) {
-            errors.push(`D1 binding ${db.binding}: database_id "${db.database_id}" is not a staging database`);
+        const fields = (what, value, allowed) => {
+          if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+            errors.push(`${what} is not an object`);
+            return false;
           }
-          if (!d1Names.includes(db.database_name)) {
-            errors.push(`D1 binding ${db.binding}: database_name "${db.database_name}" is not a staging database`);
+          for (const key of Object.keys(value)) {
+            if (!allowed.includes(key)) errors.push(`${what}: "${key}" is set; this check does not know it`);
           }
+          return true;
+        };
+        const entries = (what, value, allowed, check) => {
+          if (!Array.isArray(value)) return errors.push(`${what} is not a list`);
+          value.forEach((entry, i) => {
+            if (fields(`${what}[${i}]`, entry, allowed)) check?.(entry, `${what}[${i}]`);
+          });
+        };
+        const worker = (what, name) => {
+          if (!staging(name)) errors.push(`${what}: "${name}" is not a staging Worker`);
+        };
+        const route = (r, what) => {
+          if (typeof r === 'string') r = { pattern: r };
+          else if (!fields(what, r, ['pattern', 'custom_domain'])) return;
+          const host = String(r.pattern).replace(/^https?:\/\//, '').split('/')[0];
+          if (!hosts.includes(host)) errors.push(`route "${r.pattern}" is not on a staging host`);
+        };
+        const refuse = (why) => (_, key) => errors.push(`"${key}" is set; ${why}`);
+        const none = () => {};
+        // The keys a staging config may set, each with its check. Keys not listed here must keep the name-only value.
+        const KNOWN = {
+          // configPath is the file wrangler read; topLevelName and definedEnvironments only name the dashboard tags.
+          configPath: (v) => v === deployConfig || errors.push(`wrangler read ${v}, not ${deployConfig}`),
+          userConfigPath: (v) => v === deployConfig || errors.push(`wrangler's user config is ${v}, not ${deployConfig}`),
+          topLevelName: none,
+          definedEnvironments: none,
+          name: (v) => {
+            if (v !== process.env.EXPECTED_WORKER || !staging(v)) {
+              errors.push(`Worker name "${v}" is not the staging Worker "${process.env.EXPECTED_WORKER}"`);
+            }
+          },
+          // Settings of this Worker alone; main, base_dir, no_bundle and upload_source_maps are checked further down.
+          compatibility_date: none,
+          compatibility_flags: none,
+          vars: none,
+          workers_dev: none,
+          preview_urls: none,
+          main: none,
+          base_dir: none,
+          no_bundle: none,
+          upload_source_maps: none,
+          observability: (v) => fields('observability', v, ['enabled', 'head_sampling_rate']),
+          triggers: (v) => {
+            const crons = v?.crons ?? [];
+            if (fields('triggers', v, ['crons']) && !(Array.isArray(crons) && crons.every((c) => typeof c === 'string'))) {
+              errors.push('triggers.crons is not a list of schedules');
+            }
+          },
+          rules: (v) =>
+            entries('rules', v, ['type', 'globs', 'fallthrough'], (r, what) => {
+              for (const glob of r.globs ?? []) {
+                if (path.isAbsolute(glob) || glob.split(/[\\/]/).includes('..')) errors.push(`${what}: glob "${glob}" leaves the module directory`);
+              }
+            }),
+          routes: (v) => (Array.isArray(v) ? v.forEach((r, i) => route(r, `routes[${i}]`)) : errors.push('routes is not a list')),
+          route: (v) => route(v, 'route'),
+          assets: (v) => fields('assets', v, ['directory', 'binding', 'html_handling', 'not_found_handling', 'run_worker_first']),
+          durable_objects: (v) => {
+            if (!fields('durable_objects', v, ['bindings'])) return;
+            // Durable Object bindings without a script_name use this Worker's own classes.
+            entries('durable_objects.bindings', v.bindings, ['name', 'class_name', 'script_name'], (d) => {
+              if (d.script_name !== undefined) worker(`Durable Object binding ${d.name}`, d.script_name);
+            });
+          },
+          migrations: (v) =>
+            entries('migrations', v, ['tag', 'new_classes', 'new_sqlite_classes', 'renamed_classes', 'deleted_classes', 'transferred_classes'], (m) => {
+              entries(`migration ${m.tag}: transferred_classes`, m.transferred_classes ?? [], ['from', 'from_script', 'to'], (t) =>
+                worker(`migration ${m.tag}: class transfer ${t.from}`, t.from_script),
+              );
+            }),
+          d1_databases: (v) =>
+            entries('d1_databases', v, ['binding', 'database_name', 'database_id', 'migrations_dir'], (db) => {
+              if (!d1Ids.includes(db.database_id)) errors.push(`D1 binding ${db.binding}: database_id "${db.database_id}" is not a staging database`);
+              if (!d1Names.includes(db.database_name)) errors.push(`D1 binding ${db.binding}: database_name "${db.database_name}" is not a staging database`);
+            }),
+          kv_namespaces: (v) =>
+            entries('kv_namespaces', v, ['binding', 'id'], (kv) => {
+              if (!kvIds.includes(kv.id)) errors.push(`KV binding ${kv.binding}: id "${kv.id}" is not a staging namespace`);
+            }),
+          services: (v) => entries('services', v, ['binding', 'service'], (s) => worker(`service binding ${s.binding}`, s.service)),
+          tail_consumers: (v) => entries('tail_consumers', v, ['service'], (t) => worker('tail consumer', t.service)),
+          streaming_tail_consumers: (v) =>
+            entries('streaming_tail_consumers', v, ['service'], (t) => worker('streaming tail consumer', t.service)),
+          // Read only by `wrangler preview`, which this workflow does not run; the site's adapter generates it.
+          previews: (v) => {
+            if (!fields('previews', v, ['kv_namespaces'])) return;
+            entries('previews.kv_namespaces', v.kv_namespaces ?? [], ['binding', 'id'], (kv) => {
+              if (kv.id !== undefined && !kvIds.includes(kv.id)) errors.push(`preview KV binding ${kv.binding}: id "${kv.id}" is not a staging namespace`);
+            });
+          },
+          account_id: refuse('the deploy takes the account from the secret'),
+          build: refuse('build.command would run with the token'),
+          exports: refuse('Durable Object and Workflow exports can claim or transfer classes of other Workers'),
+          workflows: refuse('Workflow names are account-wide, so a binding can claim a production Workflow'),
+        };
+        const canonical = (v) =>
+          JSON.stringify(v, (_, x) =>
+            x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x,
+          );
+        for (const key of new Set([...Object.keys(config), ...Object.keys(minimal)])) {
+          if (canonical(config[key]) === canonical(minimal[key])) continue;
+          if (Object.hasOwn(KNOWN, key)) KNOWN[key](config[key], key);
+          else errors.push(`"${key}" is set; this check does not know it, so it cannot tell staging from production`);
         }
         const target = process.env.D1_MIGRATIONS_TARGET;
         if (target) {
@@ -218,48 +350,6 @@ jobs:
             errors.push(`the migrations target "${target}" resolves to database_id "${db.database_id}", not a staging database`);
           }
         }
-        for (const kv of config.kv_namespaces ?? []) {
-          if (!kvIds.includes(kv.id)) errors.push(`KV binding ${kv.binding}: id "${kv.id}" is not a staging namespace`);
-        }
-        // Durable Object and Workflow bindings without a script_name use this Worker's own classes.
-        const references = [
-          ...(config.services ?? []).map((s) => [`service binding ${s.binding}`, s.service]),
-          ...(config.durable_objects?.bindings ?? []).filter((d) => d.script_name !== undefined)
-            .map((d) => [`Durable Object binding ${d.name}`, d.script_name]),
-          ...(config.workflows ?? []).filter((w) => w.script_name !== undefined)
-            .map((w) => [`Workflow binding ${w.binding}`, w.script_name]),
-          ...(config.tail_consumers ?? []).map((t) => ['tail consumer', t.service]),
-          ...(config.streaming_tail_consumers ?? []).map((t) => ['streaming tail consumer', t.service]),
-          ...(config.migrations ?? []).flatMap((m) =>
-            (m.transferred_classes ?? []).map((t) => [`migration ${m.tag}: class transfer ${t.from}`, t.from_script]),
-          ),
-        ];
-        for (const [what, worker] of references) {
-          if (!staging(worker)) errors.push(`${what}: "${worker}" is not a staging Worker`);
-        }
-        for (const route of [...(config.routes ?? []), ...(config.route ? [config.route] : [])]) {
-          const pattern = typeof route === 'string' ? route : route.pattern;
-          const host = pattern.replace(/^https?:\/\//, '').split('/')[0];
-          if (!hosts.includes(host)) errors.push(`route "${pattern}" is not on a staging host`);
-        }
-        const checkedLists = new Set([
-          'definedEnvironments', 'compatibility_flags', 'rules', 'routes', 'migrations', 'd1_databases', 'kv_namespaces',
-          'services', 'workflows', 'tail_consumers', 'streaming_tail_consumers',
-        ]);
-        for (const [key, value] of Object.entries(config)) {
-          const inUse = Array.isArray(value)
-            ? value.length > 0 && !checkedLists.has(key)
-            : key !== 'durable_objects' && Array.isArray(value?.bindings) && value.bindings.length > 0;
-          if (inUse) errors.push(`"${key}" is set; this check does not know it, so it cannot tell staging from production`);
-        }
-        if ((config.queues?.producers ?? []).length > 0 || (config.queues?.consumers ?? []).length > 0) {
-          errors.push('"queues" is set; this check does not know it, so it cannot tell staging from production');
-        }
-        if (Object.keys(config.unsafe ?? {}).length > 0) errors.push('"unsafe" is set');
-        for (const key of ['wasm_modules', 'text_blobs', 'data_blobs']) {
-          if (Object.keys(config[key] ?? {}).length > 0) errors.push(`"${key}" is set; it uploads files from paths the check does not limit`);
-        }
-        if (config.site) errors.push('"site" (Workers Sites) is set; it uploads a directory the check does not limit');
         // Files the token-bearing wrangler reads and uploads must come from the build output (or, for the SQL, the
         // migrations folder of the checkout), so the config cannot make it upload other files of the runner.
         const real = (p) => {
@@ -282,15 +372,17 @@ jobs:
         const artifactDir = real(process.env.ARTIFACT_DIR);
         const reads = [
           ...(deployEnv ? [] : [['main', config.main]]),
-          ...(config.base_dir ? [['base_dir', config.base_dir]] : []),
+          ...(config.base_dir ? [['base_dir', path.resolve(configDir, config.base_dir)]] : []),
           ...(config.assets?.directory ? [['assets.directory', path.resolve(configDir, config.assets.directory)]] : []),
         ];
         for (const [what, p] of reads) {
           if (!inside(p, artifactDir)) errors.push(`${what} "${p}" is outside the build output ${artifactDir}`);
         }
         if (!deployEnv && config.no_bundle !== true) errors.push('no_bundle is not true: wrangler would bundle the build output');
+        // Wrangler loads the source maps of the uploaded modules unless upload_source_maps is false, resolving each
+        // sourceMappingURL against the module's directory.
         walk(artifactDir, (file) => {
-          if (!config.upload_source_maps) return;
+          if (config.upload_source_maps === false) return;
           for (const match of fs.readFileSync(file, 'utf8').matchAll(/\/\/[#@]\s*sourceMappingURL=(.*)/g)) {
             const url = match[1].trim();
             if (!url.startsWith('data:') && !inside(path.join(path.dirname(file), url), artifactDir)) {
@@ -299,7 +391,13 @@ jobs:
           }
         });
         if (process.env.MIGRATIONS_DIR) {
+          // The folder must be reached without a symbolic link, from the checkout root down.
+          const workspace = process.env.GITHUB_WORKSPACE;
+          const expected = path.join(real(workspace), path.relative(workspace, process.env.MIGRATIONS_DIR));
           const migrationsDir = real(process.env.MIGRATIONS_DIR);
+          if (migrationsDir !== expected || fs.lstatSync(process.env.MIGRATIONS_DIR).isSymbolicLink()) {
+            errors.push(`${process.env.MIGRATIONS_DIR} is reached through a symbolic link (it resolves to ${migrationsDir})`);
+          }
           walk(migrationsDir);
           for (const db of config.d1_databases ?? []) {
             const dir = path.resolve(configDir, db.migrations_dir ?? 'migrations');
