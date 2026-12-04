@@ -41,6 +41,8 @@ const CHAR_EM = 0.6;
  *   pixel, which makes an amount up to 0.608em a character wide at some sizes, more than the box allows for.
  * - `wrap` lets an amount that is still too long break after the currency code. Only for a box that keeps room for
  *   two lines whatever the amount (a list row that always has two lines, the KPI card), so the break moves nothing.
+ * - `code={false}` leaves the currency code out ("98,765,432,109.87"), for a figure that stands in for a field's value,
+ *   where the code is not typed (Budget's Assigned field at rest). The sign stays.
  *
  * While amounts are hidden ("Hide amounts" in the sidebar footer) the whole output is replaced: "••••" in
  * `text-subtle` for the eye and "amount hidden" for screen readers, with no figure, sign, currency or colour, at the
@@ -55,6 +57,7 @@ export function Money({
   fit,
   fitMin = '12px',
   wrap = false,
+  code = true,
   className,
 }: {
   amount: string;
@@ -64,6 +67,7 @@ export function Money({
   fit?: string;
   fitMin?: string;
   wrap?: boolean;
+  code?: boolean;
   className?: string;
 }) {
   const hidden = useAmountsHidden();
@@ -77,7 +81,9 @@ export function Money({
     );
   }
   const value = flow === 'out' ? negate(amount) : amount;
-  const text = formatMoney({ amount: value, currency, sign: flow || change ? 'always' : 'auto' });
+  const full = formatMoney({ amount: value, currency, sign: flow || change ? 'always' : 'auto' });
+  // The code and the no-break space after it go; a sign before the code stays.
+  const text = code ? full : full.replace(/^([+−]?)[^\u00a0]*\u00a0/, '$1');
   const negative = text.startsWith('−');
   const positive = text.startsWith('+');
   // With `wrap` the no-break space after the code becomes a plain one, the only place the amount can break.

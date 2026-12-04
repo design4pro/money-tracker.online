@@ -1,5 +1,4 @@
 import { Link, useRouterState } from '@tanstack/react-router';
-import Big from 'big.js';
 import { ChevronRight, ChevronsUpDown, Ellipsis, Plus } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -45,67 +44,62 @@ const TOGGLE_ALL_ENDING = { collapse: ', collapse all groups', expand: ', expand
  * Account rows and group rows take one of two shapes. The width of the list (the `accounts` container) picks the
  * shape, never the amounts:
  *
- * - Below 21rem (the default 320px sidebar, the phone sheet, the rail popover): two lines, the name and then the
- *   balance under it. 44px tall: a 20px name and an 18px caption.
- * - From 21rem (a sidebar of about 368px or wider): one line, with the balance in a 10rem box on the right (11rem
- *   for a group total, which may start with "≈"). 36px tall, 44px on touch.
+ * - Below 22rem (the 256px and default 320px sidebar, the phone sheet, the rail popover): two lines, the name and
+ *   then the balance under it. 44px tall: a 20px name and an 18px caption.
+ * - From 22rem (a sidebar of about 384px or wider): one line, with the balance in an 11rem box on the right (11.5rem
+ *   for a group total, which may start with "≈"). 36px tall, 44px on touch. At 22rem an account's name keeps 124px
+ *   and a group's name 96px.
  *
- * In both shapes the balance's box is as wide whether amounts show or are hidden, so Hide amounts moves nothing. An
- * 11-digit balance shrinks to fit its box (`fit`), never below 12px.
+ * In both shapes the balance's box is as wide whether amounts show or are hidden, so Hide amounts moves nothing. Each
+ * box holds 12 digits with sign and code at 12px (`fit`): 24 characters × 0.6em × 12px is 172.8px, within 11rem
+ * (176px), and a group total keeps 1em more for "≈ ". The narrowest two-line box (a group total in the 256px
+ * sidebar) is 180px.
  */
 const ROW_HEIGHT =
-  'h-11 py-[3px] @min-[21rem]/accounts:h-9 @min-[21rem]/accounts:py-2 @min-[21rem]/accounts:pointer-coarse:h-11';
+  'h-11 py-[3px] @min-[22rem]/accounts:h-9 @min-[22rem]/accounts:py-2 @min-[22rem]/accounts:pointer-coarse:h-11';
 
-/** The balance or total: under the name, or in the row's last column from 21rem. */
-const AMOUNT_PLACE = 'col-start-[-2] row-start-2 @min-[21rem]/accounts:row-start-1';
+/** An account's balance: under the name, or in the row's last column from 22rem. */
+const AMOUNT_PLACE = 'col-start-[-2] row-start-2 @min-[22rem]/accounts:row-start-1';
 
 /**
- * A group's total, in full through `Money`, in its fixed box (see `ROW_HEIGHT`), placed in the last column of the
- * row's grid. A converted total starts with "≈", which screen readers hear as "approximately". On one line the "≈"
- * sits in the box, before the right-aligned amount; on two lines it hangs in the column before the box (under the type
- * icon), so the amount starts where the name starts. A zero total steps back in `text-subtle`; a negative one is red
- * through `Money`. While amounts are hidden the "≈" goes too, so the total is only the masked `Money`, and nothing
- * moves.
+ * A group's total, in full through `Money`, in its fixed box (see `ROW_HEIGHT`). On one line the box is the row's
+ * last column. On two lines it ends at the row's end and starts where `className` puts it: in the sidebar under the
+ * type icon, 4px in, so it starts where the account names and balances below start; in the rail popover under the
+ * name.
+ *
+ * The total reads as a caption of the group's name: `text-subtle` at normal weight, like an account's balance; a
+ * negative one is red through `Money`. A converted total starts with "≈" (screen readers hear "approximately"). On
+ * one line the "≈" sits in the box, which keeps 1em for it, before the right-aligned figure; on two lines it hangs just
+ * left of the box, so the figure starts at the box's left edge. Either way the figure keeps the edge it is aligned to
+ * when "≈" goes: while amounts are hidden the "≈" goes too, so the total is only the masked `Money`, and nothing moves.
  */
-export function GroupTotal({ total }: { total: Total | null }) {
+export function GroupTotal({ total, className }: { total: Total | null; className?: string }) {
   const hidden = useAmountsHidden();
   if (!total) return null;
-  const zero = new Big(total.amount).eq(0);
   const approx = total.approx && !hidden;
   return (
-    <>
-      {approx && (
-        <span
-          aria-hidden="true"
-          className="col-start-[-3] row-start-2 justify-self-end text-caption text-subtle @min-[21rem]/accounts:hidden"
-        >
-          ≈
-        </span>
+    <span
+      className={cn(
+        'col-end-[-1] row-start-2 @min-[22rem]/accounts:col-start-[-2] @min-[22rem]/accounts:row-start-1',
+        '@container relative min-w-0 text-left text-caption font-normal whitespace-nowrap text-subtle tabular-nums @min-[22rem]/accounts:text-right',
+        // On one line "≈" and its space take part of the box; they are narrower than 1em.
+        '[--total-fit:100cqi] @min-[22rem]/accounts:[--total-fit:calc(100cqi_-_1em)]',
+        className,
       )}
-      <span
-        className={cn(
-          AMOUNT_PLACE,
-          '@container min-w-0 text-left text-caption font-medium whitespace-nowrap text-default tabular-nums @min-[21rem]/accounts:text-right',
-          // On one line "≈" and its space take part of the box; they are narrower than 1em.
-          '[--total-fit:100cqi] @min-[21rem]/accounts:[--total-fit:calc(100cqi_-_1em)]',
-        )}
-      >
-        {approx && (
-          <>
-            <span aria-hidden="true" className="hidden text-subtle @min-[21rem]/accounts:inline">
-              ≈&nbsp;
-            </span>
-            <span className="sr-only">approximately </span>
-          </>
-        )}
-        <Money
-          amount={total.amount}
-          currency={total.currency}
-          fit={approx ? 'var(--total-fit)' : '100cqi'}
-          className={zero ? 'text-subtle' : undefined}
-        />
-      </span>
-    </>
+    >
+      {approx && (
+        <>
+          <span
+            aria-hidden="true"
+            className="absolute right-full pr-1 @min-[22rem]/accounts:static @min-[22rem]/accounts:pr-0"
+          >
+            ≈<span className="hidden @min-[22rem]/accounts:inline">&nbsp;</span>
+          </span>
+          <span className="sr-only">approximately </span>
+        </>
+      )}
+      <Money amount={total.amount} currency={total.currency} fit={approx ? 'var(--total-fit)' : '100cqi'} />
+    </span>
   );
 }
 
@@ -134,7 +128,7 @@ export function AccountRows({
               to="/transactions"
               search={{ accountId: account.id }}
               data-account-id={account.id}
-              className="grid grid-cols-[1.25rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-0 @min-[21rem]/accounts:grid-cols-[1.25rem_minmax(0,1fr)_10rem]"
+              className="grid grid-cols-[1.25rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-0 @min-[22rem]/accounts:grid-cols-[1.25rem_minmax(0,1fr)_11rem]"
             >
               <AccountAvatar id={account.id} name={account.name} />
               <span className="min-w-0 truncate" title={account.name}>
@@ -144,7 +138,7 @@ export function AccountRows({
               <div
                 className={cn(
                   AMOUNT_PLACE,
-                  '@container min-w-0 text-caption font-normal text-subtle @min-[21rem]/accounts:text-right',
+                  '@container min-w-0 text-caption font-normal text-subtle @min-[22rem]/accounts:text-right',
                 )}
               >
                 <Money amount={account.currentBalance} currency={account.currencyCode} fit="100cqi" />
@@ -159,7 +153,7 @@ export function AccountRows({
 
 /**
  * The grid of a group's row: the chevron (in the sidebar), the type icon and the name on the first line, and the
- * total under the name, or on the same line from 21rem (see `ROW_HEIGHT`).
+ * total on the second line (see `GroupTotal`), or on the same line from 22rem (see `ROW_HEIGHT`).
  */
 const GROUP_ROW = 'grid content-center items-center gap-x-2 gap-y-0';
 
@@ -184,7 +178,7 @@ function AccountGroupItem({
           className={cn(
             GROUP_ROW,
             ROW_HEIGHT,
-            'w-full grid-cols-[1rem_1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle hover:bg-sidebar-accent/50 focus-visible:ring-[3px] @min-[21rem]/accounts:grid-cols-[1rem_1rem_minmax(0,1fr)_11rem]',
+            'w-full grid-cols-[1rem_1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle hover:bg-sidebar-accent/50 focus-visible:ring-[3px] @min-[22rem]/accounts:grid-cols-[1rem_1rem_minmax(0,1fr)_11.5rem]',
           )}
         >
           <CollapsibleTrigger>
@@ -196,7 +190,8 @@ function AccountGroupItem({
             <span className="min-w-0 truncate text-left" title={group.label}>
               {group.label}
             </span>
-            <GroupTotal total={group.total} />
+            {/* On two lines the total starts under the type icon, 4px in, where the account names start. */}
+            <GroupTotal total={group.total} className="col-start-2 pl-1 @min-[22rem]/accounts:pl-0" />
           </CollapsibleTrigger>
         </SidebarGroupLabel>
         <CollapsibleContent>
@@ -472,14 +467,14 @@ function AccountGroupRailItem({
             className={cn(
               GROUP_ROW,
               ROW_HEIGHT,
-              'shrink-0 grid-cols-[1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle @min-[21rem]/accounts:grid-cols-[1rem_minmax(0,1fr)_11rem]',
+              'shrink-0 grid-cols-[1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle @min-[22rem]/accounts:grid-cols-[1rem_minmax(0,1fr)_11.5rem]',
             )}
           >
             <TypeIcon aria-hidden="true" className="size-4 shrink-0" />
             <span id={titleId} className="min-w-0 truncate" title={group.label}>
               {group.label}
             </span>
-            <GroupTotal total={group.total} />
+            <GroupTotal total={group.total} className="col-start-[-2]" />
           </div>
           <AccountRows accounts={group.accounts} currentAccountId={currentAccountId} />
           <Separator className="my-1" />

@@ -358,13 +358,14 @@ describe('a goal while amounts are hidden', () => {
     expect(screen.getByText(/^In progress/)).toBeInTheDocument();
   });
 
-  it('says a reached goal with a date needs nothing more each month, and hides that like any amount', () => {
+  it('says a reached goal with a date needs nothing more, and hides that like any amount', () => {
     const { container, rerender } = render(
       <GoalsPanel goals={[halfway, reached]} accounts={[]} onChanged={() => {}} />,
     );
     const [ongoing, done] = [...container.querySelectorAll('li')];
     expect(ongoing).toHaveTextContent('Needed each month: USD 200.00');
-    expect(done).toHaveTextContent('Needed each month: nothing more');
+    expect(done).toHaveTextContent('Nothing more needed');
+    expect(done).not.toHaveTextContent('Needed each month');
 
     rerender(
       <Hidden>
@@ -373,7 +374,7 @@ describe('a goal while amounts are hidden', () => {
     );
     for (const card of container.querySelectorAll('li')) {
       expect(card).toHaveTextContent('Needed each month: ••••amount hidden');
-      expect(card).not.toHaveTextContent('nothing more');
+      expect(card).not.toHaveTextContent('Nothing more needed');
     }
   });
 

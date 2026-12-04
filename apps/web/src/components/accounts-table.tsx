@@ -25,12 +25,14 @@ interface Props {
 
 /**
  * List pattern (DESIGN.md, Tables): below a 48rem container each row has two lines: the name, then the type (and
- * "Archived"). The balance sits beside both in a fixed 7.5rem column, so hiding amounts leaves the name as wide as it
- * was; a balance too long for one line at 12px breaks after its currency code into the second line.
+ * "Archived"). The balance sits beside both in a fixed 8.5rem column, so hiding amounts leaves the name as wide as it
+ * was; a balance too long for one line at 12px breaks after its currency code into the second line. That second line
+ * holds 12 digits: "987,654,321,098.765" is 19 characters, 19 × 0.6em × 12px = 136.8px, about 8.5rem (136px).
+ * In the table the balance's box is 11rem (column 12rem), which holds 24 characters on one line at 12px (172.8px).
  */
 const LIST_ROW =
-  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_7.5rem] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
-const LIST_ROW_ACTIONS = '@max-3xl:grid-cols-[minmax(0,1fr)_7.5rem_auto]';
+  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_8.5rem] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
+const LIST_ROW_ACTIONS = '@max-3xl:grid-cols-[minmax(0,1fr)_8.5rem_auto]';
 
 export function AccountsTable({ accounts, onAction }: Props) {
   if (accounts.length === 0) return <p className="py-6 text-muted-foreground">No accounts yet.</p>;
@@ -47,7 +49,7 @@ export function AccountsTable({ accounts, onAction }: Props) {
             <TableHead scope="col" className="w-28">
               Status
             </TableHead>
-            <TableHead scope="col" className="w-44 text-right">
+            <TableHead scope="col" className="w-48 text-right">
               Balance
             </TableHead>
             {onAction && (
@@ -85,8 +87,8 @@ export function AccountsTable({ accounts, onAction }: Props) {
                 <TableCell className="@max-3xl:hidden">
                   <Badge variant={archived ? 'secondary' : 'outline'}>{archived ? 'Archived' : 'Active'}</Badge>
                 </TableCell>
-                {/* In the table the balance stays on one line in its 10rem box; in the list it may take both lines. */}
-                <TableCell className="text-right [--amount-box:10rem] @max-3xl:col-start-2 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:flex @max-3xl:items-center @max-3xl:justify-end @max-3xl:self-stretch @max-3xl:p-0 @max-3xl:[--amount-box:7.5rem]">
+                {/* In the table the balance stays on one line in its 11rem box; in the list it may take both lines. */}
+                <TableCell className="text-right [--amount-box:11rem] @max-3xl:col-start-2 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:flex @max-3xl:items-center @max-3xl:justify-end @max-3xl:self-stretch @max-3xl:p-0 @max-3xl:[--amount-box:8.5rem]">
                   <Money
                     amount={account.currentBalance}
                     currency={account.currencyCode}
