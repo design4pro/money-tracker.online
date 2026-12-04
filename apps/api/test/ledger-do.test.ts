@@ -173,7 +173,7 @@ describe('LedgerDO', () => {
       expect(await limits('a')).toEqual({ l: '100', r: '360', v: 0 });
     });
 
-    it('runs after a revaluation that started first, so the mirror follows the new limit in the new base', async () => {
+    it('ends with the new limit priced in the new base when it runs alongside a revaluation', async () => {
       await seedAccount('a', 'alice', '0');
       await env.LEDGER.getByName('alice').setCreditLimit({ accountId: 'a', creditLimit: '100' });
       expect(await limits('a')).toMatchObject({ l: '100', r: '100' });

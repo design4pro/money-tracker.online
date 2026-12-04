@@ -27,15 +27,20 @@ export function missingLimitRate(currencyCode: string, baseCode: string | null, 
   throw new ValidationError(`no exchange rate ${currencyCode}/${baseCode} on or before ${day}${hint}`);
 }
 
+/** Account fields that can change together with the credit limit. */
+export type AccountFields = Partial<
+  Pick<typeof schema.accounts.$inferInsert, 'name' | 'category' | 'status' | 'excludeFromStats'>
+>;
+
 /**
- * Sets an account's credit limit and its base-currency value at today's rate, in one update. Balances and the
- * account's `version` are left alone. Must run inside the user's ledger writer (`LedgerDO`), so a revaluation
- * cannot overwrite the new value with one priced from the old limit.
+ * Sets an account's credit limit, its base-currency value at today's rate and any other `fields`, in one update, so
+ * a failure changes nothing. Balances and the account's `version` are left alone. Must run inside the user's ledger
+ * writer (`LedgerDO`), so a revaluation cannot overwrite the new value with one priced from the old limit.
  */
 export async function setCreditLimit(
   db: Db,
   userId: string,
-  input: { accountId: string; creditLimit: string },
+  input: { accountId: string; creditLimit: string; fields?: AccountFields },
 ): Promise<void> {
   const a = schema.accounts;
   const owned = and(eq(a.id, input.accountId), eq(a.userId, userId));
@@ -51,5 +56,8 @@ export async function setCreditLimit(
   });
   if (refCreditLimit === null) missingLimitRate(account.currencyCode, converter.baseCode, now);
 
-  await db.update(a).set({ creditLimit: input.creditLimit, refCreditLimit, updatedAt: now }).where(owned);
+  await db
+    .update(a)
+    .set({ ...input.fields, creditLimit: input.creditLimit, refCreditLimit, updatedAt: now })
+    .where(owned);
 }

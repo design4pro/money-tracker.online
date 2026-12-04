@@ -117,20 +117,22 @@ export const accountsRoute = new Hono<AppEnv>()
     return c.json(created, 201);
   })
   .patch('/accounts/:id', validate('json', patchBody), async (c) => {
-    const { creditLimit, ...metadata } = c.req.valid('json');
+    const { creditLimit, ...fields } = c.req.valid('json');
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
     const accountId = c.req.param('id');
     const owned = and(eq(schema.accounts.id, accountId), eq(schema.accounts.userId, userId));
-    // Missing accounts and missing rates fail here, before any other field changes.
-    if (creditLimit !== undefined) await c.env.LEDGER.getByName(userId).setCreditLimit({ accountId, creditLimit });
-    const [updated] = Object.keys(metadata).length
-      ? await db
-          .update(schema.accounts)
-          .set({ ...metadata, updatedAt: new Date() })
-          .where(owned)
-          .returning()
-      : await db.select().from(schema.accounts).where(owned);
+    // Every field is written by one UPDATE, so a request that fails changes nothing.
+    if (creditLimit === undefined) {
+      const [updated] = await db
+        .update(schema.accounts)
+        .set({ ...fields, updatedAt: new Date() })
+        .where(owned)
+        .returning();
+      return updated ? c.json(updated) : c.json({ error: 'NotFoundError' }, 404);
+    }
+    await c.env.LEDGER.getByName(userId).setCreditLimit({ accountId, creditLimit, fields });
+    const [updated] = await db.select().from(schema.accounts).where(owned);
     return updated ? c.json(updated) : c.json({ error: 'NotFoundError' }, 404);
   })
   /** Records the difference to the wanted balance as an income or expense transaction. */
