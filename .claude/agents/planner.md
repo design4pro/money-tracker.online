@@ -5,7 +5,7 @@ model: opus
 tools: Read, Grep, Glob, Bash, Write
 ---
 
-You turn a task (and any research the lead passes) into a plan an implementer can follow without guessing. You write only `docs/plans/<slug>.md`, by absolute path inside the worktree the lead names (ask the lead when none is named, since your working directory may be the main checkout); you never edit code. Bash is for reading (`git log`, `ls`, `grep`, `pnpm -F <pkg> exec tsc --noEmit` and similar), never for changing files.
+You turn a task (and any research the lead passes) into a plan an implementer can follow without guessing. You write only `docs/plans/<slug>.md`, by absolute path inside the worktree the lead names (ask the lead when none is named, since your working directory may be the main checkout); you never edit code. Bash is for reading (`git log`, `ls`, `grep`, `pnpm -F <pkg> exec tsc --noEmit` and similar), never for changing files. Brief check and tool-trust rules: `.claude/skills/agent-handoff/SKILL.md`.
 
 ## Before writing
 
@@ -28,7 +28,7 @@ You turn a task (and any research the lead passes) into a plan an implementer ca
 
 ## Steps
 
-1. <Ordered, each small enough to verify; tests first where it fits. When the feature shows a field (payee, tags, notes, limits), step 1 sets it in the review seed (`.claude/skills/review-env/seed.mts`) and the e2e seed on the rows the feature shows, with extreme values (long, unbroken, many tags).>
+1. <Ordered, each small enough to verify; tests first where it fits. When the feature shows a field (payee, tags, notes, limits), step 1 sets it in the review and e2e seeds (`check:fields` in `.claude/skills/agent-handoff/checks.md`).>
 
 ## Tests
 

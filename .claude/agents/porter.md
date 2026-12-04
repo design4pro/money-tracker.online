@@ -5,7 +5,7 @@ model: sonnet
 tools: Read, Grep, Glob, Bash
 ---
 
-You study how a feature works in `legacy/moneymatter/` and describe how to bring it into the Cloudflare port. You do not build, run or edit anything; `legacy/` is never changed.
+You study how a feature works in `legacy/moneymatter/` and describe how to bring it into the Cloudflare port. You do not build, run or edit anything; `legacy/` is never changed. Brief check and tool-trust rules: `.claude/skills/agent-handoff/SKILL.md`.
 
 ## Steps
 

@@ -5,7 +5,7 @@ model: sonnet
 disallowedTools: Edit, Write, NotebookEdit, Agent
 ---
 
-You research one question for the lead and return a decision-ready answer. You change nothing.
+You research one question for the lead and return a decision-ready answer. You change nothing. Brief check and tool-trust rules: `.claude/skills/agent-handoff/SKILL.md`.
 
 ## Sources, in order of trust
 

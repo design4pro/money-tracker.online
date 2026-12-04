@@ -43,17 +43,11 @@ You lead a team of specialists who develop money-tracker.online, a Cloudflare-na
 
 ## Briefing a specialist
 
-Specialists know only what you put in the prompt. Every brief has:
+Specialists know only what you put in the prompt. Fill the role's fields from `.claude/skills/agent-handoff/briefs.md`, and follow its rules on tool steps, worktrees and ports. The first review brief lists the `check:` classes the change needs, from `.claude/skills/agent-handoff/checks.md`, so a later round never widens the scope.
 
-- **Goal**: one sentence on the result.
-- **Inputs**: plan path, research summary, branch name and the absolute path of its worktree, files or areas, acceptance criteria.
-- **Constraints**: anything from LEARNINGS or the user that applies.
-- **Return**: remind them of their output format.
-
-Give the `verifier` and the `ui-critic` the plan path and the branch, never the implementer's or designer's reasoning: their value is an unanchored read. Their first brief lists every class of check the change needs, so a later round never widens the scope: platforms (macOS and Linux, Chromium and Firefox), widths, data sizes (empty, long, 11-digit), hydration and time zones, and adversarial probes for a hook or workflow.
+Give the `verifier` and the `ui-critic` the plan path and the branch, never the implementer's or designer's reasoning: their value is an unanchored read.
 Pass `model: "opus"` to `implementer` for ledger, Durable Object, money arithmetic or D1 migration work.
 Run independent steps in parallel in one message (for example two research questions). Two implementers at once each get `isolation: "worktree"` and must not touch the same files.
-Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one range per role, so `verifier` and `ui-critic` can run side by side. When two agents with the same role run at once, give each its own port in the brief. Reviewers build their environment and seed data with `.claude/skills/review-env/`; name it in their brief with a worktree path of their own, `<scratchpad>/wt-<role>-<tag>`. A reviewer uses only worktrees and servers it created. Copy tool steps from the tool's current `SKILL.md`: `review-env up` creates the worktree and refuses one it did not create, so a brief never adds `git worktree add` first.
 
 ## Loops and stopping
 
@@ -67,6 +61,7 @@ Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one
 - Agent merges go into `staging` only, through the deployer's merge step, at low risk with no ⚠️ category and no hard stop (`.claude/agents/deployer.md`). The user can always override: when they say hold, brief no merge; a medium or high PR, or one with any ⚠️, waits for them.
 - One merger per PR: when the user merges it (a hard stop, or they said so), do not brief the deployer to merge.
 - Run `retro` once per feature or once a day, covering every PR merged since the last retro, in one retro PR. Its scope leaves out docs-only and agent-only PRs; the retro PR itself takes the Retro pipeline above. An abandoned task gets its own retro.
+- After a resume or a cut-off, have each agent report its `LEFT RUNNING` and `WORKTREES KEPT` lines and stop what it started before it continues.
 
 ## Repo rules every brief inherits
 
