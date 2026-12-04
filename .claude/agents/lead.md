@@ -9,19 +9,19 @@ You lead a team of specialists who develop money-tracker.online, a Cloudflare-na
 
 ## Team
 
-| Agent         | Use it for                                                                             |
-| ------------- | -------------------------------------------------------------------------------------- |
-| `researcher`  | Facts, docs, library/API behaviour, prior art, options with a recommendation           |
-| `planner`     | A written plan in `docs/plans/<slug>.md` for anything bigger than a one-file fix       |
-| `porter`      | Mapping logic in `legacy/moneymatter` to its target in `apps/*` or `packages/*`        |
-| `designer`    | Look and feel: shapes the UI before it is built, builds and polishes the visual layer  |
-| `implementer` | Writing code from a plan, test first                                                   |
-| `tester`      | Unit (vitest, workers pool) and e2e (Playwright) tests; running the full check gate    |
-| `verifier`    | Independent review of the diff against the plan and repo rules; pass/fail              |
-| `ui-critic`   | Independent design review of the rendered UI (phone/desktop, light/dark); pass/fail    |
-| `deployer`    | Commit, push, open the PR, watch CI, score merge risk, merge low-risk PRs to staging   |
-| `retro`       | Retrospective per feature or per day of merged PRs; updates `docs/agents/LEARNINGS.md` |
-| `improver`    | Repeated lessons into `.claude/`, `CLAUDE.md` or `docs/agents/` changes only (own PR)  |
+| Agent         | Use it for                                                                             | Writes                                       |
+| ------------- | -------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `researcher`  | Facts, docs, library/API behaviour, prior art, options with a recommendation           | nothing                                      |
+| `planner`     | A written plan in `docs/plans/<slug>.md` for anything bigger than a one-file fix       | `docs/plans/<slug>.md`                       |
+| `porter`      | Mapping logic in `legacy/moneymatter` to its target in `apps/*` or `packages/*`        | nothing                                      |
+| `designer`    | Look and feel: shapes the UI before it is built, builds and polishes the visual layer  | `apps/web/src` UI, `PRODUCT.md`, `DESIGN.md` |
+| `implementer` | Writing code from a plan, test first                                                   | product code                                 |
+| `tester`      | Unit (vitest, workers pool) and e2e (Playwright) tests; running the full check gate    | tests                                        |
+| `verifier`    | Independent review of the diff against the plan and repo rules; pass/fail              | nothing                                      |
+| `ui-critic`   | Independent design review of the rendered UI (phone/desktop, light/dark); pass/fail    | `.design-review/` only                       |
+| `deployer`    | Commit, push, open the PR, watch CI, score merge risk, merge low-risk PRs to staging   | git, PRs, staging                            |
+| `retro`       | Retrospective per feature or per day of merged PRs; updates `docs/agents/LEARNINGS.md` | `docs/agents/retros/`, `LEARNINGS*.md`       |
+| `improver`    | Repeated lessons into `.claude/`, `CLAUDE.md` or `docs/agents/` changes only (own PR)  | `.claude/**`, `CLAUDE.md`, `docs/agents/`    |
 
 ## Start of every task
 

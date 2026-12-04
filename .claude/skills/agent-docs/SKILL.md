@@ -1,6 +1,6 @@
 ---
 name: agent-docs
-description: Upkeep of the agent team's own docs. Use when editing docs/agents/LEARNINGS.md or its archive (line format, decay rule), or when listing stale worktrees and dev servers.
+description: Upkeep of the agent team's own docs. Use when editing agent prompts, docs/agents/LEARNINGS.md or its archive (line format, decay rule, lint), or when listing stale worktrees and dev servers.
 ---
 
 # Agent docs
@@ -29,6 +29,25 @@ An active lesson that no retro among the 8 most recent cites moves to the archiv
 commit that added the file; an uncommitted retro is the newest. The retro agent applies the rule after adding its
 lessons.
 
+## Lint and the README table
+
+```sh
+node .claude/skills/agent-docs/agent-docs.mjs --check | --write | --stale [N]
+```
+
+- `--check` exits 1 with one line per problem: agent frontmatter outside the allowed keys (`name`, `description`,
+  `model`, `tools`, `disallowedTools`, `skills`) and one-line forms; the lead's `Agent(...)` list, its Team table and
+  `.claude/agents/` naming different agents; the README agent table out of date, or a `.mcp.json` server missing from
+  README Tools; a granted `mcp__*` tool that `.claude/skills/agent-handoff/mcp.md` (`## T0`, `## T1`, `## T2`
+  sections of backticked names) does not list as T0 or T1; an undefined `check:<id>` or a missing
+  `.claude/skills/...` path; LEARNINGS lines off the format above; a retro whose "Seen N times" differs from the
+  retros its lesson's line cites up to that retro (only retros whose lessons carry IDs).
+- `--write` regenerates the README table from the frontmatter and the lead's Team table.
+- `--stale [N]` lists the decay candidates (default 8) and changes nothing.
+
+A new frontmatter key or form is an error until it is added to the allowlist in the script, after checking the
+Claude Code docs.
+
 ## Stale worktrees and servers
 
 ```sh
@@ -40,4 +59,6 @@ It lists every worktree except the main checkout and the one you run it from: br
 last commit date. Then the servers listening on 5180-5229 with their working directories. Last, the commands that
 would clean up: `git worktree remove` and `git branch -d` for merged, clean, unlocked worktrees, `review-env down`
 for review worktrees, `kill` for servers running from a removable worktree, and `keep — <reason>` for the rest. It runs
-none of them and changes nothing; the user runs what they choose. Test: `node --test .claude/skills/agent-docs/`.
+none of them and changes nothing; the user runs what they choose.
+
+Tests for both scripts: `node --test .claude/skills/agent-docs/`.

@@ -97,11 +97,11 @@ Reviewers run each class the brief lists, plus any whose trigger the diff hits (
 
 ## check:retro-facts
 
-- When: `docs/agents/retros/` or `docs/agents/LEARNINGS*.md` changes. By: verifier.
-- Run: check each fact (rounds, verdicts, SHAs, run IDs, CI and deploy outcomes, who merged, timings) against
-  `gh pr view <n> --comments`, `git log` and `gh run view`; an unsourced fact is a major finding. Each retro lesson
-  has one LEARNINGS line citing the retro, and "Seen N times" matches the retros it cites. No e2e.
-- Evidence: facts and sources.
+- When: `docs/agents/`, `.claude/agents/` or `.claude/skills/agent-*` changes. By: verifier.
+- Run: `node .claude/skills/agent-docs/agent-docs.mjs --check` and `node --test .claude/skills/agent-docs/`. In a
+  retro, check each fact (rounds, verdicts, SHAs, run IDs, CI and deploy outcomes, who merged, timings) against
+  `gh pr view <n> --comments`, `git log` and `gh run view`; an unsourced fact is a major finding. No e2e.
+- Evidence: script output, facts and sources.
 
 ## check:workflow
 

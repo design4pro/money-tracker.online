@@ -1,0 +1,285 @@
+// Fixture test for agent-docs.mjs: `node --test .claude/skills/agent-docs/`.
+// Each case builds a small agent-docs tree in a temp dir (inline, so the formatter never rewrites it), applies one
+// change, and checks the exit code and the problem line. The last case runs `--check` on this repo.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+
+const SCRIPT = new URL('./agent-docs.mjs', import.meta.url).pathname;
+const tmp = mkdtempSync(join(tmpdir(), 'agent-docs-test-'));
+after(() => rmSync(tmp, { recursive: true, force: true }));
+
+const README_TABLE = `<!-- agent-docs:team:start -->
+| Agent | Model | Tools (built-ins) | MCP | Use it for | Writes |
+| --- | --- | --- | --- | --- | --- |
+| \`alpha\` | sonnet | Read, Grep | none | Alpha work | nothing |
+| \`beta\` | opus | all except Edit, Agent | all (inherited) | Beta work | \`src/\` |
+<!-- agent-docs:team:end -->`;
+
+const GOOD = {
+  '.claude/agents/lead.md': `---
+name: lead
+description: Leads the team.
+model: opus
+tools: Agent(alpha, beta), Read, Bash
+---
+
+## Team
+
+| Agent   | Use it for | Writes  |
+| ------- | ---------- | ------- |
+| \`alpha\` | Alpha work | nothing |
+| \`beta\`  | Beta work  | \`src/\`  |
+
+Brief from \`.claude/skills/agent-handoff/briefs.md\`; the gate is \`check:gate\`.
+`,
+  '.claude/agents/alpha.md': `---
+name: alpha
+description: "Does alpha: carefully."
+model: sonnet
+tools: Read, Grep
+---
+
+Read \`.claude/skills/agent-handoff/SKILL.md\` first. Run \`check:\` classes, such as \`check:gate\`.
+You may edit \`.claude/skills/**\` (a glob, not a path).
+`,
+  '.claude/agents/beta.md': `---
+name: beta
+description: Does beta.
+model: opus
+disallowedTools: Edit, Agent
+skills: [agent-handoff]
+---
+
+Beta.
+`,
+  '.claude/skills/agent-handoff/SKILL.md': 'Handoff. Gate: `check:gate`.\n',
+  '.claude/skills/agent-handoff/briefs.md': 'Briefs.\n',
+  '.claude/skills/agent-handoff/checks.md': '# Checks\n\n## check:gate\n\nRun the gate.\n',
+  '.mcp.json': JSON.stringify({ mcpServers: { context7: {}, playwright: {} } }),
+  'docs/agents/README.md': `# Team\n\n${README_TABLE}\n\n## Tools\n\n\`.mcp.json\` adds context7 and playwright.\n`,
+  'docs/agents/retros/2026-01-01-one.md': '# One\n\n- Lessons:\n  - alpha: do x. Seen 1 time.\n',
+  'docs/agents/retros/2026-01-02-two.md': `# Two
+
+- Outcome: merged
+- Lessons:
+  - \`alpha/do-x\`: do x. Seen 2 times.
+  - \`beta/do-y\`: do y, a lesson long enough to wrap. Seen
+    1 time.
+- Follow-ups: none
+`,
+  'docs/agents/retros/2026-01-03-three.md': '# Three\n\n- Lessons: none\n',
+  'docs/agents/LEARNINGS.md': `# Learnings
+
+Header.
+
+## lead
+
+## alpha
+
+- \`alpha/do-x\` Do x (\`with parens\`) carefully. (2026-01-01-one, 2026-01-02-two, 2026-01-03-three)
+
+## beta
+
+- \`beta/do-y\` Do y. (pre-retro: design pass 2026-01-01, 2026-01-02-two)
+`,
+  'docs/agents/LEARNINGS-archive.md': `# Learnings archive
+
+Header.
+
+## alpha
+
+- \`alpha/old\` Old thing. (2026-01-01-one) Addressed in #1.
+- \`alpha/branch\` Branch thing. (2026-01-01-one) Addressed in \`chore/x\`.
+- \`alpha/covered\` Covered thing. (2026-01-01-one) Covered by \`.claude/agents/alpha.md:3\`.
+- \`alpha/gone\` Gone thing. (2026-01-01-one) Stale after 2026-01-01-one.
+
+## all
+
+- \`all/shared\` Shared thing. (2026-01-01-one) Covered by \`check:gate\`.
+`,
+};
+
+let trees = 0;
+/** Writes GOOD plus overrides (a string replaces a file, a function edits it, null deletes it) to a new dir. */
+function tree(overrides = {}) {
+  const root = join(tmp, `t${trees++}`);
+  for (const [path, base] of Object.entries(GOOD)) {
+    const edit = overrides[path];
+    const text = typeof edit === 'function' ? edit(base) : edit === undefined ? base : edit;
+    if (text === null) continue;
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  for (const [path, text] of Object.entries(overrides)) {
+    if (!(path in GOOD) && text !== null) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+  }
+  return root;
+}
+const run = (root, ...args) => {
+  const res = spawnSync(process.execPath, [SCRIPT, ...args, ...(root ? ['--root', root] : [])], { encoding: 'utf8' });
+  return { status: res.status, out: res.stdout + res.stderr };
+};
+const fails = (overrides, pattern) => {
+  const res = run(tree(overrides), '--check');
+  assert.equal(res.status, 1, res.out);
+  assert.match(res.out, pattern);
+};
+const replace = (from, to) => (text) => {
+  assert.ok(text.includes(from), `fixture lacks ${from}`);
+  return text.replace(from, to);
+};
+
+test('good tree passes', () => {
+  const res = run(tree(), '--check');
+  assert.equal(res.status, 0, res.out);
+});
+
+test('a root without the lead or the LEARNINGS files fails', () => {
+  fails({ '.claude/agents/lead.md': null }, /lead\.md: is missing/);
+  fails({ 'docs/agents/LEARNINGS-archive.md': null }, /LEARNINGS-archive\.md: is missing/);
+});
+
+test('frontmatter: unknown key, block forms and a name that differs from the file fail closed', () => {
+  const alpha = '.claude/agents/alpha.md';
+  fails({ [alpha]: replace('model: sonnet', 'model: sonnet\nfoo: bar') }, /foo.*extend the allowlist/);
+  fails(
+    { [alpha]: replace('description: "Does alpha: carefully."', 'description: >\n  Folded.') },
+    /extend the allowlist/,
+  );
+  fails({ [alpha]: replace('tools: Read, Grep', 'tools:\n  - Read') }, /extend the allowlist/);
+  fails({ [alpha]: replace('tools: Read, Grep', 'tools: [Read, Grep') }, /extend the allowlist/);
+  fails({ [alpha]: replace('tools: Read, Grep', 'tools: &a Read') }, /extend the allowlist/);
+  fails({ [alpha]: replace('name: alpha', 'name: alfa') }, /name "alfa" .*file name/);
+  fails({ [alpha]: replace('---\n\nRead', '\nRead') }, /frontmatter/);
+});
+
+test('team: the lead Agent(...) list, the Team table and the agent files must agree', () => {
+  fails({ '.claude/agents/lead.md': replace('Agent(alpha, beta)', 'Agent(alpha)') }, /beta.*Agent\(\.\.\.\)/);
+  fails({ '.claude/agents/lead.md': replace('| `beta`  | Beta work  | `src/`  |\n', '') }, /beta.*Team table/);
+  fails({ '.claude/agents/gamma.md': '---\nname: gamma\ndescription: G.\n---\n' }, /gamma/);
+});
+
+test('readme: a stale block and a .mcp.json server missing from Tools fail', () => {
+  fails(
+    { 'docs/agents/README.md': replace('| `alpha` | sonnet | Read, Grep | none | Alpha work | nothing |\n', '') },
+    /README.*--write/,
+  );
+  fails({ 'docs/agents/README.md': replace('Alpha work', 'Alpha jobs') }, /README.*--write/);
+  fails({ 'docs/agents/README.md': replace(' and playwright', '') }, /playwright.*Tools/);
+  fails({ 'docs/agents/README.md': replace('<!-- agent-docs:team:end -->', '') }, /agent-docs:team/);
+});
+
+test('mcp tiers: a granted MCP tool needs a T0 or T1 entry in the tier table, and T2 is never granted', () => {
+  const alpha = {
+    '.claude/agents/alpha.md': replace('tools: Read, Grep', 'tools: Read, Grep, mcp__cloudflare__execute'),
+  };
+  fails(alpha, /mcp__cloudflare__execute.*tier table/);
+  const tiers = '# Tiers\n\n## T0\n\n- `mcp__context7__*`\n\n## T1\n\n## T2\n\n- `mcp__cloudflare__execute`\n';
+  fails({ ...alpha, '.claude/skills/agent-handoff/mcp.md': tiers }, /mcp__cloudflare__execute.*T2/);
+  const t0 = { '.claude/agents/alpha.md': replace('tools: Read, Grep', 'tools: Read, Grep, mcp__context7__*') };
+  const ok = run(tree({ ...t0, '.claude/skills/agent-handoff/mcp.md': tiers }), '--check');
+  assert.equal(ok.status, 1, 'README block now differs, nothing else');
+  assert.doesNotMatch(ok.out, /tier/);
+});
+
+test('cross-refs: an undefined check ID and a missing skill path fail', () => {
+  fails({ '.claude/agents/alpha.md': replace('`check:gate`', '`check:nope`') }, /check:nope/);
+  fails({ '.claude/skills/agent-handoff/SKILL.md': 'Gate: `check:typo`.\n' }, /check:typo/);
+  fails(
+    { '.claude/agents/alpha.md': replace('agent-handoff/SKILL.md', 'agent-handof/SKILL.md') },
+    /agent-handof\/SKILL\.md/,
+  );
+});
+
+test('learnings: format, IDs, refs and status clauses', () => {
+  const active = 'docs/agents/LEARNINGS.md';
+  const archive = 'docs/agents/LEARNINGS-archive.md';
+  fails({ [active]: replace('- `beta/do-y` Do y.', '- `beta/do-y` Do y,\n  wrapped.') }, /line \d+.*wrapped/);
+  fails({ [active]: replace('- `beta/do-y` Do y.', '- beta: do y.') }, /line \d+.*lesson format/);
+  fails({ [archive]: replace('`alpha/old` Old thing.', '`alpha/do-x` Old thing.') }, /alpha\/do-x.*more than once/);
+  fails(
+    { [archive]: replace('(2026-01-01-one) Addressed in #1.', '(2026-01-09-missing) Addressed in #1.') },
+    /2026-01-09-missing/,
+  );
+  fails({ [archive]: replace(' Addressed in #1.', '') }, /alpha\/old.*no status/);
+  fails({ [active]: replace('2026-01-02-two)\n', '2026-01-02-two) Addressed in #2.\n') }, /beta\/do-y.*active.*status/);
+  fails({ [active]: replace('## beta\n\n- `beta/', '## beta\n\n- `alpha/') }, /alpha\/do-y.*heading beta/);
+  fails({ [active]: replace('## beta', '## gamma') }, /heading "gamma"/);
+  fails({ [archive]: replace('`.claude/agents/alpha.md:3`', '`.claude/agents/zeta.md:3`') }, /zeta\.md/);
+  fails({ [archive]: replace('`check:gate`', '`check:nope`') }, /check:nope/);
+  fails({ [archive]: replace('Stale after 2026-01-01-one.', 'Stale after 2026-01-07-none.') }, /2026-01-07-none/);
+  fails({ [archive]: replace(' Addressed in #1.', ' Addressed in PR 1.') }, /line \d+.*lesson format/);
+});
+
+test('learnings: renaming a cited retro file fails', () => {
+  const root = tree();
+  renameSync(join(root, 'docs/agents/retros/2026-01-01-one.md'), join(root, 'docs/agents/retros/2026-01-01-uno.md'));
+  const res = run(root, '--check');
+  assert.equal(res.status, 1);
+  assert.match(res.out, /2026-01-01-one/);
+});
+
+test('seen counts: a wrong count or an unknown ID fails; refs to newer retros and pre-retro refs do not count', () => {
+  const two = 'docs/agents/retros/2026-01-02-two.md';
+  fails({ [two]: replace('Seen 2 times', 'Seen 3 times') }, /2026-01-02-two.*alpha\/do-x.*Seen 3.*2/);
+  fails({ [two]: replace('Seen\n    1 time', 'Seen\n    2 times') }, /beta\/do-y.*Seen 2.*1/);
+  fails({ [two]: replace('`alpha/do-x`', '`alpha/unknown`') }, /alpha\/unknown/);
+  fails({ [two]: replace('`alpha/do-x`: do x. Seen 2 times.', '`alpha/do-x`: do x.') }, /alpha\/do-x.*Seen/);
+  fails(
+    { 'docs/agents/LEARNINGS.md': replace('(2026-01-01-one, 2026-01-02-two, ', '(2026-01-01-one, ') },
+    /does not cite/,
+  );
+});
+
+test('--stale orders retros by date, then by name without git, then by commit time with git', () => {
+  const zeta = { 'docs/agents/retros/2026-01-03-zeta.md': '# Zeta\n' };
+  const stale = (root, n) => run(root, '--stale', String(n));
+  const noGit = tree(zeta);
+  const one = stale(noGit, 1);
+  assert.equal(one.status, 0, one.out);
+  assert.match(one.out, /alpha\/do-x .*Stale after 2026-01-03-three\./);
+  assert.match(one.out, /beta\/do-y .*Stale after 2026-01-02-two\./);
+  const two = stale(noGit, 2);
+  assert.doesNotMatch(two.out, /alpha\/do-x/);
+  assert.match(two.out, /beta\/do-y/);
+
+  // With git, the retro committed later is newer: zeta first, then three.
+  const withGit = tree(zeta);
+  const git = (date, ...args) =>
+    execFileSync('git', ['-C', withGit, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+      env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+    });
+  git('', 'init', '-q');
+  git('', 'add', '.');
+  git('', 'reset', '-q', 'docs/agents/retros/2026-01-03-three.md');
+  git('2026-01-03T10:00:00Z', 'commit', '-q', '-m', 'a');
+  const later = stale(withGit, 1);
+  assert.doesNotMatch(later.out, /alpha\/do-x/, 'uncommitted three counts as the newest');
+  git('', 'add', '.');
+  git('2026-01-03T11:00:00Z', 'commit', '-q', '-m', 'b');
+  assert.doesNotMatch(stale(withGit, 1).out, /alpha\/do-x/, 'three, committed after zeta, is the newest');
+});
+
+test('--write regenerates the README block and is idempotent', () => {
+  const root = tree({ 'docs/agents/README.md': replace('Alpha work', 'Old text') });
+  assert.equal(run(root, '--check').status, 1);
+  assert.equal(run(root, '--write').status, 0);
+  const once = readFileSync(join(root, 'docs/agents/README.md'), 'utf8');
+  assert.match(once, /\| `alpha` +\| sonnet +\| Read, Grep +\| none +\| Alpha work +\| nothing +\|/);
+  const res = run(root, '--check');
+  assert.equal(res.status, 0, res.out);
+  run(root, '--write');
+  assert.equal(readFileSync(join(root, 'docs/agents/README.md'), 'utf8'), once);
+});
+
+test('the real repo passes --check', () => {
+  const res = run(null, '--check');
+  assert.equal(res.status, 0, res.out);
+});

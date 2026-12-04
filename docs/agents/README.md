@@ -4,20 +4,26 @@ Claude Code in this repo runs as a team. The `lead` agent receives every task an
 Definitions live in `.claude/agents/`; the project setting `"agent": "lead"` in `.claude/settings.json` makes the
 lead the main thread (subagents cannot start other subagents, so the lead has to be the main thread).
 
-| Agent         | Model  | Does                                                                                                 | Writes                                       |
-| ------------- | ------ | ---------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `lead`        | opus   | Classifies the task, picks the pipeline, briefs specialists, reports                                 | nothing                                      |
-| `researcher`  | sonnet | Docs (Cloudflare, context7), codebase, legacy, web, Sentry                                           | nothing                                      |
-| `planner`     | opus   | Implementation plan                                                                                  | `docs/plans/<slug>.md`                       |
-| `porter`      | sonnet | Maps `legacy/moneymatter` features to the port                                                       | nothing                                      |
-| `designer`    | opus   | Shapes UI before build, builds and polishes the visual layer (Impeccable, Taste, Awwwards, Hallmark) | `apps/web/src` UI, `PRODUCT.md`, `DESIGN.md` |
-| `implementer` | sonnet | Code, test first, runs the check gate (opus for ledger/DO/migrations)                                | product code                                 |
-| `tester`      | sonnet | vitest + Playwright e2e, full gate, browser checks                                                   | tests                                        |
-| `verifier`    | opus   | Independent review against the plan and repo rules; PASS/FAIL                                        | nothing                                      |
-| `ui-critic`   | opus   | Design review of the rendered UI: phone/desktop, light/dark, a11y, `/impeccable critique`, `/jury`   | `.design-review/` only                       |
-| `deployer`    | sonnet | Commit, push branch, PR, CI, merge risk, low-risk merge to staging, staging deploy, Sentry check     | git, PRs, staging                            |
-| `retro`       | sonnet | Retrospective per feature or per day of merged PRs, or for an abandoned task                         | `docs/agents/retros/`, `LEARNINGS.md`        |
-| `improver`    | opus   | Turns repeated lessons into prompt, hook or skill changes (own PR)                                   | `.claude/**`, `CLAUDE.md`, this folder       |
+The `lead` writes nothing. The table of specialists below is generated from their frontmatter and the lead's Team
+table by `node .claude/skills/agent-docs/agent-docs.mjs --write`; edit those, not the table.
+
+<!-- agent-docs:team:start -->
+
+| Agent         | Model  | Tools (built-ins)                           | MCP             | Use it for                                                                             | Writes                                       |
+| ------------- | ------ | ------------------------------------------- | --------------- | -------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `researcher`  | sonnet | all except Edit, Write, NotebookEdit, Agent | all (inherited) | Facts, docs, library/API behaviour, prior art, options with a recommendation           | nothing                                      |
+| `planner`     | opus   | Read, Grep, Glob, Bash, Write               | none            | A written plan in `docs/plans/<slug>.md` for anything bigger than a one-file fix       | `docs/plans/<slug>.md`                       |
+| `porter`      | sonnet | Read, Grep, Glob, Bash                      | none            | Mapping logic in `legacy/moneymatter` to its target in `apps/*` or `packages/*`        | nothing                                      |
+| `designer`    | opus   | all except Agent, NotebookEdit              | all (inherited) | Look and feel: shapes the UI before it is built, builds and polishes the visual layer  | `apps/web/src` UI, `PRODUCT.md`, `DESIGN.md` |
+| `implementer` | sonnet | Read, Edit, Write, Bash, Grep, Glob         | none            | Writing code from a plan, test first                                                   | product code                                 |
+| `tester`      | sonnet | all except Agent, NotebookEdit              | all (inherited) | Unit (vitest, workers pool) and e2e (Playwright) tests; running the full check gate    | tests                                        |
+| `verifier`    | opus   | Read, Grep, Glob, Bash                      | none            | Independent review of the diff against the plan and repo rules; pass/fail              | nothing                                      |
+| `ui-critic`   | opus   | all except Edit, NotebookEdit, Agent        | all (inherited) | Independent design review of the rendered UI (phone/desktop, light/dark); pass/fail    | `.design-review/` only                       |
+| `deployer`    | sonnet | all except Edit, Write, NotebookEdit, Agent | all (inherited) | Commit, push, open the PR, watch CI, score merge risk, merge low-risk PRs to staging   | git, PRs, staging                            |
+| `retro`       | sonnet | Read, Grep, Glob, Bash, Write, Edit         | none            | Retrospective per feature or per day of merged PRs; updates `docs/agents/LEARNINGS.md` | `docs/agents/retros/`, `LEARNINGS*.md`       |
+| `improver`    | opus   | Read, Grep, Glob, Edit, Write, Bash         | none            | Repeated lessons into `.claude/`, `CLAUDE.md` or `docs/agents/` changes only (own PR)  | `.claude/**`, `CLAUDE.md`, `docs/agents/`    |
+
+<!-- agent-docs:team:end -->
 
 ## Pipelines
 
@@ -63,7 +69,8 @@ listing each open finding and what nobody re-reviewed. A change to `.claude/hook
 known limits written in the PR.
 
 Agents drive browsers with headless Playwright only (the Playwright MCP, scripts or e2e), never the in-app browser
-pane or Claude in Chrome, unless you ask the lead to let you watch.
+pane or Claude in Chrome, unless you ask the lead to let you watch. MCP tool calls do not pass through the hook, which
+sees Bash commands only.
 
 ## Agent merges
 
@@ -123,14 +130,19 @@ The agents share your gh login, so the comment check only proves the comment cam
 
 ## Learning loop
 
-`retro` writes `retros/YYYY-MM-DD-<slug>.md` and adds lessons to `LEARNINGS.md`. The lead reads `LEARNINGS.md` at the
-start of each task. `improver` acts on lessons seen twice or more and opens a PR for you to review.
+`retro` writes `retros/YYYY-MM-DD-<slug>.md` and adds lessons to `LEARNINGS.md`, which holds only active lessons, each
+with a stable ID. Addressed and covered lessons, and those no retro among the 8 newest cites, move to
+`LEARNINGS-archive.md`, and back when a retro sees them again (format and decay rule in
+`.claude/skills/agent-docs/SKILL.md`). The lead reads `LEARNINGS.md` at the start of each task. `improver` acts on
+lessons seen twice or more and opens a PR for you to review. `node .claude/skills/agent-docs/agent-docs.mjs --check`
+lints both files, the retros' "Seen N" counts, the agent frontmatter, the check-class references and this README's
+agent table; `node --test .claude/skills/agent-docs/` tests it.
 
 ## Tools
 
 Plugins enabled in `.claude/settings.json` supply the MCP servers and skills: Cloudflare (docs, API, `wrangler`,
 `durable-objects`, `workers-best-practices`), Playwright, Chrome DevTools, Sentry, and Matt Pocock's skills (`tdd`,
 `code-review`, `diagnosing-bugs`, `codebase-design`, `domain-modeling`, `pr`, `writing-for-agents`). `.mcp.json` adds
-context7 for library docs. Impeccable comes from the `pbakaus/impeccable` marketplace, declared in
+context7 for library docs, shadcn for the component registry, and playwright (headless, isolated) for browser checks. Impeccable comes from the `pbakaus/impeccable` marketplace, declared in
 `.claude/settings.json`; Taste Skill (`design-taste-frontend`), `awwwards`, `jury` and `hallmark` are user-level skills, so
 the UI agents expect them in `~/.claude/skills`.
