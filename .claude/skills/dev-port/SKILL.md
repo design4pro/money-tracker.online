@@ -15,7 +15,7 @@ Several agents and sessions run the app at once. Each one runs a server it start
      - Bare words (`budget`): Playwright matches them against the absolute path, so a worktree name can match every spec.
      - Outside CI (`CI` unset, empty, `0` or `false`), both suites refuse to start when `E2E_PORT` is unset, empty, invalid, 5173 or 4321 (the owner's ports), or when it runs from the main checkout (override: `E2E_ALLOW_MAIN_CHECKOUT=1`). A web run also needs the port in `TRUSTED_ORIGINS`, which step 1 adds.
 
-     Playwright reuses whatever server already answers on the port, and no hook checks this. So use the port step 1 just printed (nothing answered on it) or the one your own dev server runs on.
+     Outside CI, a port that already answers fails the run ("already used"). To run e2e against a server you started yourself (your dev server or `review-env up`), prefix `E2E_REUSE_SERVER=1`; never against one you did not start. Otherwise use the port step 1 just printed, on which nothing answered.
 3. Before you finish, stop every server you started: `kill $(lsof -tiTCP:<port> -sTCP:LISTEN)` for your own port, or `review-env.mjs down`. A server left running is what the next agent reuses by mistake.
 
 Ports 5173 (web) and 4321 (site) belong to the owner's own sessions; leave them alone.
