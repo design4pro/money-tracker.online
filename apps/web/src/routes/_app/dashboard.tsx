@@ -41,7 +41,8 @@ export const Route = createFileRoute('/_app/dashboard')({
 });
 
 function DashboardPage() {
-  const { overview, categories, recent } = Route.useLoaderData();
+  const { overview, categories, recent, accounts, tags, payees } = Route.useLoaderData();
+  const { months } = Route.useSearch();
 
   if (!overview) return <PageDataError what="The dashboard" />;
   if (!overview.currencyCode) {
@@ -64,7 +65,15 @@ function DashboardPage() {
         <h1 className="text-2xl">Dashboard</h1>
         <MonthNav to="/dashboard" month={overview.month} />
       </div>
-      <DashboardView overview={overview} categories={categories} recent={recent} />
+      <DashboardView
+        overview={overview}
+        categories={categories}
+        recent={recent}
+        accounts={accounts}
+        tags={tags}
+        payees={payees}
+        months={months}
+      />
     </>
   );
 }

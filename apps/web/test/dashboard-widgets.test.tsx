@@ -1,11 +1,4 @@
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  RouterProvider,
-} from '@tanstack/react-router';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,35 +8,16 @@ import { LatestTransactionsWidget } from '~/components/dashboard/latest-transact
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { MonthNav } from '~/components/month-nav';
-import { TooltipProvider } from '~/components/ui/tooltip';
 
 import type { AccountDto, CategoryDto, OverviewDto, PayeeDto, TagDto, TransactionDto } from '@mt/shared';
+
+import { renderPage } from './render-page';
 
 // jsdom has no layout, so Recharts' ResponsiveContainer would draw nothing.
 vi.mock('recharts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('recharts')>()),
   ResponsiveContainer: ({ children }: { children: ReactNode }) => children,
 }));
-
-/**
- * Renders `ui` as the page at `path` of a router whose other pages are empty, inside the tooltip provider the app's
- * shell gives every page. Resolves once the page shows.
- */
-async function renderPage(ui: ReactNode, path = '/dashboard') {
-  const root = createRootRoute();
-  const page = createRoute({ getParentRoute: () => root, path: '/dashboard', component: () => ui });
-  const router = createRouter({
-    routeTree: root.addChildren([page]),
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  const view = render(
-    <TooltipProvider>
-      <RouterProvider router={router} />
-    </TooltipProvider>,
-  );
-  await screen.findByTestId('page');
-  return { router, ...view };
-}
 
 const overview: OverviewDto = {
   month: '2026-03',

@@ -19,12 +19,15 @@ vi.mock('~/server/api', () => ({ listTransactionsFn: vi.fn() }));
 
 import { AccountsTable } from '~/components/accounts-table';
 import { DashboardView } from '~/components/dashboard-view';
+import { HideAmountsProvider } from '~/components/hide-amounts';
 import { LoginForm, verificationOutcome, verificationURL } from '~/components/login-form';
 import { ForgotPasswordForm, ResetPasswordForm } from '~/components/password-reset-forms';
 import { ConfirmDialog } from '~/components/row-actions';
 import { TransactionsTable } from '~/components/transactions-table';
 import { Badge } from '~/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+
+import { renderPage } from './render-page';
 
 const account: AccountDto = {
   id: 'a1',
@@ -442,50 +445,61 @@ describe('DashboardView', () => {
     ],
   };
   const categories = [{ id: 'c1', name: 'Food', parentId: null, type: 'custom', archived: false }] as CategoryDto[];
+  const recent = [tx({ categoryId: 'c1' }), tx({ id: 't2', type: 'income', amount: '300', note: null })];
 
-  it('shows the figures as text, not only as bars', () => {
-    render(<DashboardView overview={overview} categories={categories} recent={[]} />);
-    expect(screen.getByRole('group', { name: 'Net worth' })).toHaveTextContent('USD 1,484.50');
-    expect(screen.getByRole('group', { name: 'Expenses' })).toHaveTextContent('USD 95.50');
-    const category = screen.getByRole('table', { name: 'Spending by category' });
-    expect(category).toHaveTextContent('Food');
-    expect(category).toHaveTextContent('No category');
-    expect(category).toHaveTextContent('USD 50.50');
+  function View({ accounts = [account] }: { accounts?: AccountDto[] }) {
+    return (
+      <div data-testid="page">
+        <DashboardView
+          overview={overview}
+          categories={categories}
+          recent={recent}
+          accounts={accounts}
+          tags={[]}
+          payees={[]}
+        />
+      </div>
+    );
+  }
+
+  /** The widgets, by their names, in DOM order. */
+  const widgets = () =>
+    [...document.querySelectorAll('[data-widget]')].map((widget) =>
+      widget.getAttribute('aria-labelledby')
+        ? document.getElementById(widget.getAttribute('aria-labelledby')!)?.textContent
+        : null,
+    );
+
+  it('shows the four widgets as regions, in order, with no summary strip', async () => {
+    await renderPage(<View />);
+    expect(widgets()).toEqual(['Net worth', 'Latest transactions', 'Cash flow', 'Expenses structure']);
+    for (const name of ['Net worth', 'Latest transactions', 'Cash flow', 'Expenses structure'])
+      expect(screen.getByRole('region', { name })).toHaveAttribute('data-variant', 'layer');
+    expect(screen.queryByRole('region', { name: 'Summary' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Net worth' })).toHaveTextContent('USD 1,484.50');
+    expect(screen.getByRole('region', { name: 'Latest transactions' })).toHaveTextContent('FoodChecking');
   });
 
-  it('lists the months newest first with a row header each', () => {
-    render(<DashboardView overview={overview} categories={categories} recent={[]} />);
-    const rows = screen.getAllByRole('row', { name: /20\d\d/ });
-    expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining('March 2026'),
-      expect.stringContaining('February 2026'),
-    ]);
-    expect(screen.getByRole('rowheader', { name: 'March 2026' })).toBeInTheDocument();
+  it('asks for an account first instead of showing empty widgets', async () => {
+    await renderPage(<View accounts={[]} />);
+    expect(screen.getByTestId('page')).toHaveTextContent('Add an account first to see your dashboard.');
+    expect(screen.getByRole('link', { name: 'Add an account' })).toHaveAttribute('href', '/accounts');
+    expect(document.querySelector('[data-widget]')).toBeNull();
   });
 
-  it('shows the net worth at the end of each month as text', () => {
-    render(<DashboardView overview={overview} categories={categories} recent={[]} />);
-    const table = screen.getByRole('table', { name: 'Income and expenses by month' });
-    expect(screen.getByRole('columnheader', { name: 'Net worth at month end' })).toBeInTheDocument();
-    expect(within(table).getByRole('row', { name: /March 2026/ })).toHaveTextContent('USD 1,484.50');
-    expect(within(table).getByRole('row', { name: /February 2026/ })).toHaveTextContent('USD 570.00');
-  });
-
-  it('shows a tiny but real share as "<0.1%", not as nothing', () => {
-    const byCategory = [
-      { categoryId: null, amount: '100000' },
-      { categoryId: 'c1', amount: '5' },
-    ];
-    render(<DashboardView overview={{ ...overview, byCategory }} categories={categories} recent={[]} />);
-    const legend = screen.getByRole('list', { name: 'Spending structure' });
-    expect(within(legend).getByText('<0.1%')).toBeInTheDocument();
-    expect(within(legend).queryByText('0%')).not.toBeInTheDocument();
-  });
-
-  it('says so when nothing was spent', () => {
-    render(<DashboardView overview={{ ...overview, byCategory: [] }} categories={categories} recent={[]} />);
-    expect(screen.getByText('No spending this month.')).toBeInTheDocument();
-    expect(screen.queryByRole('table', { name: 'Spending by category' })).not.toBeInTheDocument();
+  it('masks every figure while amounts are hidden, and keeps the percentages', async () => {
+    await renderPage(
+      <HideAmountsProvider initialHidden>
+        <View />
+      </HideAmountsProvider>,
+    );
+    const page = screen.getByTestId('page');
+    expect(page.textContent).not.toMatch(/[A-Z]{3}\s\d/);
+    const centre = screen.getByRole('img', { name: 'Spending structure chart' }).nextElementSibling!;
+    expect(centre).toHaveTextContent('Total••••');
+    expect(page).toHaveTextContent('+160.4%');
+    expect(page).toHaveTextContent('90.5%');
+    expect(page).toHaveTextContent('77.1%');
   });
 });
 
