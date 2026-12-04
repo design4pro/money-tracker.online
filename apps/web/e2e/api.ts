@@ -101,3 +101,13 @@ export async function createTransaction(
   const { day, type = 'expense', ...rest } = tx;
   return (await client.send('POST', '/api/transactions', { ...rest, type, time: at(day) })).id;
 }
+
+/** Signs up with USD as the base currency and a budget line "Food" with 5.00 assigned this month. */
+export async function seedAssignedFood(owner: Page | BrowserContext): Promise<void> {
+  await signUpByApi(owner);
+  const client = api(owner);
+  await setBaseCurrency(client);
+  const { id } = await client.send('POST', '/api/budget/lines', { name: 'Food', categoryIds: [] });
+  const { month } = await client.get<{ month: string }>('/api/budget');
+  await client.send('PUT', `/api/budget/lines/${id}/assignments/${month}`, { amount: '5' });
+}

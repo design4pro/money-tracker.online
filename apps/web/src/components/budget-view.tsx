@@ -1,5 +1,5 @@
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
 import { useAmountsHidden } from '~/components/hide-amounts';
@@ -93,11 +93,12 @@ function AssignedFigure({ children, wraps = false }: { children: ReactNode; wrap
 const STACKED = '@max-[20.5rem]:basis-full @max-[20.5rem]:leading-5';
 
 /**
- * The Assigned field of a line. In the table it takes the cell's width less the Set button (about 10.25rem). In the
- * list it takes the row less the "Assigned" label and the Set button, up to 16rem; below a 20.5rem container (phones
- * narrower than 360px) the label goes above the field, so the field keeps the row less the Set button. Either way
- * a saved amount with 12 digits, as the field shows it when focused ("987654321098.765": 140px at 14px, 160px at 16px
- * in Inter's tabular figures), fits inside the padding: at 14px in the table, at 16px on touch in the list.
+ * The Assigned field of a line. In the table it takes the cell's width less the Set button and the gap: 10.25rem
+ * (164px) of the 14.5rem column. In the list it takes the row less the "Assigned" label and the Set button, up to
+ * 16rem; below a 20.5rem container (phones narrower than 360px) the label goes above the field, so the field keeps the
+ * row less the Set button. Either way a saved amount with 12 digits, as the field shows it when focused
+ * ("987654321098.765": 140px at 14px, 160px at 16px in Inter's tabular figures), fits inside the padding: 146px at
+ * 14px in the table; in the list at 16px, 165px at 360px, 180px at 375px and 194px at 320px.
  *
  * At rest (not focused, and still holding the saved amount) the field's own text is transparent and the saved amount
  * shows over it, grouped and without the code ("98,765,432,109.87"), shrunk to fit the field (`fit`, never below
@@ -110,19 +111,35 @@ const STACKED = '@max-[20.5rem]:basis-full @max-[20.5rem]:leading-5';
  */
 function AssignedField({ line, currency }: { line: BudgetLineDto; currency: string }) {
   const saved = amountForInput(line.assigned, currency);
+  const field = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(saved);
+  // A newly saved amount (after Set, or another month) replaces the draft, so the field shows it without a remount.
+  const [base, setBase] = useState(saved);
+  if (base !== saved) {
+    setBase(saved);
+    setDraft(saved);
+  }
+  // The field is server-rendered, and a browser may put text typed before a reload or a Back back into it before
+  // hydration, without an input event (Firefox does, unless autocomplete is off). The draft starts from what the field
+  // holds, so the resting figure shows only when the field really holds the saved amount.
+  useLayoutEffect(() => {
+    const value = field.current?.value;
+    if (value !== undefined) setDraft(value);
+  }, []);
   const atRest = draft === saved;
   return (
     <span className="relative min-w-0 flex-1 @max-[63rem]:max-w-64">
       <Input
+        ref={field}
         name="amount"
         inputMode="decimal"
+        autoComplete="off"
         aria-label={`Assigned for ${line.name}`}
         className={cn(
           'peer px-2 text-right tabular-nums transition-[box-shadow] [text-rendering:geometricPrecision]',
           atRest && 'text-transparent focus:text-foreground',
         )}
-        defaultValue={saved}
+        value={draft}
         onChange={(event) => setDraft(event.currentTarget.value)}
       />
       {atRest && (
@@ -163,6 +180,17 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
   useEffect(() => {
     if (formOpen) nameField.current?.focus();
   }, [formOpen]);
+
+  // Set is disabled while it saves, which drops keyboard focus to the page; once enabled again, focus returns to it.
+  const setButton = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const button = setButton.current;
+    if (pending || !button) return;
+    setButton.current = null;
+    if (button.isConnected && (document.activeElement === null || document.activeElement === document.body)) {
+      button.focus();
+    }
+  }, [pending]);
 
   async function run(call: () => Promise<unknown>, after?: () => void) {
     setError(null);
@@ -208,6 +236,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
 
   function handleAssign(event: FormEvent<HTMLFormElement>, line: BudgetLineDto) {
     event.preventDefault();
+    setButton.current = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null;
     const amount = String(new FormData(event.currentTarget).get('amount')).trim() || '0';
     void run(() => apiSend('PUT', `/api/budget/lines/${line.id}/assignments/${budget.month}`, { amount }));
   }
@@ -363,9 +392,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                     </TableCell>
                   ) : (
                     <TableCell className={LIST.assigned}>
-                      {/* Keyed by the stored amount so the field shows the saved value after a reload. */}
                       <form
-                        key={line.assigned}
                         onSubmit={(event) => handleAssign(event, line)}
                         className="flex items-center gap-2 @min-[63rem]:justify-end @max-[20.5rem]:flex-wrap @max-[20.5rem]:gap-y-1"
                       >

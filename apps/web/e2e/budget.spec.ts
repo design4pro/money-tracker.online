@@ -1,7 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { api, categoryIds, createAccount, createTransaction, setBaseCurrency, signUpByApi, type Api } from './api';
-import { gotoHydrated, openDialog, rowAction } from './helpers';
+import {
+  api,
+  categoryIds,
+  createAccount,
+  createTransaction,
+  seedAssignedFood,
+  setBaseCurrency,
+  signUpByApi,
+  type Api,
+} from './api';
+import { assignedShownAndHeld, gotoHydrated, openDialog, rowAction } from './helpers';
 
 /** The month before a `YYYY-MM` month. */
 function previousMonth(month: string): string {
@@ -55,6 +64,34 @@ test('an assignment below the spending shows the line over, and another month ke
   await expect(page.getByRole('row', { name: /^Food/ })).toContainText('USD 0.00');
   await page.getByRole('link', { name: 'Previous month' }).click();
   await expect(page.getByLabel('Assigned for Food')).toHaveValue('20.00');
+});
+
+test('the Assigned field shows the text a browser put back into it before hydration', async ({ page }) => {
+  await seedAssignedFood(page);
+  // Stands in for a browser restoring typed text on reload (Firefox does): the server-rendered field gets a new
+  // value before React hydrates it, with no input event.
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      const field = document.querySelector<HTMLInputElement>('input[aria-label="Assigned for Food"]');
+      if (!field) return;
+      field.value = '777';
+      observer.disconnect();
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await openBudget(page);
+  const { held, shown } = await assignedShownAndHeld(page.getByLabel('Assigned for Food'));
+  expect(shown, `what the field shows, holding "${held}"`).toBe(held);
+});
+
+test('Set keeps keyboard focus on the button it pressed', async ({ page }) => {
+  await seedAssignedFood(page);
+  await openBudget(page);
+  await page.getByLabel('Assigned for Food').fill('20');
+  const set = page.getByRole('button', { name: 'Set Food' });
+  await set.click();
+  await expect(page.getByLabel('Assigned for Food')).toHaveValue('20.00');
+  await expect(set).toBeEnabled();
+  await expect(set).toBeFocused();
 });
 
 test('a budget line is deleted from its row menu', async ({ page }) => {
