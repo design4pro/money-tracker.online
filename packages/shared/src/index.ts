@@ -15,6 +15,10 @@ export interface AccountDto {
   initialBalance: string;
   currentBalance: string;
   refCurrentBalance: string;
+  /** How far the balance may go below zero, in the account's currency; `'0'` means no limit. */
+  creditLimit: string;
+  /** `creditLimit` in the base currency at the newest rate, recomputed when the base currency changes. */
+  refCreditLimit: string;
   excludeFromStats: boolean;
 }
 

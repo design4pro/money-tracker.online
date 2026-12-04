@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { api, createAccount, createTransaction, signUpByApi } from './api';
+import { api, createAccount, createTransaction, setBaseCurrency, signUpByApi } from './api';
 import { addAccount, gotoHydrated, navigateTo, openDialog, rowAction } from './helpers';
 
 /** Signs up, adds the accounts through the API and opens the Accounts page. Returns the account ids by name. */
@@ -17,6 +17,119 @@ test('an account is added through the dialog', async ({ page }) => {
   await withAccounts(page, []);
   await addAccount(page, 'Wallet', '100');
   await expect(page.getByRole('row', { name: /Wallet.*USD\s100\.00/ })).toBeVisible();
+});
+
+test("a credit card's limit is set when it is added and changed in the edit dialog", async ({ page }) => {
+  await withAccounts(page, []);
+  const limits = async () =>
+    (await api(page).get<{ name: string; creditLimit: string; refCreditLimit: string }[]>('/api/accounts')).map(
+      ({ name, creditLimit, refCreditLimit }) => ({ name, creditLimit, refCreditLimit }),
+    );
+
+  const add = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
+  await add.getByLabel('Name', { exact: true }).fill('Visa');
+  await expect(add.getByLabel(/Credit limit/)).toHaveCount(0);
+  // The dialog hangs from the top, so the field coming in moves nothing above it.
+  await add.evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
+  const typeBefore = await add.getByLabel('Account type').boundingBox();
+  await add.getByLabel('Account type').selectOption('Credit card');
+  expect(await add.getByLabel('Account type').boundingBox()).toEqual(typeBefore);
+  await add.getByLabel('Credit limit (USD)').fill('2500');
+  await add.getByRole('button', { name: 'Add account' }).click();
+  await expect(add).toBeHidden();
+  await expect(page.getByRole('row', { name: /Visa/ })).toBeVisible();
+  expect(await limits()).toEqual([{ name: 'Visa', creditLimit: '2500', refCreditLimit: '2500' }]);
+
+  await rowAction(page, 'account Visa', 'Edit');
+  const edit = page.getByRole('dialog', { name: 'Edit account Visa' });
+  await expect(edit.getByLabel('Credit limit (USD)')).toHaveValue('2500.00');
+  await edit.getByLabel('Credit limit (USD)').fill('3000.5');
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(edit).toBeHidden();
+  expect(await limits()).toEqual([{ name: 'Visa', creditLimit: '3000.5', refCreditLimit: '3000.5' }]);
+});
+
+test('a limit the type does not use reads as an amount, and a missing exchange rate reads in plain words', async ({
+  page,
+}) => {
+  await signUpByApi(page);
+  const client = api(page);
+  await setBaseCurrency(client, 'USD');
+  await client.send('PUT', '/api/settings/currencies', { codes: ['USD', 'EUR'] });
+  await client.send('POST', '/api/accounts', {
+    name: 'Store card',
+    category: 'general',
+    currencyCode: 'USD',
+    initialBalance: '0',
+    creditLimit: '5000',
+  });
+  // Local D1 stores no exchange rates, so the EUR card is created with its base-currency values.
+  await client.send('POST', '/api/accounts', {
+    name: 'Visa EUR',
+    category: 'credit-card',
+    currencyCode: 'EUR',
+    initialBalance: '0',
+    refInitialBalance: '0',
+    creditLimit: '2000',
+    refCreditLimit: '2200',
+  });
+  await gotoHydrated(page, '/accounts');
+
+  await rowAction(page, 'account Store card', 'Edit');
+  const store = page.getByRole('dialog', { name: 'Edit account Store card' });
+  const limit = store.getByRole('group', { name: 'Credit limit (USD)' });
+  await expect(limit).toHaveAccessibleDescription('Change it on a Credit card or Overdraft.');
+  await expect(limit.getByText('USD 5,000.00')).toBeVisible();
+  await expect(limit.getByRole('textbox')).toHaveCount(0);
+  await store.getByRole('button', { name: 'Cancel' }).click();
+  await expect(store).toBeHidden();
+
+  await rowAction(page, 'account Visa EUR', 'Edit');
+  const visa = page.getByRole('dialog', { name: 'Edit account Visa EUR' });
+  await visa.getByLabel('Credit limit (EUR)').fill('2500');
+  await visa.getByRole('button', { name: 'Save changes' }).click();
+  await expect(visa.getByRole('alert')).toHaveText(
+    /^There is no EUR to USD exchange rate yet, so the credit limit cannot be saved\. Try again tomorrow\.$/,
+  );
+  await visa.getByRole('button', { name: 'Cancel' }).click();
+  await expect(visa).toBeHidden();
+
+  const add = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
+  await add.getByLabel('Name', { exact: true }).fill('Euro card');
+  await add.getByLabel('Account type').selectOption('Credit card');
+  await add.getByLabel('Currency').selectOption('EUR');
+  await add.getByLabel('Credit limit (EUR)').fill('1000');
+  await add.getByRole('button', { name: 'Add account' }).click();
+  await expect(add.getByRole('alert')).toHaveText(
+    /^There is no EUR to USD exchange rate yet, so the credit limit cannot be saved\. Try again tomorrow\.$/,
+  );
+  await add.getByLabel('Opening balance').fill('-120');
+  await add.getByRole('button', { name: 'Add account' }).click();
+  await expect(add.getByRole('alert')).toHaveText(
+    /^There is no EUR to USD exchange rate yet, so the opening balance cannot be saved\. Try again tomorrow\.$/,
+  );
+  // An empty balance and no limit are 0 in any currency, so the card is added without a rate.
+  await add.getByLabel('Opening balance').fill('');
+  await add.getByLabel('Credit limit (EUR)').fill('');
+  await add.getByRole('button', { name: 'Add account' }).click();
+  await expect(add).toBeHidden();
+  await expect(page.getByRole('row', { name: /Euro card/ })).toBeVisible();
+});
+
+test('on a phone, the Account type field stays put when the type brings in the credit limit', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await withAccounts(page, []);
+  const add = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
+  await expect(add.getByLabel(/Credit limit/)).toHaveCount(0);
+  await add.evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
+  const type = add.getByLabel('Account type');
+  const before = await type.boundingBox();
+  const dialogBefore = await add.boundingBox();
+  await type.selectOption('Credit card');
+  await expect(add.getByLabel('Credit limit (USD)')).toBeVisible();
+  expect(await type.boundingBox()).toEqual(before);
+  // The hidden reserve holds the field's room, so the dialog keeps its size too.
+  expect(await add.boundingBox()).toEqual(dialogBefore);
 });
 
 test('a dialog opened with the keyboard from a row menu gives focus back to that row', async ({ page }) => {

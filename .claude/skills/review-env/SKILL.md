@@ -5,7 +5,7 @@ description: One command that gives a reviewer or designer a running copy of a b
 
 # Review environment
 
-From any checkout of this repo:
+From any checkout of this repo (the script only creates the worktree; `--seed` runs the seed in it):
 
 ```sh
 node .claude/skills/review-env/review-env.mjs up <ref> <role> --path <scratchpad>/wt-<role>-<tag> --seed [--extreme]
@@ -21,10 +21,11 @@ What it does, so you do not repeat it by hand: `git worktree add --detach`, copi
 
 ## Seed data
 
-`--seed` runs `seed.mts`. You can also run it alone against any server you started:
+`--seed` runs `seed.mts` from `WORKTREE`, so the data is the PR branch's. To run it alone against a server you started,
+run the copy in your own worktree on the PR branch, never the main checkout's, which seeds `staging`'s data:
 
 ```sh
-node .claude/skills/review-env/seed.mts <url> [--out <dir>] [--extreme]
+node <WORKTREE>/.claude/skills/review-env/seed.mts <url> [--out <dir>] [--extreme]
 ```
 
 It signs up through `/api/auth`, with no browser, and creates data with PLN as the base currency:

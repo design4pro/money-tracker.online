@@ -23,6 +23,7 @@ import {
 } from '@mt/ledger';
 
 import type { Bindings } from './env';
+import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
 import { recordOccurrences } from './lib/recurring';
 import { accountCurrency, computeRefAmount } from './lib/ref-amount';
@@ -71,6 +72,14 @@ export class LedgerDO extends DurableObject<Bindings> {
   /** Re-expresses every account in the current base currency; call it after the base currency changed. */
   revalue(): Promise<RevalueResult> {
     return this.#serial(() => revalueUser(getDb(this.env.DB), this.env.DB, this.#userId()));
+  }
+
+  /**
+   * Sets an account's credit limit, priced in the base currency that is current when the write runs, and any other
+   * `fields` in the same update.
+   */
+  setCreditLimit(input: { accountId: string; creditLimit: string; fields?: AccountFields }): Promise<void> {
+    return this.#serial(() => setCreditLimit(getDb(this.env.DB), this.#userId(), input));
   }
 
   adjustBalance(input: WithoutUser<AdjustBalanceInput>): Promise<string> {

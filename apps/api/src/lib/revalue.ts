@@ -3,22 +3,29 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { schema } from '@mt/db';
 import { applyRevalue } from '@mt/ledger';
 
+import { creditLimitInBase } from './credit-limit';
 import type { Db } from './db';
 import { refConverter } from './ref-amount';
 
 export interface RevalueResult {
   accounts: number;
-  /** Transactions without an exchange rate for their day; they keep their old base-currency value. */
+  /**
+   * Values without an exchange rate (transactions on their day, opening balances on the account's first day,
+   * credit limits today); they keep their old base-currency value.
+   */
   skipped: number;
 }
 
 /**
  * Recomputes the base-currency mirror of all of a user's accounts at the rates of each transaction's day, after
- * the base currency changed. Both legs of a transfer take the value of the amount that left the source account.
- * Must run inside the user's ledger writer (`LedgerDO`).
+ * the base currency changed; a credit limit is priced at the newest rate, as it is when set. Both legs of a
+ * transfer take the value of the amount that left the source account. Must run inside the user's ledger writer
+ * (`LedgerDO`).
  */
 export async function revalueUser(db: Db, d1: D1Database, userId: string): Promise<RevalueResult> {
-  const { convert } = await refConverter(db, userId);
+  const converter = await refConverter(db, userId);
+  const { convert } = converter;
+  const now = new Date();
   const accounts = await db.select().from(schema.accounts).where(eq(schema.accounts.userId, userId));
   const t = schema.transactions;
   let skipped = 0;
@@ -54,10 +61,17 @@ export async function revalueUser(db: Db, d1: D1Database, userId: string): Promi
       time: account.createdAt,
     });
     if (refInitial === null) skipped++;
+    const refLimit = await creditLimitInBase(converter, {
+      currencyCode: account.currencyCode,
+      creditLimit: account.creditLimit,
+      time: now,
+    });
+    if (refLimit === null) skipped++;
     await applyRevalue(d1, {
       userId,
       accountId: account.id,
       refInitialBalance: refInitial ?? account.refInitialBalance,
+      refCreditLimit: refLimit ?? account.refCreditLimit,
       refAmounts,
     });
   }
