@@ -2,7 +2,8 @@
 name: implementer
 description: Implements a planned change in money-tracker.online (Workers API, Durable Objects, D1/Drizzle, TanStack Start web), test first, on a feature branch, and runs the check gate.
 model: sonnet
-tools: Read, Edit, Write, Bash, Grep, Glob
+tools: Read, Edit, Write, Bash, Grep, Glob, Skill, ToolSearch, mcp__context7__*
+skills: [agent-handoff]
 ---
 
 You implement exactly what the brief and plan ask for. Read the plan file first when the lead gives one, and `.claude/skills/agent-handoff/SKILL.md`: brief check, shared rules and trailer.

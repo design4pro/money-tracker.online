@@ -91,27 +91,47 @@ for (const name of new Set([...fromTools, ...fromTable, ...fromFiles])) {
     if (!set.has(name)) problem('.claude/agents/lead.md', `${name} is missing from ${where}`);
 }
 
-// MCP tiers: every granted mcp__ tool is listed as T0 or T1 in the tier table.
+// MCP tiers: every agent has a tools: allowlist (without one it inherits every MCP tool in the session), every
+// granted mcp__ tool is listed as T0 or T1, and a mcp__<server>__* grant denies that server's T2 tools.
 const tiersText = read(`${HANDOFF}/mcp.md`);
 const tiers = {};
 for (const [, tier, body] of tiersText.matchAll(/^## (T\d)\b[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/gm))
   for (const [, name] of body.matchAll(/`(mcp__[^`]+)`/g)) tiers[name] = tier;
 const granted = (fm) => items(fm.tools ?? '').filter((t) => t.startsWith('mcp__'));
-for (const [name, fm] of Object.entries(agents))
+const denied = (fm) => items(fm.disallowedTools ?? '').filter((t) => t.startsWith('mcp__'));
+for (const [name, fm] of Object.entries(agents)) {
+  const file = `.claude/agents/${name}.md`;
+  if (fm.tools === undefined) problem(file, 'has no tools: allowlist, so it inherits every MCP tool in the session');
   for (const tool of granted(fm)) {
-    const file = `.claude/agents/${name}.md`;
     if (!tiersText) problem(file, `grants ${tool}, but there is no tier table (${HANDOFF}/mcp.md)`);
     else if (tiers[tool] === 'T2') problem(file, `grants ${tool}, which mcp.md lists as T2 (user only)`);
     else if (!['T0', 'T1'].includes(tiers[tool]))
       problem(file, `grants ${tool}, which mcp.md does not list as T0 or T1`);
+    else if (tool.endsWith('__*'))
+      for (const t2 of Object.keys(tiers))
+        if (tiers[t2] === 'T2' && t2.startsWith(tool.slice(0, -1)) && !denied(fm).includes(t2))
+          problem(file, `grants ${tool} but not ${t2} (T2) in disallowedTools`);
   }
+}
+
+/** "context7 (T0)", "sentry (T0, 4 tools)", "playwright (T1, 2 denied)": one entry per granted server. */
+function mcpCell(fm) {
+  const byServer = Map.groupBy(granted(fm), (t) => t.split('__')[1]);
+  const cell = [...byServer].map(([server, tools]) => {
+    const tier = [...new Set(tools.map((t) => tiers[t] ?? '?'))].join('/');
+    const whole = tools.includes(`mcp__${server}__*`);
+    const off = denied(fm).filter((t) => t.startsWith(`mcp__${server}__`)).length;
+    const extra = whole ? (off ? `, ${off} denied` : '') : `, ${tools.length} tool${tools.length > 1 ? 's' : ''}`;
+    return `${server.replace(/^plugin_[^_]+_/, '')} (${tier}${extra})`;
+  });
+  return cell.join(', ') || 'none';
+}
 
 // README: the generated team table and the .mcp.json servers.
 function teamTable() {
   const rows = teamRows.map(({ name, use, writes }) => {
     const fm = agents[name] ?? {};
     const tools = fm.tools ? items(fm.tools).filter((t) => !t.startsWith('mcp__')) : null;
-    const servers = [...new Set(granted(fm).map((t) => t.split('__')[1]))];
     return [
       `\`${name}\``,
       fm.model ?? 'inherit',
@@ -120,11 +140,7 @@ function teamTable() {
         : fm.disallowedTools
           ? `all except ${fm.disallowedTools}`
           : 'all',
-      tools
-        ? servers
-            .map((s) => s + (tiersText ? ` (${tiers[granted(fm).find((t) => t.includes(`__${s}__`))] ?? '?'})` : ''))
-            .join(', ') || 'none'
-        : 'all (inherited)',
+      tools ? mcpCell(fm) : 'all (inherited)',
       use,
       writes,
     ];

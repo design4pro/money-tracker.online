@@ -5,7 +5,7 @@ description: The agent team's handoff contract. Read it at the start of every br
 
 # Handoff
 
-The lead's brief fields are in `briefs.md`, the check classes in `checks.md`.
+Brief fields: `briefs.md`. Check classes: `checks.md`. MCP tool tiers: `mcp.md`.
 
 ## Brief check
 
@@ -26,14 +26,15 @@ Your role's row in `briefs.md` lists the fields your brief needs. If one is miss
 - **Secrets.** Never print `.dev.vars` or other secret files; list key names only.
 - **Docs.** Format the docs you edit with `pnpm format` (oxfmt), then `pnpm format:check`.
 - **Long runs.** On a long review, append findings to a scratchpad file as you go, so a cut-off run can resume.
-- **Browsers.** Headless Playwright only: the project `playwright` MCP (`mcp__playwright__*`, which `.mcp.json`
-  starts with `--headless`), Playwright scripts, or e2e (`check:e2e`). Never the in-app browser pane
-  (`mcp__Claude_Browser__*`) or Claude in Chrome, unless the brief says the user wants to watch. Save screenshots by
-  absolute path under `<your worktree>/.design-review/<branch>/`; the MCP's default folder is in the main checkout.
+- **MCP tools and browsers.** You get T0 and T1 tools only (`mcp.md`). Browse with headless Playwright only: the
+  project `playwright` MCP, Playwright scripts, or e2e (`check:e2e`); on staging or production, navigate and
+  screenshot only. Never the in-app browser pane or Claude in Chrome, unless the brief says the user wants to watch.
+  Save screenshots by absolute path under `<your worktree>/.design-review/<branch>/`; the MCP's default folder is in
+  the main checkout.
 
 ## Findings line
 
-One line per finding, for every agent that reports problems:
+One line per finding:
 
 `N. [blocker|major|nit] <path:line | route> — what — how it fails — fix`
 

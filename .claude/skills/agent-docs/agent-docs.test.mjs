@@ -16,7 +16,7 @@ const README_TABLE = `<!-- agent-docs:team:start -->
 | Agent | Model | Tools (built-ins) | MCP | Use it for | Writes |
 | --- | --- | --- | --- | --- | --- |
 | \`alpha\` | sonnet | Read, Grep | none | Alpha work | nothing |
-| \`beta\` | opus | all except Edit, Agent | all (inherited) | Beta work | \`src/\` |
+| \`beta\` | opus | Read, Edit | context7 (T0), playwright (T1, 1 denied) | Beta work | \`src/\` |
 <!-- agent-docs:team:end -->`;
 
 const GOOD = {
@@ -50,7 +50,8 @@ You may edit \`.claude/skills/**\` (a glob, not a path).
 name: beta
 description: Does beta.
 model: opus
-disallowedTools: Edit, Agent
+tools: Read, Edit, mcp__context7__*, mcp__playwright__*
+disallowedTools: mcp__playwright__browser_run_code_unsafe
 skills: [agent-handoff]
 ---
 
@@ -59,6 +60,21 @@ Beta.
   '.claude/skills/agent-handoff/SKILL.md': 'Handoff. Gate: `check:gate`.\n',
   '.claude/skills/agent-handoff/briefs.md': 'Briefs.\n',
   '.claude/skills/agent-handoff/checks.md': '# Checks\n\n## check:gate\n\nRun the gate.\n',
+  '.claude/skills/agent-handoff/mcp.md': `# Tiers
+
+## T0: read-only
+
+- \`mcp__context7__*\`
+- Sentry: \`mcp__plugin_sentry_sentry__search_issues\`, \`mcp__plugin_sentry_sentry__find_releases\`
+
+## T1
+
+- \`mcp__playwright__*\`
+
+## T2
+
+- \`mcp__cloudflare__execute\`, \`mcp__playwright__browser_run_code_unsafe\`
+`,
   '.mcp.json': JSON.stringify({ mcpServers: { context7: {}, playwright: {} } }),
   'docs/agents/README.md': `# Team\n\n${README_TABLE}\n\n## Tools\n\n\`.mcp.json\` adds context7 and playwright.\n`,
   'docs/agents/retros/2026-01-01-one.md': '# One\n\n- Lessons:\n  - alpha: do x. Seen 1 time.\n',
@@ -176,17 +192,24 @@ test('readme: a stale block and a .mcp.json server missing from Tools fail', () 
   fails({ 'docs/agents/README.md': replace('<!-- agent-docs:team:end -->', '') }, /agent-docs:team/);
 });
 
-test('mcp tiers: a granted MCP tool needs a T0 or T1 entry in the tier table, and T2 is never granted', () => {
-  const alpha = {
-    '.claude/agents/alpha.md': replace('tools: Read, Grep', 'tools: Read, Grep, mcp__cloudflare__execute'),
-  };
-  fails(alpha, /mcp__cloudflare__execute.*tier table/);
-  const tiers = '# Tiers\n\n## T0\n\n- `mcp__context7__*`\n\n## T1\n\n## T2\n\n- `mcp__cloudflare__execute`\n';
-  fails({ ...alpha, '.claude/skills/agent-handoff/mcp.md': tiers }, /mcp__cloudflare__execute.*T2/);
-  const t0 = { '.claude/agents/alpha.md': replace('tools: Read, Grep', 'tools: Read, Grep, mcp__context7__*') };
-  const ok = run(tree({ ...t0, '.claude/skills/agent-handoff/mcp.md': tiers }), '--check');
+test('mcp tiers: every agent has tools:, grants only T0 or T1, and a server wildcard denies its T2 tools', () => {
+  const alpha = '.claude/agents/alpha.md';
+  const beta = '.claude/agents/beta.md';
+  const grant = (tool) => ({ [alpha]: replace('tools: Read, Grep', `tools: Read, Grep, ${tool}`) });
+  fails(grant('mcp__cloudflare__execute'), /alpha\.md: grants mcp__cloudflare__execute.*T2/);
+  fails(grant('mcp__plugin_sentry_sentry__update_issue'), /update_issue.*does not list as T0 or T1/);
+  fails({ ...grant('mcp__context7__*'), '.claude/skills/agent-handoff/mcp.md': null }, /no tier table/);
+  fails(
+    { [beta]: replace('tools: Read, Edit, mcp__context7__*, mcp__playwright__*\n', '') },
+    /beta\.md: has no tools:/,
+  );
+  fails(
+    { [beta]: replace('disallowedTools: mcp__playwright__browser_run_code_unsafe\n', '') },
+    /beta\.md: grants mcp__playwright__\* but not mcp__playwright__browser_run_code_unsafe/,
+  );
+  const ok = run(tree(grant('mcp__context7__*')), '--check');
   assert.equal(ok.status, 1, 'README block now differs, nothing else');
-  assert.doesNotMatch(ok.out, /tier/);
+  assert.doesNotMatch(ok.out, /tier|grants/);
 });
 
 test('cross-refs: an undefined check ID and a missing skill path fail', () => {
@@ -273,10 +296,21 @@ test('--write regenerates the README block and is idempotent', () => {
   assert.equal(run(root, '--write').status, 0);
   const once = readFileSync(join(root, 'docs/agents/README.md'), 'utf8');
   assert.match(once, /\| `alpha` +\| sonnet +\| Read, Grep +\| none +\| Alpha work +\| nothing +\|/);
+  assert.match(once, /\| `beta` +\| opus +\| Read, Edit +\| context7 \(T0\), playwright \(T1, 1 denied\) +\|/);
   const res = run(root, '--check');
   assert.equal(res.status, 0, res.out);
   run(root, '--write');
   assert.equal(readFileSync(join(root, 'docs/agents/README.md'), 'utf8'), once);
+});
+
+test('--write names a plugin server without its plugin prefix and counts a subset of its tools', () => {
+  const tools = 'tools: Read, Grep, mcp__plugin_sentry_sentry__search_issues, mcp__plugin_sentry_sentry__find_releases';
+  const root = tree({ '.claude/agents/alpha.md': replace('tools: Read, Grep', tools) });
+  assert.equal(run(root, '--write').status, 0);
+  const text = readFileSync(join(root, 'docs/agents/README.md'), 'utf8');
+  assert.match(text, /\| `alpha` +\| sonnet +\| Read, Grep +\| sentry \(T0, 2 tools\) +\|/);
+  const res = run(root, '--check');
+  assert.equal(res.status, 0, res.out);
 });
 
 test('the real repo passes --check', () => {

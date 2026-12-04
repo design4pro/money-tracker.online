@@ -38,8 +38,9 @@ node .claude/skills/agent-docs/agent-docs.mjs --check | --write | --stale [N]
 - `--check` exits 1 with one line per problem: agent frontmatter outside the allowed keys (`name`, `description`,
   `model`, `tools`, `disallowedTools`, `skills`) and one-line forms; the lead's `Agent(...)` list, its Team table and
   `.claude/agents/` naming different agents; the README agent table out of date, or a `.mcp.json` server missing from
-  README Tools; a granted `mcp__*` tool that `.claude/skills/agent-handoff/mcp.md` (`## T0`, `## T1`, `## T2`
-  sections of backticked names) does not list as T0 or T1; an undefined `check:<id>` or a missing
+  README Tools; an agent without a `tools:` allowlist; a granted `mcp__*` tool that `.claude/skills/agent-handoff/mcp.md`
+  (`## T0`, `## T1`, `## T2` sections of backticked names) does not list as T0 or T1, or a `mcp__<server>__*` grant
+  whose server's T2 names are missing from `disallowedTools`; an undefined `check:<id>` or a missing
   `.claude/skills/...` path; LEARNINGS lines off the format above; a retro whose "Seen N times" differs from the
   retros its lesson's line cites up to that retro (only retros whose lessons carry IDs).
 - `--write` regenerates the README table from the frontmatter and the lead's Team table.

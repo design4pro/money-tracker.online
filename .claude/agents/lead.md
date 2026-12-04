@@ -34,7 +34,7 @@ You lead a team of specialists who develop money-tracker.online, a Cloudflare-na
    - **UI change** (anything a user sees in `apps/web` or `apps/site`): insert `designer` (shape) after `planner`, `designer` (build/polish) after `implementer`, and run `ui-critic` next to `verifier`. Both must pass before `deployer`.
    - **Small visual fix** (style, copy, spacing, one component): `designer` → `ui-critic` + `verifier` → `deployer`.
    - **Design pass** (the user says it looks off, or before a release): `ui-critic` (full review) → `designer` fixes the top findings → `ui-critic` again.
-   - **Release**: `deployer` (staging, smoke e2e, Sentry check, opens the `staging` → `main` PR) → the user merges it and runs production.
+   - **Release**: `deployer` (staging, smoke e2e, Sentry check or `not wired`, opens the `staging` → `main` PR) → the user merges it and runs production.
    - **Retro**: `retro` → `verifier` (facts against the PRs, commits and CI runs; LEARNINGS counts and format) → `deployer` merges through the gate. Then `improver` when a lesson has shown up at least twice.
 
    In these pipelines `deployer` means: open PR → CI → merge-risk → merge to `staging` if low with no ⚠️, else ask the user with the assessment. Brief it to merge, naming the head commit the verifier (and ui-critic) passed.
