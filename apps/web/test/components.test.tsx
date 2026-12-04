@@ -2,7 +2,15 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccountDto, CategoryDto, OverviewDto, TransactionDto } from '@mt/shared';
+import type {
+  AccountDto,
+  BudgetDto,
+  CategoryDto,
+  GoalDto,
+  OverviewDto,
+  RecurringPaymentDto,
+  TransactionDto,
+} from '@mt/shared';
 
 const { signIn, signUp, social, requestPasswordReset, resetPassword } = vi.hoisted(() => ({
   signIn: vi.fn(),
@@ -449,8 +457,71 @@ describe('DashboardView', () => {
   };
   const categories = [{ id: 'c1', name: 'Food', parentId: null, type: 'custom', archived: false }] as CategoryDto[];
   const recent = [tx({ categoryId: 'c1' }), tx({ id: 't2', type: 'income', amount: '300', note: null })];
+  const budget: BudgetDto = {
+    month: '2026-03',
+    currencyCode: 'USD',
+    lines: [
+      {
+        id: 'b1',
+        name: 'Food',
+        categoryIds: ['c1'],
+        carry: 'none',
+        assigned: '40',
+        carriedIn: '0',
+        spent: '50.5',
+        remaining: '-10.5',
+      },
+    ],
+    unbudgeted: '15',
+    totals: { assigned: '40', carriedIn: '0', spent: '50.5', remaining: '-10.5' },
+  };
+  const goals: GoalDto[] = [
+    {
+      id: 'g1',
+      name: 'Car',
+      currencyCode: 'USD',
+      targetAmount: '1000',
+      targetDate: '2027-01-15',
+      status: 'active',
+      accounts: [],
+      backed: '250',
+      remaining: '750',
+      percent: 25,
+      progress: 'in_progress',
+      monthlyNeeded: null,
+    },
+  ];
+  const rules: RecurringPaymentDto[] = [
+    {
+      id: 'r1',
+      name: 'Rent',
+      accountId: 'a1',
+      categoryId: null,
+      type: 'expense',
+      amount: '800',
+      refAmount: '800',
+      note: null,
+      unit: 'month',
+      interval: 1,
+      startDate: '2026-03-01',
+      endDate: null,
+      nextDate: '2026-03-01',
+      autoRecord: false,
+      status: 'active',
+    },
+  ];
+  const card: AccountDto = {
+    ...account,
+    id: 'a2',
+    name: 'Card',
+    category: 'credit-card',
+    currentBalance: '-600',
+    refCurrentBalance: '-600',
+    creditLimit: '1000',
+    refCreditLimit: '1000',
+  };
 
-  function View({ accounts = [account] }: { accounts?: AccountDto[] }) {
+  function View({ accounts = [account, card] }: { accounts?: AccountDto[] }) {
     return (
       <div data-testid="page">
         <DashboardView
@@ -460,6 +531,10 @@ describe('DashboardView', () => {
           accounts={accounts}
           tags={[]}
           payees={[]}
+          budget={budget}
+          goals={goals}
+          rules={rules}
+          loadedOn="2026-03-10"
         />
       </div>
     );
@@ -473,11 +548,21 @@ describe('DashboardView', () => {
         : null,
     );
 
-  it('shows the four widgets as regions, in order, with no summary strip', async () => {
+  const NAMES = [
+    'Net worth',
+    'Latest transactions',
+    'Cash flow',
+    'Expenses structure',
+    'Recurring',
+    'Budget',
+    'Goals',
+    'Credit utilization',
+  ];
+
+  it('shows the eight widgets as regions, in order, with no summary strip', async () => {
     await renderPage(<View />);
-    expect(widgets()).toEqual(['Net worth', 'Latest transactions', 'Cash flow', 'Expenses structure']);
-    for (const name of ['Net worth', 'Latest transactions', 'Cash flow', 'Expenses structure'])
-      expect(screen.getByRole('region', { name })).toHaveAttribute('data-variant', 'layer');
+    expect(widgets()).toEqual(NAMES);
+    for (const name of NAMES) expect(screen.getByRole('region', { name })).toHaveAttribute('data-variant', 'layer');
     expect(screen.queryByRole('region', { name: 'Summary' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Net worth' })).toHaveTextContent('USD 1,484.50');
     expect(screen.getByRole('region', { name: 'Latest transactions' })).toHaveTextContent('FoodChecking');
@@ -498,6 +583,8 @@ describe('DashboardView', () => {
     );
     const page = screen.getByTestId('page');
     expect(page.textContent).not.toMatch(/[A-Z]{3}\s\d/);
+    expect(page).not.toHaveTextContent(/overspent|over limit/);
+    expect(screen.getByRole('region', { name: 'Credit utilization' })).toHaveTextContent('••••share hidden');
     const centre = screen.getByRole('img', { name: 'Spending structure chart' }).nextElementSibling!;
     expect(centre).toHaveTextContent('Total••••');
     expect(page).toHaveTextContent('+160.4%');

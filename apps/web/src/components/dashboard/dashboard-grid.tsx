@@ -1,17 +1,29 @@
 import type { ReactNode } from 'react';
 
-export type DashboardWidgetId = 'net-worth' | 'latest-transactions' | 'cash-flow' | 'expenses-structure';
+export type DashboardWidgetId =
+  | 'net-worth'
+  | 'latest-transactions'
+  | 'cash-flow'
+  | 'expenses-structure'
+  | 'recurring'
+  | 'budget'
+  | 'goals'
+  | 'credit-utilization';
 
 /**
  * The dashboard's widgets in the order they show, each with its place in the grid by column count. Cash flow is the
  * tallest widget (its month table has a row per month), so from 2 columns it takes the last column and two rows, and
- * the other widgets fill the columns beside it:
+ * the other widgets fill the columns beside it and then the rows below. NW is Net worth, LT Latest transactions, CF
+ * Cash flow, ES Expenses structure, RC Recurring, BU Budget, GO Goals and CU Credit utilization:
  *
- * - 1 column: every widget on its own row.
- * - 2 columns: Net worth across both; Latest transactions, then Expenses structure, beside Cash flow.
- * - 3 columns: Net worth and Latest transactions, then Expenses structure across two columns, beside Cash flow.
- * - 4 columns: Net worth across two columns and Latest transactions, then Expenses structure across two columns,
- *   beside Cash flow. The cell under Latest transactions is free for the next widget.
+ * - 1 column: NW / LT / CF / ES / RC / BU / GO / CU.
+ * - 2 columns: NW NW / LT CF / ES CF / RC BU / GO GO / CU CU.
+ * - 3 columns: NW LT CF / ES ES CF / RC BU BU / GO GO CU.
+ * - 4 columns: NW NW LT CF / ES ES RC CF / BU BU GO CU.
+ *
+ * A row in the middle of the grid stretches (RC BU), so its cards end together. Expenses structure and, at 4 columns,
+ * Recurring sit beside Cash flow and keep their own height (`self-start`), as do the cards of the grid's last row,
+ * so no card is a tall, mostly empty panel.
  *
  * The classes are literal, so Tailwind finds them. Every widget listed here shows.
  */
@@ -28,6 +40,13 @@ export const DASHBOARD_LAYOUT: { id: DashboardWidgetId; place: string }[] = [
   },
   // It keeps its own height: beside a 12-month Cash flow the row is far taller than its content.
   { id: 'expenses-structure', place: 'self-start @6xl/dashboard:col-span-2' },
+  {
+    id: 'recurring',
+    place: '@min-[120rem]/dashboard:col-start-3 @min-[120rem]/dashboard:row-start-2 @min-[120rem]/dashboard:self-start',
+  },
+  { id: 'budget', place: '@6xl/dashboard:col-span-2 @min-[120rem]/dashboard:self-start' },
+  { id: 'goals', place: 'self-start @3xl/dashboard:col-span-2 @min-[120rem]/dashboard:col-span-1' },
+  { id: 'credit-utilization', place: 'self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-1' },
 ];
 
 /**
