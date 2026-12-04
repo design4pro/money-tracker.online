@@ -67,7 +67,7 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
       </ChartContainer>
       {/*
         A row's shape follows the legend's width, never the amounts. Below 21rem: the swatch, the name and the
-        percentage on the first line, the amount under the name. From 21rem: one line, the amount last in a 9.5rem box.
+        percentage on the first line, the amount under the name. From 21rem: one line, the amount last in a 10rem box.
         Either way the amount's box is as wide whether amounts show or are hidden, so "••••" moves no percentage, and
         an 11-digit amount fits at 12px or more.
       */}
@@ -78,7 +78,7 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
         {slices.map((slice) => (
           <li
             key={slice.key}
-            className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto] items-center gap-x-2 @min-[21rem]/legend:grid-cols-[0.75rem_minmax(0,1fr)_auto_9.5rem]"
+            className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto] items-center gap-x-2 @min-[21rem]/legend:grid-cols-[0.75rem_minmax(0,1fr)_auto_10rem]"
           >
             <span
               aria-hidden="true"

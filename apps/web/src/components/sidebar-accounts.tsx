@@ -47,7 +47,7 @@ const TOGGLE_ALL_ENDING = { collapse: ', collapse all groups', expand: ', expand
  *
  * - Below 21rem (the default 320px sidebar, the phone sheet, the rail popover): two lines, the name and then the
  *   balance under it. 44px tall: a 20px name and an 18px caption.
- * - From 21rem (a sidebar of about 368px or wider): one line, with the balance in a 9.5rem box on the right (10.5rem
+ * - From 21rem (a sidebar of about 368px or wider): one line, with the balance in a 10rem box on the right (11rem
  *   for a group total, which may start with "≈"). 36px tall, 44px on touch.
  *
  * In both shapes the balance's box is as wide whether amounts show or are hidden, so Hide amounts moves nothing. An
@@ -134,7 +134,7 @@ export function AccountRows({
               to="/transactions"
               search={{ accountId: account.id }}
               data-account-id={account.id}
-              className="grid grid-cols-[1.25rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-0 @min-[21rem]/accounts:grid-cols-[1.25rem_minmax(0,1fr)_9.5rem]"
+              className="grid grid-cols-[1.25rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-0 @min-[21rem]/accounts:grid-cols-[1.25rem_minmax(0,1fr)_10rem]"
             >
               <AccountAvatar id={account.id} name={account.name} />
               <span className="min-w-0 truncate" title={account.name}>
@@ -184,7 +184,7 @@ function AccountGroupItem({
           className={cn(
             GROUP_ROW,
             ROW_HEIGHT,
-            'w-full grid-cols-[1rem_1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle hover:bg-sidebar-accent/50 focus-visible:ring-[3px] @min-[21rem]/accounts:grid-cols-[1rem_1rem_minmax(0,1fr)_10.5rem]',
+            'w-full grid-cols-[1rem_1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle hover:bg-sidebar-accent/50 focus-visible:ring-[3px] @min-[21rem]/accounts:grid-cols-[1rem_1rem_minmax(0,1fr)_11rem]',
           )}
         >
           <CollapsibleTrigger>
@@ -472,7 +472,7 @@ function AccountGroupRailItem({
             className={cn(
               GROUP_ROW,
               ROW_HEIGHT,
-              'shrink-0 grid-cols-[1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle @min-[21rem]/accounts:grid-cols-[1rem_minmax(0,1fr)_10.5rem]',
+              'shrink-0 grid-cols-[1rem_minmax(0,1fr)] px-2 text-caption font-medium text-subtle @min-[21rem]/accounts:grid-cols-[1rem_minmax(0,1fr)_11rem]',
             )}
           >
             <TypeIcon aria-hidden="true" className="size-4 shrink-0" />

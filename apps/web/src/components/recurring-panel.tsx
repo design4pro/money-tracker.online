@@ -376,7 +376,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                       {rule.nextDate ? <time dateTime={rule.nextDate}>{next}</time> : next}
                       {rule.overdue && active && <span className="block text-caption text-destructive">overdue</span>}
                     </TableCell>
-                    <TableCell className="text-right [--amount-box:9.5rem] @max-[24rem]:[--amount-box:7.5rem]">
+                    <TableCell className="text-right [--amount-box:10rem] @max-[24rem]:[--amount-box:7.5rem]">
                       <Money
                         amount={rule.amount}
                         currency={account?.currencyCode ?? 'USD'}
@@ -427,8 +427,8 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
   }
   // Three columns read best close together, so the section stops at 64rem. Between a 48rem and a 64rem section the
   // table is as wide as the rules table below, and the Amount column takes the width and right padding of that
-  // table's Amount and actions columns (10.5rem + 5.5rem), so the amounts line up. Narrower, the Amount column is
-  // 10.5rem with no extra padding. Below 24rem each payment is a list row: the date and the amount on the first line,
+  // table's Amount and actions columns (11rem + 5.5rem), so the amounts line up. Narrower, the Amount column is
+  // 11rem with no extra padding. Below 24rem each payment is a list row: the date and the amount on the first line,
   // the name and the account under them, so the name gets the row's whole width.
   return (
     <Table aria-label="Upcoming recurring payments" className="table-fixed @max-[24rem]:block">
@@ -438,7 +438,7 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
             Date
           </TableHead>
           <TableHead scope="col">Name</TableHead>
-          <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right @3xl:@max-5xl:w-64 @3xl:@max-5xl:pr-24`}>
+          <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right @3xl:@max-5xl:w-66 @3xl:@max-5xl:pr-24`}>
             Amount
           </TableHead>
         </TableRow>
@@ -449,7 +449,7 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
           return (
             <TableRow
               key={`${rule.id}-${date}`}
-              className="@max-[24rem]:grid @max-[24rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[24rem]:gap-x-3 @max-[24rem]:p-2"
+              className="@max-[24rem]:grid @max-[24rem]:grid-cols-[minmax(0,1fr)_10rem] @max-[24rem]:gap-x-3 @max-[24rem]:p-2"
             >
               <TableCell className="whitespace-nowrap tabular-nums @max-[24rem]:p-0">
                 <time dateTime={date}>{formatDate(date)}</time>

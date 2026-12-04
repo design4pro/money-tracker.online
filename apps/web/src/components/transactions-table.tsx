@@ -249,12 +249,12 @@ export function TransactionsTable({
                 </TableCell>
                 {/*
                   The API stores amounts as positive decimals; the type carries the direction. In the table the amount
-                  stays on one line in its 9.5rem box; in the list it may break into its second line.
+                  stays on one line in its 10rem box; in the list it may break into its second line.
                 */}
                 <TableCell
                   className={cn(
                     LIST_CELL,
-                    'text-right [--amount-box:9.5rem] @max-3xl:[--amount-box:7.5rem]',
+                    'text-right [--amount-box:10rem] @max-3xl:[--amount-box:7.5rem]',
                     LIST_PLACE.amount[at],
                   )}
                 >

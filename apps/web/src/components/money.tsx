@@ -7,16 +7,19 @@ const NBSP = '\u00a0';
 
 /**
  * The width of a table column that holds amounts, and the width of the amount's box inside it (the column less the
- * cell's padding). 11 digits with sign and code ("−PLN 98,765,432,109.87") fit the box at the 12px floor of `fit`.
+ * cell's padding). 11 digits with sign and code ("−PLN 98,765,432,109.87", 22 characters) fit the box at the 12px
+ * floor of `fit` by the budget of `CHAR_EM`: 22 × 0.6 × 12px = 158.4px, within 10rem (160px).
  */
-export const AMOUNT_COLUMN = 'w-42';
-export const AMOUNT_BOX = '9.5rem';
+export const AMOUNT_COLUMN = 'w-44';
+export const AMOUNT_BOX = '10rem';
 
 /**
- * About the widest an amount's character is in Inter with tabular figures, in em. Measured: 0.56 for an 11-digit
- * amount, up to 0.57 with fewer group separators.
+ * The width `fit` budgets for each character of an amount, in em. In Inter with tabular figures and
+ * `geometricPrecision` an amount's character is at most 0.577em wide at any size (measured on macOS and Linux:
+ * 0.5695em for "−USD 98,765,432,109.87", 0.577em for a run of 8s). The budget leaves about 4% to spare, so a box
+ * sized by it holds on every platform rather than only where it was measured.
  */
-const CHAR_EM = 0.57;
+const CHAR_EM = 0.6;
 
 /**
  * An amount in Inter with tabular figures, so digits line up in columns. Meaning never rests on colour alone:
@@ -31,9 +34,11 @@ const CHAR_EM = 0.57;
  * amounts moves nothing.
  *
  * - `fit` is that box's width, a CSS length. An amount too long for it at the size of the text around it shrinks by
- *   its length (about 0.57em a character) to fit on one line, never below `fitMin` (12px by default). The size comes
- *   from the parent, so a caller sets the text size on the parent, not in `className`. The amount keeps the
- *   parent's line height and sits at the top of the line, so a smaller amount never makes its line taller.
+ *   its length (0.6em a character, `CHAR_EM`) to fit on one line, never below `fitMin` (12px by default). The size
+ *   comes from the parent, so a caller sets the text size on the parent, not in `className`. The amount keeps the
+ *   parent's line height and sits at the top of the line, so a smaller amount never makes its line taller. It is set
+ *   with `text-rendering: geometricPrecision`: without it Chromium on Linux rounds each glyph's advance to a whole
+ *   pixel, which makes an amount up to 0.608em a character wide at some sizes, more than the box allows for.
  * - `wrap` lets an amount that is still too long break after the currency code. Only for a box that keeps room for
  *   two lines whatever the amount (a list row that always has two lines, the KPI card), so the break moves nothing.
  *
@@ -93,7 +98,8 @@ export function Money({
         change && positive && 'text-success',
         !flow && negative && 'text-destructive',
         className,
-        fit && 'text-[length:max(var(--money-min),min(1em,var(--money-fit)))] align-top leading-[1lh]',
+        fit &&
+          'text-[length:max(var(--money-min),min(1em,var(--money-fit)))] align-top leading-[1lh] [text-rendering:geometricPrecision]',
       )}
       style={style}
     >

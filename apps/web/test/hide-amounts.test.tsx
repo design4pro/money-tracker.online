@@ -94,8 +94,8 @@ describe('Money in a narrow box', () => {
 
   it('with fit, sizes the amount by its length and the box, with a floor, and leaves a hidden amount alone', () => {
     const { container } = render(<Money amount="-1234.5" currency="USD" fit="9.5rem" />);
-    // "−USD 1,234.50" is 13 characters of about 0.57em.
-    expect(money(container).style.getPropertyValue('--money-fit')).toBe('calc(9.5rem / 7.41)');
+    // "−USD 1,234.50" is 13 characters, budgeted at 0.6em each.
+    expect(money(container).style.getPropertyValue('--money-fit')).toBe('calc(9.5rem / 7.80)');
     expect(money(container).style.getPropertyValue('--money-min')).toBe('12px');
 
     const kpi = render(<Money amount="1" currency="USD" fit="calc(100cqi - 2rem)" fitMin="14px" />);
