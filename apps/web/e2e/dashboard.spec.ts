@@ -20,12 +20,15 @@ function daysFromToday(days: number): string {
     .slice(0, 10);
 }
 
+/** A tag longer than any badge shows in full. */
+const LONG_TAG = 'reimbursable-for-the-company-trip-to-lisbon';
+
 /** A goal's target date, the 30th of June next year. */
 const TARGET = `${new Date().getUTCFullYear() + 1}-06-30`;
 
 /**
  * USD as the base currency, a Wallet of 1,000 and Savings of 500. Today: a 40 Food & drinks expense at "Corner shop"
- * tagged "household", a 300 income and a 100 transfer from Wallet to Savings. The 1st of last month: a 25 expense.
+ * tagged "household" and `LONG_TAG`, a 300 income and a 100 transfer from Wallet to Savings. The 1st of last month: a 25 expense.
  * A credit card at −600 of a 1,000 limit and an overdraft at −450 of 500. This month's budget: "Food" (Food & drinks)
  * with 30, so the 40 expense is over it, and "Fun" with 100. A goal of 200 backed by 100 of Wallet. Two monthly rules:
  * "Phone" due tomorrow and "Gym" 3 days overdue.
@@ -39,8 +42,9 @@ test.beforeAll(async ({ browser }) => {
     const shop = await createTransaction(client, { accountId: wallet, amount: '40', categoryId: food });
     const payee = await client.send('POST', '/api/payees', { name: 'Corner shop' });
     await client.send('PUT', `/api/transactions/${shop}/payee`, { payeeId: payee.id });
-    const tag = await client.send('POST', '/api/tags', { name: 'household' });
-    await client.send('PUT', `/api/transactions/${shop}/tags`, { tagIds: [tag.id] });
+    const tagIds: string[] = [];
+    for (const name of ['household', LONG_TAG]) tagIds.push((await client.send('POST', '/api/tags', { name })).id);
+    await client.send('PUT', `/api/transactions/${shop}/tags`, { tagIds });
     await createTransaction(client, { accountId: wallet, amount: '300', type: 'income' });
     await createTransaction(client, { accountId: wallet, amount: '25', day: firstOfLastMonth() });
     await client.send('POST', '/api/transfers', {
@@ -242,6 +246,49 @@ test('switching 6M and 12M keeps the page where it is, with the focus on the tog
   await expect(monthRows(page)).toHaveCount(6);
   expect(await scrolled()).toBe(before.scroll);
   await expect(six).toBeInViewport();
+});
+
+test('a row’s tag group opens a popover with every tag in full, and Esc returns focus to it', async ({ page }) => {
+  await open(page);
+  const latest = widget(page, 'Latest transactions');
+  const tags = latest.getByRole('row', { name: /Corner shop/ }).getByRole('button');
+  // At 1280px the line beside the amount is under 18rem, so the group is one count badge, named by what it shows.
+  await expect(tags).toHaveAccessibleName('2 tags');
+  // The widget's link, the table's scroll region, then the only tag group: one Tab stop per row with tags.
+  await latest.getByRole('link', { name: 'Open transactions' }).focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(tags).toBeFocused();
+  await page.keyboard.press('Enter');
+  const popover = page.getByRole('dialog', { name: 'Tags of Corner shop' });
+  // Both tags, in whatever order the API gives them (the row's badges follow the same order).
+  await expect
+    .poll(async () => (await popover.getByRole('listitem').allTextContents()).sort())
+    .toEqual(['household', LONG_TAG]);
+  // The long tag is shown whole, inside the window.
+  const box = (await popover.getByText(LONG_TAG).boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
+  await expect(tags).toBeFocused();
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 800 } });
+
+  test('a tap on a row’s tag group opens its popover, and its target is 44px high', async ({ page }) => {
+    await open(page);
+    const tags = widget(page, 'Latest transactions')
+      .getByRole('row', { name: /Corner shop/ })
+      .getByRole('button');
+    const target = await tags.evaluate((button) => {
+      const after = getComputedStyle(button, '::after');
+      return button.getBoundingClientRect().height - parseFloat(after.top) - parseFloat(after.bottom);
+    });
+    expect(target).toBeGreaterThanOrEqual(44);
+    await tags.tap();
+    await expect(page.getByRole('dialog', { name: 'Tags of Corner shop' }).getByRole('listitem')).toHaveCount(2);
+  });
 });
 
 test('the widget links open Transactions and the month on Analytics', async ({ page }) => {
