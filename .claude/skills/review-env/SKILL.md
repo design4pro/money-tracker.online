@@ -34,12 +34,12 @@ It signs up through `/api/auth`, with no browser, and creates data with PLN as t
 - two transfers, one between currencies
 - budget lines, with Transport overspent this month
 - goals: in progress, reached with a date, reached without a date, overdue, and one with no accounts
-- recurring payments, tags and payees
+- recurring payments, tags and payees; the four newest transactions have a payee or tags, up to all of them
 
 `--extreme` adds:
 
 - an 83-character email
-- long and unbroken names
+- long and unbroken names, a long payee and a long tag on the newest transactions
 - 11-digit and negative amounts
 
 Signed in, headless:
