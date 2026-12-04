@@ -38,6 +38,10 @@ corresponding source: https://github.com/design4pro/money-tracker.online
 The web app self-hosts Inter, Sora and JetBrains Mono through the `@fontsource-variable/*`
 packages. All three are licensed under the SIL Open Font License 1.1.
 
+## Merge-risk skill
+
+`.claude/skills/merge-risk/` is adapted from Warp's common-skills (https://github.com/warpdotdev/common-skills) and Matt Pocock's skills (https://github.com/mattpocock/skills), both MIT; see `.claude/skills/merge-risk/LICENSE`.
+
 ## Kumo
 
 The design tokens (`apps/web/src/tokens.css`), chart palettes and several component styles (surface layering, the
