@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { CashFlowCard, SpendingCard } from '~/components/dashboard-view';
+import { CashFlowCard, SpendingCard } from '~/components/analytics-cards';
 import { MonthNav } from '~/components/month-nav';
 import { PageDataError } from '~/components/route-status';
 import { getOverviewFn, listCategoriesFn } from '~/server/api';
