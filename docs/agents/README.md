@@ -23,8 +23,8 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 
 - Question: `researcher` when sources are needed.
 - Small fix: `implementer` → `verifier` → `deployer`.
-- Feature or bug: `researcher`? → `planner` → `implementer` → `tester` → `verifier` (at most two fix rounds; after
-  that the lead asks you whether to review again or skip to the PR) → `deployer`.
+- Feature or bug: `researcher`? → `planner` → `implementer` → `tester` → `verifier` (review rounds below) →
+  `deployer`.
 - Port: `porter` → `planner` → `implementer` → `tester` → `verifier` → `deployer`.
 - UI change: `designer` shapes after `planner`, polishes after `implementer`; `ui-critic` runs next to `verifier`.
 - Small visual fix: `designer` → `ui-critic` + `verifier` → `deployer`.
@@ -49,8 +49,16 @@ as an argument to confirm nothing it blocked now passes (cases marked `FIXED` ar
 
 Agents that run the app each use their own port from `.claude/skills/dev-port/` (one range per role; 5173 stays
 yours). Its script only hands out a port that nothing answers on, so an agent never reuses another agent's server,
-and lists that port in the worktree's git-ignored `apps/api/.dev.vars`. No hook checks this. Reviewers get a worktree, a running server and seeded data in one command from
-`.claude/skills/review-env/`.
+and lists that port in the worktree's git-ignored `apps/api/.dev.vars`. No hook checks this. Reviewers get a worktree,
+a running server and seeded data in one command from `.claude/skills/review-env/`, and use only the worktrees and
+servers they created; `review-env` writes an owner marker into each worktree and refuses any path it did not make for
+that role.
+
+Review rounds: two. The first brief to the `verifier` and `ui-critic` lists every class of check the change needs, so a
+later round never widens the scope. When round 2's findings are narrowing (no new class of problem, no new blocker),
+the lead may grant one third round and tells you it did and why; otherwise, or when that round fails, it asks you,
+listing each open finding and what nobody re-reviewed. A change to `.claude/hooks/` gets one round, then merges with its
+known limits written in the PR.
 
 Agents drive browsers with headless Playwright only (the Playwright MCP, scripts or e2e), never the in-app browser
 pane or Claude in Chrome, unless you ask the lead to let you watch.
