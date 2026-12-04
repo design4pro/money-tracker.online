@@ -52,21 +52,26 @@ table by `node .claude/skills/agent-docs/agent-docs.mjs --write`; edit those, no
 `--env staging`, the `deploy` scripts), production secrets, remote production D1, pushes to `main`, force pushes, PR
 approvals and every PR merge except the gated one below. It also blocks, in your sessions too:
 
-- destructive git in a primary checkout (not a linked worktree): `reset --hard`, `clean` without `-n`, `checkout` or
-  `restore` of the working tree, `switch -f`, `stash drop` and `clear`; and anywhere, `branch -D`,
-  `worktree remove --force` and remote branch deletes (`push --delete`, `-d`, `:<branch>`);
-- `wrangler … delete` in every environment;
-- GitHub admin writes (`gh workflow run|enable|disable`, secrets, variables, repo edits, releases, rulesets), every
-  `gh api` call other than a GET or a GraphQL query, and printing the gh token;
-- plain reads of secret files (`.dev.vars`, `.env*` other than `*.example`, `*.sample` and `*.template`, and gh,
-  wrangler or ssh credentials) by `cat`, `grep`, `sed` and similar readers, redirects, `find` and `xargs`;
+- destructive git in a primary checkout (not a linked worktree), or with `--work-tree` set: `reset --hard`, `clean`
+  without `-n`, `checkout` or `restore` of the working tree, `switch -f`, `stash drop` and `clear`; and anywhere,
+  `branch -D`, `worktree remove --force` and remote branch deletes (`push --delete`, `-d`, `:<branch>`);
+- `wrangler … delete` in every environment, wherever `delete` falls among its words;
+- every gh command off a reviewed list (`gh pr create|view|list|diff|checks|comment|ready|edit` and the gated merge,
+  `gh run view|list|watch|rerun`, `gh repo view`, `gh auth status`, `gh issue view|list`, `gh release view`,
+  `gh workflow view|list`), every `gh api` call other than a GET or a GraphQL query, and printing the gh token;
+- any command that names a secret file in any case or brace form (`.dev.vars*`, `.env*` other than `*.example`,
+  `*.sample` and `*.template`, and gh, wrangler or ssh credentials), except `ls`, `test`, `[`, `stat`, `rm`, `cp` onto
+  it, and a `git commit` message; also redirects from one, and `find` or `xargs` over their names;
+- piping into `sh`, `bash`, `zsh` or `xargs git` in a primary checkout;
 - `isolation: "worktree"` on the Agent tool, which branches from `main`: the lead creates worktrees from
   `origin/staging` instead. This takes effect once the `Agent|Task` matcher below is applied.
 
-Run those yourself with `!`. `node .claude/hooks/guard.test.mjs`
+Text in single quotes, and a heredoc with a quoted delimiter (`<<'EOF'`) that does not feed a shell, is data: a PR body
+or commit message may name a blocked command. Double quotes, unquoted heredocs, `$(…)` and backticks are still read.
+Each block meant for you ends with "You can run it yourself with `! <command>`". `node .claude/hooks/guard.test.mjs`
 checks these rules against fixtures (with a fake `gh` on PATH); run it after every hook edit, with the old hook's path
-as an argument to confirm nothing it blocked now passes (cases marked `FIXED` are text the old hook blocked by mistake,
-`GATED` the merges the gate allows).
+as an argument to confirm nothing it blocked now passes (cases marked `FIXED` are quoted text the old hook blocked by
+mistake, `GATED` the merges the gate allows).
 
 Agents that run the app each use their own port from `.claude/skills/dev-port/` (one range per role; 5173 stays
 yours). Its script only hands out a port that nothing answers on, so an agent never reuses another agent's server,
@@ -117,7 +122,7 @@ assessment. Hard stops:
 - `.claude/hooks/**`, `.claude/agents/**`, `.claude/skills/**`, `.claude/settings.json` and
   `.claude/settings.local.json`
 - `.github/**`: CI, Dependabot and templates
-- `CLAUDE.md`, `.mcp.json`, `.agents/**`, `legacy/**`, `NOTICE.md`, `LICENSE`
+- `CLAUDE.md`, `.mcp.json`, `.agents/**`, `legacy/**`, `NOTICE.md`, `LICENSING.md`, `LICENSE`
 - renamed files, and anything into `main`
 
 The gh user's latest comment that mentions `merge-risk` must start with that exact line; any other form blocks. Squash,
@@ -127,12 +132,15 @@ query without `$` or a mutation, and gh commands whose first three words hold `$
 override: say hold and the lead briefs no merge; anything above low risk, or with a ⚠️, waits for you.
 
 Known limits. The hook is a guardrail against agent mistakes, not a sandbox: it reads command text, so a determined
-caller can get past it. It does not see:
+caller can get past it. The Claude Code sandbox is the runtime control for what follows. The hook does not see:
 
 - shell variables, escapes, `eval`, `sh -c` and pipes that build `gh pr merge` or `gh api` text at run time (it blocks
   the plain forms of each, and `$` in gh's first three words, not every construction);
+- pipes into `sh`, `bash` or `xargs` in a linked worktree, and single-quoted text that `watch`, `su`, `parallel`, `ssh`
+  or a similar wrapper runs as a command;
+- a `case` pattern's `)` inside `$(…)`, which ends the substitution early, so the rest of it is read as plain text;
 - interpreters such as `node -e` or `python -c` that run gh or git;
-- gh aliases already in your gh config (`gh <alias>`) and gh extensions;
+- gh aliases and extensions run through anything but a `gh` word (with `gh` as the command, the allowlist blocks them);
 - GraphQL read from a file in a form it does not parse (it blocks `-F query=@file` and `--input`);
 - the base branch between its check and the merge: `gh pr edit --base`, `gh api` PR writes and GraphQL mutations are
   blocked, but a base change made by you, a run-time-built command or another tool in that window is not;
@@ -141,8 +149,8 @@ caller can get past it. It does not see:
 - destructive git it does not list (`checkout <ref> <path>` without `--`, `update-ref -d`, `reflog expire`,
   `gc --prune`), and `GIT_DIR` and similar set in an earlier call; the primary-checkout test needs git 2.31 or later;
 - Cloudflare resources removed by a verb other than `delete`;
-- text after `;`, `|` or a newline is read as a command, so a heredoc or PR body line that starts with a blocked
-  command (reading `.dev.vars`, or a hard reset in the main checkout) blocks the whole call;
+- that text in double quotes or an unquoted heredoc is prose: a body line there that starts with a blocked command
+  blocks the whole call, so write bodies in single quotes or `<<'EOF'`; over 200 nested substitutions also block;
 - files outside the hard-stop list that still touch auth, such as the `/api/auth` mount in `apps/api/src/app.ts`; the
   merge-risk Impact category covers it.
 
@@ -169,8 +177,8 @@ lessons seen twice or more, and on metric breaches, and opens a PR for you to re
 of `.claude/skills/agent-ops/metrics.mjs` (review rounds, CI failure causes, job time against the timeout, flaky e2e,
 reverts, branch names) as its `- Metrics:` field. `node .claude/skills/agent-docs/agent-docs.mjs --check`
 lints both files, the retros' "Seen N" counts, the agent frontmatter, the check-class references and this README's
-agent table; `node --test .claude/skills/` tests it and the other skill scripts. CI runs all three in the `agents`
-job.
+agent table; `node --test '.claude/skills/**/*.test.mjs'` tests it and the other skill scripts, and
+`node .claude/hooks/guard.test.mjs` tests the hook. CI runs all three in the `agents` job.
 
 ## Tools
 
