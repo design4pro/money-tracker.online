@@ -6,10 +6,13 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
+import { MonthNav } from '~/components/month-nav';
 import { TooltipProvider } from '~/components/ui/tooltip';
 
 import type { OverviewDto } from '@mt/shared';
@@ -164,5 +167,128 @@ describe('NetWorthWidget', () => {
         .getAllByRole('rowheader')
         .map((row) => row.textContent),
     ).toEqual(['May 2026', 'April 2026', 'March 2026', 'February 2026', 'January 2026', 'December 2025']);
+  });
+});
+
+/** The figure a `dl` lists under `label`: the `dd` after the `dt` with that text. */
+function figure(container: HTMLElement, label: string): HTMLElement {
+  const term = within(container).getByText(label, { selector: 'dt' });
+  const value = term.nextElementSibling;
+  expect(value?.tagName).toBe('DD');
+  return value as HTMLElement;
+}
+
+describe('CashFlowWidget', () => {
+  it("shows the month's net result, its change, income, expenses and the share saved", async () => {
+    await renderPage(
+      <div data-testid="page">
+        <CashFlowWidget overview={overview} />
+      </div>,
+    );
+    const region = screen.getByRole('region', { name: 'Cash flow' });
+    expect(region).toHaveTextContent('March 2026+USD 914.50');
+    expect(within(region).getByText('+3,148.3%')).toHaveAttribute('data-variant', 'success');
+    expect(region).toHaveTextContent('vs previous month');
+    const figures = figure(region, 'Income');
+    expect(figures).toHaveTextContent('+USD 1,010.00');
+    expect(figure(region, 'Expenses')).toHaveTextContent('\u2212USD 95.50');
+    expect(figure(region, 'Saved')).toHaveTextContent('90.5%');
+    expect(within(region).getByRole('link', { name: 'Open analytics' })).toHaveAttribute(
+      'href',
+      '/analytics?month=2026-03',
+    );
+  });
+
+  it('says there is no share saved without income', async () => {
+    const noIncome = { ...overview, totals: { month: '2026-03', income: '0', expense: '20', net: '-20' } };
+    await renderPage(
+      <div data-testid="page">
+        <CashFlowWidget overview={noIncome} />
+      </div>,
+    );
+    const saved = figure(document.body, 'Saved');
+    expect(saved).toHaveTextContent('—');
+    expect(saved).toHaveTextContent('no income');
+  });
+
+  it('lists every month of the chart in a table, newest first, without the net worth', async () => {
+    await renderPage(
+      <div data-testid="page">
+        <CashFlowWidget overview={overview} />
+      </div>,
+    );
+    const table = screen.getByRole('table', { name: 'Income and expenses by month' });
+    expect(
+      within(table)
+        .getAllByRole('rowheader')
+        .map((row) => row.textContent),
+    ).toEqual(['March 2026', 'February 2026']);
+    expect(within(table).queryByRole('columnheader', { name: 'Net worth at month end' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Income and expenses by month chart')).toBeInTheDocument();
+  });
+
+  it('says so when no month had income or expenses, and keeps the figures', async () => {
+    const quiet = {
+      ...overview,
+      totals: { month: '2026-03', income: '0', expense: '0', net: '0' },
+      trend: overview.trend.map((m) => ({ ...m, income: '0', expense: '0', net: '0' })),
+    };
+    await renderPage(
+      <div data-testid="page">
+        <CashFlowWidget overview={quiet} />
+      </div>,
+    );
+    const region = screen.getByRole('region', { name: 'Cash flow' });
+    expect(region).toHaveTextContent('No income or expenses in the last 2 months.');
+    expect(within(region).queryByRole('table')).not.toBeInTheDocument();
+    expect(within(region).queryByLabelText('Income and expenses by month chart')).not.toBeInTheDocument();
+    expect(figure(region, 'Income')).toHaveTextContent('USD 0.00');
+  });
+
+  it('switches between 6 and 12 months through the URL', async () => {
+    const { router, unmount } = await renderPage(
+      <div data-testid="page">
+        <CashFlowWidget overview={overview} />
+      </div>,
+      '/dashboard?month=2026-03',
+    );
+    const group = screen.getByRole('radiogroup', { name: 'Months shown' });
+    expect(within(group).getByRole('radio', { name: '6 months' })).toHaveAttribute('data-state', 'on');
+    await userEvent.click(within(group).getByRole('radio', { name: '12 months' }));
+    expect(router.state.location.search).toEqual({ month: '2026-03', months: 12 });
+    unmount();
+
+    const twelve = await renderPage(
+      <div data-testid="page">
+        <CashFlowWidget overview={overview} months={12} />
+      </div>,
+      '/dashboard?month=2026-03&months=12',
+    );
+    const radio = screen.getByRole('radio', { name: '12 months' });
+    expect(radio).toHaveAttribute('data-state', 'on');
+    // A click on the item that is already on changes nothing.
+    await userEvent.click(radio);
+    expect(twelve.router.state.location.search).toEqual({ month: '2026-03', months: 12 });
+    await userEvent.click(screen.getByRole('radio', { name: '6 months' }));
+    expect(twelve.router.state.location.search).toEqual({ month: '2026-03' });
+  });
+});
+
+describe('MonthNav', () => {
+  it("keeps the page's other search parameters when it changes the month", async () => {
+    await renderPage(
+      <div data-testid="page">
+        <MonthNav to="/dashboard" month="2026-03" />
+      </div>,
+      '/dashboard?month=2026-03&months=12',
+    );
+    expect(screen.getByRole('link', { name: 'Previous month' })).toHaveAttribute(
+      'href',
+      '/dashboard?month=2026-02&months=12',
+    );
+    expect(screen.getByRole('link', { name: 'Next month' })).toHaveAttribute(
+      'href',
+      '/dashboard?month=2026-04&months=12',
+    );
   });
 });

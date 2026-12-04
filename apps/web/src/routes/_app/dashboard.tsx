@@ -6,14 +6,19 @@ import { getOverviewFn, listCategoriesFn, listTransactionsFn } from '~/server/ap
 
 import { MONTH_PATTERN } from '@mt/shared';
 
+/**
+ * `month` picks the month shown, the server's current month when absent. `months` is how many months the Cash flow
+ * chart covers: 12, or 6 when absent.
+ */
 export const Route = createFileRoute('/_app/dashboard')({
-  validateSearch: (search: Record<string, unknown>): { month?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { month?: string; months?: 12 } => ({
     month: typeof search.month === 'string' && MONTH_PATTERN.test(search.month) ? search.month : undefined,
+    months: search.months === 12 || search.months === '12' ? 12 : undefined,
   }),
-  loaderDeps: ({ search }) => ({ month: search.month }),
+  loaderDeps: ({ search }) => ({ month: search.month, months: search.months }),
   loader: async ({ deps }) => {
     const [overview, categories, page] = await Promise.all([
-      getOverviewFn({ data: deps }),
+      getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
       listCategoriesFn(),
       listTransactionsFn({ data: {} }),
     ]);
