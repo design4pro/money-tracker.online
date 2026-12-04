@@ -45,7 +45,7 @@ export function GoalsWidget({ goals }: { goals: GoalDto[] }) {
                   </span>
                 </p>
                 <p className="flex justify-between gap-2 text-caption text-muted-foreground">
-                  <span className="min-w-0 truncate">
+                  <span className="min-w-0 flex-1 truncate">
                     {hidden && goal.progress !== 'no_accounts' ? PROGRESS_HIDDEN : PROGRESS_TEXT[goal.progress]}
                   </span>
                   {goal.targetDate && (

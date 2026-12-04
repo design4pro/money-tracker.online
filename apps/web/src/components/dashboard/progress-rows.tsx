@@ -78,7 +78,7 @@ export function ProgressRows({
                 <TableCell
                   className={`text-right align-top ${LIST_CELL} @max-[44rem]:flex @max-[44rem]:items-baseline @max-[44rem]:justify-between @max-[44rem]:gap-3`}
                 >
-                  <span className="hidden min-w-0 truncate text-left text-caption text-muted-foreground @max-[44rem]:inline">
+                  <span className="hidden min-w-0 flex-1 truncate text-left text-caption text-muted-foreground @max-[44rem]:inline">
                     {columns[2]}
                     {status && <span className="text-danger"> {status}</span>}
                   </span>

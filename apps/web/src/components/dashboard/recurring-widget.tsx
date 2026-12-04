@@ -213,7 +213,7 @@ function RecurringBody({
 /** The "overdue" or "due soon" badge in a slot that is always there, so a badge that arrives later moves nothing. */
 function BadgeSlot({ state, className }: { state: PaymentState; className?: string }) {
   return (
-    <span className={`flex h-5 items-center ${className ?? ''}`}>
+    <span data-slot="badge-slot" className={`flex h-5 items-center ${className ?? ''}`}>
       {state === 'overdue' && (
         <Badge variant="danger" className="py-0">
           overdue

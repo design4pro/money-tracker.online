@@ -44,7 +44,7 @@ export function CreditUtilizationWidget({ accounts, currency }: { accounts: Acco
             <div>
               <p className="text-sm text-muted-foreground">In use now</p>
               <p className="flex h-9 items-baseline gap-2">
-                <span className="text-3xl leading-9 font-semibold tabular-nums">
+                <span data-slot="share" className="text-3xl leading-9 font-semibold tabular-nums">
                   {hidden ? (
                     <span className="text-subtle">
                       <span aria-hidden="true">••••</span>

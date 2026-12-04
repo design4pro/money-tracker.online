@@ -67,7 +67,7 @@ export function BudgetWidget({ budget, month }: { budget: BudgetDto | null; mont
           <div className="grid justify-items-start gap-1">
             <WidgetMore count={more} page="Budget" to="/budget" search={search} />
             {!new Big(budget.unbudgeted).eq(0) && (
-              <p className="text-sm text-muted-foreground">
+              <p className="justify-self-stretch text-sm text-muted-foreground">
                 Not in any line: <Money amount={budget.unbudgeted} currency={currency} />
               </p>
             )}
