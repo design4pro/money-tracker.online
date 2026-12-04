@@ -1,6 +1,6 @@
 import { expect, test, type Cookie, type Page } from '@playwright/test';
 
-import { categoryIds, createAccount, createTransaction, setBaseCurrency, sharedUser } from './api';
+import { at, categoryIds, createAccount, createTransaction, setBaseCurrency, sharedUser } from './api';
 import { gotoHydrated } from './helpers';
 
 // The tests only read the data, so one user per worker, seeded through the API, serves them all.
@@ -128,4 +128,58 @@ test('at 2560px the grid has four columns and the ring sits beside its table', a
   const table = await expenses.getByRole('table', { name: 'Spending by category' }).boundingBox();
   expect(ring!.x + ring!.width, 'ring beside the table').toBeLessThan(table!.x);
   expect(ring!.y + ring!.height, 'ring beside the table').toBeGreaterThan(table!.y);
+});
+
+test.describe('with 11- and 12-digit amounts', () => {
+  let large: Cookie[] = [];
+
+  /**
+   * This month: a 987,654,321,098.76 income, a 98,765,432,109.87 expense and a transfer of 987,654,321,098.76, so the
+   * net result is +USD 888,888,888,988.89. Last month: a 987,654,321,098.76 expense, so Cash flow has its badge.
+   */
+  test.beforeAll(async ({ browser }) => {
+    ({ cookies: large } = await sharedUser(browser, async (client) => {
+      await setBaseCurrency(client);
+      const wallet = await createAccount(client, 'Wallet', '0');
+      const savings = await createAccount(client, 'Savings', '0');
+      const food = (await categoryIds(client))['Food & drinks'];
+      const now = new Date();
+      const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+      await createTransaction(client, { accountId: wallet, amount: '987654321098.76', type: 'income' });
+      await createTransaction(client, { accountId: wallet, amount: '98765432109.87', categoryId: food });
+      await createTransaction(client, { accountId: wallet, amount: '987654321098.76', day: lastMonth });
+      await client.send('POST', '/api/transfers', {
+        fromAccountId: wallet,
+        toAccountId: savings,
+        fromAmount: '987654321098.76',
+        toAmount: '987654321098.76',
+        time: at(),
+        note: null,
+      });
+    }));
+  });
+
+  test.beforeEach(async ({ context }) => {
+    await context.addCookies(large);
+  });
+
+  test('every amount stays inside its box from 320px to 2560px', async ({ page }) => {
+    for (const width of [320, 375, 1280, 2560]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoHydrated(page, '/dashboard');
+      await expect(page.getByRole('region', { name: 'Cash flow', exact: true })).toContainText('vs previous month');
+      // Each line of an amount (a wrapped one has two) against the box its `fit` is measured on, its parent.
+      const outside = await page.locator('[data-widget] [data-slot="money"]').evaluateAll((amounts) =>
+        amounts.flatMap((amount) => {
+          const box = amount.parentElement!.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(amount);
+          return [...range.getClientRects()]
+            .filter((line) => line.left < box.left - 0.5 || line.right > box.right + 0.5)
+            .map((line) => `${amount.textContent} (${Math.round(line.width)}px in ${Math.round(box.width)}px)`);
+        }),
+      );
+      expect(outside, `amounts outside their box at ${width}px`).toEqual([]);
+    }
+  });
 });

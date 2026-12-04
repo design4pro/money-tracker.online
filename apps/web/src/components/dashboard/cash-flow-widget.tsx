@@ -72,9 +72,11 @@ export function CashFlowWidget({ overview, months }: { overview: OverviewDto; mo
         <div className="grid gap-4">
           {/*
             The net result's line has a fixed height and its box takes the width the badge leaves, so a long amount
-            shrinks by its length (never below 14px) and "••••" takes its place without moving the badge.
+            shrinks by its length (never below 14px) and "••••" takes its place without moving the badge. Below a 24rem
+            panel the badge goes on a line of its own under the figure, so the figure has the panel's whole width: 12
+            digits with sign and code need 193px at 14px.
           */}
-          <div className="flex items-end gap-4">
+          <div className="grid gap-2 @min-[24rem]:flex @min-[24rem]:items-end @min-[24rem]:gap-4">
             <div className="min-w-0 flex-1">
               <p className="text-sm text-muted-foreground">{monthLabel(overview.month)}</p>
               <p className="@container text-3xl leading-9 font-semibold">
@@ -82,7 +84,7 @@ export function CashFlowWidget({ overview, months }: { overview: OverviewDto; mo
               </p>
             </div>
             {change !== null && (
-              <div className="grid shrink-0 justify-items-end gap-1 pb-1">
+              <div className="flex items-center gap-2 @min-[24rem]:grid @min-[24rem]:shrink-0 @min-[24rem]:justify-items-end @min-[24rem]:gap-1 @min-[24rem]:pb-1">
                 <ChangeBadge percent={change} />
                 <span className="text-caption text-muted-foreground">vs previous month</span>
               </div>
