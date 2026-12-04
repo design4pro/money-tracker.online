@@ -78,7 +78,7 @@ export function ExpensesStructureWidget({
             21rem table (a phone) the amount's column would leave the category no room, so each category takes two
             lines: the swatch, the name and the share, then the amount under them in a box as wide as the row.
           */}
-          <div className="@container max-w-3xl min-w-0">
+          <div className="@container min-w-0 @7xl/expenses:max-w-3xl">
             <Table aria-label="Spending by category" className="table-fixed @max-[21rem]:block">
               <TableHeader className="@max-[21rem]:sr-only">
                 <TableRow>

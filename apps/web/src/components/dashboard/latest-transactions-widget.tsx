@@ -18,8 +18,12 @@ export const LATEST_COUNT = 5;
 /** Tags shown as badges; the rest are counted in one "+N" badge. */
 const TAG_BADGES = 2;
 
-/** Below a 24rem table the amount and the date move to a third line, which has the row's whole width. */
-const NARROW = '@max-[24rem]';
+/**
+ * Below a 24rem table the amount and the date move to a third line, which has the row's whole width. Literal class
+ * names, so Tailwind finds them.
+ */
+const NARROW_ROW = '@max-[24rem]:block @max-[24rem]:px-2 @max-[24rem]:py-2';
+const NARROW_TEXT = '@max-[24rem]:block @max-[24rem]:p-0';
 
 /** A line's text beside its avatar: the title, with tag badges after it, and a caption under it. */
 function Described({
@@ -74,11 +78,9 @@ function TagBadges({ names }: { names: string[] }) {
  */
 function AmountCell({ children, time }: { children: ReactNode; time: string }) {
   return (
-    <TableCell
-      className={`text-right ${NARROW}:mt-1 ${NARROW}:flex ${NARROW}:flex-row-reverse ${NARROW}:items-baseline ${NARROW}:justify-between ${NARROW}:gap-2 ${NARROW}:p-0`}
-    >
-      <span className={`@container block ${NARROW}:min-w-0 ${NARROW}:flex-1`}>{children}</span>
-      <time dateTime={time} className={`block text-caption text-muted-foreground ${NARROW}:shrink-0`}>
+    <TableCell className="text-right @max-[24rem]:mt-1 @max-[24rem]:flex @max-[24rem]:flex-row-reverse @max-[24rem]:items-baseline @max-[24rem]:justify-between @max-[24rem]:gap-2 @max-[24rem]:p-0">
+      <span className="@container block @max-[24rem]:min-w-0 @max-[24rem]:flex-1">{children}</span>
+      <time dateTime={time} className="block text-caption text-muted-foreground @max-[24rem]:shrink-0">
         {formatDate(time)}
       </time>
     </TableCell>
@@ -115,8 +117,8 @@ export function LatestTransactionsWidget({
     const caption = payee && t.categoryId ? category(t.categoryId) : accountName(t.accountId);
     const tagList = t.tagIds.flatMap((id) => tagNames.get(id) ?? []);
     return (
-      <TableRow key={t.id} className={`${NARROW}:block ${NARROW}:px-2 ${NARROW}:py-2`}>
-        <TableCell className={`${NARROW}:block ${NARROW}:p-0`}>
+      <TableRow key={t.id} className={NARROW_ROW}>
+        <TableCell className={NARROW_TEXT}>
           <Described
             avatar={<AccountAvatar id={t.payeeId ?? t.categoryId ?? t.id} name={title} className="size-8" />}
             title={title}
@@ -145,8 +147,8 @@ export function LatestTransactionsWidget({
         `to ${accountName(leg.accountId)}`
       );
     return (
-      <TableRow key={item.id} className={`${NARROW}:block ${NARROW}:px-2 ${NARROW}:py-2`}>
-        <TableCell className={`${NARROW}:block ${NARROW}:p-0`}>
+      <TableRow key={item.id} className={NARROW_ROW}>
+        <TableCell className={NARROW_TEXT}>
           <Described
             avatar={
               <Avatar aria-hidden="true" className="size-8">
@@ -181,7 +183,7 @@ export function LatestTransactionsWidget({
             Two columns of fixed widths (table-fixed): the line's text takes the free width and the amount 11rem, room
             for 11 digits at the 12px floor of `fit`. The column names are for screen readers only.
           */}
-          <Table aria-label="Newest transactions" className={`table-fixed ${NARROW}:block`}>
+          <Table aria-label="Newest transactions" className="table-fixed @max-[24rem]:block">
             <TableHeader className="sr-only">
               <TableRow>
                 <TableHead scope="col">Transaction</TableHead>
@@ -190,7 +192,7 @@ export function LatestTransactionsWidget({
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody className={`${NARROW}:block`}>
+            <TableBody className="@max-[24rem]:block">
               {items.map((item) => (item.kind === 'transfer' ? transferLine(item) : transactionLine(item.transaction)))}
             </TableBody>
           </Table>
