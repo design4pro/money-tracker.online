@@ -1,4 +1,4 @@
-// Fixture test for agent-docs.mjs: `node --test .claude/skills/agent-docs/`.
+// Fixture test for agent-docs.mjs: `node --test '.claude/skills/agent-docs/*.test.mjs'`.
 // Each case builds a small agent-docs tree in a temp dir (inline, so the formatter never rewrites it), applies one
 // change, and checks the exit code and the problem line. The last case runs `--check` on this repo.
 import assert from 'node:assert/strict';
@@ -313,18 +313,24 @@ test('mcp pins: a local server needs an exact version; remote servers are skippe
   fails({ '.mcp.json': mcp(['dlx', 'shadcn@latest'], '/usr/local/bin/pnpm') }, /runs "shadcn@latest"/);
 });
 
-test('retros after the metrics cutoff need one "- Metrics:" line before "- Lessons:"', () => {
+test('retros that cite a PR after #120 need one "- Metrics:" line before "- Lessons:"', () => {
   const five = 'docs/agents/retros/2027-01-01-five.md';
   const metrics = '- Metrics: 2026-12-31..2027-01-01 (`metrics.mjs`)\n  - PRs merged: 0.\n';
-  const res = run(tree({ [five]: `# Five\n\n- Outcome: merged\n${metrics}- Lessons: none\n` }), '--check');
+  const res = run(tree({ [five]: `# Five (#121)\n\n- Outcome: merged\n${metrics}- Lessons: none\n` }), '--check');
   assert.equal(res.status, 0, res.out);
-  fails({ [five]: '# Five\n\n- Outcome: merged\n- Lessons: none\n' }, /five\.md: needs one "- Metrics: …" line/);
-  fails({ [five]: `# Five\n\n${metrics}${metrics}- Lessons: none\n` }, /five\.md: needs one "- Metrics: …" line/);
-  fails({ [five]: `# Five\n\n## Metrics\n\n${metrics}- Lessons: none\n` }, /five\.md: needs one "- Metrics: …"/);
-  fails({ [five]: '# Five\n\n- Metrics:\n- Lessons: none\n' }, /five\.md: needs one "- Metrics: …"/);
-  fails({ [five]: `# Five\n\n- Lessons: none\n${metrics}` }, /five\.md: "- Metrics:" must come before "- Lessons:"/);
-  // Retros up to the cutoff are exempt.
-  const old = run(tree({ 'docs/agents/retros/2026-12-04-old.md': '# Old\n\n- Lessons: none\n' }), '--check');
+  fails({ [five]: '# Five (#121)\n\n- Outcome: merged\n- Lessons: none\n' }, /five\.md: needs one "- Metrics: …" line/);
+  fails(
+    { [five]: `# Five, #119 and #121\n\n${metrics}${metrics}- Lessons: none\n` },
+    /five\.md: needs one "- Metrics: …"/,
+  );
+  fails({ [five]: `# Five (#121)\n\n## Metrics\n\n${metrics}- Lessons: none\n` }, /five\.md: needs one "- Metrics: …"/);
+  fails({ [five]: '# Five (#121)\n\n- Metrics:\n- Lessons: none\n' }, /five\.md: needs one "- Metrics: …"/);
+  fails(
+    { [five]: `# Five (#121)\n\n- Lessons: none\n${metrics}` },
+    /five\.md: "- Metrics:" must come before "- Lessons:"/,
+  );
+  // A retro that cites only PRs up to #120 is exempt, whatever its date.
+  const old = run(tree({ [five]: '# Old (#118, #120), not `&#8722;` or a#999\n\n- Lessons: none\n' }), '--check');
   assert.equal(old.status, 0, old.out);
 });
 

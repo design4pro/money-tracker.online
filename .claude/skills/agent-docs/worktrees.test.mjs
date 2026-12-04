@@ -1,4 +1,4 @@
-// Fixture test for worktrees.mjs: `node --test .claude/skills/agent-docs/`.
+// Fixture test for worktrees.mjs: `node --test '.claude/skills/agent-docs/*.test.mjs'`.
 // Builds a throwaway repo with one worktree of each kind, runs the lister from its main checkout, and checks the
 // classification, the printed commands, and that the worktrees and branches are the same afterwards.
 import assert from 'node:assert/strict';

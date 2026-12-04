@@ -11,8 +11,11 @@ import { fileURLToPath } from 'node:url';
 
 /** Branch names a PR may use (R20), plus Dependabot's. */
 export const BRANCH = /^(feat|fix|chore|docs|refactor|test)\/[a-z0-9][a-z0-9._/-]*$|^dependabot\//;
-/** PRs merged on or after this date must carry the review-rounds marker. */
-export const MARKER_FROM = '2026-12-05';
+/**
+ * PRs numbered above this must carry the review-rounds marker: #120 was the next PR number when the marker was added,
+ * so no PR opened before it counts. If the PR that adds the marker gets another number, set this to that number.
+ */
+export const MARKER_AFTER_PR = 120;
 /** GitHub's default job timeout, in minutes. */
 const DEFAULT_TIMEOUT = 360;
 
@@ -107,19 +110,32 @@ const median = (xs) => {
 
 /**
  * Everything the retro records, and the threshold breaches that become lessons. Input:
- * prs: [{ number, title, headRefName, createdAt, mergedAt, body, comments }], login: the gh user,
- * runs: [{ id, conclusion, jobs, timeouts: Map }], reverts: [subject], flaky: [{ id, count }] or null (not checked).
+ * prs: [{ number, title, headRefName, baseRefName, createdAt, mergedAt, body, comments }], login: the gh user,
+ * runs: [{ id, conclusion, jobs, timeouts: Map }], reverts: [subject], flaky: [{ id, count }] or null (not checked),
+ * truncated: the lists a CLI limit may have cut off. Release PRs into main are listed apart and left out of the rest.
  */
-export function summarize({ since, until, prs = [], login = '', runs = [], reverts = [], flaky = null }) {
-  const rows = prs.map((pr) => ({
-    number: pr.number,
-    branch: pr.headRefName,
-    rounds: parseReviewMarker(pr.body),
-    risk: parseMergeRisk(pr.comments, login),
-    hours: (Date.parse(pr.mergedAt) - Date.parse(pr.createdAt)) / 3600000,
-    afterCutoff: (pr.mergedAt ?? '') >= MARKER_FROM,
-    revert: /^Revert\b/.test(pr.title ?? ''),
-  }));
+export function summarize({
+  since,
+  until,
+  prs = [],
+  login = '',
+  runs = [],
+  reverts = [],
+  flaky = null,
+  truncated = [],
+}) {
+  const releases = prs.filter((pr) => pr.baseRefName === 'main').map((pr) => pr.number);
+  const rows = prs
+    .filter((pr) => pr.baseRefName !== 'main')
+    .map((pr) => ({
+      number: pr.number,
+      branch: pr.headRefName,
+      rounds: parseReviewMarker(pr.body),
+      risk: parseMergeRisk(pr.comments, login),
+      hours: (Date.parse(pr.mergedAt) - Date.parse(pr.createdAt)) / 3600000,
+      afterCutoff: pr.number > MARKER_AFTER_PR,
+      revert: /^Revert\b/.test(pr.title ?? ''),
+    }));
   const recorded = rows.filter((r) => r.rounds && !r.rounds.malformed);
   const verifierRounds = recorded.map((r) => r.rounds.verifier);
   const failures = runs
@@ -139,6 +155,8 @@ export function summarize({ since, until, prs = [], login = '', runs = [], rever
   const summary = {
     window: { since, until },
     prs: rows.length,
+    releases,
+    truncated,
     rounds: {
       recorded: recorded.length,
       notRecorded: rows.filter((r) => !r.rounds).map((r) => r.number),
@@ -174,7 +192,7 @@ export function summarize({ since, until, prs = [], login = '', runs = [], rever
     s.rounds.medianVerifier > 2 && `median verifier rounds ${s.rounds.medianVerifier} > 2`,
     s.rounds.overThree.length && `PRs over 3 verifier rounds: ${s.rounds.overThree.map((n) => `#${n}`).join(', ')}`,
     s.markerMissingAfterCutoff.length &&
-      `review-rounds marker missing after ${MARKER_FROM}: ${s.markerMissingAfterCutoff.map((n) => `#${n}`).join(', ')}`,
+      `review-rounds marker missing after #${MARKER_AFTER_PR}: ${s.markerMissingAfterCutoff.map((n) => `#${n}`).join(', ')}`,
     ...s.ci.repeated.map((r) => `CI failed twice or more at ${r.step} (${r.n})`),
     ...s.jobs
       .filter((j) => j.over)
@@ -194,12 +212,13 @@ export function formatMd(s) {
   for (const f of s.ci.failures) causes.set(f.cause, (causes.get(f.cause) ?? 0) + 1);
   const lines = [
     `- Metrics: ${s.window.since}..${s.window.until} (\`node .claude/skills/agent-ops/metrics.mjs\`)`,
-    `  - PRs merged: ${s.prs}. Review rounds (verifier): median ${s.rounds.medianVerifier ?? 'n/a'}, max ${s.rounds.maxVerifier ?? 'n/a'}; not recorded: ${list(s.rounds.notRecorded)}${s.rounds.malformed.length ? `; malformed: ${list(s.rounds.malformed)}` : ''}.`,
+    `  - PRs merged into staging: ${s.prs}; release PRs into main (not counted below): ${list(s.releases ?? [])}. Review rounds (verifier): median ${s.rounds.medianVerifier ?? 'n/a'}, max ${s.rounds.maxVerifier ?? 'n/a'}; not recorded: ${list(s.rounds.notRecorded)}${s.rounds.malformed.length ? `; malformed: ${list(s.rounds.malformed)}` : ''}.`,
     `  - Merge risk: low ${s.risk.low}, medium ${s.risk.medium}, high ${s.risk.high}, none ${s.riskNone}; warn > 0: ${list(s.riskWarn)}. Time to merge: median ${h(s.hoursToMerge.median)}, max ${h(s.hoursToMerge.max)}.`,
     `  - CI (ci.yml): ${s.ci.runs} runs, ${s.ci.failures.length} failed${s.ci.failures.length ? `: ${[...causes].map(([c, n]) => `${c} ${n}`).join(', ')}` : ''}.`,
     `  - Slowest run per job against its timeout: ${s.jobs.length ? s.jobs.map((j) => `${j.name} ${j.minutes.toFixed(1)}/${j.timeout} min${j.over ? ' (over two-thirds)' : ''}`).join(', ') : 'no jobs'}.`,
     `  - Flaky e2e: ${s.flaky === null ? 'not checked' : s.flaky.length ? s.flaky.map((f) => `run ${f.id} (${f.count})`).join(', ') : 'none'}. Reverts: ${s.reverts.length ? s.reverts.join(', ') : 'none'}. Branch names off pattern: ${s.branchMisses.length ? s.branchMisses.join(', ') : 'none'}.`,
     '  - Cost per agent: not recorded.',
+    ...(s.truncated?.length ? [`  - Incomplete: ${s.truncated.join('; ')}.`] : []),
     `  - Breaches: ${s.breaches.length ? s.breaches.join('; ') : 'none'}.`,
   ];
   return lines.join('\n');
@@ -245,7 +264,13 @@ function cli(argv) {
     String(maxRuns),
     '--json',
     'databaseId,conclusion,status,headSha',
-  ).filter((r) => r.status === 'completed');
+  );
+  const truncated = [];
+  if (prs.length >= 500) truncated.push('the PR list hit its limit of 500, so older PRs are missing');
+  if (list.length >= maxRuns)
+    truncated.push(`the CI run list hit --max-runs ${maxRuns}, so older runs are missing; raise --max-runs`);
+  for (const line of truncated) console.error(`warning: ${line}`);
+  const completed = list.filter((r) => r.status === 'completed');
   // Each run's timeouts come from ci.yml at its head commit, falling back to the checked-out file.
   const local = (() => {
     try {
@@ -265,7 +290,7 @@ function cli(argv) {
     }
     return yamlAt.get(sha);
   };
-  const runs = list.map((r) => ({
+  const runs = completed.map((r) => ({
     id: r.databaseId,
     conclusion: r.conclusion,
     jobs: gh('run', 'view', String(r.databaseId), '--json', 'jobs').jobs,
@@ -291,7 +316,7 @@ function cli(argv) {
   ])
     .split('\n')
     .filter(Boolean);
-  const summary = summarize({ since, until, prs, login, runs, reverts, flaky });
+  const summary = summarize({ since, until, prs, login, runs, reverts, flaky, truncated });
   console.log(format === 'json' ? JSON.stringify(summary, null, 2) : formatMd(summary));
 }
 

@@ -11,8 +11,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const STALE_AFTER = 8;
-// Retros dated after this need a "- Metrics:" field (.claude/skills/agent-ops/metrics.mjs).
-const METRICS_FROM = '2026-12-04';
+// A retro that cites a PR numbered above this needs a "- Metrics:" field (.claude/skills/agent-ops/metrics.mjs). #120
+// was the next PR number when the field was added, so no retro written before it fails; keep it equal to
+// MARKER_AFTER_PR in metrics.mjs.
+const METRICS_AFTER_PR = 120;
 const KEYS = ['name', 'description', 'model', 'tools', 'disallowedTools', 'skills'];
 const [START, END] = ['<!-- agent-docs:team:start -->', '<!-- agent-docs:team:end -->'];
 const HANDOFF = '.claude/skills/agent-handoff';
@@ -285,7 +287,7 @@ for (const retro of retros) {
   const heads = text.split('\n').filter((l) => /^[\s>#*_-]*lessons\b/i.test(l));
   if (strict && (heads.length !== 1 || !/^- Lessons:(?: none)?$/.test(heads[0])))
     problem(file, `needs one "- Lessons:" or "- Lessons: none" line, found ${JSON.stringify(heads)}`);
-  if (retro.slice(0, 10) > METRICS_FROM) {
+  if (Math.max(0, ...[...text.matchAll(/(?<![&\w])#(\d{1,6})\b(?!;)/g)].map((m) => Number(m[1]))) > METRICS_AFTER_PR) {
     const metrics = text.split('\n').filter((l) => /^[\s>#*_-]*metrics\b/i.test(l));
     if (metrics.length !== 1 || !/^- Metrics: \S/.test(metrics[0]))
       problem(file, `needs one "- Metrics: …" line from agent-ops/metrics.mjs, found ${JSON.stringify(metrics)}`);

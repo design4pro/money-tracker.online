@@ -1,4 +1,4 @@
-// Tests for metrics.mjs: `node --test .claude/skills/agent-ops/`. The parsers run on inline fixtures; the CLI runs
+// Tests for metrics.mjs: `node --test '.claude/skills/agent-ops/*.test.mjs'`. The parsers run on inline fixtures; the CLI runs
 // against a fake `gh` on PATH and a throwaway git repo, so nothing touches the network.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -163,6 +163,9 @@ test('summarize: rounds, markers, CI causes, budgets, reverts and branch names',
       pr(3, marker(3)),
       pr(4, 'no marker', { headRefName: 'claude/xyz' }),
       pr(5, marker(2), { title: 'Revert "feat: x"' }),
+      pr(120, 'no marker'),
+      pr(121, 'no marker'),
+      pr(122, 'release, no marker', { baseRefName: 'main', headRefName: 'staging' }),
     ],
     runs: [
       { id: 10, conclusion: 'failure', jobs: [job('check', 'failure', 'Run pnpm format:check')], timeouts },
@@ -176,9 +179,12 @@ test('summarize: rounds, markers, CI causes, budgets, reverts and branch names',
   assert.equal(s.rounds.medianVerifier, 2.5);
   assert.equal(s.rounds.maxVerifier, 4);
   assert.deepEqual(s.rounds.overThree, [2]);
-  assert.deepEqual(s.rounds.notRecorded, [4]);
-  assert.deepEqual(s.markerMissingAfterCutoff, [4]);
-  assert.equal(s.risk.low, 5);
+  assert.deepEqual(s.rounds.notRecorded, [4, 120, 121]);
+  // Only PRs above MARKER_AFTER_PR (120) need the marker; release PRs into main are listed apart.
+  assert.deepEqual(s.markerMissingAfterCutoff, [121]);
+  assert.deepEqual(s.releases, [122]);
+  assert.equal(s.prs, 7);
+  assert.equal(s.risk.low, 7);
   assert.equal(s.hoursToMerge.median, 2);
   assert.deepEqual(s.ci.repeated, [{ step: 'check / Run pnpm format:check', n: 2 }]);
   assert.equal(s.jobs.find((j) => j.name === 'e2e').over, true);
@@ -213,6 +219,16 @@ test('CLI: reads gh and git, prints md and json, and rejects bad arguments', () 
           baseRefName: 'staging',
           createdAt: '2026-12-05T08:00:00Z',
           mergedAt: '2026-12-05T09:00:00Z',
+          body: '',
+          comments: [],
+        },
+        {
+          number: 8,
+          title: 'Release',
+          headRefName: 'staging',
+          baseRefName: 'main',
+          createdAt: '2026-12-05T08:00:00Z',
+          mergedAt: '2026-12-05T09:30:00Z',
           body: '',
           comments: [],
         },
@@ -258,12 +274,21 @@ test('CLI: reads gh and git, prints md and json, and rejects bad arguments', () 
 
   const md = run('--since', '2026-12-05', '--until', '2026-12-06');
   assert.match(md, /^- Metrics: 2026-12-05\.\.2026-12-06/);
-  assert.match(md, /not recorded: #7/);
+  assert.match(md, /not recorded: #7\./);
+  assert.match(md, /PRs merged into staging: 1; release PRs into main \(not counted below\): #8\./);
+  assert.match(md, /Branch names off pattern: none\./);
+  assert.doesNotMatch(md, /Incomplete/);
+  // A run list as long as --max-runs may be cut off: say so.
+  assert.match(
+    run('--since', '2026-12-05', '--until', '2026-12-06', '--max-runs', '1'),
+    /Incomplete: the CI run list hit --max-runs 1/,
+  );
   assert.match(md, /1 failed: typecheck 1/);
   assert.match(md, /check 3\.0\/4 min \(over two-thirds\)/);
   assert.match(md, /Reverts: [0-9a-f]+ Revert "Add y"/);
   const json = JSON.parse(run('--since', '2026-12-05', '--until', '2026-12-06', '--format', 'json'));
   assert.equal(json.prs, 1);
+  assert.deepEqual(json.releases, [8]);
   assert.equal(json.flaky, null);
 
   const log = execFileSync('cat', [calls], { encoding: 'utf8' });

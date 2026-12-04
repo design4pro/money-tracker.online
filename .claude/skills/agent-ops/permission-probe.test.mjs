@@ -1,4 +1,4 @@
-// Tests for permission-probe.mjs: `node --test .claude/skills/agent-ops/`. A fake `claude` on PATH replays canned
+// Tests for permission-probe.mjs: `node --test '.claude/skills/agent-ops/*.test.mjs'`. A fake `claude` on PATH replays canned
 // stream-json, so nothing calls the API.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

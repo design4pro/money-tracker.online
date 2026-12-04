@@ -6,7 +6,7 @@ description: Measures the agent team and checks its permission rules. Use when a
 # Agent ops
 
 Both scripts only read: every command goes through `execFileSync` with a fixed argument array. Tests:
-`node --test .claude/skills/agent-ops/` (no network, no API calls).
+`node --test '.claude/skills/agent-ops/*.test.mjs'` (no network, no API calls).
 
 ## Metrics
 
@@ -23,7 +23,7 @@ The md output is the retro's `- Metrics:` field, ready to paste before `- Lesson
 | Metric                              | Source                                                          | Breach (becomes a lesson)           |
 | ----------------------------------- | --------------------------------------------------------------- | ----------------------------------- |
 | Review rounds per PR                | `<!-- review-rounds: verifier=<n> ui-critic=<n> last=<sha> -->` | median > 2, or any PR > 3           |
-| Marker coverage                     | PRs merged on or after `MARKER_FROM` without the marker         | any                                 |
+| Marker coverage                     | PRs numbered above `MARKER_AFTER_PR` (#120) without the marker  | any                                 |
 | Merge-risk level and `warn`         | the gh user's latest merge-risk comment                         | none (context)                      |
 | Time to merge                       | `createdAt` → `mergedAt`                                        | none (trend)                        |
 | CI failures by cause                | first failed job and step of each failed run                    | the same job and step failing twice |

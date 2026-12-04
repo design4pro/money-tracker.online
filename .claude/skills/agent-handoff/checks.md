@@ -97,7 +97,8 @@ Reviewers run each class the brief lists, plus any whose trigger the diff hits (
 ## check:retro-facts
 
 - When: `docs/agents/`, `.claude/agents/` or `.claude/skills/agent-*` changes. By: verifier.
-- Run: `node .claude/skills/agent-docs/agent-docs.mjs --check` and `node --test .claude/skills/`. In a retro, check
+- Run: `node .claude/skills/agent-docs/agent-docs.mjs --check` and `node --test '.claude/skills/**/*.test.mjs'` (the
+  CI form). In a retro, check
   each fact (rounds, verdicts, SHAs, run IDs, CI and deploy outcomes, who merged, timings) against
   `gh pr view <n> --comments`, `git log` and `gh run view`, and its `- Metrics:` field against a fresh
   `metrics.mjs` run (`.claude/skills/agent-ops/SKILL.md`); an unsourced fact is a major finding. No e2e.

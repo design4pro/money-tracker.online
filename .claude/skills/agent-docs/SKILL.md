@@ -52,8 +52,9 @@ node .claude/skills/agent-docs/agent-docs.mjs --check | --write | --stale [N]
   - Retros: a "Seen N times" that differs from the retros its lesson's line cites up to that retro. Every retro except
     the 12 written before lesson IDs (listed in the script) has exactly one `- Lessons:` (or `- Lessons: none`) line,
     and it is the last field: no top-level `- ` line or heading follows it. `- Lessons:` needs at least one indented
-    ` -` lesson under it, each starting with its ID. A retro dated after `METRICS_FROM` (2026-12-04) also has exactly
-    one `- Metrics: …` line, the output of `.claude/skills/agent-ops/metrics.mjs`, before `- Lessons:`.
+    ` -` lesson under it, each starting with its ID. A retro that cites a PR numbered above `METRICS_AFTER_PR` (#120,
+    the first PR after the field was added) also has exactly one `- Metrics: …` line, the output of
+    `.claude/skills/agent-ops/metrics.mjs`, before `- Lessons:`.
 - `--write` regenerates the README table from the frontmatter and the lead's Team table.
 - `--stale [N]` lists the decay candidates (default 8; `0` counts no retro as recent) and changes nothing.
 
@@ -79,4 +80,4 @@ servers listening on 5180-5229 with their working directories. Last, the command
 for review worktrees, `kill` for servers running from a removable worktree, and `keep — <reason>` for the rest. It
 runs none of them and changes nothing; the user runs what they choose.
 
-Tests for both scripts: `node --test .claude/skills/agent-docs/`.
+Tests for both scripts: `node --test '.claude/skills/agent-docs/*.test.mjs'`.
