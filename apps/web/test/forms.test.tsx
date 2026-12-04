@@ -1217,7 +1217,9 @@ describe('ImportExportPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Undo import of 3 transactions/ }));
     expect(apiSend).toHaveBeenCalledWith('POST', '/api/import/batches/b1/undo');
     rerender(<ImportExportPanel batches={[{ ...batch, active: 0 }]} onChanged={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /^Undo import/ })).toBeDisabled();
+    const undone = screen.getByRole('button', { name: /^Undone: import of 3 transactions/ });
+    expect(undone).toBeDisabled();
+    expect(undone).toHaveTextContent('Undone');
   });
 });
 
