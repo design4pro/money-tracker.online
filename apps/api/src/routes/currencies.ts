@@ -64,7 +64,7 @@ export const currenciesRoute = new Hono<AppEnv>()
         c.env.LEDGER.getByName(userId)
           .revalue()
           .then(
-            (result) => console.log(`revalued ${result.accounts} accounts, ${result.skipped} rows without a rate`),
+            (result) => console.log(`revalued ${result.accounts} accounts, ${result.skipped} values without a rate`),
             (error) => console.error('revaluation failed', error),
           ),
       );

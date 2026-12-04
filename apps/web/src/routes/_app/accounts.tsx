@@ -75,7 +75,13 @@ function AccountsPage() {
           Add account
         </Button>
       </div>
-      <FormDialog open={adding} onClose={() => setAdding(false)} title="Add account" returnFocus={addButton}>
+      <FormDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        title="Add account"
+        anchor="top"
+        returnFocus={addButton}
+      >
         <AccountForm
           currencies={currencies}
           onCreated={async () => {

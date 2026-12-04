@@ -226,6 +226,8 @@ describe('the Adjust balance panel', () => {
     initialBalance: '0',
     currentBalance: '-250.5',
     refCurrentBalance: '-250.5',
+    creditLimit: '0',
+    refCreditLimit: '0',
     excludeFromStats: false,
   };
   const panel = <AdjustBalancePanel account={account} onDone={() => {}} onCancel={() => {}} />;

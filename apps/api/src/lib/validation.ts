@@ -17,6 +17,11 @@ export const moneyString = z.string().refine(
   { message: 'must be a decimal string with at most 18 integer and 18 fractional digits' },
 );
 
+/** A money string of zero or more, in canonical form, so a negative zero is "0". */
+export const nonNegativeMoney = moneyString.transform(normalizeMoney).refine((value) => !value.startsWith('-'), {
+  message: 'must not be negative',
+});
+
 export const isoDateTime = z.iso.datetime().transform((value) => new Date(value));
 
 /** Validator that answers 422 with the list of problems, like every other validation failure of the API. */

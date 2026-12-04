@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseAliases } from '~/lib/aliases';
+import { missingRateMessage, parseCreditLimit, usesCreditLimit } from '~/lib/credit-limit';
 import { monthLabel, shiftMonth } from '~/lib/months';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest, toSlices } from '~/lib/shares';
@@ -224,6 +225,45 @@ describe('shortenNote', () => {
       // Code points, not graphemes: a flag is two code points, so 60 of them hold 30 flags.
       expect(fresh.shortenNote('🇵🇹'.repeat(100))).toBe('🇵🇹'.repeat(NOTE_LIMIT / 2) + '…');
     });
+  });
+});
+
+describe('credit limit', () => {
+  it('is edited on credit cards and overdrafts only', () => {
+    expect(usesCreditLimit('credit-card')).toBe(true);
+    expect(usesCreditLimit('overdraft')).toBe(true);
+    expect(usesCreditLimit('general')).toBe(false);
+    expect(usesCreditLimit('loan')).toBe(false);
+  });
+
+  it('reads a typed limit as a plain decimal of 0 or more, and an empty field as 0', () => {
+    expect(parseCreditLimit('1500.50')).toBe('1500.5');
+    expect(parseCreditLimit(' 2000 ')).toBe('2000');
+    expect(parseCreditLimit('')).toBe('0');
+    expect(parseCreditLimit('-0')).toBe('0');
+    expect(parseCreditLimit('1e3')).toBe('1000');
+    expect(parseCreditLimit('123456789012345678.123456789012345678')).toBe('123456789012345678.123456789012345678');
+  });
+
+  it('refuses negative and non-numeric limits', () => {
+    expect(parseCreditLimit('-1')).toBeNull();
+    expect(parseCreditLimit('abc')).toBeNull();
+    expect(parseCreditLimit('1,500.00')).toBeNull();
+  });
+
+  it('puts a missing exchange rate in plain words, naming both currencies and what cannot be saved', () => {
+    expect(missingRateMessage('no exchange rate EUR/PLN on or before 2026-12-04; send refAmount')).toBe(
+      'There is no EUR to PLN exchange rate yet, so the opening balance cannot be saved. Try again tomorrow.',
+    );
+    for (const message of [
+      'no exchange rate EUR/PLN on or before 2026-12-04; send refCreditLimit',
+      'no exchange rate EUR/PLN on or before 2026-12-04',
+    ]) {
+      expect(missingRateMessage(message)).toBe(
+        'There is no EUR to PLN exchange rate yet, so the credit limit cannot be saved. Try again tomorrow.',
+      );
+    }
+    expect(missingRateMessage('unknown currency')).toBeUndefined();
   });
 });
 
