@@ -208,13 +208,46 @@ describe('accounts', () => {
       expect((await alice.json<unknown[]>('/api/accounts')).body).toHaveLength(2);
     });
 
+    it('takes a sent base-currency limit as it is, like refInitialBalance, in the base currency or another', async () => {
+      await storeUsdPln();
+      await setBase('PLN');
+      const own = { name: 'Card', currencyCode: 'PLN', creditLimit: '1000', refInitialBalance: '7' };
+      expect((await alice.json('/api/accounts', { body: { ...own, refCreditLimit: '999' } })).body).toMatchObject({
+        creditLimit: '1000',
+        refCreditLimit: '999',
+        refInitialBalance: '7',
+      });
+      expect(await createAccount(alice, { currencyCode: 'PLN', creditLimit: '1000' })).toMatchObject({
+        refCreditLimit: '1000',
+      });
+      const foreign = { name: 'Card', currencyCode: 'USD', creditLimit: '1000', refInitialBalance: '7' };
+      expect((await alice.json('/api/accounts', { body: { ...foreign, refCreditLimit: '3500' } })).body).toMatchObject({
+        creditLimit: '1000',
+        refCreditLimit: '3500',
+        refInitialBalance: '7',
+      });
+    });
+
     it('refuses a negative limit', async () => {
-      expect(
-        (await alice.json('/api/accounts', { body: { name: 'x', currencyCode: 'USD', creditLimit: '-1' } })).status,
-      ).toBe(422);
+      const refused = await alice.json('/api/accounts', {
+        body: { name: 'x', currencyCode: 'USD', creditLimit: '-1' },
+      });
+      expect(refused.status).toBe(422);
+      expect(refused.body.issues).toMatchObject([{ path: ['creditLimit'], message: 'must not be negative' }]);
       expect(
         (await alice.json('/api/accounts', { body: { name: 'x', currencyCode: 'USD', refCreditLimit: '-1' } })).status,
       ).toBe(422);
+    });
+
+    it('takes a negative zero as a limit of 0', async () => {
+      expect(await createAccount(alice, { creditLimit: '-0', refCreditLimit: '-0.00' })).toMatchObject({
+        creditLimit: '0',
+        refCreditLimit: '0',
+      });
+      const account = await createAccount(alice, { creditLimit: '50' });
+      const res = await patch(alice, account.id, { creditLimit: '-0.0' });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ creditLimit: '0', refCreditLimit: '0' });
     });
 
     it('changes the limit and its base-currency value together, with other fields', async () => {
@@ -253,6 +286,24 @@ describe('accounts', () => {
       expect(noRate.status).toBe(422);
       expect(noRate.body.message).toMatch(/no exchange rate USD\/PLN/);
       expect((await alice.json(`/api/accounts/${mine.id}`)).body).toMatchObject({
+        name: 'Wallet',
+        creditLimit: '100',
+        refCreditLimit: '100',
+      });
+    });
+
+    it('keeps the old limit when the other fields fail to save', async () => {
+      const account = await createAccount(alice, { creditLimit: '100' });
+      await env.DB.prepare(
+        `CREATE TRIGGER refuse_boom BEFORE UPDATE OF name ON accounts WHEN NEW.name = 'Boom'
+         BEGIN SELECT RAISE(ABORT, 'refused'); END`,
+      ).run();
+      try {
+        expect((await patch(alice, account.id, { creditLimit: '300', name: 'Boom' })).status).toBe(500);
+      } finally {
+        await env.DB.prepare('DROP TRIGGER refuse_boom').run();
+      }
+      expect((await alice.json(`/api/accounts/${account.id}`)).body).toMatchObject({
         name: 'Wallet',
         creditLimit: '100',
         refCreditLimit: '100',

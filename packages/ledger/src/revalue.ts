@@ -28,10 +28,9 @@ interface Row {
 }
 
 /**
- * Rewrites the base-currency mirror of one account: every listed transaction, the opening balance, the credit
- * limit, the running base-currency balance (opening balance plus the real rows) and the balance history. The account's own currency
- * amounts are never touched. Safe to repeat; it must run inside the user's ledger writer so nothing interleaves,
- * and it refuses if the account changed anyway.
+ * Rewrites one account's base-currency values: the listed transactions, the opening balance, the credit limit, the
+ * running balance and the balance history; amounts in the account's own currency stay. Safe to repeat. Runs inside
+ * the user's ledger writer and throws `ConcurrencyError` if the account's `version` changed meanwhile.
  */
 export async function applyRevalue(db: D1Database, input: ApplyRevalueInput): Promise<void> {
   const account = await readAccount(db, input.accountId, input.userId);
