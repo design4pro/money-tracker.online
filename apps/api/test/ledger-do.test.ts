@@ -149,6 +149,68 @@ describe('LedgerDO', () => {
     expect(edited.results.map((row) => row.r)).toEqual(['72', '72']);
   });
 
+  describe('credit limit', () => {
+    const limits = (id: string) =>
+      db
+        .prepare('SELECT credit_limit l, ref_credit_limit r, version v FROM accounts WHERE id = ?')
+        .bind(id)
+        .first<{ l: string; r: string; v: number }>();
+
+    beforeEach(async () => {
+      await db
+        .prepare(
+          `INSERT INTO exchange_rates (base_code, quote_code, date, rate)
+           VALUES ('EUR', 'USD', '2026-01-10', '1.25'), ('EUR', 'PLN', '2026-01-10', '4.5')`,
+        )
+        .run();
+    });
+
+    it('sets the limit and prices it in the base currency at the latest rate, leaving the version alone', async () => {
+      await db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'PLN')").run();
+      await seedAccount('a', 'alice', '0');
+      await env.LEDGER.getByName('alice').setCreditLimit({ accountId: 'a', creditLimit: '100' });
+      // 100 USD at 4.5 / 1.25 = 3.6 PLN per USD.
+      expect(await limits('a')).toEqual({ l: '100', r: '360', v: 0 });
+    });
+
+    it('runs after a revaluation that started first, so the mirror follows the new limit in the new base', async () => {
+      await seedAccount('a', 'alice', '0');
+      await env.LEDGER.getByName('alice').setCreditLimit({ accountId: 'a', creditLimit: '100' });
+      expect(await limits('a')).toMatchObject({ l: '100', r: '100' });
+
+      await db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'PLN')").run();
+      const ledger = env.LEDGER.getByName('alice');
+      await Promise.all([ledger.revalue(), ledger.setCreditLimit({ accountId: 'a', creditLimit: '200' })]);
+      expect(await limits('a')).toMatchObject({ l: '200', r: '720' });
+    });
+
+    it('keeps the old base-currency limit when a revaluation finds no rate', async () => {
+      await seedAccount('a', 'alice', '0', 'USD');
+      const ledger = env.LEDGER.getByName('alice');
+      await ledger.setCreditLimit({ accountId: 'a', creditLimit: '100' });
+      await db.prepare("INSERT INTO currencies (code, name, decimals) VALUES ('JPY', 'Yen', 0)").run();
+      await db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'JPY')").run();
+      const result = await ledger.revalue();
+      expect(result).toEqual({ accounts: 1, skipped: 2 });
+      expect(await limits('a')).toMatchObject({ l: '100', r: '100' });
+    });
+
+    it("refuses another user's account and a missing rate", async () => {
+      await seedAccount('bobs', 'bob', '0');
+      const alice = env.LEDGER.getByName('alice');
+      const [foreign] = await Promise.allSettled([alice.setCreditLimit({ accountId: 'bobs', creditLimit: '5' })]);
+      expect(foreign).toMatchObject({ status: 'rejected', reason: { name: 'NotFoundError' } });
+
+      await db.prepare("INSERT INTO currencies (code, name, decimals) VALUES ('JPY', 'Yen', 0)").run();
+      await db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'JPY')").run();
+      await seedAccount('a', 'alice', '0', 'USD');
+      const [noRate] = await Promise.allSettled([alice.setCreditLimit({ accountId: 'a', creditLimit: '5' })]);
+      expect(noRate).toMatchObject({ status: 'rejected', reason: { name: 'ValidationError' } });
+      expect(await limits('bobs')).toMatchObject({ l: '0', r: '0' });
+      expect(await limits('a')).toMatchObject({ l: '0', r: '0' });
+    });
+  });
+
   it("cannot write to another user's account", async () => {
     await seedAccount('bobs', 'bob', '10');
     const alice = env.LEDGER.getByName('alice');

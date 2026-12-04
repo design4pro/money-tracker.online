@@ -6,9 +6,10 @@ import { z } from 'zod';
 import { schema } from '@mt/db';
 
 import type { AppEnv } from '../env';
+import { creditLimitInBase, missingLimitRate } from '../lib/credit-limit';
 import { getDb } from '../lib/db';
-import { computeRefAmount } from '../lib/ref-amount';
-import { isoDateTime, moneyString, validate } from '../lib/validation';
+import { computeRefAmount, refConverter } from '../lib/ref-amount';
+import { isoDateTime, moneyString, nonNegativeMoney, validate } from '../lib/validation';
 
 const createBody = z.object({
   name: z.string().trim().min(1).max(255),
@@ -17,17 +18,24 @@ const createBody = z.object({
   initialBalance: moneyString.default('0'),
   /** The opening balance in the base currency; converted at today's rate when omitted. */
   refInitialBalance: moneyString.optional(),
-  creditLimit: moneyString.default('0'),
+  /** Zero means no limit. */
+  creditLimit: nonNegativeMoney.default('0'),
+  /** The credit limit in the base currency; converted at today's rate when omitted. */
+  refCreditLimit: nonNegativeMoney.optional(),
   excludeFromStats: z.boolean().default(false),
 });
 
-/** Balances are never edited here: they move only through ledger writes (`LedgerDO`). */
+/**
+ * Balances are never edited here: they move only through ledger writes (`LedgerDO`). The credit limit is set
+ * through the ledger too, so its base-currency value cannot race a revaluation.
+ */
 const patchBody = z
   .object({
     name: z.string().trim().min(1).max(255),
     category: z.enum(schema.ACCOUNT_CATEGORIES),
     status: z.enum(schema.ACCOUNT_STATUSES),
     excludeFromStats: z.boolean(),
+    creditLimit: nonNegativeMoney,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, { message: 'nothing to update' });
@@ -79,6 +87,16 @@ export const accountsRoute = new Hono<AppEnv>()
             time: new Date(),
           })
         : body.initialBalance);
+    const now = new Date();
+    const refCreditLimit =
+      body.refCreditLimit ??
+      (needsConversion
+        ? ((await creditLimitInBase(await refConverter(db, userId), {
+            currencyCode: body.currencyCode,
+            creditLimit: body.creditLimit,
+            time: now,
+          })) ?? missingLimitRate(body.currencyCode, baseCurrency, now, '; send refCreditLimit'))
+        : body.creditLimit);
 
     const [created] = await db
       .insert(schema.accounts)
@@ -92,18 +110,27 @@ export const accountsRoute = new Hono<AppEnv>()
         refInitialBalance: refInitial,
         refCurrentBalance: refInitial,
         creditLimit: body.creditLimit,
-        refCreditLimit: body.creditLimit,
+        refCreditLimit,
         excludeFromStats: body.excludeFromStats,
       })
       .returning();
     return c.json(created, 201);
   })
   .patch('/accounts/:id', validate('json', patchBody), async (c) => {
-    const [updated] = await getDb(c.env.DB)
-      .update(schema.accounts)
-      .set({ ...c.req.valid('json'), updatedAt: new Date() })
-      .where(and(eq(schema.accounts.id, c.req.param('id')), eq(schema.accounts.userId, c.get('userId'))))
-      .returning();
+    const { creditLimit, ...metadata } = c.req.valid('json');
+    const db = getDb(c.env.DB);
+    const userId = c.get('userId');
+    const accountId = c.req.param('id');
+    const owned = and(eq(schema.accounts.id, accountId), eq(schema.accounts.userId, userId));
+    // Missing accounts and missing rates fail here, before any other field changes.
+    if (creditLimit !== undefined) await c.env.LEDGER.getByName(userId).setCreditLimit({ accountId, creditLimit });
+    const [updated] = Object.keys(metadata).length
+      ? await db
+          .update(schema.accounts)
+          .set({ ...metadata, updatedAt: new Date() })
+          .where(owned)
+          .returning()
+      : await db.select().from(schema.accounts).where(owned);
     return updated ? c.json(updated) : c.json({ error: 'NotFoundError' }, 404);
   })
   /** Records the difference to the wanted balance as an income or expense transaction. */

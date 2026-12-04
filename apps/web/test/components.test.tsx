@@ -38,6 +38,8 @@ const account: AccountDto = {
   initialBalance: '0',
   currentBalance: '100.5',
   refCurrentBalance: '100.5',
+  creditLimit: '0',
+  refCreditLimit: '0',
   excludeFromStats: false,
 };
 const tx = (over: Partial<TransactionDto>): TransactionDto => ({

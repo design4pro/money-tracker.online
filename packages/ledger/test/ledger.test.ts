@@ -562,15 +562,19 @@ describe('bulk and trash operations', () => {
       userId: USER,
       accountId: 'eur',
       refInitialBalance: '400',
+      refCreditLimit: '2000',
       refAmounts: { [spend]: '40', [earn]: '160', [planned]: '20' },
     });
 
     const row = await db
-      .prepare('SELECT current_balance c, ref_current_balance r, ref_initial_balance i FROM accounts WHERE id = ?')
+      .prepare(
+        `SELECT current_balance c, ref_current_balance r, ref_initial_balance i, credit_limit l, ref_credit_limit rl
+         FROM accounts WHERE id = ?`,
+      )
       .bind('eur')
-      .first<{ c: string; r: string; i: string }>();
-    // 400 - 40 + 160; the planned row does not count and the account's own balance is unchanged.
-    expect(row).toEqual({ c: '130', r: '520', i: '400' });
+      .first<{ c: string; r: string; i: string; l: string; rl: string }>();
+    // 400 - 40 + 160; the planned row does not count and the account's own balance and limit are unchanged.
+    expect(row).toEqual({ c: '130', r: '520', i: '400', l: '0', rl: '2000' });
     const refs = await db
       .prepare('SELECT amount, ref_amount FROM transactions WHERE account_id = ? ORDER BY time')
       .bind('eur')

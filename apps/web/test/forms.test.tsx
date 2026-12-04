@@ -396,6 +396,8 @@ describe('DeleteAccountPanel', () => {
     initialBalance: '0',
     currentBalance: '0',
     refCurrentBalance: '0',
+    creditLimit: '0',
+    refCreditLimit: '0',
     excludeFromStats: false,
   };
 
@@ -419,6 +421,8 @@ describe('TransferForm', () => {
     initialBalance: '0',
     currentBalance: '0',
     refCurrentBalance: '0',
+    creditLimit: '0',
+    refCreditLimit: '0',
     excludeFromStats: false,
   });
 

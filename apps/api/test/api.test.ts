@@ -160,6 +160,105 @@ describe('accounts', () => {
     expect(res.body).toMatchObject({ name: 'Renamed', status: 'archived', currentBalance: '100' });
     expect((await alice.json(`/api/accounts/${account.id}`, { method: 'PATCH', body: {} })).status).toBe(422);
   });
+
+  describe('credit limit', () => {
+    const setBase = (code: string) => alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: code } });
+    const patch = (client: Client, id: string, body: Record<string, unknown>) =>
+      client.json(`/api/accounts/${id}`, { method: 'PATCH', body });
+    // 1 USD = 4.5 / 1.25 = 3.6 PLN.
+    const storeUsdPln = () =>
+      storeRates(getDb(env.DB), 'test', [
+        { baseCode: 'EUR', quoteCode: 'USD', date: '2026-01-10', rate: '1.25' },
+        { baseCode: 'EUR', quoteCode: 'PLN', date: '2026-01-10', rate: '4.5' },
+      ]);
+
+    it('mirrors the limit without a base currency or in the base currency itself', async () => {
+      expect(await createAccount(alice, { creditLimit: '1500.5' })).toMatchObject({
+        creditLimit: '1500.5',
+        refCreditLimit: '1500.5',
+      });
+      await setBase('USD');
+      expect(await createAccount(alice, { creditLimit: '200' })).toMatchObject({
+        creditLimit: '200',
+        refCreditLimit: '200',
+      });
+      expect(await createAccount(alice)).toMatchObject({ creditLimit: '0', refCreditLimit: '0' });
+    });
+
+    it('converts the limit of a foreign-currency account at the latest rate', async () => {
+      await storeUsdPln();
+      await setBase('PLN');
+      expect(await createAccount(alice, { creditLimit: '1000' })).toMatchObject({
+        creditLimit: '1000',
+        refCreditLimit: '3600',
+      });
+    });
+
+    it('needs a base-currency limit when no rate is known, except for a limit of 0', async () => {
+      await setBase('PLN');
+      const body = { name: 'Card', currencyCode: 'USD', initialBalance: '0', refInitialBalance: '0' };
+      expect((await alice.json('/api/accounts', { body: { ...body, creditLimit: '1000' } })).status).toBe(422);
+      expect(
+        (await alice.json('/api/accounts', { body: { ...body, creditLimit: '1000', refCreditLimit: '4000' } })).body,
+      ).toMatchObject({ creditLimit: '1000', refCreditLimit: '4000' });
+      expect((await alice.json('/api/accounts', { body: { ...body, creditLimit: '0' } })).body).toMatchObject({
+        creditLimit: '0',
+        refCreditLimit: '0',
+      });
+      expect((await alice.json<unknown[]>('/api/accounts')).body).toHaveLength(2);
+    });
+
+    it('refuses a negative limit', async () => {
+      expect(
+        (await alice.json('/api/accounts', { body: { name: 'x', currencyCode: 'USD', creditLimit: '-1' } })).status,
+      ).toBe(422);
+      expect(
+        (await alice.json('/api/accounts', { body: { name: 'x', currencyCode: 'USD', refCreditLimit: '-1' } })).status,
+      ).toBe(422);
+    });
+
+    it('changes the limit and its base-currency value together, with other fields', async () => {
+      await storeUsdPln();
+      await setBase('PLN');
+      const account = await createAccount(alice);
+      const res = await patch(alice, account.id, { creditLimit: '250.5', name: 'Card' });
+      expect(res.status).toBe(200);
+      // 250.5 USD at 3.6 is 901.8 PLN; the balances and version stay as they were.
+      expect(res.body).toMatchObject({
+        name: 'Card',
+        creditLimit: '250.5',
+        refCreditLimit: '901.8',
+        currentBalance: '100',
+        refCurrentBalance: '360',
+        version: 0,
+      });
+      expect((await patch(alice, account.id, { creditLimit: '0' })).body).toMatchObject({
+        name: 'Card',
+        creditLimit: '0',
+        refCreditLimit: '0',
+      });
+    });
+
+    it("answers 404 for another user's account, 422 for a negative limit or a missing rate, and changes nothing", async () => {
+      const theirs = await createAccount(bob, { creditLimit: '100' });
+      expect((await patch(alice, theirs.id, { creditLimit: '5' })).status).toBe(404);
+      expect((await patch(alice, 'missing', { creditLimit: '5' })).status).toBe(404);
+      expect((await bob.json(`/api/accounts/${theirs.id}`)).body.creditLimit).toBe('100');
+
+      const mine = await createAccount(alice, { creditLimit: '100' });
+      expect((await patch(alice, mine.id, { creditLimit: '-5' })).status).toBe(422);
+      expect((await patch(alice, mine.id, { creditLimit: '1e3' })).status).toBe(422);
+      await setBase('PLN');
+      const noRate = await patch(alice, mine.id, { creditLimit: '300', name: 'Renamed' });
+      expect(noRate.status).toBe(422);
+      expect(noRate.body.message).toMatch(/no exchange rate USD\/PLN/);
+      expect((await alice.json(`/api/accounts/${mine.id}`)).body).toMatchObject({
+        name: 'Wallet',
+        creditLimit: '100',
+        refCreditLimit: '100',
+      });
+    });
+  });
 });
 
 describe('categories', () => {
@@ -483,7 +582,7 @@ describe('refAmount from exchange rates', () => {
   });
 
   it('re-expresses existing accounts and transactions when the base currency changes', async () => {
-    const account = await createAccount(alice, { initialBalance: '100' });
+    const account = await createAccount(alice, { initialBalance: '100', creditLimit: '500' });
     const spend = (await alice.json('/api/transactions', { body: noRef(account.id, '10') })).body;
     const b = await createAccount(alice, { name: 'Zloty', currencyCode: 'PLN', initialBalance: '0' });
     const { transferId } = (
@@ -505,6 +604,8 @@ describe('refAmount from exchange rates', () => {
     const usd = (await alice.json(`/api/accounts/${account.id}`)).body;
     // Opening 100 -> 360, spending 10 -> 36 and the transfer leg 20 -> 72: 360 - 36 - 72.
     expect([usd.currentBalance, usd.refInitialBalance]).toEqual(['70', '360']);
+    // The credit limit follows the new base at the latest rate: 500 USD at 3.6.
+    expect([usd.creditLimit, usd.refCreditLimit]).toEqual(['500', '1800']);
     type Row = { id: string; refAmount: string; transferId: string | null };
     const items = (await alice.json<{ items: Row[] }>('/api/transactions')).body.items;
     expect(items.find((t) => t.id === spend.id)?.refAmount).toBe('36');

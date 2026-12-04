@@ -13,6 +13,8 @@ export interface ApplyRevalueInput {
   accountId: string;
   /** The opening balance in the (new) base currency. */
   refInitialBalance: string;
+  /** The credit limit in the (new) base currency. */
+  refCreditLimit: string;
   /** New base-currency value by transaction id; rows that are not listed keep their value. */
   refAmounts: Record<string, string>;
 }
@@ -26,8 +28,8 @@ interface Row {
 }
 
 /**
- * Rewrites the base-currency mirror of one account: every listed transaction, the opening balance, the running
- * base-currency balance (opening balance plus the real rows) and the balance history. The account's own currency
+ * Rewrites the base-currency mirror of one account: every listed transaction, the opening balance, the credit
+ * limit, the running base-currency balance (opening balance plus the real rows) and the balance history. The account's own currency
  * amounts are never touched. Safe to repeat; it must run inside the user's ledger writer so nothing interleaves,
  * and it refuses if the account changed anyway.
  */
@@ -63,11 +65,18 @@ export async function applyRevalue(db: D1Database, input: ApplyRevalueInput): Pr
   const result = await db
     .prepare(
       `UPDATE accounts
-       SET ref_initial_balance = ?, ref_current_balance = ?, version = version + 1,
+       SET ref_initial_balance = ?, ref_current_balance = ?, ref_credit_limit = ?, version = version + 1,
            updated_at = unixepoch('subsec') * 1000
        WHERE id = ? AND user_id = ? AND version = ?`,
     )
-    .bind(input.refInitialBalance, refCurrent.toFixed(), input.accountId, input.userId, account.version)
+    .bind(
+      input.refInitialBalance,
+      refCurrent.toFixed(),
+      input.refCreditLimit,
+      input.accountId,
+      input.userId,
+      account.version,
+    )
     .run();
   if (result.meta.changes !== 1)
     throw new ConcurrencyError(`account ${input.accountId} changed during the revaluation`);
