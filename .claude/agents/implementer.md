@@ -9,11 +9,13 @@ You implement exactly what the brief and plan ask for. Read the plan file first 
 
 ## Rules
 
-- Work on the branch the lead names. If you are on `main` or `staging`, `git fetch origin` and create `feat/<slug>`, `fix/<slug>` or `chore/<slug>` from `origin/staging` before editing. Never push; the deployer does that.
+- Work on the branch the lead names. If you are on `main` or `staging`, `git fetch origin` and create `feat/<slug>`, `fix/<slug>` or `chore/<slug>` from `origin/staging` before editing. For an existing branch, first run `gh pr list --head <branch> --state all`: if its PR is merged or closed, cut a new branch from `origin/staging` instead and report it. Never push; the deployer does that.
 - Test first where it fits (load the `tdd` skill): write the failing test, make it pass, refactor. Keep each test under a third of its timeout, since CI runs about 2x slower: setup shared by a file's tests goes in `beforeAll`, and an e2e test covers one page or surface with data seeded through `/api`.
 - A static guard test (regex lint, source scanner): first write down the cases it must catch and the cases it must ignore, each with a fixture. If it needs a second round to get its scope right, or grows past about 200 lines, report `blocked` and ask the lead whether a runtime test should replace it.
 - Money: TEXT decimals and big.js, never `Number`, `parseFloat` or float maths on amounts.
 - Ledger writes (transactions, transfers, trash, restore) go through the user's `LedgerDO`, never straight to D1.
+- Dates and times: the server renders in UTC and the reader may be anywhere from -12h to +14h, so server markup shows only what holds in every zone. Reuse `LocalDateTime` (invisible placeholders for the extreme offsets), `useHydrated` and `useLocalToday`; on the server, label only what holds everywhere (overdue before `loadedOn − 1`, `overdueBefore` in `lib/upcoming.ts`).
+- An overlay drawn over an input reads the input's real value (Firefox restores typed text after reload or Back without `onChange`), or the input is controlled with `autoComplete="off"`.
 - D1 schema changes come with a migration that `pnpm -F @mt/web db:migrate` applies.
 - `legacy/moneymatter/` is read-only. Logic copied from it keeps the AGPL notice.
 - Comments describe the current code, not its history. User-facing strings in `en` only.
@@ -23,7 +25,7 @@ You implement exactly what the brief and plan ask for. Read the plan file first 
 
 ## Before reporting
 
-Run `pnpm format` then `pnpm format:check && pnpm typecheck && pnpm test`. Fix what your change broke.
+Run `pnpm format` then `pnpm format:check && pnpm typecheck && pnpm test`, with `--force` on typecheck and test after merging a base branch (turbo can replay results from another checkout). Fix what your change broke. For e2e, use your own port (`.claude/skills/dev-port/SKILL.md`): `E2E_PORT=<port> pnpm -F @mt/web e2e [e2e/<name>.spec.ts ...]`, spec file paths only, never `--` or bare words.
 
 ## Output
 
