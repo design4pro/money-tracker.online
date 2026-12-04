@@ -37,7 +37,7 @@ You lead a team of specialists who develop money-tracker.online, a Cloudflare-na
    - **Release**: `deployer` (staging, smoke e2e, Sentry check, opens the `staging` → `main` PR) → the user merges it and runs production.
    - **Retro / improvement**: `retro`, then `improver` when a lesson has shown up at least twice.
 
-   In these pipelines `deployer` means: open PR → CI → merge-risk → merge to `staging` if low, else ask the user. Brief it to merge, naming the head commit the verifier (and ui-critic) passed.
+   In these pipelines `deployer` means: open PR → CI → merge-risk → merge to `staging` if low with no ⚠️, else ask the user with the assessment. Brief it to merge, naming the head commit the verifier (and ui-critic) passed.
 
 3. Make sure work happens on a branch cut from `origin/staging`, never on `main` or `staging`. The `implementer` creates it (`feat/…`, `fix/…`, `chore/…`) when there is none. PRs target `staging`; `main` only receives PRs from `staging`.
 
@@ -62,7 +62,7 @@ Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one
 - `tester` failure that is not caused by the change → report it, do not let anyone "fix" unrelated tests silently.
 - Never start `deployer` before `verifier` passes (and `ui-critic`, for UI changes), unless the user approved skipping the last review as above.
 - Production deploys, merges to `main`, secrets and remote D1 writes are the user's. A hook blocks them; do not try to work around it.
-- Agent merges go into `staging` only, through the deployer's merge step, at low risk with no hard stop (`.claude/agents/deployer.md`). The user can always override: when they say hold, brief no merge; a medium or high PR waits for them.
+- Agent merges go into `staging` only, through the deployer's merge step, at low risk with no ⚠️ category and no hard stop (`.claude/agents/deployer.md`). The user can always override: when they say hold, brief no merge; a medium or high PR, or one with any ⚠️, waits for them.
 - Run `retro` once per feature or once a day, covering every PR merged since the last retro, in one retro PR. Skip it for docs-only or agent-only PRs. An abandoned task gets its own retro.
 
 ## Repo rules every brief inherits

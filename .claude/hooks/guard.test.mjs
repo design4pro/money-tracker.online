@@ -39,9 +39,9 @@ const fakeGh = () => {
   const [cmd, sub, n] = process.argv.slice(2);
   if (cmd === 'api' && sub === 'user') return console.log(JSON.stringify({ login: 'agent' }));
   const sha = 'a'.repeat(40);
-  const note = (level, at = sha, login = 'agent') => ({
+  const note = (level, at = sha, login = 'agent', warn = ' warn=0') => ({
     author: { login },
-    body: `<!-- merge-risk: ${level} sha=${at} -->\n**Merge risk: ${level}**`,
+    body: `<!-- merge-risk: ${level}${warn} sha=${at} -->\n**Merge risk: ${level}**`,
   });
   const file = (path, changeType = 'MODIFIED') => ({ path, changeType });
   const PRS = {
@@ -61,6 +61,8 @@ const fakeGh = () => {
     14: { files: [file('.claude/settings.json')] },
     15: { files: [file('apps/web/src/y.tsx', 'RENAMED')] },
     16: { files: [file('apps/web/src/x.tsx')], changedFiles: 150 },
+    18: { comments: [note('low', sha, 'agent', ' warn=1')] },
+    19: { comments: [note('low', sha, 'agent', '')] },
   };
   if (cmd === 'pr' && sub === 'view' && n === '17') return console.log('not json');
   if (cmd !== 'pr' || sub !== 'view' || !(n in PRS)) process.exit(1);
@@ -85,7 +87,8 @@ const SHELL_MERGE = 'gh merges and approvals inside sh -c or eval are blocked.';
 const MERGE = 'Merge gate: agents run only';
 const MERGE_FLAG = 'Merge gate: --admin, --auto';
 const MERGE_BASE = 'agents merge only into staging';
-const MERGE_RISK = 'is not "low" for head';
+const MERGE_RISK = 'is not "low warn=0" for head';
+const MERGE_HEAD = 'is not the head';
 const MERGE_STOP = 'is a hard stop';
 const MERGE_FILES = 'did not list every changed file';
 const MERGE_GH = 'Merge gate: could not check the PR';
@@ -344,56 +347,71 @@ const cases = [
   [FEAT, "echo 'git push origin main' | sh", PIPE],
   [FEAT, 'echo main | xargs git push origin', PIPE],
   [FEAT, 'git log --oneline | head -5', null],
-  // Merges: only the plain command, into staging, with no hard-stop file and a low merge-risk comment for the head.
-  [FEAT, 'gh pr merge 1 --merge', null, GATED],
-  [FEAT, 'gh  pr merge 1   --merge', null, GATED],
-  [FEAT, 'gh pr merge 1 --merge --repo design4pro/money-tracker.online --delete-branch=false', null, GATED],
+  // Merges: only the plain command with --match-head-commit <head>, into staging, with no hard-stop file and a
+  // "low warn=0" merge-risk comment for the head.
   [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA}`, null, GATED],
-  [FEAT, 'gh pr merge 2 --merge', MERGE_BASE],
-  [FEAT, 'gh pr merge 3 --merge', MERGE_RISK],
-  [FEAT, 'gh pr merge 4 --merge', MERGE_RISK],
-  [FEAT, 'gh pr merge 5 --merge', MERGE_RISK],
-  [FEAT, 'gh pr merge 6 --merge', MERGE_RISK],
-  [FEAT, 'gh pr merge 7 --merge', MERGE_RISK],
-  ...[8, 9, 10, 11, 12, 13, 14, 15].map((n) => [FEAT, `gh pr merge ${n} --merge`, MERGE_STOP]),
-  [FEAT, 'gh pr merge 16 --merge', MERGE_FILES],
-  [FEAT, 'gh pr merge 17 --merge', MERGE_GH],
-  [FEAT, 'gh pr merge 99 --merge', MERGE_GH],
-  [join(tmp, 'missing'), 'gh pr merge 1 --merge', MERGE_GH],
+  [FEAT, `gh  pr merge 1   --merge  --match-head-commit ${SHA}`, null, GATED],
+  [
+    FEAT,
+    `gh pr merge 1 --merge --repo design4pro/money-tracker.online --delete-branch=false --match-head-commit ${SHA}`,
+    null,
+    GATED,
+  ],
+  [FEAT, `gh pr merge 1 --match-head-commit ${SHA} --merge`, null, GATED],
+  [FEAT, 'gh pr merge 1 --merge', MERGE],
+  [FEAT, 'gh pr merge 1 --merge --repo design4pro/money-tracker.online --delete-branch=false', MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${'b'.repeat(40)}`, MERGE_HEAD],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} --match-head-commit ${'b'.repeat(40)}`, MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit=${SHA}`, MERGE],
+  [FEAT, `gh pr merge 2 --merge --match-head-commit ${SHA}`, MERGE_BASE],
+  // 3 no comment, 4 stale SHA, 5 medium, 6 another user, 7 high after low, 18 low with a ⚠️, 19 low without warn.
+  ...[3, 4, 5, 6, 7, 18, 19].map((n) => [FEAT, `gh pr merge ${n} --merge --match-head-commit ${SHA}`, MERGE_RISK]),
+  ...[8, 9, 10, 11, 12, 13, 14, 15].map((n) => [
+    FEAT,
+    `gh pr merge ${n} --merge --match-head-commit ${SHA}`,
+    MERGE_STOP,
+  ]),
+  [FEAT, `gh pr merge 16 --merge --match-head-commit ${SHA}`, MERGE_FILES],
+  [FEAT, `gh pr merge 17 --merge --match-head-commit ${SHA}`, MERGE_GH],
+  [FEAT, `gh pr merge 99 --merge --match-head-commit ${SHA}`, MERGE_GH],
+  [join(tmp, 'missing'), `gh pr merge 1 --merge --match-head-commit ${SHA}`, MERGE_GH],
   ...['--admin', '--auto', '--squash', '-s', '--rebase', '-r', '--body x', '-b x', '--body-file f', '-F f']
     .concat(['--subject x', '-t x', '--delete-branch', '-d', '--delete-branch=true', '--auto=true'])
-    .map((flag) => [FEAT, `gh pr merge 1 --merge ${flag}`, MERGE_FLAG]),
+    .map((flag) => [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} ${flag}`, MERGE_FLAG]),
   [FEAT, 'gh pr merge 1', MERGE],
-  [FEAT, 'gh pr merge 1 --merge --repo other/repo', MERGE],
+  [FEAT, `gh pr merge 1 --match-head-commit ${SHA}`, MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} --repo other/repo`, MERGE],
   [FEAT, 'gh pr merge 1 --merge --match-head-commit abc', MERGE],
-  [FEAT, 'gh pr merge 1 --merge --disable-auto', MERGE],
-  [FEAT, 'gh pr merge --merge', MERGE],
-  [FEAT, 'gh pr merge "1" --merge', MERGE],
-  [FEAT, 'gh pr merge 1 --merge # low', MERGE],
-  [FEAT, 'gh pr merge 1 --merge > /tmp/merge.log', MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} --disable-auto`, MERGE],
+  [FEAT, `gh pr merge --merge --match-head-commit ${SHA}`, MERGE],
+  [FEAT, `gh pr merge "1" --merge --match-head-commit ${SHA}`, MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} # low`, MERGE],
+  [FEAT, `gh pr merge 1 --merge --match-head-commit ${SHA} > /tmp/merge.log`, MERGE],
   // Chained and wrapped merges.
-  [FEAT, 'gh pr merge 1 --merge && echo ok', MERGE],
-  [FEAT, 'pnpm test && gh pr merge 1 --merge', MERGE],
-  [FEAT, 'gh pr merge 1 --merge; git status', MERGE],
-  [FEAT, 'gh pr merge 1 --merge | cat', MERGE],
-  [FEAT, 'gh pr merge 1 --merge &', MERGE],
-  [FEAT, 'gh pr merge 1 --merge\ngh pr merge 2 --merge', MERGE],
-  [FEAT, '(gh pr merge 1 --merge)', MERGE],
-  [FEAT, '{ gh pr merge 1 --merge; }', MERGE],
-  [FEAT, "bash -c 'gh pr merge 1 --merge'", SHELL_MERGE],
-  [FEAT, "eval 'gh pr merge 1 --merge'", SHELL_MERGE],
+  ...[
+    'M && echo ok',
+    'pnpm test && M',
+    'M; git status',
+    'M | cat',
+    'M &',
+    'M\nM',
+    '(M)',
+    '{ M; }',
+    'echo $(M)',
+    'echo `M`',
+    'GH_REPO=x/y M',
+    'command M',
+    'timeout 30 M',
+    '/usr/local/bin/M',
+    '\\M',
+  ].map((form) => [FEAT, form.replaceAll('M', `gh pr merge 1 --merge --match-head-commit ${SHA}`), MERGE]),
+  [FEAT, `bash -c 'gh pr merge 1 --merge --match-head-commit ${SHA}'`, SHELL_MERGE],
+  [FEAT, `eval 'gh pr merge 1 --merge --match-head-commit ${SHA}'`, SHELL_MERGE],
   [FEAT, "eval 'gh pr review 1 --approve'", SHELL_MERGE],
-  [FEAT, "echo 'gh pr merge 1 --merge' | sh", PIPE],
-  [FEAT, 'echo $(gh pr merge 1 --merge)', MERGE],
-  [FEAT, 'echo `gh pr merge 1 --merge`', MERGE],
-  [FEAT, 'GH_REPO=x/y gh pr merge 1 --merge', MERGE],
-  [FEAT, 'command gh pr merge 1 --merge', MERGE],
-  [FEAT, 'timeout 30 gh pr merge 1 --merge', MERGE],
-  [FEAT, '/usr/local/bin/gh pr merge 1 --merge', MERGE],
-  [FEAT, '\\gh pr merge 1 --merge', MERGE],
-  [FEAT, 'echo 1 | xargs gh pr merge --merge', PIPE],
+  [FEAT, `echo 'gh pr merge 1 --merge --match-head-commit ${SHA}' | sh`, PIPE],
+  [FEAT, `echo 1 | xargs gh pr merge --merge --match-head-commit ${SHA}`, PIPE],
   [FEAT, "gh pr list --json number --jq '.[].number' | xargs -n1 gh pr view --json mergeable", null],
-  [FEAT, 'gh pr -R design4pro/money-tracker.online merge 1 --merge', MERGE],
+  [FEAT, `gh pr -R design4pro/money-tracker.online merge 1 --merge --match-head-commit ${SHA}`, MERGE],
   // Other ways to merge or approve; reading and commenting still pass.
   [FEAT, 'gh api -X PUT repos/design4pro/money-tracker.online/pulls/1/merge', GH_API],
   [FEAT, 'gh api --method PUT repos/{owner}/{repo}/pulls/1/merge -f merge_method=merge', GH_API],

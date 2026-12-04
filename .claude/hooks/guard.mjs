@@ -181,8 +181,9 @@ try {
     return out;
   }
 
-  // Agents may merge only a PR into staging, with the plain command alone in its Bash call, no hard-stop file, and a low
-  // merge-risk comment for the head commit written by the gh user (.claude/skills/merge-risk). Anything else is blocked.
+  // Agents may merge only a PR into staging, with the plain command and --match-head-commit <head> alone in its Bash call,
+  // no hard-stop file, and a "low warn=0" merge-risk comment for the head commit by the gh user
+  // (.claude/skills/merge-risk). Anything else is blocked.
   const MERGE_FORM =
     /^gh pr merge (\d+)(?: (?:--merge|--delete-branch=false|--repo[ =]design4pro\/money-tracker\.online|--match-head-commit [0-9a-f]{40}))*$/;
   const MERGE_FLAGS =
@@ -203,8 +204,9 @@ try {
     if (MERGE_FLAGS.test(plain))
       return 'Merge gate: --admin, --auto, --squash, --rebase, --delete-branch, --body and --subject are for the user.';
     const form = MERGE_FORM.exec(plain);
-    if (!form || !/ --merge( |$)/.test(plain))
-      return 'Merge gate: agents run only `gh pr merge <n> --merge [--match-head-commit <sha>] [--delete-branch=false] [--repo design4pro/money-tracker.online]`, alone in its Bash call.';
+    const heads = [...plain.matchAll(/ --match-head-commit (\S+)/g)].map((m) => m[1]);
+    if (!form || !/ --merge( |$)/.test(plain) || heads.length !== 1)
+      return 'Merge gate: agents run only `gh pr merge <n> --merge --match-head-commit <head sha> [--delete-branch=false] [--repo design4pro/money-tracker.online]`, alone in its Bash call.';
     const repo = /--repo[ =](\S+)/.exec(plain)?.[1];
     try {
       const gh = (...args) =>
@@ -218,6 +220,8 @@ try {
         throw new Error('no gh login or head SHA');
       if (pr.baseRefName !== 'staging')
         return `Merge gate: PR #${form[1]} targets ${pr.baseRefName}; agents merge only into staging. The user merges it.`;
+      if (heads[0] !== pr.headRefOid)
+        return `Merge gate: --match-head-commit ${heads[0]} is not the head ${pr.headRefOid}. Assess the head commit.`;
       if (pr.files.length !== pr.changedFiles)
         return 'Merge gate: gh did not list every changed file, so the user merges this PR.';
       const stop = pr.files.find(
@@ -226,8 +230,8 @@ try {
       if (stop)
         return `Merge gate: ${stop.path} (${stop.changeType}) is a hard stop (migrations, auth, secrets or bindings, .claude/hooks or settings, CI, or a rename). The user merges this PR.`;
       const mark = pr.comments.filter((c) => c.author?.login === me && c.body.startsWith('<!-- merge-risk:')).at(-1);
-      if (mark?.body.split('\n')[0].trim() !== `<!-- merge-risk: low sha=${pr.headRefOid} -->`)
-        return `Merge gate: the latest merge-risk comment by ${me} is not "low" for head ${pr.headRefOid}. Run the merge-risk skill; medium or high goes to the user.`;
+      if (mark?.body.split('\n')[0].trim() !== `<!-- merge-risk: low warn=0 sha=${pr.headRefOid} -->`)
+        return `Merge gate: the latest merge-risk comment by ${me} is not "low warn=0" for head ${pr.headRefOid}. Run the merge-risk skill; medium, high or any ⚠️ goes to the user.`;
       return null;
     } catch (error) {
       return `Merge gate: could not check the PR (${error?.message ?? 'unknown error'}), so the merge is blocked.`;

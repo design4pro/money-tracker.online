@@ -24,7 +24,7 @@ The assessment covers one commit: the PR's head SHA when you read it. A push aft
 1. `gh pr view <n> --json number,title,body,baseRefName,headRefOid,files,changedFiles`, then `gh pr diff <n>`. Read every changed file in context, not only the hunks. Note `headRefOid`.
 2. Gather the evidence: the plan (`docs/plans/<slug>.md`), the verdicts from the brief (verifier, and ui-critic for UI changes), and `gh pr checks <n>`.
 3. Give every category below a verdict. Each ⚠️ or 👀 lists its gaps as short bullets with file links.
-4. Score it (below) and take the level.
+4. Score it (below), take the level, and count the ⚠️ verdicts (`warn`).
 5. Write the comment to a file in your scratchpad (a quoted heredoc, `cat > <file> <<'EOF'`, when you have no Write tool) and post it with `gh pr comment <n> --body-file <file>`. Post a fresh one after every push.
 
 ## Categories
@@ -52,12 +52,14 @@ Verdict values: ⚠️ = 3, 👀 = 2, ✅ = 1. Weights: Impact 2, Verification 2
 
 Score = Σ(value × weight) / 7.5. The level is **low** under 1.5, **medium** from 1.5 up to 2.25, and **high** at 2.25 or more. Keep the number and its working out of the comment.
 
+An agent merges only at low with `warn=0`. One ⚠️ can still score low (Rollback ⚠️ alone is 1.40), so any ⚠️ sends the PR to the user with this assessment.
+
 ## Comment
 
-The first line is machine-read by `.claude/hooks/guard.mjs`. Write it exactly, with the full 40-character head SHA:
+The first line is machine-read by `.claude/hooks/guard.mjs`. Write it exactly, with the count of ⚠️ verdicts and the full 40-character head SHA:
 
 ```
-<!-- merge-risk: <low|medium|high> sha=<headRefOid> -->
+<!-- merge-risk: <low|medium|high> warn=<count> sha=<headRefOid> -->
 **Merge risk: <level>**
 
 **Alignment:** <verdict>

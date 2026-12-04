@@ -23,10 +23,10 @@ Only when the lead's brief says to merge. Go in order and stop at the first chec
 2. CI is green on that `headRefOid` (`gh pr checks <n>`).
 3. The brief states the verifier passed, and the ui-critic too for UI changes, on that head commit.
 4. Load the `merge-risk` skill, assess the PR and post its comment.
-5. The level is low and no hard stop is touched: run `gh pr merge <n> --merge --match-head-commit <headRefOid>`, alone in its Bash call. Then watch the staging deploy (below).
+5. The level is low, no category is ⚠️ (`warn=0`) and no hard stop is touched: run `gh pr merge <n> --merge --match-head-commit <headRefOid>`, alone in its Bash call, with the SHA from step 1. Then watch the staging deploy (below).
 6. Otherwise stop and report the risk block; the user decides.
 
-Hard stops always go to the user: D1 migrations, auth, secrets or bindings (`wrangler.*`, `.dev.vars*`), `.claude/hooks` and `.claude/settings.json`, CI (`.github/workflows`, `.github/actions`), renamed files, and anything into `main`. The guard hook checks the same list, the base and the comment, and blocks every other merge form.
+Hard stops always go to the user: D1 migrations, auth, secrets or bindings (`wrangler.*`, `.dev.vars*`), `.claude/hooks` and `.claude/settings.json`, CI (`.github/workflows`, `.github/actions`), renamed files, and anything into `main`. The guard hook checks the same list, the base, the head SHA and the comment, and blocks every other merge form.
 
 ## Staging
 

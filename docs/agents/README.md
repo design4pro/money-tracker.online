@@ -29,8 +29,8 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 - UI change: `designer` shapes after `planner`, polishes after `implementer`; `ui-critic` runs next to `verifier`.
 - Small visual fix: `designer` → `ui-critic` + `verifier` → `deployer`.
 - Design pass: `ui-critic` full review → `designer` → `ui-critic`.
-- `deployer` in a pipeline: open PR → CI → merge-risk → merge to `staging` if low, else the lead asks you. The lead
-  reports each merge with its risk block.
+- `deployer` in a pipeline: open PR → CI → merge-risk → merge to `staging` if low with no ⚠️, else the lead asks you
+  with the assessment. The lead reports each merge with its risk block.
 - Branches: cut from `origin/staging`, PRs target `staging`. Merging into (or pushing to) `staging` deploys staging
   through GitHub Actions. `main` only receives PRs from `staging`.
 - Release: `deployer` checks staging (smoke e2e, Sentry) and opens the `staging` → `main` PR; you merge it with a
@@ -57,11 +57,15 @@ pane or Claude in Chrome, unless you ask the lead to let you watch.
 
 ## Agent merges
 
-Agents merge into `staging` only, and only at low merge risk. The `deployer` merges when the lead's brief says so,
-after CI is green and the verifier (and the ui-critic, for UI changes) passed. It then posts the `merge-risk` skill's
-assessment (`.claude/skills/merge-risk/`) as a PR comment. The guard hook allows `gh pr merge <n> --merge` alone in
-its Bash call, when the PR's base is `staging` and the gh user's latest merge-risk comment says `low` for the current
-head commit. It also checks that no changed file is a hard stop. Hard stops always go to you:
+Agents merge into `staging` only, and only at low merge risk with no ⚠️ category. The `deployer` merges when the
+lead's brief says so, after CI is green and the verifier (and the ui-critic, for UI changes) passed. It then posts the
+`merge-risk` skill's assessment (`.claude/skills/merge-risk/`) as a PR comment whose first line is
+`<!-- merge-risk: low warn=0 sha=<head sha> -->`, where `warn` counts the ⚠️ verdicts. One ⚠️ can still score low
+(Rollback ⚠️ alone is 1.40), so the gate needs `warn=0` too. The guard hook allows only
+`gh pr merge <n> --merge --match-head-commit <head sha>`, alone in its Bash call. It checks that the PR's base is
+`staging`, the SHA is the current head, and the gh user's latest merge-risk comment is `low warn=0` for that head. It
+also checks that no changed file is a hard stop. Anything with a ⚠️, and every hard stop, goes to you with the
+assessment. Hard stops:
 
 - D1 migrations (`**/migrations/**`)
 - auth: `packages/auth/**`, `apps/api/src/middleware/auth.ts`, `packages/db/src/schema/auth.ts`
@@ -71,7 +75,14 @@ head commit. It also checks that no changed file is a hard stop. Hard stops alwa
 - renamed files, and anything into `main`
 
 Squash, rebase, `--admin`, `--auto`, merges through `gh api` and approvals stay blocked. You can always override: say
-hold and the lead briefs no merge; anything above low risk waits for you.
+hold and the lead briefs no merge; anything above low risk, or with a ⚠️, waits for you.
+
+Known limits:
+
+- The agents share your gh login, so the comment check only proves the comment came from that login, not from the
+  `deployer`. Running agents under a separate bot account with its own token would close this; nothing does yet.
+- The hook reads the command, not your gh config: an alias already in it (`gh <alias>`) and a GraphQL mutation read
+  from a file (`gh api graphql -F query=@file`) are not seen.
 
 ## Running
 
