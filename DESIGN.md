@@ -308,6 +308,7 @@ Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pi
   - Charts use shadcn Chart (`components/ui/chart.tsx`, Recharts) with `color: 'var(--chart-N)'`, or a semantic `var(--color-chart-income)`, in `ChartConfig`.
   - Never use the `theme` key. shadcn's `.dark` selector does not match our dark mode, and the `light-dark()` tokens switch on their own.
   - Pie and donut slices are separated by a 2px `var(--card)` stroke.
+  - A donut's centre text (the total on Expenses structure) is an HTML layer over the chart, not SVG text, so its amount goes through `Money` and Hide amounts masks it. Its amount box keeps its size and room for two lines whatever the amount, so the layer moves nothing when amounts hide. Where a headline beside the donut says the same figure, the layer is `aria-hidden`.
   - Axis labels are `muted-foreground`. Recharts writes its own grey (#666, 3.3:1 on a dark card) as an inline style, so `chart.tsx` sets the muted colour with `!important`. axe does not check SVG text, so `e2e/a11y.spec.ts` checks the label colour in both modes.
   - A chart's container has `role="img"` and an `aria-label` that names the chart.
   - A chart is never a Tab stop. Charts set `accessibilityLayer={false}`, and a `Pie` sets `rootTabIndex={-1}`, because Recharts would otherwise add focus stops with no visible ring and no name. The table or list beside the chart carries the same figures. `e2e/a11y.spec.ts` checks that nothing inside a chart can take Tab focus.
@@ -375,7 +376,18 @@ The content area fills the width next to the sidebar, with no maximum and no cen
 - A page made of cards that each hold a form or prose (Import and export) is a grid in a `@container`: one card per row, two from a 64rem content width (`@5xl:grid-cols-2`, `items-start`). Every card's prose uses the same `max-w-prose`, and its field uses `max-w-md`.
 - Cards in a list (Goals) form a widget grid sized by the content width, not the window: `@2xl:grid-cols-2 @6xl:grid-cols-3` in a `@container`, with `items-start` so each card is as tall as its own content. At 768px the sidebar leaves room for one card only, so the cards stay stacked there.
 
-**Grids.** Grid tracks that hold text use `minmax(0, 1fr)`, and grid or flex children that hold long text get `min-w-0`. Without these, a long name or a nowrap amount widens the whole page and it scrolls sideways. Widget grids use `grid-cols-1 md:grid-cols-2 xl:grid-cols-3` with `gap-4`. A short card next to a tall one (Recent transactions next to the cash flow card) gets `self-start`, so it ends after its last row instead of stretching into an empty panel.
+**Grids.** Grid tracks that hold text use `minmax(0, 1fr)`, and grid or flex children that hold long text get `min-w-0`. Without these, a long name or a nowrap amount widens the whole page and it scrolls sideways.
+
+The dashboard's widget grid (`components/dashboard/dashboard-grid.tsx`) is sized by the content width, not the window, so a resized sidebar changes it too. It is a named container (`@container/dashboard`) with `gap-4`: 1 column, 2 from 48rem (`@3xl`), 3 from 72rem (`@6xl`) and 4 from 120rem. A 1280px window has 2, a 1920px window 3 and a 2560px window 4. Three columns at 1280px would leave each card about 290px, too narrow for a table and 11-digit amounts. Each widget's span comes from one list, `DASHBOARD_LAYOUT`, so a new widget adds one row to it, and the spans leave no gap at any column count:
+
+| Widget              | 1 col | 2 cols | 3 cols | 4 cols |
+| ------------------- | ----- | ------ | ------ | ------ |
+| Net worth           | 1     | 2      | 2      | 2      |
+| Latest transactions | 1     | 1      | 1      | 1      |
+| Cash flow           | 1     | 1      | 1      | 1      |
+| Expenses structure  | 1     | 2      | 2      | 4      |
+
+Cards in a row share the row's height (the grid's default stretch), and each card's panel fills its card, so a short widget beside a tall one ends with its panel rather than a gap. Each widget lays itself out by its own width (`@container`), not by the column count. `e2e/dashboard-layout.spec.ts` checks the rows, the spans and the equal heights at 375, 1280, 1920 and 2560px.
 
 **Tables and lists.** Tables sit in a `@container` wrapper and respond to its width, not the window's:
 
@@ -515,14 +527,14 @@ A page that can filter its list has an outline "Filters" button with a count bad
 
 ### Cards
 
-A card groups things that belong together and stand apart from the rest of the page: dashboard KPIs and charts, a settings section, a goal. A page's main list does not sit in a card; it sits on the canvas under the toolbar. Do not put a card inside a card.
+A card groups things that belong together and stand apart from the rest of the page: a dashboard widget, a settings section, a goal. A page's main list does not sit in a card; it sits on the canvas under the toolbar. Do not put a card inside a card.
 
 A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 
 `Card variant="layer"` is the LayerCard: an `elevated` frame with a `hairline` ring, a header strip (title, description, action) on the frame, and the content on a `base` panel with a `fill` ring. The panel is part of the same card, so it does not break "no card inside a card". Dashboard widgets use it; settings sections and goals use the plain card.
 
-- The header strip is tight: 12px above and below, and no empty row when there is no description. A strip with only a title is 44px tall: the title keeps its size (1.125rem on the dashboard) but its line is 20px, the same as a KPI label.
-- The dashboard's summary cards are LayerCards too: the label ("Net worth") in the strip in `text-subtle`, the KPI figure on the panel.
+- The header strip is tight: 12px above and below, and no empty row when there is no description. A strip with only a title is 44px tall: the title keeps its size (1.125rem on the dashboard) but its line is 20px.
+- A dashboard widget is a `WidgetCard` (`components/dashboard/widget-card.tsx`): a LayerCard that is a region named by its title (a level-2 heading), with its controls in the strip's action slot. The controls are small (a 6M/12M toggle, an icon link to the widget's page with a tooltip), and the slot's negative margin keeps the strip 44px tall, on touch too where they grow to 44px. The panel fills the card, so cards in a grid row end together. A widget opens with its headline figure (`text-3xl`, its box the panel's width) under a caption that names it ("Today", the month).
 
 ### Inputs and native controls
 
