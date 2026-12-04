@@ -12,9 +12,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -23,13 +23,49 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+  # Tests the agent tooling (guard hook, agent-docs lint and the skill scripts), which import only `node:` modules, so
+  # the job needs no install. On a pull request it also keeps `legacy/`, the read-only AGPL upstream snapshot, unchanged.
+  agents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+      - run: node .claude/hooks/guard.test.mjs
+      - run: node .claude/skills/agent-docs/agent-docs.mjs --check
+      # Every `*.test.mjs` under the skills, so a skill's tests run as soon as they land.
+      - run: node --test .claude/skills/
+      - name: Check that legacy/ is unchanged
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          status=0
+          git diff --quiet "$BASE_SHA...$HEAD_SHA" -- legacy/ || status=$?
+          if [ "$status" -eq 1 ]; then
+            echo "::error::This pull request changes legacy/, the read-only AGPL upstream snapshot. Copy the logic out of it and keep the AGPL notice (NOTICE.md) instead."
+            git diff --name-status "$BASE_SHA...$HEAD_SHA" -- legacy/
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Could not diff $BASE_SHA...$HEAD_SHA, so legacy/ is unchecked."
+            exit 1
+          fi
+          echo "legacy/ is unchanged."
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -39,7 +75,7 @@ jobs:
       - run: cp apps/api/.dev.vars.example apps/api/.dev.vars
       - run: pnpm -F @mt/web e2e
       - run: pnpm -F @mt/site e2e
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: playwright-report
