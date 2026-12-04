@@ -276,3 +276,15 @@ export async function submitTransaction(dialog: Locator): Promise<void> {
   await dialog.getByRole('button', { name: 'Add transaction' }).click();
   await expect(dialog).toBeHidden();
 }
+
+/**
+ * What Budget's Assigned field holds (its value, which Set saves and a screen reader reads) and what it shows: the
+ * resting figure laid over the field while the field's own text is transparent, otherwise the text itself.
+ */
+export async function assignedShownAndHeld(field: Locator): Promise<{ held: string; shown: string }> {
+  return field.evaluate((input: HTMLInputElement) => {
+    const transparent = ['transparent', 'rgba(0, 0, 0, 0)'].includes(getComputedStyle(input).color);
+    const figure = input.nextElementSibling?.textContent ?? '';
+    return { held: input.value, shown: transparent ? figure : input.value };
+  });
+}
