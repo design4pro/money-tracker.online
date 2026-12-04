@@ -50,7 +50,20 @@ table by `node .claude/skills/agent-docs/agent-docs.mjs --write`; edit those, no
 
 `.claude/hooks/guard.mjs` runs before every Bash call and blocks production deploys (`wrangler deploy` without
 `--env staging`, the `deploy` scripts), production secrets, remote production D1, pushes to `main`, force pushes, PR
-approvals and every PR merge except the gated one below. Run those yourself. `node .claude/hooks/guard.test.mjs`
+approvals and every PR merge except the gated one below. It also blocks, in your sessions too:
+
+- destructive git in a primary checkout (not a linked worktree): `reset --hard`, `clean` without `-n`, `checkout` or
+  `restore` of the working tree, `switch -f`, `stash drop` and `clear`; and anywhere, `branch -D`,
+  `worktree remove --force` and remote branch deletes (`push --delete`, `-d`, `:<branch>`);
+- `wrangler … delete` in every environment;
+- GitHub admin writes (`gh workflow run|enable|disable`, secrets, variables, repo edits, releases, rulesets), every
+  `gh api` call other than a GET or a GraphQL query, and printing the gh token;
+- plain reads of secret files (`.dev.vars`, `.env*` other than `*.example`, `*.sample` and `*.template`, and gh,
+  wrangler or ssh credentials) by `cat`, `grep`, `sed` and similar readers, redirects, `find` and `xargs`;
+- `isolation: "worktree"` on the Agent tool, which branches from `main`: the lead creates worktrees from
+  `origin/staging` instead. This takes effect once the `Agent|Task` matcher below is applied.
+
+Run those yourself with `!`. `node .claude/hooks/guard.test.mjs`
 checks these rules against fixtures (with a fake `gh` on PATH); run it after every hook edit, with the old hook's path
 as an argument to confirm nothing it blocked now passes (cases marked `FIXED` are text the old hook blocked by mistake,
 `GATED` the merges the gate allows).
@@ -74,9 +87,14 @@ Cloudflare docs, Sentry and Playwright reads), T1 local and reversible (the head
 granted by name), and T2 yours only (the Cloudflare API `execute` tool, Sentry writes, Polar, the terminal server, the
 headed browser servers, the in-app browser pane, Claude in Chrome and computer use). Agents get T0 and T1 only;
 `agent-docs.mjs --check` fails when an agent grants a T2 or an unlisted tool, or has no allowlist. MCP tool calls do not
-pass through the hook, which sees Bash commands only, so the allowlists are the control; a `permissions.deny` entry in
-your settings would back them up. Subagents drive browsers with headless Playwright only (the Playwright MCP, scripts or
+pass through the hook, which sees Bash and Agent calls only, so the allowlists are the control; the proposed `deny`
+entries below back them up for the terminal, Cloudflare `execute` and Polar servers. Subagents drive browsers with headless Playwright only (the Playwright MCP, scripts or
 e2e), with no exception. Known limit: the lead has no browser tool either, so you cannot watch an agent browse yet.
+
+Permissions: in bypass mode, which you use, only `deny` rules and hooks bind. `ask` rules do nothing there, and a
+`Read(...)` deny covers the Read, Edit and Write tools, not Bash. Agents may not edit `.claude/settings.json`
+permissions, so the `deny` list and the `Agent|Task` hook matcher in `OPTIMIZATION.md` are yours to apply; every entry
+binds you too. After a change to them, run `check:permissions` (`.claude/skills/agent-handoff/checks.md`).
 
 ## Agent merges
 
@@ -99,11 +117,12 @@ assessment. Hard stops:
 - `.claude/hooks/**`, `.claude/agents/**`, `.claude/skills/**`, `.claude/settings.json` and
   `.claude/settings.local.json`
 - `.github/**`: CI, Dependabot and templates
+- `CLAUDE.md`, `.mcp.json`, `.agents/**`, `legacy/**`, `NOTICE.md`, `LICENSE`
 - renamed files, and anything into `main`
 
 The gh user's latest comment that mentions `merge-risk` must start with that exact line; any other form blocks. Squash,
 rebase, `--admin`, `--auto`, approvals, `gh pr edit --base`, `gh alias set` and `import`, and pushes to `main` or
-`staging` stay blocked. So do `gh api` writes to merge, review, PR and ref endpoints, GraphQL other than one literal
+`staging` stay blocked. So do `gh api` writes, GraphQL other than one literal
 query without `$` or a mutation, and gh commands whose first three words hold `$`, a backtick or a glob. You can always
 override: say hold and the lead briefs no merge; anything above low risk, or with a ⚠️, waits for you.
 
@@ -117,7 +136,13 @@ caller can get past it. It does not see:
 - GraphQL read from a file in a form it does not parse (it blocks `-F query=@file` and `--input`);
 - the base branch between its check and the merge: `gh pr edit --base`, `gh api` PR writes and GraphQL mutations are
   blocked, but a base change made by you, a run-time-built command or another tool in that window is not;
-- `gh workflow run`, which can start any workflow, including deploys;
+- secret reads it cannot see by name: `grep -r` or `rg` over a folder, interpreters, a list of names fed to `xargs`
+  from a file, and globs past their fixed prefix;
+- destructive git it does not list (`checkout <ref> <path>` without `--`, `update-ref -d`, `reflog expire`,
+  `gc --prune`), and `GIT_DIR` and similar set in an earlier call; the primary-checkout test needs git 2.31 or later;
+- Cloudflare resources removed by a verb other than `delete`;
+- text after `;`, `|` or a newline is read as a command, so a heredoc or PR body line that starts with a blocked
+  command (reading `.dev.vars`, or a hard reset in the main checkout) blocks the whole call;
 - files outside the hard-stop list that still touch auth, such as the `/api/auth` mount in `apps/api/src/app.ts`; the
   merge-risk Impact category covers it.
 
@@ -140,9 +165,12 @@ The agents share your gh login, so the comment check only proves the comment cam
 with a stable ID. Addressed and covered lessons, and those no retro among the 8 newest cites, move to
 `LEARNINGS-archive.md`, and back when a retro sees them again (format and decay rule in
 `.claude/skills/agent-docs/SKILL.md`). The lead reads `LEARNINGS.md` at the start of each task. `improver` acts on
-lessons seen twice or more and opens a PR for you to review. `node .claude/skills/agent-docs/agent-docs.mjs --check`
+lessons seen twice or more, and on metric breaches, and opens a PR for you to review. Each retro records the output
+of `.claude/skills/agent-ops/metrics.mjs` (review rounds, CI failure causes, job time against the timeout, flaky e2e,
+reverts, branch names) as its `- Metrics:` field. `node .claude/skills/agent-docs/agent-docs.mjs --check`
 lints both files, the retros' "Seen N" counts, the agent frontmatter, the check-class references and this README's
-agent table; `node --test .claude/skills/agent-docs/` tests it.
+agent table; `node --test .claude/skills/` tests it and the other skill scripts. CI runs all three in the `agents`
+job.
 
 ## Tools
 
@@ -150,6 +178,7 @@ Plugins enabled in `.claude/settings.json` supply the MCP servers and skills: Cl
 `durable-objects`, `workers-best-practices`), Playwright, Chrome DevTools, Sentry, and Matt Pocock's skills (`tdd`,
 `code-review`, `diagnosing-bugs`, `codebase-design`, `domain-modeling`, `pr`, `writing-for-agents`). `.mcp.json` adds
 context7 for library docs, shadcn for the component registry, and playwright (headless, isolated) for browser checks.
-Which agent may call which MCP tool, and why, is in `.claude/skills/agent-handoff/mcp.md`. Impeccable comes from the `pbakaus/impeccable` marketplace, declared in
+Which agent may call which MCP tool, and why, is in `.claude/skills/agent-handoff/mcp.md`. `.claude/skills/agent-ops/`
+holds the metrics script and the permission probe. Impeccable comes from the `pbakaus/impeccable` marketplace, declared in
 `.claude/settings.json`; Taste Skill (`design-taste-frontend`), `awwwards`, `jury` and `hallmark` are user-level skills, so
 the UI agents expect them in `~/.claude/skills`.
