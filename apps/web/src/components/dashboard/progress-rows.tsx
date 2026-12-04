@@ -29,10 +29,13 @@ const LIST_CELL = '@max-[44rem]:p-0';
  */
 export function ProgressRows({
   label,
+  nameColumn,
   columns,
   rows,
 }: {
   label: string;
+  /** The first column's name, what a row is ("Line", "Account"). */
+  nameColumn: string;
   /** The amount columns' names; the last also labels the result in the list. */
   columns: [string, string, string];
   rows: ProgressRow[];
@@ -43,7 +46,7 @@ export function ProgressRows({
       <Table aria-label={label} className="table-fixed @max-[44rem]:block">
         <TableHeader className="@max-[44rem]:sr-only">
           <TableRow>
-            <TableHead scope="col">Name</TableHead>
+            <TableHead scope="col">{nameColumn}</TableHead>
             {columns.map((column) => (
               <TableHead key={column} scope="col" className={`${AMOUNT_COLUMN} text-right`}>
                 {column}

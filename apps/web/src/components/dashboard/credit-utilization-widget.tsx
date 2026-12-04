@@ -96,6 +96,7 @@ export function CreditUtilizationWidget({ accounts, currency }: { accounts: Acco
           </div>
           <ProgressRows
             label="Credit accounts"
+            nameColumn="Account"
             columns={['Used', 'Limit', 'Available']}
             rows={rows.map((row) => ({
               id: row.account.id,

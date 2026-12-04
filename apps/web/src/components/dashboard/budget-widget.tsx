@@ -45,6 +45,7 @@ export function BudgetWidget({ budget, month }: { budget: BudgetDto | null; mont
         </div>
         <ProgressRows
           label={`Budget lines, ${label}`}
+          nameColumn="Line"
           columns={['Spent', 'Budget', 'Left']}
           rows={shown.map((line) => {
             const progress = lineProgress(line);

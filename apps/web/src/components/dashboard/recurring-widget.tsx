@@ -177,18 +177,25 @@ function RecurringBody({
         {rest.length > 0 && (
           <TableFooter className="bg-transparent font-normal @max-[28rem]:block">
             <TableRow className="hover:bg-transparent @max-[28rem]:grid @max-[28rem]:grid-cols-[minmax(0,1fr)_10rem] @max-[28rem]:gap-x-3 @max-[28rem]:px-3 @max-[28rem]:py-2">
-              <TableCell colSpan={2} className={`align-top whitespace-normal ${NARROW_CELL}`}>
+              {/*
+                Below a 28rem table the link and its date take the row's whole width on the first line, the date after
+                the link where it fits, and the sums go under them in their 10rem box: beside the box the link would
+                break into three lines.
+              */}
+              <TableCell colSpan={2} className={`align-top whitespace-normal ${NARROW_CELL} @max-[28rem]:col-span-2`}>
                 <Link
                   to="/recurring"
                   className="text-sm text-link underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
                 >
                   {rest.length} more on Recurring
                 </Link>
-                <span className="block text-caption text-muted-foreground">
+                <span className="block text-caption text-muted-foreground @max-[28rem]:ml-2 @max-[28rem]:inline-block">
                   through <time dateTime={through}>{formatDate(through)}</time>
                 </span>
               </TableCell>
-              <TableCell className={`text-right align-top ${NARROW_CELL}`}>
+              <TableCell
+                className={`text-right align-top ${NARROW_CELL} @max-[28rem]:col-start-2 @max-[28rem]:row-start-2`}
+              >
                 <Money amount={restOut.toFixed()} currency={currency} flow="out" fit={AMOUNT_BOX} />
                 {!restIn.eq(0) && (
                   <span className="block text-sm">
