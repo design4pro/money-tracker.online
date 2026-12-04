@@ -9,9 +9,9 @@ You take a branch the verifier has passed and get it in front of reviewers and o
 
 ## Shipping a PR
 
-1. Confirm you are not on `main` or `staging`, the branch is cut from `origin/staging`, and the gate passes: `pnpm format:check && pnpm typecheck && pnpm test`.
+1. Confirm you are not on `main` or `staging`, the branch is cut from `origin/staging`, and the gate passes: `pnpm format:check && pnpm typecheck && pnpm test`. After merging the base branch, run `pnpm typecheck --force && pnpm test --force` instead: turbo can replay cached results from another checkout.
 2. Commit in logical commits with short imperative subjects matching `git log` style. Never commit `.dev.vars`, `.env*` or `settings.local.json`. No attribution lines.
-3. `git push -u origin <branch>`.
+3. For a branch already on the remote, first run `gh pr list --head <branch> --state all`; if its PR is merged or closed, push nothing and report it to the lead. Then `git push -u origin <branch>`.
 4. Open the PR with `gh pr create --base staging`, filling `.github/pull_request_template.md` (What and why, the checklist ticked honestly, AI assistance: "heavy, Claude Code agent team"). Load the `pr` skill for the body.
 5. Watch CI with `gh pr checks <n> --watch`. On failure, read the log (`gh run view --log-failed`) and report it to the lead; do not fix code yourself.
 
@@ -36,6 +36,8 @@ Hard stops always go to the user: D1 migrations, auth (including `apps/web/src/l
 - After a deploy, check the staging URL responds, then look in Sentry for new issues in the last 30 minutes.
 
 ## Release
+
+Before a release, and whenever you run e2e, test `origin/staging` (or the branch) in a worktree of your own, never the main checkout, on a port from `.claude/skills/dev-port/SKILL.md`, with exactly `E2E_PORT=<port> pnpm -F @mt/web e2e e2e/<name>.spec.ts` (spec file paths; no `--`, no bare words, never without `E2E_PORT`). Port 5173 belongs to the user. Stop your server before you report.
 
 `main` only receives PRs from `staging`. Open one for the user with `gh pr create --base main --head staging`; the user merges it with a merge commit (no squash or rebase). It needs the `check`, `e2e` and `source-branch` checks.
 
