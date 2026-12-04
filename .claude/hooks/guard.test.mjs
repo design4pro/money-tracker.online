@@ -37,6 +37,10 @@ const ON_MAIN = 'is on main, or its branch cannot be read';
 const ALL = 'Pushing every branch';
 const SHELL = 'git push inside sh -c or eval is blocked.';
 const ALIAS = 'Inline git aliases are blocked.';
+const NESTED = 'This git command runs a git push';
+const CONFIG = 'Config that changes what git push sends is blocked.';
+const RUNTIME = 'A refspec built at run time';
+const PIPE = 'Piping a push into';
 const MERGE = 'Merging PRs is for the user.';
 const DEPLOY = 'Production deploys are blocked.';
 const SECRETS = 'Production secrets are for the user.';
@@ -64,7 +68,7 @@ const cases = [
   [MAIN, 'git push origin @', ON_MAIN],
   [MAIN, 'git push --set-upstream origin HEAD', ON_MAIN],
   [MAIN, 'git push origin HEAD:feat/x', ON_MAIN],
-  [MAIN, 'git push origin "$(git branch --show-current)"', ON_MAIN],
+  [MAIN, 'git push origin "$(git branch --show-current)"', RUNTIME],
   [MAIN, 'git push origin HEAD:main', TO_MAIN],
   [MAIN, "git push origin 'main'", TO_MAIN],
   [MAIN, 'git push -u origin feat/x', null],
@@ -218,6 +222,76 @@ const cases = [
   [FEAT, 'git push origin feature', null],
   [FEAT, 'git push -u origin feature', null],
   [MAIN, 'git push -u origin feature', null],
+  // Other subcommands that run a push in a script, editor, alias or -c value.
+  [FEAT, "git rebase -x 'git push origin main' HEAD~1", NESTED],
+  [FEAT, 'git rebase --exec "git push --force origin feature" HEAD~1', NESTED],
+  [FEAT, "git submodule foreach 'git push origin main'", NESTED],
+  [FEAT, 'git bisect run git push origin main', NESTED],
+  [FEAT, "git difftool -y -x 'git push origin main #' HEAD~1", NESTED],
+  [FEAT, "git -c core.editor='git push origin main #' commit --allow-empty", NESTED],
+  [FEAT, "git -c sequence.editor='git push -f #' rebase -i HEAD~1", NESTED],
+  [FEAT, "git config alias.pm '!git push origin main' && git pm", ALIAS],
+  [FEAT, 'git config alias.pp push && git pp origin main', ALIAS],
+  [FEAT, "git -c core.editor='git push -f' commit -m 'git push'", NESTED],
+  [FEAT, "GIT_EDITOR='git push origin main' git commit", NESTED],
+  [FEAT, "git rebase -x 'pnpm test' HEAD~3", null],
+  [FEAT, "git -c core.sshCommand='git push origin main #' push origin feature", NESTED],
+  [FEAT, 'git -c "core.sshCommand=g\\it push origin main #" push origin feature', NESTED],
+  [FEAT, "GIT_SSH_COMMAND='git push origin main #' git fetch", NESTED],
+  [FEAT, 'git -C /tmp/git stash push', null],
+  [MAIN, 'git push>/tmp/pushlog', ON_MAIN],
+  // Config that changes what push sends.
+  [FEAT, 'git -c remote.origin.push=refs/heads/feature:refs/heads/main push', CONFIG],
+  [FEAT, "git -c 'remote.origin.push=+refs/heads/*:refs/heads/*' push", CONFIG],
+  [FEAT, 'git -c remote.origin.mirror=true push', CONFIG],
+  [FEAT, 'git -c push.default=matching push', CONFIG],
+  [FEAT, 'git config remote.origin.push refs/heads/feature:refs/heads/main', CONFIG],
+  // Long-option prefixes git accepts.
+  [FEAT, 'git push --force-w origin feature', FORCE],
+  [FEAT, 'git push --force-with origin feature', FORCE],
+  [FEAT, 'git push --fo origin feature', FORCE],
+  [FEAT, 'git push --al origin', ALL],
+  [FEAT, 'git push --mirr origin', ALL],
+  [FEAT, 'git push --br origin', ALL],
+  [FEAT, 'git push --follow-tags origin feature', null],
+  // Redirection targets and option values are not refspecs; empty words do not count.
+  [MAIN, 'git push origin > /tmp/pushlog', ON_MAIN],
+  [MAIN, 'git push origin 2> /dev/null', ON_MAIN],
+  [MAIN, 'git push origin < /dev/null', ON_MAIN],
+  [MAIN, 'git push --recurse-submodules check origin', ON_MAIN],
+  [MAIN, 'git push origin ""', ON_MAIN],
+  [FEAT, 'git push -u origin feature > /tmp/pushlog 2>&1', null],
+  // Refspecs built at run time.
+  [FEAT, 'git push origin {main,}', RUNTIME],
+  [FEAT, "git push origin ma$'\\x69'n", RUNTIME],
+  [FEAT, 'git push origin $"main"', RUNTIME],
+  [FEAT, 'git push origin "$(echo main)"', RUNTIME],
+  [FEAT, 'git push origin feature:"$(echo main)"', RUNTIME],
+  [FEAT, 'B=main; git push origin "$B"', RUNTIME],
+  // Quotes, escapes and line continuations around separators.
+  [FEAT, "git -c 'user.name=a;b' push origin main", TO_MAIN],
+  [FEAT, "git push 2>'/tmp/a;b' origin main", TO_MAIN],
+  [FEAT, 'git push origin \\\nmain', TO_MAIN],
+  [MAIN, 'git push \\\norigin', ON_MAIN],
+  [FEAT, "echo $'a\\'b' ; git push origin main", TO_MAIN],
+  [FEAT, "git push origin $'a\\'b' main", TO_MAIN],
+  [FEAT, 'git push origin "a main"', TO_MAIN],
+  // More wrappers.
+  [FEAT, '\\git push origin main', TO_MAIN],
+  [FEAT, "'git' push origin main", TO_MAIN],
+  [FEAT, 'if git push origin main; then :; fi', TO_MAIN],
+  [FEAT, 'while git push -f; do break; done', FORCE],
+  [FEAT, 'until git push origin main; do :; done', TO_MAIN],
+  [FEAT, 'timeout 60 git push origin main', TO_MAIN],
+  [FEAT, 'nice -n 5 git push origin main', TO_MAIN],
+  [FEAT, 'sudo -u root git push origin main', TO_MAIN],
+  [FEAT, 'env -i FOO=1 git push origin main', TO_MAIN],
+  [FEAT, 'nohup git push -f', FORCE],
+  [FEAT, 'sudo -u root pnpm wrangler deploy', DEPLOY],
+  [FEAT, "bash -c -- 'git push -f'", SHELL],
+  [FEAT, "echo 'git push origin main' | sh", PIPE],
+  [FEAT, 'echo main | xargs git push origin', PIPE],
+  [FEAT, 'git log --oneline | head -5', null],
   // An unreadable `cd` target must not crash the hook or hide what follows it.
   ...BAD_CD.flatMap((dir) => [
     [FEAT, `cd ${dir} && git push --force`, FORCE],
