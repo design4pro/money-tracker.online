@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // PreToolUse guard for Bash and Agent: blocks what only the user may do (production deploys and secrets, remote
 // production D1, pushes to main or staging, force pushes and remote branch deletes, PR merges outside the gate,
-// destructive git in a primary checkout, wrangler deletes, GitHub admin writes, secret file reads) and Agent calls with
-// worktree isolation. It is a guardrail against mistakes, not a sandbox: see "Known limits" in docs/agents/README.md.
-// Exit code 2 blocks the call and shows the reason to the agent. Any error inside the hook also blocks.
+// destructive git in a primary checkout, wrangler deletes, gh commands off its reviewed list, secret file reads) and
+// Agent calls with worktree isolation. It is a guardrail against mistakes, not a sandbox: see "Known limits" in
+// docs/agents/README.md. Exit code 2 blocks the call and shows the reason to the agent. Any error inside the hook also
+// blocks.
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -13,6 +14,8 @@ const block = (reason) => {
   process.stderr.write(`Blocked by .claude/hooks/guard.mjs: ${reason}\n`);
   process.exit(2);
 };
+// Ends every reason for an action that is the user's, so the agent can tell the user how to run it.
+const user = (reason) => `${reason} You can run it yourself with \`! <command>\``;
 
 try {
   const input = JSON.parse(
@@ -44,31 +47,114 @@ try {
       )
       .filter(Boolean);
 
-  // Splits on && || ; | newline and a bare & (not the & of 2>&1, >& or &>), and drops a leading ( { ! and a trailing ) &.
-  // Both a plain split and one that joins backslash-newline and skips quoted separators are checked, so a quote the
-  // scanner misreads can only add segments, never hide one.
-  function split(text) {
-    return [...scan(text), ...tidy(text.split(/&&|\|\||;|\||(?<![<>])&(?!>)|\n/))];
+  // A heredoc whose opening line runs a shell, xargs, eval or source executes its body, quoted or not.
+  const RUNNER = /(^|[\s|;&(`])(?:\S*\/)?((?:ba|da|k|z)?sh|xargs|eval|source|\.)(?=$|[\s|;&)<])/;
+
+  // Reads the shell quoting of one text. inert[i] is 1 inside a closed '…' or $'…' string and 2 in the body and end
+  // line of a heredoc with a quoted delimiter (<<'X', <<"X", <<\X) whose opening line runs no shell: text there never
+  // runs. top[i] is 1 outside quotes, substitutions and heredoc bodies. subs holds the text of each $(…), <(…), >(…)
+  // and backtick substitution, including those in unquoted heredoc bodies. An unclosed quote or an unterminated heredoc
+  // stays live text, so a misread can only add commands to check.
+  function lex(s) {
+    const n = s.length;
+    const inert = new Uint8Array(n);
+    const top = new Uint8Array(n);
+    const subs = [];
+    const stack = [];
+    const pending = [];
+    let lineStart = 0;
+    for (let i = 0; i < n; i++) {
+      const c = s[i];
+      const cur = stack.at(-1);
+      if (!cur) top[i] = 1;
+      if (c === '\\') {
+        i++;
+        continue;
+      }
+      if (cur?.kind === '"') {
+        if (c === '"') stack.pop();
+        else if (c === '$' && s[i + 1] === '(') stack.push({ kind: '(', start: i++ + 2, depth: 0 });
+        else if (c === '`') stack.push({ kind: '`', start: i + 1 });
+        continue;
+      }
+      if (c === "'") {
+        let j = i + 1;
+        if (s[i - 1] === '$') while (j < n && s[j] !== "'") j += s[j] === '\\' ? 2 : 1;
+        else j = s.indexOf("'", j);
+        if (j >= 0 && j < n) {
+          inert.fill(1, i, j + 1);
+          i = j;
+        }
+      } else if (c === '"') stack.push({ kind: '"' });
+      else if (c === '`' && cur?.kind === '`') subs.push(s.slice(stack.pop().start, i));
+      else if (c === '`') stack.push({ kind: '`', start: i + 1 });
+      else if (/[$<>]/.test(c) && s[i + 1] === '(') stack.push({ kind: '(', start: i++ + 2, depth: 0 });
+      else if (cur?.kind === '(' && c === '(') cur.depth++;
+      else if (cur?.kind === '(' && c === ')' && cur.depth-- === 0) subs.push(s.slice(stack.pop().start, i));
+      else if (c === '#' && (i === 0 || /[\s;&|(]/.test(s[i - 1]))) i = (s.indexOf('\n', i) + 1 || n + 1) - 2;
+      else if (c === '<' && s[i + 1] === '<' && s[i - 1] !== '<' && s[i + 2] !== '<') {
+        const m = /^(-?)[ \t]*([^\s;&|<>()]+)/.exec(s.slice(i + 2));
+        if (m) pending.push({ delim: m[2].replace(/['"\\]/g, ''), quoted: /['"\\]/.test(m[2]), dash: m[1] === '-' });
+        if (m) i += 1 + m[0].length;
+      } else if (c === '\n' && pending.length) {
+        const runs = RUNNER.test(s.slice(lineStart, i));
+        let p = i + 1;
+        for (const h of pending.splice(0)) {
+          let end = -1;
+          for (let q = p; end < 0 && q <= n; q = s.indexOf('\n', q) + 1 || n + 1) {
+            const line = s.slice(q, s.indexOf('\n', q) < 0 ? n : s.indexOf('\n', q));
+            if ((h.dash ? line.replace(/^\t+/, '') : line) === h.delim) end = q + line.length;
+          }
+          const stop = end < 0 ? n : end;
+          if (h.quoted && end >= 0 && !runs) inert.fill(2, p, stop);
+          else
+            for (const m of s.slice(p, stop).matchAll(/\$\(|[<>]\(|`/g))
+              subs.push(enclosed(s.slice(p + m.index + m[0].length, stop), m[0] === '`' ? '`' : ')'));
+          p = stop + 1;
+        }
+        i = p - 2;
+      } else if (c === '\n') lineStart = i + 1;
+    }
+    for (const open of stack) if (open.kind !== '"') subs.push(s.slice(open.start));
+    return { inert, top, subs };
   }
 
-  // The quote-aware split alone, in command order.
-  function scan(text) {
-    const s = text.replace(/\\\n/g, '');
+  // Splits on ; | newline and a bare & (so && and || too, not the & of 2>&1, >& or &>) where pick(i) allows, takes the
+  // parts from fill (the text with quoted heredoc bodies blanked), and drops a leading ( { ! and a trailing ) &.
+  function cut(text, fill, pick) {
     const parts = [];
-    let quote = ''; // ', " or $' (the last two take backslash escapes)
     let start = 0;
-    for (let i = 0; i < s.length; i++) {
-      const c = s[i];
-      if (c === '\\' && quote !== "'") i++;
-      else if (quote) quote = c === quote.at(-1) ? '' : quote;
-      else if (c === "'" || c === '"') quote = c === "'" && s[i - 1] === '$' ? "$'" : c;
-      else if (/[;|\n]/.test(c) || (c === '&' && !/[<>]/.test(s[i - 1] ?? '') && s[i + 1] !== '>')) {
-        parts.push(s.slice(start, i));
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      const sep = /[;|\n]/.test(c) || (c === '&' && !/[<>]/.test(text[i - 1] ?? '') && text[i + 1] !== '>');
+      if (sep && pick(i)) {
+        parts.push(fill.slice(start, i));
         start = i + 1;
       }
     }
-    parts.push(s.slice(start));
+    parts.push(fill.slice(start));
     return tidy(parts);
+  }
+  const blank = ({ text, lx }) => text.replace(/[^]/g, (ch, i) => (lx.inert[i] === 2 ? ' ' : ch));
+  // The outer commands only, in order.
+  const scan = (x) => cut(x.text, blank(x), (i) => x.lx.top[i]);
+  // Every separator outside a single-quoted string or a quoted heredoc body counts too (inside double quotes, $(…) and
+  // unquoted heredoc bodies), so a PR body in double quotes is still read line by line.
+  const split = (x) => [...scan(x), ...cut(x.text, blank(x), (i) => !x.lx.inert[i])];
+
+  // Pipelines (split on && || ; newline outside inert text): [text, text with inert characters masked].
+  function pipelines(x) {
+    const fill = blank(x);
+    const mask = x.text.replace(/[^]/g, (ch, i) => (x.lx.inert[i] ? '_' : ch));
+    const out = [];
+    let start = 0;
+    for (let i = 0; i <= x.text.length; i++) {
+      const len = /^(&&|\|\|)/.test(mask.slice(i, i + 2)) ? 2 : /[;\n]/.test(mask[i] ?? '') ? 1 : 0;
+      if (len || i === x.text.length) out.push([fill.slice(start, i), mask.slice(start, i)]);
+      if (len) i += len - 1;
+      if (len) start = i + 1;
+    }
+    return out;
   }
 
   // Shell words with quotes and backslash escapes removed. An unclosed quote runs to the end.
@@ -114,30 +200,31 @@ try {
     return rest;
   }
 
-  // Commands inside $(…), <(…), backticks, sh -c '…' and eval are checked too. A git push or a gh merge or approval
-  // inside sh -c or eval, or piped into a shell or xargs, is blocked outright, since its quoting cannot be read reliably.
+  // Commands inside $(…), <(…), backticks, sh -c '…' and eval are checked too, each text read for its own quoting, so a
+  // substitution inside a single-quoted string or a quoted heredoc body does not count. A git push or a gh merge or
+  // approval inside sh -c or eval, or piped into a shell or xargs, is blocked outright, since its quoting cannot be read
+  // reliably.
   const GH_MERGE = /\bgh\b[\s\S]*\b(merge|approve|mergePullRequest|enablePullRequestAutoMerge)\b/;
-  const texts = [command];
-  for (const m of command.matchAll(/\$\(|[<>]\(|`/g))
-    texts.push(enclosed(command.slice(m.index + m[0].length), m[0] === '`' ? '`' : ')'));
-  for (const m of command.matchAll(/\b(?:(?:ba|da|k|z)?sh(?:\s+[^\s;&|]+)*?\s+-[a-z]*c[a-z]*|(eval))\s+/g)) {
-    const rest = command.slice(m.index + m[0].length);
-    const script = m[1] ? rest.split('\n')[0] : (words(rest).find((w) => !w.startsWith('-')) ?? '');
-    if (/\bgit\b/.test(script) && /\bpush\b/.test(script))
-      block('git push inside sh -c or eval is blocked. Run the git push directly so the guard can check it.');
-    if (GH_MERGE.test(script)) block('gh merges and approvals inside sh -c or eval are blocked.');
-    texts.push(script);
-    // eval joins its words and runs them, so `eval 'git reset --hard'` runs git reset --hard.
-    if (m[1]) texts.push(words(script).join(' '));
+  const texts = [];
+  const queue = [command.replace(/\\\n/g, '')];
+  while (queue.length) {
+    if (texts.length > 200) block('The command nests too many substitutions for the guard to read. Split it up.');
+    const text = queue.shift();
+    const lx = lex(text);
+    texts.push({ text, lx });
+    queue.push(...lx.subs);
+    for (const m of text.matchAll(/\b(?:(?:ba|da|k|z)?sh(?:\s+[^\s;&|]+)*?\s+-[a-z]*c[a-z]*|(eval))\s+/g)) {
+      if (lx.inert[m.index]) continue;
+      const rest = text.slice(m.index + m[0].length);
+      const script = m[1] ? rest.split('\n')[0] : (words(rest).find((w) => !w.startsWith('-')) ?? '');
+      if (/\bgit\b/.test(script) && /\bpush\b/.test(script))
+        block('git push inside sh -c or eval is blocked. Run the git push directly so the guard can check it.');
+      if (GH_MERGE.test(script)) block('gh merges and approvals inside sh -c or eval are blocked.');
+      queue.push(script);
+      // eval joins its words and runs them, so `eval 'git reset --hard'` runs git reset --hard.
+      if (m[1]) queue.push(words(script).join(' '));
+    }
   }
-  for (const pipeline of command.replace(/\\\n/g, '').split(/&&|\|\||;|\n/))
-    if (
-      /\|(?:[^|]*[\s/])?(?:(?:ba|da|k|z)?sh|xargs)(?=[\s|]|$)/.test(pipeline) &&
-      (/\bpush\b/.test(pipeline) || GH_MERGE.test(pipeline))
-    )
-      block(
-        'Piping a push or gh merge into sh, bash, zsh or xargs is blocked. Run it directly so the guard can check it.',
-      );
   const segments = new Set(texts.flatMap(split));
 
   // The folders each cd or pushd in this call moves to, in order, for the primary-checkout check; null when a target is
@@ -181,7 +268,7 @@ try {
 
   function check(s) {
     const t = words(s);
-    const secret = checkSecrets(t);
+    const secret = checkSecrets(words(literalGlobs(s)), t);
     if (secret) return secret;
     let i = t.findIndex((w) => !/^\w+=/.test(w));
     if (WRAPPER.test(t[i] ?? '')) i = t.findIndex((w, k) => k > i && TOOL.test(w));
@@ -190,19 +277,19 @@ try {
     if (
       (tool === 'gh' && (/^\S*\s*gh\s+pr\s+merge\b/.test(s.trim()) || (t[i + 1] === 'pr' && t[i + 2] === 'merge'))) ||
       (g[0] === 'pr' && g[1] === 'merge')
-    )
-      return mergeGate();
+    ) {
+      const gate = mergeGate();
+      return gate && user(gate);
+    }
     if (g[0] === 'pr' && g[1] === 'review' && t.some((w) => /^(--approve|-[a-zA-Z]*a[a-zA-Z]*)(=|$)/.test(w)))
-      return 'Approving PRs is for the user.';
+      return user('Approving PRs is for the user.');
     if (g[0] === 'api' && /pulls\/[^/\s]+\/merge\b|mergePullRequest|enablePullRequestAutoMerge/i.test(s))
-      return 'Merging through gh api is for the user. Agents merge with the gated gh pr merge only.';
-    if (g[0] === 'alias' && /^(set|import)$/.test(g[1] ?? '')) return 'gh alias set and import are blocked.';
+      return user('Merging through gh api is for the user. Agents merge with the gated gh pr merge only.');
+    if (g[0] === 'alias' && /^(set|import)$/.test(g[1] ?? '')) return user('gh alias set and import are blocked.');
     if (g[0] === 'pr' && g[1] === 'edit' && t.some((w) => /^(--base(=|$)|-B)/.test(w)))
-      return "Changing a PR's base is for the user.";
-    if (GH_ADMIN.get(g[0])?.test(g[1] ?? ''))
-      return `gh ${g[0]} ${g[1]} is a GitHub admin write (workflows, secrets, variables, repo settings, releases); it is for the user.`;
+      return user("Changing a PR's base is for the user.");
     if (g[0] === 'auth' && (g[1] === 'token' || (g[1] === 'status' && t.some((w) => /^(-t|--show-token)$/.test(w)))))
-      return 'Printing the gh token is blocked.';
+      return user('Printing the gh token is blocked.');
     const raw = s.trim().split(/\s+/);
     const at = raw.findIndex((w) => /(^|\/)gh$/.test(w.replace(/['"\\]/g, '')));
     const unquoted = (w) => w.replace(/'[^']*('|$)|"[^"]*("|$)/g, ''); // an unclosed quote was cut at a separator
@@ -210,21 +297,52 @@ try {
       return 'gh with $, a backtick or a glob in its first three words is blocked. Write the gh command plainly.';
     const api = g[0] === 'api' && checkApi(t, g);
     if (api) return api;
+    // gh as the command runs only reviewed subcommands; gh later in a segment (find -exec, an unknown wrapper) is held
+    // to the same list when its next word is a gh command.
+    const ghRuns = /(^|\/)gh$/.test(t[commandIndex(t)] ?? '') || GH_COMMANDS.test(g[0] ?? '');
+    if (ghRuns && g.length && g[0] !== 'api' && !GH_OK.get(g[0])?.test(g[1] ?? ''))
+      return user(
+        `gh ${g.slice(0, 2).join(' ')} is not on the guard's list of reviewed gh commands, so it is for the user. Agents run gh pr create, view, list, diff, checks, comment, ready, edit and the gated merge; gh run view, list, watch and rerun; gh api GETs; gh repo view, auth status, issue view and list, release view, workflow view and list.`,
+      );
     if (!tool) return null;
     if (tool === 'git') return checkGit(s, t);
     if (tool === 'gh') return null;
     return checkCloudflare(s);
   }
 
-  // gh subcommands that change workflows, secrets, variables, repo settings or releases.
-  const GH_ADMIN = new Map([
-    ['workflow', /^(run|enable|disable)$/],
-    ['secret', /^(set|delete|remove)$/],
-    ['variable', /^(set|delete|remove)$/],
-    ['repo', /^(delete|edit|rename|archive|unarchive|transfer)$/],
-    ['release', /^(create|edit|delete|delete-asset|upload)$/],
-    ['ruleset', /^(create|edit|delete)$/],
+  // The gh subcommands agents run. Everything else (admin writes, keys, extensions, aliases, deletes, new commands) is
+  // the user's.
+  const GH_OK = new Map([
+    ['pr', /^(create|view|list|diff|checks|comment|ready|edit|merge)$/],
+    ['run', /^(view|list|watch|rerun)$/],
+    ['repo', /^view$/],
+    ['auth', /^status$/],
+    ['issue', /^(view|list)$/],
+    ['release', /^view$/],
+    ['workflow', /^(view|list)$/],
   ]);
+  const GH_COMMANDS =
+    /^(agent-task|alias|api|attestation|auth|browse|cache|co|codespace|completion|config|copilot|extensions?|ext|gist|gpg-key|issue|label|org|pr|preview|project|release|repo|ruleset|rs|run|search|secret|ssh-key|status|variable|workflow)$/;
+
+  // The index of the command word: past env assignments and wrappers (sudo, env, timeout, nice, xargs, …) with their
+  // options and option values.
+  function commandIndex(t) {
+    let i = 0;
+    while (i < t.length) {
+      if (/^\w+=/.test(t[i])) i++;
+      else if (WRAPPER.test(t[i]) || /^(?:\S*\/)?xargs$/.test(t[i]))
+        for (i++; i < t.length && (t[i].startsWith('-') || /^\d+(\.\d+)?[smhd]?$/.test(t[i])); i++) {
+          if (
+            /^(-[ugnILPsdEkCt]|--(user|group|signal|kill-after|max-args|replace|max-lines|max-procs|delimiter))$/.test(
+              t[i],
+            )
+          )
+            i++;
+        }
+      else return i;
+    }
+    return i;
+  }
 
   // gh api: GET reads only (no other method, no fields or --input), and GraphQL only as one literal query without a
   // mutation.
@@ -240,68 +358,94 @@ try {
     if (g.includes('graphql')) {
       const query = fields.filter((f) => /^(-[fF] ?|--(raw-)?field[ =])query=/.test(f));
       if (query.length !== 1 || fields.some((f) => /^--input/.test(f)) || /[$`]|^[^=]*=@|mutation/i.test(query[0]))
-        return "gh api graphql needs one literal query (-f query='…') without $, backticks, a file or a mutation. Mutations are for the user.";
+        return user(
+          "gh api graphql needs one literal query (-f query='…') without $, backticks, a file or a mutation. Mutations are for the user.",
+        );
       return null;
     }
     const writes = (method && !/^get$/i.test(method)) || fields.length > 0;
     const PATHS = /pulls\/[^/]+(\/.*(merge|reviews)|\/?$)|(^|\/)merges\b|git\/refs\b/;
     if (writes && t.some((w) => !w.includes('=') && (PATHS.test(w) || /[$`]/.test(w))))
-      return 'gh api writes to merges, reviews, PRs or refs are for the user. Use gh pr commands.';
+      return user('gh api writes to merges, reviews, PRs or refs are for the user. Use gh pr commands.');
     if (writes)
-      return 'gh api writes are for the user: agents call gh api as a GET, with no -X other than GET and no -f, -F, --field, --raw-field or --input. Use gh pr commands for PR comments.';
+      return user(
+        'gh api writes are for the user: agents call gh api as a GET, with no -X other than GET and no -f, -F, --field, --raw-field or --input. Use gh pr commands for PR comments.',
+      );
     return null;
   }
 
-  // Secret files: .dev.vars and .env files (not *.example, *.sample, *.template), the gh and wrangler logins, ssh keys.
+  // Secret files, in any case: .dev.vars* and .env* (not *.example, *.sample, *.template), the gh and wrangler logins,
+  // ssh keys.
   const SECRET =
-    /(^|\/)\.(dev\.vars|env)(\.[\w-]+)*$|\.config\/gh\/hosts\.ya?ml$|(^|\/)\.wrangler\/config\/|(^|\/)\.ssh\//;
-  const READER =
-    /^(?:\S*\/)?(cat|tac|nl|head|tail|less|more|bat|grep|egrep|fgrep|rg|ag|awk|gawk|sed|cut|strings|xxd|od|hexdump|base64|diff|cp|source|\.)$/;
+    /(^|\/)\.(dev\.vars|env)[\w.-]*$|\.config\/gh\/hosts\.ya?ml$|(^|\/)\.wrangler\/config\/|(^|\/)\.ssh\//i;
+  // Quoted * ? [ do not glob (a jq filter such as '.[].n'), so they become \u0001 before the glob check, except in the
+  // value of a pattern option (find -name, rg -g), which the tool globs itself.
+  const literalGlobs = (s) => s.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, (q) => q.replace(/[*?[]/g, '\u0001'));
+  // Brace expansion, so {.dev.vars,x} names .dev.vars.
+  const braces = (w, depth = 0) => {
+    const m = /\{([^{}]*,[^{}]*)\}/.exec(w);
+    if (!m || depth > 4) return [w];
+    return m[1].split(',').flatMap((x) => braces(w.slice(0, m.index) + x + w.slice(m.index + m[0].length), depth + 1));
+  };
   // A path that names a secret file, or a glob whose fixed start could expand to one (.dev.v*, .e*, .*).
   function isSecret(word) {
-    if (SECRET.test(word)) return !/\.(example|sample|template)$/.test(word);
-    const base = word.slice(word.lastIndexOf('/') + 1);
-    const glob = base.search(/[*?[]/);
-    const fixed = glob < 0 ? '' : base.slice(0, glob);
-    return fixed.startsWith('.') && ['.dev.vars', '.env'].some((n) => n.startsWith(fixed) || fixed.startsWith(n));
+    return braces(word).some((w) => {
+      if (SECRET.test(w)) return !/\.(example|sample|template)$/i.test(w);
+      const base = w.slice(w.lastIndexOf('/') + 1).toLowerCase();
+      const glob = base.search(/[*?[]/);
+      const fixed = glob < 0 ? '' : base.slice(0, glob);
+      return fixed.startsWith('.') && ['.dev.vars', '.env'].some((n) => n.startsWith(fixed) || fixed.startsWith(n));
+    });
   }
 
-  // Blocks a reader (cat, grep, cp, source, ...) given a secret file, directly, after a wrapper, or run by find or
-  // xargs; a < redirect from one; and a variable set to one. Write targets (> file, cp's destination) and the pattern
-  // of grep, rg, sed and awk do not count.
+  // Blocks any argument (or --option=value) that names a secret file, a < redirect from one and a variable set to one,
+  // unless the command is ls, test, [, stat or rm, cp with the secret file only as its destination, or git commit with
+  // it only in the -m text. Output redirect targets (> file) and the pattern of grep, rg, ag, sed and awk do not count.
   const SECRET_READ =
     'Reading secret files (.dev.vars, .env, gh, wrangler or ssh credentials) is blocked. Ask the user for key names, or use .dev.vars.example.';
-  function checkSecrets(t) {
-    const reason = SECRET_READ;
-    const plain = (w) => w.replace(/^\d*</, '');
-    if (t.some((w, k) => (/^\d*<$/.test(w) && isSecret(t[k + 1] ?? '')) || (/^\d*<[^<]/.test(w) && isSecret(plain(w)))))
+  function checkSecrets(masked, raw) {
+    const reason = user(SECRET_READ);
+    const t = masked.map((w, k) =>
+      /^(-i?(name|path|wholename)|-g|--i?glob|--include)$/.test(raw[k - 1]) ? raw[k] : w,
+    );
+    const plain = (w) => w.replace(/^\d*<>?/, '');
+    if (
+      t.some((w, k) => (/^\d*<>?$/.test(w) && isSecret(t[k + 1] ?? '')) || (/^\d*<[^<]/.test(w) && isSecret(plain(w))))
+    )
       return reason;
     if (t.some((w) => /^\w+=./.test(w) && isSecret(w.replace(/^\w+=/, '')))) return reason;
-    const i = t.findIndex((w) => !/^\w+=/.test(w));
-    if (i < 0) return null;
-    let r = -1;
-    let all = false;
-    if (READER.test(t[i])) r = i;
-    else if (/^(?:\S*\/)?rtk$/.test(t[i]) && t[i + 1] === 'read') r = i + 1;
-    else if (WRAPPER.test(t[i]) || /^(?:\S*\/)?(xargs|find|fd)$/.test(t[i])) {
-      r = t.findIndex((w, k) => k > i && READER.test(w));
-      all = !WRAPPER.test(t[i]);
-    }
-    if (r < 0) return null;
-    if (all && t.some(isSecret)) return reason;
-    const tool = t[r].replace(/^.*\//, '');
+    const c = commandIndex(t);
+    const name = (t[c] ?? '').replace(/^.*\//, '');
     const args = [];
-    for (let k = r + 1; k < t.length; k++) {
+    for (let k = c + 1; k < t.length; k++) {
       if (/^(\d*|&)>>?\|?$/.test(t[k])) k++;
       else if (/^(\d*|&)>/.test(t[k])) continue;
-      else if (/^(-e|--regexp)$/.test(t[k]) && /^(e|f)?grep$|^(rg|ag|sed)$/.test(tool)) k++;
-      else args.push(plain(t[k]));
+      else if (/^(-e|--regexp)$/.test(t[k]) && /^(e|f)?grep$|^(rg|ag|sed)$/.test(name)) k++;
+      else args.push(t[k]);
     }
-    const positional = args.filter((w) => !w.startsWith('-'));
-    if (/^(e|f)?grep$|^(rg|ag|sed|awk|gawk)$/.test(tool) && !t.some((w) => /^(-e|-f|--regexp|--file)(=|$)/.test(w)))
-      positional.shift();
-    if (tool === 'cp' && !t.some((w) => /^(-t|--target-directory)(=|$)/.test(w))) positional.pop();
-    return positional.some(isSecret) ? reason : null;
+    const pattern = args.findIndex((w) => !w.startsWith('-'));
+    if (/^(e|f)?grep$|^(rg|ag|sed|awk|gawk)$/.test(name) && !t.some((w) => /^(-e|-f|--regexp|--file)(=|$)/.test(w)))
+      args.splice(pattern, pattern < 0 ? 0 : 1);
+    const named = (w) => isSecret(w.startsWith('-') ? w.replace(/^[^=]*=?/, '') : w);
+    if (!args.some(named) || /^(ls|test|\[\[?|stat|rm)$/.test(name)) return null;
+    // cp: everything but the last positional (the destination) is read.
+    if (name === 'cp' && !t.some((w) => /^(-t|--target-directory)(=|$)/.test(w))) {
+      const last = args.findLastIndex((w) => !w.startsWith('-'));
+      if (!args.some((w, k) => k !== last && named(w))) return null;
+    }
+    // git commit: the secret name is only in -m or --message text.
+    if (name === 'git') {
+      let k = 0;
+      while (k < args.length && args[k].startsWith('-')) k += GIT_VALUE_OPTS.has(args[k]) ? 2 : 1;
+      const sub = args[k];
+      const rest = args.slice(0, k);
+      for (k++; k < args.length; k++) {
+        if (/^(-[a-zA-Z]*m|--message)$/.test(args[k])) k++;
+        else if (!/^(-[a-zA-Z]*m.|--message=)/.test(args[k])) rest.push(args[k]);
+      }
+      if (sub === 'commit' && !rest.some(named)) return null;
+    }
+    return reason;
   }
 
   // Positional words after gh, wherever it appears in the segment (so xargs and other wrappers count), skipping -R values.
@@ -334,7 +478,7 @@ try {
     /^apps\/api\/src\/middleware\/auth\./,
     /^apps\/web\/src\/lib\/auth-client\.ts$/,
     /^packages\/db\/src\/schema\/auth\./,
-    /^(CLAUDE|NOTICE)\.md$|^LICENSE$|^\.mcp\.json$/, // agent instructions, MCP servers, licence notices
+    /^(CLAUDE|NOTICE|LICENSING)\.md$|^LICENSE$|^\.mcp\.json$/, // agent instructions, MCP servers, licence notices
     /^\.agents\//, // skills symlinked into .claude/skills
     /^legacy\//, // the read-only AGPL upstream snapshot
   ];
@@ -368,7 +512,7 @@ try {
         (f) => !/^(ADDED|MODIFIED|DELETED|CHANGED)$/.test(f.changeType) || HARD_STOPS.some((r) => r.test(f.path)),
       );
       if (stop)
-        return `Merge gate: ${stop.path} (${stop.changeType}) is a hard stop (migrations, auth, secrets or bindings, deploy or build config, .claude hooks, settings, agents or skills, .agents, CLAUDE.md, .mcp.json, legacy, NOTICE.md, LICENSE, .github, or a rename). The user merges this PR.`;
+        return `Merge gate: ${stop.path} (${stop.changeType}) is a hard stop (migrations, auth, secrets or bindings, deploy or build config, .claude hooks, settings, agents or skills, .agents, CLAUDE.md, .mcp.json, legacy, NOTICE.md, LICENSING.md, LICENSE, .github, or a rename). The user merges this PR.`;
       // The latest comment by the gh user that mentions merge-risk at all must start with exactly this line.
       const mark = pr.comments.filter((c) => c.author?.login === me && /merge-risk/i.test(c.body)).at(-1);
       if (mark?.body.split(/\r?\n/)[0] !== `<!-- merge-risk: low warn=0 sha=${pr.headRefOid} -->`)
@@ -411,6 +555,7 @@ try {
     // Skip global options to reach the subcommand, following -C and --git-dir for the branch lookup.
     let dir = cwd;
     let gitDir;
+    let workTree = false;
     const dashC = [];
     let i = at + 1;
     for (; i < t.length && t[i].startsWith('-'); i++) {
@@ -420,7 +565,8 @@ try {
         dir = resolve(dir, value);
         dashC.push(value);
       } else if (name === '--git-dir') gitDir = value;
-      else if (name !== '--work-tree') checked.push(name, value);
+      else if (name === '--work-tree') workTree = true;
+      else checked.push(name, value);
       if ((name === '-c' || name === '--config-env') && configReason(value.split('=')[0]))
         return configReason(value.split('=')[0]);
     }
@@ -457,6 +603,7 @@ try {
       const redirected = t.slice(0, at).some((w) => /^GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE)=/.test(w));
       if (
         redirected ||
+        workTree ||
         bases.some(
           (b) =>
             b === null ||
@@ -466,7 +613,9 @@ try {
             ),
         )
       )
-        return `git ${local} discards uncommitted work, so it is blocked in a primary checkout (one that is not a linked worktree), or where the checkout cannot be read. Run it in your own worktree, or ask the user.`;
+        return user(
+          `git ${local} discards uncommitted work, so it is blocked in a primary checkout (one that is not a linked worktree), in another --work-tree, or where the checkout cannot be read. Run it in your own worktree, or ask the user.`,
+        );
     }
     if (sub !== 'push') return null;
 
@@ -481,7 +630,7 @@ try {
       a.startsWith('+') ||
       isPrefixOf(a, ['force-with-lease', 'force-if-includes', 'force']);
     if (/\s(--force|-f)(\s|$)/.test(s) || /\s\+\S+/.test(s) || args.some(isForce))
-      return 'Force pushes are blocked. Push a new commit instead.';
+      return user('Force pushes are blocked. Push a new commit instead.');
     // Refspecs: non-empty words that are not options or option values.
     const refs = [];
     for (let k = 0; k < args.length; k++) {
@@ -492,7 +641,9 @@ try {
       args.some((a) => isPrefixOf(a, ['all', 'mirror', 'branches'])) ||
       refs.some((a) => a.includes('*') || /^\+?:$/.test(a))
     )
-      return 'Pushing every branch (--all, --mirror, --branches, a glob or ":") is blocked because it can update main. Push one branch by name.';
+      return user(
+        'Pushing every branch (--all, --mirror, --branches, a glob or ":") is blocked because it can update main. Push one branch by name.',
+      );
     // The words after the first "push" token with quotes stripped, as the previous hook read them, also count.
     const tokens = s.split(/\s+/);
     const loose = tokens
@@ -503,20 +654,22 @@ try {
       .flatMap((a) => a.split(/\s+/))
       .filter((a) => !a.startsWith('-'));
     const target = plain.map((a) => /(^|:)(refs\/)?(heads\/)?(main|staging)$/.exec(a)?.[4]).find(Boolean);
-    if (target) return `Pushing to ${target} is blocked. Push the feature branch and open a PR.`;
+    if (target) return user(`Pushing to ${target} is blocked. Push the feature branch and open a PR.`);
     if (refs.some((a) => /[$`{]/.test(a)))
       return 'A refspec built at run time ($, a backtick or {…}) is blocked. Write the branch name.';
     if (
       args.some((a) => /^-[a-zA-Z]*d[a-zA-Z]*$/.test(a) || isPrefixOf(a, ['delete'])) ||
       refs.some((a) => /^:./.test(a))
     )
-      return 'Deleting a remote branch (push --delete, -d or :<branch>) is for the user.';
+      return user('Deleting a remote branch (push --delete, -d or :<branch>) is for the user.');
     // Pushes the current branch: no refspec, or HEAD or @ (with or without :<dst>).
     const pushesCurrent =
       refs.length < 2 || loose.length < 2 || plain.some((a) => /^(head|@)(:|$)/i.test(a) || /[$`]/.test(a));
     const branch = pushesCurrent ? currentBranch(dir, gitDir) : '';
     if (/^(main|staging)$/.test(branch))
-      return `${dir} is on ${branch}, or its branch cannot be read (cd is not followed; git -C is). Push the branch by name: git push -u origin <branch>.`;
+      return user(
+        `${dir} is on ${branch}, or its branch cannot be read (cd is not followed; git -C is). Push the branch by name: git push -u origin <branch>.`,
+      );
     return null;
   }
 
@@ -528,9 +681,13 @@ try {
   function forceDeletes(sub, a) {
     const force = hasShort(a, 'f') || hasLong(a, ['force']);
     if (sub === 'branch' && (hasShort(a, 'D') || ((hasShort(a, 'd') || hasLong(a, ['delete'])) && force)))
-      return 'Force-deleting a branch (branch -D, --delete --force) is for the user. git branch -d deletes a merged one.';
+      return user(
+        'Force-deleting a branch (branch -D, --delete --force) is for the user. git branch -d deletes a merged one.',
+      );
     if (sub === 'worktree' && a.find((w) => !w.startsWith('-')) === 'remove' && force)
-      return 'git worktree remove --force discards uncommitted work; it is for the user. Remove a clean worktree without --force.';
+      return user(
+        'git worktree remove --force discards uncommitted work; it is for the user. Remove a clean worktree without --force.',
+      );
     return null;
   }
 
@@ -581,49 +738,68 @@ try {
   }
 
   function checkCloudflare(s) {
-    // delete among the first three positional words after wrangler (wrangler delete, d1 delete, kv namespace delete,
-    // r2 bucket delete, queues delete, ...), in any environment.
+    // delete as any non-option word after wrangler (wrangler delete, d1 delete, kv namespace delete, r2 bucket delete,
+    // queues delete, after option values too), in any environment.
     const w = words(s);
     const wr = w.findIndex((x) => /(^|\/)wrangler(@[^/\s]*)?$/.test(x));
-    if (
-      wr >= 0 &&
-      w
-        .slice(wr + 1)
-        .filter((x) => !x.startsWith('-'))
-        .slice(0, 3)
-        .includes('delete')
-    )
-      return 'wrangler deletes (Workers, D1, KV, R2, queues, ...) cannot be undone; they are for the user in every environment.';
+    if (wr >= 0 && w.slice(wr + 1).includes('delete'))
+      return user(
+        'wrangler deletes (Workers, D1, KV, R2, queues, ...) cannot be undone; they are for the user in every environment.',
+      );
     if (/\bwrangler\b/.test(s)) {
       if (/\b(deploy|versions\s+deploy|rollback)\b/.test(s) && !isStaging(s))
-        return 'Production deploys are blocked. Use --env staging (or the deploy:staging script); the user runs production.';
+        return user(
+          'Production deploys are blocked. Use --env staging (or the deploy:staging script); the user runs production.',
+        );
       if (/\bsecret(s)?\b/.test(s) && /\b(put|delete|bulk)\b/.test(s) && !isStaging(s))
-        return 'Production secrets are for the user. Use --env staging.';
+        return user('Production secrets are for the user. Use --env staging.');
       if (/\bd1\b/.test(s) && /--remote\b/.test(s) && !isStaging(s))
-        return 'Remote production D1 is blocked. Use --env staging, or --local.';
+        return user('Remote production D1 is blocked. Use --env staging, or --local.');
     }
     if (/\b(pnpm|npm|yarn)\b/.test(s) && /(^|\s)(run\s+)?deploy(\s|$)/.test(s) && !isStaging(s))
-      return 'The production deploy script is blocked. Use deploy:staging; the user runs production.';
+      return user('The production deploy script is blocked. Use deploy:staging; the user runs production.');
     return null;
   }
 
+  // Pipes, read with inert text masked. A push or gh merge piped into a shell or xargs is blocked before anything else.
+  const SHELL_PIPE = /\|(?:[^|]*[\s/])?(?:(?:ba|da|k|z)?sh|xargs)(?=[\s|]|$)/;
+  const lines = texts.flatMap(pipelines);
+  for (const [line, mask] of lines)
+    if (SHELL_PIPE.test(mask) && (/\bpush\b/.test(line) || GH_MERGE.test(line)))
+      block(
+        'Piping a push or gh merge into sh, bash, zsh or xargs is blocked. Run it directly so the guard can check it.',
+      );
   for (const s of segments) {
     const reason = check(s);
     if (reason) block(reason);
   }
-  // A secret file name piped into xargs and a reader (find … | xargs cat).
-  for (const pipeline of command.replace(/\\\n/g, '').split(/&&|\|\||;|\n/)) {
-    const parts = pipeline.split('|').map(words);
-    const xargsReads = parts.some((w) => {
-      const x = w.findIndex((v) => /(^|\/)xargs$/.test(v));
-      return x >= 0 && w.slice(x + 1).some((v) => READER.test(v));
-    });
-    if (xargsReads && parts.flat().some(isSecret)) block(SECRET_READ);
+  // In a primary checkout, anything piped into sh, bash, zsh or xargs git, whose commands the guard cannot read; and,
+  // anywhere, a secret file name piped into xargs (find … | xargs cat).
+  const RUN_PIPE = /\|(?:[^|]*[\s/])?(?:(?:ba|da|k|z)?sh|xargs(?:\s[^|]*)?\s(?:\S*\/)?git)(?=[\s|]|$)/;
+  const bases = /^\s*(cd|pushd)(\s|$)/.test(command) ? cdDirs : [cwd, ...cdDirs];
+  for (const [line, mask] of lines) {
+    if (RUN_PIPE.test(mask) && bases.some((b) => b === null || isPrimary(b)))
+      block(
+        user(
+          'Piping into sh, bash, zsh or xargs git is blocked in a primary checkout, where the guard cannot read what runs. Run the commands directly, or in your own worktree.',
+        ),
+      );
+    const parts = [];
+    let start = 0;
+    for (let i = 0; i <= mask.length; i++) {
+      if (i < mask.length && mask[i] !== '|') continue;
+      parts.push(words(literalGlobs(line.slice(start, i))));
+      start = i + 1;
+    }
+    if (parts.some((w) => w.some((v) => /(^|\/)xargs$/.test(v))) && parts.flat().some(isSecret))
+      block(user(SECRET_READ));
   }
   process.exit(0);
 } catch (error) {
   const why = typeof error?.message === 'string' ? error.message : 'unknown error';
   block(
-    `the guard failed (${why}), so the command is blocked. Check the hook input and command; if this keeps happening, ask the user.`,
+    user(
+      `the guard failed (${why}), so the command is blocked. Check the hook input and command; if this keeps happening, ask the user.`,
+    ),
   );
 }

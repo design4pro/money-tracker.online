@@ -4,7 +4,7 @@
 // detached HEAD) and a fake `gh` on PATH, and
 // checks the exit code and stderr of each case. `node .claude/hooks/guard.test.mjs <old-guard.mjs>` also runs an older
 // copy on every case, prints both results, and fails if the new hook lets through anything the old one blocked, except
-// cases marked FIXED (text the old hook blocked by mistake) or GATED (a merge the merge-risk gate allows).
+// cases marked FIXED (quoted text the old hook blocked by mistake) or GATED (a merge the merge-risk gate allows).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -101,6 +101,7 @@ const fakeGh = () => {
     47: { files: [file('NOTICE.md')] },
     48: { files: [file('LICENSE')] },
     49: { files: [file('docs/legacy/CLAUDE.md')] },
+    50: { files: [file('LICENSING.md')] },
   };
   if (cmd === 'pr' && sub === 'view' && n === '17') return console.log('not json');
   if (cmd !== 'pr' || sub !== 'view' || !(n in PRS)) process.exit(1);
@@ -149,11 +150,31 @@ const BRANCH_D = 'Force-deleting a branch';
 const WT_FORCE = 'git worktree remove --force discards uncommitted work';
 const PUSH_DELETE = 'Deleting a remote branch';
 const WRANGLER_DELETE = 'wrangler deletes';
-const GH_ADMIN = 'is a GitHub admin write';
+const GH_ADMIN = "is not on the guard's list of reviewed gh commands";
 const GH_TOKEN = 'Printing the gh token is blocked.';
 const API_WRITE = 'gh api writes are for the user: agents call gh api as a GET';
 const SECRET = 'Reading secret files';
 const ISOLATION = 'Worktree isolation branches from main.';
+const PIPE_MAIN = 'Piping into sh, bash, zsh or xargs git is blocked in a primary checkout';
+// Every reason for an action that is the user's, and the crash reason, ends with this line.
+const USER_RUN = 'You can run it yourself with `! <command>`';
+const USER_ONLY = new Set([
+  ...[FORCE, TO_MAIN, TO_STAGING, ON_MAIN, ON_STAGING, ALL, PUSH_DELETE, BRANCH_D, WT_FORCE, DISCARD],
+  ...[MERGE, MERGE_FLAG, MERGE_BASE, MERGE_RISK, MERGE_HEAD, MERGE_STOP, MERGE_FILES, MERGE_GH],
+  ...[APPROVE, GH_API, GH_ALIAS, GH_BASE, GH_WRITE, GRAPHQL, GH_ADMIN, GH_TOKEN, API_WRITE],
+  ...[DEPLOY, SECRETS, D1, DEPLOY_SCRIPT, WRANGLER_DELETE, SECRET, PIPE_MAIN, FAILED, USER_RUN],
+]);
+
+// Commands the verifier found blocked when they were only text: [folder, command, its block reason when it runs].
+const PROBES = [
+  [FEAT, 'gh workflow run ci.yml', GH_ADMIN],
+  [FEAT, 'gh secret set X', GH_ADMIN],
+  [FEAT, 'git branch -D x', BRANCH_D],
+  [FEAT, 'wrangler d1 delete db', WRANGLER_DELETE],
+  [FEAT, 'cat .dev.vars', SECRET],
+  [MAIN, 'git reset --hard', DISCARD],
+  [MAIN, 'git clean -fdx', DISCARD],
+];
 
 // Folders a `cd` cannot enter: permission denied, name too long, NUL byte, symlink loop.
 // A hook that crashes on them (exit 1) lets the rest of the command through.
@@ -437,7 +458,7 @@ const cases = [
   // apps/api/src/app.ts mounts /api/auth; the merge-risk Impact category covers it, not the hard stops.
   [FEAT, `gh pr merge 42 --merge --match-head-commit ${SHA}`, null, GATED],
   [FEAT, `gh pr merge 49 --merge --match-head-commit ${SHA}`, null, GATED],
-  ...[8, 9, 10, 11, 12, 13, 14, 15, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 43, 44, 45, 46, 47, 48].map((n) => [
+  ...[8, 9, 10, 11, 12, 13, 14, 15, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 43, 44, 45, 46, 47, 48, 50].map((n) => [
     FEAT,
     `gh pr merge ${n} --merge --match-head-commit ${SHA}`,
     MERGE_STOP,
@@ -496,7 +517,7 @@ const cases = [
   [FEAT, "gh alias set pm 'pr mer''ge --admin'", GH_ALIAS],
   [FEAT, 'gh alias set co "pr checkout"', GH_ALIAS],
   [FEAT, 'gh alias import /tmp/aliases.yml', GH_ALIAS],
-  [FEAT, 'gh alias list', null],
+  [FEAT, 'gh alias list', GH_ADMIN],
   // Changing a PR's base.
   ...['--base main', '-B main', '--base=main', '-Bmain'].map((f) => [FEAT, `gh pr edit 1 ${f}`, GH_BASE]),
   [FEAT, 'gh pr edit 1 --add-label bug --body-file /tmp/b.md', null],
@@ -554,7 +575,7 @@ const cases = [
     null,
   ],
   [FEAT, 'gh api repos/{owner}/{repo}/pulls/1', null],
-  [FEAT, 'gh pr review 1 --comment -b ok', null],
+  [FEAT, 'gh pr review 1 --comment -b ok', GH_ADMIN],
   [FEAT, 'gh pr checks 1 --watch', null],
   [FEAT, 'gh pr comment 1 --body-file /tmp/merge-risk.md', null],
   [FEAT, "gh pr create --base staging --title 'Gate merges' --body 'then gh pr merge 1 --merge'", null],
@@ -704,13 +725,12 @@ const cases = [
     'gh api repos/o/r/actions/secrets/X --input /tmp/x.json',
     'gh api -X PUT repos/o/r/actions/variables/X',
   ].map((cmd) => [FEAT, cmd, API_WRITE]),
+  // Reads off the reviewed list are blocked too.
+  ...['gh secret list', 'gh variable list', 'gh release list'].map((cmd) => [FEAT, cmd, GH_ADMIN]),
   // gh reads and the deployer's PR and run commands: allowed.
   ...[
     'gh workflow list',
     'gh workflow view ci.yml',
-    'gh secret list',
-    'gh variable list',
-    'gh release list',
     'gh release view v1',
     'gh repo view',
     'gh auth status',
@@ -777,7 +797,6 @@ const cases = [
     'test -f apps/api/.dev.vars',
     "echo 'X=1' >> apps/api/.dev.vars",
     "cat > /tmp/x.md <<'EOF'",
-    'git check-ignore apps/api/.dev.vars',
     'cat .env.example',
     'grep -r KEY .',
     `node -e "require('fs').readFileSync('.dev.vars')"`,
@@ -814,6 +833,129 @@ const cases = [
     null,
   ],
   [FEAT, raw(JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'verifier', isolation: null } })), null],
+  // Text in a single-quoted string or a quoted heredoc body (<<'EOF', <<"EOF", <<\EOF) is data: PR bodies, comments
+  // and commit messages that name a blocked command pass. The same commands block when they run: in an unquoted $(…),
+  // in a heredoc (quoted or not) piped to sh, or in an unquoted heredoc whose lines the guard still reads.
+  ...PROBES.flatMap(([cwd, cmd, reason]) => [
+    [
+      cwd,
+      `gh pr create --base staging --title x --body "$(cat <<'EOF'\n## Notes\n\nRun \`${cmd}\` first.\n${cmd}\n$(${cmd}); it's fine\nEOF\n)"`,
+      null,
+      FIXED,
+    ],
+    [cwd, `gh pr create --body "$(cat <<"EOF"\n${cmd}\nEOF\n)"`, null, FIXED],
+    [cwd, `gh pr create --body "$(cat <<\\EOF\n${cmd}\nEOF\n)"`, null, FIXED],
+    [cwd, `gh pr comment 1 --body '${cmd}\n\`${cmd}\`; $(${cmd}) | sh'`, null, FIXED],
+    [cwd, `git commit -m 'Explain ${cmd}\n\n\`${cmd}\` and $(${cmd})'`, null, FIXED],
+    [cwd, `echo $(${cmd})`, reason],
+    [cwd, `x="$(${cmd})"`, reason],
+    [cwd, `cat <<EOF | sh\n${cmd}\nEOF`, reason],
+    [cwd, `cat <<'EOF' | sh\n${cmd}\nEOF`, reason],
+    [cwd, `gh pr create --body "$(cat <<EOF\n${cmd}\nEOF\n)"`, reason],
+    [cwd, `gh pr create --body "$(cat <<'EOF'\nnotes\nEOF\n)" && ${cmd}`, reason],
+  ]),
+  // A heredoc prose line that starts like a secret read; a quoted heredoc written to a file.
+  [
+    FEAT,
+    `gh pr create --body "$(cat <<'EOF'\nsource of truth is .env\n. ./notes and cat .dev.vars\nEOF\n)"`,
+    null,
+    FIXED,
+  ],
+  [FEAT, `cat <<'EOF' > /tmp/notes.md\nsource of truth is .env\ngit push --force\nEOF`, null, FIXED],
+  // A substitution inside single quotes is not run; one in double quotes is.
+  [FEAT, `echo '$(gh secret set X)'`, null, FIXED],
+  [FEAT, `echo "$(gh secret set X)"`, GH_ADMIN],
+  [FEAT, `echo "it's $(gh secret set X)"`, GH_ADMIN],
+  // A quote in a comment or an unquoted heredoc body does not open a string.
+  [FEAT, `echo x # it's\ngh secret set X\necho '`, GH_ADMIN],
+  [FEAT, `cat <<EOF\nit's\nEOF\ngh secret set X # '`, GH_ADMIN],
+  // An unterminated quoted heredoc stays live text.
+  [FEAT, `cat <<'EOF'\ngh secret set X`, GH_ADMIN],
+  // gh: only the reviewed subcommands run.
+  ...[
+    'gh repo deploy-key add k.pub',
+    'gh ssh-key add k.pub',
+    'gh gpg-key add k.asc',
+    'gh extension install o/gh-x',
+    'gh auth refresh -s delete_repo',
+    'gh auth login',
+    'gh run delete 1',
+    'gh run cancel 1',
+    'gh cache delete --all',
+    'gh issue delete 1 --yes',
+    'gh label delete bug --yes',
+    'gh pr checkout 1',
+    'gh my-alias 1',
+    'sudo -u root gh secret set X',
+    'timeout 30 gh repo delete o/r',
+    'find . -exec gh secret set X \\;',
+    'echo 1 | xargs -n1 gh issue delete',
+  ].map((cmd) => [FEAT, cmd, GH_ADMIN]),
+  ...[
+    'gh pr ready 1 --undo',
+    'gh pr diff 1',
+    'gh pr edit 1 --body-file /tmp/b.md',
+    'gh issue view 1',
+    'gh issue list --state open',
+    'gh repo view --json name',
+    "gh pr list --json number --jq '.[0].number'",
+    'gh --version',
+    'grep -rn gh docs',
+  ].map((cmd) => [FEAT, cmd, null]),
+  // Secret files: any argument naming one, in any case or brace form, unless the command only lists, tests, removes or
+  // overwrites it, or names it in a commit message.
+  ...[
+    'sort .dev.vars',
+    'jq . .env',
+    'vim apps/api/.dev.vars',
+    'uniq .env.local',
+    'perl -ne print .dev.vars',
+    'echo x | tee -a .dev.vars',
+    'cat .Dev.Vars',
+    'cat apps/api/.ENV',
+    'cat {.dev.vars,x}',
+    'cat apps/api/{README.md,.dev.vars}',
+    'cat .envrc',
+    'node scripts/print.mjs --file=.dev.vars',
+    'git add .env',
+    'git commit -F .env',
+    'git commit -m x -- .env',
+    'git check-ignore apps/api/.dev.vars',
+    "find apps -iname '.DEV.VARS'",
+  ].map((cmd) => [FEAT, cmd, SECRET]),
+  ...[
+    'ls -la .Dev.Vars',
+    '[ -f apps/api/.env ]',
+    'stat .dev.vars',
+    'rm apps/api/.env.local',
+    'cp .dev.vars.example .dev.vars',
+    "git commit -m 'Ignore .env and .dev.vars'",
+    'git commit -m .env.local',
+    "echo 'X=1' > .env",
+  ].map((cmd) => [FEAT, cmd, null]),
+  // wrangler delete after option values.
+  [
+    FEAT,
+    'pnpm -F @mt/api exec wrangler --config apps/api/wrangler.jsonc --env staging kv namespace delete --namespace-id x',
+    WRANGLER_DELETE,
+  ],
+  [FEAT, 'npx wrangler -c wrangler.jsonc -e staging r2 bucket delete b', WRANGLER_DELETE],
+  // Pipes into a shell or xargs git: blocked in a primary checkout, allowed in a linked worktree.
+  ...[
+    "echo 'git status' | sh",
+    'printf x | bash -s',
+    'git branch --merged | xargs git branch -d',
+    `cd ${WT} && cd ${MAIN} && echo x | sh`,
+  ].map((cmd) => [MAIN, cmd, PIPE_MAIN]),
+  ...["echo 'git status' | sh", 'git branch --merged | xargs git branch -d'].map((cmd) => [WT, cmd, null]),
+  [MAIN, 'pnpm test 2>&1 | tail -5', null],
+  [MAIN, "gh pr list --json number --jq '.[].number' | xargs -n1 gh pr view", null],
+  // --work-tree points git at another checkout.
+  [WT, `git --work-tree=${MAIN} reset --hard`, DISCARD],
+  [WT, `git --work-tree ${MAIN} checkout -- .`, DISCARD],
+  // The user-only reasons end with how the user runs the command.
+  [FEAT, 'wrangler queues delete q', USER_RUN],
+  [FEAT, raw('not json'), USER_RUN],
   // An unreadable `cd` target must not crash the hook or hide what follows it.
   ...BAD_CD.flatMap((dir) => [
     [FEAT, `cd ${dir} && git push --force`, FORCE],
@@ -850,7 +992,10 @@ let gated = 0;
 for (const [cwd, command, message, mark] of cases) {
   const run = runHook(HOOK, cwd, command);
   const want = message ? { status: 2, stderr: `Blocked by .claude/hooks/guard.mjs: ` } : { status: 0, stderr: '' };
-  const stderrOk = message ? run.stderr.startsWith(want.stderr) && run.stderr.includes(message) : run.stderr === '';
+  const userRun = run.stderr.trimEnd().endsWith(USER_RUN);
+  const stderrOk = message
+    ? run.stderr.startsWith(want.stderr) && run.stderr.includes(message) && userRun === USER_ONLY.has(message)
+    : run.stderr === '';
   const ok = run.status === want.status && stderrOk;
   if (!ok) {
     failed++;
@@ -876,7 +1021,7 @@ rmSync(tmp, { recursive: true, force: true });
 console.log(`${cases.length - failed}/${cases.length} passed`);
 if (BASELINE) {
   console.log(`${looser} cases where the new hook lets through a command the old one blocked`);
-  console.log(`${fixed} FIXED cases where the old hook blocked text that only mentions git push`);
+  console.log(`${fixed} FIXED cases where the old hook blocked quoted text that only mentions a blocked command`);
   console.log(`${gated} GATED cases: merges the merge-risk gate allows`);
 }
 process.exit(failed || looser ? 1 : 0);
