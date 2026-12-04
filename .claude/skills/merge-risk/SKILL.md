@@ -34,10 +34,11 @@ The assessment covers one commit: the PR's head SHA when you read it. A push aft
   - the ledger and `LedgerDO` (`apps/api/src/ledger-do.ts`, `packages/ledger`)
   - money arithmetic: big.js and TEXT decimals (`packages/db/src/money.ts`, `packages/ledger/src/amounts.ts`, any amount math)
   - D1 migrations (`**/migrations/**`) and the Drizzle schema (`packages/db/src/schema`)
-  - Better Auth and sessions (`packages/auth`, `apps/api/src/middleware/auth.ts`, the `/api/auth` mount and `requireSession` in `apps/api/src/app.ts`)
+  - Better Auth and sessions (`packages/auth`, `apps/api/src/middleware/auth.ts`, `apps/web/src/lib/auth-client.ts`, the `/api/auth` mount and `requireSession` in `apps/api/src/app.ts`)
   - secrets, `wrangler.*` config and bindings, `.dev.vars*`
+  - deploy and build config: root and `apps/*/package.json` (the deploy scripts), `pnpm-lock.yaml`, `turbo.json`, `apps/*/{vite,astro}.config.*`
   - cron triggers (`triggers.crons` in `wrangler.jsonc`, the `scheduled` handler in `apps/api/src/index.ts`)
-  - `.claude/hooks` and `.claude/settings.json`
+  - `.claude/hooks`, `.claude/settings.json` and `.claude/settings.local.json`
   - CI: `.github/workflows`, `.github/actions`
 - **Verification** (poor ⚠️ / decent 👀 / good ✅): the behaviour is proven. ✅ needs a verifier PASS on this head.
   - UI changes (`apps/web/src`, `apps/site`) need a ui-critic PASS and screenshots of the changed screens; without both, ⚠️.

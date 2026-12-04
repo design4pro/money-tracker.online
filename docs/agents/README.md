@@ -31,8 +31,8 @@ lead the main thread (subagents cannot start other subagents, so the lead has to
 - Design pass: `ui-critic` full review → `designer` → `ui-critic`.
 - `deployer` in a pipeline: open PR → CI → merge-risk → merge to `staging` if low with no ⚠️, else the lead asks you
   with the assessment. The lead reports each merge with its risk block.
-- Branches: cut from `origin/staging`, PRs target `staging`. Merging into (or pushing to) `staging` deploys staging
-  through GitHub Actions. `main` only receives PRs from `staging`.
+- Branches: cut from `origin/staging`, PRs target `staging`. Merging into `staging` deploys staging through GitHub
+  Actions; the hook blocks agent pushes to `staging`. `main` only receives PRs from `staging`.
 - Release: `deployer` checks staging (smoke e2e, Sentry) and opens the `staging` → `main` PR; you merge it with a
   merge commit, and production is run by you.
 - After merges: one `retro` per feature or per day, covering all PRs merged since the last one, in one PR. No retro
@@ -68,21 +68,42 @@ also checks that no changed file is a hard stop. Anything with a ⚠️, and eve
 assessment. Hard stops:
 
 - D1 migrations (`**/migrations/**`)
-- auth: `packages/auth/**`, `apps/api/src/middleware/auth.ts`, `packages/db/src/schema/auth.ts`
+- auth: `packages/auth/**`, `apps/api/src/middleware/auth.ts`, `packages/db/src/schema/auth.ts`,
+  `apps/web/src/lib/auth-client.ts`
 - secrets and bindings: `**/wrangler.*`, `**/.dev.vars*`
-- `.claude/hooks/**` and `.claude/settings.json`
+- deploy and build config: root and `apps/*/package.json` (the deploy scripts), `pnpm-lock.yaml`, `turbo.json`,
+  `apps/*/{vite,astro}.config.*`
+- `.claude/hooks/**`, `.claude/settings.json` and `.claude/settings.local.json`
 - CI: `.github/workflows/**`, `.github/actions/**`
 - renamed files, and anything into `main`
 
-Squash, rebase, `--admin`, `--auto`, merges through `gh api` and approvals stay blocked. You can always override: say
-hold and the lead briefs no merge; anything above low risk, or with a ⚠️, waits for you.
+The gh user's latest comment that mentions `merge-risk` must start with that exact line; any other form blocks. Squash,
+rebase, `--admin`, `--auto`, approvals, `gh pr edit --base`, `gh alias set` and `import`, and pushes to `main` or
+`staging` stay blocked. So do `gh api` writes to merge, review, PR and ref endpoints, GraphQL other than one literal
+query without `$` or a mutation, and gh commands whose first three words hold `$`, a backtick or a glob. You can always
+override: say hold and the lead briefs no merge; anything above low risk, or with a ⚠️, waits for you.
 
-Known limits:
+Known limits. The hook is a guardrail against agent mistakes, not a sandbox: it reads command text, so a determined
+caller can get past it. It does not see:
 
-- The agents share your gh login, so the comment check only proves the comment came from that login, not from the
-  `deployer`. Running agents under a separate bot account with its own token would close this; nothing does yet.
-- The hook reads the command, not your gh config: an alias already in it (`gh <alias>`) and a GraphQL mutation read
-  from a file (`gh api graphql -F query=@file`) are not seen.
+- shell variables, escapes, `eval`, `sh -c` and pipes that build `gh pr merge` or `gh api` text at run time (it blocks
+  the plain forms of each, and `$` in gh's first three words, not every construction);
+- interpreters such as `node -e` or `python -c` that run gh or git;
+- gh aliases already in your gh config (`gh <alias>`) and gh extensions;
+- GraphQL read from a file in a form it does not parse (it blocks `-F query=@file` and `--input`);
+- the base branch between its check and the merge: `gh pr edit --base`, `gh api` PR writes and GraphQL mutations are
+  blocked, but a base change made by you, a run-time-built command or another tool in that window is not;
+- `gh workflow run`, which can start any workflow, including deploys;
+- files outside the hard-stop list that still steer agents or auth, such as `.claude/agents/**`,
+  `.claude/skills/merge-risk/**` and the `/api/auth` mount in `apps/api/src/app.ts`; the merge-risk Impact category
+  covers the last one.
+
+The agents share your gh login, so the comment check only proves the comment came from that login, not from the
+`deployer`; a separate bot account with its own token would close this. The server-side fixes are yours:
+
+- add "Require a pull request before merging" and the required status checks to the "Protect staging" ruleset;
+- scope the staging `CLOUDFLARE_API_TOKEN` so it cannot deploy production Workers or D1, or have
+  `deploy-staging.yml` call `wrangler deploy --env staging` directly instead of the package scripts.
 
 ## Running
 
