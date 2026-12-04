@@ -54,6 +54,6 @@ No agent grants these.
 - `mcp__terminal__run_in_terminal`: a shell the guard hook does not see.
 - Headed browsers and desktop control: `mcp__plugin_playwright_playwright__*`,
   `mcp__plugin_chrome-devtools-mcp_chrome-devtools__*`, `mcp__Claude_Browser__*`, `mcp__claude-in-chrome__*`,
-  `mcp__computer-use__*`. When the user wants to watch, the lead drives a visible browser in the main thread.
+  `mcp__computer-use__*`. Known limit: no agent, the lead included, has a visible browser, so the user cannot watch one yet.
 - `mcp__plugin_expo_expo__*`.
 - Any server not listed here, such as the deprecated Cloudflare Workers Bindings server (it can delete D1 databases).

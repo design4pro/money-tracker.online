@@ -48,7 +48,7 @@ function frontmatter(file, text) {
       const v = m[2].trim();
       const ok = v.startsWith('[')
         ? /^\[[^[\]{}]*\]$/.test(v)
-        : /^"[^"]*"$|^'[^']*'$/.test(v) || !(/^[|>&*!{}[\]%@`#,?:'"-]/.test(v) || / #|: /.test(v));
+        : /^"[^"]*"$|^'[^']*'$/.test(v) || !(/^[|>&*!{}[\]%@`,?'"-]/.test(v) || /[:#\t]/.test(v));
       if (ok) fm[m[1]] = v.replace(/^(["'])(.*)\1$/, '$2');
       else problem(file, `frontmatter "${m[1]}" has a form other than a one-line scalar or [a, b] list; ${allow}`);
     }
@@ -247,8 +247,8 @@ for (const [file, archive] of [
   }
 }
 
-// Retros written before lesson IDs. Any other retro has one "- Lessons:" line and an ID on each lesson under it, and
-// each "Seen N times" matches the retros its LEARNINGS line cites up to that retro.
+// Retros written before lesson IDs. Any other retro ends with one "- Lessons:" line and indented lessons, each with an
+// ID, and each "Seen N times" matches the retros its LEARNINGS line cites up to that retro.
 const LEGACY = new Set(
   `2026-12-03-a11y-split 2026-12-03-agent-team-and-deploy-fix 2026-12-03-full-width 2026-12-03-kumo-foundation
   2026-12-03-parity-refresh 2026-12-03-sidebar 2026-12-03-test-speed-and-hydration 2026-12-03-transfer-edit
@@ -262,8 +262,13 @@ for (const retro of retros) {
   const heads = text.split('\n').filter((l) => /^[\s>#*_-]*lessons\b/i.test(l));
   if (strict && (heads.length !== 1 || !/^- Lessons:(?: none)?$/.test(heads[0])))
     problem(file, `needs one "- Lessons:" or "- Lessons: none" line, found ${JSON.stringify(heads)}`);
-  const [before, ...bullets] = (text.split(/^- Lessons:/m)[1]?.split(/^(?:- |#)/m)[0] ?? '').split(/^\s*[-*+] /m);
+  const rest = text.split(/^- Lessons:/m)[1] ?? '';
+  const [before, ...bullets] = rest.split(/^(?:- |#)/m)[0].split(/^\s*[-*+] /m);
   if (strict && !/^(?: none)?\s*$/.test(before)) problem(file, 'text under "- Lessons:" that is not a "  - " lesson');
+  if (strict && heads[0] === '- Lessons:' && !bullets.length)
+    problem(file, '"- Lessons:" has no "  - " lesson under it');
+  if (strict && /^(?:- |#)/m.test(rest.slice(rest.indexOf('\n') + 1)))
+    problem(file, 'a "- " line or heading after "- Lessons:", which must be the last field (indent lessons as "  - ")');
   for (const bullet of bullets) {
     const id = bullet.match(/^`([a-z][a-z-]*\/[a-z0-9-]+)`/)?.[1];
     if (!id && strict) problem(file, `lesson "${bullet.trim().slice(0, 40)}" does not start with an <agent>/<slug> ID`);

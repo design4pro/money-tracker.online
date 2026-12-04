@@ -28,7 +28,7 @@ Your role's row in `briefs.md` lists the fields your brief needs. If one is miss
 - **Long runs.** On a long review, append findings to a scratchpad file as you go, so a cut-off run can resume.
 - **MCP tools and browsers.** You get T0 and T1 tools only (`mcp.md`). Browse with headless Playwright only: the
   project `playwright` MCP, Playwright scripts, or e2e (`check:e2e`); on staging or production, navigate and
-  screenshot only. Never the in-app browser pane or Claude in Chrome; if the user wants to watch, the lead drives it.
+  screenshot only. Never the in-app browser pane or Claude in Chrome; watching is a known limit (`mcp.md`).
   Save screenshots by absolute path under `<your worktree>/.design-review/<branch>/`; the MCP's default folder is in
   the main checkout.
 

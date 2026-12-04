@@ -37,8 +37,8 @@ node .claude/skills/agent-docs/agent-docs.mjs --check | --write | --stale [N]
 
 - `--check` exits 1 with one line per problem:
   - Agent frontmatter: keys outside `name`, `description`, `model`, `tools`, `disallowedTools`, `skills`; forms other
-    than one-line scalars and `[a, b]` lists; a plain scalar containing `: ` or ` #` (quote it); a `skills:` name
-    without `.claude/skills/<name>/SKILL.md`.
+    than one-line scalars and `[a, b]` lists; an unquoted scalar containing `:`, `#` or a tab (quote it); a `skills:`
+    name without `.claude/skills/<name>/SKILL.md`.
   - Team: the lead's `Agent(...)` list, its Team table and `.claude/agents/` naming different agents; the README agent
     table out of date, or a `.mcp.json` server missing from README Tools.
   - MCP: an agent without a `tools:` allowlist; a granted `mcp__*` tool that `.claude/skills/agent-handoff/mcp.md`
@@ -49,7 +49,8 @@ node .claude/skills/agent-docs/agent-docs.mjs --check | --write | --stale [N]
   - LEARNINGS lines off the format above.
   - Retros: a "Seen N times" that differs from the retros its lesson's line cites up to that retro. Every retro except
     the 12 written before lesson IDs (listed in the script) has exactly one `- Lessons:` (or `- Lessons: none`) line,
-    and each lesson under it is a ` -` bullet that starts with its ID.
+    and it is the last field: no top-level `- ` line or heading follows it. `- Lessons:` needs at least one indented
+    ` -` lesson under it, each starting with its ID.
 - `--write` regenerates the README table from the frontmatter and the lead's Team table.
 - `--stale [N]` lists the decay candidates (default 8; `0` counts no retro as recent) and changes nothing.
 

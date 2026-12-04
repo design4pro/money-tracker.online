@@ -87,7 +87,6 @@ Beta.
   - \`alpha/do-x\`: do x. Seen 2 times.
   - \`beta/do-y\`: do y, a lesson long enough to wrap. Seen
     1 time.
-- Follow-ups: none
 `,
   'docs/agents/retros/2026-01-03-three.md': '# Three\n\n- Lessons: none\n',
   'docs/agents/LEARNINGS.md': `# Learnings
@@ -175,6 +174,7 @@ test('frontmatter: unknown key, block forms and a name that differs from the fil
   fails({ [alpha]: replace('tools: Read, Grep', 'tools: [Read, Grep') }, /extend the allowlist/);
   fails({ [alpha]: replace('tools: Read, Grep', 'tools: &a Read') }, /extend the allowlist/);
   fails({ [alpha]: replace('description: "Does alpha: carefully."', 'description: Does alpha: carefully.') }, /form/);
+  fails({ [alpha]: replace('description: "Does alpha: carefully."', 'description: Does alpha as follows:') }, /form/);
   fails({ [alpha]: replace('name: alpha', 'name: alfa') }, /name "alfa" .*file name/);
   fails(
     { '.claude/agents/beta.md': replace('[agent-handoff]', '[agent-handoff, agent-handof]') },
@@ -282,6 +282,12 @@ test('retros: a new retro fails closed on a Lessons variant or a lesson without 
   );
   fails({ [two]: replace('- Lessons:\n', '- Lessons:\n  1. `alpha/z` numbered.\n') }, /two\.md: text under/);
   fails({ 'docs/agents/retros/2026-01-04-four.md': '# Four\n\n- Went well: all\n' }, /2026-01-04-four\.md: needs one/);
+  const flat = '# Four\n\n- Lessons:\n- lead: do x. Seen 1 time.\n- `lead/ui-pr-screenshots`: x. Seen 9 times.\n';
+  fails({ 'docs/agents/retros/2026-01-04-four.md': flat }, /four\.md: "- Lessons:" has no "  - " lesson/);
+  fails({ 'docs/agents/retros/2026-01-04-four.md': flat }, /four\.md: a "- " line or heading after "- Lessons:"/);
+  const later = '# Four\n\n- Lessons: none\n\n## Notes\n\n  - `alpha/do-x`: do x. Seen 3 times.\n';
+  fails({ 'docs/agents/retros/2026-01-04-four.md': later }, /four\.md: a "- " line or heading after "- Lessons:"/);
+  fails({ [two]: replace('    1 time.\n', '    1 time.\n- Follow-ups: none\n') }, /two\.md: a "- " line or heading/);
   const legacy = {
     'docs/agents/retros/2026-12-03-sidebar.md': '# Sidebar\n\n- **Lessons**:\n  - planner: x. Seen 1.\n',
   };

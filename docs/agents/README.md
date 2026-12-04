@@ -76,7 +76,7 @@ headed browser servers, the in-app browser pane, Claude in Chrome and computer u
 `agent-docs.mjs --check` fails when an agent grants a T2 or an unlisted tool, or has no allowlist. MCP tool calls do not
 pass through the hook, which sees Bash commands only, so the allowlists are the control; a `permissions.deny` entry in
 your settings would back them up. Subagents drive browsers with headless Playwright only (the Playwright MCP, scripts or
-e2e), with no exception; when you want to watch, the lead drives a visible browser itself in the main thread.
+e2e), with no exception. Known limit: the lead has no browser tool either, so you cannot watch an agent browse yet.
 
 ## Agent merges
 
