@@ -182,6 +182,47 @@ needs these permissions:
 - Account: Workers Scripts Edit, D1 Edit, Workers KV Storage Edit, Account Settings Read.
 - Zone `money-tracker.online`: Workers Routes Edit, DNS Edit (for the Custom Domains).
 
+The workflow keeps the repository's code away from the token. The `build` job has no environment and no secrets: it
+installs the dependencies (install scripts included), builds the web app and the site with `CLOUDFLARE_ENV=staging`,
+bundles the API with `wrangler deploy --dry-run --outdir`, and uploads those outputs as an artifact. The `deploy` job
+gets the token and runs no code from the checkout. It installs the wrangler version pinned in the workflow from npm,
+outside the checkout and without install scripts, reads from the checkout only `apps/api/wrangler.jsonc`, the D1
+migrations and the app directories (for config redirects and `.env*` files), and deploys the API bundle with
+`--no-bundle` and the web and site outputs with their generated configs. Before each wrangler call it resolves the
+config that call reads with the pinned wrangler and checks it:
+
+- every key either keeps the value wrangler gives a config that sets only a name, or is on the workflow's list of
+  reviewed keys (`KNOWN`) and passes that key's check; objects and list entries inside those keys set only the fields
+  listed for them, while the values inside `vars`, `compatibility_flags`, the `assets` settings and the class lists of
+  `migrations` are accepted as they are. Any other key fails, including keys a newer wrangler adds and keys the pinned
+  wrangler does not resolve. `exports`, `workflows`, `account_id` and `build` are refused outright;
+- the Worker name, D1 databases (also the one `d1 migrations apply` picks), KV namespace ids, route hosts, and the
+  Workers named by service bindings, Durable Object bindings, tail consumers and class transfers must be on the
+  staging allowlists in the workflow;
+- no config redirect (`.wrangler/deploy/config.json`) or `.env*` file in the app directory;
+- the main module, `base_dir`, assets directory and D1 `migrations_dir` (with `\` read as `/`) must exist, and they
+  and every source map that exists (unless `upload_source_maps` is `false`; each `sourceMappingURL` is read as
+  wrangler's upload reader reads it, up to the next `\n` and trimmed) must resolve inside the build output or the
+  migrations folder, with no symbolic link in them or on the way to the build output or the migrations folder.
+
+Not covered:
+
+- the workflow file itself. It comes from the pushed commit, so a pull request merged into `staging` can change the
+  checks, the allowlists and the deploy steps. Protect it outside the file: a CODEOWNERS entry for `.github/` with code
+  owner review required on `staging` (branch protection or a ruleset), or required reviewers on the GitHub
+  environment `staging`, so each deploy waits for an approval;
+- what the deployed code does on staging, the SQL in the migrations, the contents of the uploaded assets, and the
+  dependencies npm resolves for the pinned wrangler (they are not locked);
+- the second source-map reader wrangler runs when a deploy fails with API error 10021. It takes any
+  `# sourceMappingURL=` and resolves `file://` URLs, so the files it reads may have their `sources` names printed to
+  the CI log; they are not uploaded.
+
+The checks are not a security boundary. The token can still change the production Workers and the production D1
+database, so a config the check misreads would reach them. The boundary is a token that cannot: scope it to the
+staging Workers and the `money-tracker-staging` database where Cloudflare allows it, or issue it from a separate
+Cloudflare account for staging. That is the repository owner's step. When `wrangler` moves in `pnpm-lock.yaml`, move
+`WRANGLER_VERSION` in the workflow with it, and review each key the check then reports before adding it to `KNOWN`.
+
 The manual commands above stay the fallback (add `pnpm -F @mt/site deploy:staging` for the site).
 
 ### Branches and releases
