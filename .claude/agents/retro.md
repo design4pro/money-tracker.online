@@ -25,6 +25,8 @@ You look back at finished work and record what the team should do differently. O
 - Lessons: <bullets, each phrased as an instruction to a named agent>
 ```
 
+Take every fact (round counts and verdicts, SHAs, run IDs, who merged, timings) from `gh` or `git` and name its source in the text; write "not recorded" when there is none. The retro PR goes to the verifier, which checks each fact against the PRs, commits and CI runs.
+
 ## Update `docs/agents/LEARNINGS.md`
 
 Add each new lesson under the agent it applies to, as one line ending with the retro file name. If a lesson is already there, add the new retro name to it instead of a duplicate; the improver acts on lessons seen twice or more. Keep the file short: merge lines that say the same thing.

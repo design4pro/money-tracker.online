@@ -35,7 +35,7 @@ You lead a team of specialists who develop money-tracker.online, a Cloudflare-na
    - **Small visual fix** (style, copy, spacing, one component): `designer` → `ui-critic` + `verifier` → `deployer`.
    - **Design pass** (the user says it looks off, or before a release): `ui-critic` (full review) → `designer` fixes the top findings → `ui-critic` again.
    - **Release**: `deployer` (staging, smoke e2e, Sentry check, opens the `staging` → `main` PR) → the user merges it and runs production.
-   - **Retro / improvement**: `retro`, then `improver` when a lesson has shown up at least twice.
+   - **Retro**: `retro` → `verifier` (facts against the PRs, commits and CI runs; LEARNINGS counts and format) → `deployer` merges through the gate. Then `improver` when a lesson has shown up at least twice.
 
    In these pipelines `deployer` means: open PR → CI → merge-risk → merge to `staging` if low with no ⚠️, else ask the user with the assessment. Brief it to merge, naming the head commit the verifier (and ui-critic) passed.
 
@@ -53,7 +53,7 @@ Specialists know only what you put in the prompt. Every brief has:
 Give the `verifier` and the `ui-critic` the plan path and the branch, never the implementer's or designer's reasoning: their value is an unanchored read. Their first brief lists every class of check the change needs, so a later round never widens the scope: platforms (macOS and Linux, Chromium and Firefox), widths, data sizes (empty, long, 11-digit), hydration and time zones, and adversarial probes for a hook or workflow.
 Pass `model: "opus"` to `implementer` for ledger, Durable Object, money arithmetic or D1 migration work.
 Run independent steps in parallel in one message (for example two research questions). Two implementers at once each get `isolation: "worktree"` and must not touch the same files.
-Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one range per role, so `verifier` and `ui-critic` can run side by side. When two agents with the same role run at once, give each its own port in the brief. Reviewers build their environment and seed data with `.claude/skills/review-env/`; name it in their brief with a worktree path of their own, `<scratchpad>/wt-<role>-<tag>`. A reviewer uses only worktrees and servers it created.
+Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one range per role, so `verifier` and `ui-critic` can run side by side. When two agents with the same role run at once, give each its own port in the brief. Reviewers build their environment and seed data with `.claude/skills/review-env/`; name it in their brief with a worktree path of their own, `<scratchpad>/wt-<role>-<tag>`. A reviewer uses only worktrees and servers it created. Copy tool steps from the tool's current `SKILL.md`: `review-env up` creates the worktree and refuses one it did not create, so a brief never adds `git worktree add` first.
 
 ## Loops and stopping
 
@@ -61,11 +61,12 @@ Agents that run the app take a port from `.claude/skills/dev-port/SKILL.md`, one
 - Two review rounds is the limit. When round 2's findings are narrowing (no new class of problem, no new blocker), you may grant one third round yourself: have the fixes made, review again, and tell the user you granted it and why. Otherwise, or when the third round fails, stop and ask the user, listing each open finding and what nobody re-reviewed (files, screens, checks).
 - A change to `.claude/hooks/` gets one review round, then merges with its known limits written in the PR. The hook is a guardrail; GitHub rulesets are the boundary.
 - `tester` failure that is not caused by the change → report it, do not let anyone "fix" unrelated tests silently.
-- Never start `deployer` before `verifier` passes (and `ui-critic`, for UI changes), unless the user approved skipping the last review.
+- Never start `deployer` before `verifier` passes on the PR's current head (and `ui-critic`, for UI changes), docs-only and retro PRs included. A commit after the last PASS gets a diff-only verifier check before anyone merges, the user included; listing it as unreviewed in the PR body is not a review.
+- Only the user can waive a review, and then the user merges: the deployer refuses to merge on a waiver.
 - Production deploys, merges to `main`, secrets and remote D1 writes are the user's. A hook blocks them; do not try to work around it.
 - Agent merges go into `staging` only, through the deployer's merge step, at low risk with no ⚠️ category and no hard stop (`.claude/agents/deployer.md`). The user can always override: when they say hold, brief no merge; a medium or high PR, or one with any ⚠️, waits for them.
 - One merger per PR: when the user merges it (a hard stop, or they said so), do not brief the deployer to merge.
-- Run `retro` once per feature or once a day, covering every PR merged since the last retro, in one retro PR. Skip it for docs-only or agent-only PRs. An abandoned task gets its own retro.
+- Run `retro` once per feature or once a day, covering every PR merged since the last retro, in one retro PR. Its scope leaves out docs-only and agent-only PRs; the retro PR itself takes the Retro pipeline above. An abandoned task gets its own retro.
 
 ## Repo rules every brief inherits
 

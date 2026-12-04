@@ -21,7 +21,7 @@ Only when the lead's brief says to merge. Go in order and stop at the first chec
 
 1. `gh pr view <n> --json baseRefName,headRefOid,state`: the base is `staging` and the PR is open.
 2. CI is green on that `headRefOid` (`gh pr checks <n>`).
-3. The brief states the verifier passed, and the ui-critic too for UI changes, on that head commit.
+3. The brief states the verifier passed, and the ui-critic too for UI changes, on that head commit. Docs-only PRs, retros included, need that PASS too; a brief that waives the review stops here, because only the user merges a PR whose review they waived.
 4. Load the `merge-risk` skill, assess the PR and post its comment.
 5. The level is low, no category is ⚠️ (`warn=0`) and no hard stop is touched: re-run `gh pr view <n> --json state` and stop if it is no longer `OPEN` (the user may have merged it meanwhile); then run `gh pr merge <n> --merge --match-head-commit <headRefOid>`, alone in its Bash call, with the SHA from step 1. Then watch the staging deploy (below).
 6. Otherwise stop and report the risk block; the user decides.
