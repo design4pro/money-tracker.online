@@ -212,6 +212,19 @@ for (const width of [320, 375]) {
       1,
     );
     await expectNoSidewaysScroll(page, `${width}px`);
+    // Net worth's month ends are a two-line list on a phone, and no month name wraps.
+    const months = await page
+      .getByRole('table', { name: 'Net worth at month end' })
+      .getByRole('rowheader')
+      .evaluateAll((headers) =>
+        headers.map((header) => {
+          const range = document.createRange();
+          range.selectNodeContents(header);
+          return [header.textContent, new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size];
+        }),
+      );
+    expect(months.length, `Net worth months at ${width}px`).toBe(6);
+    for (const [month, lines] of months) expect(lines, `${month} on one line at ${width}px`).toBe(1);
   });
 }
 
@@ -329,6 +342,15 @@ test('at 1280px the grid has two columns, Cash flow beside Latest transactions a
   expectEndTogether(box, '1280px');
   // Goals and Credit utilization each span both columns, one under the other.
   expect(box['credit-utilization'].y, 'Credit utilization under Goals').toBeGreaterThan(box.goals.y);
+  // Cash flow's months are two-line statements here; their In amounts end in one column.
+  const ins = await page
+    .getByRole('table', { name: 'Income and expenses by month' })
+    .locator('tbody tr')
+    .evaluateAll((rows) =>
+      rows.map((row) => row.querySelector('td [data-slot="money"]')!.getBoundingClientRect().right),
+    );
+  expect(ins.length).toBeGreaterThan(1);
+  expect(Math.max(...ins) - Math.min(...ins), 'In amounts end together').toBeLessThanOrEqual(1);
 });
 
 test('at 1920px the grid has three columns, Expenses structure across two beside Cash flow', async ({ page }) => {
@@ -390,6 +412,9 @@ test('every Latest transactions title stays readable beside its tags, from 320px
       expect(line.past, `${label}: tags inside the line`).toBeLessThanOrEqual(0.5);
       expect(line.sets, `${label}: one set of tag badges`).toBe(line.tagged ? 1 : 0);
     }
+    // Beside the 8.5rem amount column a cut title at 1280px is about 160px; beside the 11rem column it was 94px.
+    if (width === 1280)
+      expect(Math.max(...lines.map((line) => line.shown)), 'longest title at 1280px').toBeGreaterThan(150);
     const table = await latest
       .locator('[data-slot="table-container"]')
       .evaluate((container) => container.scrollWidth - container.clientWidth);
@@ -445,9 +470,13 @@ test.describe('with 11- and 12-digit amounts', () => {
         await page.setViewportSize({ width, height: 900 });
         await gotoHydrated(page, '/dashboard');
         await expect(page.getByRole('region', { name: 'Cash flow', exact: true })).toContainText('vs previous month');
-        // Each line of an amount (a wrapped one has two) against the box its `fit` is measured on, its parent.
+        // Each line of an amount (a wrapped one has two) against the box its `fit` is measured on, its parent. Latest
+        // transactions shares the Transactions page's box and its bound, 11 digits for a single transaction, so its
+        // 12-digit amounts are left out there (DESIGN.md, Money).
         const outside = await page.locator('[data-widget] [data-slot="money"]').evaluateAll((amounts) =>
           amounts.flatMap((amount) => {
+            const digits = (amount.textContent!.split('.')[0]!.match(/\d/g) ?? []).length;
+            if (amount.closest('[data-widget="latest-transactions"]') && digits > 11) return [];
             const box = amount.parentElement!.getBoundingClientRect();
             const range = document.createRange();
             range.selectNodeContents(amount);
