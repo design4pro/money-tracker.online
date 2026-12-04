@@ -39,7 +39,7 @@ jobs:
       - run: node .claude/hooks/guard.test.mjs
       - run: node .claude/skills/agent-docs/agent-docs.mjs --check
       # Every `*.test.mjs` under the skills, so a skill's tests run as soon as they land.
-      - run: node --test .claude/skills/
+      - run: node --test '.claude/skills/**/*.test.mjs'
       - name: Check that legacy/ is unchanged
         if: github.event_name == 'pull_request'
         env:
