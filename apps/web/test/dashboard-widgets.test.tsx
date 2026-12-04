@@ -10,12 +10,13 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
+import { ExpensesStructureWidget } from '~/components/dashboard/expenses-structure-widget';
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { MonthNav } from '~/components/month-nav';
 import { TooltipProvider } from '~/components/ui/tooltip';
 
-import type { OverviewDto } from '@mt/shared';
+import type { CategoryDto, OverviewDto } from '@mt/shared';
 
 // jsdom has no layout, so Recharts' ResponsiveContainer would draw nothing.
 vi.mock('recharts', async (importOriginal) => ({
@@ -61,6 +62,8 @@ const overview: OverviewDto = {
     { month: '2026-03', netWorth: '1484.5' },
   ],
 };
+
+const categories = [{ id: 'c1', name: 'Food', parentId: null, type: 'custom', archived: false }] as CategoryDto[];
 
 describe('WidgetCard', () => {
   it('is a region named by its level-2 title, with its action in the header', async () => {
@@ -290,5 +293,57 @@ describe('MonthNav', () => {
       'href',
       '/dashboard?month=2026-04&months=12',
     );
+  });
+});
+
+describe('ExpensesStructureWidget', () => {
+  it("shows the month's total spending, a ring with the total in its centre and a table of categories", async () => {
+    await renderPage(
+      <div data-testid="page">
+        <ExpensesStructureWidget overview={overview} categories={categories} />
+      </div>,
+    );
+    const region = screen.getByRole('region', { name: 'Expenses structure' });
+    expect(region).toHaveTextContent('March 2026USD 65.50');
+    const ring = within(region).getByRole('img', { name: 'Spending structure chart' });
+    // The centre repeats the headline for the eye only.
+    const centre = ring.nextElementSibling as HTMLElement;
+    expect(centre).toHaveAttribute('aria-hidden', 'true');
+    expect(centre).toHaveTextContent('TotalUSD 65.50');
+    const table = within(region).getByRole('table', { name: 'Spending by category' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((row) => row.textContent)).toEqual(['Food77.1%USD\u00a050.50', 'No category22.9%USD\u00a015.00']);
+    for (const row of rows) expect(row.querySelector('[aria-hidden="true"].size-3')).not.toBeNull();
+    expect(within(table).getByRole('rowheader', { name: 'Food' })).toBeInTheDocument();
+    expect(within(region).getByRole('link', { name: 'Open analytics' })).toHaveAttribute(
+      'href',
+      '/analytics?month=2026-03',
+    );
+  });
+
+  it('shows a tiny but real share as "<0.1%"', async () => {
+    const byCategory = [
+      { categoryId: null, amount: '100000' },
+      { categoryId: 'c1', amount: '5' },
+    ];
+    await renderPage(
+      <div data-testid="page">
+        <ExpensesStructureWidget overview={{ ...overview, byCategory }} categories={categories} />
+      </div>,
+    );
+    const table = screen.getByRole('table', { name: 'Spending by category' });
+    expect(within(table).getByRole('row', { name: /Food/ })).toHaveTextContent('<0.1%');
+  });
+
+  it('says so when nothing was spent', async () => {
+    await renderPage(
+      <div data-testid="page">
+        <ExpensesStructureWidget overview={{ ...overview, byCategory: [] }} categories={categories} />
+      </div>,
+    );
+    const region = screen.getByRole('region', { name: 'Expenses structure' });
+    expect(region).toHaveTextContent('No spending this month.');
+    expect(within(region).queryByRole('table')).not.toBeInTheDocument();
+    expect(within(region).queryByRole('img')).not.toBeInTheDocument();
   });
 });

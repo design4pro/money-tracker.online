@@ -46,7 +46,8 @@ export function ChartSwatch({ series }: { series: number | null }) {
 /**
  * The spending ring, a Recharts pie. It takes no keyboard focus (no accessibility layer, no tab stop on the pie): a
  * legend or a table beside it carries the same figures. `children` sit over the ring's centre, in an HTML layer that
- * ignores the pointer, so text there goes through `Money` like any other amount.
+ * ignores the pointer, so text there goes through `Money` like any other amount. Screen readers skip that layer: what
+ * it shows must also be written outside the ring.
  */
 export function SpendingRing({
   slices,
@@ -90,7 +91,10 @@ export function SpendingRing({
   return (
     <div className={cn('relative aspect-square size-40 shrink-0', className)}>
       {ring}
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+      >
         {children}
       </div>
     </div>
