@@ -191,10 +191,10 @@ config that call reads with the pinned wrangler and checks it:
   Workers named by service bindings, Durable Object bindings, tail consumers and class transfers must be on the
   staging allowlists in the workflow;
 - no config redirect (`.wrangler/deploy/config.json`) or `.env*` file in the app directory;
-- the main module, assets directory and D1 `migrations_dir` (with `\` read as `/`) must exist, and they and every
-  source map that exists (unless `upload_source_maps` is `false`; each `sourceMappingURL` is read as wrangler reads
-  it, up to the next `\n` and trimmed) must resolve inside the build output or the migrations folder, with no symbolic
-  link in them or on the way to the migrations folder.
+- the main module, `base_dir`, assets directory and D1 `migrations_dir` (with `\` read as `/`) must exist, and they
+  and every source map that exists (unless `upload_source_maps` is `false`; each `sourceMappingURL` is read as
+  wrangler's upload reader reads it, up to the next `\n` and trimmed) must resolve inside the build output or the
+  migrations folder, with no symbolic link in them or on the way to the build output or the migrations folder.
 
 Not covered:
 
@@ -203,7 +203,10 @@ Not covered:
   owner review required on `staging` (branch protection or a ruleset), or required reviewers on the GitHub
   environment `staging`, so each deploy waits for an approval;
 - what the deployed code does on staging, the SQL in the migrations, the contents of the uploaded assets, and the
-  dependencies npm resolves for the pinned wrangler (they are not locked).
+  dependencies npm resolves for the pinned wrangler (they are not locked);
+- the second source-map reader wrangler runs when a deploy fails with API error 10021. It takes any
+  `# sourceMappingURL=` and resolves `file://` URLs, so the files it reads may have their `sources` names printed to
+  the CI log; they are not uploaded.
 
 The checks are not a security boundary. The token can still change the production Workers and the production D1
 database, so a config the check misreads would reach them. The boundary is a token that cannot: scope it to the

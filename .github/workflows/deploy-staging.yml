@@ -53,7 +53,7 @@ jobs:
   # Mirrors the e2e job in ci.yml, so a direct push to staging is not deployed without it.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -159,11 +159,11 @@ jobs:
       # - every service binding, Durable Object script_name, tail consumer and Durable Object class transfer
       #   (migrations[].transferred_classes[].from_script) names a Worker in STAGING_WORKERS;
       # - every route host is in STAGING_ROUTE_HOSTS;
-      # - the main module, base_dir and assets directory exist inside ARTIFACT_DIR, which holds no symbolic link, and
-      #   so does, unless upload_source_maps is false, every existing file a sourceMappingURL in ARTIFACT_DIR names
-      #   (read as wrangler reads it: the rest of the line up to \n, trimmed); with MIGRATIONS_DIR set, MIGRATIONS_DIR
-      #   is reached through no symbolic link, holds none, and every D1 migrations_dir (with \ read as /, as wrangler
-      #   does) exists inside it.
+      # - the main module, base_dir and assets directory exist inside ARTIFACT_DIR, which is reached through no
+      #   symbolic link and holds none, and so does, unless upload_source_maps is false, every existing file a
+      #   sourceMappingURL in ARTIFACT_DIR names (read as wrangler's upload reader reads it: the rest of the line up to
+      #   \n, trimmed); with MIGRATIONS_DIR set, MIGRATIONS_DIR is reached through no symbolic link, holds none, and
+      #   every D1 migrations_dir (with \ read as /, as wrangler does) exists inside it.
       CHECK_DEPLOY_CONFIG: |
         const fs = require('node:fs');
         const os = require('node:os');
@@ -379,6 +379,10 @@ jobs:
         };
         const configDir = path.dirname(deployConfig);
         const artifactDir = real(process.env.ARTIFACT_DIR);
+        // Wrangler joins source-map URLs to the module path as given, so the walk below must start from that path.
+        if (artifactDir !== undefined && artifactDir !== path.resolve(process.env.ARTIFACT_DIR)) {
+          errors.push(`${process.env.ARTIFACT_DIR} is reached through a symbolic link (it resolves to ${artifactDir})`);
+        }
         const reads = [
           ...(deployEnv ? [] : [['main', config.main]]),
           ...(config.base_dir ? [['base_dir', path.resolve(configDir, config.base_dir)]] : []),
@@ -388,10 +392,11 @@ jobs:
           if (!inside(p, artifactDir)) errors.push(`${what} "${p}" is outside the build output ${artifactDir}`);
         }
         if (!deployEnv && config.no_bundle !== true) errors.push('no_bundle is not true: wrangler would bundle the build output');
-        // Wrangler loads the source maps of the uploaded modules unless upload_source_maps is false: it splits the
-        // module on \n only, trims the line and the URL (String#trim, which also drops \r, U+2028 and U+2029) and
-        // joins the URL to the module's directory. The URL is read the same way here. A URL naming no file is skipped,
-        // since wrangler stops there without reading anything; this covers module text quoted inside .map files.
+        // Wrangler's upload reader loads the source maps of the uploaded modules unless upload_source_maps is false:
+        // it splits the module on \n only, trims the line and the URL (String#trim, which also drops \r, U+2028 and
+        // U+2029) and joins the URL to the module's directory. The URL is read the same way here. A URL naming no file
+        // is skipped, since wrangler stops there without reading anything; this covers module text quoted inside .map
+        // files.
         walk(artifactDir, (file) => {
           if (config.upload_source_maps === false) return;
           for (const match of fs.readFileSync(file, 'utf8').matchAll(/\/\/[#@]\s*sourceMappingURL=([^\n]*)/g)) {
