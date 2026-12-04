@@ -48,7 +48,9 @@ test("a recurring payment due on the user's today is not overdue, though the UTC
   await expect(rules).not.toContainText('overdue');
   await expect(upcoming).not.toContainText('overdue');
 
-  // A full load renders on the server first, then hydrates with the local date.
+  // A full load renders on the server first, then hydrates with the local date. This checks only the state after
+  // hydration: the dev server uses the real date while the browser clock is fixed, so the server-render boundary is
+  // pinned by the unit test in `test/forms.test.tsx`.
   await gotoHydrated(page, '/recurring');
   await expect(upcoming.getByRole('row', { name: /Rent/ }).first()).toContainText('14 Jun 2026');
   await expect(rules).not.toContainText('overdue');

@@ -7,7 +7,9 @@ import { listAccountsFn, listCategoriesFn, listRecurringFn } from '~/server/api'
 export const Route = createFileRoute('/_app/recurring')({
   loader: async () => {
     const [rules, accounts, categories] = await Promise.all([listRecurringFn(), listAccountsFn(), listCategoriesFn()]);
-    // In a server render this is the server's UTC day; it only places the upcoming list until the local date is known.
+    // The server's UTC date at load. Before hydration it places the upcoming list and, through `overdueBefore`, decides
+    // the overdue labels for dates before the day before it. It must stay the UTC date at load time: the guarantee that
+    // those labels hold in every time zone depends on it.
     return { rules, accounts, categories, loadedOn: new Date().toISOString().slice(0, 10) };
   },
   head: () => ({ meta: [{ title: 'Recurring payments - money-tracker.online' }] }),

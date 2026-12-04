@@ -4,7 +4,10 @@ export interface Occurrence {
   rule: RecurringPaymentDto;
   /** Day as YYYY-MM-DD. */
   date: string;
-  /** The day is before the user's today, or known to be: the occurrence is due and not yet recorded or skipped. */
+  /**
+   * The day is before the user's today, or, while that is unknown, before the day before the load day: the occurrence
+   * is due and not yet recorded or skipped.
+   */
   overdue: boolean;
 }
 
