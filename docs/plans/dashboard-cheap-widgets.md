@@ -556,7 +556,7 @@ Write the tests in each step first. Each step is one or more commits that pass t
 14. **Latest transactions** (UI): tests first (6 items, the date in the caption, a popover with all tags reachable by keyboard), then the widget and the loader slice.
 15. **Cash flow In box** (UI, shared with Analytics): tests first (the In box's inline width from the widest In; unchanged while hidden), then `cash-flow-table.tsx`. Check Analytics at the same widths as step 0.
 16. **Net worth at 320** (UI): test first, then the widget.
-17. **Sidebar handle ring** (UI, timeboxed): reproduce, fix, and tighten `sidebar-resize.spec.ts`, or record it as out of scope in the PR.
+17. **Sidebar handle ring** (UI, timeboxed): reproduce, fix, and tighten `sidebar-resize.spec.ts`, or record it as out of scope in the PR. Outcome: not reproduced. The focused edge's 3px line shows in the `sidebar-ring` colour at 768, 1280 and 2560px in both schemes and is on top along its whole height, so no class changed; `sidebar-resize.spec.ts` now checks the width, the colour (polled past the transition) and the hit test at the top, middle and bottom, in light and dark.
 18. **e2e** (tester): update and add the specs under Tests. Time each test, and split any that takes 10s or more.
 19. **Docs**: DESIGN.md where the build differs from the shape round, and PARITY.md (row 230, section 9).
 20. **Designer polish, then review.** Take after screenshots at step 0's widths and modes with both seeds. Then the verifier and ui-critic run (the colour grep, no `components/ui` edits, no new dependency, money through big.js), then the full checks, then the PR into `staging`. The PR body asks the user to merge it because of the seed change.

@@ -131,6 +131,41 @@ test('the edge is a separator that the keyboard moves', async ({ page }) => {
   expect(await gapWidth(page)).toBe(420);
 });
 
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the focused edge shows its line in the focus colour, above the page panel (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await signUp(page);
+    await gotoHydrated(page, '/dashboard');
+    const handle = separator(page);
+    await handle.focus();
+    // A key press keeps the focus a keyboard focus; the width ends where it started.
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    const line = () =>
+      handle.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const after = getComputedStyle(element, '::after');
+        const x = box.left + parseFloat(after.left) + parseFloat(after.width) / 2;
+        // The focus colour as the page computes it, through an element painted with it.
+        const probe = document.createElement('div');
+        probe.style.backgroundColor = 'var(--sidebar-ring)';
+        document.body.appendChild(probe);
+        const ring = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return {
+          width: after.width,
+          colour: after.backgroundColor === ring,
+          // Nothing covers the line at its top, middle or bottom.
+          onTop: [4, box.height / 2, box.height - 4].every(
+            (y) => document.elementFromPoint(x, box.top + y) === element,
+          ),
+        };
+      });
+    // The line fades in (`transition-colors`), so the colour is read once it has settled.
+    await expect.poll(line).toEqual({ width: '3px', colour: true, onTop: true });
+  });
+}
+
 test('a double-click on the edge resets the width', async ({ page, context }) => {
   await signUp(page);
   await setSidebarCookie(context, 'w:260');
