@@ -5,7 +5,7 @@ import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest, toSlices } from '~/lib/shares';
 import { splitRemainder } from '~/lib/splits';
 import { deleteTransferTitle, listedAsCrossCurrency, NOTE_LIMIT, shortenNote, transferName } from '~/lib/transfers';
-import { addDays, upcomingOccurrences } from '~/lib/upcoming';
+import { addDays, isOverdue, upcomingOccurrences } from '~/lib/upcoming';
 import { cn } from '~/lib/utils';
 
 import type { RecurringPaymentDto, TransactionDto } from '@mt/shared';
@@ -319,7 +319,6 @@ describe('upcomingOccurrences', () => {
     nextDate: '2026-01-31',
     autoRecord: false,
     status: 'active',
-    overdue: false,
     ...over,
   });
 
@@ -359,6 +358,47 @@ describe('upcomingOccurrences', () => {
       ['2026-02-28', false],
       ['2026-03-31', false],
     ]);
+  });
+
+  it('marks none overdue while the local date is unknown', () => {
+    const list = upcomingOccurrences([rule({ nextDate: '2026-01-31' })], null, '2026-02-28');
+    expect(list.map((o) => [o.date, o.overdue])).toEqual([
+      ['2026-01-31', false],
+      ['2026-02-28', false],
+    ]);
+  });
+});
+
+describe('isOverdue', () => {
+  const rule = (over: Partial<RecurringPaymentDto>): RecurringPaymentDto => ({
+    id: 'r',
+    name: 'Rent',
+    accountId: 'a',
+    categoryId: null,
+    type: 'expense',
+    amount: '10',
+    note: null,
+    unit: 'month',
+    interval: 1,
+    startDate: '2026-06-14',
+    endDate: null,
+    nextDate: '2026-06-14',
+    autoRecord: false,
+    status: 'active',
+    ...over,
+  });
+
+  it("counts from the user's local date, so a payment due on the local today is not overdue", () => {
+    // 01:00 UTC on 15 June is still 14 June in Los Angeles.
+    expect(isOverdue(rule({}), '2026-06-14')).toBe(false);
+    expect(isOverdue(rule({}), '2026-06-15')).toBe(true);
+    expect(isOverdue(rule({ nextDate: '2026-06-13' }), '2026-06-14')).toBe(true);
+  });
+
+  it('is false while the local date is unknown, for paused rules and for ended ones', () => {
+    expect(isOverdue(rule({ nextDate: '2026-01-01' }), null)).toBe(false);
+    expect(isOverdue(rule({ nextDate: '2026-01-01', status: 'paused' }), '2026-06-14')).toBe(false);
+    expect(isOverdue(rule({ nextDate: null }), '2026-06-14')).toBe(false);
   });
 });
 

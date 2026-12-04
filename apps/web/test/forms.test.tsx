@@ -1,6 +1,8 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccountDto, CategoryDto, TransactionDto, TransferDto } from '@mt/shared';
@@ -1007,7 +1009,6 @@ describe('RecurringPanel', () => {
     nextDate: '2026-02-01',
     autoRecord: false,
     status: 'active' as const,
-    overdue: true,
   };
   beforeEach(() => vi.clearAllMocks());
 
@@ -1051,8 +1052,35 @@ describe('RecurringPanel', () => {
     expect(row).toHaveTextContent('overdue');
   });
 
+  it('leaves overdue labels out of the server render and adds them after hydration without a mismatch', async () => {
+    const panel = (
+      <RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} loadedOn="2026-01-15" />
+    );
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(panel);
+    document.body.appendChild(container);
+    expect(container).not.toHaveTextContent('overdue');
+    // The upcoming list is placed by the load day until the local date is known.
+    expect(within(container).getByRole('table', { name: 'Upcoming recurring payments' })).toHaveTextContent(
+      '1 Feb 2026',
+    );
+    const onRecoverableError = vi.fn();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await act(async () => {
+        hydrateRoot(container, panel, { onRecoverableError });
+      });
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(within(container).getByRole('row', { name: /Rent.*Every month/ })).toHaveTextContent('overdue');
+    } finally {
+      consoleError.mockRestore();
+      container.remove();
+    }
+  });
+
   it('lists the upcoming occurrences, longer with a wider horizon, and says when nothing is due', async () => {
-    const monthly = { ...rule, nextDate: '2099-01-31', startDate: '2099-01-31', overdue: false };
+    const monthly = { ...rule, nextDate: '2099-01-31', startDate: '2099-01-31' };
     const { rerender } = render(
       <RecurringPanel rules={[monthly]} accounts={[account]} categories={[]} onChanged={vi.fn()} />,
     );

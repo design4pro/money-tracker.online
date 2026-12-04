@@ -15,7 +15,7 @@ import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
 import { formatDate } from '~/lib/format';
 import { scheduleText } from '~/lib/recurrence-text';
-import { addDays, upcomingOccurrences } from '~/lib/upcoming';
+import { addDays, isOverdue, upcomingOccurrences } from '~/lib/upcoming';
 
 import { categoryPath, RECURRENCE_UNITS } from '@mt/shared';
 import type { AccountDto, CategoryDto, RecurringPaymentDto } from '@mt/shared';
@@ -25,17 +25,18 @@ interface Props {
   accounts: AccountDto[];
   categories: CategoryDto[];
   onChanged: () => void | Promise<void>;
+  /**
+   * The day the rules were loaded on, as `YYYY-MM-DD`. The upcoming list counts its days from it while the user's
+   * local date is still unknown (in the server render and while the page hydrates), so both render the same rows;
+   * without it the list waits for the local date.
+   */
+  loadedOn?: string;
 }
 
-/**
- * Today in UTC, the day the API marks a rule overdue by and the scheduled job records due payments up to, so the
- * upcoming list agrees with the rules table.
- */
-const utcToday = () => new Date().toISOString().slice(0, 10);
 const HORIZONS = [30, 90, 365] as const;
 
 /** Adds, edits, records, skips, pauses and deletes recurring payments. */
-export function RecurringPanel({ rules, accounts, categories, onChanged }: Props) {
+export function RecurringPanel({ rules, accounts, categories, onChanged, loadedOn }: Props) {
   const id = useId();
   const today = useLocalToday();
   const nameField = useRef<HTMLInputElement>(null);
@@ -47,6 +48,10 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
   const accountNames = new Map(accounts.map((a) => [a.id, a]));
   const selectable = categories.filter((c) => c.type === 'custom' && !c.archived);
   const confirmingRule = rules.find((rule) => rule.id === confirming);
+  // Overdue labels follow the user's local date, so the rules table and the upcoming list agree with the form's
+  // default first date. While that date is unknown no label shows. In the table layouts each row's two-line name cell
+  // sets its height, so a label that appears after hydration does not change it.
+  const upcomingFrom = today ?? loadedOn;
 
   // The form is reused for editing, so focus moves into it when a rule is picked (WCAG 2.4.3).
   useEffect(() => {
@@ -239,7 +244,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
         </Card>
       )}
 
-      {rules.length > 0 && (
+      {rules.length > 0 && upcomingFrom !== undefined && (
         // The heading, the "Show the next" picker and the table stop together at 64rem, so the picker stays by the
         // table on a wide screen. The section is the container the table's columns respond to.
         <section aria-labelledby={`${id}-upcoming`} className="mb-6 @container">
@@ -269,7 +274,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
               </div>
             </div>
             <UpcomingTable
-              occurrences={upcomingOccurrences(rules, utcToday(), addDays(utcToday(), horizon))}
+              occurrences={upcomingOccurrences(rules, today, addDays(upcomingFrom, horizon))}
               accounts={accountNames}
               horizon={horizon}
             />
@@ -326,6 +331,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
               {rules.map((rule) => {
                 const account = accountNames.get(rule.accountId);
                 const active = rule.status === 'active';
+                const overdue = isOverdue(rule, today);
                 const next = rule.nextDate ? formatDate(rule.nextDate) : 'Ended';
                 const items: RowAction[] = [
                   ...(rule.nextDate
@@ -372,7 +378,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                       {/* Below a 36rem table the next date moves under the name. */}
                       <span className="block text-caption text-muted-foreground @xl:hidden">
                         Next: {next}
-                        {rule.overdue && active && <span className="text-destructive"> (overdue)</span>}
+                        {overdue && <span className="text-destructive"> (overdue)</span>}
                       </span>
                     </TableCell>
                     <TableCell className="truncate @max-3xl:hidden" title={scheduleText(rule)}>
@@ -380,7 +386,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged }: Props
                     </TableCell>
                     <TableCell className="tabular-nums @max-xl:hidden">
                       {rule.nextDate ? <time dateTime={rule.nextDate}>{next}</time> : next}
-                      {rule.overdue && active && <span className="block text-caption text-destructive">overdue</span>}
+                      {overdue && <span className="block text-caption text-destructive">overdue</span>}
                     </TableCell>
                     <TableCell className="text-right [--amount-box:10rem] @max-[24rem]:[--amount-box:7.5rem]">
                       <Money

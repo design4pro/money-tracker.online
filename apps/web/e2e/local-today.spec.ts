@@ -27,3 +27,32 @@ test("date fields default to today in the user's time zone, not in UTC, without 
 
   expect(hydration).toEqual([]);
 });
+
+test("a recurring payment due on the user's today is not overdue, though the UTC day is later", async ({ page }) => {
+  const hydration = watchHydration(page);
+  // 01:00 UTC on 15 June is still 14 June, 18:00, in Los Angeles.
+  await page.clock.setFixedTime(new Date('2026-06-15T01:00:00Z'));
+  await signUpByApi(page);
+  await createAccount(api(page), 'Wallet', '100');
+
+  await gotoHydrated(page, '/recurring');
+  await expect(page.getByLabel('First payment date')).toHaveValue(LOCAL_TODAY);
+  await page.getByLabel('Payment name').fill('Rent');
+  await page.getByLabel('Payment amount').fill('120');
+  await page.getByRole('button', { name: 'Add payment' }).click();
+
+  const rules = page.getByRole('table', { name: 'Recurring payments', exact: true });
+  const upcoming = page.getByRole('table', { name: 'Upcoming recurring payments' });
+  await expect(rules.getByRole('row', { name: /^Rent/ })).toContainText('14 Jun 2026');
+  await expect(upcoming.getByRole('row', { name: /Rent/ }).first()).toContainText('14 Jun 2026');
+  await expect(rules).not.toContainText('overdue');
+  await expect(upcoming).not.toContainText('overdue');
+
+  // A full load renders on the server first, then hydrates with the local date.
+  await gotoHydrated(page, '/recurring');
+  await expect(upcoming.getByRole('row', { name: /Rent/ }).first()).toContainText('14 Jun 2026');
+  await expect(rules).not.toContainText('overdue');
+  await expect(upcoming).not.toContainText('overdue');
+
+  expect(hydration).toEqual([]);
+});
