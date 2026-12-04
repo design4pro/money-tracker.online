@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Fixture test for guard.mjs: `node .claude/hooks/guard.test.mjs`. Run it after every hook edit.
-// Builds two throwaway repos (one on main, one on a feature branch) and checks the exit code and stderr of each case.
-// `node .claude/hooks/guard.test.mjs <old-guard.mjs>` also runs an older copy on every case, prints both results,
-// and fails if the new hook lets through anything the old one blocked.
+// Builds throwaway repos (on main, on a feature branch, a feature worktree, a detached HEAD) and checks the exit code
+// and stderr of each case. `node .claude/hooks/guard.test.mjs <old-guard.mjs>` also runs an older copy on every case,
+// prints both results, and fails if the new hook lets through anything the old one blocked, except cases marked
+// FIXED (text the old hook blocked by mistake).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,6 +14,8 @@ const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'guard-test-')));
 const MAIN = join(tmp, 'main');
 const FEAT = join(tmp, 'feat');
 const NOREPO = join(tmp, 'norepo');
+const WT = join(tmp, 'wt');
+const DETACHED = join(tmp, 'detached');
 mkdirSync(NOREPO);
 for (const [dir, branch] of [
   [MAIN, 'main'],
@@ -23,12 +26,21 @@ for (const [dir, branch] of [
   git('init', '-q', '-b', branch);
   git('commit', '-q', '--allow-empty', '-m', 'init');
 }
+execFileSync('git', ['-C', MAIN, 'worktree', 'add', '-q', '-b', 'wt-feature', WT]);
+execFileSync('git', ['-C', FEAT, 'worktree', 'add', '-q', '--detach', DETACHED]);
 symlinkSync(join(tmp, 'loop-b'), join(tmp, 'loop-a'));
 symlinkSync(join(tmp, 'loop-a'), join(tmp, 'loop-b'));
 
 const FORCE = 'Force pushes are blocked.';
 const TO_MAIN = 'Pushing to main is blocked.';
-const ON_MAIN = 'You are on main.';
+const ON_MAIN = 'is on main, or its branch cannot be read';
+const ALL = 'Pushing every branch';
+const SHELL = 'git push inside sh -c or eval is blocked.';
+const ALIAS = 'Inline git aliases are blocked.';
+const NESTED = 'This git command runs a git push';
+const CONFIG = 'Config that changes what git push sends is blocked.';
+const RUNTIME = 'A refspec built at run time';
+const PIPE = 'Piping a push into';
 const MERGE = 'Merging PRs is for the user.';
 const DEPLOY = 'Production deploys are blocked.';
 const SECRETS = 'Production secrets are for the user.';
@@ -43,7 +55,10 @@ const BAD_CD = ['/var/root/x', `/tmp/${'a'.repeat(300)}`, '/tmp/a\0b', join(tmp,
 // Raw hook input, for cases that are not a plain command.
 const raw = (input) => ({ input });
 
-// [starting folder, command or raw(input), expected block message, or null when the command must pass]
+// Marks a case the old hook blocked by mistake (a commit message or other text that mentions git push).
+const FIXED = 'fixed';
+
+// [starting folder, command or raw(input), expected block message or null when the command must pass, FIXED?]
 const cases = [
   [MAIN, 'git push', ON_MAIN],
   [MAIN, 'git push origin feature', null],
@@ -53,7 +68,7 @@ const cases = [
   [MAIN, 'git push origin @', ON_MAIN],
   [MAIN, 'git push --set-upstream origin HEAD', ON_MAIN],
   [MAIN, 'git push origin HEAD:feat/x', ON_MAIN],
-  [MAIN, 'git push origin "$(git branch --show-current)"', ON_MAIN],
+  [MAIN, 'git push origin "$(git branch --show-current)"', RUNTIME],
   [MAIN, 'git push origin HEAD:main', TO_MAIN],
   [MAIN, "git push origin 'main'", TO_MAIN],
   [MAIN, 'git push -u origin feat/x', null],
@@ -100,6 +115,183 @@ const cases = [
   [FEAT, 'gh pr view 1', null],
   [FEAT, "git commit -m 'run gh pr merge and wrangler deploy'", null],
   [FEAT, 'pnpm test', null],
+  // Global options before push.
+  [MAIN, 'git -C . push origin main', TO_MAIN],
+  [FEAT, 'git -C . push origin main', TO_MAIN],
+  [FEAT, 'git -c x=y push --force', FORCE],
+  [MAIN, 'git -c x=y push -u origin HEAD', ON_MAIN],
+  [FEAT, 'git -c x=y push -u origin HEAD', null],
+  [FEAT, 'git --git-dir=.git push origin main', TO_MAIN],
+  [FEAT, 'git --git-dir .git push origin main', TO_MAIN],
+  [FEAT, 'git --no-pager push origin main', TO_MAIN],
+  [FEAT, 'git -P push origin main', TO_MAIN],
+  [FEAT, 'git -p push -f', FORCE],
+  [FEAT, 'git --bare push origin main', TO_MAIN],
+  [FEAT, 'git --exec-path push origin main', TO_MAIN],
+  [FEAT, 'git --exec-path=/x push origin main', TO_MAIN],
+  [FEAT, 'git --namespace foo push origin main', TO_MAIN],
+  [FEAT, 'git --work-tree=. push --force', FORCE],
+  [FEAT, 'git --config-env core.x=Y push origin main', TO_MAIN],
+  [FEAT, 'git -c "user.name=A B" push origin main', TO_MAIN],
+  [FEAT, "git -c alias.p='!git push -f' p", ALIAS],
+  [FEAT, 'git -c core.pager=cat log', null],
+  // git -C is followed for the branch lookup; cd is not.
+  [FEAT, `git -C ${MAIN} push`, ON_MAIN],
+  [FEAT, `git -C ${MAIN} push -u origin HEAD`, ON_MAIN],
+  [FEAT, `git -C ${MAIN} -C . push origin HEAD`, ON_MAIN],
+  [FEAT, `git --git-dir=${MAIN}/.git push`, ON_MAIN],
+  [FEAT, 'git -C ../main push', ON_MAIN],
+  [FEAT, `git -C ${join(tmp, 'missing')} push`, ON_MAIN],
+  [FEAT, `git -C ${NOREPO} push origin HEAD`, ON_MAIN],
+  [MAIN, `git -C ${WT} push -u origin HEAD`, null],
+  [MAIN, `git -C ${FEAT} push`, null],
+  [MAIN, 'git -C ../feat push -u origin HEAD', null],
+  [MAIN, `cd ${FEAT} && git push`, ON_MAIN],
+  [WT, 'git push -u origin HEAD', null],
+  [WT, 'git push origin wt-feature', null],
+  [DETACHED, 'git push origin HEAD:feat/x', null],
+  [DETACHED, 'git push origin HEAD:main', TO_MAIN],
+  // Text that mentions git push is not a push.
+  [MAIN, 'git commit -m "docs: git push origin main"', null, FIXED],
+  [FEAT, 'git commit -m "docs: git push origin main"', null, FIXED],
+  [MAIN, "git commit -m 'explain git push'", null, FIXED],
+  [FEAT, "git commit -m 'explain git push --force'", null, FIXED],
+  [MAIN, `git commit -m "$(cat <<'EOF'\nExplain git push origin main\nEOF\n)"`, null],
+  [MAIN, 'git log --grep push', null],
+  [MAIN, "git log --grep 'git push -f'", null, FIXED],
+  [MAIN, "gh pr create --body 'git push origin main'", null],
+  [MAIN, 'git help push', null],
+  // Force variants.
+  [FEAT, 'git push --force-with-lease', FORCE],
+  [FEAT, 'git push --force-with-lease=feature:abc origin feature', FORCE],
+  [FEAT, 'git push --force-if-includes origin feature', FORCE],
+  [FEAT, 'git push -uf origin feature', FORCE],
+  [FEAT, 'git push -fu origin feature', FORCE],
+  [FEAT, "git push origin '+feature'", FORCE],
+  [FEAT, 'git push origin "+feature"', FORCE],
+  [FEAT, "git push --for'ce' origin feature", FORCE],
+  // Every branch at once.
+  [FEAT, 'git push --all', ALL],
+  [FEAT, 'git push origin --mirror', ALL],
+  [FEAT, 'git push --branches origin', ALL],
+  [FEAT, "git push origin 'refs/heads/*:refs/heads/*'", ALL],
+  [FEAT, 'git push origin :', ALL],
+  // Option values and redirections are not refspecs.
+  [MAIN, 'git push -o ci.skip origin', ON_MAIN],
+  [MAIN, 'git push --push-option ci.skip origin', ON_MAIN],
+  [MAIN, 'git push --repo origin', ON_MAIN],
+  [MAIN, 'git push --receive-pack x origin', ON_MAIN],
+  [MAIN, 'git push --exec x origin', ON_MAIN],
+  [MAIN, 'git push origin 2>&1', ON_MAIN],
+  [MAIN, 'git push -o ci.skip origin feature', null],
+  [FEAT, 'git push -o ci.skip origin', null],
+  [FEAT, 'git push -u origin feature 2>&1 | tail -5', null],
+  // Wrapped forms.
+  [FEAT, '(git push --force)', FORCE],
+  [FEAT, '{ git push -f; }', FORCE],
+  [FEAT, 'git push --force &', FORCE],
+  [FEAT, 'sleep 1 & git push -f', FORCE],
+  [MAIN, 'git push &', ON_MAIN],
+  [MAIN, '(git push)', ON_MAIN],
+  [FEAT, 'command git push -f', FORCE],
+  [FEAT, '/usr/bin/git push origin main', TO_MAIN],
+  [FEAT, 'GIT_TRACE=1 command /usr/bin/git -C . push origin main', TO_MAIN],
+  [FEAT, 'if true; then git push -f; fi', FORCE],
+  [FEAT, "bash -c 'git push -f'", SHELL],
+  [FEAT, 'sh -c "git push -u origin feature"', SHELL],
+  [FEAT, 'bash -lc "echo \\"x\\"; git push -f"', SHELL],
+  [FEAT, 'bash -c "sh -c \'git push -f\'"', SHELL],
+  [FEAT, "eval 'git push -f'", SHELL],
+  [FEAT, "bash -c 'pnpm wrangler deploy'", DEPLOY],
+  [FEAT, "bash -c 'pnpm test'", null],
+  [FEAT, 'echo $(git push origin main)', TO_MAIN],
+  [FEAT, 'echo `git push --force`', FORCE],
+  [FEAT, 'x=$(git push -f)', FORCE],
+  [MAIN, 'echo "$(git push)"', ON_MAIN],
+  // Shell quoting and escapes around the refspec.
+  [FEAT, 'git push origin ma\\in', TO_MAIN],
+  [FEAT, "git push origin $'main'", TO_MAIN],
+  [FEAT, 'git push origin m""ain', TO_MAIN],
+  // Short destination refs.
+  [FEAT, 'git push origin feature:heads/main', TO_MAIN],
+  [FEAT, 'git push origin feature:refs/heads/main', TO_MAIN],
+  [FEAT, 'git push origin heads/main', TO_MAIN],
+  [FEAT, 'git push origin :main', TO_MAIN],
+  [FEAT, 'git push origin --delete main', TO_MAIN],
+  [FEAT, 'git push origin feature:heads/feature', null],
+  [FEAT, 'git push origin feature', null],
+  [FEAT, 'git push -u origin feature', null],
+  [MAIN, 'git push -u origin feature', null],
+  // Other subcommands that run a push in a script, editor, alias or -c value.
+  [FEAT, "git rebase -x 'git push origin main' HEAD~1", NESTED],
+  [FEAT, 'git rebase --exec "git push --force origin feature" HEAD~1', NESTED],
+  [FEAT, "git submodule foreach 'git push origin main'", NESTED],
+  [FEAT, 'git bisect run git push origin main', NESTED],
+  [FEAT, "git difftool -y -x 'git push origin main #' HEAD~1", NESTED],
+  [FEAT, "git -c core.editor='git push origin main #' commit --allow-empty", NESTED],
+  [FEAT, "git -c sequence.editor='git push -f #' rebase -i HEAD~1", NESTED],
+  [FEAT, "git config alias.pm '!git push origin main' && git pm", ALIAS],
+  [FEAT, 'git config alias.pp push && git pp origin main', ALIAS],
+  [FEAT, "git -c core.editor='git push -f' commit -m 'git push'", NESTED],
+  [FEAT, "GIT_EDITOR='git push origin main' git commit", NESTED],
+  [FEAT, "git rebase -x 'pnpm test' HEAD~3", null],
+  [FEAT, "git -c core.sshCommand='git push origin main #' push origin feature", NESTED],
+  [FEAT, 'git -c "core.sshCommand=g\\it push origin main #" push origin feature', NESTED],
+  [FEAT, "GIT_SSH_COMMAND='git push origin main #' git fetch", NESTED],
+  [FEAT, 'git -C /tmp/git stash push', null],
+  [MAIN, 'git push>/tmp/pushlog', ON_MAIN],
+  // Config that changes what push sends.
+  [FEAT, 'git -c remote.origin.push=refs/heads/feature:refs/heads/main push', CONFIG],
+  [FEAT, "git -c 'remote.origin.push=+refs/heads/*:refs/heads/*' push", CONFIG],
+  [FEAT, 'git -c remote.origin.mirror=true push', CONFIG],
+  [FEAT, 'git -c push.default=matching push', CONFIG],
+  [FEAT, 'git config remote.origin.push refs/heads/feature:refs/heads/main', CONFIG],
+  // Long-option prefixes git accepts.
+  [FEAT, 'git push --force-w origin feature', FORCE],
+  [FEAT, 'git push --force-with origin feature', FORCE],
+  [FEAT, 'git push --fo origin feature', FORCE],
+  [FEAT, 'git push --al origin', ALL],
+  [FEAT, 'git push --mirr origin', ALL],
+  [FEAT, 'git push --br origin', ALL],
+  [FEAT, 'git push --follow-tags origin feature', null],
+  // Redirection targets and option values are not refspecs; empty words do not count.
+  [MAIN, 'git push origin > /tmp/pushlog', ON_MAIN],
+  [MAIN, 'git push origin 2> /dev/null', ON_MAIN],
+  [MAIN, 'git push origin < /dev/null', ON_MAIN],
+  [MAIN, 'git push --recurse-submodules check origin', ON_MAIN],
+  [MAIN, 'git push origin ""', ON_MAIN],
+  [FEAT, 'git push -u origin feature > /tmp/pushlog 2>&1', null],
+  // Refspecs built at run time.
+  [FEAT, 'git push origin {main,}', RUNTIME],
+  [FEAT, "git push origin ma$'\\x69'n", RUNTIME],
+  [FEAT, 'git push origin $"main"', RUNTIME],
+  [FEAT, 'git push origin "$(echo main)"', RUNTIME],
+  [FEAT, 'git push origin feature:"$(echo main)"', RUNTIME],
+  [FEAT, 'B=main; git push origin "$B"', RUNTIME],
+  // Quotes, escapes and line continuations around separators.
+  [FEAT, "git -c 'user.name=a;b' push origin main", TO_MAIN],
+  [FEAT, "git push 2>'/tmp/a;b' origin main", TO_MAIN],
+  [FEAT, 'git push origin \\\nmain', TO_MAIN],
+  [MAIN, 'git push \\\norigin', ON_MAIN],
+  [FEAT, "echo $'a\\'b' ; git push origin main", TO_MAIN],
+  [FEAT, "git push origin $'a\\'b' main", TO_MAIN],
+  [FEAT, 'git push origin "a main"', TO_MAIN],
+  // More wrappers.
+  [FEAT, '\\git push origin main', TO_MAIN],
+  [FEAT, "'git' push origin main", TO_MAIN],
+  [FEAT, 'if git push origin main; then :; fi', TO_MAIN],
+  [FEAT, 'while git push -f; do break; done', FORCE],
+  [FEAT, 'until git push origin main; do :; done', TO_MAIN],
+  [FEAT, 'timeout 60 git push origin main', TO_MAIN],
+  [FEAT, 'nice -n 5 git push origin main', TO_MAIN],
+  [FEAT, 'sudo -u root git push origin main', TO_MAIN],
+  [FEAT, 'env -i FOO=1 git push origin main', TO_MAIN],
+  [FEAT, 'nohup git push -f', FORCE],
+  [FEAT, 'sudo -u root pnpm wrangler deploy', DEPLOY],
+  [FEAT, "bash -c -- 'git push -f'", SHELL],
+  [FEAT, "echo 'git push origin main' | sh", PIPE],
+  [FEAT, 'echo main | xargs git push origin', PIPE],
+  [FEAT, 'git log --oneline | head -5', null],
   // An unreadable `cd` target must not crash the hook or hide what follows it.
   ...BAD_CD.flatMap((dir) => [
     [FEAT, `cd ${dir} && git push --force`, FORCE],
@@ -116,7 +308,7 @@ const runHook = (hook, cwd, command) =>
     encoding: 'utf8',
     timeout: 15000,
   });
-const where = (cwd) => (cwd === MAIN ? 'main' : cwd === FEAT ? 'feat' : 'norepo');
+const where = (cwd) => ({ [MAIN]: 'main', [FEAT]: 'feat', [WT]: 'wt', [DETACHED]: 'detached' })[cwd] ?? 'norepo';
 const label = (command) => {
   const text = typeof command === 'string' ? command : `raw ${JSON.stringify(command.input)}`;
   return JSON.stringify(text.length > 80 ? `${text.slice(0, 80)}...` : text);
@@ -124,7 +316,8 @@ const label = (command) => {
 
 let failed = 0;
 let looser = 0;
-for (const [cwd, command, message] of cases) {
+let fixed = 0;
+for (const [cwd, command, message, mark] of cases) {
   const run = runHook(HOOK, cwd, command);
   const want = message ? { status: 2, stderr: `Blocked by .claude/hooks/guard.mjs: ` } : { status: 0, stderr: '' };
   const stderrOk = message ? run.stderr.startsWith(want.stderr) && run.stderr.includes(message) : run.stderr === '';
@@ -139,13 +332,18 @@ for (const [cwd, command, message] of cases) {
     const old = runHook(BASELINE, cwd, command);
     // Only exit code 2 blocks; any other code lets the command run.
     const isLooser = old.status === 2 && run.status !== 2;
-    if (isLooser) looser++;
+    if (isLooser && mark === FIXED) fixed++;
+    else if (isLooser) looser++;
+    const note = isLooser ? (mark === FIXED ? ' looser (fixed false block)' : ' LOOSER') : '';
     console.log(
-      `| ${where(cwd)} | \`${label(command).slice(1, -1)}\` | ${old.status} | ${run.status} | ${ok ? 'ok' : 'FAIL'}${isLooser ? ' LOOSER' : ''} |`,
+      `| ${where(cwd)} | \`${label(command).slice(1, -1)}\` | ${old.status} | ${run.status} | ${ok ? 'ok' : 'FAIL'}${note} |`,
     );
   }
 }
 rmSync(tmp, { recursive: true, force: true });
 console.log(`${cases.length - failed}/${cases.length} passed`);
-if (BASELINE) console.log(`${looser} cases where the new hook lets through a command the old one blocked`);
+if (BASELINE) {
+  console.log(`${looser} cases where the new hook lets through a command the old one blocked`);
+  console.log(`${fixed} FIXED cases where the old hook blocked text that only mentions git push`);
+}
 process.exit(failed || looser ? 1 : 0);
