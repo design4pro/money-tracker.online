@@ -164,9 +164,9 @@ The OAuth clients need the callback `https://staging.money-tracker.online/api/au
 
 ### Automatic deploys
 
-Pushing to the `develop` branch (or `staging` during the transition) runs `.github/workflows/deploy-staging.yml`: the gate (`format:check`, `typecheck`,
+Pushing to the `develop` branch runs `.github/workflows/deploy-staging.yml`: the gate (`format:check`, `typecheck`,
 `test`) and the e2e tests, then the D1 migrations, the API, the web app and the site, all against the staging
-environment. The workflow can also be started by hand from the Actions tab; the deploy job only runs for `develop` (or transitional `staging`). Limit the deployment branches of the GitHub environment `staging` to `develop` (plus `staging` until cutover) (Settings, Environments) so no
+environment. The workflow can also be started by hand from the Actions tab; the build and deploy jobs only run for `develop`. Limit the deployment branches of the GitHub environment `staging` to `develop` only (Settings, Environments) so no
 other branch can read its secrets.
 
 The GitHub environment `staging` needs two secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token
@@ -220,7 +220,7 @@ No manual deployment fallback: a red or unavailable workflow is blocked with evi
 
 ### Branches and releases
 
-`develop` is the target default branch: cut from `origin/develop`, open feature PRs against `develop`.
+`develop` is the integration and default branch: cut from `origin/develop`, open feature PRs against `develop`.
 Merging deploys environment `staging`. Never push directly to `main`, `develop` or frozen `staging`.
 Worktrees live outside the checkout: `../money-tracker.online.worktrees/<branch-slug>`.
 Claude Code `--worktree` and subagent isolation use the WorktreeCreate hook to fetch `origin/develop` and create there;
@@ -236,17 +236,12 @@ and approve pull requests**; creation fails with a clear error otherwise. This d
 `source-branch` rejects any PR into main not from this repository's develop.
 Only Rafał merges the release, with a merge commit (no squash/rebase); that push deploys production.
 
-### Post-merge cutover (coordinator)
+### Retired branch and environment policy
 
-1. Create `develop` at the merged `staging` head.
-2. Copy ruleset `28637968` to target `develop` (do not weaken the existing protections).
-3. Add `develop` to the `staging` environment branch policy; retain `staging` only through transition.
-4. Create GitHub environment `production`, limited to `main` (owner approval recommended).
-5. Set default branch to `develop`; retarget open feature PRs to it (the SDLC PR stacks on this change).
-6. Keep `staging` frozen; remove its deploy trigger/policy after cutover, never delete user worktrees.
-
-Before cutover these two implementation PRs target `staging`; their documented operating model starts after cutover.
-No workflow changes repository settings automatically.
+The `staging` branch is frozen and is not a CI or deployment source. Keep it and existing user worktrees untouched.
+The GitHub environment `staging` remains named `staging`; its deployment-branch policy should allow only `develop`.
+If the retired branch is still listed there, Rafał removes that policy entry in Settings -> Environments.
+The production environment remains limited to `main`. No workflow changes repository settings automatically.
 
 ## Production
 

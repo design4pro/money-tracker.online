@@ -25,8 +25,7 @@ name: Deploy staging
 
 on:
   push:
-    # Remove staging after the develop cutover; keep it only during the transition.
-    branches: [develop, staging]
+    branches: [develop]
   workflow_dispatch:
 
 concurrency:
@@ -78,7 +77,7 @@ jobs:
   # Runs the repository's code (install scripts, vite.config.ts, astro.config.mjs, the API bundling) without an
   # environment or secrets, and hands the deploy job only the build outputs.
   build:
-    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/staging'
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -119,8 +118,8 @@ jobs:
 
   deploy:
     needs: [check, e2e, build]
-    # Only the develop (or transitional staging) branch deploys, also for runs started by hand.
-    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/staging'
+    # Only the develop branch deploys, also for runs started by hand.
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
