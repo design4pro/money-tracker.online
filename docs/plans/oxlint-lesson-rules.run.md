@@ -62,8 +62,28 @@ off plus 3 mechanical fixes.
 | Cycle (initial, 1, 2) | Start SHA / findings | Result / full reviewed SHA | AC → evidence / commands |
 | --------------------- | -------------------- | -------------------------- | ------------------------ |
 
+| pre-review testing (not a repair) | head `62e8a8d` | tests added; 10 gap cases red by design (F-18, F-19) | see "Pre-review testing" below |
+
 Record the repair number before briefing fixes. On resume continue the active cycle.
 PASS stale after any new commit; record diff-only recheck + appropriate tests on that new head.
+
+## Pre-review testing (tester, start head 62e8a8d, no repair)
+
+Added in `tools/oxlint/test/`: `money-no-float.test.ts` (+5 valid, +9 invalid), `no-error-text-parsing.test.ts` (+9 valid,
++11 invalid), `config.test.ts` (+2 must-fire for SELF allowlist, +2 clean for `*.test.ts`/`*.spec.ts`, a new ignored-paths
+describe for `legacy/**`, `.astro`, `routeTree.gen.ts`, `dist`, and a near-miss describe proving the ignores are not too wide),
+plus `money-no-float.gaps.test.ts` and `no-error-text-parsing.gaps.test.ts` (rule gaps, red until the implementer fixes the rules).
+
+| Command                             | Result                                                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `pnpm format:check`                 | pass, 567 files                                                                                        |
+| `pnpm lint`                         | exit 0; `time` 0.69 s wall (run record baseline 0.68 s)                                                |
+| `pnpm typecheck --force`            | pass, 9/9 tasks, 0 cached                                                                              |
+| `pnpm test --force`                 | exit 1 only from `@mt/oxlint-plugin`: 10 failed (gap files) / 83 passed; agents ok                     |
+| `pnpm test --force --continue`      | shared 65, spike 6, db 22, ledger 59, web 570, auth 14, api 160: same counts as baseline; no other red |
+| `git status --porcelain` after gate | only the test files above (no churn)                                                                   |
+
+Red is a regression of nothing: the 10 failing cases are new tests for rule gaps, absent at base (F-18, F-19).
 
 ## Final certification / delivery
 

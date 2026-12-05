@@ -22,6 +22,19 @@ tester.run('no-error-text-parsing', rule, {
     "e['message'].includes('x');",
     'if (message.length > 0) go();',
     'const upper = e.message.toUpperCase();',
+    // Display, length and other non-branching uses of the text.
+    'const short = e.message.slice(0, 80);',
+    'const n = e.message.length;',
+    "const parts = e.message.split(': ');",
+    // Receiver is not message text.
+    "new RegExp('x').test(value);",
+    'String(value).match(/x/);',
+    'e.code.includes(x);',
+    'e.messages.includes(x);',
+    "e.message.foo.includes('x');",
+    // A `.message` as an argument to a method outside the list.
+    'list.push(e.message);',
+    'console.log(e.message.includes);',
   ],
   invalid: [
     {
@@ -71,6 +84,51 @@ tester.run('no-error-text-parsing', rule, {
     {
       code: 'e.message.matchAll(/x/g);',
       errors: [{ messageId: 'errorText' }],
+    },
+    {
+      code: "e.message.toLowerCase().includes('rate');",
+      errors: [{ messageId: 'errorText' }],
+    },
+    {
+      code: "e.message.trim().toUpperCase().includes('RATE');",
+      errors: [{ messageId: 'errorText' }],
+    },
+    {
+      code: "const { message } = e;\nif (message.includes('rate')) go();",
+      errors: [{ messageId: 'errorText' }],
+    },
+    {
+      code: 'if (/rate/i.test(message)) go();',
+      errors: [{ messageId: 'errorText' }],
+    },
+    {
+      code: "new RegExp('rate').test(e.message);",
+      errors: [{ messageId: 'errorText' }],
+    },
+    {
+      code: "if (err?.message?.includes('rate')) go();",
+      errors: [{ messageId: 'errorText' }],
+    },
+    {
+      code: 'const m = e.message.match(/(\\w+)/);',
+      errors: [{ messageId: 'errorText' }],
+    },
+    {
+      code: "const x = e.message.replace(/x/, 'y');",
+      errors: [{ messageId: 'errorText' }],
+    },
+    {
+      code: "const ok = e instanceof Error && e.message.startsWith('No rate');",
+      errors: [{ messageId: 'errorText' }],
+    },
+    {
+      code: "const ok = e.response.data.message.includes('rate');",
+      errors: [{ messageId: 'errorText' }],
+    },
+    {
+      // Two checks in one expression are two reports.
+      code: "e.message.includes('a') || e.message.includes('b');",
+      errors: [{ messageId: 'errorText' }, { messageId: 'errorText' }],
     },
   ],
 });

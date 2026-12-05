@@ -51,6 +51,8 @@ describe('root config, fixtures that must fire', () => {
       'apps/web/src/lib/b.ts': "export const f = (e: Error) => e.message.includes('rate');\n",
       'packages/x/src/c.ts': "import { x } from '../../../legacy/moneymatter/x';\nexport { x };\n",
       'apps/api/test/health.test.ts': "import { x } from '../../../legacy/moneymatter/x';\nexport { x };\n",
+      'apps/api/test/sub/health.test.ts': "import { SELF } from 'cloudflare:test';\nexport const s = SELF;\n",
+      'apps/api/test/helpers.ts': "import { SELF as s } from 'cloudflare:test';\nexport { s };\n",
     });
   }, 30_000);
 
@@ -72,6 +74,12 @@ describe('root config, fixtures that must fire', () => {
   it('keeps the legacy ban in the files that may use SELF', () => {
     expect(result.byFile.get('apps/api/test/health.test.ts')).toEqual(['eslint(no-restricted-imports)']);
   });
+  it('allows SELF only in the two named files, not a same-named file in a subfolder', () => {
+    expect(result.byFile.get('apps/api/test/sub/health.test.ts')).toEqual(['eslint(no-restricted-imports)']);
+  });
+  it('bans SELF under an import alias', () => {
+    expect(result.byFile.get('apps/api/test/helpers.ts')).toEqual(['eslint(no-restricted-imports)']);
+  });
 });
 
 describe('root config, fixtures that must stay clean', () => {
@@ -86,11 +94,49 @@ describe('root config, fixtures that must stay clean', () => {
       'apps/web/src/lib/g.ts':
         "export const f = (e: Error) =>\n  // oxlint-disable-next-line mt/no-error-text-parsing -- parses a browser error, no API code\n  e.message.includes('x');\n",
       'apps/web/src/lib/h.ts': 'export {};\n',
+      'apps/web/src/lib/i.test.ts': "export const f = (e: Error) => e.message.includes('rate');\n",
+      'apps/web/src/lib/j.spec.ts': "export const f = (e: Error) => e.message.includes('rate');\n",
     });
   }, 30_000);
 
   it('exits zero with no diagnostics', () => {
     expect([...result.byFile.entries()]).toEqual([]);
     expect(result.status).toBe(0);
+  });
+});
+
+describe('root config, ignored paths', () => {
+  const bad =
+    "import Big from 'big.js';\nexport const n = Number(new Big('1'));\nexport const f = (e: Error) => e.message.includes('x');\nexport const u = (a: number) => {\n  const unused = 1;\n  return a;\n};\n";
+  let result: Result;
+  beforeAll(() => {
+    result = lint({
+      'legacy/moneymatter/packages/x/src/a.ts': bad,
+      'apps/web/.astro/types.ts': bad,
+      'apps/web/src/routeTree.gen.ts': bad,
+      'apps/web/dist/a.ts': bad,
+      'apps/web/src/lib/ok.ts': 'export {};\n',
+    });
+  }, 30_000);
+
+  it('skips legacy/, .astro, routeTree.gen.ts and dist, and reports nothing for them', () => {
+    expect([...result.byFile.entries()]).toEqual([]);
+    expect(result.status).toBe(0);
+  });
+});
+
+describe('root config, the same code outside the ignored paths', () => {
+  const bad = "import Big from 'big.js';\nexport const n = Number(new Big('1'));\n";
+  let result: Result;
+  beforeAll(() => {
+    result = lint({
+      'apps/web/src/routeTree.ts': bad,
+      'apps/web/src/lib/astro.ts': bad,
+    });
+  }, 30_000);
+
+  it('still lints a near-miss file name, so the ignores are not too wide', () => {
+    expect(result.byFile.get('apps/web/src/routeTree.ts')).toEqual(['mt(money-no-float)']);
+    expect(result.byFile.get('apps/web/src/lib/astro.ts')).toEqual(['mt(money-no-float)']);
   });
 });

@@ -28,6 +28,16 @@ tester.run('money-no-float', rule, {
     `${BIG}const xs = a.map(Number);`,
     // Another package named like big.js.
     "import Big from 'big.js-utils';\nconst n = Number(a);",
+    // Member calls that only look like conversions.
+    `${BIG}const n = obj.parseFloat(a); const m = obj.Number(a);`,
+    // Integer parsing and Number statics are not float money conversions.
+    `${BIG}const n = parseInt(a, 10); const m = Number.parseInt(a, 10); const k = Number.isNaN(a);`,
+    // Binary plus and other unary operators.
+    `${BIG}const s = a + b - -c; const t = !a; const u = ~a;`,
+    // A string literal that mentions the call.
+    `${BIG}const s = 'Number(a) parseFloat(a) +a';`,
+    // big.js is only mentioned in a comment.
+    "// import Big from 'big.js';\nconst n = Number(a);",
   ],
   invalid: [
     {
@@ -63,6 +73,54 @@ tester.run('money-no-float', rule, {
       // The big.js import may come after the use.
       code: "const n = Number(a);\nimport Big from 'big.js';",
       errors: [{ messageId: 'float', data: { what: 'Number()' } }],
+    },
+    {
+      // The local name does not matter, only the module.
+      code: "import Money from 'big.js';\nNumber(a);",
+      errors: [{ messageId: 'float', data: { what: 'Number()' } }],
+    },
+    {
+      code: "import { Big as B } from 'big.js';\nNumber(a);",
+      errors: [{ messageId: 'float', data: { what: 'Number()' } }],
+    },
+    {
+      code: "import * as BigNs from 'big.js';\nparseFloat(a);",
+      errors: [{ messageId: 'float', data: { what: 'parseFloat()' } }],
+    },
+    {
+      code: "import Big, { type BigSource } from 'big.js';\nNumber(a);",
+      filename: 'a.ts',
+      errors: [{ messageId: 'float', data: { what: 'Number()' } }],
+    },
+    {
+      code: `${BIG}const s = \`total: \${+a}\`;`,
+      errors: [{ messageId: 'float', data: { what: 'unary +' } }],
+    },
+    {
+      code: `${BIG}const el = <b>{+a}</b>;`,
+      filename: 'a.tsx',
+      errors: [{ messageId: 'float', data: { what: 'unary +' } }],
+    },
+    {
+      code: `${BIG}const el = <b value={Number(a)} />;`,
+      filename: 'a.tsx',
+      errors: [{ messageId: 'float', data: { what: 'Number()' } }],
+    },
+    {
+      // Nested: both the inner and the outer conversion are reported.
+      code: `${BIG}const n = Number(parseFloat(a));`,
+      errors: [
+        { messageId: 'float', data: { what: 'Number()' } },
+        { messageId: 'float', data: { what: 'parseFloat()' } },
+      ],
+    },
+    {
+      // Unary plus on a conversion result is a second hit.
+      code: `${BIG}const n = +Number(a);`,
+      errors: [
+        { messageId: 'float', data: { what: 'unary +' } },
+        { messageId: 'float', data: { what: 'Number()' } },
+      ],
     },
   ],
 });
