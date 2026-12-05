@@ -35,6 +35,13 @@ tester.run('no-error-text-parsing', rule, {
     // A `.message` as an argument to a method outside the list.
     'list.push(e.message);',
     'console.log(e.message.includes);',
+    // Presence checks and other operators are not wording checks.
+    'if (e.message === undefined) go();',
+    'if (e.message !== null) go();',
+    "if (typeof e.message === 'string') go();",
+    'if (e.message.length > 0) go();',
+    "if (e.code === 'x') go();",
+    "switch (e.code) { case 'x': go(); }",
   ],
   invalid: [
     {
@@ -130,5 +137,19 @@ tester.run('no-error-text-parsing', rule, {
       code: "e.message.includes('a') || e.message.includes('b');",
       errors: [{ messageId: 'errorText' }, { messageId: 'errorText' }],
     },
+    // Comparisons, switch, indexOf and TS wrappers.
+    { code: "if (e.message === 'No rate') go();", errors: [{ messageId: 'errorText' }] },
+    { code: "if ('No rate' === e.message) go();", errors: [{ messageId: 'errorText' }] },
+    { code: "if (e.message !== 'No rate') go();", errors: [{ messageId: 'errorText' }] },
+    { code: "if (e.message == 'No rate') go();", errors: [{ messageId: 'errorText' }] },
+    { code: "if (e.message != 'No rate') go();", errors: [{ messageId: 'errorText' }] },
+    { code: "if (e.message.toLowerCase() === 'no rate') go();", errors: [{ messageId: 'errorText' }] },
+    { code: "switch (e.message) { case 'No rate': go(); }", errors: [{ messageId: 'errorText' }] },
+    { code: "if (e.message.indexOf('rate') >= 0) go();", errors: [{ messageId: 'errorText' }] },
+    { code: "if (e.message.lastIndexOf('rate') >= 0) go();", errors: [{ messageId: 'errorText' }] },
+    { code: "(e.message as string).includes('x');", filename: 'a.ts', errors: [{ messageId: 'errorText' }] },
+    { code: "e.message!.includes('x');", filename: 'a.ts', errors: [{ messageId: 'errorText' }] },
+    { code: "((e.message)).includes('x');", errors: [{ messageId: 'errorText' }] },
+    { code: "if ((e.message as string) === 'x') go();", filename: 'a.ts', errors: [{ messageId: 'errorText' }] },
   ],
 });

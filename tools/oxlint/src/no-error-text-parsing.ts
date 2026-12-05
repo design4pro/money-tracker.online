@@ -9,6 +9,8 @@ const TEXT_METHODS = new Set([
   'search',
   'startsWith',
   'endsWith',
+  'indexOf',
+  'lastIndexOf',
   'replace',
   'replaceAll',
 ]);
@@ -18,8 +20,25 @@ function propertyName(node: ESTree.MemberExpression): string | null {
   return !node.computed && node.property.type === 'Identifier' ? node.property.name : null;
 }
 
-// `.message`, or an identifier named `message`, seen through toLowerCase/toUpperCase/trim.
+const COMPARISONS = new Set(['===', '!==', '==', '!=']);
+
+// `e.message === undefined` or `=== null` checks presence, not wording.
+function isNullish(node: ESTree.Node): boolean {
+  return (node.type === 'Identifier' && node.name === 'undefined') || (node.type === 'Literal' && node.value === null);
+}
+
+// `.message`, or an identifier named `message`, seen through toLowerCase/toUpperCase/trim, parentheses, TS `as` and
+// non-null `!`.
 function isMessageText(node: ESTree.Node | ESTree.SpreadElement): boolean {
+  if (
+    node.type === 'ParenthesizedExpression' ||
+    node.type === 'TSAsExpression' ||
+    node.type === 'TSSatisfiesExpression' ||
+    node.type === 'TSNonNullExpression' ||
+    node.type === 'TSTypeAssertion'
+  ) {
+    return isMessageText(node.expression);
+  }
   if (node.type === 'Identifier') return node.name === 'message';
   if (node.type === 'MemberExpression') return propertyName(node) === 'message';
   if (node.type === 'ChainExpression') return isMessageText(node.expression);
@@ -59,6 +78,15 @@ export const noErrorTextParsing: CreateOnceRule = {
         if (callee.type === 'Identifier' && callee.name === 'RegExp' && node.arguments.some(isMessageText)) {
           context.report({ node, messageId: 'errorText' });
         }
+      },
+      BinaryExpression(node) {
+        if (isNullish(node.left) || isNullish(node.right)) return;
+        if (COMPARISONS.has(node.operator) && (isMessageText(node.left) || isMessageText(node.right))) {
+          context.report({ node, messageId: 'errorText' });
+        }
+      },
+      SwitchStatement(node) {
+        if (isMessageText(node.discriminant)) context.report({ node, messageId: 'errorText' });
       },
       NewExpression(node) {
         if (node.callee.type === 'Identifier' && node.callee.name === 'RegExp' && node.arguments.some(isMessageText)) {

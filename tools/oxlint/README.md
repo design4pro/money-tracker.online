@@ -18,7 +18,7 @@ source instead; the improver PR can give it an ID.
 
 The case tables of both custom rules (what to catch, what to ignore) are the RuleTester suites in `test/`, following
 `tester/static-guard-cases`. Known gaps, by design: `import * as t from 'cloudflare:test'` then `t.SELF`; `.map(Number)`;
-Big's own `.toNumber()`; `parseInt`; `String(e.message).includes(…)`; message text stored under another name.
+Big's own `.toNumber()`; `parseInt`; `String(e.message).includes(…)`; message text stored under another name. `no-error-text-parsing` also flags `===`/`!==`/`==`/`!=` against `.message` and `switch (e.message)`, except against `null`/`undefined`; `money-no-float` also sees `globalThis`/`window`/`self` calls, `new Number()`, and big.js loaded by `require`, `import()` or `import =`.
 
 ## Config choices
 

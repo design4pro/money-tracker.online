@@ -122,5 +122,14 @@ tester.run('money-no-float', rule, {
         { messageId: 'float', data: { what: 'Number()' } },
       ],
     },
+    // Global object access and the Number constructor.
+    { code: `${BIG}globalThis.parseFloat(a);`, errors: [{ messageId: 'float' }] },
+    { code: `${BIG}window.parseFloat(a);`, errors: [{ messageId: 'float' }] },
+    { code: `${BIG}globalThis.Number(a);`, errors: [{ messageId: 'float' }] },
+    { code: `${BIG}new Number(a);`, errors: [{ messageId: 'float' }] },
+    // big.js loaded without a static import.
+    { code: "const Big = require('big.js');\nNumber(a);", errors: [{ messageId: 'float' }] },
+    { code: "const { default: Big } = await import('big.js');\nNumber(a);", errors: [{ messageId: 'float' }] },
+    { code: "import Big = require('big.js');\nNumber(a);", filename: 'a.ts', errors: [{ messageId: 'float' }] },
   ],
 });
