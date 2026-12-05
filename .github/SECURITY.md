@@ -1,43 +1,15 @@
-# Security Policy
+# Security policy
 
-## Reporting a vulnerability
+Never put vulnerabilities, credentials or personal financial data in a public issue or PR.
 
-**Do not open a public issue for security problems.**
+Report privately to this repository's owner (Rafał Wolak) through an established private channel.
+If GitHub private vulnerability reporting is enabled for this repository, use
+https://github.com/design4pro/money-tracker.online/security/advisories/new instead.
+If unavailable, do not fall back to public disclosure; arrange a private channel with the owner.
 
-Report privately through GitHub's advisory form:
-https://github.com/letehaha/moneymatter/security/advisories/new
+Include affected commit/environment, impact and a reproducible example with synthetic data.
+Never test destructively against production or another user's data. AI-assisted reports must identify
+the tool and distinguish reproduced findings from hypotheses. No acknowledgement deadline is promised here.
 
-Please include:
-
-- What the issue is and its impact
-- Where it happened: `moneymatter.app` or a self-hosted instance (with the image
-  tag or the "App version" shown in the sidebar)
-- Steps to reproduce, or a proof of concept
-
-You will get an acknowledgement within 7 days. MoneyMatter is maintained by one
-person, so fixes are best effort, but confirmed issues are treated as top
-priority. You will be credited in the advisory unless you ask otherwise.
-
-If you used an AI tool to find the issue, say so and make sure you have
-reproduced it yourself against a real instance before reporting.
-
-## Scope
-
-- The hosted service at `moneymatter.app`
-- The published Docker images `letehaha/budget-tracker-be` and
-  `letehaha/budget-tracker-fe`
-- This repository's source code
-
-Out of scope:
-
-- Misconfiguration of a self-hosted deployment (exposed database or Redis
-  ports, weak `.env` secrets, reverse-proxy setup)
-- Vulnerabilities in third-party services the app connects to (bank data
-  providers, AI providers, Crowdin)
-- Denial of service, rate limiting, or missing security headers without a
-  demonstrated impact
-
-## Supported versions
-
-Only the latest release and the `latest` Docker images receive security fixes.
-Self-hosters should stay on a recent release.
+Scope: this fork's Cloudflare application and source at design4pro/money-tracker.online.
+For issues exclusively in the upstream MoneyMatter distribution, follow its own security policy.

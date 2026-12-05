@@ -1,21 +1,22 @@
 name: Feature request
-description: Suggest something new or an improvement to an existing feature.
-labels: ['enhancement']
+description: A scoped improvement to money-tracker.online.
+labels: ['type: feature', 'status: pending']
 body:
   - type: textarea
+    id: problem
     attributes:
-      label: What problem are you trying to solve?
-      description: Describe the situation, not the solution. What do you do today and where does it break down?
+      label: Problem and desired outcome
     validations:
       required: true
   - type: textarea
+    id: acceptance
     attributes:
-      label: Proposed solution
-      description: How would you like it to work? Mockups or examples from other apps are welcome.
-  - type: dropdown
+      label: Acceptance and non-goals
+      description: Observable AC-n, explicit exclusions; research adopts its recommendation by default.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
     attributes:
-      label: Would you be willing to send a PR?
-      options:
-        - 'No'
-        - Maybe, with some guidance
-        - 'Yes'
+      label: Dependencies and constraints
+      description: Data/security risks and required checks. No secrets or personal financial data.

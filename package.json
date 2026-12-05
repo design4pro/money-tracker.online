@@ -5,9 +5,10 @@
   "scripts": {
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
+    "test": "pnpm test:agents && turbo run test",
     "format": "oxfmt .",
-    "format:check": "oxfmt --check ."
+    "format:check": "oxfmt --check .",
+    "test:agents": "node scripts/ci/agent-tests.mjs"
   },
   "devDependencies": {
     "oxfmt": "latest",

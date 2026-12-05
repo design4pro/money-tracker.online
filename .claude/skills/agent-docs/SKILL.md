@@ -5,6 +5,8 @@ description: Upkeep of the agent team's own docs. Use when editing agent prompts
 
 # Agent docs
 
+Operating policy: `docs/agents/SDLC.md`. Retro claims require linked evidence; missing data is “not recorded”, unproven causes are hypotheses. Keep run/finding templates short and avoid retro-of-retro.
+
 ## Lessons
 
 `docs/agents/LEARNINGS.md` holds the active lessons; `docs/agents/LEARNINGS-archive.md` the rest. Both group lessons

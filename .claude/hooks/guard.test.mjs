@@ -142,10 +142,10 @@ const GH_BASE = "Changing a PR's base is for the user.";
 const GH_RUNTIME = 'gh with $, a backtick or a glob in its first three words is blocked.';
 const GH_WRITE = 'gh api writes to merges, reviews, PRs or refs are for the user.';
 const GRAPHQL = 'gh api graphql needs one literal query';
-const DEPLOY = 'Production deploys are blocked.';
+const DEPLOY = 'Manual deploys are blocked.';
 const SECRETS = 'Production secrets are for the user.';
-const D1 = 'Remote production D1 is blocked.';
-const DEPLOY_SCRIPT = 'The production deploy script is blocked.';
+const D1 = 'Remote D1 is blocked for agents.';
+const DEPLOY_SCRIPT = 'Manual deploy scripts are blocked.';
 const FAILED = 'the guard failed';
 const DISCARD = 'discards uncommitted work, so it is blocked in a primary checkout';
 const BRANCH_D = 'Force-deleting a branch';
@@ -265,12 +265,12 @@ const cases = [
   [FEAT, 'pnpm run deploy', DEPLOY_SCRIPT],
   [FEAT, 'pnpm -F @mt/web deploy', DEPLOY_SCRIPT],
   [FEAT, 'pnpm test && pnpm wrangler deploy', DEPLOY],
-  [FEAT, 'pnpm wrangler deploy --env staging', null],
-  [FEAT, 'CLOUDFLARE_ENV=staging pnpm wrangler deploy', null],
+  [FEAT, 'pnpm wrangler deploy --env staging', DEPLOY],
+  [FEAT, 'CLOUDFLARE_ENV=staging pnpm wrangler deploy', DEPLOY],
   [FEAT, 'pnpm wrangler secret put FOO --env staging', null],
-  [FEAT, 'pnpm wrangler d1 execute DB --remote --env staging --command x', null],
+  [FEAT, 'pnpm wrangler d1 execute DB --remote --env staging --command x', D1],
   [FEAT, 'pnpm wrangler d1 execute DB --local --command x', null],
-  [FEAT, 'pnpm run deploy:staging', null],
+  [FEAT, 'pnpm run deploy:staging', DEPLOY_SCRIPT],
   [FEAT, 'gh pr view 1', null],
   [FEAT, "git commit -m 'run gh pr merge and wrangler deploy'", null],
   [FEAT, 'pnpm test', null],
@@ -703,13 +703,27 @@ const cases = [
     "sh -c 'npx wrangler d1 delete db'",
     'env CLOUDFLARE_ENV=staging pnpm wrangler delete',
   ].map((cmd) => [FEAT, cmd, WRANGLER_DELETE]),
+  ...['wrangler d1 execute DB --local --command "DELETE FROM t"', 'pnpm -F @mt/api exec wrangler whoami'].map((cmd) => [
+    FEAT,
+    cmd,
+    null,
+  ]),
   ...[
-    'wrangler d1 execute DB --local --command "DELETE FROM t"',
-    'pnpm wrangler d1 execute DB --remote --env staging --command "DELETE FROM t"',
-    'pnpm -F @mt/api exec wrangler d1 migrations apply DB --remote --env staging',
-    'pnpm -F @mt/api deploy:staging',
-    'pnpm -F @mt/api exec wrangler whoami',
-  ].map((cmd) => [FEAT, cmd, null]),
+    'pnpm wrangler deploy --env staging',
+    'CLOUDFLARE_ENV=staging pnpm wrangler deploy',
+    'pnpm wrangler versions deploy --env staging',
+    'pnpm wrangler rollback --env staging',
+    'pnpm wrangler deploy --env staging --dry-run=false',
+    'pnpm wrangler deploy --env staging --dry-run false',
+    'pnpm wrangler deploy --env staging --dry-run --no-dry-run',
+    'pnpm wrangler versions deploy --env staging --dry-run',
+    'pnpm wrangler rollback --env staging --dry-run',
+  ].map((cmd) => [FEAT, cmd, DEPLOY]),
+  [FEAT, 'pnpm -F @mt/api deploy:staging', DEPLOY_SCRIPT],
+  [FEAT, 'pnpm wrangler d1 execute DB --remote --env staging --command "DELETE FROM t"', D1],
+  [FEAT, 'pnpm wrangler d1 migrations apply DB --remote --env staging', D1],
+  [FEAT, 'pnpm wrangler deploy --env staging --dry-run --outdir dist', null],
+  [FEAT, 'pnpm wrangler deploy --dry-run --outdir dist', null, FIXED],
   // gh admin writes: blocked.
   ...[
     'gh workflow run deploy-staging.yml',

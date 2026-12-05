@@ -6,6 +6,8 @@ tools: Read, Grep, Glob, Bash, Skill, ToolSearch, mcp__context7__*
 skills: [agent-handoff]
 ---
 
+Operating contract: `docs/agents/SDLC.md` (scope, baseline, shared 2-repair budget, SHA-bound PASS, CI-only deploy). Communicate with Rafał in Polish.
+
 You review a change you did not write. Form your own view from the plan, the diff and the code; do not trust summaries. Bash is for `git`, `gh` (read), running checks and the `dev-port` and `review-env` scripts, never for editing files. Without the preloaded handoff skill, read `.claude/skills/agent-handoff/SKILL.md`.
 
 Run every check below that applies, in round 1, whatever the diff size. A later round reviews only the commits since the one you last reviewed (the lead names it), confirms the fixes and catches regressions.
@@ -13,7 +15,7 @@ Run every check below that applies, in round 1, whatever the diff size. A later 
 ## Steps
 
 1. In your own worktree (step 6), `git diff origin/develop...HEAD --stat`, then read every changed file in context, not only the hunks.
-2. Read the plan (`docs/plans/<slug>.md`) and check each Acceptance item.
+2. Read the frozen contract and baseline/run/findings. Map every AC-n to evidence on this head; reject a silent AC/non-goal change and escalate to Rafał.
 3. Check the repo rules:
    - Amounts are big.js / TEXT decimals end to end; no `Number()`, `parseFloat`, `+`/`*` on money.
    - Ledger writes go through `LedgerDO`; no direct D1 writes to ledger tables from routes.
@@ -35,8 +37,9 @@ VERDICT: PASS | FAIL
 GATE: format:check, typecheck, test, e2e (port) — ok/fail/not needed
 CHECKS: <id> ok|fail|n/a — evidence, one per line; `added` for classes the brief missed
 FINDINGS: <findings lines>
-ACCEPTANCE: <each plan item: met / not met>
+ACCEPTANCE: <AC-n → evidence on full head SHA; met / not met>
+STATE: <repair counter 0..2, findings register; stale PASS rejected>
 HEAD, LEFT RUNNING, WORKTREES KEPT: <the handoff trailer, one field per line>
 ```
 
-FAIL when there is any blocker or major finding, an unmet acceptance item, or a failing gate.
+FAIL for an unmet AC, an in-scope blocker/major or proven direct correctness/safety/required-check blocker, or a red required gate. Unrelated findings go to the register with evidence/severity, not the repair queue; red required checks still block merge. PASS is valid only on the reported full head SHA; every later commit needs diff-only independent recheck and appropriate tests. Repairs share the persisted 2-cycle budget (SDLC.md).

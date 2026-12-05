@@ -25,11 +25,15 @@ table by `node .claude/skills/agent-docs/agent-docs.mjs --write`; edit those, no
 
 <!-- agent-docs:team:end -->
 
+## Operating contract
+
+Read [SDLC.md](SDLC.md) first. It owns contract/scope, baseline, findings, the shared two-repair budget, SHA-bound verification and CI-only deployment. Templates are in `templates/`. Communicate with Rafał in Polish.
+
 ## Pipelines
 
 - Question: `researcher` when sources are needed.
 - Small fix: `implementer` → `verifier` → `deployer`.
-- Feature or bug: `researcher`? → `planner` → `implementer` → `tester` → `verifier` (review rounds below) →
+- Feature or bug: `researcher`? → `planner` → `implementer` → `tester` → `verifier` (bounded repairs in SDLC.md) →
   `deployer`.
 - Port: `porter` → `planner` → `implementer` → `tester` → `verifier` → `deployer`.
 - UI change: `designer` shapes after `planner`, polishes after `implementer`; `ui-critic` runs next to `verifier`.
@@ -48,8 +52,7 @@ table by `node .claude/skills/agent-docs/agent-docs.mjs --write`; edit those, no
 
 ## Guardrails
 
-`.claude/hooks/guard.mjs` runs before every Bash call and blocks production deploys (`wrangler deploy` without
-`--env staging`, the `deploy` scripts), production secrets, remote production D1, pushes to `main`, force pushes, PR
+`.claude/hooks/guard.mjs` runs before every Bash call and blocks manual deploys in every environment (dry-run bundling excepted), production secrets, remote D1, pushes to `main`, force pushes, PR
 approvals and every PR merge except the gated one below. It also blocks, in your sessions too:
 
 - destructive git in a primary checkout (not a linked worktree), or with `--work-tree` set: `reset --hard`, `clean`
@@ -86,11 +89,9 @@ a running server and seeded data in one command from `.claude/skills/review-env/
 servers they created; `review-env` writes an owner marker into each worktree and refuses any path it did not make for
 that role.
 
-Review rounds: two. The first brief to the `verifier` and `ui-critic` lists every class of check the change needs, so a
-later round never widens the scope. When round 2's findings are narrowing (no new class of problem, no new blocker),
-the lead may grant one third round and tells you it did and why; otherwise, or when that round fails, it asks you,
-listing each open finding and what nobody re-reviewed. A change to `.claude/hooks/` gets one round, then merges with its
-known limits written in the PR.
+Review and repair policy: `SDLC.md` — first assessment, then at most two focused repair/reassessment cycles shared
+across code, UI, tests and CI. Persist the counter before fixes; resume never resets it. No hook exception. After
+exhaustion stop blocked with evidence, last SHA and concrete options. Every new commit invalidates earlier PASS.
 
 Every agent has a `tools:` allowlist, so an MCP server it does not name, user-level servers included, stays out of its
 reach. `.claude/skills/agent-handoff/mcp.md` sorts MCP tools into tiers: T0 read-only (context7, the shadcn registry,
@@ -132,7 +133,7 @@ assessment. Hard stops:
 - renamed files, and anything into `main`
 
 The gh user's latest comment that mentions `merge-risk` must start with that exact line; any other form blocks. Squash,
-rebase, `--admin`, `--auto`, approvals, `gh pr edit --base`, `gh alias set` and `import`, and pushes to `main` or
+rebase, `--admin`, `--auto`, approvals, `gh pr edit --base`, `gh alias set` and `import`, and pushes to `main`, `develop` or frozen
 `staging` stay blocked. So do `gh api` writes, GraphQL other than one literal
 query without `$` or a mutation, and gh commands whose first three words hold `$`, a backtick or a glob. You can always
 override: say hold and the lead briefs no merge; anything above low risk, or with a ⚠️, waits for you.
@@ -168,7 +169,7 @@ caller can get past it. The Claude Code sandbox is the runtime control for what 
 The agents share your gh login, so the comment check only proves the comment came from that login, not from the
 `deployer`; a separate bot account with its own token would close this. The server-side fixes are yours:
 
-- add "Require a pull request before merging" and the required status checks to the "Protect staging" ruleset;
+- add "Require a pull request before merging" and the required status checks to the "Protect develop" ruleset;
 - scope the staging `CLOUDFLARE_API_TOKEN` to the staging Workers and D1, so it cannot touch production;
 - the staging and production workflows isolate token-bearing deploys; review their documented limits in README.md.
 
@@ -189,7 +190,7 @@ of `.claude/skills/agent-ops/metrics.mjs` (review rounds, CI failure causes, job
 reverts, branch names) as its `- Metrics:` field. `node .claude/skills/agent-docs/agent-docs.mjs --check`
 lints both files, the retros' "Seen N" counts, the agent frontmatter, the check-class references and this README's
 agent table; `node --test '.claude/skills/**/*.test.mjs'` tests it and the other skill scripts, and
-`node .claude/hooks/guard.test.mjs` tests the hook. CI runs all three in the `agents` job.
+`node .claude/hooks/guard.test.mjs` tests the hook. Root `pnpm test` and the install-free CI `agents` job run the same `scripts/ci/agent-tests.mjs` entry point, including the SDLC simulation.
 
 ## Tools
 

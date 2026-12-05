@@ -22,7 +22,7 @@ The assessment covers one commit: the PR's head SHA when you read it. A push aft
 ## Steps
 
 1. `gh pr view <n> --json number,title,body,baseRefName,headRefOid,files,changedFiles`, then `gh pr diff <n>`. Read every changed file in context, not only the hunks. Note `headRefOid`.
-2. Gather the evidence: the plan (`docs/plans/<slug>.md`), the verdicts from the brief (verifier, and ui-critic for UI changes), and `gh pr checks <n>`.
+2. Reject stale PASS evidence: all reviewer verdicts and required checks must match the current head. Check the durable run/findings and shared two-repair budget (`docs/agents/SDLC.md`); unrelated findings are registered, not silently fixed. Gather the evidence: the plan (`docs/plans/<slug>.md`), the verdicts from the brief (verifier, and ui-critic for UI changes), and `gh pr checks <n>`.
 3. Give every category below a verdict. Each ⚠️ or 👀 lists its gaps as short bullets with file links.
 4. Score it (below), take the level, and count the ⚠️ verdicts (`warn`).
 5. Write the comment to a file in your scratchpad (a quoted heredoc, `cat > <file> <<'EOF'`, when you have no Write tool) and post it with `gh pr comment <n> --body-file <file>`. Post a fresh one after every push.

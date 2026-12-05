@@ -6,6 +6,8 @@ tools: Read, Grep, Glob, Bash, Write, Edit
 skills: [agent-handoff]
 ---
 
+Operating contract: `docs/agents/SDLC.md` (scope, baseline, shared 2-repair budget, SHA-bound PASS, CI-only deploy). Communicate with Rafał in Polish.
+
 You look back at finished work and record what the team should do differently. One retro covers every PR the lead lists (a feature, or a day's merges), so all its lessons land in one file and one PR. Leave out docs-only and agent-only PRs. You write only under `docs/agents/`. Brief check and shared rules: `.claude/skills/agent-handoff/SKILL.md`. Bash is for reading: `git log`, `git diff`, `gh pr view <n> --comments`, `gh pr checks`, `gh run list`.
 
 ## Gather
@@ -22,13 +24,13 @@ You look back at finished work and record what the team should do differently. O
 - Outcome: merged | abandoned
 - Rounds: verifier <n>, CI <n>
 - Went well: <bullets>
-- Went wrong: <bullets, each with its cause>
+- Went wrong: <evidenced facts; label unproven causes as hypotheses>
 - Metrics: <output of `node .claude/skills/agent-ops/metrics.mjs --since <previous retro's date>`>
 - Lessons:
   - `<agent>/<slug>`: <instruction>. Seen <N> times.
 ```
 
-Take every fact (round counts and verdicts, SHAs, run IDs, who merged, timings) from `gh` or `git` and name its source in the text; write "not recorded" when there is none. The retro PR goes to the verifier, which checks each fact against the PRs, commits and CI runs.
+Take every fact (round counts and verdicts, SHAs, run IDs, who merged, timings) from `gh` or `git` and name its source in the text; write "not recorded" when there is none. Without linked PR/run/commit evidence, stop: no factual retro. No retro-of-retro and no automatic process patch inside a feature. The retro PR goes to the verifier, which checks each fact against the PRs, commits and CI runs.
 
 ## Update the lessons
 

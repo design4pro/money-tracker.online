@@ -7,6 +7,8 @@ description: The agent team's handoff contract. Read it at the start of every br
 
 Brief fields: `briefs.md`. Check classes: `checks.md`. MCP tool tiers: `mcp.md`.
 
+Operating policy: `docs/agents/SDLC.md`. Every brief links the frozen contract, durable run and findings register. Communicate with Rafał in Polish.
+
 ## Brief check
 
 Your role's row in `briefs.md` lists the fields your brief needs. If one is missing, return
@@ -38,7 +40,7 @@ One line per finding:
 
 `N. [blocker|major|nit] <path:line | route> — what — how it fails — fix`
 
-A finding without a concrete failure scenario is a nit at most.
+A finding without a concrete failure scenario is a nit at most. Append AC-n or the proven direct dependency, base/head evidence and fix/defer/block rationale to the findings register; severity alone does not expand scope.
 
 ## Return trailer
 

@@ -155,13 +155,7 @@ for name in BETTER_AUTH_SECRET RESEND_API_KEY EMAIL_FROM GOOGLE_CLIENT_ID GOOGLE
 done
 ```
 
-Deploy (API first, because the web Worker binds to it) and apply the migrations:
-
-```sh
-pnpm -F @mt/api exec wrangler d1 migrations apply money-tracker-staging --remote --env staging
-pnpm -F @mt/api deploy:staging
-pnpm -F @mt/web deploy:staging
-```
+Staging deployment runs only via the authorized develop → staging CI path described below; there is no agent manual fallback.
 
 The web script builds with `CLOUDFLARE_ENV=staging`, which makes the Vite plugin resolve `env.staging` (a plain `wrangler deploy --env staging`
 after an ordinary build would still bind the production API).
@@ -222,7 +216,7 @@ staging Workers and the `money-tracker-staging` database where Cloudflare allows
 Cloudflare account for staging. That is the repository owner's step. When `wrangler` moves in `pnpm-lock.yaml`, move
 `WRANGLER_VERSION` in the workflow with it, and review each key the check then reports before adding it to `KNOWN`.
 
-The manual commands above stay the fallback (add `pnpm -F @mt/site deploy:staging` for the site).
+No manual deployment fallback: a red or unavailable workflow is blocked with evidence and concrete options (see `docs/agents/SDLC.md`).
 
 ### Branches and releases
 
@@ -286,12 +280,12 @@ Astro 7 with the Cloudflare adapter and React components copied from shadcn/ui (
 ```sh
 pnpm -F @mt/site dev
 E2E_PORT=<port> pnpm -F @mt/site e2e e2e/<name>.spec.ts   # Playwright with axe (WCAG 2.2 AA, light and dark)
-pnpm -F @mt/site deploy                                   # https://money-tracker.online
-pnpm -F @mt/site deploy:staging                           # https://site-staging.money-tracker.online
 ```
 
-Staging reuses its existing KV namespace for the adapter's `SESSION` binding (pinned by id in `apps/site/wrangler.jsonc`); the first production deploy creates one, which should then be pinned the same way. The app stays on `app.money-tracker.online`.
+Staging reuses its existing KV namespace for the adapter's `SESSION` binding (pinned by id in `apps/site/wrangler.jsonc`); production must pin its own id before CI deployment; unpinned automatic provisioning is rejected. The app stays on `app.money-tracker.online`.
 
 ### EmDash (not wired yet)
 
 EmDash is an Astro integration (`emdash/astro` with `d1()` from `emdash/db`) that needs a D1 database, an R2 bucket for media and a KV namespace, plus a first admin passkey created on the deployed host. Once those exist: add the `emdash` package and integration, create the resources, add the bindings to `wrangler.jsonc`, and replace `src/content/home.ts` with collection queries (same block shapes). Confirm the EmDash licence first (plan, risk list).
+
+Autonomous agent operating guide: [docs/agents/SDLC.md](docs/agents/SDLC.md).
