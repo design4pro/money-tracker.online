@@ -1000,6 +1000,36 @@ const cases = [
   ].map((cmd) => [MAIN, cmd, null]),
   [FEAT, 'git push -u origin feature 2>&1 | grep -i dash', null, FIXED],
   [FEAT, "echo 'git push origin main' | env X=1 sh", PIPE],
+  // A shell or xargs anywhere in a later stage counts, behind a wrapper the guard does not know or an option value it
+  // does not skip; a filter's substitution reads the same pipe.
+  ...[
+    'stdbuf -oL sh',
+    'busybox sh',
+    'doas sh',
+    'unbuffer bash',
+    'nice -n 5 sh',
+    'timeout 5 sh',
+    'sudo -p x sh',
+    'exec -a x bash',
+    'time -o f sh',
+    'arch -arm64 bash',
+    'chronic ionice -c3 sh',
+    "env -S 'sh -e'",
+    'env --split-string=sh',
+    'tee >(sh)',
+    'grep git $(sh)',
+    "xargs -a /dev/null -I{} sh -c 'x'",
+    '/bin/csh',
+    'pwsh',
+  ].flatMap((stage) => [
+    [WT, `echo 'git push origin wt-feature' | ${stage}`, PIPE],
+    [WT, `echo 'gh pr merge 1 --merge --match-head-commit ${SHA}' | ${stage}`, PIPE],
+    [MAIN, `echo 'git reset --hard' | ${stage}`, PIPE_MAIN],
+  ]),
+  [MAIN, 'git branch --merged | xargs -a /dev/null git branch -d', PIPE_MAIN],
+  ...['git log --oneline | grep -c bash', 'git diff --stat | tail -3'].map((cmd) => [WT, cmd, null]),
+  // find prints names; inside $(…) or backticks they become another command's arguments.
+  ...['cat `find apps -name .dev.vars`', 'cp $(find apps -name .dev.vars) /tmp/x'].map((cmd) => [FEAT, cmd, SECRET]),
   [MAIN, "gh pr list --json number --jq '.[].number' | xargs -n1 gh pr view", null],
   // --work-tree points git at another checkout.
   [WT, `git --work-tree=${MAIN} reset --hard`, DISCARD],

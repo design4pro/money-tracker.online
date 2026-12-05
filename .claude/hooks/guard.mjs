@@ -284,9 +284,9 @@ try {
   const TOOL_START =
     /^[(\s]*(?:\w+=\S*\s+)*(?:(?:command|exec|env|nohup|sudo|time|then|do|else)\s+)*(?:\S*\/)?(git|gh|wrangler|npx|pnpm|npm|yarn|bunx|cf)\b/;
 
-  function check(s, secrets) {
+  function check(s, secrets, nested) {
     const t = words(s);
-    const secret = secrets && checkSecrets(s);
+    const secret = secrets && checkSecrets(s, nested);
     if (secret) return secret;
     let i = t.findIndex((w) => !/^\w+=/.test(w));
     if (WRAPPER.test(t[i] ?? '')) i = t.findIndex((w, k) => k > i && TOOL.test(w));
@@ -424,11 +424,13 @@ try {
 
   // Blocks any argument (or --option=value) that names a secret file, a < redirect from one and a variable set to one,
   // unless the command is ls, test, [, stat or rm, cp with the secret file only as its destination, git check-ignore, find
-  // with it only as a name pattern and no -exec or -delete, or git commit -m or gh pr create, comment or edit --body or
-  // --title text. Output redirect targets (> file) and the pattern of grep, rg, ag, sed and awk do not count.
+  // with it only as a name pattern and no -exec or -delete (not nested: inside $(…), backticks, sh -c or eval, its
+  // output becomes another command's arguments), or git commit -m or gh pr create, comment or edit --body or --title
+  // text.
+  // Output redirect targets (> file) and the pattern of grep, rg, ag, sed and awk do not count.
   const SECRET_READ =
     'Reading secret files (.dev.vars, .env, gh, wrangler or ssh credentials) is blocked. Ask the user for key names, or use .dev.vars.example.';
-  function checkSecrets(s) {
+  function checkSecrets(s, nested) {
     const reason = user(SECRET_READ);
     const t = globWords(s);
     const plain = (w) => w.replace(/^\d*<>?/, '');
@@ -458,6 +460,7 @@ try {
     }
     if (
       name === 'find' &&
+      !nested &&
       !args.some((w) => /^-(exec|execdir|ok|okdir|delete)$/.test(w)) &&
       !args.some((w, k) => named(w) && !/^-i?(name|path|wholename)$/.test(args[k - 1] ?? ''))
     )
@@ -801,14 +804,24 @@ try {
     return null;
   }
 
-  // Pipes. A stage counts by its command word, after env assignments and wrappers (env, command, sudo, xargs, …): a
-  // shell, or xargs running anything. A push or gh merge piped into one is blocked before anything else.
-  const SHELL = /^(?:\S*\/)?(?:ba|da|k|z)?sh$/;
+  // Pipes. A later stage runs its input when a shell, eval, source, . or xargs is any of its words, so a wrapper the
+  // guard does not know (stdbuf, doas, busybox, an option value) cannot hide one; git anywhere after xargs counts as
+  // xargs git. Words split again at whitespace, =, parentheses and the like (env -S 'sh -e', --split-string=sh, >(sh),
+  // $(sh)). A stage whose first word is a filter that runs nothing (grep, head, wc, jq, …) reads a shell name as text,
+  // unless the stage holds a substitution, which reads the same pipe. A push or gh merge piped into a shell or xargs is
+  // blocked before anything else.
+  const SHELL = /^(?:\S*\/)?((?:ba|da|k|z|c|tc|mk|a|ya)?sh|pwsh|fish|busybox|eval|source|\.)$/;
+  const FILTER = /^(e|f)?grep$|^(head|tail|wc|cut|tr|uniq|jq|cat|column|nl)$/;
   const feeds = (stage) => {
     const w = words(stage);
-    const c = commandIndex(w);
-    const xargs = w.slice(0, c).some((v) => /^(?:\S*\/)?xargs$/.test(v));
-    return { shell: SHELL.test(w[c] ?? ''), xargs, git: xargs && /^(?:\S*\/)?git$/.test(w[c] ?? '') };
+    if (FILTER.test(w[0] ?? '') && !/`|[$<>]\(/.test(stage)) return {};
+    const parts = w.flatMap((v) => v.split(/[\s=()<>`;&|{}]+/)).map((v) => v.replace(/^-S(?=.)/, ''));
+    const x = parts.findIndex((v) => /^(?:\S*\/)?xargs$/.test(v));
+    return {
+      shell: parts.some((v) => SHELL.test(v)),
+      xargs: x >= 0,
+      git: x >= 0 && parts.slice(x + 1).some((v) => /^(?:\S*\/)?git$/.test(v)),
+    };
   };
   const lines = texts.flatMap(pipelines).map(([line, mask, stages]) => [line, mask, stages.slice(1).map(feeds)]);
   for (const [line, , fed] of lines)
@@ -816,11 +829,12 @@ try {
       block(
         'Piping a push or gh merge into sh, bash, zsh or xargs is blocked. Run it directly so the guard can check it.',
       );
+  const outer = new Set(shellSplit(texts[0]));
   for (const s of new Set([...segments, ...shellSegments])) {
-    const reason = check(s, shellSegments.has(s));
+    const reason = check(s, shellSegments.has(s), !outer.has(s));
     if (reason) block(reason);
   }
-  // In a primary checkout, anything piped into sh, bash, zsh or xargs git, whose commands the guard cannot read; and,
+  // In a primary checkout, anything piped into a shell or xargs git, whose commands the guard cannot read; and,
   // anywhere, a secret file name piped into xargs (find … | xargs cat).
   const bases = /^\s*(cd|pushd)(\s|$)/.test(command) ? cdDirs : [cwd, ...cdDirs];
   for (const [line, mask, fed] of lines) {

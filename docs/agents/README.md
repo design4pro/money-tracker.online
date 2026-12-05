@@ -63,10 +63,13 @@ approvals and every PR merge except the gated one below. It also blocks, in your
 - any command that names a secret file in any case or brace form (`.dev.vars*`, `.env*` other than `*.example`,
   `*.sample` and `*.template`, and gh, wrangler or ssh credentials) as a shell word, so a quoted regex is one word,
   except `ls`, `test`, `[`, `stat`, `rm`, `cp` onto it, `git check-ignore`, `find` by name without `-exec` or
-  `-delete`, and `git commit -m` or `gh pr create|comment|edit --body|--title` text; also redirects from one, and
-  `xargs` over their names;
-- a pipe stage whose command (after env assignments and wrappers such as `env` or `xargs`) is `sh`, `bash` or `zsh`,
-  or `xargs git`, in a primary checkout;
+  `-delete` and not inside `$(…)` or backticks, and `git commit -m` or `gh pr create|comment|edit --body|--title`
+  text; also redirects from one, and `xargs` over their names;
+- a pipe into a shell or `xargs` when the pipeline names a push or a gh merge, and in a primary checkout a pipe into a
+  shell or `xargs` git. A later stage counts when a shell (`sh`, `bash`, `zsh`, `dash`, `ksh`, `csh`, `fish`, `pwsh`,
+  `busybox`, `eval`, `source`, `.` and the like) is any of its words, whatever wrapper runs it, unless the stage
+  starts with a filter that runs nothing (`grep`, `head`, `tail`, `wc`, `cut`, `tr`, `uniq`, `jq`, `cat`, `column`,
+  `nl`) and holds no substitution;
 - `isolation: "worktree"` on the Agent tool, which branches from `main`: the lead creates worktrees from
   `origin/staging` instead. This takes effect once the `Agent|Task` matcher below is applied.
 
@@ -138,9 +141,10 @@ override: say hold and the lead briefs no merge; anything above low risk, or wit
 Known limits. The hook is a guardrail against agent mistakes, not a sandbox: it reads command text, so a determined
 caller can get past it. The Claude Code sandbox is the runtime control for what follows. The hook does not see:
 
-- shell variables, escapes, `eval`, `sh -c` and pipes that build `gh pr merge` or `gh api` text at run time (it blocks
-  the plain forms of each, and `$` in gh's first three words, not every construction);
-- pipes into `sh`, `bash` or `xargs` in a linked worktree; git that `xargs` or `find -exec` runs without a pipe, in a
+- shell variables, escapes, `eval`, `sh -c` and pipes that build `git push`, `gh pr merge` or `gh api` text at run
+  time (it blocks the plain forms of each, and `$` in gh's first three words, not every construction);
+- other pipes into a shell or `xargs` in a linked worktree; pipes into an interpreter (`python3`, `node`, `perl`) or
+  into a shell named by a variable (`| $SHELL`); git that `xargs` or `find -exec` runs without a pipe, in a
   primary checkout too; and quoted text, or a quoted heredoc, that `watch`, `su`, `script`, `parallel`, `ssh` or a
   similar wrapper runs as a command;
 - a `case` pattern's `)` inside `$(…)`, which ends the substitution early, so the rest of it is read as plain text;

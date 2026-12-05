@@ -144,7 +144,7 @@ Decided by the lead for now; each is yours to reverse.
 
 1. **Bypass mode stays**, so only `deny` rules and the hook bind.
 2. **The hook blocks destructive git in the main checkout**, for you too; `!` runs it.
-3. **The sandbox is the recommended long-term runtime control.** The guard is now about 790 lines and reads text only;
+3. **The sandbox is the recommended long-term runtime control.** The guard is now about 860 lines and reads text only;
    pipes into a shell in a worktree and interpreters need the sandbox.
 4. **Your call:** removing the `expo`, `playwright` and `chrome-devtools-mcp` plugins, CODEOWNERS on `.github/`, a
    Claude PR review in CI, deleting `.github/actions/*`.
