@@ -174,7 +174,7 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `4ce13cd
 - Manual verification:
   - [x] AC-1..AC-6 copied verbatim from the brief
 
-### Phase 1: model the freeze rule (AC-5)
+### Phase 1: model the freeze rule (AC-5) ✅
 
 - Result: the reference model refuses to start a run while an `escalate` decision is open.
 - Files:
@@ -190,10 +190,10 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `4ce13cd
     `assertContract` unchanged.
 - Tests: the cases above; happy path (resolved items), empty (no argument), error (each invalid form).
 - Automated verification:
-  - [ ] new test fails on the base model (run before the model edit), then `node --test docs/agents/sdlc-state.test.mjs` passes
-  - [ ] `node --test '.claude/skills/agent-ops/*.test.mjs' '.claude/skills/agent-docs/*.test.mjs' docs/agents/sdlc-state.test.mjs` all pass
+  - [x] new test fails on the base model (run before the model edit), then `node --test docs/agents/sdlc-state.test.mjs` passes
+  - [x] `node --test '.claude/skills/agent-ops/*.test.mjs' '.claude/skills/agent-docs/*.test.mjs' docs/agents/sdlc-state.test.mjs` all pass
 - Manual verification:
-  - [ ] no other exported function changes signature
+  - [x] no other exported function changes signature
 
 ### Phase 2: `## Decisions` in the template and SDLC.md (AC-1)
 
