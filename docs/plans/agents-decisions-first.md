@@ -256,15 +256,15 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `4ce13cd
 - Manual verification:
   - [x] the output block has `BASE:`, `AGAINST:` before the findings, `### <finding>` headers, `READ:` and `RAN:`
 
-### Phase 5: archive the covered lesson (AC-4)
+### Phase 5: archive the covered lesson (AC-4) ✅
 
 - Result: `planner/masking-tells` is no longer a prose lesson.
 - Files: move the line from `docs/agents/LEARNINGS.md` `## planner` to `docs/agents/LEARNINGS-archive.md` `## planner`,
   text and ref unchanged, ending ``Covered by `docs/agents/templates/spec.md`.`` Leave `lead/parked-bug-on-path`
   active (D-4).
 - Automated verification:
-  - [ ] `grep -c masking-tells docs/agents/LEARNINGS.md` → 0
-  - [ ] `node .claude/skills/agent-docs/agent-docs.mjs --check` → `agent-docs: ok`
+  - [x] `grep -c masking-tells docs/agents/LEARNINGS.md` → 0
+  - [x] `node .claude/skills/agent-docs/agent-docs.mjs --check` → `agent-docs: ok`
 
 ### Phase 6: final gate (AC-6)
 

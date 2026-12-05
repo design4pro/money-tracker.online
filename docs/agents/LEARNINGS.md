@@ -11,8 +11,6 @@ Addressed, covered and stale lessons live in `LEARNINGS-archive.md`; a retro tha
 
 ## planner
 
-- `planner/masking-tells` Shaping a masking or privacy feature: list every non-figure tell (status words, colours, progress bars, empty lines, layout height) and get the owner's decision on each before building. (2026-12-03-sidebar)
-
 ## implementer
 
 - `implementer/money-masks-figures` Every figure, including a read-only value inside a form, renders through `Money` so Hide amounts masks it; applies to designer too. (2026-12-04-staging-batch-113-115)

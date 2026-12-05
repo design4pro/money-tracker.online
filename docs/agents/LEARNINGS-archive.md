@@ -24,6 +24,7 @@ stale after a retro (`.claude/skills/agent-docs/SKILL.md`). A retro that sees on
 
 ## planner
 
+- `planner/masking-tells` Shaping a masking or privacy feature: list every non-figure tell (status words, colours, progress bars, empty lines, layout height) and get the owner's decision on each before building. (2026-12-03-sidebar) Covered by `docs/agents/templates/spec.md`.
 - `planner/single-source-doc` A new doc that repeats another's data (roadmap vs PARITY.md priorities) names one as the source, or lists the fields that must match. (2026-12-03-parity-refresh) Stale after 2026-12-03-parity-refresh.
 - `planner/plan-in-worktree` Write the plan inside your own worktree, never in the main checkout. (2026-12-03-kumo-foundation) Covered by `.claude/agents/planner.md:9`.
 - `planner/seed-shown-fields` When a feature shows a field (payee, tags, notes), the plan's review and e2e seed set it on the rows the feature shows, with extreme values (long and many tags), from step 0. (2026-12-04-staging-batch-107-111) Addressed in `chore/agent-lessons-112`.
