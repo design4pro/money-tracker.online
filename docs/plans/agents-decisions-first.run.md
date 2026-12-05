@@ -7,7 +7,7 @@ repairs: 1/2
 active_cycle: 1
 verifier: rounds=1 verdict=FAIL sha=8ad74cc56448fa68a0409e54d201e6aa69352e08
 ui_critic: n/a
-next: improver fixes F-3, F-4, F-5 (repair cycle 1)
+next: lead briefs the verifier (round 2) on 9ccf989, last reviewed 8ad74cc
 ---
 
 # agents-decisions-first: durable run
@@ -66,6 +66,8 @@ Each cut rule still has a home; nothing was cut that lived only in the removed t
 | `researcher.md:28-29` (base) | `EVIDENCE: - <claim> — <source: path:line or URL>`                                                                                                             | `researcher.md:27-28` (finding header + `path:line or URL`)                                                                                                                                                                                                                          |
 | `researcher.md:30` (base)    | `OPTIONS CONSIDERED: <only if a real trade-off exists, one line each>`                                                                                         | `researcher.md:31` (`OPTIONS: <real trade-offs, one line each>`)                                                                                                                                                                                                                     |
 | `researcher.md:31` (base)    | `UNKNOWNS: <what you could not confirm>`                                                                                                                       | `researcher.md:33`                                                                                                                                                                                                                                                                   |
+| `lead.md:31` (`8ad74cc`)     | "the run `status` is `waiting_on_rafal` meanwhile. Pass his answers in the next brief."                                                                        | rewritten in place, `lead.md:31` (the planner's commit sets it; no maker brief on that status until answers are recorded; the next brief restores `in_progress`); `planner.md:23`; `templates/run.md:15-17`                                                                          |
+| `lead.md:48` (`8ad74cc`)     | "Every brief links the contract, run, findings register, pinned base/head and current repair counter."                                                         | `briefs.md:6` (frozen issue/spec, durable run, findings register, full base/head SHA, repairs started); `lead.md:48` still points to `briefs.md`                                                                                                                                     |
 
 ## Maker gate (phase 6, head `7f2f97971b6feeb5a5f2f91dab9932a0040507b5`)
 
@@ -83,18 +85,34 @@ Run by the improver in the worktree, macOS, Node v26.13.0, pnpm 10.28.0; logs in
 | tool smoke `claude --agent <lead,planner,researcher> -p "List the names of every tool…"`                                   | identical to the same smoke on base `4ce13cd` (frontmatter unchanged)                                                                                   |
 | `git status --porcelain` after gate                                                                                        | clean                                                                                                                                                   |
 
+## Repair cycle 1 gate (head `9ccf98907aabcc178328cb0bed208eb05362dbbf`)
+
+Run by the improver in the worktree, macOS, Node v26.13.0, pnpm 10.28.0, started 2026-12-05T20:53:15Z; logs in the
+improver's session scratchpad (not durable; results below). The commit that records this changes only
+`docs/plans/agents-decisions-first*`.
+
+| Command                                                                                                                    | Result                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check && pnpm lint && pnpm typecheck --force && pnpm test --force`                                            | exit 0 each (lint exit 0, no 254); format 573 files; typecheck 9/9, 0 cached; agents 86/86; turbo 8/8, 0 cached (shared 65, oxlint-plugin 109, spike 6, db 22, ledger 59, web 570, auth 14, api 160) |
+| `node .claude/skills/agent-docs/agent-docs.mjs --check`                                                                    | `agent-docs: ok`                                                                                                                                                                                     |
+| `node --test '.claude/skills/agent-ops/*.test.mjs' '.claude/skills/agent-docs/*.test.mjs' docs/agents/sdlc-state.test.mjs` | 79/79 (the three F-4 dates are cases inside an existing test)                                                                                                                                        |
+| F-4 cases on the unfixed `isDate`                                                                                          | fail: `RangeError: Invalid time value` for `2026-13-01` (expected `/decision/`)                                                                                                                      |
+| `wc -w` lead / planner                                                                                                     | 1413 → 1415 (cap 1415) / 368 → 385 (cap 404)                                                                                                                                                         |
+| `git status --porcelain` after gate                                                                                        | clean                                                                                                                                                                                                |
+
 ## Repair / review history (append, never replace)
 
-| Cycle (initial, 1, 2) | Start SHA / findings                                                                                          | Result / full reviewed SHA | AC → evidence / commands                            |
-| --------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------- |
-| 1 start               | 8ad74cc56448fa68a0409e54d201e6aa69352e08 / verifier round 1 FAIL: F-3 (major), F-4 (nit), F-5 (nit, deferred) | in progress                | F-3 → AC-1/AC-2; F-4 → AC-1 model; F-5 → plan Risks |
+| Cycle (initial, 1, 2) | Start SHA / findings                                                                                          | Result / full reviewed SHA                                                             | AC → evidence / commands                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1 start               | 8ad74cc56448fa68a0409e54d201e6aa69352e08 / verifier round 1 FAIL: F-3 (major), F-4 (nit), F-5 (nit, deferred) | in progress                                                                            | F-3 → AC-1/AC-2; F-4 → AC-1 model; F-5 → plan Risks                                                                            |
+| 1 end                 | F-3 `4f53e5f`, F-4 `c84dad0`, F-5 plan text `9ccf989`                                                         | maker gate green on 9ccf98907aabcc178328cb0bed208eb05362dbbf; verifier round 2 pending | F-3 → `lead.md:31`, `planner.md:23`, `templates/run.md:15-17`; F-4 → 3 date cases in `sdlc-state.test.mjs`; cycle 1 gate above |
 
 Record the repair number before briefing fixes. On resume continue the active cycle.
 PASS stale after any new commit; record diff-only recheck + appropriate tests on that new head.
 
 ## Final certification / delivery
 
-- Required checks and SHA: maker gate green on `7f2f97971b6feeb5a5f2f91dab9932a0040507b5` (table above); verifier to rerun on the final head
+- Required checks and SHA: maker gate green on `9ccf98907aabcc178328cb0bed208eb05362dbbf` (repair cycle 1 gate); verifier to rerun on the final head
 - Independent verifier PASS SHA / evidence:
 - UI critic PASS SHA / evidence (or not applicable): not applicable (no UI)
 - Merge authorization / risk: Agent change; Rafał merges (hard stop)
