@@ -1,0 +1,5 @@
+# claude-md-conditional: findings register
+
+| ID  | Finding / failure scenario                                                                                                         | Evidence + SHA / base status                       | Severity                   | AC or direct dependency | Decision + rationale / follow-up                                                   |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------- | ----------------------- | ---------------------------------------------------------------------------------- |
+| F-1 | `pnpm test` fails: "production checker accepts reviewed target…" and "production rejects local D1, localhost API and unpinned KV…" | base 662d6e7, local run before edits; pre-existing | major (required check red) | unrelated to CLAUDE.md  | defer; check CI on the PR — if red there too it blocks merge and needs its own fix |
