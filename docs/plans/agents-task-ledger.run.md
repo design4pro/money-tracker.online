@@ -3,11 +3,11 @@ slug: agents-task-ledger
 branch: chore/agents-task-ledger
 pr: none
 status: in_progress
-repairs: 0/2
-active_cycle: none
-verifier: none
+repairs: 1/2
+active_cycle: 1
+verifier: rounds=1 verdict=FAIL sha=ab61f66f20a1757fee26e3d851c85491bbd8418a
 ui_critic: n/a
-next: lead briefs the verifier on the final head
+next: improver fixes F-11..F-14 in repair cycle 1
 ---
 
 # agents-task-ledger: durable run
@@ -153,8 +153,9 @@ history" and `review-rounds` marker, and each file's own bullets):
 
 ## Repair / review history (append, never replace)
 
-| Cycle (initial, 1, 2) | Start SHA / findings | Result / full reviewed SHA | AC → evidence / commands |
-| --------------------- | -------------------- | -------------------------- | ------------------------ |
+| Cycle (initial, 1, 2) | Start SHA / findings                                               | Result / full reviewed SHA | AC → evidence / commands                                            |
+| --------------------- | ------------------------------------------------------------------ | -------------------------- | ------------------------------------------------------------------- |
+| 1 start               | `ab61f66`; findings F-11…F-15 (verifier round 1 FAIL on `ab61f66`) | in progress                | F-11 AC-7, F-12 AC-2/D-5, F-13 AC-3, F-14 AC-7, F-15 noted (no fix) |
 
 Record the repair number before briefing fixes. On resume continue the active cycle.
 PASS stale after any new commit; record diff-only recheck + appropriate tests on that new head.
