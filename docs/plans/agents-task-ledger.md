@@ -253,7 +253,7 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
 - Manual verification:
   - [x] each backfilled value traces to the file, `gh` output or `none` (list the sources in the run record)
 
-### Phase 6: ledger listing and the waiting view (AC-3)
+### Phase 6: ledger listing and the waiting view (AC-3) ✅
 
 - Result: one read-only command shows every task's state and what waits on Rafał.
 - Files: `.claude/skills/agent-ops/ledger.mjs` CLI and `readRunRecords`, tests first; `.claude/skills/agent-ops/SKILL.md`
@@ -274,11 +274,11 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
   across two refs; a missing ref → exit 1 with a message, no stack trace; `--gh` stays untested against the network:
   test the pure function that merges a PR state into the derived status.
 - Automated verification:
-  - [ ] `node --test '.claude/skills/agent-ops/*.test.mjs'` → all green
-  - [ ] `node .claude/skills/agent-ops/ledger.mjs` and `--ref origin/develop` → outputs pasted into the run record
+  - [x] `node --test '.claude/skills/agent-ops/*.test.mjs'` → all green
+  - [x] `node .claude/skills/agent-ops/ledger.mjs` and `--ref origin/develop` → outputs pasted into the run record
         (`origin/develop` shows 5 legacy files until this PR merges)
 - Manual verification:
-  - [ ] the waiting view is readable without the table
+  - [x] the waiting view is readable without the table
 
 ### Phase 7: metrics read review rounds from run records (AC-4)
 

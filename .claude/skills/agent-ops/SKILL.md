@@ -5,8 +5,23 @@ description: Measures the agent team and checks its permission rules. Use when a
 
 # Agent ops
 
-Both scripts only read: every command goes through `execFileSync` with a fixed argument array. Tests:
+Every script here only reads: every command goes through `execFileSync` with a fixed argument array. Tests:
 `node --test '.claude/skills/agent-ops/*.test.mjs'` (no network, no API calls).
+
+## Ledger
+
+```sh
+node .claude/skills/agent-ops/ledger.mjs [--root <dir>] [--ref <git-ref>]... [--remotes] [--gh] [--format md|json]
+```
+
+It lists the block at the top of every `docs/plans/*.run.md` (`docs/agents/templates/run.md`): a table of slug,
+status, repairs, PR, the last PASS SHA per reviewer and `next`; then `## Waiting on Rafał` (status `waiting_on_rafal`
+or `blocked`); then `## Problems`, one line per legacy or malformed file. Without `--ref` it reads the working tree;
+`--ref` reads committed files (`git ls-tree`, `git show`), repeatable; `--remotes` adds `origin/develop` and every
+`origin/*` branch, as last fetched. When several refs hold one slug, the record whose `branch` is that ref's branch
+wins, else the first ref listed. `--gh` asks `gh pr view` for each PR and shows `done (PR merged)` or
+`canceled (PR closed)` next to a status that has not caught up. Exit 0 when it listed, 1 for a ref that does not
+resolve, 2 on a usage error.
 
 ## Metrics
 

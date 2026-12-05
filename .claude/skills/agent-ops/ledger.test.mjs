@@ -1,9 +1,14 @@
 // Tests for ledger.mjs: `node --test .claude/skills/agent-ops/ledger.test.mjs`.
 // Fixtures are inline strings, so the formatter never rewrites them.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-import { parseRunRecord } from './ledger.mjs';
+import { derivedStatus, formatLedger, parseRunRecord, pickPerSlug } from './ledger.mjs';
 
 const SHA = 'a'.repeat(40);
 const BLOCK = {
@@ -160,4 +165,163 @@ test('odd input never throws', () => {
   for (const input of [undefined, null, 42, '---', '---\n---', '---\n:\n---', '\uFEFF', '---\r\n---\r\n'])
     assert.doesNotThrow(() => parseRunRecord(input, NAME));
   assert.doesNotThrow(() => parseRunRecord(file(), undefined));
+});
+
+// The listing: readRunRecords and the CLI, against temp dirs and a temp git repo.
+const SCRIPT = fileURLToPath(new URL('./ledger.mjs', import.meta.url));
+const tmp = mkdtempSync(join(tmpdir(), 'ledger-test-'));
+after(() => rmSync(tmp, { recursive: true, force: true }));
+let dirs = 0;
+/** A root with docs/plans/<name> files. */
+function plans(files) {
+  const root = join(tmp, `r${dirs++}`);
+  mkdirSync(join(root, 'docs/plans'), { recursive: true });
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(root, 'docs/plans', name), text);
+  return root;
+}
+const rec = (slug, overrides = {}) => file({ slug, branch: `feat/${slug}`, ...overrides });
+const cli = (...args) => {
+  const res = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+  return { status: res.status, out: res.stdout, err: res.stderr };
+};
+const git = (root, ...args) =>
+  execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+const FIVE = {
+  'alpha.run.md': rec('alpha', { status: 'in_progress', next: 'implementer runs phase 2' }),
+  'beta.run.md': rec('beta', { status: 'waiting_on_rafal', next: 'Rafał merges' }),
+  'gamma.run.md': rec('gamma', { status: 'blocked', next: 'Rafał picks an option' }),
+  'old.run.md': '# old: durable run\n\n- Stage: verify\n',
+  'broken.run.md': rec('broken', { status: 'verify' }),
+  'notes.md': 'not a run file\n',
+};
+
+test('the table, the waiting view and the problems, from the working tree', () => {
+  const res = cli('--root', plans(FIVE));
+  assert.equal(res.status, 0, res.err);
+  const [table, waiting, problems] = res.out.split(/^## /m);
+  assert.match(table, /^\| slug +\| status +\| repairs \| PR +\| last PASS SHA/m);
+  assert.match(
+    table,
+    /^\| alpha +\| in_progress +\| 1\/2 +\| #133 \| verifier aaaaaaa, ui-critic n\/a \| implementer runs phase 2 \|$/m,
+  );
+  assert.doesNotMatch(table, /old|broken|notes/);
+  assert.match(waiting, /^Waiting on Rafał\n/);
+  assert.match(waiting, /^- beta \(waiting_on_rafal\): Rafał merges$/m);
+  assert.match(waiting, /^- gamma \(blocked\): Rafał picks an option$/m);
+  assert.doesNotMatch(waiting, /alpha/);
+  assert.match(problems, /^- working tree: docs\/plans\/old\.run\.md — no run block \(legacy record\)$/m);
+  assert.match(problems, /^- working tree: docs\/plans\/broken\.run\.md — status "verify"/m);
+  assert.doesNotMatch(problems, /notes/);
+});
+
+test('--format json carries the same three lists', () => {
+  const res = cli('--root', plans(FIVE), '--format', 'json');
+  assert.equal(res.status, 0, res.err);
+  const out = JSON.parse(res.out);
+  assert.deepEqual(
+    out.records.map((r) => r.slug),
+    ['alpha', 'beta', 'gamma'],
+  );
+  assert.deepEqual(
+    out.waiting.map((r) => r.slug),
+    ['beta', 'gamma'],
+  );
+  assert.deepEqual(
+    out.problems.map((p) => p.file),
+    ['docs/plans/broken.run.md', 'docs/plans/old.run.md'],
+  );
+});
+
+test('an empty plans folder, or none, lists nothing and exits 0', () => {
+  const res = cli('--root', plans({}));
+  assert.equal(res.status, 0, res.err);
+  assert.match(res.out, /^No run records\.$/m);
+  const bare = join(tmp, 'bare');
+  mkdirSync(bare, { recursive: true });
+  assert.equal(cli('--root', bare).status, 0);
+});
+
+test('--ref reads the committed files, not the working tree; a missing ref exits 1 with one line', () => {
+  const root = plans({ 'alpha.run.md': rec('alpha', { status: 'in_review' }) });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'fixtures');
+  writeFileSync(join(root, 'docs/plans/alpha.run.md'), rec('alpha', { status: 'done' }));
+  writeFileSync(join(root, 'docs/plans/extra.run.md'), rec('extra'));
+  const res = cli('--root', root, '--ref', 'main');
+  assert.equal(res.status, 0, res.err);
+  assert.match(res.out, /^\| alpha +\| in_review /m);
+  assert.doesNotMatch(res.out, /extra/);
+  assert.match(cli('--root', root).out, /^\| alpha +\| done /m);
+  const missing = cli('--root', root, '--ref', 'nope/branch');
+  assert.equal(missing.status, 1);
+  assert.equal(missing.err.trim().split('\n').length, 1, missing.err);
+  assert.match(missing.err, /nope\/branch.*does not resolve/);
+  assert.doesNotMatch(missing.err, /at .*\.mjs/);
+});
+
+test('slug precedence across refs: the record on its own branch wins, else the first ref listed', () => {
+  const root = plans({ 'alpha.run.md': rec('alpha', { status: 'in_progress', next: 'from main' }) });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'main');
+  git(root, 'checkout', '-q', '-b', 'feat/alpha');
+  writeFileSync(join(root, 'docs/plans/alpha.run.md'), rec('alpha', { status: 'in_review', next: 'from branch' }));
+  writeFileSync(join(root, 'docs/plans/beta.run.md'), rec('beta', { branch: 'feat/elsewhere', next: 'beta branch' }));
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'branch');
+  git(root, 'checkout', '-q', '-b', 'other');
+  writeFileSync(join(root, 'docs/plans/beta.run.md'), rec('beta', { branch: 'feat/elsewhere', next: 'beta other' }));
+  git(root, 'commit', '-qam', 'other');
+  const res = cli('--root', root, '--ref', 'main', '--ref', 'feat/alpha', '--ref', 'other');
+  assert.equal(res.status, 0, res.err);
+  assert.match(res.out, /^\| alpha .*from branch \|$/m);
+  assert.match(res.out, /^\| beta .*beta branch \|$/m);
+  assert.doesNotMatch(res.out, /from main|beta other/);
+});
+
+test('pickPerSlug drops the problems of a slug that has a valid record elsewhere', () => {
+  const good = { record: { slug: 'a', branch: 'feat/a' } };
+  const picked = pickPerSlug([
+    { slug: 'a', ref: 'origin/develop', file: 'docs/plans/a.run.md', result: { legacy: true } },
+    { slug: 'a', ref: 'origin/feat/x', file: 'docs/plans/a.run.md', result: good },
+    { slug: 'b', ref: 'origin/develop', file: 'docs/plans/b.run.md', result: { legacy: true } },
+    { slug: 'b', ref: 'origin/feat/b', file: 'docs/plans/b.run.md', result: { legacy: true } },
+  ]);
+  assert.deepEqual(
+    picked.map((e) => `${e.slug} ${e.ref}`),
+    ['a origin/feat/x', 'b origin/develop'],
+  );
+});
+
+test('usage errors exit 2', () => {
+  for (const args of [['--bogus'], ['--ref'], ['--ref', '--gh'], ['--ref', '-x'], ['--format', 'xml'], ['--root']])
+    assert.equal(cli(...args).status, 2, args.join(' '));
+});
+
+test('derivedStatus adds what the PR state implies (--gh)', () => {
+  assert.equal(derivedStatus('in_review', 'MERGED'), 'in_review → done (PR merged)');
+  assert.equal(derivedStatus('done', 'MERGED'), 'done');
+  assert.equal(derivedStatus('in_progress', 'CLOSED'), 'in_progress → canceled (PR closed)');
+  assert.equal(derivedStatus('canceled', 'CLOSED'), 'canceled');
+  assert.equal(derivedStatus('in_review', 'OPEN'), 'in_review');
+  assert.equal(derivedStatus('in_review', undefined), 'in_review');
+});
+
+test('formatLedger escapes pipes in next and shows FAIL and missing reviews as -', () => {
+  const record = {
+    slug: 's',
+    status: 'in_review',
+    repairs: 0,
+    pr: null,
+    verifier: { rounds: 1, verdict: 'FAIL', sha: SHA },
+    uiCritic: null,
+    next: 'a | b',
+  };
+  const out = formatLedger({ records: [{ record, ref: 'working tree', status: 'in_review' }], problems: [] });
+  assert.match(out, /^\| s +\| in_review \| 0\/2 +\| none \| verifier -, ui-critic - +\| a \\\| b \|$/m);
 });

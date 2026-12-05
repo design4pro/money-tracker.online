@@ -7,7 +7,7 @@ repairs: 0/2
 active_cycle: none
 verifier: none
 ui_critic: n/a
-next: improver implements phase 6
+next: improver implements phase 7
 ---
 
 # agents-task-ledger: durable run
@@ -58,7 +58,50 @@ Lead decisions adopted (brief, 2026-12-05): D-3, D-6, D-8 stay; F-5 and F-6 fixe
 | 2 (AC-5)                | `17d0b78`           | `grep -rn "format:check" CLAUDE.md .claude/agents .claude/skills/agent-handoff docs/agents/*.md docs/agents/templates`: the only lines without `lint` are `LEARNINGS-archive.md:30,47` (lesson history) and `agent-handoff/SKILL.md:29` (the docs formatting rule, not a gate)                |
 | 3 (AC-6)                | `8cea6c0`           | `grep -c 'direct-worker-fetch\|api-error-codes' docs/agents/LEARNINGS.md` → 0; `grep -in float docs/agents/LEARNINGS*.md` → no money-as-float lesson, none moved; `tester/waituntil-races` keeps the `waitUntil` clause (F-5)                                                                 |
 | 4 (AC-7)                | `0d70517`           | `agent-docs.test.mjs` red before the script change (fixture lines with a tag did not match the lesson format: 4 tests failed), 23/23 after; `wc -w`: retro 418 → 413, improver 311 → 310; oxfmt leaves `[enforce: prose — …]` unchanged (probe on a scratch edit of `LEARNINGS.md`, reverted) |
-| 5 (AC-2, AC-3 backfill) | this phase's commit | `ledger.test.mjs` red before `ledger.mjs` (`ERR_MODULE_NOT_FOUND`), 14/14 after; `parseRunRecord` over `docs/plans/*.run.md` after `oxfmt` → 6 records, 0 problems, 0 legacy; `wc -w lead.md` 1415 → 1414                                                                                     |
+| 5 (AC-2, AC-3 backfill) | `6593b96`           | `ledger.test.mjs` red before `ledger.mjs` (`ERR_MODULE_NOT_FOUND`), 14/14 after; `parseRunRecord` over `docs/plans/*.run.md` after `oxfmt` → 6 records, 0 problems, 0 legacy; `wc -w lead.md` 1415 → 1414                                                                                     |
+| 6 (AC-3)                | this phase's commit | `ledger.test.mjs` red before the listing (`derivedStatus` export missing), 23/23 after; outputs below                                                                                                                                                                                         |
+
+`node .claude/skills/agent-ops/ledger.mjs` (working tree, during phase 6):
+
+```text
+| slug | status | repairs | PR | last PASS SHA (verifier, ui-critic) | next |
+| --- | --- | --- | --- | --- | --- |
+| agent-ops-tmpdir-symlink | done | 1/2 | #131 | verifier ff3df44, ui-critic n/a | nothing, merged into develop |
+| agents-task-ledger | in_progress | 0/2 | none | verifier -, ui-critic n/a | improver implements phase 6 |
+| astro-generated-drift | done | 0/2 | #130 | verifier de11568, ui-critic n/a | nothing, merged into develop |
+| claude-md-conditional | done | 1/2 | #129 | verifier 67b4ca5, ui-critic n/a | nothing, merged into develop |
+| oxlint-lesson-rules | done | 0/2 | #132 | verifier 75ee0f7, ui-critic n/a | nothing, merged into develop |
+| production-resources | done | 1/2 | #124 | verifier a8ca33c, ui-critic n/a | nothing, merged into develop |
+
+## Waiting on Rafał
+
+- none
+
+## Problems
+
+- none
+```
+
+`node .claude/skills/agent-ops/ledger.mjs --ref origin/develop` (exit 0; the 5 legacy files until this PR merges;
+`--remotes` gives the same, since this branch is not pushed):
+
+```text
+No run records.
+
+## Waiting on Rafał
+
+- none
+
+## Problems
+
+- origin/develop: docs/plans/agent-ops-tmpdir-symlink.run.md — no run block (legacy record)
+- origin/develop: docs/plans/astro-generated-drift.run.md — no run block (legacy record)
+- origin/develop: docs/plans/claude-md-conditional.run.md — no run block (legacy record)
+- origin/develop: docs/plans/oxlint-lesson-rules.run.md — no run block (legacy record)
+- origin/develop: docs/plans/production-resources.run.md — no run block (legacy record)
+```
+
+`--ref nope` → exit 1, one line: `ledger: ref "nope" does not resolve to a commit in <root>`.
 
 Backfill sources (`gh pr list --state all --head <branch> --json number,state`, `gh pr view <n> --json body` "Review
 history" and `review-rounds` marker, and each file's own bullets):
