@@ -2,7 +2,7 @@
 // Fixtures are inline strings, so the formatter never rewrites them.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -248,6 +248,24 @@ test('an empty plans folder, or none, lists nothing and exits 0', () => {
   const bare = join(tmp, 'bare');
   mkdirSync(bare, { recursive: true });
   assert.equal(cli('--root', bare).status, 0);
+});
+
+test('a dangling symlink or a folder named *.run.md is a problem, not a crash', () => {
+  const root = plans({ 'alpha.run.md': rec('alpha') });
+  symlinkSync(join(root, 'docs/plans/missing.md'), join(root, 'docs/plans/dangling.run.md'));
+  mkdirSync(join(root, 'docs/plans/folder.run.md'));
+  const res = cli('--root', root);
+  assert.equal(res.status, 0, res.err);
+  assert.match(res.out, /^\| alpha +\| in_review /m);
+  assert.match(res.out, /^- working tree: docs\/plans\/dangling\.run\.md — unreadable \(ENOENT\)$/m);
+  assert.match(res.out, /^- working tree: docs\/plans\/folder\.run\.md — unreadable \(EISDIR\)$/m);
+});
+
+test('a --root that does not exist exits 2 with one line', () => {
+  const res = cli('--root', join(tmp, 'does-not-exist'));
+  assert.equal(res.status, 2);
+  assert.equal(res.out, '');
+  assert.match(res.err, /^ledger: --root ".*does-not-exist" is not a directory\n$/);
 });
 
 test('--ref reads the committed files, not the working tree; a missing ref exits 1 with one line', () => {

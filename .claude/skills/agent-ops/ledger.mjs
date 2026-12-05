@@ -3,10 +3,11 @@
 // It changes nothing: it reads files and runs only `git rev-parse`, `git ls-tree`, `git show`, `git for-each-ref` and
 // (`--gh`) `gh pr view`, each through execFileSync with a fixed argument array. No fetch.
 //   node .claude/skills/agent-ops/ledger.mjs [--root <dir>] [--ref <git-ref>]... [--remotes] [--gh] [--format md|json]
-// Exit 0 when it listed (problems included), 1 when a ref does not resolve, 2 on a usage error.
+// Exit 0 when it listed (problems included, such as an unreadable run file), 1 when a ref does not resolve, 2 on a
+// usage error or a --root that is not a directory.
 // The parser and the pure helpers are exported for ledger.test.mjs and metrics.mjs; the parser never throws.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -135,8 +136,20 @@ export function readRunRecords({ root, refs = [] }) {
   if (!refs.length) {
     const dir = join(root, PLANS);
     const names = existsSync(dir) ? readdirSync(dir).sort() : [];
-    for (const name of names.filter((n) => n.endsWith('.run.md')))
-      add(WORKING_TREE, `${PLANS}/${name}`, readFileSync(join(dir, name), 'utf8'));
+    for (const name of names.filter((n) => n.endsWith('.run.md'))) {
+      const file = `${PLANS}/${name}`;
+      try {
+        add(WORKING_TREE, file, readFileSync(join(dir, name), 'utf8'));
+      } catch (error) {
+        const reason = `unreadable (${error.code ?? error.message.split('\n')[0]})`;
+        entries.push({
+          slug: basename(file).replace(/\.run\.md$/, ''),
+          ref: WORKING_TREE,
+          file,
+          result: { problems: [reason] },
+        });
+      }
+    }
     return entries;
   }
   for (const ref of refs) {
@@ -220,6 +233,10 @@ function cli(argv) {
     else usage();
   }
   if (!/^(md|json)$/.test(format)) usage();
+  if (!existsSync(root) || !statSync(root).isDirectory()) {
+    console.error(`ledger: --root "${root}" is not a directory`);
+    process.exit(2);
+  }
   let entries;
   try {
     if (remotes) {
