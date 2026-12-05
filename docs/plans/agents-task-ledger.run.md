@@ -7,7 +7,7 @@ repairs: 0/2
 active_cycle: none
 verifier: none
 ui_critic: n/a
-next: improver runs phase 8 (final gate)
+next: lead briefs the verifier on the final head
 ---
 
 # agents-task-ledger: durable run
@@ -52,15 +52,17 @@ Other base facts the plan relies on:
 
 Lead decisions adopted (brief, 2026-12-05): D-3, D-6, D-8 stay; F-5 and F-6 fixed here; F-1, F-2 stay deferred.
 
-| Phase                   | Commit              | Evidence                                                                                                                                                                                                                                                                                      |
-| ----------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 (AC-1)                | `380d234`           | `wc -w`: planner 426 → 404, implementer 487 → 476 (478 after phase 2 adds `lint`); `agent-docs --check` ok; `format:check` ok. The planner prompt's section is named `## Plan` (as in the template), not `## Phases`. F-6 line replaced in the same edit                                      |
-| 2 (AC-5)                | `17d0b78`           | `grep -rn "format:check" CLAUDE.md .claude/agents .claude/skills/agent-handoff docs/agents/*.md docs/agents/templates`: the only lines without `lint` are `LEARNINGS-archive.md:30,47` (lesson history) and `agent-handoff/SKILL.md:29` (the docs formatting rule, not a gate)                |
-| 3 (AC-6)                | `8cea6c0`           | `grep -c 'direct-worker-fetch\|api-error-codes' docs/agents/LEARNINGS.md` → 0; `grep -in float docs/agents/LEARNINGS*.md` → no money-as-float lesson, none moved; `tester/waituntil-races` keeps the `waitUntil` clause (F-5)                                                                 |
-| 4 (AC-7)                | `0d70517`           | `agent-docs.test.mjs` red before the script change (fixture lines with a tag did not match the lesson format: 4 tests failed), 23/23 after; `wc -w`: retro 418 → 413, improver 311 → 310; oxfmt leaves `[enforce: prose — …]` unchanged (probe on a scratch edit of `LEARNINGS.md`, reverted) |
-| 5 (AC-2, AC-3 backfill) | `6593b96`           | `ledger.test.mjs` red before `ledger.mjs` (`ERR_MODULE_NOT_FOUND`), 14/14 after; `parseRunRecord` over `docs/plans/*.run.md` after `oxfmt` → 6 records, 0 problems, 0 legacy; `wc -w lead.md` 1415 → 1414                                                                                     |
-| 6 (AC-3)                | `92fd625`           | `ledger.test.mjs` red before the listing (`derivedStatus` export missing), 23/23 after; outputs below                                                                                                                                                                                         |
-| 7 (AC-4)                | this phase's commit | `metrics.test.mjs` red before the change (3 tests: rename, new source test, CLI record case), 45/45 agent-ops tests after; `deployer.md` and the marker unchanged (`git diff 14546b2 -- .claude/agents/deployer.md` empty); output below                                                      |
+| Phase                   | Commit               | Evidence                                                                                                                                                                                                                                                                                      |
+| ----------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 (AC-1)                | `380d234`            | `wc -w`: planner 426 → 404, implementer 487 → 476 (478 after phase 2 adds `lint`); `agent-docs --check` ok; `format:check` ok. The planner prompt's section is named `## Plan` (as in the template), not `## Phases`. F-6 line replaced in the same edit                                      |
+| 2 (AC-5)                | `17d0b78`            | `grep -rn "format:check" CLAUDE.md .claude/agents .claude/skills/agent-handoff docs/agents/*.md docs/agents/templates`: the only lines without `lint` are `LEARNINGS-archive.md:30,47` (lesson history) and `agent-handoff/SKILL.md:29` (the docs formatting rule, not a gate)                |
+| 3 (AC-6)                | `8cea6c0`            | `grep -c 'direct-worker-fetch\|api-error-codes' docs/agents/LEARNINGS.md` → 0; `grep -in float docs/agents/LEARNINGS*.md` → no money-as-float lesson, none moved; `tester/waituntil-races` keeps the `waitUntil` clause (F-5)                                                                 |
+| 4 (AC-7)                | `0d70517`            | `agent-docs.test.mjs` red before the script change (fixture lines with a tag did not match the lesson format: 4 tests failed), 23/23 after; `wc -w`: retro 418 → 413, improver 311 → 310; oxfmt leaves `[enforce: prose — …]` unchanged (probe on a scratch edit of `LEARNINGS.md`, reverted) |
+| 5 (AC-2, AC-3 backfill) | `6593b96`            | `ledger.test.mjs` red before `ledger.mjs` (`ERR_MODULE_NOT_FOUND`), 14/14 after; `parseRunRecord` over `docs/plans/*.run.md` after `oxfmt` → 6 records, 0 problems, 0 legacy; `wc -w lead.md` 1415 → 1414                                                                                     |
+| 6 (AC-3)                | `92fd625`            | `ledger.test.mjs` red before the listing (`derivedStatus` export missing), 23/23 after; outputs below                                                                                                                                                                                         |
+| 7 (AC-4)                | `84c3453`            | `metrics.test.mjs` red before the change (3 tests: rename, new source test, CLI record case), 45/45 agent-ops tests after; `deployer.md` and the marker unchanged (`git diff 14546b2 -- .claude/agents/deployer.md` empty); output below                                                      |
+| pre-review fixes        | `d7ab502`, `8160c5f` | F-10: a `--- ` fence with trailing whitespace read as legacy, now accepted (test added). F-9: `pnpm lint` failed on `ledger.mjs` sparse arrays (`no-sparse-arrays`) in phases 5-7; `scalar()` now returns an object. Both found by the improver before review; not a repair cycle             |
+| 8 (AC-8)                | this record commit   | gate below on `8160c5f`; the record commit after it changes only `docs/plans/agents-task-ledger{.md,.run.md,.findings.md}`                                                                                                                                                                    |
 
 `node .claude/skills/agent-ops/ledger.mjs` (working tree, during phase 6):
 
@@ -118,6 +120,23 @@ only legacy records until this PR merges):
   - Breaches: PRs over 3 verifier rounds: #120; review rounds not recorded after #120 (no run record or marker): #127, #126, #125, #122, #121; e2e took 13.4 of 15 min, over two-thirds.
 ```
 
+## Final gate (improver, on `8160c5fe6764487880f469cc5e2ae30f1b8d45e5`)
+
+Logs in the improver's session scratchpad (not durable; results below). macOS Darwin 27.3.0 arm64, Node v26.13.0.
+
+| Command                                                                                                                    | Result                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm format:check`                                                                                                        | pass, 570 files                                                                                                                                  |
+| `pnpm lint`                                                                                                                | pass, exit 0                                                                                                                                     |
+| `pnpm typecheck --force`                                                                                                   | pass, 9/9 tasks, 0 cached                                                                                                                        |
+| `pnpm test --force`                                                                                                        | pass: agents 83/83 (base 58); turbo 8/8, 0 cached (shared 65, oxlint-plugin 109, spike-ledger-d1 6, db 22, ledger 59, web 570, auth 14, api 160) |
+| `node .claude/skills/agent-docs/agent-docs.mjs --check`                                                                    | `agent-docs: ok`                                                                                                                                 |
+| `node --test '.claude/skills/agent-ops/*.test.mjs' '.claude/skills/agent-docs/*.test.mjs' docs/agents/sdlc-state.test.mjs` | 76/76                                                                                                                                            |
+| `git status --porcelain` after the gate                                                                                    | clean                                                                                                                                            |
+| `git diff --name-only 14546b2..HEAD`                                                                                       | only `.claude/agents/**`, `.claude/skills/**`, `CLAUDE.md`, `docs/agents/**`, `docs/plans/*`                                                     |
+| `git diff 14546b2..HEAD -- .claude/settings.json .claude/hooks`                                                            | empty                                                                                                                                            |
+| `wc -w` (base → head)                                                                                                      | planner 426 → 404, implementer 487 → 478, lead 1415 → 1414, retro 418 → 413, improver 311 → 310                                                  |
+
 Backfill sources (`gh pr list --state all --head <branch> --json number,state`, `gh pr view <n> --json body` "Review
 history" and `review-rounds` marker, and each file's own bullets):
 
@@ -142,7 +161,7 @@ PASS stale after any new commit; record diff-only recheck + appropriate tests on
 
 ## Final certification / delivery
 
-- Required checks and SHA:
+- Required checks and SHA: `check:gate` with lint, agent-docs, node tests green on `8160c5f` (table above); the record-only commit after it re-ran `format:check`, `lint`, `agent-docs --check` and the node tests
 - Independent verifier PASS SHA / evidence:
 - UI critic PASS SHA / evidence (or not applicable): not applicable (no UI change)
 - Merge authorization / risk: Agent change; Rafał merges (hard stop)

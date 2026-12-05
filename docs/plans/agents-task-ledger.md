@@ -305,18 +305,18 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
 - Manual verification:
   - [x] the deployer prompt and the marker stay unchanged (non-goal)
 
-### Phase 8: final gate and scope (AC-8)
+### Phase 8: final gate and scope (AC-8) ✅
 
 - Result: everything green on the final head, only allowed paths changed.
 - Files: `docs/plans/agents-task-ledger.run.md` (gate table, ledger and metrics output, word counts, SHA).
 - Automated verification:
-  - [ ] `pnpm format:check && pnpm lint && pnpm typecheck --force && pnpm test --force` → exit 0
-  - [ ] `node .claude/skills/agent-docs/agent-docs.mjs --check` → ok
-  - [ ] `node --test '.claude/skills/agent-ops/*.test.mjs' '.claude/skills/agent-docs/*.test.mjs' docs/agents/sdlc-state.test.mjs` → all green
-  - [ ] `git diff --name-only 14546b2..HEAD` → only `.claude/agents/**`, `.claude/skills/**`, `CLAUDE.md`, `docs/agents/**`, `docs/plans/*`
-  - [ ] `git diff 14546b2..HEAD -- .claude/settings.json .claude/hooks` → empty
+  - [x] `pnpm format:check && pnpm lint && pnpm typecheck --force && pnpm test --force` → exit 0
+  - [x] `node .claude/skills/agent-docs/agent-docs.mjs --check` → ok
+  - [x] `node --test '.claude/skills/agent-ops/*.test.mjs' '.claude/skills/agent-docs/*.test.mjs' docs/agents/sdlc-state.test.mjs` → all green
+  - [x] `git diff --name-only 14546b2..HEAD` → only `.claude/agents/**`, `.claude/skills/**`, `CLAUDE.md`, `docs/agents/**`, `docs/plans/*`
+  - [x] `git diff 14546b2..HEAD -- .claude/settings.json .claude/hooks` → empty
 - Manual verification:
-  - [ ] `git status --porcelain` clean after the gate (no `.astro` churn)
+  - [x] `git status --porcelain` clean after the gate (no `.astro` churn)
 
 ## Data and money
 
