@@ -3,7 +3,7 @@
 The lead fills every brief from this file. A specialist returns `STATUS: blocked — missing <field>` when a field its
 row needs is missing (`SKILL.md`).
 
-Every brief links the frozen issue/spec, durable run and findings register; includes full base/head SHA, baseline evidence, repairs started (0..2) and active cycle (continue it after resume). Reviewers get contract/evidence, not maker reasoning. Policy: `docs/agents/SDLC.md`.
+Every brief links the frozen issue/spec, durable run and findings register; includes full base/head SHA, baseline evidence, repairs started (0..2), active cycle (continue it after resume) and Rafał's answers to `escalate` decisions not yet in the spec (the maker moves each to Resolved as `Rafał, <date>` in its next commit). Reviewers get contract/evidence, not maker reasoning. Policy: `docs/agents/SDLC.md`.
 
 Every brief also has: the goal in one sentence, the constraints from `docs/agents/LEARNINGS.md` or the user that
 apply, and the return format.

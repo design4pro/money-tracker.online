@@ -216,7 +216,7 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `4ce13cd
 - Manual verification:
   - [x] the template names every tell in `planner/masking-tells` and the owner decision on each (so AC-4's "Covered by" is true)
 
-### Phase 3: planner, lead and briefs (AC-2)
+### Phase 3: planner, lead and briefs (AC-2) ✅
 
 - Result: the planner writes decisions instead of guessing; the lead interviews Rafał on `escalate` items only.
 - Files:
@@ -236,11 +236,11 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `4ce13cd
   - `.claude/skills/agent-handoff/briefs.md`: the "Every brief" line gains "Rafał's answers to `escalate` decisions not
     yet in the spec" (D-8).
 - Automated verification:
-  - [ ] `wc -w .claude/agents/lead.md .claude/agents/planner.md` → ≤ 1415 and ≤ 404
-  - [ ] `node .claude/skills/agent-docs/agent-docs.mjs --check` ok (the lead's Team table is linted)
+  - [x] `wc -w .claude/agents/lead.md .claude/agents/planner.md` → ≤ 1415 and ≤ 404
+  - [x] `node .claude/skills/agent-docs/agent-docs.mjs --check` ok (the lead's Team table is linted)
 - Manual verification:
-  - [ ] no sentence in `planner.md` still describes `## Goal`/`## Non-goals and research decision` as the format
-  - [ ] every rule cut from `lead.md` still exists elsewhere (cite the path in the commit message)
+  - [x] no sentence in `planner.md` still describes `## Goal`/`## Non-goals and research decision` as the format
+  - [x] every rule cut from `lead.md` still exists elsewhere (cite the path in the commit message)
 
 ### Phase 4: neutral research (AC-3)
 
