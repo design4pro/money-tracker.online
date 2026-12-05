@@ -23,6 +23,7 @@ You look back at finished work and record what the team should do differently. O
 - Rounds: verifier <n>, CI <n>
 - Went well: <bullets>
 - Went wrong: <bullets, each with its cause>
+- Metrics: <output of `node .claude/skills/agent-ops/metrics.mjs --since <previous retro's date>`>
 - Lessons:
   - `<agent>/<slug>`: <instruction>. Seen <N> times.
 ```
@@ -31,6 +32,6 @@ Take every fact (round counts and verdicts, SHAs, run IDs, who merged, timings) 
 
 ## Update the lessons
 
-Search `docs/agents/LEARNINGS.md` and `LEARNINGS-archive.md` for each lesson. A new one gets a line under its agent, in the format in `.claude/skills/agent-docs/SKILL.md`, citing this retro. One already active gets this retro added to its refs, never a duplicate; one in the archive moves back to active without its status clause. "Seen N times" counts the retros its line cites. Then apply the decay rule: `node .claude/skills/agent-docs/agent-docs.mjs --stale` lists the candidates, and you decide. Run `agent-docs.mjs --check` and fix what it reports. The improver acts on lessons seen twice or more.
+Search `docs/agents/LEARNINGS.md` and `LEARNINGS-archive.md` for each lesson. A new one gets a line under its agent, in the format in `.claude/skills/agent-docs/SKILL.md`, citing this retro. One already active gets this retro added to its refs, never a duplicate; one in the archive moves back to active without its status clause. "Seen N times" counts the retros its line cites. Then apply the decay rule: `node .claude/skills/agent-docs/agent-docs.mjs --stale` lists the candidates, and you decide. Each Metrics breach becomes a lesson. Run `agent-docs.mjs --check` and fix what it reports. The improver acts on lessons seen twice or more and on breaches.
 
 Return the retro path, the lessons added or moved, and the output of `node .claude/skills/agent-docs/worktrees.mjs` (not written into the retro file).

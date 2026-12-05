@@ -11,6 +11,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const STALE_AFTER = 8;
+// A retro that cites a PR numbered above this needs a "- Metrics:" field (.claude/skills/agent-ops/metrics.mjs). #120
+// was the next PR number when the field was added, so no retro written before it fails; keep it equal to
+// MARKER_AFTER_PR in metrics.mjs.
+const METRICS_AFTER_PR = 120;
 const KEYS = ['name', 'description', 'model', 'tools', 'disallowedTools', 'skills'];
 const [START, END] = ['<!-- agent-docs:team:start -->', '<!-- agent-docs:team:end -->'];
 const HANDOFF = '.claude/skills/agent-handoff';
@@ -163,15 +167,36 @@ if (from < 0 || to < from) problem(README, `the ${START} and ${END} markers are 
 else if (normal(readme.slice(from, to)) !== normal(teamTable()))
   problem(README, 'the agent table differs from what --write generates');
 const toolsSection = readme.split(/\n## /).find((s) => s.startsWith('Tools\n')) ?? '';
-let servers = [];
+let mcpServers = {};
 try {
-  servers = Object.keys(JSON.parse(read('.mcp.json') || '{}').mcpServers ?? {});
+  mcpServers = JSON.parse(read('.mcp.json') || '{}').mcpServers ?? {};
 } catch {
   problem('.mcp.json', 'is not valid JSON');
 }
-for (const s of servers)
+for (const s of Object.keys(mcpServers))
   if (!new RegExp(`\\b${s}\\b`).test(toolsSection))
     problem(README, `.mcp.json server ${s} is not named in the Tools section`);
+// A local (command) server runs its package with the user's rights, so it is pinned to an exact version. Only package
+// runners are read; any other command fails closed.
+const PINNED = /^(@[\w.-]+\/)?[\w.-]+@\d+\.\d+\.\d+(-[\w.]+)?$/;
+for (const [name, server] of Object.entries(mcpServers)) {
+  if (server?.command === undefined) continue;
+  const argv = [server.command, ...(Array.isArray(server.args) ? server.args : [])].map(String);
+  const runner = argv[0].replace(/^.*\//, '');
+  const words = argv.slice(1).filter((a) => !a.startsWith('-'));
+  const pkg = /^(npx|bunx|uvx)$/.test(runner)
+    ? words[0]
+    : /^(pnpm|yarn)$/.test(runner) && words[0] === 'dlx'
+      ? words[1]
+      : null;
+  if (pkg === null)
+    problem(
+      '.mcp.json',
+      `server ${name} runs "${argv[0]}", not npx, bunx, uvx or pnpm/yarn dlx, so its version cannot be checked`,
+    );
+  else if (!PINNED.test(pkg ?? ''))
+    problem('.mcp.json', `server ${name} runs "${pkg}", which is not pinned to an exact version (name@x.y.z)`);
+}
 
 // Cross-references from the prompts and the handoff skill.
 const checkIds = new Set([...read(`${HANDOFF}/checks.md`).matchAll(/^## (check:[a-z-]+)$/gm)].map((m) => m[1]));
@@ -262,6 +287,13 @@ for (const retro of retros) {
   const heads = text.split('\n').filter((l) => /^[\s>#*_-]*lessons\b/i.test(l));
   if (strict && (heads.length !== 1 || !/^- Lessons:(?: none)?$/.test(heads[0])))
     problem(file, `needs one "- Lessons:" or "- Lessons: none" line, found ${JSON.stringify(heads)}`);
+  if (Math.max(0, ...[...text.matchAll(/(?<![&\w])#(\d{1,6})\b(?!;)/g)].map((m) => Number(m[1]))) > METRICS_AFTER_PR) {
+    const metrics = text.split('\n').filter((l) => /^[\s>#*_-]*metrics\b/i.test(l));
+    if (metrics.length !== 1 || !/^- Metrics: \S/.test(metrics[0]))
+      problem(file, `needs one "- Metrics: …" line from agent-ops/metrics.mjs, found ${JSON.stringify(metrics)}`);
+    else if (text.indexOf(`\n${metrics[0]}`) > text.search(/^- Lessons:/m))
+      problem(file, '"- Metrics:" must come before "- Lessons:"');
+  }
   const rest = text.split(/^- Lessons:/m)[1] ?? '';
   const [before, ...bullets] = rest.split(/^(?:- |#)/m)[0].split(/^\s*[-*+] /m);
   if (strict && !/^(?: none)?\s*$/.test(before)) problem(file, 'text under "- Lessons:" that is not a "  - " lesson');

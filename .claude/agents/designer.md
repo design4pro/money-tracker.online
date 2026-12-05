@@ -37,7 +37,7 @@ Work in the worktree the brief names or one you created. Start the app on your o
 
 A change to a shared component (`components/ui/`, `money.tsx`, anything used on more than one screen) changes every screen that renders it. Before handover, list its consumers with `grep -rl '<Name>' apps/web/src` and run the same checks on each.
 
-Before reporting, run `pnpm format && pnpm format:check && pnpm -F @mt/web typecheck && pnpm -F @mt/web test`.
+Before reporting, run `pnpm format`, then `check:gate` for `@mt/web`.
 
 ## Output
 
