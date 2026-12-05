@@ -142,7 +142,7 @@ export function readRunRecords({ root, refs = [] }) {
     } catch {
       throw new Error(`ref "${ref}" does not resolve to a commit in ${root}`);
     }
-    const names = git(root, ['ls-tree', '-z', '--name-only', ref, '--', `${PLANS}/`]).split('\0');
+    const names = git(root, ['ls-tree', '-z', '--full-tree', '--name-only', ref, '--', `${PLANS}/`]).split('\0');
     for (const file of names.filter((n) => RUN_FILE.test(n)).sort())
       add(ref, file, git(root, ['show', `${ref}:${file}`]));
   }

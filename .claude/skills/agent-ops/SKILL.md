@@ -30,21 +30,22 @@ node .claude/skills/agent-ops/metrics.mjs --since <YYYY-MM-DD> [--until <YYYY-MM
 ```
 
 Run it from a checkout with `origin/develop` fetched. It reads merged PRs (`gh pr list`), `ci.yml` runs and their jobs
-(`gh run list`, `gh run view`), the gh login (`gh api user`), and reverts (`git log origin/develop`). Each run's job
+(`gh run list`, `gh run view`), the gh login (`gh api user`), reverts (`git log origin/develop`) and the run records
+on `origin/develop` (`ledger.mjs`). Each run's job
 timeouts come from `ci.yml` at its head commit. `--flaky` also reads the logs of green e2e jobs, one call per job.
 
 The md output is the retro's `- Metrics:` field, ready to paste before `- Lessons:`:
 
-| Metric                              | Source                                                          | Breach (becomes a lesson)           |
-| ----------------------------------- | --------------------------------------------------------------- | ----------------------------------- |
-| Review rounds per PR                | `<!-- review-rounds: verifier=<n> ui-critic=<n> last=<sha> -->` | median > 2, or any PR > 3           |
-| Marker coverage                     | PRs numbered above `MARKER_AFTER_PR` (#120) without the marker  | any                                 |
-| Merge-risk level and `warn`         | the gh user's latest merge-risk comment                         | none (context)                      |
-| Time to merge                       | `createdAt` → `mergedAt`                                        | none (trend)                        |
-| CI failures by cause                | first failed job and step of each failed run                    | the same job and step failing twice |
-| Job time against `timeout-minutes`  | the slowest run of each job                                     | over two-thirds                     |
-| Flaky e2e (`--flaky`)               | Playwright's `N flaky` line in green e2e logs                   | any                                 |
-| Reverts, branch names off `<type>/` | `git log --grep '^Revert'`, PR titles, `headRefName`            | any                                 |
+| Metric                              | Source                                                                                                                                                                         | Breach (becomes a lesson)           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| Review rounds per PR                | the `verifier:`/`ui_critic:` lines of the run record for the PR's branch on `origin/develop`; else the PR-body `<!-- review-rounds: verifier=<n> ui-critic=<n> last=<sha> -->` | median > 2, or any PR > 3           |
+| Rounds coverage                     | PRs numbered above `MARKER_AFTER_PR` (#120) with neither a run record nor a marker                                                                                             | any                                 |
+| Merge-risk level and `warn`         | the gh user's latest merge-risk comment                                                                                                                                        | none (context)                      |
+| Time to merge                       | `createdAt` → `mergedAt`                                                                                                                                                       | none (trend)                        |
+| CI failures by cause                | first failed job and step of each failed run                                                                                                                                   | the same job and step failing twice |
+| Job time against `timeout-minutes`  | the slowest run of each job                                                                                                                                                    | over two-thirds                     |
+| Flaky e2e (`--flaky`)               | Playwright's `N flaky` line in green e2e logs                                                                                                                                  | any                                 |
+| Reverts, branch names off `<type>/` | `git log --grep '^Revert'`, PR titles, `headRefName`                                                                                                                           | any                                 |
 
 Cost per agent is not readable from GitHub; the line says `not recorded` until the user exports telemetry.
 

@@ -280,7 +280,7 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
 - Manual verification:
   - [x] the waiting view is readable without the table
 
-### Phase 7: metrics read review rounds from run records (AC-4)
+### Phase 7: metrics read review rounds from run records (AC-4) ✅
 
 - Result: review rounds come from the run record of each PR's branch, the marker is the fallback, and the missing
   breach fires only when both are absent.
@@ -300,10 +300,10 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
   record plus marker (marker); record with `verifier: none` plus marker (marker); duplicate branch (conflict, marker);
   existing test expectations updated for the rename only.
 - Automated verification:
-  - [ ] `node --test .claude/skills/agent-ops/metrics.test.mjs` → red before, green after
-  - [ ] `node .claude/skills/agent-ops/metrics.mjs --since 2026-12-04` → runs; output pasted into the run record
+  - [x] `node --test .claude/skills/agent-ops/metrics.test.mjs` → red before, green after
+  - [x] `node .claude/skills/agent-ops/metrics.mjs --since 2026-12-04` → runs; output pasted into the run record
 - Manual verification:
-  - [ ] the deployer prompt and the marker stay unchanged (non-goal)
+  - [x] the deployer prompt and the marker stay unchanged (non-goal)
 
 ### Phase 8: final gate and scope (AC-8)
 

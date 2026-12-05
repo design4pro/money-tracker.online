@@ -7,7 +7,7 @@ repairs: 0/2
 active_cycle: none
 verifier: none
 ui_critic: n/a
-next: improver implements phase 7
+next: improver runs phase 8 (final gate)
 ---
 
 # agents-task-ledger: durable run
@@ -59,7 +59,8 @@ Lead decisions adopted (brief, 2026-12-05): D-3, D-6, D-8 stay; F-5 and F-6 fixe
 | 3 (AC-6)                | `8cea6c0`           | `grep -c 'direct-worker-fetch\|api-error-codes' docs/agents/LEARNINGS.md` → 0; `grep -in float docs/agents/LEARNINGS*.md` → no money-as-float lesson, none moved; `tester/waituntil-races` keeps the `waitUntil` clause (F-5)                                                                 |
 | 4 (AC-7)                | `0d70517`           | `agent-docs.test.mjs` red before the script change (fixture lines with a tag did not match the lesson format: 4 tests failed), 23/23 after; `wc -w`: retro 418 → 413, improver 311 → 310; oxfmt leaves `[enforce: prose — …]` unchanged (probe on a scratch edit of `LEARNINGS.md`, reverted) |
 | 5 (AC-2, AC-3 backfill) | `6593b96`           | `ledger.test.mjs` red before `ledger.mjs` (`ERR_MODULE_NOT_FOUND`), 14/14 after; `parseRunRecord` over `docs/plans/*.run.md` after `oxfmt` → 6 records, 0 problems, 0 legacy; `wc -w lead.md` 1415 → 1414                                                                                     |
-| 6 (AC-3)                | this phase's commit | `ledger.test.mjs` red before the listing (`derivedStatus` export missing), 23/23 after; outputs below                                                                                                                                                                                         |
+| 6 (AC-3)                | `92fd625`           | `ledger.test.mjs` red before the listing (`derivedStatus` export missing), 23/23 after; outputs below                                                                                                                                                                                         |
+| 7 (AC-4)                | this phase's commit | `metrics.test.mjs` red before the change (3 tests: rename, new source test, CLI record case), 45/45 agent-ops tests after; `deployer.md` and the marker unchanged (`git diff 14546b2 -- .claude/agents/deployer.md` empty); output below                                                      |
 
 `node .claude/skills/agent-ops/ledger.mjs` (working tree, during phase 6):
 
@@ -102,6 +103,20 @@ No run records.
 ```
 
 `--ref nope` → exit 1, one line: `ledger: ref "nope" does not resolve to a commit in <root>`.
+
+`node .claude/skills/agent-ops/metrics.mjs --since 2026-12-04` (exit 0; `run record 0` because `origin/develop` holds
+only legacy records until this PR merges):
+
+```text
+- Metrics: 2026-12-04..2026-12-05 (`node .claude/skills/agent-ops/metrics.mjs`)
+  - PRs merged into develop: 39; release PRs into main (not counted below): #128, #123. Review rounds (verifier): median 1.5, max 5 (run record 0, marker 6); not recorded: #127, #126, #125, #122, #121, #119, #118, #117, #116, #115, #114, #113, #112, #111, #110, #109, #108, #107, #106, #105, #104, #103, #102, #101, #100, #99, #98, #97, #96, #95, #94, #93, #92.
+  - Merge risk: low 4, medium 6, high 2, none 27; warn > 0: #132, #131, #129, #120, #119, #118, #117, #115. Time to merge: median 0.3 h, max 8.1 h.
+  - CI (ci.yml): 68 runs, 2 failed: unknown 1, e2e 1.
+  - Slowest run per job against its timeout: changes 0.1/5 min, agents 1.0/10 min, check 3.2/360 min, e2e-site 1.6/10 min, e2e-web (1) 9.2/15 min, e2e-web (2) 6.0/15 min, e2e 13.4/15 min (over two-thirds).
+  - Flaky e2e: not checked. Reverts: none. Branch names off pattern: none.
+  - Cost per agent: not recorded.
+  - Breaches: PRs over 3 verifier rounds: #120; review rounds not recorded after #120 (no run record or marker): #127, #126, #125, #122, #121; e2e took 13.4 of 15 min, over two-thirds.
+```
 
 Backfill sources (`gh pr list --state all --head <branch> --json number,state`, `gh pr view <n> --json body` "Review
 history" and `review-rounds` marker, and each file's own bullets):
