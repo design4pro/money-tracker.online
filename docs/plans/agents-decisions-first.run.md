@@ -3,11 +3,11 @@ slug: agents-decisions-first
 branch: chore/agents-decisions-first
 pr: none
 status: in_progress
-repairs: 0/2
-active_cycle: none
-verifier: none
+repairs: 1/2
+active_cycle: 1
+verifier: rounds=1 verdict=FAIL sha=8ad74cc56448fa68a0409e54d201e6aa69352e08
 ui_critic: n/a
-next: lead briefs the verifier (round 1) on the improver's final head
+next: improver fixes F-3, F-4, F-5 (repair cycle 1)
 ---
 
 # agents-decisions-first: durable run
@@ -85,8 +85,9 @@ Run by the improver in the worktree, macOS, Node v26.13.0, pnpm 10.28.0; logs in
 
 ## Repair / review history (append, never replace)
 
-| Cycle (initial, 1, 2) | Start SHA / findings | Result / full reviewed SHA | AC → evidence / commands |
-| --------------------- | -------------------- | -------------------------- | ------------------------ |
+| Cycle (initial, 1, 2) | Start SHA / findings                                                                                          | Result / full reviewed SHA | AC → evidence / commands                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------- |
+| 1 start               | 8ad74cc56448fa68a0409e54d201e6aa69352e08 / verifier round 1 FAIL: F-3 (major), F-4 (nit), F-5 (nit, deferred) | in progress                | F-3 → AC-1/AC-2; F-4 → AC-1 model; F-5 → plan Risks |
 
 Record the repair number before briefing fixes. On resume continue the active cycle.
 PASS stale after any new commit; record diff-only recheck + appropriate tests on that new head.
