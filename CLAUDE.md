@@ -6,11 +6,11 @@ Cloudflare-native port of MoneyMatter (AGPL-3.0). Monorepo: pnpm + Turborepo, Ty
 - Agent team: the `lead` agent routes tasks to specialists in `.claude/agents/`; see `docs/agents/README.md`.
 - Autonomous delivery follows `docs/agents/SDLC.md`: frozen AC-n, baseline, findings register, at most 2 repair cycles and independent PASS on current head.
 - Never read or print `.dev.vars`, `.env*` or credentials; risky actions and who runs them: `docs/agents/OPTIMIZATION.md`.
+- Never remove existing user worktrees.
 
-<important if="you are running checks before a PR or adding a shadcn component">
+<important if="you are committing, opening a PR, or running format, typecheck or tests">
 
 - Checks before a PR: `pnpm format:check && pnpm typecheck && pnpm test`.
-- Add shadcn components from `apps/web`: `pnpm dlx shadcn@latest add <name>`.
 
 </important>
 
@@ -26,16 +26,17 @@ Cloudflare-native port of MoneyMatter (AGPL-3.0). Monorepo: pnpm + Turborepo, Ty
 
 </important>
 
-<important if="you are creating a branch or worktree, pushing, or opening or merging a PR">
+<important if="you are committing, creating a branch or worktree, pushing, or opening or merging a PR">
 
 - Cut branches from `origin/develop` and open PRs against `develop` (merging deploys staging). `main` only receives the automatic release PR from `develop`; only Rafał merges it, triggering production CI. Do not push to `main`, `develop` or the frozen `staging` branch.
-- Worktrees belong outside the checkout: `../money-tracker.online.worktrees/<branch-slug>`; never remove existing user worktrees.
+- Worktrees belong outside the checkout: `../money-tracker.online.worktrees/<branch-slug>`.
 
 </important>
 
 <important if="you are building or changing UI">
 
 - shadcn/ui only: `apps/web/src/components/ui` holds the official sources, `components.json` is the config. The shadcn MCP server (`.mcp.json`) and skill (`.agents/skills/shadcn`) are set up.
+- Add components from `apps/web`: `pnpm dlx shadcn@latest add <name>`.
 - Keep the accessibility deviations marked in the component files (focus ring strength, `border-input` on outline buttons, link and destructive tokens).
 
 </important>
