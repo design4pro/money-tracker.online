@@ -2,10 +2,10 @@
 
 - Contract: `docs/plans/oxlint-lesson-rules.md` (AC-1..AC-9 frozen in the contract commit on this branch)
 - Base SHA: 5b0fa2ba43f2c060dc18a17c9817234e0f5b2d9d (origin/develop)
-- Head SHA: 5b0fa2ba43f2c060dc18a17c9817234e0f5b2d9d (no code commits yet; the contract commit follows)
+- Head SHA: see the Implementation table below (last code commit `466b00e` before this record commit)
 - Worktree / environment: `/Users/rafalwolak/dev/cloudflare/money-tracker.online.worktrees/chore-oxlint-lesson-rules`,
   branch `chore/oxlint-lesson-rules`, macOS Darwin 27.3.0 arm64, Node v26.13.0 (CI: `.nvmrc` 24.22.1), pnpm 10.28.0
-- Stage: baseline
+- Stage: implemented, awaiting independent verification
 - Repairs started: 0/2 (shared across code/UI/tests/CI; never reset on resume)
 - Active repair: none
 - Findings register: oxlint-lesson-rules.findings.md
@@ -37,6 +37,25 @@ committed, informs the plan):
 | `RuleTester` (`oxlint/plugins-dev`) with vitest `describe`/`it`, rule via `eslintCompatPlugin`                                    | passes                                                                                            |
 | CLI on fixtures in a temp dir mirroring the repo layout (absolute symlinks), `--format=json`                                      | override paths apply; per-file rule IDs in JSON                                                   |
 | `oxlint --rules`                                                                                                                  | no `no-restricted-syntax`; `no-restricted-imports` present                                        |
+
+## Implementation (initial cycle, no repairs)
+
+Commands run in the worktree on code head `466b00e`, Node v26.13.0, pnpm 10.28.0:
+
+| Command                                                                         | Result                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm -F @mt/oxlint-plugin test` at `a972e1b` (tests, no rules)                 | red: 2 files fail to load `../src/index.ts` (no tests run)                                                                                                                                         |
+| same at `2ef8523` (rules)                                                       | green after one test fix (the `import type` case needs `filename: 'a.ts'`)                                                                                                                         |
+| `pnpm lint` with config only (step 5, before fixes)                             | exactly the 10 expected hits (3 no-unused-vars, 5 mt/money-no-float, 2 mt/no-error-text-parsing), none from `legacy/`, no `MODULE_TYPELESS_PACKAGE_JSON`                                           |
+| `pnpm lint` at `466b00e`                                                        | exit 0; non-tty prints no summary line; `oxlint --disable-nested-config --format=json`: `"diagnostics": []`, 396 files, 127 rules                                                                  |
+| `time pnpm lint`                                                                | 0.68 s wall                                                                                                                                                                                        |
+| `pnpm format:check && pnpm lint && pnpm typecheck --force && pnpm test --force` | exit 0: format ok; typecheck 9/9 tasks; agents tests ok; turbo test 8/8: oxlint-plugin 3 files/44 tests, shared 65, spike 6, db 22, ledger 59, web 570, auth 14, api 160 (same counts as baseline) |
+| `git status --porcelain` after gate                                             | clean (no `.astro` churn)                                                                                                                                                                          |
+
+AC evidence: AC-1 `oxlint.config.mts`, `pnpm lint` exit 0, `tools/oxlint/test/config.test.ts` (exit 1 and rule IDs);
+AC-2 `ci.yml` one added line; AC-3/AC-4 config-test legacy and SELF fixtures; AC-5/AC-6 RuleTester suites plus config
+fixtures plus disables; AC-7 turbo test log shows `@mt/oxlint-plugin`; AC-8 `tools/oxlint/README.md`; AC-9 config rules
+off plus 3 mechanical fixes.
 
 ## Repair / review history (append, never replace)
 
