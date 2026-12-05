@@ -23,6 +23,10 @@ const STATUS = String.raw`Addressed in (?:#\d+|\x60[^\x60]+\x60)\.|Covered by \x
 const LESSON = new RegExp(
   String.raw`^- \x60([a-z][a-z-]*)\/([a-z0-9]+(?:-[a-z0-9]+)*)\x60 (.+?) \(([^()]+)\)(?: (${STATUS}))?$`,
 );
+// An active lesson may end with the mechanism meant to enforce it; one citing two or more refs must name one.
+const TAG = / (\[\s*enforce\b[^\]]*\])$/i;
+const ENFORCE = /^\[enforce: (lint|test|hook|check|prose)(.*)\]$/;
+const TAG_HELP = '[enforce: lint|test|hook|check] or [enforce: prose — <reason>]';
 
 const args = process.argv.slice(2);
 const opt = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
@@ -240,9 +244,13 @@ for (const [file, archive] of [
   ['docs/agents/LEARNINGS-archive.md', true],
 ]) {
   let heading = null;
-  for (const [i, line] of read(file).split('\n').entries()) {
+  for (const [i, text] of read(file).split('\n').entries()) {
     const at = `line ${i + 1}`;
+    const tag = text.match(TAG)?.[1];
+    const line = tag ? text.slice(0, -tag.length - 1) : text;
     const m = line.match(LESSON);
+    if (tag && (heading === null || !line.startsWith('- ')))
+      problem(file, `${at}: ${tag} is on a heading or text line; only lessons take a tag, at the end of the line`);
     if (line.startsWith('## ')) {
       heading = line.slice(3);
       if (heading !== 'all' && !(heading in agents))
@@ -252,6 +260,8 @@ for (const [file, archive] of [
     if (heading === null || line === '') continue;
     if (!line.startsWith('- ')) problem(file, `${at} is not a lesson, heading or blank line (a wrapped lesson?)`);
     else if (!m) problem(file, `${at} does not match the lesson format in .claude/skills/agent-docs/SKILL.md`);
+    if (/\[\s*enforce\b/i.test(line))
+      problem(file, `${at}: use one [enforce: …] tag, at the end of the line, with no ] in its reason`);
     if (!m) continue;
     const [, agent, slug, , refText, status, covered, staleAfter] = m;
     const id = `${agent}/${slug}`;
@@ -261,6 +271,19 @@ for (const [file, archive] of [
     for (const ref of lessons[id].refs)
       if (!(RETRO.test(ref) && ref in rank) && !/^pre-retro: [^,]+$/.test(ref))
         problem(file, `${at}: ref "${ref}" is neither a retro in docs/agents/retros/ nor "pre-retro: <source>"`);
+    const [, value, rest] = tag?.match(ENFORCE) ?? [];
+    const reason = rest?.match(/^ — (\S.*)$/)?.[1];
+    if (archive && tag)
+      problem(file, `${at}: \`${id}\` is archived; drop its [enforce: …] tag (the status clause replaces it)`);
+    else if (tag && !value) problem(file, `${at}: ${tag} is not ${TAG_HELP}, in lower case`);
+    else if (value === 'prose' && !reason)
+      problem(file, `${at}: ${tag}: prose needs a reason, as [enforce: prose — <reason>]`);
+    else if (value !== 'prose' && rest) problem(file, `${at}: ${tag}: only prose takes a reason; drop "${rest}"`);
+    if (!archive && !tag && lessons[id].refs.length >= 2)
+      problem(
+        file,
+        `${at}: \`${id}\` cites ${lessons[id].refs.length} refs but has no [enforce: …] tag; add ${TAG_HELP}`,
+      );
     if (archive && !status) problem(file, `${at}: \`${id}\` has no status clause`);
     if (!archive && status) problem(file, `${at}: \`${id}\` is active but has a status clause`);
     const [, path, n] = covered?.match(/^(.+?)(?::(\d+))?$/) ?? [];

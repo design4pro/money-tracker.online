@@ -97,11 +97,11 @@ Header.
 
 ## alpha
 
-- \`alpha/do-x\` Do x (\`with parens\`) carefully. (2026-01-01-one, 2026-01-02-two, 2026-01-03-three)
+- \`alpha/do-x\` Do x (\`with parens\`) carefully. (2026-01-01-one, 2026-01-02-two, 2026-01-03-three) [enforce: test]
 
 ## beta
 
-- \`beta/do-y\` Do y. (pre-retro: design pass 2026-01-01, 2026-01-02-two)
+- \`beta/do-y\` Do y. (pre-retro: design pass 2026-01-01, 2026-01-02-two) [enforce: prose — a judgement no tool sees]
 `,
   'docs/agents/LEARNINGS-archive.md': `# Learnings archive
 
@@ -239,7 +239,10 @@ test('learnings: format, IDs, refs and status clauses', () => {
     /2026-01-09-missing/,
   );
   fails({ [archive]: replace(' Addressed in #1.', '') }, /alpha\/old.*no status/);
-  fails({ [active]: replace('2026-01-02-two)\n', '2026-01-02-two) Addressed in #2.\n') }, /beta\/do-y.*active.*status/);
+  fails(
+    { [active]: replace('2026-01-02-two) [enforce', '2026-01-02-two) Addressed in #2. [enforce') },
+    /beta\/do-y.*active.*status/,
+  );
   fails({ [active]: replace('## beta\n\n- `beta/', '## beta\n\n- `alpha/') }, /alpha\/do-y.*heading beta/);
   fails({ [active]: replace('## beta', '## gamma') }, /heading "gamma"/);
   fails({ [archive]: replace('`.claude/agents/alpha.md:3`', '`.claude/agents/zeta.md:3`') }, /zeta\.md/);
@@ -248,6 +251,52 @@ test('learnings: format, IDs, refs and status clauses', () => {
   fails({ [archive]: replace('`check:gate`', '`check:nope`') }, /check:nope/);
   fails({ [archive]: replace('Stale after 2026-01-01-one.', 'Stale after 2026-01-07-none.') }, /2026-01-07-none/);
   fails({ [archive]: replace(' Addressed in #1.', ' Addressed in PR 1.') }, /line \d+.*lesson format/);
+});
+
+test('learnings: an [enforce: …] tag ends an active line; two or more refs need one, prose needs a reason', () => {
+  const active = 'docs/agents/LEARNINGS.md';
+  const archive = 'docs/agents/LEARNINGS-archive.md';
+  const passes = (overrides) => {
+    const res = run(tree(overrides), '--check');
+    assert.equal(res.status, 0, res.out);
+  };
+  const tag = (to) => ({ [active]: replace('[enforce: test]', to) });
+  for (const value of ['lint', 'test', 'hook', 'check']) passes(tag(`[enforce: ${value}]`));
+  passes({
+    [active]: replace(
+      '(pre-retro: design pass 2026-01-01, 2026-01-02-two) [enforce: prose — a judgement no tool sees]',
+      '(2026-01-02-two)',
+    ),
+  });
+  fails(
+    { [active]: replace(' [enforce: test]', '') },
+    /line 9: `alpha\/do-x` cites 3 refs but has no \[enforce: …\] tag/,
+  );
+  fails(
+    { [active]: replace(' [enforce: prose — a judgement no tool sees]', '') },
+    /line 13: `beta\/do-y` cites 2 refs/,
+  );
+  fails(
+    tag('[enforce: lnt]'),
+    /line 9: \[enforce: lnt\] is not \[enforce: lint\|test\|hook\|check\] or \[enforce: prose — <reason>\], in lower case/,
+  );
+  fails(tag('[enforce: Lint]'), /line 9: \[enforce: Lint\] /);
+  fails(tag('[Enforce: lint]'), /line 9: \[Enforce: lint\] /);
+  fails(tag('[enforce:lint]'), /line 9: \[enforce:lint\] /);
+  fails(tag('[enforce: lint] [enforce: test]'), /line 9: .*one \[enforce: …\] tag, at the end/);
+  fails(tag('[enforce: lint] then more'), /line 9: .*one \[enforce: …\] tag, at the end/);
+  fails({ [active]: replace('Do x (', 'Do x [enforce: lint] (') }, /line 9: .*one \[enforce: …\] tag, at the end/);
+  fails(tag('[enforce: prose]'), /line 9: .*prose needs a reason/);
+  fails(tag('[enforce: prose — ]'), /line 9: .*prose needs a reason/);
+  fails(tag('[enforce: prose - a reason]'), /line 9: .*prose needs a reason/);
+  fails(tag('[enforce: lint — because]'), /line 9: .*only prose takes a reason/);
+  fails(tag('[enforce: prose — a [bracket] reason]'), /line 9: .*one \[enforce: …\] tag, at the end/);
+  fails({ [active]: replace('## alpha', '## alpha [enforce: lint]') }, /line 7: \[enforce: lint\] .*only lessons/);
+  fails({ [active]: replace('Header.', 'Header. [enforce: lint]') }, /line 3: \[enforce: lint\] .*only lessons/);
+  fails(
+    { [archive]: replace('Addressed in #1.', 'Addressed in #1. [enforce: lint]') },
+    /LEARNINGS-archive\.md: line 7: `alpha\/old` is archived; drop its \[enforce: …\] tag/,
+  );
 });
 
 test('learnings: renaming a cited retro file fails', () => {

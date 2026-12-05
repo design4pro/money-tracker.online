@@ -57,8 +57,8 @@ Entries marked _inert_ do nothing until you apply the settings below.
 - **Worktrees:** one per maker, created by the lead and named in the brief; a maker without one stops. Reviewers make
   their own with `review-env`.
 - **Commits and PRs:** makers commit; only the deployer pushes and opens the PR into `develop`.
-- **Review rounds:** the PR body's "Review history" ends with
-  `<!-- review-rounds: verifier=<n> ui-critic=<n> last=<sha> -->`; `metrics.mjs` reads it.
+- **Review rounds:** `metrics.mjs` reads the run record's `verifier:` line on `origin/develop`, else the PR body's
+  `<!-- review-rounds: verifier=<n> ui-critic=<n> last=<sha> -->` marker that ends "Review history".
 - **Handoffs:** through the plan file (`docs/plans/<slug>.md`) and the brief fields in `agent-handoff/briefs.md`. Each
   agent ends with the HEAD, LEFT RUNNING and WORKTREES KEPT trailer.
 

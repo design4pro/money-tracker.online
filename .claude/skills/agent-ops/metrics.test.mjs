@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { parseRunRecord } from './ledger.mjs';
 import {
   branchOk,
   classifyFailure,
@@ -181,7 +182,7 @@ test('summarize: rounds, markers, CI causes, budgets, reverts and branch names',
   assert.deepEqual(s.rounds.overThree, [2]);
   assert.deepEqual(s.rounds.notRecorded, [4, 120, 121]);
   // Only PRs above MARKER_AFTER_PR (120) need the marker; release PRs into main are listed apart.
-  assert.deepEqual(s.markerMissingAfterCutoff, [121]);
+  assert.deepEqual(s.roundsMissingAfterCutoff, [121]);
   assert.deepEqual(s.releases, [122]);
   assert.equal(s.prs, 7);
   assert.equal(s.risk.low, 7);
@@ -192,6 +193,73 @@ test('summarize: rounds, markers, CI causes, budgets, reverts and branch names',
   assert.deepEqual(s.branchMisses, ['#4 claude/xyz']);
   assert.equal(s.breaches.length, 7);
   assert.match(formatMd(s), /e2e 13\.4\/15 min \(over two-thirds\)/);
+});
+
+test('summarize: review rounds from the run record of the PR branch, the marker as fallback', () => {
+  const pr = (number, headRefName, body = '') => ({
+    number,
+    title: `PR ${number}`,
+    headRefName,
+    baseRefName: 'develop',
+    createdAt: '2026-12-05T08:00:00Z',
+    mergedAt: '2026-12-05T10:00:00Z',
+    body,
+    comments: [],
+  });
+  const marker = (n) => `<!-- review-rounds: verifier=${n} ui-critic=0 last=${SHA} -->`;
+  const block = (slug, branch, verifier, uiCritic = 'n/a') =>
+    `---\nslug: ${slug}\nbranch: ${branch}\npr: none\nstatus: done\nrepairs: 0/2\nactive_cycle: none\nverifier: ${verifier}\nui_critic: ${uiCritic}\nnext: nothing\n---\n`;
+  const runRecord = (slug, branch, verifier, uiCritic) =>
+    parseRunRecord(block(slug, branch, verifier, uiCritic), `${slug}.run.md`);
+  const review = (n) => `rounds=${n} verdict=PASS sha=${SHA}`;
+  const records = [
+    runRecord('rec-only', 'feat/rec-only', review(3), review(2)),
+    runRecord('both', 'feat/both', review(4)),
+    parseRunRecord(block('bad', 'feat/bad', review(1)).replace('status: done', 'status: Done'), 'bad.run.md'),
+    runRecord('not-yet', 'feat/not-yet', 'none'),
+    runRecord('dup-a', 'feat/dup', review(5)),
+    runRecord('dup-b', 'feat/dup', review(6)),
+    { legacy: true },
+  ];
+  assert.ok(records[2].problems, 'the malformed fixture must not parse');
+  const s = summarize({
+    since: '2026-12-05',
+    until: '2026-12-06',
+    records,
+    prs: [
+      pr(119, 'feat/old'),
+      pr(121, 'feat/rec-only'),
+      pr(122, 'feat/marker-only', marker(2)),
+      pr(123, 'feat/both', marker(1)),
+      pr(124, 'feat/neither'),
+      pr(125, 'feat/bad', marker(1)),
+      pr(126, 'feat/not-yet', marker(2)),
+      pr(127, 'feat/dup', marker(2)),
+    ],
+  });
+  const by = Object.fromEntries(s.perPr.map((r) => [r.number, r.rounds]));
+  assert.deepEqual(by[121], { verifier: 3, uiCritic: 2, last: SHA, source: 'run' });
+  assert.deepEqual(by[122], { verifier: 2, uiCritic: 0, last: SHA, source: 'marker' });
+  assert.equal(by[123].verifier, 4);
+  assert.equal(by[123].source, 'run');
+  assert.equal(by[124], null);
+  assert.equal(by[125].source, 'marker');
+  assert.equal(by[126].source, 'marker');
+  assert.equal(by[127].source, 'marker');
+  assert.deepEqual(s.rounds.conflicts, ['feat/dup']);
+  assert.deepEqual(s.rounds.sources, { run: 2, marker: 4 });
+  assert.deepEqual(s.rounds.notRecorded, [119, 124]);
+  // Only PRs above MARKER_AFTER_PR need rounds; #119 has neither and is not a breach.
+  assert.deepEqual(s.roundsMissingAfterCutoff, [124]);
+  assert.ok(s.breaches.includes('review rounds not recorded after #120 (no run record or marker): #124'), s.breaches);
+  const md = formatMd(s);
+  assert.match(md, /\(run record 2, marker 4\)/);
+  assert.match(md, /conflicting run records: feat\/dup/);
+  // A record with ui_critic n/a counts 0 ui-critic rounds.
+  assert.equal(
+    summarize({ records: [runRecord('n', 'feat/n', review(1))], prs: [pr(130, 'feat/n')] }).perPr[0].rounds.uiCritic,
+    0,
+  );
 });
 
 // The CLI against a fake gh and a throwaway repo: read-only commands with fixed arguments, and md or json output.
@@ -298,6 +366,18 @@ test('CLI: reads gh and git, prints md and json, and rejects bad arguments', () 
       /^(api user|pr list --state merged |run list --workflow ci\.yml |run view 99 --json jobs)/,
       line,
     );
+
+  // A run record for PR #7's branch on origin/develop replaces "not recorded".
+  mkdirSync(join(repo, 'docs', 'plans'), { recursive: true });
+  writeFileSync(
+    join(repo, 'docs', 'plans', 'x.run.md'),
+    `---\nslug: x\nbranch: feat/x\npr: 7\nstatus: done\nrepairs: 0/2\nactive_cycle: none\nverifier: rounds=2 verdict=PASS sha=${SHA}\nui_critic: n/a\nnext: nothing\n---\n`,
+  );
+  git('add', '.');
+  git('commit', '-q', '-m', 'run record');
+  git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  const withRecord = run('--since', '2026-12-05', '--until', '2026-12-06');
+  assert.match(withRecord, /median 2, max 2 \(run record 1, marker 0\); not recorded: none\./);
 
   assert.throws(
     () => run('--since', 'yesterday'),

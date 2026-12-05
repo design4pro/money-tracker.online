@@ -13,7 +13,7 @@ Operating policy: `docs/agents/SDLC.md`. Retro claims require linked evidence; m
 under `## <agent>` headings (an agent file name, or `all`), one line per lesson:
 
 ```
-- `<agent>/<kebab-slug>` <one instruction, no fix history> (<ref>, <ref>)
+- `<agent>/<kebab-slug>` <one instruction, no fix history> (<ref>, <ref>) [enforce: <mechanism>]
 ```
 
 - The ID is stable: it never changes when the line moves between the files. Its agent part matches the heading, or
@@ -22,6 +22,10 @@ under `## <agent>` headings (an agent file name, or `all`), one line per lesson:
   older sources.
 - An archive line ends with one status clause: `Addressed in #<n>.`, ``Addressed in `<branch>`.``,
   ``Covered by `<path>[:<line>]`.``, ``Covered by `check:<id>`.`` or `Stale after <retro>.`. An active line has none.
+- An active line may end with one `[enforce: lint]`, `test`, `hook` or `check` tag: the mechanism the improver builds
+  so the lesson is never said a third time (a lint rule it proposes to the lead, since `tools/oxlint/**` is outside its
+  paths). `[enforce: prose — <reason>]` keeps it a prompt line and says why no check fits. A line citing two or more
+  refs needs a tag; an archive line has none (its status clause replaces it).
 - A retro that sees an archived lesson again moves it back to active, drops its status and adds its own ref.
 
 ## Decay rule
@@ -50,7 +54,9 @@ node .claude/skills/agent-docs/agent-docs.mjs --check | --write | --stale [N]
     for a server with any listed tool outside T0.
   - Refs: an undefined `check:<id>`, a missing `.claude/skills/...` path, a ``Covered by `<path>:<line>` `` whose line
     is blank or past the end.
-  - LEARNINGS lines off the format above.
+  - LEARNINGS lines off the format above, including the tag: a value outside the five, upper case, a second tag or
+    one before the end, `prose` without a reason, a reason on any other value, a tag on an archive line, and an
+    active line with two or more refs and no tag.
   - Retros: a "Seen N times" that differs from the retros its lesson's line cites up to that retro. Every retro except
     the 12 written before lesson IDs (listed in the script) has exactly one `- Lessons:` (or `- Lessons: none`) line,
     and it is the last field: no top-level `- ` line or heading follows it. `- Lessons:` needs at least one indented

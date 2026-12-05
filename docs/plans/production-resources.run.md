@@ -1,12 +1,22 @@
+---
+slug: production-resources
+branch: chore/production-resources
+pr: 124
+status: done
+repairs: 1/2
+active_cycle: none
+verifier: rounds=1 verdict=PASS sha=a8ca33c8f40fffbf70aaa8a80fe9ca76fb884fb2
+ui_critic: n/a
+next: nothing, merged into develop
+---
+
 # production-resources: durable run
 
 - Contract: [production-resources.md](production-resources.md), frozen 2026-12-05.
 - Base SHA: 2b8e366531ca017426554d6d15180bace2dc5d03.
 - Head SHA: recorded by the PR and SHA-bound independent review; no self-referential commit hash is embedded here.
 - Worktree / environment: private worker sandbox ws-UkYWuJvUKR2pBdq6rrKmtN, /workspace/money-tracker.online, Node 22.23.5, pnpm 10.28.0.
-- Stage: verify.
-- Repairs started: 1/2.
-- Active repair: none; cycle 1 resolved by normalizing generated Astro declarations, with no generated-file diff.
+- Repair cycle 1: resolved by normalizing generated Astro declarations, with no generated-file diff.
 - Findings register: [production-resources.findings.md](production-resources.findings.md).
 
 ## Baseline (before edits, pinned base)

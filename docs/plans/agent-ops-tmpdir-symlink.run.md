@@ -1,12 +1,21 @@
+---
+slug: agent-ops-tmpdir-symlink
+branch: fix/agent-ops-tmpdir-symlink
+pr: 131
+status: done
+repairs: 1/2
+active_cycle: none
+verifier: rounds=2 verdict=PASS sha=ff3df44d1e0bc0971b3b19cd004bcf441437310b
+ui_critic: n/a
+next: nothing, merged into develop
+---
+
 # agent-ops-tmpdir-symlink: durable run
 
 - Contract: `docs/plans/agent-ops-tmpdir-symlink.md` (AC-1..AC-3 frozen at d3135ba)
 - Base SHA: 17da702b25590263aa740e3232c9f1e885a9065f (origin/develop); contract commit d3135bae0ba68dfe51a48607a53eace907638268
 - Head SHA: 715c2aaa153b50002a9edf7060315c4b2e9462c7 (repair 1 test); run/findings commit follows
 - Worktree / environment: `/Users/rafalwolak/dev/cloudflare/money-tracker.online.worktrees/fix-agent-ops-tmpdir-symlink`, branch `fix/agent-ops-tmpdir-symlink`, macOS (darwin), Node v26.13.0, pnpm 10.28.0, default `TMPDIR=/var/folders/vv/.../T/`
-- Stage: verify
-- Repairs started: 1/2 (shared across code/UI/tests/CI; never reset on resume)
-- Active repair: 1
 - Findings register: agent-ops-tmpdir-symlink.findings.md
 
 ## Baseline (before edits, pinned base)
