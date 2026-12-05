@@ -63,6 +63,7 @@ off plus 3 mechanical fixes.
 | --------------------- | -------------------- | -------------------------- | ------------------------ |
 
 | pre-review testing (not a repair) | head `62e8a8d` | tests added; 10 gap cases red by design (F-18, F-19) | see "Pre-review testing" below |
+| pre-review gap fix, counter unchanged (0/2) | head `580d2f0`, F-18, F-19 | fixed at `f5e466a5` (no verifier has reviewed yet) | AC-5, AC-6: rules + cases; gate `pnpm format:check && pnpm lint && pnpm typecheck --force && pnpm test --force` all green at `f5e466a57a8914512d7c17c940bbce132839e8b0`: lint exit 0 (no new repo hits), typecheck 9/9, test 8/8 (oxlint-plugin 109 passed) |
 
 Record the repair number before briefing fixes. On resume continue the active cycle.
 PASS stale after any new commit; record diff-only recheck + appropriate tests on that new head.
