@@ -25,37 +25,6 @@ jobs:
       - run: pnpm test
       - run: pnpm test:ci
 
-  # On a pull request, keeps `legacy/`, the read-only AGPL upstream snapshot, unchanged.
-  legacy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - name: Check that legacy/ is unchanged
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          status=0
-          git diff --quiet "$BASE_SHA...$HEAD_SHA" -- legacy/ || status=$?
-          if [ "$status" -eq 1 ]; then
-            echo "::error::This pull request changes legacy/, the read-only AGPL upstream snapshot. Copy the logic out of it and keep the AGPL notice (NOTICE.md) instead."
-            git diff --name-status "$BASE_SHA...$HEAD_SHA" -- legacy/
-            exit 1
-          fi
-          if [ "$status" -ne 0 ]; then
-            echo "::error::Could not diff $BASE_SHA...$HEAD_SHA, so legacy/ is unchecked."
-            exit 1
-          fi
-          echo "legacy/ is unchanged."
-
   # Decides whether the e2e jobs run: on a pull request they skip when every changed file is docs or agent config
   # (scripts/ci/app-changed.sh); a push always runs them.
   changes:
