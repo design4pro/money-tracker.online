@@ -18,4 +18,6 @@ Terms used across the code, tests and docs of money-tracker.online.
 - **Payee**: who got or gave the money; a named record per user, referenced by `transactions.payee_id`, with optional
   aliases.
 - **Tag**: a user-defined label; a transaction carries any number of them (`transaction_tags`).
+- **Import batch**: the record of one CSV import (`import_batches` with a link per created transaction), written in the
+  same atomic batch as the rows so the whole import can be undone together.
 - **Split**: one part of a transaction divided across categories; the splits of a transaction add up to its amount.
