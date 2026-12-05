@@ -81,7 +81,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <form key={editing?.id ?? 'new'} onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
+          <form key={editing?.id ?? 'new'} onSubmit={handleSubmit} className="grid max-w-5xl gap-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
               <Input
@@ -106,7 +106,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
               </p>
             </Field>
             <div className="flex items-end gap-2">
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" variant="outline" disabled={pending}>
                 {editing ? 'Save payee' : 'Add payee'}
               </Button>
               {editing && (
@@ -166,7 +166,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
                   {payee.name}
                   {/* Below 640px the aliases move under the name. */}
                   {payee.aliases.length > 0 && (
-                    <span className="block truncate text-xs font-normal text-muted-foreground sm:hidden">
+                    <span className="block truncate text-caption font-normal text-muted-foreground sm:hidden">
                       {payee.aliases.join(', ')}
                     </span>
                   )}

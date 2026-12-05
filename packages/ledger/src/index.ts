@@ -9,8 +9,8 @@ export {
   type BulkResult,
 } from './bulk';
 export { rebuildBalances } from './balances';
-export { ledgerStats } from './cas';
-export { ConcurrencyError, NotFoundError, ValidationError } from './errors';
+export { ledgerStats, withCasSet, type CasSetPlan } from './cas';
+export { ConcurrencyError, ConflictError, NotFoundError, ValidationError } from './errors';
 export { checkInvariant, type InvariantReport } from './invariant';
 export {
   createTransaction,
@@ -20,4 +20,13 @@ export {
   type CreateTransactionInput,
   type UpdateTransactionInput,
 } from './transactions';
-export { createTransfer, setTransferTrashed, type CreateTransferInput } from './transfers';
+export {
+  createTransfer,
+  deleteTrashedTransfer,
+  resolveTransferAmounts,
+  setTransferTrashed,
+  updateTransfer,
+  type CreateTransferInput,
+  type TransferLegAmount,
+  type UpdateTransferInput,
+} from './transfers';

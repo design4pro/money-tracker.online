@@ -1,20 +1,8 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { CategoriesPanel } from '~/components/categories-panel';
-import { listCategoriesFn } from '~/server/api';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** The page moved under Settings. Inside `_app`, so a signed-out visitor signs in first and then lands there. */
 export const Route = createFileRoute('/_app/categories')({
-  loader: () => listCategoriesFn(),
-  head: () => ({ meta: [{ title: 'Categories - money-tracker.online' }] }),
-  component: CategoriesPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/categories', statusCode: 301 });
+  },
 });
-
-function CategoriesPage() {
-  const categories = Route.useLoaderData();
-  const router = useRouter();
-  return (
-    <>
-      <h1 className="mb-6 text-2xl font-semibold">Categories</h1>
-      <CategoriesPanel categories={categories} onChanged={() => router.invalidate()} />
-    </>
-  );
-}

@@ -95,7 +95,7 @@ export function CategoriesPanel({
                 <TableCell
                   className="truncate"
                   title={category.name}
-                  style={{ paddingLeft: `${1 + (depth - 1) * INDENT_REM}rem` }}
+                  style={{ paddingLeft: `${0.5 + (depth - 1) * INDENT_REM}rem` }}
                 >
                   {/* Below 640px the color column is hidden and its swatch moves next to the name. */}
                   <span

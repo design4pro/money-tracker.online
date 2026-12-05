@@ -1,4 +1,5 @@
 import Big from 'big.js';
+import type { ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis } from 'recharts';
 import { Money } from '~/components/money';
 import {
@@ -8,17 +9,19 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '~/components/ui/chart';
-import { formatMoney, formatPercent } from '~/lib/format';
-import type { Slice } from '~/lib/shares';
+import { formatPercent } from '~/lib/format';
+import { MAX_SLICES, type Slice } from '~/lib/shares';
+import { cn } from '~/lib/utils';
 
-/** Fixed chart palette tokens (DESIGN.md, Colors); series 8 and later share the neutral "other". */
+/** Categorical chart palette (DESIGN.md, Chart); series 7 and later are grouped into the neutral "other". */
 const SERIES_VAR = (series: number | null) =>
-  series === null ? 'var(--mt-chart-other)' : `var(--mt-chart-${series + 1})`;
+  series === null ? 'var(--color-chart-other)' : `var(--chart-${series + 1})`;
 
 /** A share that rounds to zero but is not zero reads "<0.1%", so a real expense never looks like nothing. */
-const shareText = (slice: Slice<never>) =>
+export const shareText = (slice: Slice<never>) =>
   slice.percent === 0 && new Big(slice.amount).gt(0) ? `<${formatPercent(0.1)}` : formatPercent(slice.percent);
 
+/** One shape per series plus the last for "other", so neighbouring swatches differ in shape as well as colour. */
 const SWATCH_SHAPES = [
   'rounded-full',
   'rounded-sm',
@@ -29,46 +32,119 @@ const SWATCH_SHAPES = [
   'rounded-full',
 ];
 
+/** The swatch of a spending slice: its chart colour and its shape. Decoration; the slice's name is written next to it. */
+export function ChartSwatch({ series }: { series: number | null }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`size-3 ${SWATCH_SHAPES[series ?? MAX_SLICES]}`}
+      style={{ background: SERIES_VAR(series) }}
+    />
+  );
+}
+
 /**
- * Spending structure. The ring is a Recharts pie; the legend beside it names every slice with its percent and
- * amount, so no information rests on colour. Each swatch also differs in shape.
+ * The spending ring, a Recharts pie. It takes no keyboard focus (no accessibility layer, no tab stop on the pie): a
+ * legend or a table beside it carries the same figures. `children` sit over the ring's centre, in an HTML layer that
+ * ignores the pointer, so text there goes through `Money` like any other amount. Screen readers skip that layer: what
+ * it shows must also be written outside the ring.
  */
-export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]; currency: string }) {
+export function SpendingRing({
+  slices,
+  className,
+  children,
+}: {
+  slices: Slice<never>[];
+  /** The ring's size; 10rem unless the page sets it. */
+  className?: string;
+  children?: ReactNode;
+}) {
   const config: ChartConfig = Object.fromEntries(
     slices.map((slice) => [slice.key, { label: slice.label, color: SERIES_VAR(slice.series) }]),
   );
+  const ring = (
+    <ChartContainer
+      config={config}
+      className={cn('aspect-square size-40 shrink-0', children ? 'size-full' : className)}
+      role="img"
+      aria-label="Spending structure chart"
+    >
+      {/* With text in its centre the ring has no margin, so its radii are shares of the box's half (96px for 12rem). */}
+      <PieChart accessibilityLayer={false} {...(children ? { margin: { top: 0, right: 0, bottom: 0, left: 0 } } : {})}>
+        <Pie
+          rootTabIndex={-1}
+          data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
+          dataKey="value"
+          nameKey="key"
+          // With text in its centre the ring fills its box (96% of the half, 2 × 92px for a 192px box) and its hole is
+          // 74% of the half (142px across), so "Total" and the centre's 7rem by 2.5rem amount box under it clear the
+          // ring by at least 8px. Without, Recharts' 5px margin and 80% and 60% of what is left.
+          innerRadius={children ? '74%' : '60%'}
+          outerRadius={children ? '96%' : '80%'}
+          stroke="var(--card)"
+          strokeWidth={2}
+          isAnimationActive={false}
+        >
+          {slices.map((slice) => (
+            <Cell key={slice.key} fill={SERIES_VAR(slice.series)} />
+          ))}
+        </Pie>
+      </PieChart>
+    </ChartContainer>
+  );
+  if (!children) return ring;
+  return (
+    <div className={cn('relative aspect-square size-40 shrink-0', className)}>
+      {ring}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Spending structure. The ring is a Recharts pie; the legend beside it names every slice with its percent and
+ * amount, so no information rests on colour. Each swatch also differs in shape. The ring takes no keyboard focus
+ * (no accessibility layer, no tab stop on the pie): the legend carries the same figures.
+ */
+export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]; currency: string }) {
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <ChartContainer config={config} className="aspect-square size-40 shrink-0" aria-label="Spending structure chart">
-        <PieChart>
-          <Pie
-            data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
-            dataKey="value"
-            nameKey="key"
-            innerRadius="60%"
-            stroke="var(--mt-base)"
-            isAnimationActive={false}
-          >
-            {slices.map((slice) => (
-              <Cell key={slice.key} fill={SERIES_VAR(slice.series)} />
-            ))}
-          </Pie>
-        </PieChart>
-      </ChartContainer>
+      <SpendingRing slices={slices} />
+      {/*
+        A row's shape follows the legend's width, never the amounts. Below 21rem: the swatch, the name and the
+        percentage on the first line, the amount under the name. From 21rem: one line, the amount last in a 10rem box.
+        Either way the amount's box is as wide whether amounts show or are hidden, so "••••" moves no percentage, and
+        an 11-digit amount fits at 12px or more.
+      */}
       <ul
-        className="grid min-w-0 flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm"
+        className="@container/legend grid max-w-md min-w-0 flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm"
         aria-label="Spending structure"
       >
         {slices.map((slice) => (
-          <li key={slice.key} className="flex items-center gap-2">
+          <li
+            key={slice.key}
+            className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto] items-center gap-x-2 @min-[21rem]/legend:grid-cols-[0.75rem_minmax(0,1fr)_auto_10rem]"
+          >
+            <ChartSwatch series={slice.series} />
+            {/*
+              One line with "…" from 768px, where a pointer can show the full name in the title tooltip. Below that
+              (touch, no tooltip) the name gets two lines, so long names stay readable.
+            */}
             <span
-              aria-hidden="true"
-              className={`size-3 shrink-0 ${SWATCH_SHAPES[slice.series ?? 6]}`}
-              style={{ background: SERIES_VAR(slice.series) }}
-            />
-            <span className="min-w-0 truncate">{slice.label}</span>
-            <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{shareText(slice)}</span>
-            <Money amount={slice.amount} currency={currency} className="min-w-24 shrink-0 text-right" />
+              className="min-w-0 truncate max-md:line-clamp-2 max-md:whitespace-normal max-md:wrap-break-word"
+              title={slice.label}
+            >
+              {slice.label}
+            </span>
+            <span className="text-right tabular-nums text-muted-foreground">{shareText(slice)}</span>
+            <span className="@container col-span-2 col-start-2 min-w-0 @min-[21rem]/legend:col-span-1 @min-[21rem]/legend:col-start-4 @min-[21rem]/legend:text-right">
+              <Money amount={slice.amount} currency={currency} fit="100cqi" />
+            </span>
           </li>
         ))}
       </ul>
@@ -77,21 +153,41 @@ export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]
 }
 
 const TREND_CONFIG = {
-  income: { label: 'Income', color: 'var(--mt-success)' },
-  expense: { label: 'Expenses (hatched)', color: 'var(--mt-danger)' },
+  income: { label: 'Income', color: 'var(--color-chart-income)' },
+  expense: { label: 'Expenses (hatched)', color: 'var(--color-chart-expense)' },
 } satisfies ChartConfig;
+
+/**
+ * The trend tooltip's row: the series name, then its amount from the original decimal string (the bars are drawn
+ * from numbers) through `Money`, so Hide amounts masks it.
+ */
+export function trendTooltipFormatter(currency: string) {
+  return (_value: unknown, name: unknown, item: { payload?: unknown }) => {
+    const key = name === 'income' ? 'income' : 'expense';
+    const text = (item.payload as { text: { income: string; expense: string } }).text;
+    return (
+      <span className="flex w-full justify-between gap-4">
+        <span>{TREND_CONFIG[key].label}</span>
+        <Money amount={text[key]} currency={currency} />
+      </span>
+    );
+  };
+}
 
 /**
  * Income and expenses per month as paired bars; expenses are hatched, so the two series differ by pattern as well
  * as colour. Plot values are numbers for geometry only; the tooltip prints the original decimal strings.
- * The table beside the chart holds the same figures.
+ * The table beside the chart holds the same figures, so the chart takes no keyboard focus (no accessibility layer).
  */
 export function TrendChart({
   months,
   currency,
+  className,
 }: {
   months: { month: string; label: string; income: string; expense: string }[];
   currency: string;
+  /** The chart's height; 12rem unless the page gives it more room. */
+  className?: string;
 }) {
   const data = months.map((m) => ({ label: m.label, income: Number(m.income), expense: Number(m.expense), text: m }));
   return (
@@ -100,35 +196,22 @@ export function TrendChart({
       <svg width="0" height="0" aria-hidden="true" className="absolute">
         <defs>
           <pattern id="expense-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="6" height="6" fill="var(--mt-danger)" />
-            <rect width="2" height="6" fill="var(--mt-base)" fillOpacity="0.55" />
+            <rect width="6" height="6" fill="var(--color-chart-expense)" />
+            <rect width="2" height="6" fill="var(--card)" fillOpacity="0.55" />
           </pattern>
         </defs>
       </svg>
-      <ChartContainer config={TREND_CONFIG} className="h-48 w-full" aria-label="Income and expenses by month chart">
-        <BarChart data={data}>
+      <ChartContainer
+        config={TREND_CONFIG}
+        className={cn('h-48 w-full', className)}
+        role="img"
+        aria-label="Income and expenses by month chart"
+      >
+        <BarChart data={data} accessibilityLayer={false}>
           <CartesianGrid vertical={false} />
-          <XAxis dataKey="label" tickLine={false} axisLine={false} />
-          <ChartTooltip
-            content={
-              <ChartTooltipContent
-                formatter={(_value, name, item) => {
-                  const key = name === 'income' ? 'income' : 'expense';
-                  return (
-                    <span className="flex w-full justify-between gap-4">
-                      <span>{TREND_CONFIG[key].label}</span>
-                      <span className="tabular-nums">
-                        {formatMoney({
-                          amount: (item.payload as { text: { income: string; expense: string } }).text[key],
-                          currency,
-                        })}
-                      </span>
-                    </span>
-                  );
-                }}
-              />
-            }
-          />
+          {/* When labels do not all fit, every second (or third) month shows, evenly spaced from the first. */}
+          <XAxis dataKey="label" tickLine={false} axisLine={false} interval="equidistantPreserveStart" />
+          <ChartTooltip content={<ChartTooltipContent formatter={trendTooltipFormatter(currency)} />} />
           <ChartLegend
             content={() => (
               <ul className="flex items-center justify-center gap-4 pt-3">
@@ -141,7 +224,7 @@ export function TrendChart({
               </ul>
             )}
           />
-          <Bar dataKey="income" fill="var(--mt-success)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="income" fill="var(--color-chart-income)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
           <Bar dataKey="expense" fill="url(#expense-hatch)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ChartContainer>

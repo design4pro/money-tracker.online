@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { gotoHydrated, openSignUp, PASSWORD, signUp, uniqueEmail } from './helpers';
+import { gotoHydrated, openSignUp, PASSWORD, signOut, signUp, uniqueEmail } from './helpers';
 
 test('an anonymous visitor is sent to the login page and back after signing in', async ({ page }) => {
   await page.goto('/transactions');
@@ -14,8 +14,7 @@ test('sign up lands on the accounts page and sign out returns to login', async (
   await expect(page.getByText('No accounts yet.')).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await signOut(page);
   await page.goto('/accounts');
   await expect(page).toHaveURL(/\/login/);
 });

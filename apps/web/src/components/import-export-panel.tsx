@@ -1,12 +1,15 @@
 import { useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
+import { LocalDateTime, useLocalDateTime } from '~/components/local-date-time';
 import { Button, buttonVariants } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { ApiError, apiSend } from '~/lib/api-client';
-import { formatCount, formatDateTime } from '~/lib/format';
+import { formatCount } from '~/lib/format';
+import { cn } from '~/lib/utils';
 
 import { CSV_IMPORT_FIELDS, CSV_REQUIRED_FIELDS } from '@mt/shared';
 import type { CsvColumnMapping, CsvImportField, ImportBatchDto, ImportColumnsDto, ImportProblemDto } from '@mt/shared';
@@ -108,14 +111,14 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
 
   return (
     <>
-      <Card className="mb-6">
+      <Card>
         <CardHeader>
           <CardTitle role="heading" aria-level={2} className="text-lg">
             Export
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3">
-          <p className="text-sm text-muted-foreground">
+          <p className="max-w-prose text-sm text-muted-foreground">
             All transactions that are not in the trash, newest first. Transfers between accounts are not included.
           </p>
           <div>
@@ -127,7 +130,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
               Download transactions CSV
             </a>
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="max-w-prose text-sm text-muted-foreground">
             The full backup holds everything in your account (accounts, categories, transactions with their splits,
             tags, payees, budgets, goals and recurring payments) as one JSON file.
           </p>
@@ -143,14 +146,14 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
         </CardContent>
       </Card>
 
-      <Card className="mb-6">
+      <Card>
         <CardHeader>
           <CardTitle role="heading" aria-level={2} className="text-lg">
             Import
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p id={`${id}-help`} className="mb-4 text-sm text-muted-foreground">
+          <p id={`${id}-help`} className="mb-4 max-w-prose text-sm text-muted-foreground">
             A CSV file with a header row and the columns <code>date</code> (YYYY-MM-DD), <code>account</code> (an
             existing account name), <code>type</code> (income or expense) and <code>amount</code> (positive, with a
             dot). Optional: <code>currency</code>, <code>category</code> (a name or &quot;Parent / Child&quot;),{' '}
@@ -171,7 +174,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
               />
             </div>
             {headers.length > 0 && (
-              <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <fieldset className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
                 <legend className="mb-2 font-medium">Columns of the file</legend>
                 {CSV_IMPORT_FIELDS.map((field) => {
                   const required = CSV_REQUIRED_FIELDS.includes(field);
@@ -181,26 +184,27 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
                         {field}
                         {required ? ' (required)' : ''}
                       </Label>
-                      <select
+                      <NativeSelect
                         id={`${id}-col-${field}`}
-                        className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                         value={mapping[field] ?? ''}
                         onChange={(event) => chooseColumn(field, event.target.value)}
                       >
-                        <option value="">{required ? 'Choose a column' : 'Detect automatically'}</option>
+                        <NativeSelectOption value="">
+                          {required ? 'Choose a column' : 'Detect automatically'}
+                        </NativeSelectOption>
                         {headers.map((header, index) => (
-                          <option key={`${header}-${index}`} value={header}>
+                          <NativeSelectOption key={`${header}-${index}`} value={header}>
                             {header}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </div>
                   );
                 })}
               </fieldset>
             )}
             <div>
-              <Button type="submit" disabled={pending || csv === null}>
+              <Button type="submit" variant="outline" disabled={pending || csv === null}>
                 {checkedRows === null ? 'Check file' : `Import ${checkedRows} transactions`}
               </Button>
             </div>
@@ -239,52 +243,100 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
         </CardContent>
       </Card>
 
-      <h2 className="mb-3 text-lg font-semibold">Earlier imports</h2>
-      {batches.length === 0 ? (
-        <p className="text-muted-foreground">No imports yet.</p>
-      ) : (
-        <Table aria-label="Earlier imports">
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">When</TableHead>
-              <TableHead scope="col" className="text-right">
-                Transactions
-              </TableHead>
-              <TableHead scope="col" className="text-right">
-                Still counted
-              </TableHead>
-              <TableHead scope="col">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {batches.map((batch) => (
-              <TableRow key={batch.id}>
-                <TableCell>{formatDateTime(batch.createdAt)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatCount(batch.rowCount)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatCount(batch.active)}</TableCell>
-                <TableCell>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={pending || batch.active === 0}
-                    aria-label={`Undo import of ${batch.rowCount} transactions from ${formatDateTime(batch.createdAt)}`}
-                    onClick={() =>
-                      run(async () => {
-                        await apiSend('POST', `/api/import/batches/${batch.id}/undo`);
-                        await onChanged();
-                      })
-                    }
-                  >
-                    Undo
-                  </Button>
-                </TableCell>
+      {/* Spans the page's grid of cards, between the import and the cards after it. `min-w-0` keeps the table from
+          widening that grid. */}
+      <div className="col-span-full min-w-0 @container">
+        <h2 className="mb-3 text-lg font-semibold">Earlier imports</h2>
+        {batches.length === 0 ? (
+          <p className="text-muted-foreground">No imports yet.</p>
+        ) : (
+          <Table aria-label="Earlier imports" className="table-fixed @max-3xl:block">
+            <TableHeader className="@max-3xl:hidden">
+              <TableRow>
+                <TableHead scope="col">When</TableHead>
+                <TableHead scope="col" className="w-28 text-right">
+                  Imported
+                </TableHead>
+                <TableHead scope="col" className="w-28 text-right">
+                  Still counted
+                </TableHead>
+                <TableHead scope="col" className="w-26">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+            </TableHeader>
+            <TableBody className="@max-3xl:block">
+              {batches.map((batch) => (
+                <BatchRow
+                  key={batch.id}
+                  batch={batch}
+                  pending={pending}
+                  onUndo={() =>
+                    run(async () => {
+                      await apiSend('POST', `/api/import/batches/${batch.id}/undo`);
+                      await onChanged();
+                    })
+                  }
+                />
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
     </>
+  );
+}
+
+/**
+ * List pattern (DESIGN.md, Tables): below a 48rem container each import has two lines: its time, then the two counts
+ * with their labels in caption style. The Undo button sits beside the lines. Below a 20rem container (a 320px phone)
+ * three-digit counts do not fit on one line, so "Still counted" moves to a third line.
+ */
+const LIST_ROW =
+  '@max-3xl:grid @max-3xl:grid-cols-[auto_minmax(0,1fr)_auto] @max-3xl:items-center @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
+const LIST_COUNT =
+  '@max-3xl:row-start-2 @max-3xl:p-0 @max-3xl:text-left @max-3xl:text-caption @max-3xl:text-muted-foreground';
+
+/**
+ * One earlier import; its time is the reader's local one, which the server cannot know, so it appears on hydration.
+ * An import already undone keeps a disabled button that says so.
+ */
+function BatchRow({ batch, pending, onUndo }: { batch: ImportBatchDto; pending: boolean; onUndo: () => void }) {
+  const when = useLocalDateTime(batch.createdAt);
+  const undone = batch.active === 0;
+  const subject = `import of ${batch.rowCount} transactions${when === null ? '' : ` from ${when}`}`;
+  return (
+    <TableRow className={LIST_ROW}>
+      <TableCell className="@max-3xl:col-span-2 @max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:p-0">
+        <LocalDateTime value={batch.createdAt} />
+      </TableCell>
+      <TableCell className={cn('text-right tabular-nums @max-3xl:col-start-1', LIST_COUNT)}>
+        <span className="hidden @max-3xl:inline">Imported </span>
+        {formatCount(batch.rowCount)}
+      </TableCell>
+      <TableCell
+        className={cn(
+          'text-right tabular-nums @max-3xl:col-start-2 @max-xs:col-span-2 @max-xs:col-start-1 @max-xs:row-start-3',
+          LIST_COUNT,
+        )}
+      >
+        <span aria-hidden="true" className="hidden px-1.5 @max-3xl:inline @max-xs:hidden">
+          ·
+        </span>
+        <span className="hidden @max-3xl:inline">Still counted </span>
+        {formatCount(batch.active)}
+      </TableCell>
+      <TableCell className="pr-3 text-right @max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:p-0 @max-3xl:pl-2 @max-xs:row-span-3">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={pending || undone}
+          aria-label={undone ? `Undone: ${subject}` : `Undo ${subject}`}
+          onClick={onUndo}
+        >
+          {undone ? 'Undone' : 'Undo'}
+        </Button>
+      </TableCell>
+    </TableRow>
   );
 }

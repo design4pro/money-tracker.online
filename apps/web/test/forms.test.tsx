@@ -1,8 +1,11 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccountDto, CategoryDto, TransactionDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, TransactionDto, TransferDto } from '@mt/shared';
 
 const { apiSend, apiGet } = vi.hoisted(() => ({ apiSend: vi.fn(), apiGet: vi.fn() }));
 vi.mock('~/lib/api-client', () => ({
@@ -21,14 +24,17 @@ vi.mock('~/lib/api-client', () => ({
 }));
 
 import { AccountForm } from '~/components/account-form';
-import { DeleteAccountPanel } from '~/components/account-panels';
+import { DeleteAccountPanel, EditAccountPanel } from '~/components/account-panels';
 import { BaseCurrencyForm } from '~/components/base-currency-form';
 import { BudgetView } from '~/components/budget-view';
 import { BulkActions } from '~/components/bulk-actions';
 import { CategoriesPanel } from '~/components/categories-panel';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { DeleteUserForm } from '~/components/delete-user-form';
+import { useEditTransfer } from '~/components/edit-transfer-dialog';
+import { FormError } from '~/components/form-error';
 import { GoalsPanel } from '~/components/goals-panel';
+import { HideAmountsProvider } from '~/components/hide-amounts';
 import { ImportExportPanel } from '~/components/import-export-panel';
 import { PayeesPanel } from '~/components/payees-panel';
 import { RecurringPanel } from '~/components/recurring-panel';
@@ -38,6 +44,8 @@ import { TagsPanel } from '~/components/tags-panel';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransferForm } from '~/components/transfer-form';
 import { ApiError } from '~/lib/api-client';
+import { localToday } from '~/lib/local-date';
+import { addDays } from '~/lib/upcoming';
 
 const currencies = [
   { code: 'USD', name: 'US Dollar' },
@@ -80,10 +88,12 @@ describe('AccountForm', () => {
     render(<AccountForm currencies={currencies} onCreated={onCreated} />);
     await userEvent.type(screen.getByLabelText('Name'), 'Savings');
     await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Savings');
     await userEvent.type(screen.getByLabelText('Opening balance'), '500');
     await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
     expect(apiSend).toHaveBeenCalledWith('POST', '/api/accounts', {
       name: 'Savings',
+      category: 'saving',
       currencyCode: 'EUR',
       initialBalance: '500',
     });
@@ -96,9 +106,224 @@ describe('AccountForm', () => {
     render(<AccountForm currencies={currencies} onCreated={onCreated} />);
     await userEvent.type(screen.getByLabelText('Name'), 'X');
     await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
-    expect(apiSend).toHaveBeenCalledWith('POST', '/api/accounts', expect.objectContaining({ initialBalance: '0' }));
+    expect(apiSend).toHaveBeenCalledWith(
+      'POST',
+      '/api/accounts',
+      expect.objectContaining({ initialBalance: '0', category: 'general' }),
+    );
     expect(await screen.findByRole('alert')).toHaveTextContent('unknown currency');
     expect(onCreated).not.toHaveBeenCalled();
+  });
+});
+
+describe('AccountForm credit limit', () => {
+  it('shows the field for credit cards and overdrafts only, labelled with the chosen currency, and sends it', async () => {
+    apiSend.mockResolvedValue({});
+    render(<AccountForm currencies={currencies} onCreated={vi.fn()} />);
+    expect(screen.queryByLabelText(/Credit limit/)).toBeNull();
+    await userEvent.type(screen.getByLabelText('Name'), 'Visa');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Overdraft');
+    expect(screen.getByLabelText('Credit limit (USD)')).toHaveAccessibleDescription('0 means no limit.');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    await userEvent.type(screen.getByLabelText('Credit limit (USD)'), '2500.50');
+    await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/accounts', {
+      name: 'Visa',
+      category: 'credit-card',
+      currencyCode: 'USD',
+      initialBalance: '0',
+      creditLimit: '2500.5',
+    });
+  });
+
+  it('names the currency picked in the form', async () => {
+    render(<AccountForm currencies={[...currencies, { code: 'EUR', name: 'Euro' }]} onCreated={vi.fn()} />);
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    expect(screen.getByLabelText('Credit limit (EUR)')).toBeInTheDocument();
+  });
+
+  it('sends 0 for an empty limit and nothing once the type has no limit', async () => {
+    apiSend.mockResolvedValue({});
+    render(<AccountForm currencies={currencies} onCreated={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Card');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/accounts', expect.objectContaining({ creditLimit: '0' }));
+
+    await userEvent.type(screen.getByLabelText('Name'), 'Cash');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    await userEvent.type(screen.getByLabelText('Credit limit (USD)'), '100');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Cash');
+    await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+    expect(apiSend.mock.lastCall?.[2]).not.toHaveProperty('creditLimit');
+  });
+
+  it('refuses a negative or non-numeric limit under the field, focused, without calling the API', async () => {
+    const onCreated = vi.fn();
+    render(<AccountForm currencies={currencies} onCreated={onCreated} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Card');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    const field = screen.getByLabelText('Credit limit (USD)');
+    for (const typed of ['-5', 'lots']) {
+      await userEvent.clear(field);
+      await userEvent.type(field, typed);
+      await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Enter 0 or more, such as 1500.00.');
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      expect(field).toHaveAccessibleDescription('Enter 0 or more, such as 1500.00.');
+      expect(field).toHaveFocus();
+    }
+    expect(apiSend).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
+
+    await userEvent.type(field, '0');
+    expect(field).not.toHaveAttribute('aria-invalid');
+    expect(field).toHaveAccessibleDescription('0 means no limit.');
+  });
+
+  it('puts a missing exchange rate for the opening balance in plain words', async () => {
+    apiSend.mockRejectedValueOnce(
+      new ApiError('no exchange rate EUR/PLN on or before 2026-12-04; send refAmount', 422),
+    );
+    render(<AccountForm currencies={currencies} onCreated={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Card');
+    await userEvent.type(screen.getByLabelText('Opening balance'), '250');
+    await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'There is no EUR to PLN exchange rate yet, so the opening balance cannot be saved. Try again tomorrow.',
+    );
+  });
+
+  it('puts a missing exchange rate for the limit of a new account in plain words', async () => {
+    apiSend.mockRejectedValueOnce(
+      new ApiError('no exchange rate EUR/PLN on or before 2026-12-04; send refCreditLimit', 422),
+    );
+    render(<AccountForm currencies={currencies} onCreated={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Name'), 'Card');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    await userEvent.type(screen.getByLabelText('Credit limit (USD)'), '1000');
+    await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+    expect(apiSend).toHaveBeenLastCalledWith(
+      'POST',
+      '/api/accounts',
+      expect.objectContaining({ initialBalance: '0', creditLimit: '1000' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'There is no EUR to PLN exchange rate yet, so the credit limit cannot be saved. Try again tomorrow.',
+    );
+  });
+});
+
+describe('EditAccountPanel credit limit', () => {
+  const card: AccountDto = {
+    id: 'a1',
+    name: 'Visa',
+    category: 'credit-card',
+    status: 'active',
+    currencyCode: 'USD',
+    initialBalance: '0',
+    currentBalance: '-200',
+    refCurrentBalance: '-200',
+    creditLimit: '1000',
+    refCreditLimit: '1000',
+    excludeFromStats: false,
+  };
+  const metadata = { name: 'Visa', category: 'credit-card', excludeFromStats: false };
+
+  it('starts at the currency precision and sends the limit only when it changed', async () => {
+    apiSend.mockResolvedValue({});
+    const onDone = vi.fn();
+    render(<EditAccountPanel account={card} onDone={onDone} onCancel={vi.fn()} />);
+    const field = screen.getByLabelText('Credit limit (USD)');
+    expect(field).toHaveValue('1000.00');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenLastCalledWith('PATCH', '/api/accounts/a1', metadata);
+
+    await userEvent.clear(field);
+    await userEvent.type(field, '1500');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenLastCalledWith('PATCH', '/api/accounts/a1', { ...metadata, creditLimit: '1500' });
+    expect(onDone).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a cleared limit as 0 and refuses a negative one under the field', async () => {
+    apiSend.mockResolvedValue({});
+    render(<EditAccountPanel account={card} onDone={vi.fn()} onCancel={vi.fn()} />);
+    const field = screen.getByLabelText('Credit limit (USD)');
+    await userEvent.clear(field);
+    await userEvent.type(field, '-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter 0 or more, such as 1500.00.');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveFocus();
+    expect(apiSend).not.toHaveBeenCalled();
+
+    await userEvent.clear(field);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenLastCalledWith('PATCH', '/api/accounts/a1', { ...metadata, creditLimit: '0' });
+  });
+
+  it('puts a missing exchange rate for the limit in plain words', async () => {
+    apiSend.mockRejectedValueOnce(new ApiError('no exchange rate USD/PLN on or before 2026-12-04', 422));
+    const onDone = vi.fn();
+    render(<EditAccountPanel account={card} onDone={onDone} onCancel={vi.fn()} />);
+    await userEvent.clear(screen.getByLabelText('Credit limit (USD)'));
+    await userEvent.type(screen.getByLabelText('Credit limit (USD)'), '2000');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'There is no USD to PLN exchange rate yet, so the credit limit cannot be saved. Try again tomorrow.',
+    );
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('keeps a typed limit when the type changes away and back', async () => {
+    render(<EditAccountPanel account={card} onDone={vi.fn()} onCancel={vi.fn()} />);
+    await userEvent.clear(screen.getByLabelText('Credit limit (USD)'));
+    await userEvent.type(screen.getByLabelText('Credit limit (USD)'), '12000');
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Savings');
+    expect(screen.queryByRole('textbox', { name: 'Credit limit (USD)' })).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    expect(screen.getByLabelText('Credit limit (USD)')).toHaveValue('12000');
+  });
+
+  it('shows the limit of another type as text with a note, and makes it editable on a type with a limit', async () => {
+    apiSend.mockResolvedValue({});
+    render(<EditAccountPanel account={{ ...card, category: 'general' }} onDone={vi.fn()} onCancel={vi.fn()} />);
+    const limit = screen.getByRole('group', { name: 'Credit limit (USD)' });
+    expect(limit).toHaveAccessibleDescription('Change it on a Credit card or Overdraft.');
+    expect(within(limit).queryByRole('textbox')).toBeNull();
+    expect(within(limit).getByText('USD 1,000.00')).toHaveAttribute('data-slot', 'money');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend.mock.lastCall?.[2]).not.toHaveProperty('creditLimit');
+
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Overdraft');
+    expect(screen.getByLabelText('Credit limit (USD)')).toHaveValue('1000.00');
+  });
+
+  it('masks the read-only limit while amounts are hidden', () => {
+    render(
+      <HideAmountsProvider initialHidden>
+        <EditAccountPanel account={{ ...card, category: 'general' }} onDone={vi.fn()} onCancel={vi.fn()} />
+      </HideAmountsProvider>,
+    );
+    const limit = screen.getByRole('group', { name: 'Credit limit (USD)' });
+    expect(limit).toHaveTextContent('••••amount hidden');
+    expect(limit).not.toHaveTextContent('1,000');
+  });
+
+  it('has no field on another type without a limit', async () => {
+    render(
+      <EditAccountPanel
+        account={{ ...card, category: 'general', creditLimit: '0', refCreditLimit: '0' }}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('group', { name: /Credit limit/ })).toBeNull();
+    expect(screen.queryByLabelText(/Credit limit/)).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('Account type'), 'Credit card');
+    expect(screen.getByLabelText('Credit limit (USD)')).toHaveValue('');
   });
 });
 
@@ -383,6 +608,8 @@ describe('DeleteAccountPanel', () => {
     initialBalance: '0',
     currentBalance: '0',
     refCurrentBalance: '0',
+    creditLimit: '0',
+    refCreditLimit: '0',
     excludeFromStats: false,
   };
 
@@ -406,6 +633,8 @@ describe('TransferForm', () => {
     initialBalance: '0',
     currentBalance: '0',
     refCurrentBalance: '0',
+    creditLimit: '0',
+    refCreditLimit: '0',
     excludeFromStats: false,
   });
 
@@ -449,6 +678,43 @@ describe('TransferForm', () => {
     );
   });
 
+  it('clears the received amount when the target currency changes and keeps it when it does not', async () => {
+    apiSend.mockResolvedValue({});
+    const onDone = vi.fn();
+    render(
+      <TransferForm
+        accounts={[
+          acc('a', 'Wallet', 'USD'),
+          acc('e', 'Euro', 'EUR'),
+          acc('p', 'Zloty', 'PLN'),
+          acc('q', 'Bank', 'PLN'),
+        ]}
+        onDone={onDone}
+        onCancel={vi.fn()}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText(/Amount sent/), '100');
+    await userEvent.type(screen.getByLabelText(/Amount received \(EUR\)/), '80');
+
+    await userEvent.selectOptions(screen.getByLabelText('To account'), 'p');
+    const received = screen.getByLabelText(/Amount received \(PLN\)/);
+    expect(received).toHaveValue('');
+    expect(received).toBeRequired();
+    await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    expect(apiSend).not.toHaveBeenCalled();
+
+    await userEvent.type(received, '400');
+    await userEvent.selectOptions(screen.getByLabelText('To account'), 'q');
+    expect(screen.getByLabelText(/Amount received \(PLN\)/)).toHaveValue('400');
+    await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    expect(apiSend).toHaveBeenCalledWith(
+      'POST',
+      '/api/transfers',
+      expect.objectContaining({ toAccountId: 'q', fromAmount: '100', toAmount: '400' }),
+    );
+    expect(onDone).toHaveBeenCalled();
+  });
+
   it('shows the server error and stays open', async () => {
     apiSend.mockRejectedValue(new Error('a transfer needs two different accounts'));
     const onDone = vi.fn();
@@ -463,6 +729,207 @@ describe('TransferForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Transfer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('two different accounts');
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  describe('editing', () => {
+    const transfer: TransferDto = {
+      transferId: 'tr1',
+      fromTransactionId: 'l1',
+      toTransactionId: 'l2',
+      fromAccountId: 'b',
+      toAccountId: 'c',
+      fromCurrencyCode: 'USD',
+      toCurrencyCode: 'USD',
+      fromAmount: '30',
+      toAmount: '30',
+      refAmount: '30',
+      time: '2026-01-10T08:15:00.000Z',
+      note: 'Rainy day',
+      trashed: false,
+    };
+    const accounts = [acc('a', 'Wallet', 'USD'), acc('b', 'Savings', 'USD'), acc('c', 'Cash', 'USD')];
+
+    it('starts with the transfer and saves both legs with PATCH', async () => {
+      apiSend.mockResolvedValue({});
+      const onDone = vi.fn();
+      render(<TransferForm accounts={accounts} transfer={transfer} onDone={onDone} onCancel={vi.fn()} />);
+      expect(screen.getByLabelText('From account')).toHaveValue('b');
+      expect(screen.getByLabelText('To account')).toHaveValue('c');
+      expect(screen.getByLabelText('Transfer date')).toHaveValue('2026-01-10');
+      // Amounts start at the currency's precision: the stored 30 shows as 30.00.
+      expect(screen.getByLabelText(/Amount sent/)).toHaveValue('30.00');
+      expect(screen.getByLabelText('Transfer note')).toHaveValue('Rainy day');
+      expect(screen.queryByLabelText(/Amount received/)).not.toBeInTheDocument();
+
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'a');
+      await userEvent.clear(screen.getByLabelText(/Amount sent/));
+      await userEvent.type(screen.getByLabelText(/Amount sent/), '45');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', {
+        fromAccountId: 'b',
+        toAccountId: 'a',
+        fromAmount: '45',
+        toAmount: '45',
+        note: 'Rainy day',
+      });
+      expect(onDone).toHaveBeenCalled();
+      expect(screen.getByLabelText(/Amount sent/)).toHaveValue('45');
+    });
+
+    it('sends the time only when the date changed', async () => {
+      apiSend.mockResolvedValue({});
+      render(<TransferForm accounts={accounts} transfer={transfer} onDone={vi.fn()} onCancel={vi.fn()} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend.mock.calls[0]![2]).not.toHaveProperty('time');
+
+      const date = screen.getByLabelText('Transfer date');
+      await userEvent.clear(date);
+      await userEvent.type(date, '2026-02-03');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend.mock.calls[1]![2]).toMatchObject({ time: '2026-02-03T12:00:00.000Z' });
+    });
+
+    it('shows the received amount only for two currencies', async () => {
+      apiSend.mockResolvedValue({});
+      render(
+        <TransferForm
+          accounts={[acc('a', 'Wallet', 'USD'), acc('p', 'Zloty', 'PLN')]}
+          transfer={{ ...transfer, fromAccountId: 'a', toAccountId: 'p', toCurrencyCode: 'PLN', toAmount: '108' }}
+          onDone={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.getByLabelText(/Amount received \(PLN\)/)).toHaveValue('108.00');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith(
+        'PATCH',
+        '/api/transfers/tr1',
+        expect.objectContaining({ fromAmount: '30.00', toAmount: '108.00' }),
+      );
+    });
+
+    it('asks for the received amount, empty and required, when a one-currency transfer moves to another currency', async () => {
+      apiSend.mockResolvedValue({});
+      const onDone = vi.fn();
+      render(
+        <TransferForm
+          accounts={[...accounts, acc('p', 'Zloty', 'PLN')]}
+          transfer={transfer}
+          onDone={onDone}
+          onCancel={vi.fn()}
+        />,
+      );
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'p');
+      const received = screen.getByLabelText(/Amount received \(PLN\)/);
+      // The stored 30 is in USD, so it is not offered as the PLN amount.
+      expect(received).toHaveValue('');
+      expect(received).toBeRequired();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).not.toHaveBeenCalled();
+      expect(onDone).not.toHaveBeenCalled();
+
+      await userEvent.type(received, '108.5');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', {
+        fromAccountId: 'b',
+        toAccountId: 'p',
+        fromAmount: '30.00',
+        toAmount: '108.5',
+        note: 'Rainy day',
+      });
+      expect(onDone).toHaveBeenCalled();
+    });
+
+    it('clears the received amount when the target moves to another currency and keeps it within one', async () => {
+      apiSend.mockResolvedValue({});
+      const onDone = vi.fn();
+      render(
+        <TransferForm
+          accounts={[
+            acc('a', 'Wallet', 'USD'),
+            acc('p', 'Zloty', 'PLN'),
+            acc('q', 'Bank', 'PLN'),
+            acc('e', 'Euro', 'EUR'),
+          ]}
+          transfer={{ ...transfer, fromAccountId: 'a', toAccountId: 'p', toCurrencyCode: 'PLN', toAmount: '108' }}
+          onDone={onDone}
+          onCancel={vi.fn()}
+        />,
+      );
+      const stored = screen.getByLabelText(/Amount received \(PLN\)/);
+      await userEvent.clear(stored);
+      await userEvent.type(stored, '110');
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'q');
+      expect(screen.getByLabelText(/Amount received \(PLN\)/)).toHaveValue('110');
+
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'e');
+      const received = screen.getByLabelText(/Amount received \(EUR\)/);
+      // The 110 is in PLN, so it is not offered as the EUR amount.
+      expect(received).toHaveValue('');
+      expect(received).toBeRequired();
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).not.toHaveBeenCalled();
+
+      await userEvent.type(received, '25');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', {
+        fromAccountId: 'a',
+        toAccountId: 'e',
+        fromAmount: '30.00',
+        toAmount: '25',
+        note: 'Rainy day',
+      });
+      expect(onDone).toHaveBeenCalled();
+    });
+
+    it('drops the received amount when a two-currency transfer moves into one currency', async () => {
+      apiSend.mockResolvedValue({});
+      render(
+        <TransferForm
+          accounts={[acc('a', 'Wallet', 'USD'), acc('p', 'Zloty', 'PLN'), acc('c', 'Cash', 'USD')]}
+          transfer={{ ...transfer, fromAccountId: 'a', toAccountId: 'p', toCurrencyCode: 'PLN', toAmount: '108' }}
+          onDone={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      await userEvent.selectOptions(screen.getByLabelText('To account'), 'c');
+      expect(screen.queryByLabelText(/Amount received/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith(
+        'PATCH',
+        '/api/transfers/tr1',
+        expect.objectContaining({ toAccountId: 'c', fromAmount: '30.00', toAmount: '30.00' }),
+      );
+    });
+
+    it('focuses the first field, clears an empty note to null and cancels without saving', async () => {
+      apiSend.mockResolvedValue({});
+      const onCancel = vi.fn();
+      render(<TransferForm accounts={accounts} transfer={transfer} onDone={vi.fn()} onCancel={onCancel} />);
+      expect(screen.getByLabelText('From account')).toHaveFocus();
+
+      await userEvent.clear(screen.getByLabelText('Transfer note'));
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transfers/tr1', expect.objectContaining({ note: null }));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(onCancel).toHaveBeenCalledOnce();
+      expect(apiSend).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the dialog content and shows the API error when the save fails', async () => {
+      apiSend.mockRejectedValue(new Error('no exchange rate GBP/PLN on or before 2026-01-10; send refAmount'));
+      const onDone = vi.fn();
+      render(<TransferForm accounts={accounts} transfer={transfer} onDone={onDone} onCancel={vi.fn()} />);
+      await userEvent.clear(screen.getByLabelText(/Amount sent/));
+      await userEvent.type(screen.getByLabelText(/Amount sent/), '45');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('send refAmount');
+      expect(onDone).not.toHaveBeenCalled();
+      expect(screen.getByLabelText(/Amount sent/)).toHaveValue('45');
+      expect(screen.getByRole('button', { name: 'Save transfer' })).toBeEnabled();
+    });
   });
 });
 
@@ -576,7 +1043,7 @@ describe('BudgetView', () => {
   it('shows totals, flags an overspent line in words and the spending outside any line', () => {
     render(<BudgetView budget={budget} categories={cats} onChanged={vi.fn()} />);
     const row = screen.getByRole('row', { name: /Groceries/ });
-    expect(row).toHaveTextContent('over');
+    expect(row).toHaveTextContent('overspent');
     expect(row).toHaveTextContent('Food');
     expect(screen.getByRole('row', { name: /Total/ })).toBeInTheDocument();
     expect(screen.getByText(/Not in any line/)).toHaveTextContent('USD 7.00');
@@ -592,6 +1059,25 @@ describe('BudgetView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Set Groceries' }));
     expect(apiSend).toHaveBeenCalledWith('PUT', '/api/budget/lines/l1/assignments/2026-01', { amount: '150.5' });
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('shows at rest the digits the Assigned field holds, extra decimals included, and sends them on Set', async () => {
+    apiSend.mockResolvedValue({});
+    const exact = {
+      ...budget,
+      currencyCode: 'PLN',
+      lines: [{ ...budget.lines[0]!, assigned: '1400.125' }],
+    };
+    render(<BudgetView budget={exact} categories={cats} onChanged={vi.fn()} />);
+    const input = screen.getByLabelText<HTMLInputElement>('Assigned for Groceries');
+    // At rest the figure after the field covers it; focused, the field shows its own text.
+    const atRest = input.nextElementSibling?.textContent;
+    expect(atRest).toBe('1,400.125');
+    await userEvent.click(input);
+    expect(input).toHaveValue('1400.125');
+    expect(atRest?.replaceAll(',', '')).toBe(input.value);
+    await userEvent.click(screen.getByRole('button', { name: 'Set Groceries' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/budget/lines/l1/assignments/2026-01', { amount: '1400.125' });
   });
 
   it('adds a line with the ticked categories and explains a category conflict', async () => {
@@ -656,7 +1142,7 @@ describe('GoalsPanel', () => {
     name: 'Holiday',
     currencyCode: 'USD',
     targetAmount: '1000',
-    targetDate: null,
+    targetDate: '2027-12-31',
     status: 'active' as const,
     accounts: [{ accountId: 'a1', sharePercent: '50', fixedAmount: null, backed: '125', rateMissing: false }],
     backed: '125',
@@ -690,7 +1176,10 @@ describe('GoalsPanel', () => {
   it('shows progress in numbers and words, not colour alone', () => {
     render(<GoalsPanel goals={[goal]} accounts={[account]} onChanged={vi.fn()} />);
     expect(screen.getByRole('progressbar', { name: 'Progress of Holiday' })).toHaveAttribute('aria-valuenow', '12');
-    expect(screen.getByText(/In progress/)).toHaveTextContent('a month needed');
+    // The status words, the target date and the monthly amount are a line each.
+    const status = screen.getByText('In progress');
+    expect(status.nextElementSibling).toHaveTextContent(/^Target .+$/);
+    expect(status.nextElementSibling?.nextElementSibling).toHaveTextContent(/^Needed each month: USD .+$/);
     expect(screen.getByText(/12%/)).toBeInTheDocument();
   });
 
@@ -749,6 +1238,7 @@ describe('RecurringPanel', () => {
     categoryId: null,
     type: 'expense' as const,
     amount: '800',
+    refAmount: '800',
     note: null,
     unit: 'month' as const,
     interval: 1,
@@ -757,7 +1247,6 @@ describe('RecurringPanel', () => {
     nextDate: '2026-02-01',
     autoRecord: false,
     status: 'active' as const,
-    overdue: true,
   };
   beforeEach(() => vi.clearAllMocks());
 
@@ -801,8 +1290,86 @@ describe('RecurringPanel', () => {
     expect(row).toHaveTextContent('overdue');
   });
 
+  it('leaves overdue labels out of the server render and adds them after hydration without a mismatch', async () => {
+    const panel = (
+      <RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} loadedOn="2026-01-15" />
+    );
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(panel);
+    document.body.appendChild(container);
+    expect(container).not.toHaveTextContent('overdue');
+    // The upcoming list is placed by the load day until the local date is known.
+    expect(within(container).getByRole('table', { name: 'Upcoming recurring payments' })).toHaveTextContent(
+      '1 Feb 2026',
+    );
+    const onRecoverableError = vi.fn();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    try {
+      await act(async () => {
+        root = hydrateRoot(container, panel, { onRecoverableError });
+      });
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(within(container).getByRole('row', { name: /Rent.*Every month/ })).toHaveTextContent('overdue');
+    } finally {
+      act(() => root?.unmount());
+      consoleError.mockRestore();
+      container.remove();
+    }
+  });
+
+  it('labels dates two days before the load day overdue on the server and later ones after hydration', async () => {
+    // The load day is the UTC date; every time zone's local date is that day, the day before or the day after.
+    const loadedOn = new Date().toISOString().slice(0, 10);
+    const old = { ...rule, id: 'r-old', name: 'Gym', nextDate: addDays(loadedOn, -2) };
+    const edge = { ...rule, id: 'r-edge', name: 'Phone', nextDate: addDays(loadedOn, -1) };
+    const panel = (
+      <RecurringPanel
+        rules={[old, edge]}
+        accounts={[account]}
+        categories={[]}
+        onChanged={vi.fn()}
+        loadedOn={loadedOn}
+      />
+    );
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(panel);
+    document.body.appendChild(container);
+    const upcomingRow = (date: string) =>
+      within(container)
+        .getByRole('table', { name: 'Upcoming recurring payments' })
+        .querySelector(`time[datetime="${date}"]`)!
+        .closest('tr')!;
+    const ruleRow = (name: RegExp) =>
+      within(within(container).getByRole('table', { name: 'Recurring payments' })).getByRole('row', { name });
+    const onRecoverableError = vi.fn();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    try {
+      expect(upcomingRow(old.nextDate)).toHaveTextContent('overdue');
+      expect(ruleRow(/Gym/)).toHaveTextContent('overdue');
+      expect(upcomingRow(edge.nextDate)).not.toHaveTextContent('overdue');
+      expect(ruleRow(/Phone/)).not.toHaveTextContent('overdue');
+      await act(async () => {
+        root = hydrateRoot(container, panel, { onRecoverableError });
+      });
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(upcomingRow(old.nextDate)).toHaveTextContent('overdue');
+      // After hydration the day before the load day is overdue only where the local date has moved past it.
+      const edgeOverdue = edge.nextDate < localToday();
+      expect(upcomingRow(edge.nextDate).textContent?.includes('overdue')).toBe(edgeOverdue);
+      expect(ruleRow(/Phone/).textContent?.includes('overdue')).toBe(edgeOverdue);
+    } finally {
+      act(() => root?.unmount());
+      consoleError.mockRestore();
+      container.remove();
+    }
+  });
+
   it('lists the upcoming occurrences, longer with a wider horizon, and says when nothing is due', async () => {
-    const monthly = { ...rule, nextDate: '2099-01-31', startDate: '2099-01-31', overdue: false };
+    const monthly = { ...rule, nextDate: '2099-01-31', startDate: '2099-01-31' };
     const { rerender } = render(
       <RecurringPanel rules={[monthly]} accounts={[account]} categories={[]} onChanged={vi.fn()} />,
     );
@@ -967,7 +1534,9 @@ describe('ImportExportPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Undo import of 3 transactions/ }));
     expect(apiSend).toHaveBeenCalledWith('POST', '/api/import/batches/b1/undo');
     rerender(<ImportExportPanel batches={[{ ...batch, active: 0 }]} onChanged={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /^Undo import/ })).toBeDisabled();
+    const undone = screen.getByRole('button', { name: /^Undone: import of 3 transactions/ });
+    expect(undone).toBeDisabled();
+    expect(undone).toHaveTextContent('Undone');
   });
 });
 
@@ -1110,5 +1679,112 @@ describe('RestoreBackupForm', () => {
     await user.upload(screen.getByLabelText('Backup file'), file('{}'));
     await user.click(screen.getByRole('button', { name: 'Restore backup' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('without accounts and transactions');
+  });
+});
+
+describe('useEditTransfer', () => {
+  const accounts = [
+    { id: 'a', name: 'Wallet', currencyCode: 'USD' },
+    { id: 'b', name: 'Savings', currencyCode: 'EUR' },
+  ] as AccountDto[];
+  const transfer: TransferDto = {
+    transferId: 'tr1',
+    fromTransactionId: 'l1',
+    toTransactionId: 'l2',
+    fromAccountId: 'a',
+    toAccountId: 'b',
+    fromCurrencyCode: 'USD',
+    toCurrencyCode: 'EUR',
+    fromAmount: '30',
+    toAmount: '27.5',
+    refAmount: '30',
+    time: '2026-01-10T08:15:00.000Z',
+    note: 'Rainy day',
+    trashed: false,
+  };
+
+  /** A page in small: an Edit button, the error line above the list, and the dialog. */
+  function Page({ crossCurrency = true }: { crossCurrency?: boolean }) {
+    const [error, setError] = useState<string | null>(null);
+    const editor = useEditTransfer({ accounts, onDone: vi.fn(), onError: setError });
+    return (
+      <>
+        <button onClick={() => void editor.open('tr1', crossCurrency)}>Edit</button>
+        <FormError message={error} />
+        {editor.dialog}
+      </>
+    );
+  }
+
+  /** Holds the request for the transfer until the test answers it. */
+  function holdRequest() {
+    const held: { resolve: (value: TransferDto) => void; reject: (error: Error) => void } = {
+      resolve: () => {},
+      reject: () => {},
+    };
+    apiGet.mockReturnValue(
+      new Promise<TransferDto>((resolve, reject) => {
+        held.resolve = resolve;
+        held.reject = reject;
+      }),
+    );
+    return held;
+  }
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it('opens at once with a placeholder the size of the form, then shows the form', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit transfer' });
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Loading transfer…');
+    // A two-currency transfer has six fields, "Amount received" included.
+    expect(dialog.querySelectorAll('[data-slot="skeleton-field"]')).toHaveLength(6);
+    expect(apiGet).toHaveBeenCalledWith('/api/transfers/tr1');
+    await act(async () => held.resolve(transfer));
+    expect(within(dialog).getByLabelText('Amount received (EUR)')).toHaveValue('27.50');
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('gives a one-currency transfer a five-field placeholder', async () => {
+    holdRequest();
+    render(<Page crossCurrency={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit transfer' });
+    expect(dialog.querySelectorAll('[data-slot="skeleton-field"]')).toHaveLength(5);
+  });
+
+  it('stays closed when the dialog is closed before the transfer arrives', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('dialog', { name: 'Edit transfer' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await act(async () => held.resolve(transfer));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('closes the dialog when loading fails and shows the error on the page', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('dialog', { name: 'Edit transfer' })).toBeInTheDocument();
+    await act(async () => held.reject(new Error('Transfer not found')));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('alert')).toHaveTextContent('Transfer not found');
+    // Focus goes back to what opened the dialog.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus());
+  });
+
+  it('drops a late failure after the dialog was closed', async () => {
+    const held = holdRequest();
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await userEvent.keyboard('{Escape}');
+    await act(async () => held.reject(new Error('Transfer not found')));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

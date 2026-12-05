@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { LoginForm, verificationOutcome } from '~/components/login-form';
 import { Logo } from '~/components/logo';
+import { useMarkHydrated } from '~/hooks/use-mark-hydrated';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 import { getAuthFeaturesFn, getSessionFn } from '~/server/api';
 
@@ -24,6 +25,7 @@ export const Route = createFileRoute('/login')({
 });
 
 function LoginPage() {
+  useMarkHydrated();
   const router = useRouter();
   const { redirect: target, verified, reset, error } = Route.useSearch();
   // `reset` is set by the reset form after the new password is saved.

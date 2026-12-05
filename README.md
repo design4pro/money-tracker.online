@@ -57,9 +57,18 @@ pnpm -F @mt/web dev          # http://localhost:5173, starts the API Worker alon
 
 ### End-to-end tests
 
-`pnpm -F @mt/web e2e` runs Playwright against `vite dev` (it migrates the local D1 first). Install the browser once with
+`E2E_PORT=<port> pnpm -F @mt/web e2e e2e/<name>.spec.ts` runs Playwright against its own `vite dev` on `<port>` (it
+migrates the local D1 first); leave out the spec paths to run the whole suite. Install the browser once with
 `pnpm -F @mt/web exec playwright install chromium`, or point `PLAYWRIGHT_CHROMIUM_PATH` at an existing Chromium.
-Needs `apps/api/.dev.vars` (see above). CI runs the same suite in the `e2e` job.
+Needs `apps/api/.dev.vars` (see above) with `http://localhost:<port>` in `TRUSTED_ORIGINS`, or sign-in fails with
+"Invalid origin". `node .claude/skills/dev-port/dev-port.mjs <role>` prints a free port and adds it there, copying
+`.dev.vars` from the example first when it is missing.
+
+Outside CI the Playwright config refuses to start without `E2E_PORT`, on 5173 or 4321 (the dev servers' ports), or from
+the main checkout rather than a git worktree (`E2E_ALLOW_MAIN_CHECKOUT=1` overrides that). In CI (`CI` set to anything
+but empty, `0` or `false`) it defaults to 5173; the `e2e` job runs the same suite. Playwright starts its own server and
+fails when something already answers on the port, since that could be another worktree's branch; set
+`E2E_REUSE_SERVER=1` to run against a server you started yourself on that port (ignored in CI).
 
 ## License
 
@@ -86,7 +95,7 @@ the OAuth callback is `<BASE_URL>/api/auth/callback/<provider>`.
 | ----------- | --------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------- |
 | Local       | `http://localhost:5173`                                   | Leave unset (verification stays off), or use a test key | Separate OAuth apps with localhost URLs        |
 | Staging     | its own origin, for example `https://staging.example.com` | Own API key, same verified domain, own sender address   | Own OAuth apps, callback on the staging origin |
-| Production  | `https://money-tracker.online`                            | Own API key, verified production domain                 | Own OAuth apps, callback on production         |
+| Production  | `https://app.money-tracker.online`                        | Own API key, verified production domain                 | Own OAuth apps, callback on production         |
 
 GitHub allows exactly one callback URL per OAuth app, so it needs one app per environment. Google allows several redirect
 URIs per client, but one client per environment keeps secrets revocable independently. Resend keys should be per
@@ -146,13 +155,7 @@ for name in BETTER_AUTH_SECRET RESEND_API_KEY EMAIL_FROM GOOGLE_CLIENT_ID GOOGLE
 done
 ```
 
-Deploy (API first, because the web Worker binds to it) and apply the migrations:
-
-```sh
-pnpm -F @mt/api exec wrangler d1 migrations apply money-tracker-staging --remote --env staging
-pnpm -F @mt/api deploy:staging
-pnpm -F @mt/web deploy:staging
-```
+Staging deployment runs only via the authorized develop → staging CI path described below; there is no agent manual fallback.
 
 The web script builds with `CLOUDFLARE_ENV=staging`, which makes the Vite plugin resolve `env.staging` (a plain `wrangler deploy --env staging`
 after an ordinary build would still bind the production API).
@@ -161,12 +164,10 @@ The OAuth clients need the callback `https://staging.money-tracker.online/api/au
 
 ### Automatic deploys
 
-Pushing to the `staging` branch runs `.github/workflows/deploy-staging.yml`: the gate (`format:check`, `typecheck`,
-`test`), then the D1 migrations, the API, the web app and the site, all against the staging environment. Promote `main` with
-`git fetch origin && git push origin origin/main:refs/heads/staging` (this pushes GitHub's `main`, not your local one),
-or merge a pull request into `staging`. The workflow can also be started by hand from the Actions tab; the deploy job
-only runs for the `staging` branch. Limit the deployment branches of the GitHub environment `staging` to `staging`
-(Settings, Environments) so no other branch can read its secrets.
+Pushing to the `develop` branch (or `staging` during the transition) runs `.github/workflows/deploy-staging.yml`: the gate (`format:check`, `typecheck`,
+`test`) and the e2e tests, then the D1 migrations, the API, the web app and the site, all against the staging
+environment. The workflow can also be started by hand from the Actions tab; the deploy job only runs for `develop` (or transitional `staging`). Limit the deployment branches of the GitHub environment `staging` to `develop` (plus `staging` until cutover) (Settings, Environments) so no
+other branch can read its secrets.
 
 The GitHub environment `staging` needs two secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token
 needs these permissions:
@@ -174,7 +175,103 @@ needs these permissions:
 - Account: Workers Scripts Edit, D1 Edit, Workers KV Storage Edit, Account Settings Read.
 - Zone `money-tracker.online`: Workers Routes Edit, DNS Edit (for the Custom Domains).
 
-The manual commands above stay the fallback (add `pnpm -F @mt/site deploy:staging` for the site).
+The workflow keeps the repository's code away from the token. The `build` job has no environment and no secrets: it
+installs the dependencies (install scripts included), builds the web app and the site with `CLOUDFLARE_ENV=staging`,
+bundles the API with `wrangler deploy --dry-run --outdir`, and uploads those outputs as an artifact. The `deploy` job
+gets the token and runs no code from the checkout. It installs the wrangler version pinned in the workflow from npm,
+outside the checkout and without install scripts, reads from the checkout only `apps/api/wrangler.jsonc`, the D1
+migrations and the app directories (for config redirects and `.env*` files), and deploys the API bundle with
+`--no-bundle` and the web and site outputs with their generated configs. Before each wrangler call it resolves the
+config that call reads with the pinned wrangler and checks it:
+
+- every key either keeps the value wrangler gives a config that sets only a name, or is on the workflow's list of
+  reviewed keys (`KNOWN`) and passes that key's check; objects and list entries inside those keys set only the fields
+  listed for them, while the values inside `vars`, `compatibility_flags`, the `assets` settings and the class lists of
+  `migrations` are accepted as they are. Any other key fails, including keys a newer wrangler adds and keys the pinned
+  wrangler does not resolve. `exports`, `workflows`, `account_id` and `build` are refused outright;
+- the Worker name, D1 databases (also the one `d1 migrations apply` picks), KV namespace ids, route hosts, and the
+  Workers named by service bindings, Durable Object bindings, tail consumers and class transfers must be on the
+  staging allowlists in the workflow;
+- no config redirect (`.wrangler/deploy/config.json`) or `.env*` file in the app directory;
+- the main module, `base_dir`, assets directory and D1 `migrations_dir` (with `\` read as `/`) must exist, and they
+  and every source map that exists (unless `upload_source_maps` is `false`; each `sourceMappingURL` is read as
+  wrangler's upload reader reads it, up to the next `\n` and trimmed) must resolve inside the build output or the
+  migrations folder, with no symbolic link in them or on the way to the build output or the migrations folder.
+
+Not covered:
+
+- the workflow file itself. It comes from the pushed commit, so a pull request merged into `develop` can change the
+  checks, the allowlists and the deploy steps. Protect it outside the file: a CODEOWNERS entry for `.github/` with code
+  owner review required on `develop` (branch protection or a ruleset), or required reviewers on the GitHub
+  environment `staging`, so each deploy waits for an approval;
+- what the deployed code does on staging, the SQL in the migrations, the contents of the uploaded assets, and the
+  dependencies npm resolves for the pinned wrangler (they are not locked);
+- the second source-map reader wrangler runs when a deploy fails with API error 10021. It takes any
+  `# sourceMappingURL=` and resolves `file://` URLs, so the files it reads may have their `sources` names printed to
+  the CI log; they are not uploaded.
+
+The checks are not a security boundary. The token can still change the production Workers and the production D1
+database, so a config the check misreads would reach them. The boundary is a token that cannot: scope it to the
+staging Workers and the `money-tracker-staging` database where Cloudflare allows it, or issue it from a separate
+Cloudflare account for staging. That is the repository owner's step. When `wrangler` moves in `pnpm-lock.yaml`, move
+`WRANGLER_VERSION` in the workflow with it, and review each key the check then reports before adding it to `KNOWN`.
+
+No manual deployment fallback: a red or unavailable workflow is blocked with evidence and concrete options (see `docs/agents/SDLC.md`).
+
+### Branches and releases
+
+`develop` is the target default branch: cut from `origin/develop`, open feature PRs against `develop`.
+Merging deploys environment `staging`. Never push directly to `main`, `develop` or frozen `staging`.
+Worktrees live outside the checkout: `../money-tracker.online.worktrees/<branch-slug>`.
+Claude Code `--worktree` and subagent isolation use the WorktreeCreate hook to fetch `origin/develop` and create there;
+the WorktreeRemove hook keeps them for owner cleanup (no files or branches deleted). Existing `.claude/worktrees/`
+remain ignored and untouched. `review-env up` uses the same sibling folder, and the worktree lister labels legacy paths.
+Hook contract: [Claude Code hooks](https://code.claude.com/docs/en/hooks#worktreecreate).
+
+After a successful push-triggered "Deploy staging" run on `develop`, `release-pr.yml` creates or updates one
+`develop` -> `main` release PR with the commits since main and staging-run evidence. The automation skips runs whose SHA is no longer develop and records the deployed SHA. Branch movement can still race the final API write; Rafał checks that evidence against the release head before merging. Enable **Settings -> Actions -> General -> Workflow permissions -> Allow GitHub Actions to create
+and approve pull requests**; creation fails with a clear error otherwise. This does not authorize agents to approve.
+`GITHUB_TOKEN`-created PRs do not fire `pull_request` workflows: `ci.yml` and `source-branch.yml` also run on pushes to
+`develop`, providing the main ruleset's exact `check`, `e2e`, `source-branch` contexts on that head SHA.
+`source-branch` rejects any PR into main not from this repository's develop.
+Only Rafał merges the release, with a merge commit (no squash/rebase); that push deploys production.
+
+### Post-merge cutover (coordinator)
+
+1. Create `develop` at the merged `staging` head.
+2. Copy ruleset `28637968` to target `develop` (do not weaken the existing protections).
+3. Add `develop` to the `staging` environment branch policy; retain `staging` only through transition.
+4. Create GitHub environment `production`, limited to `main` (owner approval recommended).
+5. Set default branch to `develop`; retarget open feature PRs to it (the SDLC PR stacks on this change).
+6. Keep `staging` frozen; remove its deploy trigger/policy after cutover, never delete user worktrees.
+
+Before cutover these two implementation PRs target `staging`; their documented operating model starts after cutover.
+No workflow changes repository settings automatically.
+
+## Production
+
+`.github/workflows/deploy-production.yml` runs on push to `main` or a main-only manual dispatch, with serialized,
+non-cancelling concurrency. Like staging it gates on check/e2e/build without credentials and deploys only artifacts
+using a pinned, independently installed Wrangler, no checkout code, explicit config/path checks and production-only
+allowlists. The existing production scripts select **top-level** configs, not `env.production`; so does this workflow.
+It applies D1 migrations, then API, web and site, through GitHub environment `production`.
+
+**Owner prerequisites before the first release (intentionally fail-closed until done):**
+
+- Rafał enables Actions PR creation as above and adds `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` as secrets of
+  environment `production`, scoped to production resources. Missing names produce actionable `::error::` messages.
+- Pin the real production D1 id in `apps/api/wrangler.jsonc` and `PRODUCTION_D1_IDS` in the production workflow.
+  The production config pins `money-tracker` (`85abc119-3413-48ba-99b7-3b30ef984cbd`); no database is guessed or created.
+- Set the production API's top-level `BASE_URL` and `TRUSTED_ORIGINS` to `https://app.money-tracker.online`;
+  localhost values are deliberately rejected.
+- Pin the real production site's SESSION KV id in `apps/site/wrangler.jsonc` and `PRODUCTION_KV_IDS`.
+  An unpinned/generated namespace is deliberately rejected, never auto-provisioned by this workflow.
+  The production site pins `money-tracker-site-session` (`79ec6b991f3845a7b4743a4adc763dfd`), also allowlisted in the workflow.
+- Keep production Worker secrets (including `BETTER_AUTH_SECRET`, and optional providers above) in Cloudflare,
+  not this repository or CI logs. Review routes/bindings before releasing.
+
+These checks are guardrails, not a token security boundary. Human review/environment policy and narrowly scoped
+tokens remain necessary. No production deployment, resource provisioning or settings change is part of these PRs.
 
 ## Marketing site (`apps/site`)
 
@@ -182,13 +279,13 @@ Astro 7 with the Cloudflare adapter and React components copied from shadcn/ui (
 
 ```sh
 pnpm -F @mt/site dev
-pnpm -F @mt/site e2e                # Playwright with axe (WCAG 2.2 AA, light and dark)
-pnpm -F @mt/site deploy             # https://money-tracker.online
-pnpm -F @mt/site deploy:staging     # https://site-staging.money-tracker.online
+E2E_PORT=<port> pnpm -F @mt/site e2e e2e/<name>.spec.ts   # Playwright with axe (WCAG 2.2 AA, light and dark)
 ```
 
-Staging reuses its existing KV namespace for the adapter's `SESSION` binding (pinned by id in `apps/site/wrangler.jsonc`); the first production deploy creates one, which should then be pinned the same way. The app stays on `app.money-tracker.online`.
+Staging reuses its existing KV namespace for the adapter's `SESSION` binding (pinned by id in `apps/site/wrangler.jsonc`); production must pin its own id before CI deployment; unpinned automatic provisioning is rejected. The app stays on `app.money-tracker.online`.
 
 ### EmDash (not wired yet)
 
 EmDash is an Astro integration (`emdash/astro` with `d1()` from `emdash/db`) that needs a D1 database, an R2 bucket for media and a KV namespace, plus a first admin passkey created on the deployed host. Once those exist: add the `emdash` package and integration, create the resources, add the bindings to `wrangler.jsonc`, and replace `src/content/home.ts` with collection queries (same block shapes). Confirm the EmDash licence first (plan, risk list).
+
+Autonomous agent operating guide: [docs/agents/SDLC.md](docs/agents/SDLC.md).

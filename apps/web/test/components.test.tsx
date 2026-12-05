@@ -2,7 +2,15 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccountDto, CategoryDto, OverviewDto, TransactionDto } from '@mt/shared';
+import type {
+  AccountDto,
+  BudgetDto,
+  CategoryDto,
+  GoalDto,
+  OverviewDto,
+  RecurringPaymentDto,
+  TransactionDto,
+} from '@mt/shared';
 
 const { signIn, signUp, social, requestPasswordReset, resetPassword } = vi.hoisted(() => ({
   signIn: vi.fn(),
@@ -19,10 +27,16 @@ vi.mock('~/server/api', () => ({ listTransactionsFn: vi.fn() }));
 
 import { AccountsTable } from '~/components/accounts-table';
 import { DashboardView } from '~/components/dashboard-view';
+import { HideAmountsProvider } from '~/components/hide-amounts';
 import { LoginForm, verificationOutcome, verificationURL } from '~/components/login-form';
+import { Money } from '~/components/money';
 import { ForgotPasswordForm, ResetPasswordForm } from '~/components/password-reset-forms';
 import { ConfirmDialog } from '~/components/row-actions';
 import { TransactionsTable } from '~/components/transactions-table';
+import { Badge } from '~/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+
+import { renderPage } from './render-page';
 
 const account: AccountDto = {
   id: 'a1',
@@ -33,6 +47,8 @@ const account: AccountDto = {
   initialBalance: '0',
   currentBalance: '100.5',
   refCurrentBalance: '100.5',
+  creditLimit: '0',
+  refCreditLimit: '0',
   excludeFromStats: false,
 };
 const tx = (over: Partial<TransactionDto>): TransactionDto => ({
@@ -47,6 +63,7 @@ const tx = (over: Partial<TransactionDto>): TransactionDto => ({
   note: 'Coffee',
   isPlanned: false,
   transferId: null,
+  transferCurrencyCode: null,
   tagIds: [],
   splits: [],
   payeeId: null,
@@ -325,25 +342,97 @@ describe('AccountsTable actions', () => {
 });
 
 describe('TransactionsTable transfer legs', () => {
-  it('marks transfer legs, offers no edit or bulk selection, and still trashes them', async () => {
+  it('marks transfer legs, names their actions after the transfer, offers no bulk selection, and trashes them', async () => {
+    const onEdit = vi.fn();
     const onTrash = vi.fn();
     render(
       <TransactionsTable
         accounts={[account]}
         categories={[]}
         initialPage={{ items: [tx({ transferId: 'tr1', note: null })], nextCursor: null }}
-        onEdit={vi.fn()}
+        onEdit={onEdit}
         onTrash={onTrash}
         selection={{ selected: new Set(), onToggle: vi.fn(), onToggleAll: vi.fn() }}
       />,
     );
     expect(screen.getByText('Transfer')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /Select transaction/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Edit transaction/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /More actions for transaction/ }));
-    expect(screen.queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument();
+    // The leg opens the "Edit transfer" dialog, so its button says "transfer". With no note it is named by what is
+    // on screen: only the sending leg is listed here.
+    await userEvent.click(screen.getByRole('button', { name: 'Edit transfer USD\u00a012.50 sent from Checking' }));
+    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }), [
+      expect.objectContaining({ transferId: 'tr1' }),
+    ]);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More actions for transfer USD\u00a012.50 sent from Checking' }),
+    );
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Move to trash' }));
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ transferId: 'tr1' }));
+  });
+
+  it('offers Delete permanently for a trashed leg only, with both legs of its transfer', async () => {
+    const onDeleteTransfer = vi.fn();
+    const sent = tx({ id: 'sent', transferId: 'tr1', note: 'Rent', type: 'expense' });
+    const received = tx({ id: 'received', transferId: 'tr1', note: 'Rent', type: 'income' });
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        categories={[]}
+        filters={{ trashed: true }}
+        initialPage={{ items: [sent, tx({}), received], nextCursor: null }}
+        onRestore={vi.fn()}
+        onDeleteTransfer={onDeleteTransfer}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'More actions for transaction Coffee' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'More actions for transfer Rent' })[0]!);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete permanently' }));
+    expect(onDeleteTransfer).toHaveBeenCalledWith(sent, [sent, received]);
+  });
+
+  it('names legs without a note by the amount and both accounts, the same on every action', async () => {
+    const card: AccountDto = { ...account, id: 'a2', name: 'Credit card', currencyCode: 'EUR' };
+    const sent = tx({ id: 'sent', transferId: 'tr1', note: null, type: 'expense', amount: '2340.1' });
+    const received = tx({
+      id: 'received',
+      transferId: 'tr1',
+      note: null,
+      type: 'income',
+      accountId: 'a2',
+      currencyCode: 'EUR',
+      amount: '540',
+    });
+    const onEdit = vi.fn();
+    const { unmount } = render(
+      <TransactionsTable
+        accounts={[account, card]}
+        categories={[]}
+        initialPage={{ items: [received, sent], nextCursor: null }}
+        onEdit={onEdit}
+        onTrash={vi.fn()}
+      />,
+    );
+    // Amounts carry a no-break space between the code and the figure, as `Money` shows them.
+    const name = 'transfer USD\u00a02,340.10 from Checking to Credit card';
+    expect(screen.getAllByRole('button', { name: `Edit ${name}` })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: `More actions for ${name}` })).toHaveLength(2);
+    await userEvent.click(screen.getAllByRole('button', { name: `Edit ${name}` })[0]!);
+    expect(onEdit).toHaveBeenCalledWith(received, [received, sent]);
+    unmount();
+
+    render(
+      <TransactionsTable
+        accounts={[account, card]}
+        categories={[]}
+        filters={{ trashed: true }}
+        initialPage={{ items: [received], nextCursor: null }}
+        onRestore={vi.fn()}
+        onDeleteTransfer={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Restore transfer EUR\u00a0540.00 received in Credit card' }),
+    ).toBeVisible();
   });
 });
 
@@ -367,50 +456,140 @@ describe('DashboardView', () => {
     ],
   };
   const categories = [{ id: 'c1', name: 'Food', parentId: null, type: 'custom', archived: false }] as CategoryDto[];
+  const recent = [tx({ categoryId: 'c1' }), tx({ id: 't2', type: 'income', amount: '300', note: null })];
+  const budget: BudgetDto = {
+    month: '2026-03',
+    currencyCode: 'USD',
+    lines: [
+      {
+        id: 'b1',
+        name: 'Food',
+        categoryIds: ['c1'],
+        carry: 'none',
+        assigned: '40',
+        carriedIn: '0',
+        spent: '50.5',
+        remaining: '-10.5',
+      },
+    ],
+    unbudgeted: '15',
+    totals: { assigned: '40', carriedIn: '0', spent: '50.5', remaining: '-10.5' },
+  };
+  const goals: GoalDto[] = [
+    {
+      id: 'g1',
+      name: 'Car',
+      currencyCode: 'USD',
+      targetAmount: '1000',
+      targetDate: '2027-01-15',
+      status: 'active',
+      accounts: [],
+      backed: '250',
+      remaining: '750',
+      percent: 25,
+      progress: 'in_progress',
+      monthlyNeeded: null,
+    },
+  ];
+  const rules: RecurringPaymentDto[] = [
+    {
+      id: 'r1',
+      name: 'Rent',
+      accountId: 'a1',
+      categoryId: null,
+      type: 'expense',
+      amount: '800',
+      refAmount: '800',
+      note: null,
+      unit: 'month',
+      interval: 1,
+      startDate: '2026-03-01',
+      endDate: null,
+      nextDate: '2026-03-01',
+      autoRecord: false,
+      status: 'active',
+    },
+  ];
+  const card: AccountDto = {
+    ...account,
+    id: 'a2',
+    name: 'Card',
+    category: 'credit-card',
+    currentBalance: '-600',
+    refCurrentBalance: '-600',
+    creditLimit: '1000',
+    refCreditLimit: '1000',
+  };
 
-  it('shows the figures as text, not only as bars', () => {
-    render(<DashboardView overview={overview} categories={categories} recent={[]} />);
-    expect(screen.getByRole('group', { name: 'Net worth' })).toHaveTextContent('USD 1,484.50');
-    expect(screen.getByRole('group', { name: 'Expenses' })).toHaveTextContent('USD 95.50');
-    const category = screen.getByRole('table', { name: 'Spending by category' });
-    expect(category).toHaveTextContent('Food');
-    expect(category).toHaveTextContent('No category');
-    expect(category).toHaveTextContent('USD 50.50');
+  function View({ accounts = [account, card] }: { accounts?: AccountDto[] }) {
+    return (
+      <div data-testid="page">
+        <DashboardView
+          overview={overview}
+          categories={categories}
+          recent={recent}
+          accounts={accounts}
+          tags={[]}
+          payees={[]}
+          budget={budget}
+          goals={goals}
+          rules={rules}
+          loadedOn="2026-03-10"
+        />
+      </div>
+    );
+  }
+
+  /** The widgets, by their names, in DOM order. */
+  const widgets = () =>
+    [...document.querySelectorAll('[data-widget]')].map((widget) =>
+      widget.getAttribute('aria-labelledby')
+        ? document.getElementById(widget.getAttribute('aria-labelledby')!)?.textContent
+        : null,
+    );
+
+  const NAMES = [
+    'Net worth',
+    'Latest transactions',
+    'Cash flow',
+    'Expenses structure',
+    'Recurring',
+    'Budget',
+    'Goals',
+    'Credit utilization',
+  ];
+
+  it('shows the eight widgets as regions, in order, with no summary strip', async () => {
+    await renderPage(<View />);
+    expect(widgets()).toEqual(NAMES);
+    for (const name of NAMES) expect(screen.getByRole('region', { name })).toHaveAttribute('data-variant', 'layer');
+    expect(screen.queryByRole('region', { name: 'Summary' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Net worth' })).toHaveTextContent('USD 1,484.50');
+    expect(screen.getByRole('region', { name: 'Latest transactions' })).toHaveTextContent('FoodChecking');
   });
 
-  it('lists the months newest first with a row header each', () => {
-    render(<DashboardView overview={overview} categories={categories} recent={[]} />);
-    const rows = screen.getAllByRole('row', { name: /20\d\d/ });
-    expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining('March 2026'),
-      expect.stringContaining('February 2026'),
-    ]);
-    expect(screen.getByRole('rowheader', { name: 'March 2026' })).toBeInTheDocument();
+  it('asks for an account first instead of showing empty widgets', async () => {
+    await renderPage(<View accounts={[]} />);
+    expect(screen.getByTestId('page')).toHaveTextContent('Add an account first to see your dashboard.');
+    expect(screen.getByRole('link', { name: 'Add an account' })).toHaveAttribute('href', '/accounts');
+    expect(document.querySelector('[data-widget]')).toBeNull();
   });
 
-  it('shows the net worth at the end of each month as text', () => {
-    render(<DashboardView overview={overview} categories={categories} recent={[]} />);
-    const table = screen.getByRole('table', { name: 'Income and expenses by month' });
-    expect(screen.getByRole('columnheader', { name: 'Net worth at month end' })).toBeInTheDocument();
-    expect(within(table).getByRole('row', { name: /March 2026/ })).toHaveTextContent('USD 1,484.50');
-    expect(within(table).getByRole('row', { name: /February 2026/ })).toHaveTextContent('USD 570.00');
-  });
-
-  it('shows a tiny but real share as "<0.1%", not as nothing', () => {
-    const byCategory = [
-      { categoryId: null, amount: '100000' },
-      { categoryId: 'c1', amount: '5' },
-    ];
-    render(<DashboardView overview={{ ...overview, byCategory }} categories={categories} recent={[]} />);
-    const legend = screen.getByRole('list', { name: 'Spending structure' });
-    expect(within(legend).getByText('<0.1%')).toBeInTheDocument();
-    expect(within(legend).queryByText('0%')).not.toBeInTheDocument();
-  });
-
-  it('says so when nothing was spent', () => {
-    render(<DashboardView overview={{ ...overview, byCategory: [] }} categories={categories} recent={[]} />);
-    expect(screen.getByText('No spending this month.')).toBeInTheDocument();
-    expect(screen.queryByRole('table', { name: 'Spending by category' })).not.toBeInTheDocument();
+  it('masks every figure while amounts are hidden, and keeps the percentages', async () => {
+    await renderPage(
+      <HideAmountsProvider initialHidden>
+        <View />
+      </HideAmountsProvider>,
+    );
+    const page = screen.getByTestId('page');
+    expect(page.textContent).not.toMatch(/[A-Z]{3}\s\d/);
+    expect(page).not.toHaveTextContent(/overspent|over limit/);
+    expect(screen.getByRole('region', { name: 'Credit utilization' })).toHaveTextContent('••••share hidden');
+    const centre = screen.getByRole('img', { name: 'Spending structure chart' }).nextElementSibling!;
+    expect(centre).toHaveTextContent('Total••••');
+    expect(page).toHaveTextContent('+160.4%');
+    expect(page).toHaveTextContent('90.5%');
+    expect(page).toHaveTextContent('77.1%');
   });
 });
 
@@ -430,6 +609,19 @@ describe('ConfirmDialog', () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent('The payee could not be deleted.');
   });
 
+  it('puts focus on Cancel when it opens, so Enter does not confirm', () => {
+    render(
+      <ConfirmDialog
+        open
+        title="Delete payee Shop?"
+        confirmLabel="Delete payee"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
   it('shows no alert while nothing has failed', () => {
     render(
       <ConfirmDialog
@@ -441,5 +633,48 @@ describe('ConfirmDialog', () => {
       />,
     );
     expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('Card', () => {
+  it('renders the plain card by default', () => {
+    render(<Card>Body</Card>);
+    expect(screen.getByText('Body')).toHaveAttribute('data-variant', 'default');
+  });
+
+  it('renders the layer card with its header strip and content panel', () => {
+    render(
+      <Card variant="layer" aria-label="Widget">
+        <CardHeader>
+          <CardTitle>Spending</CardTitle>
+        </CardHeader>
+        <CardContent>Panel</CardContent>
+      </Card>,
+    );
+    expect(screen.getByLabelText('Widget')).toHaveAttribute('data-variant', 'layer');
+    expect(screen.getByText('Panel')).toHaveAttribute('data-slot', 'card-content');
+  });
+});
+
+describe('Badge', () => {
+  it('has status variants', () => {
+    render(<Badge variant="success">Paid</Badge>);
+    expect(screen.getByText('Paid')).toHaveAttribute('data-variant', 'success');
+  });
+});
+
+describe('Money colour', () => {
+  it('colours an income flow only when it is above zero, where it has its "+"', () => {
+    const { container } = render(
+      <>
+        <Money amount="5" currency="USD" flow="in" />
+        <Money amount="0" currency="USD" flow="in" />
+      </>,
+    );
+    const [income, zero] = container.querySelectorAll('[data-slot="money"]');
+    expect(income).toHaveTextContent(/^\+USD/);
+    expect(income).toHaveClass('text-success');
+    expect(zero).toHaveTextContent(/^USD\s0\.00$/);
+    expect(zero).not.toHaveClass('text-success');
   });
 });

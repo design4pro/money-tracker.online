@@ -15,6 +15,10 @@ export interface AccountDto {
   initialBalance: string;
   currentBalance: string;
   refCurrentBalance: string;
+  /** How far the balance may go below zero, in the account's currency; `'0'` means no limit. */
+  creditLimit: string;
+  /** `creditLimit` in the base currency at the newest rate, recomputed when the base currency changes. */
+  refCreditLimit: string;
   excludeFromStats: boolean;
 }
 
@@ -39,6 +43,8 @@ export interface TransactionDto {
   isPlanned: boolean;
   /** Both legs of a transfer share it; such rows are changed through `/transfers/:transferId`. */
   transferId: string | null;
+  /** On a transfer leg, the currency of the other leg; null on other transactions. Sent by the transaction list. */
+  transferCurrencyCode: string | null;
   tagIds: string[];
   payeeId: string | null;
   /** Empty unless the transaction is divided between categories. */
@@ -124,6 +130,11 @@ export interface RecurringPaymentDto {
   type: 'income' | 'expense';
   /** Unsigned decimal in the account's currency. */
   amount: string;
+  /**
+   * `amount` in the user's base currency at the newest exchange rate stored on or before the day of the request,
+   * rounded to the base currency's decimals. Equal to `amount` without a base currency, null when no rate is stored.
+   */
+  refAmount: string | null;
   note: string | null;
   unit: 'day' | 'week' | 'month' | 'year';
   interval: number;
@@ -133,8 +144,6 @@ export interface RecurringPaymentDto {
   nextDate: string | null;
   autoRecord: boolean;
   status: 'active' | 'paused';
-  /** `nextDate` is before today (UTC). */
-  overdue: boolean;
 }
 
 export interface MonthFlowDto {
@@ -237,3 +246,5 @@ export * from './accounts';
 export * from './budgets';
 export * from './recurrence';
 export * from './csv';
+// Types only: the zod schema lives behind `@mt/shared/transfers`, so the web bundle does not pull in zod.
+export type { TransferDto, UpdateTransferBody } from './transfers';

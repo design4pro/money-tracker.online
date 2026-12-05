@@ -86,9 +86,13 @@ export const listRecurringFn = createServerFn({ method: 'GET' }).handler(async (
 });
 
 export const getOverviewFn = createServerFn({ method: 'GET' })
-  .validator((input: { month?: string }) => input)
+  .validator((input: { month?: string; months?: number }) => input)
   .handler(async ({ data: input }): Promise<OverviewDto | null> => {
-    const { data } = await apiGet<OverviewDto>(`/api/analytics/overview${input.month ? `?month=${input.month}` : ''}`);
+    const query = new URLSearchParams();
+    if (input.month) query.set('month', input.month);
+    if (input.months) query.set('months', String(input.months));
+    const search = query.toString();
+    const { data } = await apiGet<OverviewDto>(`/api/analytics/overview${search ? `?${search}` : ''}`);
     return data;
   });
 

@@ -33,7 +33,7 @@ export const restoreTransactions = (db: D1Database, p: { userId: string; ids: re
 /**
  * Removes trashed rows for good. Only trashed, non-transfer rows qualify, and they no longer count towards any
  * balance, so no balance moves. It goes through the user's ledger writer because a concurrent restore must not
- * interleave with the delete.
+ * interleave with the delete. A trashed transfer is deleted as a whole through `deleteTrashedTransfer`.
  */
 export async function deleteTrashedTransactions(
   db: D1Database,

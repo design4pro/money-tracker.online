@@ -1,0 +1,37 @@
+name: Source branch
+
+# Required check on `main`: releases reach `main` only through a pull request from this repository's `develop` branch.
+# `edited` re-runs the check when a pull request is retargeted to another base branch.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  # Bot-created release PRs do not trigger pull_request workflows; keep this context on the head SHA.
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  source-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the pull request source branch
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$BASE_REF" = "main" ]; then
+            if [ "$HEAD_REPO" != "$REPO" ]; then
+              echo "::error::Pull requests into main must come from this repository (this one comes from '$HEAD_REPO'). Open the pull request against develop instead."
+              exit 1
+            fi
+            if [ "$HEAD_REF" != "develop" ]; then
+              echo "::error::Pull requests into main must come from develop (this one comes from '$HEAD_REF'). Open the pull request against develop instead."
+              exit 1
+            fi
+          fi
+          echo "Source branch check passed."

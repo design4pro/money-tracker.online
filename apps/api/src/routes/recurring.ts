@@ -7,9 +7,10 @@ import { schema } from '@mt/db';
 import { isValidDay, RECURRENCE_UNITS, type RecurringPaymentDto } from '@mt/shared';
 
 import type { AppEnv } from '../env';
-import { getDb } from '../lib/db';
+import { getDb, type Db } from '../lib/db';
 import { assertOwnCategory } from '../lib/ownership';
 import { advance } from '../lib/recurring';
+import { refConverter } from '../lib/ref-amount';
 import { moneyString, validate } from '../lib/validation';
 
 /** Longest step a rule may take, so a typo cannot push the next date out of range. */
@@ -49,16 +50,16 @@ const patchBody = z
   .refine((b) => Object.keys(b).length > 0, { message: 'nothing to update' });
 
 const notFound = { error: 'NotFoundError' } as const;
-const today = () => new Date().toISOString().slice(0, 10);
 
 type Row = typeof schema.recurringPayments.$inferSelect;
-const toDto = (row: Row): RecurringPaymentDto => ({
+const toDto = (row: Row, refAmount: string | null): RecurringPaymentDto => ({
   id: row.id,
   name: row.name,
   accountId: row.accountId,
   categoryId: row.categoryId,
   type: row.type,
   amount: row.amount,
+  refAmount,
   note: row.note,
   unit: row.unit,
   interval: row.interval,
@@ -67,19 +68,42 @@ const toDto = (row: Row): RecurringPaymentDto => ({
   nextDate: row.nextDate,
   autoRecord: row.autoRecord,
   status: row.status,
-  overdue: row.nextDate !== null && row.nextDate < today(),
 });
+
+/**
+ * The rules as DTOs, each with its amount in the base currency at the newest rate stored on or before now. One
+ * converter serves the whole list, so each currency's rate is looked up once.
+ */
+async function toDtos(db: Db, userId: string, rows: Row[]): Promise<RecurringPaymentDto[]> {
+  if (rows.length === 0) return [];
+  const a = schema.accounts;
+  const [converter, accounts] = await Promise.all([
+    refConverter(db, userId),
+    db.select({ id: a.id, currencyCode: a.currencyCode }).from(a).where(eq(a.userId, userId)),
+  ]);
+  const currencyOf = new Map(accounts.map((account) => [account.id, account.currencyCode]));
+  const time = new Date();
+  return Promise.all(
+    rows.map(async (row) => {
+      const currencyCode = currencyOf.get(row.accountId);
+      const refAmount =
+        currencyCode === undefined ? null : await converter.convert({ currencyCode, amount: row.amount, time });
+      return toDto(row, refAmount);
+    }),
+  );
+}
 
 export const recurringRoute = new Hono<AppEnv>()
   /** Rules by next date, those that have ended last. */
   .get('/recurring', async (c) => {
     const t = schema.recurringPayments;
-    const rows = await getDb(c.env.DB)
+    const db = getDb(c.env.DB);
+    const rows = await db
       .select()
       .from(t)
       .where(eq(t.userId, c.get('userId')))
       .orderBy(sql`${t.nextDate} IS NULL`, asc(t.nextDate), asc(t.name), asc(t.id));
-    return c.json(rows.map(toDto));
+    return c.json(await toDtos(db, c.get('userId'), rows));
   })
   .post('/recurring', validate('json', createBody), async (c) => {
     const db = getDb(c.env.DB);
@@ -96,7 +120,8 @@ export const recurringRoute = new Hono<AppEnv>()
       .insert(schema.recurringPayments)
       .values({ ...body, userId, nextDate: body.startDate })
       .returning();
-    return c.json(toDto(row!), 201);
+    const [dto] = await toDtos(db, userId, [row!]);
+    return c.json(dto!, 201);
   })
   .patch('/recurring/:id', validate('json', patchBody), async (c) => {
     const db = getDb(c.env.DB);
@@ -120,7 +145,8 @@ export const recurringRoute = new Hono<AppEnv>()
       .set({ ...body, nextDate })
       .where(eq(t.id, current.id))
       .returning();
-    return c.json(toDto(row!));
+    const [dto] = await toDtos(db, userId, [row!]);
+    return c.json(dto!);
   })
   .delete('/recurring/:id', async (c) => {
     const t = schema.recurringPayments;
@@ -159,5 +185,7 @@ export const recurringRoute = new Hono<AppEnv>()
       .set({ nextDate: advance(rule, rule.nextDate) })
       .where(and(eq(t.id, rule.id), eq(t.nextDate, rule.nextDate)))
       .returning();
-    return row ? c.json(toDto(row)) : c.json({ error: 'ConcurrencyError' }, 409);
+    if (!row) return c.json({ error: 'ConcurrencyError' }, 409);
+    const [dto] = await toDtos(db, c.get('userId'), [row]);
+    return c.json(dto!);
   });

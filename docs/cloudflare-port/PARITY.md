@@ -1,6 +1,6 @@
 # Macierz parytetu funkcji: moneymatter -> money-tracker.online
 
-Stan na 2026-12-02 (po PR #14). Zrodlo prawdy o upstreamie: `legacy/moneymatter` (README, `packages/backend/src/{routes,models,services,crons}`, `packages/frontend/src/pages`).
+Stan na 2026-12-04 (origin/staging z edycja przelewow i z `feat/sidebar-accounts-tree`). Zrodlo prawdy o upstreamie: `legacy/moneymatter` (README, `packages/backend/src/{routes,models,services,crons}`, `packages/frontend/src/pages`).
 Kopia w repo: `docs/cloudflare-port/PARITY.md`. Cel: przeniesc wiekszosc funkcji, bez integracji bankowych, Stripe i Loki.
 
 ## Legenda
@@ -11,125 +11,151 @@ Kopia w repo: `docs/cloudflare-port/PARITY.md`. Cel: przeniesc wiekszosc funkcji
 - **Wycinane**: swiadoma decyzja, nie przenosimy.
 - Priorytet: **P0** domyka juz zaczete obszary, **P1** duze obszary rdzenia, **P2** wazne, ale niezalezne, **P3** pozniej.
 - Wysilek: S (do ok. 1 PR), M (2-3 PR), L (kilka PR, osobny projekt).
-- Mapowanie na Cloudflare: D1 (SQL), DO (zapis ledgera i sesje real-time), R2 (pliki), Cron Triggers i Queues (zadania z BullMQ), Workers AI lub zewnetrzny model (AI), Email (powiadomienia).
+- Mapowanie na Cloudflare: sekcja "Mapowanie na Cloudflare" ponizej.
+
+## Mapowanie na Cloudflare
+
+Upstream jest specyfikacja zachowania, nie kodem: opisujemy reguly i przypadki brzegowe (testy upstreamu jako kryteria akceptacji) i piszemy tylko nowy kod pod Workers, D1 i DO. Nie kopiujemy kodu Vue, Express, Sequelize, BullMQ ani Redis. Przeniesiona logika (wzory, reguly) zachowuje informacje AGPL w `NOTICE.md`.
+
+| Upstream             | U nas                                        |
+| -------------------- | -------------------------------------------- |
+| Postgres + Sequelize | D1 + Drizzle                                 |
+| Zapisy ledgera       | `LedgerDO` per uzytkownik                    |
+| BullMQ, crony        | Cron Triggers, Queues dla duzych zadan       |
+| Redis                | KV lub stan DO                               |
+| S3, pliki            | R2                                           |
+| SSE                  | DO z WebSocket Hibernation                   |
+| Email                | Cloudflare Email lub Resend                  |
+| AI                   | Workers AI + AI Gateway                      |
+| MCP                  | Agents SDK `McpAgent` + OAuth na Better Auth |
+| Stripe               | Webhooki Polar w Workerze                    |
+| Loki                 | Workers Logs + Sentry                        |
+
+Kwoty: TEXT decimal + big.js.
 
 ## Podsumowanie
 
-| Obszar                                             | Status              | Priorytet |
-| -------------------------------------------------- | ------------------- | --------- |
-| Logowanie i konto                                  | W toku              | P1        |
-| Waluty i kursy                                     | W toku              | P0        |
-| Konta                                              | W toku              | P0        |
-| Transakcje (rdzen)                                 | W toku              | P0        |
-| Przelewy                                           | W toku              | P0        |
-| Kategorie                                          | W toku              | P0        |
-| Tagi, platnicy, podzialy, zalaczniki               | Brak                | P1        |
-| Szablony, automatyzacje, grupy transakcji          | Brak                | P2        |
-| Zwroty (refunds)                                   | Brak                | P2        |
-| Budzety                                            | W toku              | P1        |
-| Cele                                               | Brak                | P1        |
-| Platnosci cykliczne (subskrypcje, rachunki)        | Brak                | P1        |
-| Trackery                                           | Brak                | P2        |
-| Analityka i dashboard                              | W toku              | P1        |
-| Pojazdy, pozyczki (inwestycje i venture wycinane)  | Brak                | P2        |
-| Import i eksport, backup                           | W toku              | P1        |
-| AI i MCP                                           | Brak                | P2        |
-| Udostepnianie                                      | Brak                | P3        |
-| Powiadomienia                                      | Brak                | P2        |
-| Billing (Polar)                                    | Brak                | P2        |
-| Obserwowalnosc (PostHog, Sentry, CF Observability) | Brak                | P2        |
-| i18n                                               | Brak                | P3        |
-| Strona marketingowa (Astro + emDash)               | Brak (osobny watek) | P2        |
-| Aplikacje mobilne (Expo)                           | Brak                | P3        |
-| Integracje bankowe, Stripe, Loki, Docker, Redis    | Wycinane            | -         |
+| Obszar                                             | Status   | Priorytet |
+| -------------------------------------------------- | -------- | --------- |
+| Logowanie i konto                                  | W toku   | P1        |
+| Waluty i kursy                                     | W toku   | P0        |
+| Konta                                              | W toku   | P0        |
+| Transakcje (rdzen)                                 | W toku   | P0        |
+| Przelewy                                           | W toku   | P1        |
+| Kategorie                                          | W toku   | P2        |
+| Tagi, platnicy, podzialy                           | W toku   | P2        |
+| Zalaczniki                                         | Brak     | P2        |
+| Preferencje uzytkownika                            | Brak     | P1        |
+| Widzety dashboardu                                 | W toku   | P1        |
+| Szablony, automatyzacje, grupy transakcji          | Brak     | P2        |
+| Zwroty (refunds)                                   | Brak     | P2        |
+| Budzety                                            | W toku   | P2        |
+| Cele                                               | W toku   | P2        |
+| Platnosci cykliczne (subskrypcje, rachunki)        | W toku   | P1        |
+| Trackery                                           | Brak     | P2        |
+| Analityka i dashboard                              | W toku   | P1        |
+| Pojazdy, pozyczki (inwestycje i venture wycinane)  | Brak     | P2        |
+| Import i eksport, backup                           | W toku   | P2        |
+| AI i MCP                                           | Brak     | P2        |
+| Udostepnianie                                      | Brak     | P3        |
+| Powiadomienia                                      | Brak     | P2        |
+| Billing (Polar)                                    | Brak     | P2        |
+| Obserwowalnosc (PostHog, Sentry, CF Observability) | Brak     | P2        |
+| i18n                                               | Brak     | P3        |
+| Strona marketingowa (Astro + emDash, osobny watek) | Brak     | P2        |
+| Aplikacje mobilne (Expo)                           | Brak     | P3        |
+| Integracje bankowe, Stripe, Loki, Docker, Redis    | Wycinane | -         |
 
 ## 1. Logowanie i konto
 
 Upstream: Better Auth, email, Google, GitHub, passkeys, weryfikacja emaila, reset hasla, OAuth dla MCP, usuniecie konta, tryb demo.
 
-| Funkcja                                                                      | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                 |
-| ---------------------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------ |
-| Rejestracja i logowanie emailem                                              | Zrobione | -                   | Better Auth na D1, scrypt (plan Workers Paid)                      |
-| Wylogowanie, ochrona tras                                                    | Zrobione | -                   |                                                                    |
-| Weryfikacja emaila, reset hasla                                              | Brak     | P1 / S              | Dostawca poczty (Cloudflare Email lub Resend), decyzja do podjecia |
-| Google i GitHub OAuth                                                        | Brak     | P1 / S              | Klucze aplikacji OAuth od wlasciciela                              |
-| Passkeys                                                                     | Brak     | P2 / S              | Wtyczka Better Auth                                                |
-| Usuniecie konta po eksporcie (`POST /account/delete`, potwierdzenie emailem) | Zrobione | -                   | Jedna paczka D1 w LedgerDO; bez ponownego hasla i okresu karencji  |
-| Tryb demo (dane przykladowe, wygasa po 4 h)                                  | Brak     | P3 / M              | Potrzebuje seedowania przykladowych danych                         |
+| Funkcja                                                                      | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                             |
+| ---------------------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Rejestracja i logowanie emailem                                              | Zrobione | -                   | Better Auth na D1, scrypt (plan Workers Paid)                                                                                  |
+| Wylogowanie, ochrona tras                                                    | Zrobione | -                   |                                                                                                                                |
+| Weryfikacja emaila, reset hasla                                              | Zrobione | -                   | `packages/auth/src/auth.ts`, `routes/forgot-password.tsx`, `routes/reset-password.tsx`; dziala, gdy skonfigurowana jest poczta |
+| Google i GitHub OAuth                                                        | W toku   | P1 / S              | Kod w `packages/auth/src/auth.ts`; wymaga kluczy aplikacji OAuth od wlasciciela                                                |
+| Passkeys                                                                     | Brak     | P2 / S              | Wtyczka Better Auth                                                                                                            |
+| Usuniecie konta po eksporcie (`POST /account/delete`, potwierdzenie emailem) | Zrobione | -                   | Jedna paczka D1 w LedgerDO; bez ponownego hasla i okresu karencji                                                              |
+| Tryb demo (dane przykladowe, wygasa po 4 h)                                  | Brak     | P3 / M              | Potrzebuje seedowania przykladowych danych                                                                                     |
+| Preferencje uzytkownika (uklad dashboardu, obserwowane kategorie, FIRE)      | Brak     | P1 / S              | `user_settings` trzyma tylko `baseCurrencyCode`                                                                                |
 
 ## 2. Waluty i kursy
 
-| Funkcja                                                          | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                         |
-| ---------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------------------------------ |
-| Lista walut (30 zasianych)                                       | Zrobione | -                   | Upstream ma pelna liste i waluty wlasne                                                    |
-| Waluta bazowa uzytkownika (UI)                                   | Zrobione | -                   |                                                                                            |
-| Kursy dzienne (Frankfurter/EBC, Cron), kursy krzyzowe przez EUR  | Zrobione | -                   |                                                                                            |
-| Automatyczny `refAmount`                                         | Zrobione | -                   |                                                                                            |
-| Waluty wybrane przez uzytkownika (`users-currencies`)            | Zrobione | -                   | Ogranicza liste przy dodawaniu konta                                                       |
-| Wlasne kursy uzytkownika (`user-exchange-rates`)                 | Brak     | P2 / S              | Nadpisuje kurs dostawcy                                                                    |
-| Krypto i inne zrodla kursow (CoinGecko, HTTP)                    | Brak     | P2 / M              | Bylo zalezne od inwestycji (wycinane); wrocimy do tego tylko przy osobnej potrzebie kursow |
-| Przeliczenie po zmianie waluty bazowej (`balance-revalue-sweep`) | Zrobione | -                   | W tle w Durable Object, kurs z dnia transakcji                                             |
-| Blokada zmian podczas przeliczania (`checkBaseCurrencyLock`)     | Brak     | P1 / S              | Razem z przeliczeniem                                                                      |
+| Funkcja                                                          | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                   |
+| ---------------------------------------------------------------- | -------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| Lista walut (30 zasianych)                                       | Zrobione | -                   | Upstream ma pelna liste i waluty wlasne                                                              |
+| Waluta bazowa uzytkownika (UI)                                   | Zrobione | -                   |                                                                                                      |
+| Kursy dzienne (Frankfurter/EBC, Cron), kursy krzyzowe przez EUR  | Zrobione | -                   |                                                                                                      |
+| Automatyczny `refAmount`                                         | Zrobione | -                   |                                                                                                      |
+| Waluty wybrane przez uzytkownika (`users-currencies`)            | Zrobione | -                   | Ogranicza liste przy dodawaniu konta                                                                 |
+| Wlasne kursy uzytkownika (`user-exchange-rates`)                 | Brak     | P2 / S              | Nadpisuje kurs dostawcy                                                                              |
+| Krypto i inne zrodla kursow (CoinGecko, HTTP)                    | Brak     | P2 / M              | Bylo zalezne od inwestycji (wycinane); wrocimy do tego tylko przy osobnej potrzebie kursow           |
+| Przeliczenie po zmianie waluty bazowej (`balance-revalue-sweep`) | Zrobione | -                   | W tle w Durable Object, kurs z dnia transakcji                                                       |
+| Blokada zmian podczas przeliczania (`checkBaseCurrencyLock`)     | W toku   | P0 / S              | Zapisy ledgera sa szeregowane z przeliczeniem w `LedgerDO`; zapisy ustawien i walut nie sa blokowane |
 
 ## 3. Konta
 
-| Funkcja                                                                   | Status         | Priorytet / wysilek | Zaleznosci i uwagi                                           |
-| ------------------------------------------------------------------------- | -------------- | ------------------- | ------------------------------------------------------------ |
-| Tworzenie, lista, szczegoly, nazwa/status                                 | Zrobione       | -                   | Pole `status` (archiwizacja) jest w API, w UI brak przycisku |
-| Edycja w UI (nazwa, kategoria, archiwizacja, wyłączenie ze statystyk)     | Brak           | P0 / S              | Endpoint PATCH jest                                          |
-| Usuniecie konta (z liczba transakcji)                                     | Brak           | P0 / S              | Upstream: `DELETE /accounts/:id`, `transaction-count`        |
-| Korekta salda (balance adjustment)                                        | Brak           | P0 / S              | Tworzy transakcje korygujaca w kategorii domyslnej           |
-| Grupy kont                                                                | Brak           | P2 / S              |                                                              |
-| Typy kont, limity kredytowe, sortowanie, podsumowania                     | W toku         | P0 / S              | Pola w schemacie sa, brak widoku podsumowan                  |
-| Historia salda (`balances`)                                               | Zrobione w API | P1 / S              | Wykres w analityce                                           |
-| Konta bankowe (Monobank, SimpleFIN, LunchFlow, Walutomat, Enable Banking) | Wycinane       | -                   | Decyzja wlasciciela                                          |
+| Funkcja                                                                   | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------- | -------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tworzenie, lista, szczegoly, nazwa/status                                 | Zrobione | -                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Edycja w UI (nazwa, kategoria, archiwizacja, wylaczenie ze statystyk)     | Zrobione | -                   | `PATCH /accounts/:id`, `components/account-panels.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Usuniecie konta (z liczba transakcji)                                     | Zrobione | -                   | `DELETE /accounts/:id` tylko dla konta bez transakcji; inaczej 409 z liczba, UI proponuje archiwizacje                                                                                                                                                                                                                                                                                                                                                                                            |
+| Korekta salda (balance adjustment)                                        | Zrobione | -                   | `POST /accounts/:id/adjust-balance`, `packages/ledger/src/adjust.ts`; transakcja bez kategorii                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Grupy kont                                                                | Brak     | P2 / S              | Grupowanie wg typu konta jest w sidebarze; wlasne grupy uzytkownika pozniej                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Typy kont, limity kredytowe, sortowanie, podsumowania                     | W toku   | P0 / S              | Przeniesione: typ konta w formularzu (etykiety zamiast slugow), sortowanie po nazwie i sumy wg typu w sidebarze; limit kredytowy konta (`creditLimit` w `AccountDto`, w formularzu konta i w edycji, zapis przez `LedgerDO`) i jego wartosc w walucie bazowej (`refCreditLimit`), przeliczana przy zmianie waluty bazowej; widzet wykorzystania kredytu jest na dashboardzie (wiersz widzetow dashboardu). Brakuje: ustawienia `includeCreditLimitInStats` (salda i sumy liczone razem z limitem) |
+| Historia salda (`balances`)                                               | W toku   | P1 / S              | Tabela jest aktualizowana; brak endpointu historii (`GET /analytics/balance-history` w roadmapie)                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Konta bankowe (Monobank, SimpleFIN, LunchFlow, Walutomat, Enable Banking) | Wycinane | -                   | Decyzja wlasciciela                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## 4. Transakcje
 
-| Funkcja                                                                               | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                |
-| ------------------------------------------------------------------------------------- | -------- | ------------------- | --------------------------------------------------------------------------------- |
-| Dodanie, edycja (kwota, typ, data, notatka, kategoria), lista z kursorem, filtr konta | Zrobione | -                   |                                                                                   |
-| Kosz, przywracanie                                                                    | Zrobione | -                   |                                                                                   |
-| Trwale usuniecie z kosza i cron czyszczacy (`transactions-trash-purge`)               | Brak     | P0 / S              |                                                                                   |
-| Zmiana konta istniejacej transakcji                                                   | Brak     | P0 / M              | Dwa CAS na dwoch kontach, korekta `refAmount` i walut                             |
-| Operacje masowe (kategoria, notatka, wykluczenie ze statystyk, kosz, usuniecie)       | Brak     | P0 / M              | Upstream: `bulk-update`, `bulk-delete`; w ledgerze jedna paczka na konto          |
-| Pelne filtrowanie i wyszukiwanie (daty, kwoty, kategoria, typ, tekst)                 | Brak     | P0 / M              | `get-transactions` upstream; indeksy w D1                                         |
-| Podsumowanie transakcji, planowane (planned) i ich UI                                 | Brak     | P0 / S              | Flaga `isPlanned` jest w ledgerze, brak UI i podsumowania                         |
-| Wykluczenie ze statystyk, oryginalna waluta                                           | Brak     | P1 / S              |                                                                                   |
-| Tagi                                                                                  | Zrobione | P2 / S              | Tagi i filtr gotowe; brak przypomnien (`tag-reminders`) i tagow kategorii         |
-| Platnicy (payees) i aliasy: strona, wybor w formularzu, filtr                         | Zrobione | -                   |                                                                                   |
-| Ignorowane nazwy platnikow                                                            | Brak     | P2 / S              | Import CSV juz tworzy platnikow z pliku; lista ignorowanych nazw jeszcze nie      |
-| Podzialy (splits)                                                                     | Zrobione | -                   | Czesci sumuja sie do kwoty, statystyki i budzet licza po czesciach; CSV je pomija |
-| Zalaczniki (R2), faktury                                                              | Brak     | P2 / M              | R2, limity, skan nieuzywanych (cron)                                              |
-| Dopasowanie faktur i odczyt paragonow (AI)                                            | Brak     | P3 / M              | Zalezy od AI                                                                      |
-| Szablony transakcji                                                                   | Brak     | P2 / S              |                                                                                   |
-| Automatyzacje (reguly dla nowych transakcji)                                          | Brak     | P2 / M              |                                                                                   |
-| Grupy transakcji                                                                      | Brak     | P2 / S              |                                                                                   |
-| Zwroty (refunds) i rekomendacje                                                       | Brak     | P2 / M              |                                                                                   |
-| Wykrywanie duplikatow, uzgadnianie (reconciliation), wiszace pending                  | Brak     | P3 / M              | Czesc ma sens tylko z bankami                                                     |
-| Powiazanie z portfelem i venture                                                      | Wycinane | -                   | Inwestycje i venture nie sa budowane (decyzja 2026-12-02)                         |
+| Funkcja                                                                               | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                    |
+| ------------------------------------------------------------------------------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dodanie, edycja (kwota, typ, data, notatka, kategoria), lista z kursorem, filtr konta | Zrobione | -                   |                                                                                                                                                       |
+| Kosz, przywracanie                                                                    | Zrobione | -                   |                                                                                                                                                       |
+| Trwale usuniecie z kosza i cron czyszczacy (`transactions-trash-purge`)               | Zrobione | -                   | `bulk-delete`, `lib/purge-trash.ts` w dziennym Cronie                                                                                                 |
+| Zmiana konta istniejacej transakcji                                                   | Zrobione | -                   | `PATCH /transactions/:id` z innym `accountId`, wybor konta w formularzu                                                                               |
+| Operacje masowe (kategoria, notatka, wykluczenie ze statystyk, kosz, usuniecie)       | W toku   | P0 / S              | API zrobione (`bulk-update`, `bulk-trash`, `bulk-restore`, `bulk-delete`); w UI kategoria, kosz, przywracanie i usuniecie, brak notatki i wykluczenia |
+| Pelne filtrowanie i wyszukiwanie (daty, kwoty, kategoria, typ, tekst)                 | Zrobione | -                   | `GET /transactions`, `components/transaction-filter-bar.tsx`                                                                                          |
+| Podsumowanie transakcji, planowane (planned) i ich UI                                 | W toku   | P0 / S              | Filtr planowanych zrobiony; brak przelacznika w formularzu i podsumowania sum                                                                         |
+| Wykluczenie ze statystyk, oryginalna waluta                                           | W toku   | P0 / S              | Wykluczenie jest w API (`bulk-update`), brak w formularzu; oryginalna waluta: brak                                                                    |
+| Tagi                                                                                  | Zrobione | -                   | Tagi i filtr gotowe; tagi kategorii w sekcji 6                                                                                                        |
+| Przypomnienia tagow (`tag-reminders`)                                                 | Brak     | P2 / S              | Zalezy od powiadomien (sekcja 16)                                                                                                                     |
+| Platnicy (payees) i aliasy: strona, wybor w formularzu, filtr                         | Zrobione | -                   |                                                                                                                                                       |
+| Ignorowane nazwy platnikow                                                            | Brak     | P2 / S              | Import CSV juz tworzy platnikow z pliku; lista ignorowanych nazw jeszcze nie                                                                          |
+| Podzialy (splits)                                                                     | Zrobione | -                   | Czesci sumuja sie do kwoty, statystyki i budzet licza po czesciach; CSV je pomija                                                                     |
+| Zalaczniki (R2), faktury                                                              | Brak     | P2 / M              | R2, limity, skan nieuzywanych (cron)                                                                                                                  |
+| Dopasowanie faktur i odczyt paragonow (AI)                                            | Brak     | P3 / M              | Zalezy od AI                                                                                                                                          |
+| Szablony transakcji                                                                   | Brak     | P2 / S              |                                                                                                                                                       |
+| Automatyzacje (reguly dla nowych transakcji)                                          | Brak     | P2 / M              |                                                                                                                                                       |
+| Grupy transakcji                                                                      | Brak     | P2 / S              |                                                                                                                                                       |
+| Zwroty (refunds) i rekomendacje                                                       | Brak     | P2 / M              |                                                                                                                                                       |
+| Wykrywanie duplikatow, uzgadnianie (reconciliation), wiszace pending                  | Brak     | P3 / M              | Czesc ma sens tylko z bankami                                                                                                                         |
+| Powiazanie z portfelem i venture                                                      | Wycinane | -                   | Inwestycje i venture nie sa budowane (decyzja 2026-12-02)                                                                                             |
 
 ## 5. Przelewy
 
-| Funkcja                                                              | Status         | Priorytet / wysilek | Zaleznosci i uwagi                       |
-| -------------------------------------------------------------------- | -------------- | ------------------- | ---------------------------------------- |
-| Utworzenie przelewu miedzy kontami (dwie nogi, dwie waluty, atomowo) | Zrobione w API | -                   | Brak formularza w UI                     |
-| Formularz przelewu w UI, lista z noga przeciwna                      | Brak           | P0 / S              |                                          |
-| Edycja, kosz i usuniecie calego przelewu (obie nogi)                 | Brak           | P0 / M              | Dzis noga jest odrzucana przez API       |
-| Rekomendacje przelewow i odrzucenia                                  | Brak           | P2 / M              | Zgadywanie par z istniejacych transakcji |
+| Funkcja                                                              | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------- | -------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Utworzenie przelewu miedzy kontami (dwie nogi, dwie waluty, atomowo) | Zrobione | -                   |                                                                                                                                                                                                                                                                                                                              |
+| Formularz przelewu w UI, lista z noga przeciwna                      | Zrobione | -                   | `components/transfer-form.tsx`                                                                                                                                                                                                                                                                                               |
+| Edycja, kosz i usuniecie calego przelewu (obie nogi)                 | Zrobione | -                   | `PATCH /transfers/:transferId` zmienia obie nogi i do 4 kont atomowo w `LedgerDO`; `DELETE /transfers/:transferId` tylko dla przelewu w koszu; edycja i trwale usuniecie w UI. `refAmount`: jedna wartosc z kwoty nogi zrodlowej po kursie z dnia, taka sama na obu nogach (upstream liczy osobno dla kazdej nogi, test 192) |
+| Polaczenie dwoch transakcji w przelew i rozlaczenie (link/unlink)    | Brak     | P1 / M              | Upstream `PUT /transactions/link` i `PUT /transactions/unlink`; nowy kod przez `LedgerDO`                                                                                                                                                                                                                                    |
+| Rekomendacje przelewow i odrzucenia                                  | Brak     | P2 / M              | Zgadywanie par z istniejacych transakcji                                                                                                                                                                                                                                                                                     |
 
 ## 6. Kategorie
 
-| Funkcja                                                         | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                    |
-| --------------------------------------------------------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lista, dodanie (nazwa, kolor), archiwizacja                     | Zrobione | -                   |                                                                                                                                                       |
-| Edycja (nazwa, kolor, ikona) w UI                               | Brak     | P0 / S              | PATCH w API jest                                                                                                                                      |
-| Usuniecie z przeniesieniem transakcji (`replaceWithCategoryId`) | Brak     | P0 / M              | Upstream przepina: transakcje, podzialy, szablony, subskrypcje, trackery, budzety; automatyzacje sa wstrzymywane. Zaczynamy od transakcji i szablonow |
-| Zagniezdzanie (poziomy do 3, walidacja rodzica, brak petli)     | Brak     | P0 / M              | Upstream: `MAX_CATEGORIES_NESTING = 3`, kategoria z dziecmi nie moze byc usunieta                                                                     |
-| Kategoria domyslna ("bez kategorii") i kategorie systemowe      | Brak     | P0 / S              | Potrzebna do korekt salda i importow                                                                                                                  |
-| Domyslny zestaw kategorii dla nowych uzytkownikow               | Brak     | P0 / S              | Pole `key` w schemacie                                                                                                                                |
-| Tagi kategorii                                                  | Brak     | P2 / S              |                                                                                                                                                       |
-| Liczba transakcji w kategorii                                   | Brak     | P0 / S              | Ekran usuwania                                                                                                                                        |
+| Funkcja                                                         | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                                      |
+| --------------------------------------------------------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lista, dodanie (nazwa, kolor), archiwizacja                     | Zrobione | -                   |                                                                                                                                                                         |
+| Edycja (nazwa, kolor, ikona) w UI                               | Zrobione | -                   | `PATCH /categories/:id`, `components/category-form.tsx`                                                                                                                 |
+| Usuniecie z przeniesieniem transakcji (`replaceWithCategoryId`) | Zrobione | -                   | `DELETE /categories/:id?replaceWith=` (`none` zostawia transakcje bez kategorii), `routes/categories.ts`; nowe obszary (szablony, trackery) dopisuja wlasne przepinanie |
+| Zagniezdzanie (poziomy do 3, walidacja rodzica, brak petli)     | Zrobione | -                   | `packages/shared/src/category-tree.ts` (`MAX_CATEGORY_DEPTH = 3`)                                                                                                       |
+| Kategoria domyslna ("bez kategorii") i kategorie systemowe      | Brak     | P3 / S              | Brak kategorii systemowych; korekty salda i importy zostawiaja transakcje bez kategorii (`categoryId` null), "Other" z zestawu domyslnego to zwykla kategoria           |
+| Domyslny zestaw kategorii dla nowych uzytkownikow               | Zrobione | -                   | `packages/db/src/default-categories.ts`, pole `key`                                                                                                                     |
+| Tagi kategorii                                                  | Brak     | P2 / S              |                                                                                                                                                                         |
+| Liczba transakcji w kategorii                                   | Zrobione | -                   | `GET /categories/:id/transaction-count`, ekran usuwania                                                                                                                 |
 
 ## 7. Budzety
 
@@ -165,18 +191,19 @@ Pierwszy wycinek jest zrobiony: cel w jednej walucie z kwota docelowa i opcjonal
 
 Upstream: `subscriptions`, okresy, kandydaci (wykrywanie), tagi, powiadomienia, auto-zapis, planowane.
 
-Pierwszy wycinek jest zrobiony: regula "co N dni/tygodni/miesiecy/lat" od daty startu (dzien miesiaca jest zachowany, w krotkich miesiacach przycinany), opcjonalna data konca, konto, kategoria i kwota w walucie konta. Kazde wystapienie mozna zapisac recznie (`record`) lub pominac (`skip`); reguly z auto-zapisem zapisuje dzienny Cron (do 60 zaleglych wystapien na przebieg). Zapis jest idempotentny: transakcja niesie `recurringId` i `occurrenceDate` z unikalnym indeksem, wiec przerwany przebieg nie zdubluje transakcji. Harmonogram i konto reguly sa niezmienne (zmiana = nowa regula).
+Pierwszy wycinek jest zrobiony: regula "co N dni/tygodni/miesiecy/lat" od daty startu (dzien miesiaca jest zachowany, w krotkich miesiacach przycinany), opcjonalna data konca, konto, kategoria i kwota w walucie konta. Kazde wystapienie mozna zapisac recznie (`record`) lub pominac (`skip`); reguly z auto-zapisem zapisuje dzienny Cron (do 60 zaleglych wystapien na przebieg). Zapis jest idempotentny: transakcja niesie `recurringId` i `occurrenceDate` z unikalnym indeksem, wiec przerwany przebieg nie zdubluje transakcji. Harmonogram i konto reguly sa niezmienne (zmiana = nowa regula). `GET /recurring` podaje tez `refAmount`: kwote reguly w walucie bazowej po najnowszym zapisanym kursie, `null` bez kursu; widzet Recurring na dashboardzie sumuje tylko te kwoty i mowi, ile platnosci pominal.
 
-| Funkcja                                                 | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                    |
-| ------------------------------------------------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------------- |
-| Reguly cykliczne (okres, data konca, pauza, strona)     | Zrobione | -                   | `/recurring`, `POST /recurring/:id/record` i `/skip`                                                  |
-| Auto-zapis transakcji (`subscription-auto-record`)      | Zrobione | -                   | Cron `30 16 * * *`, doganianie do 60 wystapien                                                        |
-| Typy: subskrypcja, rachunek, rata (installment)         | Brak     | P2 / M              | Dzis jedna regula bez typu i bez liczby rat                                                           |
-| Okresy z oplaceniem, powiazanie istniejacych transakcji | Brak     | P1 / M              | Dopasowanie transakcji do wystapienia                                                                 |
-| Kwoty zmienne, waluta inna niz konto                    | Brak     | P2 / S              |                                                                                                       |
-| Wykrywanie kandydatow z historii                        | Brak     | P2 / M              |                                                                                                       |
-| Przypomnienia (mail, push)                              | Brak     | P2 / M              | Zalezy od powiadomien i poczty (Resend)                                                               |
-| Widok "Planowane" (lista wystapien w przod)             | Zrobione | -                   | Tabela "Upcoming" na /recurring: 30/90/365 dni, wyliczana w przegladarce z regul; zalegle na poczatku |
+| Funkcja                                                 | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                        |
+| ------------------------------------------------------- | -------- | ------------------- | --------------------------------------------------------------------------------------------------------- |
+| Reguly cykliczne (okres, data konca, pauza, strona)     | Zrobione | -                   | `/recurring`, `POST /recurring/:id/record` i `/skip`                                                      |
+| Auto-zapis transakcji (`subscription-auto-record`)      | Zrobione | -                   | Cron `30 16 * * *`, doganianie do 60 wystapien                                                            |
+| Typy: subskrypcja, rachunek, rata (installment)         | Brak     | P2 / M              | Dzis jedna regula bez typu i bez liczby rat                                                               |
+| Okresy z oplaceniem, powiazanie istniejacych transakcji | Brak     | P1 / M              | Dopasowanie transakcji do wystapienia                                                                     |
+| Kwoty zmienne, waluta inna niz konto                    | Brak     | P2 / S              |                                                                                                           |
+| Wykrywanie kandydatow z historii                        | Brak     | P2 / M              |                                                                                                           |
+| Przypomnienia (mail, push)                              | Brak     | P2 / M              | Zalezy od powiadomien i poczty (Resend)                                                                   |
+| Widok "Planowane" (lista wystapien w przod)             | Zrobione | -                   | Tabela "Upcoming" na /recurring: 30/90/365 dni, wyliczana w przegladarce z regul; zalegle na poczatku     |
+| Widzet dashboardu: platnosci na 30 dni                  | Zrobione | -                   | Suma wyplywow, pasek dni, 5 najblizszych wystapien z oznaczeniami "overdue" i "due soon" wg lokalnej daty |
 
 ## 10. Trackery
 
@@ -188,16 +215,24 @@ Upstream: limity wydatkow z liniami i kategoriami, reguly synchronizacji, smart 
 
 ## 11. Analityka i dashboard
 
-Pierwszy wycinek jest zrobiony: `GET /analytics/overview?month=&months=` zwraca wartosc netto (salda w walucie bazowej kont nie wylaczonych ze statystyk), sumy przychodow i wydatkow miesiaca, wydatki netto wg kategorii (wydatki minus zwroty) i trend ostatnich miesiecy (domyslnie 6, max 24). Strona Dashboard pokazuje to jako tabele z paskami; liczby sa zawsze tekstem, paski sa tylko ozdoba. Wspolne zapytanie `countedTransactions` (bez planowanych, w koszu, przelewow, wykluczonych transakcji i kont) uzywaja tez budzety. Przychod bez kategorii (pensja) nie jest zwrotem i nie pomniejsza wydatkow.
+Pierwszy wycinek jest zrobiony: `GET /analytics/overview?month=&months=` zwraca wartosc netto (salda w walucie bazowej kont nie wylaczonych ze statystyk), sumy przychodow i wydatkow miesiaca, wydatki netto wg kategorii (wydatki minus zwroty) i trend ostatnich miesiecy (domyslnie 6, max 24). Dashboard pokazuje to jako siatke widzetow (wartosc netto, ostatnie transakcje, cash flow, struktura wydatkow); kazdy wykres ma obok tabele z tymi samymi liczbami. Wspolne zapytanie `countedTransactions` (bez planowanych, w koszu, przelewow, wykluczonych transakcji i kont) uzywaja tez budzety. Przychod bez kategorii (pensja) nie jest zwrotem i nie pomniejsza wydatkow.
 
-| Funkcja                                                                        | Status    | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                                                          |
-| ------------------------------------------------------------------------------ | --------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard: wartosc netto, miesiac, struktura wydatkow, trend miesieczny        | Zrobione  | -                   | `/analytics/overview`, strona `/dashboard`                                                                                                                                                  |
-| Dashboard: saldo w czasie (wykres), ostatnie transakcje, obserwowane kategorie | Brak      | P1 / M              | Saldo w czasie z tabeli `balances` z przenoszeniem                                                                                                                                          |
-| Cash flow, money flow (Sankey), wartosc netto w czasie                         | Czesciowo | P1 / M              | Wartosc netto na koniec miesiaca jest w `GET /analytics/overview` (`netWorthTrend`) i na dashboardzie; brak wykresu liniowego i Sankeya; pojazdy i pozyczki nie sa jeszcze w wartosci netto |
-| Zakres dat inny niz miesiac, porownania okres do okresu                        | Brak      | P2 / S              |                                                                                                                                                                                             |
-| Raporty i tabela przestawna                                                    | Brak      | P2 / L              |                                                                                                                                                                                             |
-| Pre-agregaty dla duzych historii (dzis suma w Workerze z wierszy miesiecy)     | Brak      | P2 / M              | Przy tysiacach transakcji w miesiacu                                                                                                                                                        |
+| Funkcja                                                                                                                                                                          | Status   | Priorytet / wysilek | Zaleznosci i uwagi                                                                                                                                                                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard: siatka widzetow (wartosc netto, cash flow, struktura wydatkow, ostatnie transakcje, cykliczne, budzet, cele, wykorzystanie kredytu), miesiac i 6/12 miesiecy historii | Zrobione | -                   | `components/dashboard/*`, dane z `/analytics/overview`, `/budget`, `/goals` i `/recurring`; kolumny siatki wg szerokosci tresci (1-4), 6/12 miesiecy w `?months=12`, kazdy wykres z tabela                                                                                                                                    |
+| Dashboard: saldo w czasie (wykres)                                                                                                                                               | Brak     | P1 / M              | Saldo w czasie z tabeli `balances` z przenoszeniem                                                                                                                                                                                                                                                                            |
+| Dashboard: ostatnie transakcje                                                                                                                                                   | Zrobione | -                   | `components/dashboard/latest-transactions-widget.tsx`; awatary z inicjalami, tagi, przelew jako jeden wiersz                                                                                                                                                                                                                  |
+| Sidebar: 5 pozycji (Planowanie: budzet, cele, cykliczne), konta pogrupowane wg typu z sumami w walucie bazowej, podstrony Ustawien                                               | Zrobione | -                   | `components/app-sidebar.tsx`, `components/sidebar-accounts.tsx`, `lib/account-groups.ts`; portfele, venture i wlasne grupy wycinane lub pozniej                                                                                                                                                                               |
+| Ukrywanie kwot (przycisk oka w stopce sidebara)                                                                                                                                  | Zrobione | -                   | `components/hide-amounts.tsx`, `components/money.tsx`; stan w ciasteczku `mt_sidebar` (`ha`), wiec serwer od razu renderuje ukryte kwoty (upstream: localStorage); kwoty bez znaku i koloru, czytnik ekranu slyszy "amount hidden"; pola w oknach edycji nie sa ukrywane, a pole "Assigned" w budzecie zastepuje ukryta kwota |
+| Sidebar: menu uzytkownika (wylogowanie), zwijanie i rozwijanie wszystkich grup kont, ikony typow kont                                                                            | Zrobione | -                   | `components/user-menu.tsx`, `components/sidebar-accounts.tsx`, `lib/account-group-icons.ts`; szczegoly konta i pomoc pozniej                                                                                                                                                                                                  |
+| Sidebar: zmiana szerokosci przeciaganiem krawedzi (256-420 px, domyslnie 320, zapis w ciasteczku), pasek ikon (Ctrl/Cmd+B) z grupami kont w okienkach z saldami                  | Zrobione | -                   | `components/sidebar-resize-handle.tsx`, `hooks/use-sidebar-resize.ts`, `lib/sidebar-width.ts`; ponad upstream: klawiatura (separator wg APG) i wybor szerokosci w menu uzytkownika (WCAG 2.5.7); na telefonie bez zmian                                                                                                       |
+| Strona Analityka: cash flow 12 miesiecy i wydatki wg kategorii, kazdy wykres z tabela                                                                                            | Zrobione | -                   | `routes/_app/analytics.tsx`, dane z `GET /analytics/overview?months=12`                                                                                                                                                                                                                                                       |
+| Dashboard: obserwowane kategorie (watchlist)                                                                                                                                     | Brak     | P1 / M              | Miesieczne serie wg kategorii i preferencje uzytkownika                                                                                                                                                                                                                                                                       |
+| Widzety dashboardu: trend salda, cash flow, watchlist, wykorzystanie kredytu, platnosci cykliczne na 30 dni, FIRE, wlasny uklad                                                  | W toku   | P1 / M              | Siatka i 8 widzetow sa (`feat/dashboard-grid`, `feat/dashboard-cheap-widgets`): wartosc netto, ostatnie transakcje, cash flow, struktura wydatkow, cykliczne 30 dni, budzet, cele, wykorzystanie kredytu; brakuje: trend salda, watchlist, FIRE, wlasny uklad; uklad w preferencjach uzytkownika (sekcja 1)                   |
+| Cash flow, money flow (Sankey), wartosc netto w czasie                                                                                                                           | W toku   | P1 / M              | Wartosc netto na koniec miesiaca jest w `GET /analytics/overview` (`netWorthTrend`) i na dashboardzie; brak wykresu liniowego i Sankeya; pojazdy i pozyczki nie sa jeszcze w wartosci netto                                                                                                                                   |
+| Zakres dat inny niz miesiac, porownania okres do okresu                                                                                                                          | Brak     | P2 / S              |                                                                                                                                                                                                                                                                                                                               |
+| Raporty i tabela przestawna                                                                                                                                                      | Brak     | P2 / L              |                                                                                                                                                                                                                                                                                                                               |
+| Pre-agregaty dla duzych historii (dzis suma w Workerze z wierszy miesiecy)                                                                                                       | Brak     | P2 / M              | Przy tysiacach transakcji w miesiacu                                                                                                                                                                                                                                                                                          |
 
 ## 12. Inwestycje, venture, pojazdy, pozyczki
 
@@ -226,7 +261,8 @@ Pierwszy wycinek jest zrobiony. Eksport: `GET /export/transactions.csv` (transak
 | Eksport CSV transakcji                              | Zrobione | -                   | Bez przelewow; zakres dat w API (`from`, `to`), w UI caly zbior                                                                                  |
 | Import CSV (sprawdzenie, import, partie i cofanie)  | Zrobione | -                   | Mapowanie kolumn w UI, platnicy i tagi z pliku                                                                                                   |
 | Import CSV duzych plikow                            | Brak     | P2 / M              | Queues + R2; dzis limit 500 wierszy na plik; ignorowane nazwy platnikow z sekcji 4                                                               |
-| Pelny backup JSON (`GET /export/backup.json`)       | Zrobione | -                   | Wszystkie dane uzytkownika; przywracanie i XLSX: brak (P1 / M)                                                                                   |
+| Pelny backup JSON (`GET /export/backup.json`)       | Zrobione | -                   | Wszystkie dane uzytkownika                                                                                                                       |
+| Eksport XLSX                                        | Brak     | P2 / S              |                                                                                                                                                  |
 | Przywracanie z backupu JSON (`POST /import/backup`) | Zrobione | -                   | Tylko do konta bez kont i transakcji; wszystko albo nic, id z pliku sa zachowane, max 20 000 wierszy. Migracja z moneymatter (inny format): brak |
 | Import OFX/QFX, YNAB, Wallet, MS Money              | Brak     | P2 / M              |                                                                                                                                                  |
 | Import z dowolnego tekstu/wyciagu (AI)              | Brak     | P3 / M              | Zalezy od AI                                                                                                                                     |
@@ -262,16 +298,8 @@ Pierwszy wycinek jest zrobiony. Eksport: `GET /export/transactions.csv` (transak
 
 ## Plan kolejnosci
 
-**Faza A (P0, domykanie zaczetego)**, kazdy punkt to osobny PR z testami API, jednostkowymi i e2e:
+Kolejnosc prac, fazy i zasady (mapowanie na Cloudflare, UI tylko z shadcn/ui w stylu Kumo) opisuje `docs/plans/moneymatter-gap-roadmap.md`.
 
-1. Kategorie: edycja w UI, kategoria domyslna i zestaw domyslny, zagniezdzanie, usuwanie z przeniesieniem.
-2. Transakcje: zmiana konta, operacje masowe, trwale usuniecie i cron, pelne filtry.
-3. Przelewy: formularz, edycja i kosz obu nog.
-4. Konta: edycja, usuniecie, korekta salda, podsumowania.
-5. Waluty: waluty uzytkownika, przeliczanie po zmianie waluty bazowej.
-
-**Faza B (P1)**: tagi i platnicy, podzialy, budzety, cele, platnosci cykliczne i planowane, analityka i dashboard, eksport i backup, import CSV, weryfikacja emaila i OAuth.
-
-**Faza C (P2/P3)**: zalaczniki, szablony i automatyzacje, trackery, pozyczki i pojazdy (inwestycje i venture wycinane), MCP i AI, udostepnianie, powiadomienia, Polar, PostHog/Sentry.
+Pozostale P0: przelaczniki planowanych i wykluczenia w formularzu transakcji, masowe wykluczenie i notatka w UI, podsumowanie sum, podsumowania kont, pelna blokada waluty bazowej.
 
 Zaleznosci krytyczne: kategorie zagniezdzone i splits przed budzetami i trackerami; planned i Cron przed platnosciami cyklicznymi; eksport przed usunieciem konta; model uprawnien (udostepnianie) wplywa na kazde zapytanie, wiec nowe zapytania pisac z jednym punktem sprawdzania dostepu.

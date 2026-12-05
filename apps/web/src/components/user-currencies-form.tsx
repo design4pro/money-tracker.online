@@ -42,14 +42,14 @@ export function UserCurrenciesForm({ currencies, selected, onSaved }: Props) {
         <CardTitle role="heading" aria-level={2} className="text-lg">
           My currencies
         </CardTitle>
-        <CardDescription>
+        <CardDescription className="max-w-prose">
           Only these currencies (plus the base currency and the ones your accounts already use) are offered when you add
           an account. Choose none to see every currency.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4">
-          <fieldset className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <fieldset className="grid max-w-5xl grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
             <legend className="sr-only">Currencies I use</legend>
             {currencies.map((currency) => (
               <label key={currency.code} className="flex items-center gap-2 text-sm">
@@ -69,7 +69,7 @@ export function UserCurrenciesForm({ currencies, selected, onSaved }: Props) {
               Currencies saved.
             </p>
           )}
-          <Button type="submit" disabled={pending} className="justify-self-start">
+          <Button type="submit" variant="outline" disabled={pending} className="justify-self-start">
             Save currencies
           </Button>
         </form>

@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
 
 export const PASSWORD = 'correct horse battery';
 
@@ -18,10 +18,110 @@ export async function openSignUp(page: Page): Promise<void> {
   }).toPass();
 }
 
-/** Opens a page and waits until React has hydrated it, so typed input and submits reach the handlers. */
+/**
+ * Collects console messages and uncaught page errors about hydration, which would mean the server and the browser
+ * rendered differently. React reports a text mismatch ("Hydration failed ...") as a page error, not on the console.
+ */
+export function watchHydration(page: Page): string[] {
+  const messages: string[] = [];
+  page.on('console', (message) => {
+    if (/hydrat/i.test(message.text())) messages.push(message.text());
+  });
+  page.on('pageerror', (error) => {
+    if (/hydrat/i.test(error.message)) messages.push(error.message);
+  });
+  return messages;
+}
+
+/**
+ * Opens a page and waits until React has hydrated it, so typed input and submits reach the handlers. `goto` returns
+ * at the load event, but the router fetches the page's modules after it (about 280 requests on `/settings/data` under
+ * `vite dev`) and hydrates only once all of them are in, so the wait covers that loading too. A failure says how far
+ * the page got.
+ */
 export async function gotoHydrated(page: Page, path: string): Promise<void> {
-  await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  const requests = trackRequests(page);
+  try {
+    await page.goto(path);
+    requests.markLoaded();
+    try {
+      await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+    } catch (error) {
+      throw new Error(`${path} did not hydrate: ${await loadReport(page)}; ${requests.report()}`, { cause: error });
+    }
+  } finally {
+    requests.stop();
+  }
+}
+
+/**
+ * Follows the page's requests from the test process, which has no cap on how many it sees. `report` counts the
+ * requests started after `goto` returned, says when the last of them finished, and names the ones still pending. A
+ * last finish long before the timeout with a request pending means the page stopped loading on that request; one
+ * close to the timeout means it was still loading.
+ */
+function trackRequests(page: Page) {
+  const pending = new Set<Request>();
+  const afterLoad = new Set<Request>();
+  let loadedAt = Infinity;
+  let finished = 0;
+  let failed = 0;
+  let lastEnd: number | undefined;
+  const onRequest = (request: Request) => {
+    pending.add(request);
+    if (performance.now() >= loadedAt) afterLoad.add(request);
+  };
+  const onEnd = (outcome: 'finished' | 'failed') => (request: Request) => {
+    pending.delete(request);
+    if (!afterLoad.has(request)) return;
+    if (outcome === 'finished') finished += 1;
+    else failed += 1;
+    lastEnd = performance.now();
+  };
+  const onFinished = onEnd('finished');
+  const onFailed = onEnd('failed');
+  page.on('request', onRequest);
+  page.on('requestfinished', onFinished);
+  page.on('requestfailed', onFailed);
+  return {
+    markLoaded() {
+      loadedAt = performance.now();
+    },
+    report(): string {
+      const since = (time: number) => `${Math.round(time - loadedAt)} ms`;
+      const names = [...pending].map((request) => new URL(request.url()).pathname);
+      return [
+        `${since(performance.now())} since goto returned`,
+        `${afterLoad.size} requests started after it`,
+        `of those ${finished} finished, the last ${lastEnd === undefined ? 'never' : `${since(lastEnd)} after it`}`,
+        `${failed} failed`,
+        `${names.length} pending in all${names.length ? `: ${names.slice(0, 3).join(' ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}` : ''}`,
+      ].join(', ');
+    },
+    stop() {
+      page.off('request', onRequest);
+      page.off('requestfinished', onFinished);
+      page.off('requestfailed', onFailed);
+    },
+  };
+}
+
+/**
+ * The current document's URL, how it was reached (a `reload` means something reloaded it after `goto`) and the time
+ * since its load event, or that it has not reached that event.
+ */
+async function loadReport(page: Page): Promise<string> {
+  return page
+    .evaluate(() => {
+      const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+      const loadEnd = navigation?.loadEventEnd ?? 0;
+      return [
+        `url ${location.pathname}${location.search}`,
+        `navigation ${navigation?.type ?? 'unknown'}`,
+        loadEnd > 0 ? `${Math.round(performance.now() - loadEnd)} ms since load` : 'load not reached',
+      ].join(', ');
+    })
+    .catch((reason: unknown) => `no report (${String(reason)})`);
 }
 
 export async function signUp(page: Page, email = uniqueEmail()): Promise<string> {
@@ -37,26 +137,47 @@ export async function signUp(page: Page, email = uniqueEmail()): Promise<string>
   return email;
 }
 
+type PageName =
+  | 'Dashboard'
+  | 'Accounts'
+  | 'Transactions'
+  | 'Budget'
+  | 'Goals'
+  | 'Recurring'
+  | 'Analytics'
+  | 'Settings'
+  | 'Categories'
+  | 'Tags'
+  | 'Payees'
+  | 'Import and export';
+
+const PLANNING_PAGES: PageName[] = ['Budget', 'Goals', 'Recurring'];
+const SETTINGS_PAGES: PageName[] = ['Categories', 'Tags', 'Payees', 'Import and export'];
+
 /**
- * Follows a main-navigation link and waits for the new page's heading. A client-side navigation keeps showing the
- * old page until its loader finishes, so typing right after the click could land in the old page's form.
+ * Reaches a page the way a user does and waits for its heading: Budget, Goals and Recurring through Planning in
+ * the main navigation (opened first when closed), Settings through the user navigation, and its sub-pages through
+ * Settings' own navigation. A client-side navigation keeps showing the old page until its loader finishes, so
+ * typing right after the click could land in the old page's form.
  */
-export async function navigateTo(
-  page: Page,
-  name:
-    | 'Dashboard'
-    | 'Accounts'
-    | 'Transactions'
-    | 'Categories'
-    | 'Tags'
-    | 'Payees'
-    | 'Budget'
-    | 'Goals'
-    | 'Recurring'
-    | 'Import and export'
-    | 'Settings',
-) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
+export async function navigateTo(page: Page, name: PageName) {
+  const main = page.getByRole('navigation', { name: 'Main' });
+  if (PLANNING_PAGES.includes(name)) {
+    const planning = main.getByRole('button', { name: 'Planning' });
+    // A click before hydration is lost, so it is retried until the section is open.
+    await expect(async () => {
+      if ((await planning.getAttribute('aria-expanded')) !== 'true') await planning.click();
+      await expect(planning).toHaveAttribute('aria-expanded', 'true', { timeout: 1_000 });
+    }).toPass();
+    await main.getByRole('link', { name, exact: true }).click();
+  } else if (name === 'Settings' || SETTINGS_PAGES.includes(name)) {
+    await page.getByRole('navigation', { name: 'User' }).getByRole('link', { name: 'Settings' }).click();
+    if (name !== 'Settings') {
+      await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name, exact: true }).click();
+    }
+  } else {
+    await main.getByRole('link', { name, exact: true }).click();
+  }
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 
@@ -71,6 +192,21 @@ export async function openDialog(page: Page, opener: Locator, name: string): Pro
     await expect(dialog).toBeVisible({ timeout: 1_000 });
   }).toPass();
   return dialog;
+}
+
+/**
+ * Signs out through the account menu in the sidebar footer, as a user does, and waits for the login page. A click
+ * before hydration is lost, so the menu is opened again until it shows.
+ */
+export async function signOut(page: Page): Promise<void> {
+  const trigger = page.getByRole('navigation', { name: 'User' }).getByRole('button', { name: /account menu$/i });
+  const item = page.getByRole('menuitem', { name: 'Sign out' });
+  await expect(async () => {
+    if (!(await item.isVisible())) await trigger.click();
+    await expect(item).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await item.click();
+  await expect(page).toHaveURL(/\/login/);
 }
 
 /** Adds an account through the "Add account" dialog on the Accounts page and waits for its row. */
@@ -139,4 +275,16 @@ export async function rowAction(page: Page, name: string, item: string): Promise
 export async function submitTransaction(dialog: Locator): Promise<void> {
   await dialog.getByRole('button', { name: 'Add transaction' }).click();
   await expect(dialog).toBeHidden();
+}
+
+/**
+ * What Budget's Assigned field holds (its value, which Set saves and a screen reader reads) and what it shows: the
+ * resting figure laid over the field while the field's own text is transparent, otherwise the text itself.
+ */
+export async function assignedShownAndHeld(field: Locator): Promise<{ held: string; shown: string }> {
+  return field.evaluate((input: HTMLInputElement) => {
+    const transparent = ['transparent', 'rgba(0, 0, 0, 0)'].includes(getComputedStyle(input).color);
+    const figure = input.nextElementSibling?.textContent ?? '';
+    return { held: input.value, shown: transparent ? figure : input.value };
+  });
 }

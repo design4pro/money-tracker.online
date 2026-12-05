@@ -1,20 +1,8 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { TagsPanel } from '~/components/tags-panel';
-import { listTagsFn } from '~/server/api';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** The page moved under Settings. Inside `_app`, so a signed-out visitor signs in first and then lands there. */
 export const Route = createFileRoute('/_app/tags')({
-  loader: async () => ({ tags: await listTagsFn() }),
-  head: () => ({ meta: [{ title: 'Tags - money-tracker.online' }] }),
-  component: TagsPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/tags', statusCode: 301 });
+  },
 });
-
-function TagsPage() {
-  const { tags } = Route.useLoaderData();
-  const router = useRouter();
-  return (
-    <>
-      <h1 className="mb-6 text-2xl font-semibold">Tags</h1>
-      <TagsPanel tags={tags} onChanged={() => router.invalidate()} />
-    </>
-  );
-}

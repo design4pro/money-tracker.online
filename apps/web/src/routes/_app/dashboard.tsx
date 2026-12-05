@@ -1,31 +1,62 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { DashboardView } from '~/components/dashboard-view';
+import { LATEST_COUNT } from '~/components/dashboard/latest-transactions-widget';
 import { MonthNav } from '~/components/month-nav';
-import { getOverviewFn, listCategoriesFn, listTransactionsFn } from '~/server/api';
+import { PageDataError } from '~/components/route-status';
+import {
+  getBudgetFn,
+  getOverviewFn,
+  listAccountsFn,
+  listCategoriesFn,
+  listGoalsFn,
+  listPayeesFn,
+  listRecurringFn,
+  listTagsFn,
+  listTransactionsFn,
+} from '~/server/api';
 
 import { MONTH_PATTERN } from '@mt/shared';
 
+/**
+ * `month` picks the month shown, the server's current month when absent. `months` is how many months the Cash flow
+ * chart covers: 12, or 6 when absent.
+ */
 export const Route = createFileRoute('/_app/dashboard')({
-  validateSearch: (search: Record<string, unknown>): { month?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { month?: string; months?: 12 } => ({
     month: typeof search.month === 'string' && MONTH_PATTERN.test(search.month) ? search.month : undefined,
+    months: search.months === 12 || search.months === '12' ? 12 : undefined,
   }),
-  loaderDeps: ({ search }) => ({ month: search.month }),
+  loaderDeps: ({ search }) => ({ month: search.month, months: search.months }),
   loader: async ({ deps }) => {
-    const [overview, categories, page] = await Promise.all([
-      getOverviewFn({ data: deps }),
+    const [overview, categories, page, accounts, tags, payees, budget, goals, rules] = await Promise.all([
+      getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
       listCategoriesFn(),
       listTransactionsFn({ data: {} }),
+      listAccountsFn(),
+      listTagsFn(),
+      listPayeesFn(),
+      getBudgetFn({ data: { month: deps.month } }),
+      listGoalsFn(),
+      listRecurringFn(),
     ]);
-    return { overview, categories, recent: page.items.slice(0, 5) };
+    // A transfer's two legs make one line, so twice as many transactions always fill the list.
+    const recent = page.items.slice(0, LATEST_COUNT * 2);
+    // The server's UTC date at load. Before hydration it places Recurring's 30 days and, through `overdueBefore`,
+    // decides the overdue badges for dates before the day before it. It must stay the UTC date at load time: the
+    // guarantee that those badges hold in every time zone depends on it.
+    const loadedOn = new Date().toISOString().slice(0, 10);
+    return { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn };
   },
   head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
   component: DashboardPage,
 });
 
 function DashboardPage() {
-  const { overview, categories, recent } = Route.useLoaderData();
+  const { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn } =
+    Route.useLoaderData();
+  const { months } = Route.useSearch();
 
-  if (!overview) return <p role="alert">The dashboard could not be loaded. Try again.</p>;
+  if (!overview) return <PageDataError what="The dashboard" />;
   if (!overview.currencyCode) {
     return (
       <>
@@ -42,11 +73,29 @@ function DashboardPage() {
   }
   return (
     <>
+      {/*
+        Below 640px the month switcher has a line of its own under the title, so the title's web font, which comes in
+        after the first paint and is wider than the fallback, never pushes it onto the next line (no layout shift).
+      */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-2xl">Dashboard</h1>
-        <MonthNav to="/dashboard" month={overview.month} />
+        <div className="max-sm:basis-full">
+          <MonthNav to="/dashboard" month={overview.month} />
+        </div>
       </div>
-      <DashboardView overview={overview} categories={categories} recent={recent} />
+      <DashboardView
+        overview={overview}
+        categories={categories}
+        recent={recent}
+        accounts={accounts}
+        tags={tags}
+        payees={payees}
+        budget={budget}
+        goals={goals}
+        rules={rules}
+        loadedOn={loadedOn}
+        months={months}
+      />
     </>
   );
 }

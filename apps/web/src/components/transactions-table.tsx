@@ -1,11 +1,13 @@
 import { Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Money } from '~/components/money';
+import { useAmountsHidden } from '~/components/hide-amounts';
+import { AMOUNT_COLUMN, Money } from '~/components/money';
 import { RowActions, type RowAction } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { formatDate } from '~/lib/format';
+import { shortenNote, transferName } from '~/lib/transfers';
 import { cn } from '~/lib/utils';
 import { listTransactionsFn } from '~/server/api';
 
@@ -20,23 +22,27 @@ import {
   type TransactionPageDto,
 } from '@mt/shared';
 
-/** Names a row for assistive technology: its note, or its id when there is none. */
-const label = (transaction: TransactionDto) => transaction.note ?? transaction.id;
+/** Names a transaction for assistive technology: its note, shortened, or its id when there is none. */
+const label = (transaction: TransactionDto) => (transaction.note ? shortenNote(transaction.note) : transaction.id);
 
 /**
  * List pattern (DESIGN.md, Tables): when the table's container is narrower than 48rem, each row becomes a two-line
  * grid. Line one: what it was and the amount. Line two: date and account. Header, account and category cells
- * step aside.
+ * step aside. The amount has a fixed 7.5rem column, so hiding amounts leaves the text beside it as wide as it was. It
+ * spans both lines: an amount too long for one line at 12px breaks after its currency code into the second.
  */
 const LIST_ROW =
-  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:py-2.5';
-const LIST_ROW_SELECTABLE = '@max-3xl:grid-cols-[2.25rem_minmax(0,1fr)_auto_auto]';
+  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_7.5rem_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
+const LIST_ROW_SELECTABLE = '@max-3xl:grid-cols-[2.25rem_minmax(0,1fr)_7.5rem_auto]';
 /** Every cell gets an exact place in the list grid; without a checkbox column each moves one column left. */
 const LIST_PLACE = {
   check: '@max-3xl:col-start-1 @max-3xl:row-span-2 @max-3xl:row-start-1',
   date: ['@max-3xl:col-start-1 @max-3xl:row-start-2', '@max-3xl:col-start-2 @max-3xl:row-start-2'],
   description: ['@max-3xl:col-start-1 @max-3xl:row-start-1', '@max-3xl:col-start-2 @max-3xl:row-start-1'],
-  amount: ['@max-3xl:col-start-2 @max-3xl:row-start-1', '@max-3xl:col-start-3 @max-3xl:row-start-1'],
+  amount: [
+    '@max-3xl:col-start-2 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:self-stretch',
+    '@max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:self-stretch',
+  ],
   actions: [
     '@max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1',
     '@max-3xl:col-start-4 @max-3xl:row-span-2 @max-3xl:row-start-1',
@@ -55,10 +61,18 @@ interface Props {
   initialPage: TransactionPageDto;
   /** The filters `initialPage` was loaded with; further pages are loaded with the same ones. */
   filters?: TransactionFilters;
-  /** Each handler adds its action to every row. */
-  onEdit?: (transaction: TransactionDto) => void;
+  /**
+   * Each handler adds its action to every row. For a transfer leg, `legs` holds every leg of that transfer that is
+   * loaded in the table, the picked one included.
+   */
+  onEdit?: (transaction: TransactionDto, legs: TransactionDto[]) => void;
   onTrash?: (transaction: TransactionDto) => void;
   onRestore?: (transaction: TransactionDto) => void;
+  /**
+   * Adds "Delete permanently" to the rows that are transfer legs. `legs` holds every leg of that transfer that is
+   * loaded in the table, the picked one included.
+   */
+  onDeleteTransfer?: (transaction: TransactionDto, legs: TransactionDto[]) => void;
   emptyText?: string;
   /** Adds a checkbox column; the owner keeps the selected ids. */
   selection?: {
@@ -80,10 +94,12 @@ export function TransactionsTable({
   onEdit,
   onTrash,
   onRestore,
+  onDeleteTransfer,
   emptyText = 'No transactions yet.',
   selection,
   loadPage = (data) => listTransactionsFn({ data }),
 }: Props) {
+  const amountsHidden = useAmountsHidden();
   const [items, setItems] = useState(initialPage.items);
   const [nextCursor, setNextCursor] = useState(initialPage.nextCursor);
   const [loading, setLoading] = useState(false);
@@ -92,7 +108,7 @@ export function TransactionsTable({
   const payeeNames = new Map(payees.map((payee) => [payee.id, payee.name]));
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const selectable = items.filter((t) => !t.transferId);
-  const hasActions = Boolean(onEdit || onTrash || onRestore);
+  const hasActions = Boolean(onEdit || onTrash || onRestore || onDeleteTransfer);
   const at = selection ? 1 : 0;
 
   async function loadMore() {
@@ -135,10 +151,11 @@ export function TransactionsTable({
             <TableHead scope="col" className="w-[17%]">
               Account
             </TableHead>
-            <TableHead scope="col" className="w-[17%]">
+            {/* From a 96rem table Category shares the free width with Description, so long names show in full. */}
+            <TableHead scope="col" className="w-[17%] @min-[96rem]:w-auto">
               Category
             </TableHead>
-            <TableHead scope="col" className="w-40 text-right">
+            <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
               Amount
             </TableHead>
             {hasActions && (
@@ -165,6 +182,13 @@ export function TransactionsTable({
             const detail = [payee ? transaction.note : null, tagText ? `Tags: ${tagText}` : null]
               .filter(Boolean)
               .join(' · ');
+            const legs = transaction.transferId
+              ? items.filter((item) => item.transferId === transaction.transferId)
+              : [transaction];
+            // A leg's actions act on the whole transfer, so their names describe the transfer.
+            const name = transaction.transferId
+              ? transferName(legs, (id) => accountNames.get(id) ?? id, { amountsHidden })
+              : `transaction ${label(transaction)}`;
             const actions: RowAction[] = [];
             if (onTrash)
               actions.push({
@@ -172,6 +196,13 @@ export function TransactionsTable({
                 icon: Trash2,
                 destructive: true,
                 onSelect: () => onTrash(transaction),
+              });
+            if (onDeleteTransfer && transaction.transferId)
+              actions.push({
+                label: 'Delete permanently',
+                icon: Trash2,
+                destructive: true,
+                onSelect: () => onDeleteTransfer(transaction, legs),
               });
             return (
               <TableRow
@@ -194,7 +225,7 @@ export function TransactionsTable({
                 <TableCell
                   className={cn(
                     LIST_CELL,
-                    'text-muted-foreground tabular-nums @max-3xl:truncate @max-3xl:text-xs',
+                    'text-muted-foreground tabular-nums @max-3xl:truncate @max-3xl:text-caption',
                     LIST_PLACE.date[at],
                   )}
                 >
@@ -203,12 +234,12 @@ export function TransactionsTable({
                   <span className="hidden @max-3xl:inline"> · {account}</span>
                 </TableCell>
                 <TableCell
-                  className={cn(LIST_CELL, 'truncate', LIST_PLACE.description[at])}
+                  className={cn(LIST_CELL, 'truncate @max-3xl:min-h-5', LIST_PLACE.description[at])}
                   title={[title, detail].filter(Boolean).join(' · ') || undefined}
                 >
                   {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
                   <span className="font-medium">{title}</span>
-                  {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
+                  {detail && <span className="block truncate text-caption text-muted-foreground">{detail}</span>}
                 </TableCell>
                 <TableCell className={cn('truncate', LIST_HIDDEN)} title={account}>
                   {account}
@@ -216,24 +247,35 @@ export function TransactionsTable({
                 <TableCell className={cn('truncate', LIST_HIDDEN)} title={category || undefined}>
                   {category}
                 </TableCell>
-                {/* The API stores amounts as positive decimals; the type carries the direction. */}
-                <TableCell className={cn(LIST_CELL, 'text-right', LIST_PLACE.amount[at])}>
+                {/*
+                  The API stores amounts as positive decimals; the type carries the direction. In the table the amount
+                  stays on one line in its 10rem box; in the list it may break into its second line.
+                */}
+                <TableCell
+                  className={cn(
+                    LIST_CELL,
+                    'text-right [--amount-box:10rem] @max-3xl:[--amount-box:7.5rem]',
+                    LIST_PLACE.amount[at],
+                  )}
+                >
                   <Money
                     amount={transaction.amount}
                     currency={transaction.currencyCode}
                     flow={transaction.type === 'expense' ? 'out' : 'in'}
-                    className="font-medium"
+                    fit="var(--amount-box)"
+                    wrap
+                    className="font-medium @3xl:whitespace-nowrap"
                   />
                 </TableCell>
                 {hasActions && (
                   <TableCell className={cn(LIST_CELL, 'py-1', LIST_PLACE.actions[at])}>
                     <RowActions
-                      name={`transaction ${label(transaction)}`}
+                      name={name}
                       primary={
                         onRestore
                           ? { label: 'Restore', icon: RotateCcw, onSelect: () => onRestore(transaction) }
-                          : onEdit && !transaction.transferId
-                            ? { label: 'Edit', icon: Pencil, onSelect: () => onEdit(transaction) }
+                          : onEdit
+                            ? { label: 'Edit', icon: Pencil, onSelect: () => onEdit(transaction, legs) }
                             : undefined
                       }
                       items={actions}

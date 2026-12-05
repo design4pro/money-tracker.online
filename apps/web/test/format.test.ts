@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { formatCount, formatDate, formatMoney, formatPercent, MINUS, negate, NO_AMOUNT } from '~/lib/format';
+import {
+  amountForInput,
+  formatCount,
+  formatDate,
+  formatDayMonth,
+  formatMoney,
+  formatPercent,
+  MINUS,
+  negate,
+  NO_AMOUNT,
+} from '~/lib/format';
 
 /** Intl puts a no-break space between the code and the figure. */
 const nb = (text: string) => text.replace(/ /g, ' ');
@@ -57,6 +67,24 @@ describe('formatMoney', () => {
     expect(formatMoney({ amount: '', currency: 'BTC!' })).toBe(NO_AMOUNT);
   });
 
+  it('with `exact`, keeps every written decimal, padded to the currency, as the field holds it', () => {
+    expect(formatMoney({ amount: '1400.125', currency: 'PLN', exact: true })).toBe(nb('PLN 1,400.125'));
+    expect(formatMoney({ amount: '430', currency: 'PLN', exact: true })).toBe(nb('PLN 430.00'));
+    expect(formatMoney({ amount: '987654321098.765', currency: 'PLN', exact: true })).toBe(
+      nb('PLN 987,654,321,098.765'),
+    );
+    expect(formatMoney({ amount: '0.123456789012345678', currency: 'USD', exact: true })).toBe(
+      nb('USD 0.123456789012345678'),
+    );
+    expect(formatMoney({ amount: '-1234.5', currency: 'JPY', exact: true })).toBe(`${MINUS}${nb('JPY 1,234.5')}`);
+    expect(formatMoney({ amount: '0.10', currency: 'BTC!', exact: true })).toBe(nb('BTC! 0.10'));
+    expect(formatMoney({ amount: 'abc', currency: 'USD', exact: true })).toBe(NO_AMOUNT);
+    for (const amount of ['1400.125', '430', '987654321098.765', '0.5', '12345678901.23']) {
+      const shown = formatMoney({ amount, currency: 'PLN', exact: true }).replace(/^PLN\u00a0/, '');
+      expect(shown.replaceAll(',', '')).toBe(amountForInput(amount, 'PLN'));
+    }
+  });
+
   it('keeps every decimal of a non-ISO code, in the same layout', () => {
     expect(formatMoney({ amount: '0.00012345', currency: 'BTC!' })).toBe(nb('BTC! 0.00012345'));
     expect(formatMoney({ amount: '-1234.5', currency: 'BTC!' })).toBe(`${MINUS}${nb('BTC! 1,234.5')}`);
@@ -86,6 +114,13 @@ describe('formatCount', () => {
   });
 });
 
+describe('formatDayMonth', () => {
+  it('shows the day and the short month, with no year', () => {
+    expect(formatDayMonth('2026-12-19')).toBe('19 Dec');
+    expect(formatDayMonth('2027-01-03')).toBe('3 Jan');
+  });
+});
+
 describe('formatDate', () => {
   it('shows one date format for days and timestamps', () => {
     expect(formatDate('2026-12-02')).toBe('2 Dec 2026');
@@ -94,5 +129,20 @@ describe('formatDate', () => {
 
   it('returns text it cannot read unchanged', () => {
     expect(formatDate('soon')).toBe('soon');
+  });
+});
+
+describe('amountForInput', () => {
+  it("pads a stored amount to the currency's decimals, as a plain decimal", () => {
+    expect(amountForInput('430', 'PLN')).toBe('430.00');
+    expect(amountForInput('2340.1', 'PLN')).toBe('2340.10');
+    expect(amountForInput('1.5', 'KWD')).toBe('1.500');
+    expect(amountForInput('500', 'JPY')).toBe('500');
+  });
+
+  it('keeps extra decimals, custom codes and text it cannot read', () => {
+    expect(amountForInput('0.123', 'USD')).toBe('0.123');
+    expect(amountForInput('0.00012', 'BTC')).toBe('0.00012');
+    expect(amountForInput('abc', 'USD')).toBe('abc');
   });
 });

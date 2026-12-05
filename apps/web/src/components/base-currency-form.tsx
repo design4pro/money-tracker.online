@@ -42,7 +42,7 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
         <CardTitle role="heading" aria-level={2} className="text-lg">
           Base currency
         </CardTitle>
-        <CardDescription>
+        <CardDescription className="max-w-prose">
           Amounts are mirrored in this currency at the exchange rate of the transaction day. After a change, existing
           accounts and transactions are re-expressed in the new currency in the background; their own currency amounts
           never change.
@@ -70,7 +70,7 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
               Saved.
             </p>
           )}
-          <Button type="submit" disabled={pending} className="justify-self-start">
+          <Button type="submit" variant="outline" disabled={pending} className="justify-self-start">
             Save
           </Button>
         </form>

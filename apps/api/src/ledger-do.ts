@@ -5,6 +5,7 @@ import {
   createTransaction,
   createTransfer,
   deleteTrashedTransactions,
+  deleteTrashedTransfer,
   ledgerStats,
   purgeTrash,
   restoreTransaction,
@@ -13,15 +14,19 @@ import {
   trashTransaction,
   trashTransactions,
   updateTransaction,
+  updateTransfer,
   type AdjustBalanceInput,
   type CreateTransactionInput,
   type CreateTransferInput,
   type UpdateTransactionInput,
+  type UpdateTransferInput,
 } from '@mt/ledger';
 
 import type { Bindings } from './env';
+import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
 import { recordOccurrences } from './lib/recurring';
+import { accountCurrency, computeRefAmount } from './lib/ref-amount';
 import { revalueUser, type RevalueResult } from './lib/revalue';
 import { deleteUserData } from './lib/user-data';
 
@@ -69,6 +74,14 @@ export class LedgerDO extends DurableObject<Bindings> {
     return this.#serial(() => revalueUser(getDb(this.env.DB), this.env.DB, this.#userId()));
   }
 
+  /**
+   * Sets an account's credit limit, priced in the base currency that is current when the write runs, and any other
+   * `fields` in the same update.
+   */
+  setCreditLimit(input: { accountId: string; creditLimit: string; fields?: AccountFields }): Promise<void> {
+    return this.#serial(() => setCreditLimit(getDb(this.env.DB), this.#userId(), input));
+  }
+
   adjustBalance(input: WithoutUser<AdjustBalanceInput>): Promise<string> {
     return this.#serial(() => adjustBalance(this.env.DB, { ...input, userId: this.#userId() }));
   }
@@ -102,8 +115,43 @@ export class LedgerDO extends DurableObject<Bindings> {
     return this.#serial(() => purgeTrash(this.env.DB, { userId: this.#userId(), olderThan: new Date(olderThanMs) }));
   }
 
-  createTransfer(input: WithoutUser<CreateTransferInput>) {
-    return this.#serial(() => createTransfer(this.env.DB, { ...input, userId: this.#userId() }));
+  /**
+   * Creates a transfer. Without `refAmount` the source amount is priced here, inside the queue, so it is always
+   * priced in the base currency that is current when the write runs.
+   */
+  createTransfer(input: Omit<WithoutUser<CreateTransferInput>, 'refAmount'> & { refAmount?: string }) {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const db = getDb(this.env.DB);
+      const refAmount =
+        input.refAmount ??
+        (await computeRefAmount(db, {
+          userId,
+          currencyCode: await accountCurrency(db, userId, input.fromAccountId),
+          amount: input.fromAmount,
+          time: input.time,
+        }));
+      return createTransfer(this.env.DB, { ...input, refAmount, userId });
+    });
+  }
+
+  /** Edits both legs of a transfer; a new ref amount is priced inside the queue (see `createTransfer`). */
+  updateTransfer(transferId: string, patch: Omit<WithoutUser<UpdateTransferInput>, 'transferId' | 'price'>) {
+    return this.#serial(() => {
+      const userId = this.#userId();
+      const db = getDb(this.env.DB);
+      return updateTransfer(this.env.DB, {
+        ...patch,
+        userId,
+        transferId,
+        price: (p) => computeRefAmount(db, { userId, ...p }),
+      });
+    });
+  }
+
+  /** Deletes a trashed transfer for good, both legs together. */
+  deleteTransfer(transferId: string): Promise<void> {
+    return this.#serial(() => deleteTrashedTransfer(this.env.DB, { userId: this.#userId(), transferId }));
   }
 
   /** Permanently deletes the user and all their data; serialized with every other ledger write. */

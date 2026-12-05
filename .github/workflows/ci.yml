@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
 
 permissions:
   contents: read
@@ -12,9 +12,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -23,13 +23,83 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-  e2e:
+  # Tests the agent tooling (guard hook, agent-docs lint and the skill scripts), which import only `node:` modules, so
+  # the job needs no install. On a pull request it also keeps `legacy/`, the read-only AGPL upstream snapshot, unchanged.
+  agents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+      # Same offline tooling/state gate as root pnpm test, without installing app dependencies.
+      - run: node scripts/ci/agent-tests.mjs
+      - name: Check that legacy/ is unchanged
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          status=0
+          git diff --quiet "$BASE_SHA...$HEAD_SHA" -- legacy/ || status=$?
+          if [ "$status" -eq 1 ]; then
+            echo "::error::This pull request changes legacy/, the read-only AGPL upstream snapshot. Copy the logic out of it and keep the AGPL notice (NOTICE.md) instead."
+            git diff --name-status "$BASE_SHA...$HEAD_SHA" -- legacy/
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Could not diff $BASE_SHA...$HEAD_SHA, so legacy/ is unchecked."
+            exit 1
+          fi
+          echo "legacy/ is unchanged."
+
+  # Decides whether the e2e jobs run: on a pull request they skip when every changed file is docs or agent tooling
+  # (scripts/ci/app-changed.sh); a push always runs them.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.app.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sh scripts/ci/app-changed.test.sh
+      - id: app
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            # Written to a file first, so a failing diff fails the step instead of reading as no changes.
+            git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed-files"
+            cat "$RUNNER_TEMP/changed-files"
+            app=$(sh scripts/ci/app-changed.sh < "$RUNNER_TEMP/changed-files")
+          else
+            app=true
+          fi
+          echo "app=$app"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
+  e2e-web:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -37,11 +107,65 @@ jobs:
       - run: pnpm -F @mt/web exec playwright install --with-deps chromium
       # Local-only values for the API Worker that `vite dev` starts next to the web app.
       - run: cp apps/api/.dev.vars.example apps/api/.dev.vars
-      - run: pnpm -F @mt/web e2e
-      - run: pnpm -F @mt/site e2e
-      - uses: actions/upload-artifact@v4
+      - run: pnpm -F @mt/web e2e --shard=${{ matrix.shard }}/2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-web-${{ matrix.shard }}
           path: apps/web/playwright-report
           retention-days: 7
+
+  e2e-site:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -F @mt/site exec playwright install --with-deps chromium
+      - run: pnpm -F @mt/site e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-site
+          path: apps/site/playwright-report
+          retention-days: 7
+
+  # The required check `e2e`. It always runs, so the check reports a result even when the e2e jobs skip: it passes when
+  # the app changed and every e2e job succeeded, or when nothing in the app changed and they all skipped.
+  e2e:
+    needs: [changes, e2e-web, e2e-site]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          APP: ${{ needs.changes.outputs.app }}
+          WEB: ${{ needs.e2e-web.result }}
+          SITE: ${{ needs.e2e-site.result }}
+        run: |
+          echo "changes=$CHANGES app=$APP e2e-web=$WEB e2e-site=$SITE"
+          if [ "$CHANGES" != success ]; then
+            echo "::error::The changes job ended with '$CHANGES', so it is unknown whether e2e had to run."
+            exit 1
+          fi
+          case $APP in
+            true) want=success ;;
+            false) want=skipped ;;
+            *)
+              echo "::error::The changes job printed app='$APP' instead of true or false."
+              exit 1
+              ;;
+          esac
+          if [ "$WEB" != "$want" ] || [ "$SITE" != "$want" ]; then
+            echo "::error::With app=$APP both e2e jobs must end with '$want'; e2e-web ended with '$WEB' and e2e-site with '$SITE'."
+            exit 1
+          fi
+          echo "e2e passed (app=$APP)."

@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { FormError } from '~/components/form-error';
+import { AmountsShown } from '~/components/hide-amounts';
 import { Money } from '~/components/money';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
@@ -150,7 +151,11 @@ export function SplitsEditor({ transaction, categories, onDone }: Props) {
               'The parts add up to the amount.'
             ) : (
               <>
-                Left to assign: <Money amount={remaining} currency={transaction.currencyCode} />
+                {/* The user is splitting the amount right now, so this figure shows even while amounts are hidden. */}
+                Left to assign:{' '}
+                <AmountsShown>
+                  <Money amount={remaining} currency={transaction.currencyCode} />
+                </AmountsShown>
               </>
             )}
           </p>

@@ -6,7 +6,9 @@ import { useReturnFocus } from '~/hooks/use-return-focus';
 import { cn } from '~/lib/utils';
 
 /**
- * The frame for an "Add" or "Edit" form: a centred dialog from 768px, a sheet from the bottom edge on phones.
+ * The frame for an "Add" or "Edit" form: a centred dialog from 768px, a sheet from the bottom edge on phones. With
+ * `anchor="top"` the dialog hangs from a fixed distance below the top edge instead, for a form whose fields come and
+ * go: it grows downwards, so the fields above a new one stay put.
  * Closing it (Escape, the close button, a click outside) calls `onClose`. On opening, focus goes to the first field,
  * unless the form inside has already moved it (the edit form focuses the amount) or `onOpenAutoFocus` moves it. On closing, focus goes back to
  * what opened it: the button, or for a row menu item, the row's "…" button. If that is gone by then, focus goes to
@@ -18,6 +20,7 @@ export function FormDialog({
   title,
   description,
   wide = false,
+  anchor = 'center',
   returnFocus,
   onOpenAutoFocus,
   children,
@@ -28,6 +31,8 @@ export function FormDialog({
   description?: string;
   /** For forms with many fields side by side. */
   wide?: boolean;
+  /** Where the dialog sits from 768px: centred, or a fixed distance below the top edge (`top`). */
+  anchor?: 'center' | 'top';
   /** Where focus goes on close when the opener is gone, or when nothing had focus as the dialog opened. */
   returnFocus?: RefObject<HTMLElement | null>;
   /** Moves focus somewhere other than the first field when the dialog opens. */
@@ -48,7 +53,7 @@ export function FormDialog({
           onCloseAutoFocus={onCloseAutoFocus}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
-          <SheetTitle className="mb-1 pr-12 font-heading text-lg font-semibold">{title}</SheetTitle>
+          <SheetTitle className="mb-1 pr-12 font-heading text-lg font-semibold wrap-anywhere">{title}</SheetTitle>
           {description && <SheetDescription className="mb-4">{description}</SheetDescription>}
           <div className={cn(!description && 'mt-4')}>{children}</div>
         </SheetContent>
@@ -59,12 +64,15 @@ export function FormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={cn(wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}
+        className={cn(
+          wide ? 'sm:max-w-3xl' : 'sm:max-w-lg',
+          anchor === 'top' && 'top-[min(10dvh,6rem)] max-h-[calc(100dvh-min(10dvh,6rem)-1rem)] translate-y-0',
+        )}
         onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={onCloseAutoFocus}
         {...(description ? {} : { 'aria-describedby': undefined })}
       >
-        <DialogTitle className="pr-10 font-heading text-lg font-semibold">{title}</DialogTitle>
+        <DialogTitle className="pr-10 font-heading text-lg font-semibold wrap-anywhere">{title}</DialogTitle>
         {description && <DialogDescription>{description}</DialogDescription>}
         {children}
       </DialogContent>

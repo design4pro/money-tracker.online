@@ -1,220 +1,89 @@
-import { SpendingStructure, TrendChart } from '~/components/charts';
-import { Money } from '~/components/money';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
-import { DISPLAY_LOCALE, formatDate } from '~/lib/format';
-import { monthLabel } from '~/lib/months';
-import { barPercent, largest, toSlices } from '~/lib/shares';
+import { Link } from '@tanstack/react-router';
+import { BudgetWidget } from '~/components/dashboard/budget-widget';
+import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
+import { CreditUtilizationWidget } from '~/components/dashboard/credit-utilization-widget';
+import { DashboardGrid } from '~/components/dashboard/dashboard-grid';
+import { ExpensesStructureWidget } from '~/components/dashboard/expenses-structure-widget';
+import { GoalsWidget } from '~/components/dashboard/goals-widget';
+import { LatestTransactionsWidget } from '~/components/dashboard/latest-transactions-widget';
+import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
+import { RecurringWidget } from '~/components/dashboard/recurring-widget';
 
-import { categoryPath } from '@mt/shared';
-import type { CategoryDto, OverviewDto, TransactionDto } from '@mt/shared';
+import type {
+  AccountDto,
+  BudgetDto,
+  CategoryDto,
+  GoalDto,
+  OverviewDto,
+  PayeeDto,
+  RecurringPaymentDto,
+  TagDto,
+  TransactionDto,
+} from '@mt/shared';
 
-/** A bar whose meaning is always written next to it; the bar itself is decoration for sighted users. */
-function Bar({ percent, color = 'bg-primary' }: { percent: number; color?: string }) {
-  return (
-    <span aria-hidden="true" className="my-1 block h-2 w-full rounded bg-muted">
-      <span className={`block h-2 rounded ${color}`} style={{ width: `${percent}%` }} />
-    </span>
-  );
-}
-
-/** The second line of a month in the list layout: quieter, smaller figures. */
-const MONTH_DETAIL = 'text-right @max-md:row-start-2 @max-md:p-0 @max-md:text-xs @max-md:text-muted-foreground';
-
-/** Figures of one month: net worth, income and spending, spending by category and the recent months. */
+/**
+ * The dashboard: the chosen month's figures as a grid of widgets. Without an account there are no figures yet, so it
+ * shows one message instead of eight empty widgets.
+ */
 export function DashboardView({
   overview,
   categories,
   recent,
+  accounts,
+  tags,
+  payees,
+  budget,
+  goals,
+  rules,
+  loadedOn,
+  months,
 }: {
   overview: OverviewDto;
   categories: CategoryDto[];
   recent: TransactionDto[];
+  accounts: AccountDto[];
+  tags: TagDto[];
+  payees: PayeeDto[];
+  /** The chosen month's budget; null when it could not be loaded. */
+  budget: BudgetDto | null;
+  goals: GoalDto[];
+  rules: RecurringPaymentDto[];
+  /** The UTC day the data was loaded on, `YYYY-MM-DD`: Recurring's today until the reader's own date is known. */
+  loadedOn: string;
+  /** How many months the Cash flow chart covers: 12, or 6 when absent. */
+  months?: 12;
 }) {
+  if (accounts.length === 0) {
+    return (
+      <p>
+        <Link to="/accounts" className="text-link underline underline-offset-4">
+          Add an account
+        </Link>{' '}
+        first to see your dashboard.
+      </p>
+    );
+  }
   const currency = overview.currencyCode ?? '';
-  const { totals } = overview;
-  const topSpending = overview.byCategory[0]?.amount ?? '0';
-  const trendMax = largest(overview.trend.flatMap((m) => [m.income, m.expense]));
-  const worthOf = new Map(overview.netWorthTrend.map((m) => [m.month, m.netWorth]));
-  const name = (categoryId: string | null) => (categoryId ? categoryPath(categoryId, categories) : 'No category');
-  const slices = toSlices(
-    overview.byCategory.map((row) => ({
-      key: row.categoryId ?? 'none',
-      label: name(row.categoryId),
-      amount: row.amount,
-    })),
-  );
-  const chartMonths = overview.trend.map((m) => ({
-    ...m,
-    label: new Intl.DateTimeFormat(DISPLAY_LOCALE, { month: 'short', timeZone: 'UTC' }).format(
-      new Date(`${m.month}-01T00:00:00Z`),
-    ),
-  }));
-
   return (
-    <>
-      <section aria-label="Summary" className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: 'Net worth', amount: overview.netWorth },
-          { label: 'Income', amount: totals.income },
-          { label: 'Expenses', amount: totals.expense },
-          { label: 'Net result', amount: totals.net, change: true },
-        ].map(({ label, amount, change }) => (
-          <Card key={label} role="group" aria-label={label} className="@container min-w-0 gap-2 py-5">
-            <CardHeader>
-              <p className="text-sm text-muted-foreground">{label}</p>
-            </CardHeader>
-            {/* The figure scales with the card, so seven-digit amounts with a currency code still fit on one line. */}
-            <CardContent className="text-[clamp(1.125rem,8cqi,1.75rem)] leading-tight font-semibold">
-              <Money amount={amount} currency={currency} change={change} />
-            </CardContent>
-          </Card>
-        ))}
-      </section>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card aria-labelledby="trend" className="min-w-0 lg:col-span-2">
-          <CardHeader>
-            <CardTitle role="heading" aria-level={2} id="trend" className="text-lg">
-              Last {overview.trend.length} months
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
-            <TrendChart months={chartMonths} currency={currency} />
-            {/* Below 28rem each month becomes two lines: month and net, then money in and out. */}
-            <Table aria-label="Income and expenses by month" className="@max-md:block">
-              <TableHeader className="@max-md:hidden">
-                <TableRow>
-                  <TableHead scope="col">Month</TableHead>
-                  <TableHead scope="col" className="text-right">
-                    Income
-                  </TableHead>
-                  <TableHead scope="col" className="text-right">
-                    Expenses
-                  </TableHead>
-                  <TableHead scope="col" className="text-right">
-                    Net
-                  </TableHead>
-                  <TableHead scope="col" className="text-right @max-2xl:hidden">
-                    Net worth at month end
-                  </TableHead>
-                  <TableHead scope="col" className="w-1/4 @max-4xl:hidden">
-                    Income and expenses
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody className="@max-md:block">
-                {[...overview.trend].reverse().map((m) => (
-                  <TableRow
-                    key={m.month}
-                    className="@max-md:grid @max-md:grid-cols-[minmax(0,1fr)_auto] @max-md:gap-x-3 @max-md:py-2"
-                  >
-                    <TableHead
-                      scope="row"
-                      className="@max-md:col-start-1 @max-md:row-start-1 @max-md:h-auto @max-md:p-0"
-                    >
-                      {monthLabel(m.month)}
-                    </TableHead>
-                    <TableCell className={`${MONTH_DETAIL} @max-md:col-start-1 @max-md:text-left`}>
-                      <span className="hidden @max-md:inline">In </span>
-                      <Money amount={m.income} currency={currency} />
-                    </TableCell>
-                    <TableCell className={`${MONTH_DETAIL} @max-md:col-start-2`}>
-                      <span className="hidden @max-md:inline">Out </span>
-                      <Money amount={m.expense} currency={currency} />
-                    </TableCell>
-                    <TableCell className="text-right @max-md:col-start-2 @max-md:row-start-1 @max-md:p-0">
-                      <Money amount={m.net} currency={currency} change />
-                    </TableCell>
-                    <TableCell className="text-right @max-2xl:hidden">
-                      <Money amount={worthOf.get(m.month) ?? '0'} currency={currency} />
-                    </TableCell>
-                    <TableCell className="@max-4xl:hidden">
-                      <Bar percent={barPercent(m.income, trendMax)} color="bg-success" />
-                      <Bar percent={barPercent(m.expense, trendMax)} color="bg-destructive" />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-
-        <Card aria-labelledby="recent" className="min-w-0">
-          <CardHeader>
-            <CardTitle role="heading" aria-level={2} id="recent" className="text-lg">
-              Recent transactions
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {recent.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No transactions yet.</p>
-            ) : (
-              <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 text-sm">
-                {recent.map((t) => (
-                  <li key={t.id} className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{t.note ?? name(t.categoryId)}</span>
-                      <time dateTime={t.time} className="text-xs text-muted-foreground">
-                        {formatDate(t.time)}
-                      </time>
-                    </span>
-                    <Money
-                      amount={t.amount}
-                      currency={t.currencyCode}
-                      flow={t.type === 'income' ? 'in' : 'out'}
-                      className="shrink-0"
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card aria-labelledby="by-category" className="min-w-0 lg:col-span-3">
-          <CardHeader>
-            <CardTitle role="heading" aria-level={2} id="by-category" className="text-lg">
-              Spending by category in {monthLabel(overview.month)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
-            {overview.byCategory.length === 0 ? (
-              <p className="text-muted-foreground">No spending this month.</p>
-            ) : (
-              <>
-                <SpendingStructure slices={slices} currency={currency} />
-                <Table aria-label="Spending by category">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead scope="col">Category</TableHead>
-                      <TableHead scope="col" className="w-1/3 @max-xl:hidden">
-                        Share of the largest
-                      </TableHead>
-                      <TableHead scope="col" className="text-right">
-                        Spent
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {overview.byCategory.map((row) => (
-                      <TableRow key={row.categoryId ?? 'none'}>
-                        <TableCell className="max-w-0 truncate">{name(row.categoryId)}</TableCell>
-                        <TableCell className="@max-xl:hidden">
-                          <Bar percent={barPercent(row.amount, topSpending)} />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Money amount={row.amount} currency={currency} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </>
+    <DashboardGrid>
+      {{
+        'net-worth': <NetWorthWidget overview={overview} />,
+        'latest-transactions': (
+          <LatestTransactionsWidget
+            recent={recent}
+            accounts={accounts}
+            categories={categories}
+            tags={tags}
+            payees={payees}
+          />
+        ),
+        'cash-flow': <CashFlowWidget overview={overview} months={months} />,
+        'expenses-structure': <ExpensesStructureWidget overview={overview} categories={categories} />,
+        recurring: <RecurringWidget rules={rules} accounts={accounts} loadedOn={loadedOn} currency={currency} />,
+        budget: <BudgetWidget budget={budget} month={overview.month} />,
+        goals: <GoalsWidget goals={goals} />,
+        'credit-utilization': <CreditUtilizationWidget accounts={accounts} currency={currency} />,
+      }}
+    </DashboardGrid>
   );
 }

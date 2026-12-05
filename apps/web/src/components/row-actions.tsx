@@ -110,7 +110,8 @@ function MenuItem({ item, onPick }: { item: RowAction; onPick: () => void }) {
 /**
  * Asks before an action that cannot be undone. The confirm button names the action, e.g. "Delete payee".
  * A failed action keeps the dialog open and shows `error` inside it, because the page behind the dialog is hidden.
- * On close, focus goes back to what opened it, as in `FormDialog`.
+ * Focus starts on "Cancel", so a stray Enter never confirms. On close, focus goes back to what opened it, as in
+ * `FormDialog`.
  */
 export function ConfirmDialog({
   open,
@@ -132,18 +133,23 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   const onCloseAutoFocus = useReturnFocus(open);
+  const cancel = useRef<HTMLButtonElement>(null);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent
         className="sm:max-w-md"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          cancel.current?.focus();
+        }}
         onCloseAutoFocus={onCloseAutoFocus}
         {...(children ? {} : { 'aria-describedby': undefined })}
       >
-        <DialogTitle className="pr-10 font-heading text-lg font-semibold">{title}</DialogTitle>
+        <DialogTitle className="pr-10 font-heading text-lg font-semibold wrap-anywhere">{title}</DialogTitle>
         {children && <DialogDescription asChild>{<div className="grid gap-2">{children}</div>}</DialogDescription>}
         <FormError message={error} />
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>
+          <Button ref={cancel} variant="outline" onClick={onCancel}>
             Cancel
           </Button>
           <Button variant="destructive" disabled={pending} onClick={onConfirm}>

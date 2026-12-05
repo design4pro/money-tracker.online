@@ -7,6 +7,7 @@ const STATUS_BY_ERROR_NAME: Record<string, 404 | 409 | 422> = {
   NotFoundError: 404,
   ValidationError: 422,
   ConcurrencyError: 409,
+  ConflictError: 409,
 };
 
 export const errorHandler: ErrorHandler<AppEnv> = (err, c) => {

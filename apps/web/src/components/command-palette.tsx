@@ -1,7 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { NAV_ITEMS } from '~/components/app-sidebar';
 import { Button } from '~/components/ui/button';
 import {
   CommandDialog,
@@ -11,6 +10,7 @@ import {
   CommandItem,
   CommandList,
 } from '~/components/ui/command';
+import { PAGE_LINKS } from '~/lib/navigation';
 
 import type { AccountDto } from '@mt/shared';
 
@@ -47,7 +47,7 @@ export function CommandPalette({ accounts }: { accounts: AccountDto[] }) {
         <CommandList>
           <CommandEmpty>No matches.</CommandEmpty>
           <CommandGroup heading="Pages">
-            {NAV_ITEMS.map(({ to, label }) => (
+            {PAGE_LINKS.map(({ to, label }) => (
               <CommandItem key={to} onSelect={() => run(() => void navigate({ to }))}>
                 Go to {label}
               </CommandItem>

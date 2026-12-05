@@ -1,0 +1,29 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": ["legacy/moneymatter/**", "**/legacy/moneymatter/**"],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": ["legacy/moneymatter/docs/csv-import-architecture.html"],
+        "createdAt": "2026-12-03T13:02:33.537Z",
+        "reason": "user confirmed: legacy/moneymatter is the read-only upstream snapshot, excluded from the design hook"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": ["legacy/moneymatter/docs/specifications/loans.html"],
+        "createdAt": "2026-12-03T13:02:33.553Z",
+        "reason": "user confirmed: legacy/moneymatter is the read-only upstream snapshot, excluded from the design hook"
+      },
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": ["legacy/moneymatter/docs/specifications/loans.html"],
+        "createdAt": "2026-12-03T13:02:33.569Z",
+        "reason": "user confirmed: legacy/moneymatter is the read-only upstream snapshot, excluded from the design hook"
+      }
+    ]
+  }
+}
