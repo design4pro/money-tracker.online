@@ -39,6 +39,7 @@ export function parseCreditLimit(input: string): string | null {
  * balance when the API asks for `refAmount`, otherwise the credit limit. Undefined for any other message.
  */
 export function missingRateMessage(message: string): string | undefined {
+  // oxlint-disable-next-line mt/no-error-text-parsing -- parses the API 422 text until the API sends a code for a missing rate
   const match = /^no exchange rate (\S+)\/(\S+) on or before \d{4}-\d{2}-\d{2}(?:; send (\w+))?$/.exec(message);
   if (!match) return undefined;
   const [, from, to, hint] = match;

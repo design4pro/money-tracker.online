@@ -17,6 +17,7 @@ export interface LineProgress {
 
 /** A share of `whole` in percent, rounded half up to one decimal with big.js before it becomes a number. */
 export function percentOf(part: Big, whole: Big): number {
+  // oxlint-disable-next-line mt/money-no-float -- a percent rounded with big.js first, not money
   return Number(part.div(whole).times(100).round(1, Big.roundHalfUp).toFixed(1));
 }
 

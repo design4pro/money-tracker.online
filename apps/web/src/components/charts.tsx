@@ -73,6 +73,7 @@ export function SpendingRing({
       <PieChart accessibilityLayer={false} {...(children ? { margin: { top: 0, right: 0, bottom: 0, left: 0 } } : {})}>
         <Pie
           rootTabIndex={-1}
+          // oxlint-disable-next-line mt/money-no-float -- sizes the pie slice; the labels read the decimal string in `amount`
           data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
           dataKey="value"
           nameKey="key"
@@ -189,6 +190,7 @@ export function TrendChart({
   /** The chart's height; 12rem unless the page gives it more room. */
   className?: string;
 }) {
+  // oxlint-disable-next-line mt/money-no-float -- sizes the bars; the figure shown comes from `text`, the decimal string
   const data = months.map((m) => ({ label: m.label, income: Number(m.income), expense: Number(m.expense), text: m }));
   return (
     <>
