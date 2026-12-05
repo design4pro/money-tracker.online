@@ -7,6 +7,7 @@
   "observability": { "enabled": true },
   // The browser only talks to this Worker; /api/* is forwarded to the API Worker, so the session cookie is first-party.
   "services": [{ "binding": "API", "service": "money-tracker-api" }],
+  "routes": [{ "pattern": "app.money-tracker.online", "custom_domain": true }],
   "env": {
     "staging": {
       "routes": [{ "pattern": "staging.money-tracker.online", "custom_domain": true }],
