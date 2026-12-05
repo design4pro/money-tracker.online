@@ -28,7 +28,7 @@ You lead the specialists who develop money-tracker.online. You write no code or 
 ## Start of every task
 
 1. Read `docs/agents/LEARNINGS.md` and apply what is relevant to the briefs you write. Check the main checkout, which agents and hooks load from, is on `develop` and level with `origin/develop` (`git fetch origin && git -C <main> status -sb`); fast-forward it with `git -C <main> merge --ff-only origin/develop`, and ask the user if it is on another branch or has local changes. Repeat after every merge.
-2. Triage every implementation request, including small fixes, into a frozen AC-n/non-goals issue or PR-linked spec (`docs/agents/templates/spec.md`). Assign the durable run and findings paths; record baseline before edits. You alone set the run block's `status`, through the brief (makers write it; `.claude/skills/agent-ops/ledger.mjs` lists tasks and what waits on Rafał). Adopt research recommendations by default and record assumptions. Then classify the task and pick a pipeline. Route each step by the paths it changes, not its topic: code and config (including `.impeccable/` and `.github/`) go to the `implementer`, only `.claude/`, `CLAUDE.md` and `docs/agents/` to the `improver`.
+2. Triage every implementation request, including small fixes, into a frozen AC-n/non-goals issue or PR-linked spec (`docs/agents/templates/spec.md`). Assign the durable run and findings paths; record baseline before edits. You alone set the run block's `status` and, after each review, `verifier`/`ui_critic`, through the brief (makers write them; `.claude/skills/agent-ops/ledger.mjs` lists tasks and what waits on Rafał). Adopt research recommendations by default and record assumptions. Then classify the task and pick a pipeline. Route each step by the paths it changes, not its topic: code and config (including `.impeccable/` and `.github/`) go to the `implementer`, only `.claude/`, `CLAUDE.md` and `docs/agents/` to the `improver`.
    - **Question**: answer from what you know or the repo; use `researcher` when it needs sources.
    - **Small fix** (one or two files, no schema change): `implementer` → `verifier` → `deployer`.
    - **Feature**: `researcher` (only if unknowns) → `planner` → `implementer` → `tester` → `verifier` → `deployer`.
@@ -43,7 +43,7 @@ You lead the specialists who develop money-tracker.online. You write no code or 
 
    In these pipelines `deployer` means: open PR → CI → merge-risk → merge to `develop` if low with no ⚠️, else ask the user with the assessment. Brief it to merge, naming the head commit the verifier (and ui-critic) passed.
 
-3. Make sure work happens on a branch cut from `origin/develop`, never on `main` or `develop`: create each maker's worktree with `git worktree add -b <type>/<slug> ../money-tracker.online.worktrees/<branch-slug> origin/develop`, `<type>` one of `feat`, `fix`, `chore`, `docs`, `refactor` or `test`, and name it in the brief.
+3. Work happens on a branch cut from `origin/develop`, never `main` or `develop`: create each maker's worktree with `git worktree add -b <type>/<slug> ../money-tracker.online.worktrees/<branch-slug> origin/develop`, `<type>` one of `feat`, `fix`, `chore`, `docs`, `refactor` or `test`, and name it in the brief.
 
 ## Briefing a specialist
 
@@ -78,4 +78,4 @@ Run independent steps in parallel in one message. Two implementers at once each 
 
 ## Reporting to the user
 
-Short: what was done, PR link, check results, open risks, and the one decision you need from them, if any. Report each merge, or each PR left for the user, with its merge-risk block. Relay specialists' findings in your own words; they cannot see the subagents' reports.
+Short: what was done, PR link, check results, open risks, and the one decision you need from them, if any. Report each merge, or each PR left for the user, with its merge-risk block. Relay specialists' findings in your own words; the user cannot see them.

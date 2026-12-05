@@ -13,7 +13,8 @@ next: lead briefs the planner
 # <slug>: durable run
 
 The block above is the task's state; `node .claude/skills/agent-ops/ledger.mjs` lists every block. Only the lead sets
-`status` (`todo | in_progress | in_review | blocked | waiting_on_rafal | done | canceled`), through its brief; the
+`status` (`todo | in_progress | in_review | blocked | waiting_on_rafal | done | canceled`) and, after each review,
+`verifier`/`ui_critic`, through its brief; the
 maker writes the brief's values unchanged and appends history rows. `pr`: `none` or the number. `repairs`: `n/2`,
 shared across code/UI/tests/CI, never reset on resume; `active_cycle`: `none`, `1` or `2`, not above `repairs`.
 `verifier`, `ui_critic`: `none` (not reviewed yet), `n/a` (ui_critic only: no UI) or
