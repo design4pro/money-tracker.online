@@ -10,6 +10,8 @@ role prompts and handoff briefs link here instead of inventing exceptions. Commu
    required checks and authorized deploy path. No implementation before this exists.
 2. Research only real unknowns. Record sources, assumptions and the recommended option in the spec; the lead adopts
    it by default without an approval round. No unknowns: record “existing pattern; no research needed” and why.
+   Open choices go in the spec's `## Decisions`: the lead asks Rafał the `escalate` ones (the boundaries under
+   “Escalation”) before AC-n freeze; the rest take the recommendation.
 3. Before edits, pin base SHA and run the required checks there. Save commands, environment, results and log/artifact
    paths in `docs/plans/<slug>.run.md` (`templates/run.md`). This durable record survives agent changes/resumes.
 

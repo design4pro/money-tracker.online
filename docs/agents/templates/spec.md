@@ -7,7 +7,7 @@
 - Authorized deploy: develop → staging CI; automatic release PR; main only by Rafał
 - Required check classes / commands:
 
-## Acceptance (freeze before implementation)
+## Acceptance (freeze before implementation, once no escalate decision is open)
 
 - AC-1: <observable outcome and how to prove it>
 
@@ -17,6 +17,28 @@
 - Recommended option (adopt by default) / rationale:
 - Assumptions / unknowns: <or existing pattern; no research needed, because…>
 - Alternatives: <only real trade-offs>
+
+## Decisions
+
+Every open choice, one item each, instead of a guess. `escalate`: it crosses a boundary in SDLC.md "Escalation, not
+routine approvals"; the lead asks Rafał one per message. `default`: the recommendation is adopted without asking and
+goes straight to Resolved. For UI, privacy/masking and data features, add items for every non-figure tell (status
+words, colours, progress bars, empty lines, layout height) with the owner's decision on each, the empty, error and
+extreme states, and the seed rows and fields the feature shows (`check:fields`). An `escalate` item found after freeze
+is an AC change (SDLC.md).
+
+### Open
+
+- D-1 <question> — class: escalate
+  - Options: <A …, B … — each with its trade-off>
+  - Recommendation: <option and why>
+
+### Resolved
+
+- D-2 <question> — class: default
+  - Options: <A …, B … — each with its trade-off>
+  - Recommendation: <option and why>
+  - Decided: <choice> (Rafał | default, YYYY-MM-DD)
 
 ## Plan
 

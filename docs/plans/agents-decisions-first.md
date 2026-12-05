@@ -195,7 +195,7 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `4ce13cd
 - Manual verification:
   - [x] no other exported function changes signature
 
-### Phase 2: `## Decisions` in the template and SDLC.md (AC-1)
+### Phase 2: `## Decisions` in the template and SDLC.md (AC-1) ✅
 
 - Result: every new spec has a decisions section and the freeze rule.
 - Files:
@@ -211,10 +211,10 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `4ce13cd
     (the boundaries under "Escalation") are asked before AC-n freeze, the rest take the recommendation. "Escalation,
     not routine approvals" unchanged.
 - Automated verification:
-  - [ ] `grep -n '^## ' docs/agents/templates/spec.md` → `Acceptance`, `Research decision`, `Decisions`, `Plan`, `Risks` in that order
-  - [ ] `pnpm format:check` ok; `node .claude/skills/agent-docs/agent-docs.mjs --check` ok
+  - [x] `grep -n '^## ' docs/agents/templates/spec.md` → `Acceptance`, `Research decision`, `Decisions`, `Plan`, `Risks` in that order
+  - [x] `pnpm format:check` ok; `node .claude/skills/agent-docs/agent-docs.mjs --check` ok
 - Manual verification:
-  - [ ] the template names every tell in `planner/masking-tells` and the owner decision on each (so AC-4's "Covered by" is true)
+  - [x] the template names every tell in `planner/masking-tells` and the owner decision on each (so AC-4's "Covered by" is true)
 
 ### Phase 3: planner, lead and briefs (AC-2)
 
