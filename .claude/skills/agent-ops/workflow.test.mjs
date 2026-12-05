@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -14,13 +14,31 @@ const code = workflow
   .join('\n');
 
 // Exercise the actual inline checker. Fake Wrangler supplies resolved fixtures; no provider, token or deploy.
-function check({ config = {}, raw = {}, user = false, d1 = '', kv = '' } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'production-guard-'));
+// The tmp dir is resolved because the checker rejects a build path reached through a symbolic link, and the default
+// macOS tmpdir (/var/folders/...) is one. `linkedBuild` links the build dir itself; `linkedRoot` passes every path
+// through a link to the fixture root, so only an ancestor of the build dir is a link.
+function check({
+  config = {},
+  raw = {},
+  user = false,
+  d1 = '',
+  kv = '',
+  linkedBuild = false,
+  linkedRoot = false,
+} = {}) {
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'production-guard-')));
+  const root = linkedRoot ? join(tmp, 'link') : tmp;
+  if (linkedRoot) {
+    mkdirSync(join(tmp, 'real'));
+    symlinkSync(join(tmp, 'real'), root);
+  }
   const app = join(root, 'app');
   const artifact = join(root, 'build');
   const cwd = join(root, 'empty');
   const module = join(root, 'wrangler/node_modules/wrangler');
-  for (const dir of [app, artifact, cwd, module]) mkdirSync(dir, { recursive: true });
+  const realArtifact = linkedBuild ? join(root, 'build-real') : artifact;
+  for (const dir of [app, realArtifact, cwd, module]) mkdirSync(dir, { recursive: true });
+  if (linkedBuild) symlinkSync(realArtifact, artifact);
   const file = join(app, 'wrangler.jsonc');
   writeFileSync(file, '{}');
   writeFileSync(join(artifact, 'index.js'), '');
@@ -50,7 +68,7 @@ exports.unstable_readConfig = ({ config }) => config === ${JSON.stringify(file)}
       PRODUCTION_ROUTE_HOSTS: 'money-tracker.online app.money-tracker.online',
     },
   });
-  rmSync(root, { recursive: true, force: true });
+  rmSync(tmp, { recursive: true, force: true });
   return result;
 }
 test('production checker accepts reviewed target, rejects staging and unknown/bundle/foreign targets', () => {
@@ -90,6 +108,16 @@ test('production rejects local D1, localhost API and unpinned KV with actionable
     },
   });
   assert.equal(valid.status, 0, valid.stdout + valid.stderr);
+});
+test('production rejects a build output reached through a symbolic link', () => {
+  const linked = check({ linkedBuild: true });
+  assert.notEqual(linked.status, 0);
+  assert.match(linked.stdout, /build is reached through a symbolic link/);
+});
+test('production rejects a build output whose ancestor is a symbolic link', () => {
+  const linked = check({ linkedRoot: true });
+  assert.notEqual(linked.status, 0);
+  assert.match(linked.stdout, /build is reached through a symbolic link/);
 });
 test('workflow keeps token isolation, main-only production, preflights and required push contexts', () => {
   const deploy = workflow.slice(workflow.indexOf('\n  deploy:'));
