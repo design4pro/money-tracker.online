@@ -217,7 +217,7 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
 - Manual verification:
   - [x] every problem message names the line and says how to fix it
 
-### Phase 5: run record block, parser and backfill (AC-2, AC-3 backfill)
+### Phase 5: run record block, parser and backfill (AC-2, AC-3 backfill) ✅
 
 - Result: every run record starts with the block from D-2; one parser reads it.
 - Files:
@@ -247,11 +247,11 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
   `verifier` with a 7-character, uppercase or 41-character SHA, verdict `pass`, `rounds=-1`; `ui_critic: n/a` allowed,
   `verifier: n/a` not; a later `---` in the body ignored; a value containing ` #`.
 - Automated verification:
-  - [ ] `node --test .claude/skills/agent-ops/ledger.test.mjs` → red before `ledger.mjs`, green after
-  - [ ] a one-off `node -e` over `docs/plans/*.run.md` with `parseRunRecord` → 6 records, 0 problems, 0 legacy
-  - [ ] `wc -w .claude/agents/lead.md` → at most 1415; `agent-docs --check` ok; `pnpm format:check` ok
+  - [x] `node --test .claude/skills/agent-ops/ledger.test.mjs` → red before `ledger.mjs`, green after
+  - [x] a one-off `node -e` over `docs/plans/*.run.md` with `parseRunRecord` → 6 records, 0 problems, 0 legacy
+  - [x] `wc -w .claude/agents/lead.md` → at most 1415; `agent-docs --check` ok; `pnpm format:check` ok
 - Manual verification:
-  - [ ] each backfilled value traces to the file, `gh` output or `none` (list the sources in the run record)
+  - [x] each backfilled value traces to the file, `gh` output or `none` (list the sources in the run record)
 
 ### Phase 6: ledger listing and the waiting view (AC-3)
 

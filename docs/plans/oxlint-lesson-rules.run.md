@@ -1,3 +1,15 @@
+---
+slug: oxlint-lesson-rules
+branch: chore/oxlint-lesson-rules
+pr: 132
+status: done
+repairs: 0/2
+active_cycle: none
+verifier: rounds=1 verdict=PASS sha=75ee0f7fc4c320593f58e9ef688a5cf97e1c5708
+ui_critic: n/a
+next: nothing, merged into develop
+---
+
 # oxlint-lesson-rules: durable run
 
 - Contract: `docs/plans/oxlint-lesson-rules.md` (AC-1..AC-9 frozen in the contract commit on this branch)
@@ -5,9 +17,6 @@
 - Head SHA: see the Implementation table below (last code commit `466b00e` before this record commit)
 - Worktree / environment: `/Users/rafalwolak/dev/cloudflare/money-tracker.online.worktrees/chore-oxlint-lesson-rules`,
   branch `chore/oxlint-lesson-rules`, macOS Darwin 27.3.0 arm64, Node v26.13.0 (CI: `.nvmrc` 24.22.1), pnpm 10.28.0
-- Stage: implemented, awaiting independent verification
-- Repairs started: 0/2 (shared across code/UI/tests/CI; never reset on resume)
-- Active repair: none
 - Findings register: oxlint-lesson-rules.findings.md
 
 ## Baseline (before edits, pinned base)

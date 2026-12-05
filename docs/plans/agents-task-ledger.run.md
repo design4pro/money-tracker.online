@@ -7,12 +7,12 @@ repairs: 0/2
 active_cycle: none
 verifier: none
 ui_critic: n/a
-next: improver implements phase 1
+next: improver implements phase 6
 ---
 
 # agents-task-ledger: durable run
 
-The block above follows D-2 in the contract; the template gains it in Phase 5. The lead sets `status` through its
+The block above follows D-2 in the contract and `docs/agents/templates/run.md`. The lead sets `status` through its
 brief; makers append history rows. Repairs are shared across code/UI/tests/CI and never reset on resume.
 
 - Contract: `docs/plans/agents-task-ledger.md` (AC-1..AC-8 frozen in the planner's commit on this branch)
@@ -47,6 +47,32 @@ Other base facts the plan relies on:
 | existing `docs/plans/*.run.md`                        | 5 files, none with a block; all still say Stage verify with PASS pending, though PRs #124, #129-#132 merged |
 | `grep -in float docs/agents/LEARNINGS*.md`            | no lesson: no money-as-float lesson to move (AC-6)                                                          |
 | `pnpm lint` in workflows                              | `ci.yml` yes; `deploy-staging.yml`, `deploy-production.yml` no (F-2)                                        |
+
+## Implementation log (improver, initial implementation, no repair cycle)
+
+Lead decisions adopted (brief, 2026-12-05): D-3, D-6, D-8 stay; F-5 and F-6 fixed here; F-1, F-2 stay deferred.
+
+| Phase                   | Commit              | Evidence                                                                                                                                                                                                                                                                                      |
+| ----------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 (AC-1)                | `380d234`           | `wc -w`: planner 426 → 404, implementer 487 → 476 (478 after phase 2 adds `lint`); `agent-docs --check` ok; `format:check` ok. The planner prompt's section is named `## Plan` (as in the template), not `## Phases`. F-6 line replaced in the same edit                                      |
+| 2 (AC-5)                | `17d0b78`           | `grep -rn "format:check" CLAUDE.md .claude/agents .claude/skills/agent-handoff docs/agents/*.md docs/agents/templates`: the only lines without `lint` are `LEARNINGS-archive.md:30,47` (lesson history) and `agent-handoff/SKILL.md:29` (the docs formatting rule, not a gate)                |
+| 3 (AC-6)                | `8cea6c0`           | `grep -c 'direct-worker-fetch\|api-error-codes' docs/agents/LEARNINGS.md` → 0; `grep -in float docs/agents/LEARNINGS*.md` → no money-as-float lesson, none moved; `tester/waituntil-races` keeps the `waitUntil` clause (F-5)                                                                 |
+| 4 (AC-7)                | `0d70517`           | `agent-docs.test.mjs` red before the script change (fixture lines with a tag did not match the lesson format: 4 tests failed), 23/23 after; `wc -w`: retro 418 → 413, improver 311 → 310; oxfmt leaves `[enforce: prose — …]` unchanged (probe on a scratch edit of `LEARNINGS.md`, reverted) |
+| 5 (AC-2, AC-3 backfill) | this phase's commit | `ledger.test.mjs` red before `ledger.mjs` (`ERR_MODULE_NOT_FOUND`), 14/14 after; `parseRunRecord` over `docs/plans/*.run.md` after `oxfmt` → 6 records, 0 problems, 0 legacy; `wc -w lead.md` 1415 → 1414                                                                                     |
+
+Backfill sources (`gh pr list --state all --head <branch> --json number,state`, `gh pr view <n> --json body` "Review
+history" and `review-rounds` marker, and each file's own bullets):
+
+| Record                     | pr / status        | repairs                                              | verifier                                           | ui_critic            |
+| -------------------------- | ------------------ | ---------------------------------------------------- | -------------------------------------------------- | -------------------- |
+| `agent-ops-tmpdir-symlink` | #131 MERGED → done | file: 1/2; active 1 completed by round 2 PASS → none | PR body round 2 PASS `ff3df44…`, marker verifier=2 | file: not applicable |
+| `astro-generated-drift`    | #130 MERGED → done | file: 0/2, none                                      | PR body round 1 PASS `de11568…`, marker verifier=1 | file: not applicable |
+| `claude-md-conditional`    | #129 MERGED → done | file: 1/2; active 1 completed by round 2 PASS → none | PR body round 2 PASS `67b4ca5…`, marker verifier=2 | file: not applicable |
+| `oxlint-lesson-rules`      | #132 MERGED → done | file: 0/2, none                                      | PR body round 1 PASS `75ee0f7…`, marker verifier=1 | file: not applicable |
+| `production-resources`     | #124 MERGED → done | file: 1/2, none                                      | PR body PASS `a8ca33c…`, marker verifier=1         | file: not applicable |
+
+`production-resources.run.md` kept its cycle-1 explanation as `- Repair cycle 1: …` instead of dropping it with the
+`Active repair` bullet.
 
 ## Repair / review history (append, never replace)
 
