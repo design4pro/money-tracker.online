@@ -14,10 +14,24 @@ const code = workflow
   .join('\n');
 
 // Exercise the actual inline checker. Fake Wrangler supplies resolved fixtures; no provider, token or deploy.
-// The root is resolved because the checker rejects a build path reached through a symbolic link, and the default
-// macOS tmpdir (/var/folders/...) is one. `linkedBuild` reaches the build output through a link on purpose.
-function check({ config = {}, raw = {}, user = false, d1 = '', kv = '', linkedBuild = false } = {}) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'production-guard-')));
+// The tmp dir is resolved because the checker rejects a build path reached through a symbolic link, and the default
+// macOS tmpdir (/var/folders/...) is one. `linkedBuild` links the build dir itself; `linkedRoot` passes every path
+// through a link to the fixture root, so only an ancestor of the build dir is a link.
+function check({
+  config = {},
+  raw = {},
+  user = false,
+  d1 = '',
+  kv = '',
+  linkedBuild = false,
+  linkedRoot = false,
+} = {}) {
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'production-guard-')));
+  const root = linkedRoot ? join(tmp, 'link') : tmp;
+  if (linkedRoot) {
+    mkdirSync(join(tmp, 'real'));
+    symlinkSync(join(tmp, 'real'), root);
+  }
   const app = join(root, 'app');
   const artifact = join(root, 'build');
   const cwd = join(root, 'empty');
@@ -54,7 +68,7 @@ exports.unstable_readConfig = ({ config }) => config === ${JSON.stringify(file)}
       PRODUCTION_ROUTE_HOSTS: 'money-tracker.online app.money-tracker.online',
     },
   });
-  rmSync(root, { recursive: true, force: true });
+  rmSync(tmp, { recursive: true, force: true });
   return result;
 }
 test('production checker accepts reviewed target, rejects staging and unknown/bundle/foreign targets', () => {
@@ -97,6 +111,11 @@ test('production rejects local D1, localhost API and unpinned KV with actionable
 });
 test('production rejects a build output reached through a symbolic link', () => {
   const linked = check({ linkedBuild: true });
+  assert.notEqual(linked.status, 0);
+  assert.match(linked.stdout, /build is reached through a symbolic link/);
+});
+test('production rejects a build output whose ancestor is a symbolic link', () => {
+  const linked = check({ linkedRoot: true });
   assert.notEqual(linked.status, 0);
   assert.match(linked.stdout, /build is reached through a symbolic link/);
 });
