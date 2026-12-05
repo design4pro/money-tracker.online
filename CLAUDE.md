@@ -8,9 +8,9 @@ Cloudflare-native port of MoneyMatter (AGPL-3.0). Monorepo: pnpm + Turborepo, Ty
 - Never read or print `.dev.vars`, `.env*` or credentials; risky actions and who runs them: `docs/agents/OPTIMIZATION.md`.
 - Never remove existing user worktrees.
 
-<important if="you are committing, opening a PR, or running format, typecheck or tests">
+<important if="you are committing, opening a PR, or running format, lint, typecheck or tests">
 
-- Checks before a PR: `pnpm format:check && pnpm typecheck && pnpm test`.
+- Checks before a PR: `check:gate` (`.claude/skills/agent-handoff/checks.md`): `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`.
 
 </important>
 

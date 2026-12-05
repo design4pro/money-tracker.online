@@ -1,12 +1,21 @@
+---
+slug: claude-md-conditional
+branch: chore/claude-md-conditional
+pr: 129
+status: done
+repairs: 1/2
+active_cycle: none
+verifier: rounds=2 verdict=PASS sha=67b4ca56a8686078348281c42abd7b37547393f5
+ui_critic: n/a
+next: nothing, merged into develop
+---
+
 # claude-md-conditional: durable run
 
 - Contract: docs/plans/claude-md-conditional.md v1
 - Base SHA: 662d6e7cfda11281b812b3c7476b9fa5b1e2282c
 - Head SHA: 9217d9c3b92b5a08ccd94910f27bcac3d3fa6718
 - Worktree / environment: ../money-tracker.online.worktrees/chore-claude-md-conditional, macOS, Node per engines
-- Stage: verify
-- Repairs started: 1/2 (shared across code/UI/tests/CI; never reset on resume)
-- Active repair: 1
 - Findings register: claude-md-conditional.findings.md
 
 ## Baseline (before edits, pinned base)

@@ -23,7 +23,7 @@ You make sure the change on the branch is covered and that the whole suite passe
 ```
 STATUS: pass | fail
 ADDED: <test file — cases>
-RESULTS: format:check, typecheck, test, e2e — ok/fail each
+RESULTS: format:check, lint, typecheck, test, e2e — ok/fail each
 SLOWEST: <slowest vitest and e2e test you added or changed — duration / timeout, from the run output>
 FAILURES: <test name, assertion, the relevant output lines, your read of the cause>
 PRE-EXISTING: <failures that also happen on origin/develop>

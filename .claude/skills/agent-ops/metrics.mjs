@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Team metrics for a retro window, read from GitHub and git. It changes nothing: it runs only `gh api user`,
-// `gh pr list`, `gh run list`, `gh run view`, `git log` and `git show`, each through execFileSync with a fixed argument
-// array.
+// `gh pr list`, `gh run list`, `gh run view`, `git log`, `git show`, and (through ledger.mjs) `git rev-parse` and
+// `git ls-tree`, each through execFileSync with a fixed argument array.
 //   node .claude/skills/agent-ops/metrics.mjs --since <YYYY-MM-DD> [--until <YYYY-MM-DD>] [--format md|json] [--flaky]
 //     [--max-runs <n>]
 // The pure parsers below are exported for metrics.test.mjs; the CLI runs only when this file is the entry point.
@@ -9,11 +9,13 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { readRunRecords } from './ledger.mjs';
+
 /** Branch names a PR may use (R20), plus Dependabot's. */
 export const BRANCH = /^(feat|fix|chore|docs|refactor|test)\/[a-z0-9][a-z0-9._/-]*$|^dependabot\//;
 /**
- * PRs numbered above this must carry the review-rounds marker: #120 was the next PR number when the marker was added,
- * so no PR opened before it counts. If the PR that adds the marker gets another number, set this to that number.
+ * PRs numbered above this must have their review rounds recorded (run record or marker): #120 was the next PR number
+ * when the marker was added, so no PR opened before it counts.
  */
 export const MARKER_AFTER_PR = 120;
 /** GitHub's default job timeout, in minutes. */
@@ -109,8 +111,24 @@ const median = (xs) => {
 };
 
 /**
+ * A PR's review rounds: from the run record of its branch when exactly one parses and its verifier is not `none`,
+ * else from the PR-body marker. byBranch: Map of branch → parsed records.
+ */
+function roundsFor(pr, byBranch) {
+  const found = byBranch.get(pr.headRefName) ?? [];
+  const r = found.length === 1 ? found[0] : null;
+  if (r?.verifier) {
+    const ui = typeof r.uiCritic === 'object' && r.uiCritic ? r.uiCritic.rounds : 0;
+    return { verifier: r.verifier.rounds, uiCritic: ui, last: r.verifier.sha, source: 'run' };
+  }
+  const marker = parseReviewMarker(pr.body);
+  return marker && !marker.malformed ? { ...marker, source: 'marker' } : marker;
+}
+
+/**
  * Everything the retro records, and the threshold breaches that become lessons. Input:
  * prs: [{ number, title, headRefName, baseRefName, createdAt, mergedAt, body, comments }], login: the gh user,
+ * records: parseRunRecord results from origin/develop (`{ record }`, `{ legacy }` or `{ problems }`),
  * runs: [{ id, conclusion, jobs, timeouts: Map }], reverts: [subject], flaky: [{ id, count }] or null (not checked),
  * truncated: the lists a CLI limit may have cut off. Release PRs into main are listed apart and left out of the rest.
  */
@@ -123,14 +141,18 @@ export function summarize({
   reverts = [],
   flaky = null,
   truncated = [],
+  records = [],
 }) {
+  const byBranch = new Map();
+  for (const { record } of records.filter((r) => r?.record))
+    byBranch.set(record.branch, [...(byBranch.get(record.branch) ?? []), record]);
   const releases = prs.filter((pr) => pr.baseRefName === 'main').map((pr) => pr.number);
   const rows = prs
     .filter((pr) => pr.baseRefName !== 'main')
     .map((pr) => ({
       number: pr.number,
       branch: pr.headRefName,
-      rounds: parseReviewMarker(pr.body),
+      rounds: roundsFor(pr, byBranch),
       risk: parseMergeRisk(pr.comments, login),
       hours: (Date.parse(pr.mergedAt) - Date.parse(pr.createdAt)) / 3600000,
       afterCutoff: pr.number > MARKER_AFTER_PR,
@@ -164,8 +186,14 @@ export function summarize({
       medianVerifier: median(verifierRounds),
       maxVerifier: verifierRounds.length ? Math.max(...verifierRounds) : null,
       overThree: recorded.filter((r) => r.rounds.verifier > 3).map((r) => r.number),
+      sources: {
+        run: recorded.filter((r) => r.rounds.source === 'run').length,
+        marker: recorded.filter((r) => r.rounds.source === 'marker').length,
+      },
+      conflicts: [...byBranch].filter(([, rs]) => rs.length > 1).map(([branch]) => branch),
     },
-    markerMissingAfterCutoff: rows
+    perPr: rows.map((r) => ({ number: r.number, branch: r.branch, rounds: r.rounds })),
+    roundsMissingAfterCutoff: rows
       .filter((r) => r.afterCutoff && (!r.rounds || r.rounds.malformed))
       .map((r) => r.number),
     risk: Object.fromEntries(
@@ -191,8 +219,8 @@ export function summarize({
   summary.breaches = [
     s.rounds.medianVerifier > 2 && `median verifier rounds ${s.rounds.medianVerifier} > 2`,
     s.rounds.overThree.length && `PRs over 3 verifier rounds: ${s.rounds.overThree.map((n) => `#${n}`).join(', ')}`,
-    s.markerMissingAfterCutoff.length &&
-      `review-rounds marker missing after #${MARKER_AFTER_PR}: ${s.markerMissingAfterCutoff.map((n) => `#${n}`).join(', ')}`,
+    s.roundsMissingAfterCutoff.length &&
+      `review rounds not recorded after #${MARKER_AFTER_PR} (no run record or marker): ${s.roundsMissingAfterCutoff.map((n) => `#${n}`).join(', ')}`,
     ...s.ci.repeated.map((r) => `CI failed twice or more at ${r.step} (${r.n})`),
     ...s.jobs
       .filter((j) => j.over)
@@ -212,7 +240,7 @@ export function formatMd(s) {
   for (const f of s.ci.failures) causes.set(f.cause, (causes.get(f.cause) ?? 0) + 1);
   const lines = [
     `- Metrics: ${s.window.since}..${s.window.until} (\`node .claude/skills/agent-ops/metrics.mjs\`)`,
-    `  - PRs merged into develop: ${s.prs}; release PRs into main (not counted below): ${list(s.releases ?? [])}. Review rounds (verifier): median ${s.rounds.medianVerifier ?? 'n/a'}, max ${s.rounds.maxVerifier ?? 'n/a'}; not recorded: ${list(s.rounds.notRecorded)}${s.rounds.malformed.length ? `; malformed: ${list(s.rounds.malformed)}` : ''}.`,
+    `  - PRs merged into develop: ${s.prs}; release PRs into main (not counted below): ${list(s.releases ?? [])}. Review rounds (verifier): median ${s.rounds.medianVerifier ?? 'n/a'}, max ${s.rounds.maxVerifier ?? 'n/a'} (run record ${s.rounds.sources.run}, marker ${s.rounds.sources.marker}); not recorded: ${list(s.rounds.notRecorded)}${s.rounds.malformed.length ? `; malformed: ${list(s.rounds.malformed)}` : ''}${s.rounds.conflicts.length ? `; conflicting run records: ${s.rounds.conflicts.join(', ')}` : ''}.`,
     `  - Merge risk: low ${s.risk.low}, medium ${s.risk.medium}, high ${s.risk.high}, none ${s.riskNone}; warn > 0: ${list(s.riskWarn)}. Time to merge: median ${h(s.hoursToMerge.median)}, max ${h(s.hoursToMerge.max)}.`,
     `  - CI (ci.yml): ${s.ci.runs} runs, ${s.ci.failures.length} failed${s.ci.failures.length ? `: ${[...causes].map(([c, n]) => `${c} ${n}`).join(', ')}` : ''}.`,
     `  - Slowest run per job against its timeout: ${s.jobs.length ? s.jobs.map((j) => `${j.name} ${j.minutes.toFixed(1)}/${j.timeout} min${j.over ? ' (over two-thirds)' : ''}`).join(', ') : 'no jobs'}.`,
@@ -316,7 +344,14 @@ function cli(argv) {
   ])
     .split('\n')
     .filter(Boolean);
-  const summary = summarize({ since, until, prs, login, runs, reverts, flaky, truncated });
+  // Review rounds of merged PRs come from the run records on origin/develop, the PR-body marker as fallback.
+  let records = [];
+  try {
+    records = readRunRecords({ root: process.cwd(), refs: ['origin/develop'] }).map((e) => e.result);
+  } catch (error) {
+    truncated.push(`run records not read (${error.message.split('\n')[0]}), so rounds come from markers only`);
+  }
+  const summary = summarize({ since, until, prs, login, runs, reverts, flaky, truncated, records });
   console.log(format === 'json' ? JSON.stringify(summary, null, 2) : formatMd(summary));
 }
 

@@ -18,8 +18,24 @@
 - Assumptions / unknowns: <or existing pattern; no research needed, because…>
 - Alternatives: <only real trade-offs>
 
-## Implementation / tests / risks
+## Plan
 
-<Small ordered steps tied to AC-n, reuse by file path; happy/empty/error tests.>
+Precedence when documents disagree: Acceptance and non-goals above > this plan > research > the request. The maker
+ticks each item and marks a finished phase heading ✅ in the same commit as the work; a resumed maker starts at the
+first phase without ✅.
+
+### Phase 1: <name> (AC-n)
+
+- Result: <what works after this phase>
+- Files: <path — what changes; reuse existing functions by path>
+- Tests: <happy path, empty state, error case; written first where it fits>
+- Automated verification:
+  - [ ] <command → expected result>
+- Manual verification:
+  - [ ] <what a person or reviewer looks at>
+
+## Risks
+
+<What can break, and how we would notice.>
 
 Changes to AC/non-goals require Rafał's decision, recorded here; never silently rewrite them to match the result.

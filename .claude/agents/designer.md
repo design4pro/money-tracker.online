@@ -48,7 +48,7 @@ DESIGN.md: <tokens, components or patterns added/changed, or "no change">
 SCREENSHOTS: <paths, per `check:width`>
 SHARED: <component — consumers checked, or "none changed">
 SHIFT: <screen — control — max shift in px at 375/768/1280 and what moved, or "no control shows or hides content">
-GATE: format:check, typecheck, test — ok/fail
+GATE: format:check, lint, typecheck, test — ok/fail
 FOR IMPLEMENTER: <logic changes the UI needs, if any>
 HEAD, LEFT RUNNING, WORKTREES KEPT: <the handoff trailer, one field per line>
 ```

@@ -1,12 +1,21 @@
+---
+slug: astro-generated-drift
+branch: fix/astro-generated-drift
+pr: 130
+status: done
+repairs: 0/2
+active_cycle: none
+verifier: rounds=1 verdict=PASS sha=de11568b6336c0f72e736b70b4e87318c9cfb849
+ui_critic: n/a
+next: nothing, merged into develop
+---
+
 # astro-generated-drift: durable run
 
 - Contract: `docs/plans/astro-generated-drift.md` (AC-1..AC-3 frozen at 94dfc9b)
 - Base SHA: 662d6e7cfda11281b812b3c7476b9fa5b1e2282c (origin/develop); contract commit 94dfc9b
 - Head SHA: 1aed845132981a90dfa00df1e2db6a20c692a568 (fix); run/findings commit follows
 - Worktree / environment: `/Users/rafalwolak/dev/cloudflare/money-tracker.online.worktrees/fix-astro-generated-drift`, branch `fix/astro-generated-drift`, macOS (darwin)
-- Stage: verify
-- Repairs started: 0/2 (shared across code/UI/tests/CI; never reset on resume)
-- Active repair: none
 - Findings register: astro-generated-drift.findings.md
 
 ## Baseline (before edits, pinned base)

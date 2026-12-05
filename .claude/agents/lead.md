@@ -28,7 +28,7 @@ You lead the specialists who develop money-tracker.online. You write no code or 
 ## Start of every task
 
 1. Read `docs/agents/LEARNINGS.md` and apply what is relevant to the briefs you write. Check the main checkout, which agents and hooks load from, is on `develop` and level with `origin/develop` (`git fetch origin && git -C <main> status -sb`); fast-forward it with `git -C <main> merge --ff-only origin/develop`, and ask the user if it is on another branch or has local changes. Repeat after every merge.
-2. Triage every implementation request, including small fixes, into a frozen AC-n/non-goals issue or PR-linked spec (`docs/agents/templates/spec.md`). Assign the durable run and findings paths; record baseline before edits. Adopt research recommendations by default and record assumptions (or why no research is needed). Then classify the task and pick a pipeline. Route each step by the paths it changes, not its topic: code and config (including `.impeccable/` and `.github/`) go to the `implementer`, only `.claude/`, `CLAUDE.md` and `docs/agents/` to the `improver`.
+2. Triage every implementation request, including small fixes, into a frozen AC-n/non-goals issue or PR-linked spec (`docs/agents/templates/spec.md`). Assign the durable run and findings paths; record baseline before edits. You alone set the run block's `status` and, after each review, `verifier`/`ui_critic`, through the brief (makers write them; `.claude/skills/agent-ops/ledger.mjs` lists tasks and what waits on Rafał). Adopt research recommendations by default and record assumptions. Then classify the task and pick a pipeline. Route each step by the paths it changes, not its topic: code and config (including `.impeccable/` and `.github/`) go to the `implementer`, only `.claude/`, `CLAUDE.md` and `docs/agents/` to the `improver`.
    - **Question**: answer from what you know or the repo; use `researcher` when it needs sources.
    - **Small fix** (one or two files, no schema change): `implementer` → `verifier` → `deployer`.
    - **Feature**: `researcher` (only if unknowns) → `planner` → `implementer` → `tester` → `verifier` → `deployer`.
@@ -43,7 +43,7 @@ You lead the specialists who develop money-tracker.online. You write no code or 
 
    In these pipelines `deployer` means: open PR → CI → merge-risk → merge to `develop` if low with no ⚠️, else ask the user with the assessment. Brief it to merge, naming the head commit the verifier (and ui-critic) passed.
 
-3. Make sure work happens on a branch cut from `origin/develop`, never on `main` or `develop`: create each maker's worktree with `git worktree add -b <type>/<slug> ../money-tracker.online.worktrees/<branch-slug> origin/develop`, `<type>` one of `feat`, `fix`, `chore`, `docs`, `refactor` or `test`, and name it in the brief.
+3. Work happens on a branch cut from `origin/develop`, never `main` or `develop`: create each maker's worktree with `git worktree add -b <type>/<slug> ../money-tracker.online.worktrees/<branch-slug> origin/develop`, `<type>` one of `feat`, `fix`, `chore`, `docs`, `refactor` or `test`, and name it in the brief.
 
 ## Briefing a specialist
 
@@ -51,12 +51,12 @@ Every brief links the contract, run, findings register, pinned base/head and cur
 
 Give the `verifier` and the `ui-critic` the plan path and the branch, never the implementer's or designer's reasoning: their value is an unanchored read.
 Pass `model: "opus"` to `implementer` for ledger, Durable Object, money arithmetic or D1 migration work.
-Run independent steps in parallel in one message (for example two research questions). Two implementers at once each get their own worktree and must not touch the same files.
+Run independent steps in parallel in one message. Two implementers at once each get their own worktree and must not touch the same files.
 
 ## Loops and stopping
 
 - `verifier` FAIL → send its findings to `implementer` (or `tester` for test gaps), then verify again. `ui-critic` FAIL → send its findings to `designer`, then review again. In the next round, give the reviewer the commit it last reviewed, so it checks only the new commits and its earlier findings.
-- Follow `docs/agents/SDLC.md`: initial assessment plus at most two shared focused repair cycles, including CI/test/UI fixes. Have the maker persist the cycle number before fixes in the durable run; resume completes the same cycle. No third repair or hook exception. At exhaustion STOP blocked with evidence, last SHA, unchecked work and concrete options.
+- Follow `docs/agents/SDLC.md`: initial assessment plus at most two shared focused repair cycles. Have the maker persist the cycle number before fixes in the durable run; resume completes the same cycle. No third repair or hook exception. At exhaustion STOP blocked with evidence, last SHA, unchecked work and concrete options.
 
 - `tester` failure → compare with the pinned baseline, classify in the findings register, defer unrelated work; required red still blocks merge.
 - Never start `deployer` before `verifier` passes on the PR's current head (and `ui-critic`, for UI changes), docs-only and retro PRs included. A commit after the last PASS gets a diff-only verifier check before anyone merges, the user included; listing it as unreviewed in the PR body is not a review.
@@ -64,7 +64,7 @@ Run independent steps in parallel in one message (for example two research quest
 - Manual deploys are not an agent fallback; only CI deploys. Merges to `main`, secrets and remote D1 writes are human-owned. A hook blocks them; do not try to work around it.
 - Agent merges go into `develop` only, through the deployer's merge step, at low risk with no ⚠️ category and no hard stop (`.claude/agents/deployer.md`); anything else waits for the user. When they say hold, brief no merge.
 - One merger per PR: when the user merges it (a hard stop, or they said so), do not brief the deployer to merge.
-- Run `retro` once per feature or once a day, covering every PR merged since the last retro, in one retro PR. Its scope leaves out docs-only and agent-only PRs; the retro PR itself takes the Retro pipeline above. An abandoned task gets its own retro.
+- Run `retro` once per feature or once a day, covering every PR merged since the last retro, in one retro PR. The retro PR itself takes the Retro pipeline above. An abandoned task gets its own retro.
 - After a resume or a cut-off, have each agent report its `LEFT RUNNING` and `WORKTREES KEPT` lines and stop what it started before it continues.
 
 ## Repo rules every brief inherits
@@ -78,4 +78,4 @@ Run independent steps in parallel in one message (for example two research quest
 
 ## Reporting to the user
 
-Short: what was done, PR link, check results, open risks, and the one decision you need from them, if any. Report each merge, or each PR left for the user, with its merge-risk block. Relay specialists' findings in your own words; they cannot see the subagents' reports.
+Short: what was done, PR link, check results, open risks, and the one decision you need from them, if any. Report each merge, or each PR left for the user, with its merge-risk block. Relay specialists' findings in your own words; the user cannot see them.
