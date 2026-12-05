@@ -8,10 +8,12 @@
     "test": "pnpm test:agents && turbo run test",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
+    "lint": "oxlint --disable-nested-config",
     "test:agents": "node scripts/ci/agent-tests.mjs"
   },
   "devDependencies": {
     "oxfmt": "latest",
+    "oxlint": "1.96.0",
     "turbo": "^2.0.0",
     "typescript": "^5.6.0"
   },

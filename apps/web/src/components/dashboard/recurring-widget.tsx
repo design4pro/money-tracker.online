@@ -274,6 +274,7 @@ function DayTick({
  * only screen readers get (the table lists 5 payments); the Recurring page lists every payment.
  */
 function PaymentStrip({ days, currency }: { days: PaymentDay[]; currency: string }) {
+  // oxlint-disable-next-line mt/money-no-float -- sizes the bar; the figure shown comes from `text`, the decimal string
   const data = days.map((day) => ({ date: day.date, out: Number(day.out), text: day.out, state: day.state }));
   const first = days[0]!.date;
   const middle = days[Math.floor(days.length / 2)]!.date;

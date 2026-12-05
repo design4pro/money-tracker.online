@@ -2057,7 +2057,7 @@ describe('goals', () => {
 
   it('refuses shares above 100% per account, wrong currencies and foreign accounts, and frees archived goals', async () => {
     const wallet = await createAccount(alice, { initialBalance: '100' });
-    const euro = await createAccount(alice, { name: 'Euro', currencyCode: 'EUR' });
+    await createAccount(alice, { name: 'Euro', currencyCode: 'EUR' });
     const theirs = await createAccount(bob);
     const a = await goal(alice, { name: 'A' });
     const b = await goal(alice, { name: 'B' });
