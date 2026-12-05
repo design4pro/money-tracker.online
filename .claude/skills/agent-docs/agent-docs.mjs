@@ -249,6 +249,8 @@ for (const [file, archive] of [
     const tag = text.match(TAG)?.[1];
     const line = tag ? text.slice(0, -tag.length - 1) : text;
     const m = line.match(LESSON);
+    if (tag && (heading === null || !line.startsWith('- ')))
+      problem(file, `${at}: ${tag} is on a heading or text line; only lessons take a tag, at the end of the line`);
     if (line.startsWith('## ')) {
       heading = line.slice(3);
       if (heading !== 'all' && !(heading in agents))

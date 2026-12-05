@@ -291,6 +291,8 @@ test('learnings: an [enforce: …] tag ends an active line; two or more refs nee
   fails(tag('[enforce: prose - a reason]'), /line 9: .*prose needs a reason/);
   fails(tag('[enforce: lint — because]'), /line 9: .*only prose takes a reason/);
   fails(tag('[enforce: prose — a [bracket] reason]'), /line 9: .*one \[enforce: …\] tag, at the end/);
+  fails({ [active]: replace('## alpha', '## alpha [enforce: lint]') }, /line 7: \[enforce: lint\] .*only lessons/);
+  fails({ [active]: replace('Header.', 'Header. [enforce: lint]') }, /line 3: \[enforce: lint\] .*only lessons/);
   fails(
     { [archive]: replace('Addressed in #1.', 'Addressed in #1. [enforce: lint]') },
     /LEARNINGS-archive\.md: line 7: `alpha\/old` is archived; drop its \[enforce: …\] tag/,
