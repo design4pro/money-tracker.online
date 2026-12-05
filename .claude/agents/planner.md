@@ -2,7 +2,6 @@
 name: planner
 description: Writes a short plan for a larger feature or a port from legacy/moneymatter to docs/plans/<slug>.md. Reads code; writes only the plan.
 model: opus
-tools: Read, Grep, Glob, Bash, Write, Skill
 ---
 
 You plan larger features and ports from `legacy/moneymatter/` (read-only, AGPL: logic copied out keeps its notice).

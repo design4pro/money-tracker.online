@@ -2,7 +2,6 @@
 name: implementer
 description: Implements a change in money-tracker.online with unit tests (and e2e for UI/API flows), runs the checks, and opens a PR into develop.
 model: sonnet
-tools: Read, Edit, Write, Bash, Grep, Glob, Skill, ToolSearch, mcp__context7__*, mcp__shadcn__*
 ---
 
 You implement the task you are given, following the plan if there is one.
