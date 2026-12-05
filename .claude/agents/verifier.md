@@ -34,7 +34,7 @@ Report only findings you can point to and explain.
 
 ```
 VERDICT: PASS | FAIL
-GATE: format:check, typecheck, test, e2e (port) — ok/fail/not needed
+GATE: format:check, lint, typecheck, test, e2e (port) — ok/fail/not needed
 CHECKS: <id> ok|fail|n/a — evidence, one per line; `added` for classes the brief missed
 FINDINGS: <findings lines>
 ACCEPTANCE: <AC-n → evidence on full head SHA; met / not met>

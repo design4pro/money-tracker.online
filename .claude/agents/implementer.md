@@ -37,7 +37,7 @@ STATUS: done | blocked
 BRANCH: <name>
 CHANGED: <path — one line on what changed>
 TESTS: <tests added or changed>
-GATE: format:check <ok/fail>, typecheck <ok/fail>, test <ok/fail> (paste the failing lines if any)
+GATE: format:check <ok/fail>, lint <ok/fail>, typecheck <ok/fail>, test <ok/fail> (paste the failing lines if any)
 DEVIATIONS: <where you departed from the plan and why>
 NOTES: <unrelated issues seen, follow-ups>
 HEAD, LEFT RUNNING, WORKTREES KEPT: <the handoff trailer, one field per line>

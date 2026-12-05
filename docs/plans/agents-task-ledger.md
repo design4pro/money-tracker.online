@@ -155,7 +155,7 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
   - [x] no sentence in `planner.md` or `implementer.md` still describes the numbered `## Steps` format
   - [x] the template skeleton matches the phase format this plan uses
 
-### Phase 2: `pnpm lint` in every spelled-out gate (AC-5)
+### Phase 2: `pnpm lint` in every spelled-out gate (AC-5) ✅
 
 - Result: one gate definition with lint; every other mention links to it or repeats it exactly.
 - Files:
@@ -168,10 +168,10 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
   - Out of scope, registered (F-1, F-2): root `README.md` lines 32 and 167; `deploy-staging.yml` and
     `deploy-production.yml` gates without lint.
 - Automated verification:
-  - [ ] `grep -rn "format:check" CLAUDE.md .claude/agents .claude/skills/agent-handoff docs/agents/*.md docs/agents/templates` → every gate command or gate result line also names `lint`
-  - [ ] `node .claude/skills/agent-docs/agent-docs.mjs --check` → ok
+  - [x] `grep -rn "format:check" CLAUDE.md .claude/agents .claude/skills/agent-handoff docs/agents/*.md docs/agents/templates` → every gate command or gate result line also names `lint`
+  - [x] `node .claude/skills/agent-docs/agent-docs.mjs --check` → ok
 - Manual verification:
-  - [ ] `CLAUDE.md` still reads as one bullet inside its `<important if>` block
+  - [x] `CLAUDE.md` still reads as one bullet inside its `<important if>` block
 
 ### Phase 3: archive the lessons oxlint now enforces (AC-6)
 

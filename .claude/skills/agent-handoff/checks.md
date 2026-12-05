@@ -5,7 +5,7 @@ Pin and run the required baseline before edits (SDLC.md). Reviewers run each lis
 ## check:gate
 
 - When: every change. By: implementer, tester, designer (`@mt/web` only), verifier, deployer.
-- Run: `pnpm format:check && pnpm typecheck && pnpm test`. Reviewers, and anyone after merging a base branch, add
+- Run: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`. Reviewers, and anyone after merging a base branch, add
   `--force` to typecheck and test: turbo replays cached results across checkouts.
 - Evidence: pinned base/head SHA, environment, each command result/log and failing lines; final PASS must match current head.
 
