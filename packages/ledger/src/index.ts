@@ -10,7 +10,17 @@ export {
 } from './bulk';
 export { rebuildBalances } from './balances';
 export { setTransactionLabels, tagStatements, whenTransactionExists } from './labels';
-export { ledgerStats, withCasSet, type CasSetPlan } from './cas';
+export {
+  abortUnless,
+  isBatchAbort,
+  ledgerStats,
+  whenLedgerEmpty,
+  whenVersionsHold,
+  withCasSet,
+  type CasGuard,
+  type CasSetPlan,
+} from './cas';
+export { importTransactions, MAX_IMPORT_ROWS, type ImportTransactionRow, type ImportTransactionsInput } from './import';
 export { ConcurrencyError, ConflictError, NotFoundError, ValidationError } from './errors';
 export { checkInvariant, type InvariantReport } from './invariant';
 export {
