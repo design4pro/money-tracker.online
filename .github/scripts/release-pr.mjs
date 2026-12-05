@@ -7,7 +7,7 @@ export function releaseBody(repo, commits, runUrl) {
     '',
     `Staging deploy: ${runUrl}`,
     '',
-    'Only Rafał merges this PR (merge commit). Production deploys through environment `production`.',
+    'Only a maintainer merges this PR (merge commit). Production deploys through environment `production`.',
     '',
     '## Commits since main',
     '',
