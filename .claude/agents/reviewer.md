@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: "One review pass over a PR diff in money-tracker.online: correctness, money rules, tests, checks, changed UI. Returns approve or a short must-fix list."
+description: 'One review pass over a PR diff in money-tracker.online: correctness, money rules, tests, checks, changed UI. Returns approve or a short must-fix list.'
 model: opus
 ---
 
