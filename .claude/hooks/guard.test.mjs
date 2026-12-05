@@ -15,6 +15,7 @@ const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'guard-test-')));
 const MAIN = join(tmp, 'main');
 const FEAT = join(tmp, 'feat');
 const STAGING = join(tmp, 'staging');
+const DEVELOP = join(tmp, 'develop');
 const NOREPO = join(tmp, 'norepo');
 const WT = join(tmp, 'wt');
 const DETACHED = join(tmp, 'detached');
@@ -23,6 +24,7 @@ for (const [dir, branch] of [
   [MAIN, 'main'],
   [FEAT, 'feature'],
   [STAGING, 'staging'],
+  [DEVELOP, 'develop'],
 ]) {
   mkdirSync(dir);
   const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args]);
@@ -105,7 +107,7 @@ const fakeGh = () => {
   };
   if (cmd === 'pr' && sub === 'view' && n === '17') return console.log('not json');
   if (cmd !== 'pr' || sub !== 'view' || !(n in PRS)) process.exit(1);
-  const pr = { baseRefName: 'staging', headRefOid: sha, files: [file('apps/web/src/x.tsx')], comments: [note('low')] };
+  const pr = { baseRefName: 'develop', headRefOid: sha, files: [file('apps/web/src/x.tsx')], comments: [note('low')] };
   Object.assign(pr, PRS[n]);
   console.log(JSON.stringify({ changedFiles: pr.files.length, ...pr }));
 };
@@ -127,7 +129,7 @@ const PIPE = 'Piping a push';
 const SHELL_MERGE = 'gh merges and approvals inside sh -c or eval are blocked.';
 const MERGE = 'Merge gate: agents run only';
 const MERGE_FLAG = 'Merge gate: --admin, --auto';
-const MERGE_BASE = 'agents merge only into staging';
+const MERGE_BASE = 'agents merge only into develop';
 const MERGE_RISK = 'is not "low warn=0" for head';
 const MERGE_HEAD = 'is not the head';
 const MERGE_STOP = 'is a hard stop';
@@ -154,12 +156,24 @@ const GH_ADMIN = "is not on the guard's list of reviewed gh commands";
 const GH_TOKEN = 'Printing the gh token is blocked.';
 const API_WRITE = 'gh api writes are for the user: agents call gh api as a GET';
 const SECRET = 'Reading secret files';
-const ISOLATION = 'Worktree isolation branches from main.';
 const PIPE_MAIN = 'Piping into sh, bash, zsh or xargs git is blocked in a primary checkout';
 // Every reason for an action that is the user's, and the crash reason, ends with this line.
 const USER_RUN = 'You can run it yourself with `! <command>`';
 const USER_ONLY = new Set([
-  ...[FORCE, TO_MAIN, TO_STAGING, ON_MAIN, ON_STAGING, ALL, PUSH_DELETE, BRANCH_D, WT_FORCE, DISCARD],
+  ...[
+    'Pushing to develop is blocked.',
+    'is on develop, or its branch cannot be read',
+    FORCE,
+    TO_MAIN,
+    TO_STAGING,
+    ON_MAIN,
+    ON_STAGING,
+    ALL,
+    PUSH_DELETE,
+    BRANCH_D,
+    WT_FORCE,
+    DISCARD,
+  ],
   ...[MERGE, MERGE_FLAG, MERGE_BASE, MERGE_RISK, MERGE_HEAD, MERGE_STOP, MERGE_FILES, MERGE_GH],
   ...[APPROVE, GH_API, GH_ALIAS, GH_BASE, GH_WRITE, GRAPHQL, GH_ADMIN, GH_TOKEN, API_WRITE],
   ...[DEPLOY, SECRETS, D1, DEPLOY_SCRIPT, WRANGLER_DELETE, SECRET, PIPE_MAIN, FAILED, USER_RUN],
@@ -825,16 +839,18 @@ const cases = [
     'node .claude/skills/agent-docs/worktrees.mjs --gh',
     'node .claude/skills/agent-ops/metrics.mjs --since 2026-12-03 --format md',
   ].map((cmd) => [WT, cmd, null]),
-  // The Agent tool: worktree isolation is blocked; other Agent calls pass.
+  // WorktreeCreate now owns safe isolation from develop outside the checkout.
   [
     FEAT,
     raw(JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'implementer', isolation: 'worktree' } })),
-    ISOLATION,
+    null,
+    FIXED, // WorktreeCreate controls the base and path.
   ],
   [
     FEAT,
     raw(JSON.stringify({ tool_name: 'Task', tool_input: { subagent_type: 'implementer', isolation: 'worktree' } })),
-    ISOLATION,
+    null,
+    FIXED, // WorktreeCreate controls the base and path.
   ],
   [
     FEAT,
@@ -842,6 +858,9 @@ const cases = [
     null,
   ],
   [FEAT, raw(JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'verifier', isolation: null } })), null],
+  [FEAT, 'git push origin develop', 'Pushing to develop is blocked.'],
+  [FEAT, 'git push origin HEAD:refs/heads/develop', 'Pushing to develop is blocked.'],
+  [DEVELOP, 'git push', 'is on develop, or its branch cannot be read'],
   // Text in a single-quoted string or a quoted heredoc body (<<'EOF', <<"EOF", <<\EOF) is data: PR bodies, comments
   // and commit messages that name a blocked command pass. The same commands block when they run: in an unquoted $(…),
   // in a heredoc (quoted or not) piped to sh, or in an unquoted heredoc whose lines the guard still reads.
@@ -1060,7 +1079,9 @@ const runHook = (hook, cwd, command) =>
     env: { ...process.env, PATH: `${BIN}:${process.env.PATH}` },
   });
 const where = (cwd) =>
-  ({ [MAIN]: 'main', [FEAT]: 'feat', [STAGING]: 'staging', [WT]: 'wt', [DETACHED]: 'detached' })[cwd] ?? 'norepo';
+  ({ [MAIN]: 'main', [FEAT]: 'feat', [STAGING]: 'staging', [DEVELOP]: 'develop', [WT]: 'wt', [DETACHED]: 'detached' })[
+    cwd
+  ] ?? 'norepo';
 const label = (command) => {
   const text = typeof command === 'string' ? command : `raw ${JSON.stringify(command.input)}`;
   return JSON.stringify(text.length > 80 ? `${text.slice(0, 80)}...` : text);

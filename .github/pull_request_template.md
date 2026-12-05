@@ -2,6 +2,10 @@
 
 <!-- One or two sentences. Link the issue: Closes #123 -->
 
+## Branch and deploy
+
+<!-- Feature PR: develop. Release PR: develop -> main, generated after staging deploy; only Rafał merges. -->
+
 ## Checklist
 
 ### Tests

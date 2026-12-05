@@ -14,8 +14,8 @@ Both scripts only read: every command goes through `execFileSync` with a fixed a
 node .claude/skills/agent-ops/metrics.mjs --since <YYYY-MM-DD> [--until <YYYY-MM-DD>] [--format md|json] [--flaky] [--max-runs <n>]
 ```
 
-Run it from a checkout with `origin/staging` fetched. It reads merged PRs (`gh pr list`), `ci.yml` runs and their jobs
-(`gh run list`, `gh run view`), the gh login (`gh api user`), and reverts (`git log origin/staging`). Each run's job
+Run it from a checkout with `origin/develop` fetched. It reads merged PRs (`gh pr list`), `ci.yml` runs and their jobs
+(`gh run list`, `gh run view`), the gh login (`gh api user`), and reverts (`git log origin/develop`). Each run's job
 timeouts come from `ci.yml` at its head commit. `--flaky` also reads the logs of green e2e jobs, one call per job.
 
 The md output is the retro's `- Metrics:` field, ready to paste before `- Lessons:`:

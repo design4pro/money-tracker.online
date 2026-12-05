@@ -22,7 +22,7 @@ Your role's row in `briefs.md` lists the fields your brief needs. If one is miss
 - **Existing branches.** Before you commit to or push a branch that already exists, run `git worktree list`: if
   another worktree holds the branch, work there or on a new branch, never on a detached tip. Then run
   `gh pr list --head <branch> --state all`: if its PR is merged or closed, push nothing there; cut a new branch from
-  `origin/staging` and report it.
+  `origin/develop` and report it.
 - **Secrets.** Never print or list secret files; ask the user for key names.
 - **Docs.** Format the docs you edit with `pnpm format` (oxfmt), then `pnpm format:check`.
 - **Long runs.** On a long review, append findings to a scratchpad file as you go, so a cut-off run can resume.

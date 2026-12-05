@@ -3,17 +3,17 @@
 // them up. It changes nothing: it runs only `git --version`, `worktree list`, `status`, `merge-base`, `rev-list`,
 // `log`, `gh pr list` and `lsof`, each through execFileSync with a fixed argument array; the user decides what to run.
 //   node .claude/skills/agent-docs/worktrees.mjs [--gh] [--base <ref>]
-// --gh adds each branch's PR state; --base is the branch merges land in (default origin/staging). A branch counts as
+// --gh adds each branch's PR state; --base is the branch merges land in (default origin/develop). A branch counts as
 // merged only on evidence beyond ancestry: a merge commit brought its tip into the base (the tip is an ancestor of the
 // base but off its first-parent line), or, with --gh, its PR merged at that tip. A tip on the first-parent line is a
 // branch cut from the base with no commits of its own, kept as fresh even after the base moves on.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { join, sep, dirname } from 'node:path';
 
 const args = process.argv.slice(2);
 const withGh = args.includes('--gh');
-const base = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'origin/staging';
+const base = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'origin/develop';
 const PORTS = '5180-5229';
 
 /** Runs a command; returns its stdout, or null with the reason when it fails or is missing. */
@@ -116,11 +116,13 @@ const baseSha = git(['log', '-1', '--format=%H', '--end-of-options', base])?.tri
 const firstParents = baseSha && git(['rev-list', '--first-parent', '--end-of-options', baseSha]);
 const mainline = new Set(firstParents?.split('\n'));
 
+const canonical = join(dirname(all[0].path), 'money-tracker.online.worktrees');
 const lines = [];
 const commands = { kill: [], remove: [], branch: [], prune: [], keep: [] };
 const removable = new Set();
 for (const wt of listed) {
   const facts = [wt.branch ?? 'detached'];
+  facts.push(dirname(wt.path) === canonical ? 'sibling' : 'legacy location');
   let keep = null;
   if (wt.prunable) {
     facts.push('directory missing');

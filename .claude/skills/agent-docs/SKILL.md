@@ -70,8 +70,8 @@ typo in a built-in tool name (`Reed`) passes the lint, and agents in subdirector
 node .claude/skills/agent-docs/worktrees.mjs [--gh]
 ```
 
-Needs git 2.36 or later. It lists every worktree except the main checkout and the one you run it from: branch or
-`detached`; `merged`, `fresh` or `open` against `origin/staging` (`--gh` adds the PR state); uncommitted paths;
+Needs git 2.36 or later. It labels sibling vs legacy locations under `../money-tracker.online.worktrees/` and lists every worktree except the main checkout and the one you run it from: branch or
+`detached`; `merged`, `fresh` or `open` against `origin/develop` (`--gh` adds the PR state); uncommitted paths;
 `locked`; the `review-env` owner role; the last commit date. `merged` needs evidence beyond ancestry: a merge commit
 brought the branch tip into the base, or (`--gh`) its PR merged at that tip. A tip on the base's first-parent line is
 `fresh`, a branch cut from the base with no commits of its own, and is kept even after the base moves on. Then the

@@ -8,11 +8,11 @@ description: One command that gives a reviewer or designer a running copy of a b
 From any checkout of this repo (the script only creates the worktree; `--seed` runs the seed in it):
 
 ```sh
-node .claude/skills/review-env/review-env.mjs up <ref> <role> --path <scratchpad>/wt-<role>-<tag> --seed [--extreme]
+node .claude/skills/review-env/review-env.mjs up <ref> <role> --path ../money-tracker.online.worktrees/<branch-slug>-<role>-<tag> --seed [--extreme]
 ```
 
 - `<ref>`: what to run, e.g. `origin/feat/budget`. `<role>`: `designer`, `ui-critic`, `tester`, `verifier` (picks the port range, see `dev-port`). `--port <n>` when the lead gave you one; if something already answers there, you get a free port instead, so read `URL`.
-- `--path`: the brief's path, else a new one of your own. Without it the worktree goes under the system temp folder, with a random suffix.
+- `--path`: the brief's direct child of the primary checkout's sibling `../money-tracker.online.worktrees/`. Without it a branch/role slug plus random suffix goes there. In-repo and symlinked paths are refused. Existing legacy worktrees stay untouched.
 - It prints `WORKTREE`, `URL`, and, with `--seed`, JSON with `email`, `password` and `storageState`. The password is throwaway. e2e against this server, from `WORKTREE`: `E2E_REUSE_SERVER=1 E2E_PORT=<port from URL> pnpm -F @mt/web e2e e2e/<name>.spec.ts`.
 - Use only worktrees and servers you created. `up` writes an owner marker into each worktree it creates and refuses any other existing path, including a path it made for another role. Run `up` again on your own path for a follow-up round: it moves the worktree to the new commit and restarts the server, and the install is quick.
 - When you are done: `node .claude/skills/review-env/review-env.mjs down <path>`. This stops the server and removes the worktree, and only for a path `up` created. Add `--keep-worktree` to stop only the server.
@@ -22,7 +22,7 @@ What it does, so you do not repeat it by hand: `git worktree add --detach`, copi
 ## Seed data
 
 `--seed` runs `seed.mts` from `WORKTREE`, so the data is the PR branch's. To run it alone against a server you started,
-run the copy in your own worktree on the PR branch, never the main checkout's, which seeds `staging`'s data:
+run the copy in your own worktree on the PR branch, never the main checkout's, which seeds `develop`'s local data:
 
 ```sh
 node <WORKTREE>/.claude/skills/review-env/seed.mts <url> [--out <dir>] [--extreme]

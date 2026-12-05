@@ -18,7 +18,7 @@ const git = (...args) =>
   execFileSync('git', ['-C', MAIN, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' });
 const state = () => git('worktree', 'list', '--porcelain') + git('for-each-ref', 'refs/heads');
 const lister = (opts = {}, ...args) =>
-  execFileSync(process.execPath, [SCRIPT, '--base', 'staging', ...args], { cwd: MAIN, encoding: 'utf8', ...opts });
+  execFileSync(process.execPath, [SCRIPT, '--base', 'develop', ...args], { cwd: MAIN, encoding: 'utf8', ...opts });
 
 let server;
 let port;
@@ -37,11 +37,11 @@ async function freePort() {
 
 before(async () => {
   mkdirSync(MAIN);
-  git('init', '-q', '-b', 'staging');
+  git('init', '-q', '-b', 'develop');
   writeFileSync(join(MAIN, '.gitignore'), '.design-review/\n');
   git('add', '.gitignore');
   git('commit', '-q', '-m', 'init');
-  // Branches merged into staging, one each for a clean, a dirty and a spaced worktree.
+  // Branches merged into develop, one each for a clean, a dirty and a spaced worktree.
   for (const branch of ['merged-clean', 'merged-dirty', 'merged space']) {
     const name = branch.replace(' ', '-');
     git('branch', name);
@@ -128,13 +128,16 @@ test('classifies each worktree and prints commands without running them', () => 
   assert.match(commands, /^git branch -d -- -dash$/m, 'a branch starting with - comes after --');
   assert.match(commands, new RegExp(`^keep — ${wt('merged-dirty')} — 1 uncommitted path$`, 'm'));
   assert.match(commands, new RegExp(`^keep — ${wt('open')} — branch not merged$`, 'm'));
-  assert.match(commands, new RegExp(`^keep — ${wt('fresh')} — fresh, no commits of its own on staging$`, 'm'));
-  assert.match(out, new RegExp(`^${wt('fresh')}  fresh, fresh, dirty 0,`, 'm'));
+  assert.match(commands, new RegExp(`^keep — ${wt('fresh')} — fresh, no commits of its own on develop$`, 'm'));
+  assert.match(out, new RegExp(`^${wt('fresh')}  fresh, legacy location, fresh, dirty 0,`, 'm'));
   assert.match(commands, new RegExp(`^keep — ${wt('detached')} — detached$`, 'm'));
   assert.match(commands, new RegExp(`^keep — ${wt('locked')} — locked$`, 'm'));
   assert.match(commands, new RegExp(`^node .claude/skills/review-env/review-env.mjs down ${wt('review')}$`, 'm'));
   assert.match(commands, /^git worktree prune$/m, 'a worktree whose directory is gone');
-  assert.match(out, new RegExp(`^${wt('review')}  detached, dirty 0, review-env verifier, last commit `, 'm'));
+  assert.match(
+    out,
+    new RegExp(`^${wt('review')}  detached, legacy location, dirty 0, review-env verifier, last commit `, 'm'),
+  );
   assert.doesNotMatch(commands, /git (branch -d --|worktree remove) .*(open|fresh|locked|merged-dirty)$/m);
 });
 
@@ -159,7 +162,7 @@ test('without gh or lsof on PATH, --gh reports the PR state as unknown and serve
   mkdirSync(bin, { recursive: true });
   symlinkSync(execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim(), join(bin, 'git'));
   const out = lister({ env: { ...process.env, PATH: bin } }, '--gh');
-  assert.match(out, new RegExp(`^${wt('open')}  open, open, PR unknown`, 'm'));
+  assert.match(out, new RegExp(`^${wt('open')}  open, legacy location, open, PR unknown`, 'm'));
   assert.match(out, /^servers: not checked \(no lsof\)$/m);
 });
 
@@ -180,7 +183,7 @@ esac
   chmodSync(join(bin, 'gh'), 0o755);
   const out = lister({ env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }, '--gh');
   const commands = out.slice(out.indexOf('Commands for the user'));
-  assert.match(out, new RegExp(`^${wt('fresh')}  fresh, merged, PR #7 MERGED,`, 'm'));
+  assert.match(out, new RegExp(`^${wt('fresh')}  fresh, legacy location, merged, PR #7 MERGED,`, 'm'));
   assert.match(commands, new RegExp(`^git worktree remove ${wt('fresh')}$`, 'm'));
   assert.match(commands, new RegExp(`^keep — ${wt('merged-clean')} — PR open$`, 'm'));
 });

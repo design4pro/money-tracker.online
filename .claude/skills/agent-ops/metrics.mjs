@@ -212,7 +212,7 @@ export function formatMd(s) {
   for (const f of s.ci.failures) causes.set(f.cause, (causes.get(f.cause) ?? 0) + 1);
   const lines = [
     `- Metrics: ${s.window.since}..${s.window.until} (\`node .claude/skills/agent-ops/metrics.mjs\`)`,
-    `  - PRs merged into staging: ${s.prs}; release PRs into main (not counted below): ${list(s.releases ?? [])}. Review rounds (verifier): median ${s.rounds.medianVerifier ?? 'n/a'}, max ${s.rounds.maxVerifier ?? 'n/a'}; not recorded: ${list(s.rounds.notRecorded)}${s.rounds.malformed.length ? `; malformed: ${list(s.rounds.malformed)}` : ''}.`,
+    `  - PRs merged into develop: ${s.prs}; release PRs into main (not counted below): ${list(s.releases ?? [])}. Review rounds (verifier): median ${s.rounds.medianVerifier ?? 'n/a'}, max ${s.rounds.maxVerifier ?? 'n/a'}; not recorded: ${list(s.rounds.notRecorded)}${s.rounds.malformed.length ? `; malformed: ${list(s.rounds.malformed)}` : ''}.`,
     `  - Merge risk: low ${s.risk.low}, medium ${s.risk.medium}, high ${s.risk.high}, none ${s.riskNone}; warn > 0: ${list(s.riskWarn)}. Time to merge: median ${h(s.hoursToMerge.median)}, max ${h(s.hoursToMerge.max)}.`,
     `  - CI (ci.yml): ${s.ci.runs} runs, ${s.ci.failures.length} failed${s.ci.failures.length ? `: ${[...causes].map(([c, n]) => `${c} ${n}`).join(', ')}` : ''}.`,
     `  - Slowest run per job against its timeout: ${s.jobs.length ? s.jobs.map((j) => `${j.name} ${j.minutes.toFixed(1)}/${j.timeout} min${j.over ? ' (over two-thirds)' : ''}`).join(', ') : 'no jobs'}.`,
@@ -308,7 +308,7 @@ function cli(argv) {
   }
   const reverts = run('git', [
     'log',
-    'origin/staging',
+    'origin/develop',
     `--since=${since}T00:00:00`,
     `--until=${until}T23:59:59`,
     '--grep=^Revert',

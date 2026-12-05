@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // PreToolUse guard for Bash and Agent: blocks what only the user may do (production deploys and secrets, remote
-// production D1, pushes to main or staging, force pushes and remote branch deletes, PR merges outside the gate,
+// production D1, pushes to main, develop or frozen staging, force pushes and remote branch deletes, PR merges outside the gate,
 // destructive git in a primary checkout, wrangler deletes, gh commands off its reviewed list, secret file reads) and
-// Agent calls with worktree isolation. It is a guardrail against mistakes, not a sandbox: see "Known limits" in
+// unsafe agent operations. It is a guardrail against mistakes, not a sandbox: see "Known limits" in
 // docs/agents/README.md. Exit code 2 blocks the call and shows the reason to the agent. Any error inside the hook also
 // blocks.
 import { execFileSync } from 'node:child_process';
@@ -27,13 +27,7 @@ try {
     }),
   );
 
-  // Agent worktree isolation branches from the default branch (main), not origin/staging. An Agent call has no command,
-  // so the checks below pass it.
-  if (/^(Agent|Task)$/.test(input?.tool_name) && /worktree/i.test(String(input?.tool_input?.isolation ?? '')))
-    block(
-      'Worktree isolation branches from main. Create the worktree with `git worktree add -b <branch> <path> origin/staging` and name it in the brief.',
-    );
-
+  // WorktreeCreate selects origin/develop and a sibling path for Agent/Task isolation.
   const command = input?.tool_input?.command ?? '';
   const cwd = input?.cwd || process.cwd();
 
@@ -502,7 +496,7 @@ try {
     return out;
   }
 
-  // Agents may merge only a PR into staging, with the plain command and --match-head-commit <head> alone in its Bash call,
+  // Agents may merge only a PR into develop, with the plain command and --match-head-commit <head> alone in its Bash call,
   // no hard-stop file, and a "low warn=0" merge-risk comment for the head commit by the gh user
   // (.claude/skills/merge-risk). Anything else is blocked.
   const MERGE_FORM =
@@ -545,8 +539,8 @@ try {
       const me = gh('api', 'user').login;
       if (!me || typeof me !== 'string' || !/^[0-9a-f]{40}$/.test(pr.headRefOid))
         throw new Error('no gh login or head SHA');
-      if (pr.baseRefName !== 'staging')
-        return `Merge gate: PR #${form[1]} targets ${pr.baseRefName}; agents merge only into staging. The user merges it.`;
+      if (pr.baseRefName !== 'develop')
+        return `Merge gate: PR #${form[1]} targets ${pr.baseRefName}; agents merge only into develop. The user merges it.`;
       if (heads[0] !== pr.headRefOid)
         return `Merge gate: --match-head-commit ${heads[0]} is not the head ${pr.headRefOid}. Assess the head commit.`;
       if (pr.files.length !== pr.changedFiles)
@@ -696,7 +690,7 @@ try {
     const plain = [...t.slice(i + 1), ...args, ...loose]
       .flatMap((a) => a.split(/\s+/))
       .filter((a) => !a.startsWith('-'));
-    const target = plain.map((a) => /(^|:)(refs\/)?(heads\/)?(main|staging)$/.exec(a)?.[4]).find(Boolean);
+    const target = plain.map((a) => /(^|:)(refs\/)?(heads\/)?(main|develop|staging)$/.exec(a)?.[4]).find(Boolean);
     if (target) return user(`Pushing to ${target} is blocked. Push the feature branch and open a PR.`);
     if (refs.some((a) => /[$`{]/.test(a)))
       return 'A refspec built at run time ($, a backtick or {…}) is blocked. Write the branch name.';
@@ -709,7 +703,7 @@ try {
     const pushesCurrent =
       refs.length < 2 || loose.length < 2 || plain.some((a) => /^(head|@)(:|$)/i.test(a) || /[$`]/.test(a));
     const branch = pushesCurrent ? currentBranch(dir, gitDir) : '';
-    if (/^(main|staging)$/.test(branch))
+    if (/^(main|develop|staging)$/.test(branch))
       return user(
         `${dir} is on ${branch}, or its branch cannot be read (cd is not followed; git -C is). Push the branch by name: git push -u origin <branch>.`,
       );

@@ -11,9 +11,9 @@ name: Deploy staging
 # reads against the staging allowlists and the reviewed config keys below (the list is above CHECK_DEPLOY_CONFIG).
 #
 # Not covered:
-# - this workflow file itself. It comes from the pushed commit, so a pull request merged into `staging` can change the
+# - this workflow file itself. It comes from the pushed commit, so a pull request merged into `develop` can change the
 #   checks, the allowlists or the deploy steps along with everything else. Mitigate it outside the file: a CODEOWNERS
-#   entry for .github/ with code owner review required on `staging`, or required reviewers on the GitHub environment
+#   entry for .github/ with code owner review required on `develop`, or required reviewers on the GitHub environment
 #   `staging` (see README.md, Staging);
 # - what the deployed code does once it runs on staging, the SQL in the D1 migrations, the contents of the uploaded
 #   assets, and the dependencies npm resolves for the pinned wrangler (they are not locked).
@@ -25,7 +25,8 @@ name: Deploy staging
 
 on:
   push:
-    branches: [staging]
+    # Remove staging after the develop cutover; keep it only during the transition.
+    branches: [develop, staging]
   workflow_dispatch:
 
 concurrency:
@@ -39,9 +40,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -50,14 +51,14 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-  # Mirrors the e2e job in ci.yml, so a direct push to staging is not deployed without it.
+  # Mirrors the e2e job in ci.yml, so a direct push to develop is not deployed without it.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -67,7 +68,7 @@ jobs:
       - run: cp apps/api/.dev.vars.example apps/api/.dev.vars
       - run: pnpm -F @mt/web e2e
       - run: pnpm -F @mt/site e2e
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: playwright-report
@@ -77,15 +78,15 @@ jobs:
   # Runs the repository's code (install scripts, vite.config.ts, astro.config.mjs, the API bundling) without an
   # environment or secrets, and hands the deploy job only the build outputs.
   build:
-    if: github.ref == 'refs/heads/staging'
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -104,7 +105,7 @@ jobs:
       - name: Bundle API (staging)
         run: pnpm -F @mt/api exec wrangler deploy --env staging --dry-run --outdir dist
       # Hidden files are kept for the .assetsignore files in the asset directories.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: staging-build
           path: |
@@ -118,8 +119,8 @@ jobs:
 
   deploy:
     needs: [check, e2e, build]
-    # Only the staging branch deploys, also for runs started by hand.
-    if: github.ref == 'refs/heads/staging'
+    # Only the develop (or transitional staging) branch deploys, also for runs started by hand.
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -440,7 +441,7 @@ jobs:
             exit 1
           fi
       # Pinned here, not read from .nvmrc, so nothing outside this file picks the runtime of the token-bearing steps.
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24.22.1
       # Installed outside the checkout, so no .npmrc or lockfile of the repository applies. Install scripts are skipped:
@@ -457,10 +458,10 @@ jobs:
             exit 1
           fi
       # The migrations SQL and the API's wrangler.jsonc come from the checkout; nothing in it is run.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: staging-build
           path: ${{ runner.temp }}/build

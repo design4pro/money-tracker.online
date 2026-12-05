@@ -19,7 +19,7 @@ table by `node .claude/skills/agent-docs/agent-docs.mjs --write`; edit those, no
 | `tester`      | sonnet | Read, Edit, Write, Bash, Grep, Glob, Skill, TodoWrite, ToolSearch, Monitor, TaskStop | context7 (T0), playwright (T0/T1, 22 tools)                   | Unit (vitest, workers pool) and e2e (Playwright) tests; running the full check gate    | tests                                        |
 | `verifier`    | opus   | Read, Grep, Glob, Bash, Skill, ToolSearch                                            | context7 (T0)                                                 | Independent review of the diff against the plan and repo rules; pass/fail              | nothing                                      |
 | `ui-critic`   | opus   | Read, Write, Bash, Grep, Glob, Skill, ToolSearch, Monitor, TaskStop                  | playwright (T0/T1, 22 tools)                                  | Independent design review of the rendered UI (phone/desktop, light/dark); pass/fail    | `.design-review/` only                       |
-| `deployer`    | sonnet | Read, Bash, Grep, Glob, Skill, ToolSearch, Monitor, TaskStop                         | sentry (T0, 5 tools)                                          | Commit, push, open the PR, watch CI, score merge risk, merge low-risk PRs to staging   | git, PRs, staging                            |
+| `deployer`    | sonnet | Read, Bash, Grep, Glob, Skill, ToolSearch, Monitor, TaskStop                         | sentry (T0, 5 tools)                                          | Commit, push, open the PR, watch CI, score merge risk, merge low-risk PRs to develop   | git, PRs, develop                            |
 | `retro`       | sonnet | Read, Grep, Glob, Bash, Write, Edit                                                  | none                                                          | Retrospective per feature or per day of merged PRs; updates `docs/agents/LEARNINGS.md` | `docs/agents/retros/`, `LEARNINGS*.md`       |
 | `improver`    | opus   | Read, Grep, Glob, Edit, Write, Bash, Skill                                           | none                                                          | Repeated lessons into `.claude/`, `CLAUDE.md` or `docs/agents/` changes only (own PR)  | `.claude/**`, `CLAUDE.md`, `docs/agents/`    |
 
@@ -35,12 +35,12 @@ table by `node .claude/skills/agent-docs/agent-docs.mjs --write`; edit those, no
 - UI change: `designer` shapes after `planner`, polishes after `implementer`; `ui-critic` runs next to `verifier`.
 - Small visual fix: `designer` → `ui-critic` + `verifier` → `deployer`.
 - Design pass: `ui-critic` full review → `designer` → `ui-critic`.
-- `deployer` in a pipeline: open PR → CI → merge-risk → merge to `staging` if low with no ⚠️, else the lead asks you
+- `deployer` in a pipeline: open PR → CI → merge-risk → merge to `develop` if low with no ⚠️, else the lead asks you
   with the assessment. The lead reports each merge with its risk block.
-- Branches: cut from `origin/staging`, PRs target `staging`. Merging into `staging` deploys staging through GitHub
-  Actions; the hook blocks agent pushes to `staging`. `main` only receives PRs from `staging`.
-- Release: `deployer` checks staging (smoke e2e; Sentry, or `not wired` until an app reports to it) and opens the
-  `staging` → `main` PR; you merge it with a merge commit, and production is run by you.
+- Branches: cut from `origin/develop`, PRs target `develop`. Merging into `develop` deploys staging through GitHub
+  Actions; the hook blocks agent pushes to `develop`. `main` only receives the automatic release PR from `develop`.
+- Release: `deployer` checks staging (smoke e2e; Sentry, or `not wired` until an app reports to it) and checks the
+  automatic `develop` → `main` PR; only Rafał merges it with a merge commit, triggering `deploy-production.yml` through environment `production`.
 - After merges: one `retro` per feature or per day, covering all PRs merged since the last one, in one PR. No retro
   for docs-only or agent-only PRs. The retro PR goes `retro` → `verifier` (facts and `LEARNINGS.md` format) →
   `deployer` gated merge, like any other PR; only you can waive a review, and then you merge. When a lesson repeats:
@@ -70,8 +70,7 @@ approvals and every PR merge except the gated one below. It also blocks, in your
   `busybox`, `eval`, `source`, `.` and the like) is any of its words, whatever wrapper runs it, unless the stage
   starts with a filter that runs nothing (`grep`, `head`, `tail`, `wc`, `cut`, `tr`, `uniq`, `jq`, `cat`, `column`,
   `nl`) and holds no substitution;
-- `isolation: "worktree"` on the Agent tool, which branches from `main`: the lead creates worktrees from
-  `origin/staging` instead. This takes effect once the `Agent|Task` matcher below is applied.
+- `WorktreeCreate` routes `claude --worktree` and subagent isolation to the sibling worktree folder from `origin/develop`. `WorktreeRemove` retains all worktrees for owner cleanup; it never deletes files or branches.
 
 Text in single quotes, and a heredoc with a quoted delimiter (`<<'EOF'`) that does not feed a shell, is data: a PR body
 or commit message may name a blocked command. Double quotes, unquoted heredocs, `$(…)` and backticks are still read.
@@ -110,13 +109,13 @@ binds you too. After a change to them, run `check:permissions` (`.claude/skills/
 
 ## Agent merges
 
-Agents merge into `staging` only, and only at low merge risk with no ⚠️ category. The `deployer` merges when the
+Agents merge into `develop` only, and only at low merge risk with no ⚠️ category. The `deployer` merges when the
 lead's brief says so, after CI is green and the verifier (and the ui-critic, for UI changes) passed. It then posts the
 `merge-risk` skill's assessment (`.claude/skills/merge-risk/`) as a PR comment whose first line is
 `<!-- merge-risk: low warn=0 sha=<head sha> -->`, where `warn` counts the ⚠️ verdicts. One ⚠️ can still score low
 (Rollback ⚠️ alone is 1.40), so the gate needs `warn=0` too. The guard hook allows only
 `gh pr merge <n> --merge --match-head-commit <head sha>`, alone in its Bash call. It checks that the PR's base is
-`staging`, the SHA is the current head, and the gh user's latest merge-risk comment is `low warn=0` for that head. It
+`develop`, the SHA is the current head, and the gh user's latest merge-risk comment is `low warn=0` for that head. It
 also checks that no changed file is a hard stop. Anything with a ⚠️, and every hard stop, goes to you with the
 assessment. Hard stops:
 
@@ -171,7 +170,7 @@ The agents share your gh login, so the comment check only proves the comment cam
 
 - add "Require a pull request before merging" and the required status checks to the "Protect staging" ruleset;
 - scope the staging `CLOUDFLARE_API_TOKEN` to the staging Workers and D1, so it cannot touch production;
-- the deploy workflow is being hardened separately, in `chore/staging-deploy-pinned`.
+- the staging and production workflows isolate token-bearing deploys; review their documented limits in README.md.
 
 ## Running
 

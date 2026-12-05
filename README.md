@@ -170,10 +170,9 @@ The OAuth clients need the callback `https://staging.money-tracker.online/api/au
 
 ### Automatic deploys
 
-Pushing to the `staging` branch runs `.github/workflows/deploy-staging.yml`: the gate (`format:check`, `typecheck`,
+Pushing to the `develop` branch (or `staging` during the transition) runs `.github/workflows/deploy-staging.yml`: the gate (`format:check`, `typecheck`,
 `test`) and the e2e tests, then the D1 migrations, the API, the web app and the site, all against the staging
-environment. The workflow can also be started by hand from the Actions tab; the deploy job only runs for the `staging`
-branch. Limit the deployment branches of the GitHub environment `staging` to `staging` (Settings, Environments) so no
+environment. The workflow can also be started by hand from the Actions tab; the deploy job only runs for `develop` (or transitional `staging`). Limit the deployment branches of the GitHub environment `staging` to `develop` (plus `staging` until cutover) (Settings, Environments) so no
 other branch can read its secrets.
 
 The GitHub environment `staging` needs two secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token
@@ -207,9 +206,9 @@ config that call reads with the pinned wrangler and checks it:
 
 Not covered:
 
-- the workflow file itself. It comes from the pushed commit, so a pull request merged into `staging` can change the
+- the workflow file itself. It comes from the pushed commit, so a pull request merged into `develop` can change the
   checks, the allowlists and the deploy steps. Protect it outside the file: a CODEOWNERS entry for `.github/` with code
-  owner review required on `staging` (branch protection or a ruleset), or required reviewers on the GitHub
+  owner review required on `develop` (branch protection or a ruleset), or required reviewers on the GitHub
   environment `staging`, so each deploy waits for an approval;
 - what the deployed code does on staging, the SQL in the migrations, the contents of the uploaded assets, and the
   dependencies npm resolves for the pinned wrangler (they are not locked);
@@ -227,13 +226,58 @@ The manual commands above stay the fallback (add `pnpm -F @mt/site deploy:stagin
 
 ### Branches and releases
 
-`staging` is the default branch. Cut feature branches from `origin/staging` and open their pull requests against
-`staging`; merging one deploys staging. Direct pushes to `staging` stay possible for quick work.
+`develop` is the target default branch: cut from `origin/develop`, open feature PRs against `develop`.
+Merging deploys environment `staging`. Never push directly to `main`, `develop` or frozen `staging`.
+Worktrees live outside the checkout: `../money-tracker.online.worktrees/<branch-slug>`.
+Claude Code `--worktree` and subagent isolation use the WorktreeCreate hook to fetch `origin/develop` and create there;
+the WorktreeRemove hook keeps them for owner cleanup (no files or branches deleted). Existing `.claude/worktrees/`
+remain ignored and untouched. `review-env up` uses the same sibling folder, and the worktree lister labels legacy paths.
+Hook contract: [Claude Code hooks](https://code.claude.com/docs/en/hooks#worktreecreate).
 
-A release to `main` is a pull request from `staging` into `main`, merged with a merge commit (no squash or rebase, so
-the two branches don't diverge). It needs the `check`, `e2e` and `source-branch` checks to pass; `source-branch`
-(`.github/workflows/source-branch.yml`) fails any pull request into `main` that does not come from this repository's
-`staging` branch, and runs again when a pull request is retargeted.
+After a successful push-triggered "Deploy staging" run on `develop`, `release-pr.yml` creates or updates one
+`develop` -> `main` release PR with the commits since main and staging-run evidence. The automation skips runs whose SHA is no longer develop and records the deployed SHA. Branch movement can still race the final API write; Rafał checks that evidence against the release head before merging. Enable **Settings -> Actions -> General -> Workflow permissions -> Allow GitHub Actions to create
+and approve pull requests**; creation fails with a clear error otherwise. This does not authorize agents to approve.
+`GITHUB_TOKEN`-created PRs do not fire `pull_request` workflows: `ci.yml` and `source-branch.yml` also run on pushes to
+`develop`, providing the main ruleset's exact `check`, `e2e`, `source-branch` contexts on that head SHA.
+`source-branch` rejects any PR into main not from this repository's develop.
+Only Rafał merges the release, with a merge commit (no squash/rebase); that push deploys production.
+
+### Post-merge cutover (coordinator)
+
+1. Create `develop` at the merged `staging` head.
+2. Copy ruleset `28637968` to target `develop` (do not weaken the existing protections).
+3. Add `develop` to the `staging` environment branch policy; retain `staging` only through transition.
+4. Create GitHub environment `production`, limited to `main` (owner approval recommended).
+5. Set default branch to `develop`; retarget open feature PRs to it (the SDLC PR stacks on this change).
+6. Keep `staging` frozen; remove its deploy trigger/policy after cutover, never delete user worktrees.
+
+Before cutover these two implementation PRs target `staging`; their documented operating model starts after cutover.
+No workflow changes repository settings automatically.
+
+## Production
+
+`.github/workflows/deploy-production.yml` runs on push to `main` or a main-only manual dispatch, with serialized,
+non-cancelling concurrency. Like staging it gates on check/e2e/build without credentials and deploys only artifacts
+using a pinned, independently installed Wrangler, no checkout code, explicit config/path checks and production-only
+allowlists. The existing production scripts select **top-level** configs, not `env.production`; so does this workflow.
+It applies D1 migrations, then API, web and site, through GitHub environment `production`.
+
+**Owner prerequisites before the first release (intentionally fail-closed until done):**
+
+- Rafał enables Actions PR creation as above and adds `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` as secrets of
+  environment `production`, scoped to production resources. Missing names produce actionable `::error::` messages.
+- Pin the real production D1 id in `apps/api/wrangler.jsonc` and `PRODUCTION_D1_IDS` in the production workflow.
+  The checked-in `local` id is for local development and is deliberately rejected; no database is guessed or created.
+- Set the production API's top-level `BASE_URL` and `TRUSTED_ORIGINS` to `https://app.money-tracker.online`;
+  the existing localhost values are deliberately rejected.
+- Pin the real production site's SESSION KV id in `apps/site/wrangler.jsonc` and `PRODUCTION_KV_IDS`.
+  An unpinned/generated namespace is deliberately rejected, never auto-provisioned by this workflow.
+  The production D1/KV ID allowlists are empty until reviewed owner setup supplies those values.
+- Keep production Worker secrets (including `BETTER_AUTH_SECRET`, and optional providers above) in Cloudflare,
+  not this repository or CI logs. Review routes/bindings before releasing.
+
+These checks are guardrails, not a token security boundary. Human review/environment policy and narrowly scoped
+tokens remain necessary. No production deployment, resource provisioning or settings change is part of these PRs.
 
 ## Marketing site (`apps/site`)
 

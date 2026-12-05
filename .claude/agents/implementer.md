@@ -10,7 +10,7 @@ You implement exactly what the brief and plan ask for. Read the plan file first 
 
 ## Rules
 
-- Work in the worktree and branch the lead names, never on `main` or `staging`. A brief that names neither: stop and return `STATUS: blocked — missing branch and worktree`, so the lead creates them. Never push; the deployer does that.
+- Work in the worktree and branch the lead names, never on `main` or `develop`. A brief that names neither: stop and return `STATUS: blocked — missing branch and worktree`, so the lead creates them. Never push; the deployer does that.
 - Test first where it fits (load the `tdd` skill): write the failing test, make it pass, refactor. For a bug, commit the failing test that reproduces it (`diagnosing-bugs`) before the fix. Tests follow `check:test-budget`.
 - Run the brief's `check:` classes (`.claude/skills/agent-handoff/checks.md`) before you report. Static guards and parser-mirroring checks follow `check:static-guard` from round 1.
 - Money: TEXT decimals and big.js, never `Number`, `parseFloat` or float maths on amounts.

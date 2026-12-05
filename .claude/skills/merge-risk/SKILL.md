@@ -1,6 +1,6 @@
 ---
 name: merge-risk
-description: Merge-risk assessment of a PR into `staging`, posted as the PR comment the guard hook reads before an agent merge. Use before any agent merge, or when the lead or the user asks how risky a PR is.
+description: Merge-risk assessment of a PR into `develop`, posted as the PR comment the guard hook reads before an agent merge. Use before any agent merge, or when the lead or the user asks how risky a PR is.
 metadata:
   credits:
     - skill: merge-risk
