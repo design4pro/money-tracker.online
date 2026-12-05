@@ -266,16 +266,16 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `4ce13cd
   - [x] `grep -c masking-tells docs/agents/LEARNINGS.md` → 0
   - [x] `node .claude/skills/agent-docs/agent-docs.mjs --check` → `agent-docs: ok`
 
-### Phase 6: final gate (AC-6)
+### Phase 6: final gate (AC-6) ✅
 
 - Result: the head is green and inside scope.
 - Automated verification:
-  - [ ] `pnpm format:check && pnpm lint && pnpm typecheck --force && pnpm test --force` exit 0
-  - [ ] `node .claude/skills/agent-docs/agent-docs.mjs --check` ok; node tests all pass (78 + the new test)
-  - [ ] `git diff --stat 4ce13cd..HEAD` → only `.claude/agents/**`, `.claude/skills/**`, `docs/agents/**`, `docs/plans/agents-decisions-first*`
-  - [ ] gate table with the final head SHA in the run record
+  - [x] `pnpm format:check && pnpm lint && pnpm typecheck --force && pnpm test --force` exit 0
+  - [x] `node .claude/skills/agent-docs/agent-docs.mjs --check` ok; node tests all pass (78 + the new test)
+  - [x] `git diff --stat 4ce13cd..HEAD` → only `.claude/agents/**`, `.claude/skills/**`, `docs/agents/**`, `docs/plans/agents-decisions-first*`
+  - [x] gate table with the final head SHA in the run record
 - Manual verification:
-  - [ ] tool smoke for each changed agent (`claude --agent <name> -p "List the names of every tool you can call…"`) matches its `tools:` (frontmatter must not change)
+  - [x] tool smoke for each changed agent (`claude --agent <name> -p "List the names of every tool you can call…"`) matches its `tools:` (frontmatter must not change)
 
 ## Risks
 

@@ -7,7 +7,7 @@ repairs: 0/2
 active_cycle: none
 verifier: none
 ui_critic: n/a
-next: lead briefs the improver for phase 1
+next: lead briefs the verifier (round 1) on the improver's final head
 ---
 
 # agents-decisions-first: durable run
@@ -67,6 +67,22 @@ Each cut rule still has a home; nothing was cut that lived only in the removed t
 | `researcher.md:30` (base)    | `OPTIONS CONSIDERED: <only if a real trade-off exists, one line each>`                                                                                         | `researcher.md:31` (`OPTIONS: <real trade-offs, one line each>`)                                                                                                                                                                                                                     |
 | `researcher.md:31` (base)    | `UNKNOWNS: <what you could not confirm>`                                                                                                                       | `researcher.md:33`                                                                                                                                                                                                                                                                   |
 
+## Maker gate (phase 6, head `7f2f97971b6feeb5a5f2f91dab9932a0040507b5`)
+
+Run by the improver in the worktree, macOS, Node v26.13.0, pnpm 10.28.0; logs in the improver's session scratchpad
+(not durable; results below). The commit that records this table changes only `docs/plans/agents-decisions-first*`.
+
+| Command                                                                                                                    | Result                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check && pnpm lint && pnpm typecheck --force && pnpm test --force`                                            | exit 0; typecheck 9/9, 0 cached; agents 86/86; turbo 8/8, 0 cached (shared 65, oxlint-plugin 109, spike 6, db 22, ledger 59, web 570, auth 14, api 160) |
+| `node .claude/skills/agent-docs/agent-docs.mjs --check`                                                                    | `agent-docs: ok`                                                                                                                                        |
+| `node --test '.claude/skills/agent-ops/*.test.mjs' '.claude/skills/agent-docs/*.test.mjs' docs/agents/sdlc-state.test.mjs` | 79/79 (78 at base + "no AC freeze while an escalate decision is open")                                                                                  |
+| new test on the base model (before the `sdlc-state.mjs` edit)                                                              | fail: `Missing expected exception` at `sdlc-state.test.mjs:186` (open `escalate` accepted)                                                              |
+| `git diff --stat 4ce13cd..7f2f979`                                                                                         | 13 files, all under `.claude/agents/`, `.claude/skills/`, `docs/agents/`, `docs/plans/agents-decisions-first*`                                          |
+| `wc -w` lead / planner / researcher / `templates/spec.md`                                                                  | 1415 → 1413 / 404 → 368 / 273 → 273 / 224 → 381                                                                                                         |
+| tool smoke `claude --agent <lead,planner,researcher> -p "List the names of every tool…"`                                   | identical to the same smoke on base `4ce13cd` (frontmatter unchanged)                                                                                   |
+| `git status --porcelain` after gate                                                                                        | clean                                                                                                                                                   |
+
 ## Repair / review history (append, never replace)
 
 | Cycle (initial, 1, 2) | Start SHA / findings | Result / full reviewed SHA | AC → evidence / commands |
@@ -77,7 +93,7 @@ PASS stale after any new commit; record diff-only recheck + appropriate tests on
 
 ## Final certification / delivery
 
-- Required checks and SHA:
+- Required checks and SHA: maker gate green on `7f2f97971b6feeb5a5f2f91dab9932a0040507b5` (table above); verifier to rerun on the final head
 - Independent verifier PASS SHA / evidence:
 - UI critic PASS SHA / evidence (or not applicable): not applicable (no UI)
 - Merge authorization / risk: Agent change; Rafał merges (hard stop)
