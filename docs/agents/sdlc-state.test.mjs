@@ -172,3 +172,61 @@ test('retro without evidence rejected; missing metrics stay not recorded', () =>
     true,
   );
 });
+test('no AC freeze while an escalate decision is open', () => {
+  const start = (decisions) =>
+    startRun({
+      contract,
+      decisions,
+      base: BASE,
+      head: HEAD,
+      baseline: { sha: BASE, results: [{ command: 'pnpm test', result: 'pass', evidence: 'base.log' }] },
+    });
+  const byRafal = { by: 'Rafał', date: '2026-12-05' };
+  const byDefault = { by: 'default', date: '2026-12-05' };
+  assert.throws(() => start([{ id: 'D-1', class: 'escalate' }]), /Ask Rafał every open escalate/);
+  assert.throws(() => start([{ id: 'D-1', class: 'escalate', resolved: null }]), /Ask Rafał every open escalate/);
+  assert.throws(
+    () => start([{ id: 'D-1', class: 'escalate', resolved: byDefault }]),
+    /Only Rafał resolves an escalate/,
+  );
+  assert.throws(() => start([{ id: 'D-1', class: 'default' }]), /Resolve every default decision/);
+  const resolved = [
+    { id: 'D-1', class: 'escalate', resolved: byRafal },
+    { id: 'D-2', class: 'default', resolved: byDefault },
+  ];
+  const s = start(resolved);
+  assert.deepEqual(s.decisions, resolved);
+  assert.notEqual(s.decisions, resolved);
+  assert.deepEqual(start(undefined).decisions, []);
+  assert.deepEqual(run().decisions, []);
+  for (const bad of [
+    null,
+    'D-1',
+    { id: 'D-1', class: 'default', resolved: byDefault },
+    [null],
+    [undefined],
+    new Array(1),
+    ['D-1'],
+    [{ id: 'D-1', class: 'Escalate', resolved: byRafal }],
+    [{ id: 'D-1', class: 'blocker', resolved: byDefault }],
+    [{ id: 'D-1', resolved: byDefault }],
+    [{ class: 'default', resolved: byDefault }],
+    [{ id: 'd-1', class: 'default', resolved: byDefault }],
+    [{ id: 'D-0', class: 'default', resolved: byDefault }],
+    [{ id: 'AC-1', class: 'default', resolved: byDefault }],
+    [{ id: 'D-1', class: 'escalate', resolved: { by: 'rafal', date: '2026-12-05' } }],
+    [{ id: 'D-1', class: 'default', resolved: { by: 'Rafał' } }],
+    [{ id: 'D-1', class: 'default', resolved: { by: 'default', date: '05.12.2026' } }],
+    [{ id: 'D-1', class: 'default', resolved: { by: 'default', date: '2026-02-30' } }],
+    [{ id: 'D-1', class: 'default', resolved: { by: 'default', date: '2026-13-01' } }],
+    [{ id: 'D-1', class: 'default', resolved: { by: 'default', date: '2026-00-10' } }],
+    [{ id: 'D-1', class: 'default', resolved: { by: 'default', date: '9999-99-99' } }],
+    [{ id: 'D-1', class: 'default', resolved: { date: '2026-12-05' } }],
+    [{ id: 'D-1', class: 'default', resolved: 'default' }],
+    [
+      { id: 'D-1', class: 'default', resolved: byDefault },
+      { id: 'D-1', class: 'escalate', resolved: byRafal },
+    ],
+  ])
+    assert.throws(() => start(bad), /decision/, JSON.stringify(bad));
+});

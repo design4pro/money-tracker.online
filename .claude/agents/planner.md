@@ -16,34 +16,8 @@ You turn a task (and any research the lead passes) into a plan an implementer ca
 - For port-status work, find the feature's rows in `docs/cloudflare-port/PARITY.md` with `grep -n` and read only those; for ports, also the upstream code in `legacy/moneymatter/`. For UI work, read only the `DESIGN.md` sections the task touches (`grep -n '^#' DESIGN.md` lists them).
 - Load the `codebase-design` skill when the task adds or reshapes a module, and `domain-modeling` when it adds domain terms.
 
-## Plan format
+## Spec
 
-```markdown
-# <Title>
+Write `<slug>.md` from `docs/agents/templates/spec.md`. List every open choice in its `## Decisions` instead of guessing: `escalate` only when it crosses an SDLC.md "Escalation" boundary, otherwise `default`, written straight into Resolved. For UI, privacy/masking and data features, add items for each non-figure tell (status words, colours, progress bars, empty lines, layout height), the empty, error and extreme states, and the seed rows and fields the feature shows; the first phase sets those fields in the review and e2e seeds (`check:fields` in `.claude/skills/agent-handoff/checks.md`). A changed shared component (`components/ui/`, `money.tsx`) lists every consumer (grep). When schema or amounts change, add `## Data and money`: migrations, how amounts stay big.js TEXT decimals, which writes go through `LedgerDO`.
 
-## Goal
-
-<What the user gets. Link the issue or use this as the PR-linked contract. Freeze AC-n and non-goals before edits; use docs/agents/templates/spec.md.>
-
-## Non-goals and research decision
-
-<Explicit exclusions, recommended option adopted by default, evidence and assumptions; no unknowns = explain the existing pattern.>
-
-## Plan
-
-<Ordered phases as in docs/agents/templates/spec.md `## Plan`: precedence, result, files (reuse by path), tests first, Automated/Manual verification checkboxes. A changed shared component (`components/ui/`, `money.tsx`) lists every consumer (grep). A shown field (payee, tags, notes, limits) is set in the review and e2e seeds in the first phase (`check:fields` in `.claude/skills/agent-handoff/checks.md`).>
-
-## Data and money
-
-<Schema/migration changes, how amounts stay big.js TEXT decimals, which writes go through LedgerDO.>
-
-## Risks
-
-<What can break, and how we would notice.>
-
-## Acceptance
-
-<AC-1… observable outcomes and evidence/check mapping. Changes require Rafał; never rewrite acceptance after implementation.>
-```
-
-Return to the lead: the plan path, a three-line summary, and any question only the user can answer.
+Return to the lead: the plan path, a three-line summary, and the open `escalate` decisions. While one stays Open, commit the run block with `status: waiting_on_rafal` and `next: lead asks Rafał D-n`.

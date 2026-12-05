@@ -5,8 +5,44 @@ const sha = (s) => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s);
 const requireThat = (condition, message) => {
   if (!condition) throw new Error(message);
 };
+const isDate = (s) => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const time = Date.parse(`${s}T00:00:00Z`);
+  return Number.isFinite(time) && new Date(time).toISOString().startsWith(s);
+};
+const isResolution = (r) => r?.constructor === Object && ['Rafał', 'default'].includes(r.by) && isDate(r.date);
 
-export function startRun({ contract, base, head, baseline, uiRequired = false }) {
+// A spec decision: { id: 'D-n', class: 'escalate' | 'default', resolved?: { by: 'Rafał' | 'default', date } }.
+function requireDecisions(decisions) {
+  requireThat(Array.isArray(decisions), 'Pass decisions as an array of D-n items.');
+  const items = Array.from(decisions);
+  requireThat(
+    items.every(
+      (d) =>
+        d?.constructor === Object &&
+        typeof d.id === 'string' &&
+        /^D-[1-9]\d*$/.test(d.id) &&
+        ['escalate', 'default'].includes(d.class) &&
+        (d.resolved == null || isResolution(d.resolved)),
+    ),
+    'Each decision needs a D-n id, class escalate|default and, once settled, resolved { by: Rafał|default, date }.',
+  );
+  requireThat(new Set(items.map((d) => d.id)).size === items.length, 'Use a unique D-n id per decision.');
+  requireThat(
+    items.every((d) => d.class !== 'escalate' || d.resolved != null),
+    'Ask Rafał every open escalate decision before freezing AC-n.',
+  );
+  requireThat(
+    items.every((d) => d.class !== 'escalate' || d.resolved.by === 'Rafał'),
+    'Only Rafał resolves an escalate decision; ask him before freezing AC-n.',
+  );
+  requireThat(
+    items.every((d) => d.resolved != null),
+    'Resolve every default decision (by: default) before freezing AC-n.',
+  );
+}
+
+export function startRun({ contract, decisions = [], base, head, baseline, uiRequired = false }) {
   requireThat(
     contract?.id &&
       contract.ac?.length &&
@@ -22,10 +58,12 @@ export function startRun({ contract, base, head, baseline, uiRequired = false })
       baseline.results.every((r) => r.command && ['pass', 'fail', 'blocked'].includes(r.result) && r.evidence),
     'Record baseline commands, results and evidence on the pinned base before work.',
   );
+  requireDecisions(decisions);
   return {
     version: 1,
     contract: structuredClone(contract),
     fingerprint: fingerprint(contract),
+    decisions: structuredClone(decisions),
     base,
     head,
     baseline: structuredClone(baseline),
