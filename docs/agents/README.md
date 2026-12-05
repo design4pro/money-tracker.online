@@ -57,12 +57,16 @@ approvals and every PR merge except the gated one below. It also blocks, in your
   `branch -D`, `worktree remove --force` and remote branch deletes (`push --delete`, `-d`, `:<branch>`);
 - `wrangler … delete` in every environment, wherever `delete` falls among its words;
 - every gh command off a reviewed list (`gh pr create|view|list|diff|checks|comment|ready|edit` and the gated merge,
-  `gh run view|list|watch|rerun`, `gh repo view`, `gh auth status`, `gh issue view|list`, `gh release view`,
-  `gh workflow view|list`), every `gh api` call other than a GET or a GraphQL query, and printing the gh token;
+  `gh run view|list|watch|rerun|download`, `gh repo view`, `gh auth status`, `gh issue view|list`, `gh release view`,
+  `gh workflow view|list`, `gh secret list`), every `gh api` call other than a GET or a GraphQL query, and printing
+  the gh token;
 - any command that names a secret file in any case or brace form (`.dev.vars*`, `.env*` other than `*.example`,
-  `*.sample` and `*.template`, and gh, wrangler or ssh credentials), except `ls`, `test`, `[`, `stat`, `rm`, `cp` onto
-  it, and a `git commit` message; also redirects from one, and `find` or `xargs` over their names;
-- piping into `sh`, `bash`, `zsh` or `xargs git` in a primary checkout;
+  `*.sample` and `*.template`, and gh, wrangler or ssh credentials) as a shell word, so a quoted regex is one word,
+  except `ls`, `test`, `[`, `stat`, `rm`, `cp` onto it, `git check-ignore`, `find` by name without `-exec` or
+  `-delete`, and `git commit -m` or `gh pr create|comment|edit --body|--title` text; also redirects from one, and
+  `xargs` over their names;
+- a pipe stage whose command (after env assignments and wrappers such as `env` or `xargs`) is `sh`, `bash` or `zsh`,
+  or `xargs git`, in a primary checkout;
 - `isolation: "worktree"` on the Agent tool, which branches from `main`: the lead creates worktrees from
   `origin/staging` instead. This takes effect once the `Agent|Task` matcher below is applied.
 
@@ -70,7 +74,7 @@ Text in single quotes, and a heredoc with a quoted delimiter (`<<'EOF'`) that do
 or commit message may name a blocked command. Double quotes, unquoted heredocs, `$(…)` and backticks are still read.
 Each block meant for you ends with "You can run it yourself with `! <command>`". `node .claude/hooks/guard.test.mjs`
 checks these rules against fixtures (with a fake `gh` on PATH); run it after every hook edit, with the old hook's path
-as an argument to confirm nothing it blocked now passes (cases marked `FIXED` are quoted text the old hook blocked by
+as an argument to confirm nothing it blocked now passes (cases marked `FIXED` are text the old hook blocked by
 mistake, `GATED` the merges the gate allows).
 
 Agents that run the app each use their own port from `.claude/skills/dev-port/` (one range per role; 5173 stays
@@ -136,8 +140,9 @@ caller can get past it. The Claude Code sandbox is the runtime control for what 
 
 - shell variables, escapes, `eval`, `sh -c` and pipes that build `gh pr merge` or `gh api` text at run time (it blocks
   the plain forms of each, and `$` in gh's first three words, not every construction);
-- pipes into `sh`, `bash` or `xargs` in a linked worktree, and single-quoted text that `watch`, `su`, `parallel`, `ssh`
-  or a similar wrapper runs as a command;
+- pipes into `sh`, `bash` or `xargs` in a linked worktree; git that `xargs` or `find -exec` runs without a pipe, in a
+  primary checkout too; and quoted text, or a quoted heredoc, that `watch`, `su`, `script`, `parallel`, `ssh` or a
+  similar wrapper runs as a command;
 - a `case` pattern's `)` inside `$(…)`, which ends the substitution early, so the rest of it is read as plain text;
 - interpreters such as `node -e` or `python -c` that run gh or git;
 - gh aliases and extensions run through anything but a `gh` word (with `gh` as the command, the allowlist blocks them);
@@ -145,12 +150,15 @@ caller can get past it. The Claude Code sandbox is the runtime control for what 
 - the base branch between its check and the merge: `gh pr edit --base`, `gh api` PR writes and GraphQL mutations are
   blocked, but a base change made by you, a run-time-built command or another tool in that window is not;
 - secret reads it cannot see by name: `grep -r` or `rg` over a folder, interpreters, a list of names fed to `xargs`
-  from a file, and globs past their fixed prefix;
+  from a file, names `find` prints to a loop such as `while read`, and globs past their fixed prefix;
 - destructive git it does not list (`checkout <ref> <path>` without `--`, `update-ref -d`, `reflog expire`,
   `gc --prune`), and `GIT_DIR` and similar set in an earlier call; the primary-checkout test needs git 2.31 or later;
 - Cloudflare resources removed by a verb other than `delete`;
-- that text in double quotes or an unquoted heredoc is prose: a body line there that starts with a blocked command
-  blocks the whole call, so write bodies in single quotes or `<<'EOF'`; over 200 nested substitutions also block;
+- that text in double quotes or an unquoted heredoc is prose: split at `;`, `|`, `&` or a newline, a piece that starts
+  with a blocked command (a `gh` command off the list, a push to `main`) blocks the whole call, a grep pattern such as
+  `"gh pr edit\|gh pr review"` included, so write such text in single quotes or `<<'EOF'`. A quoted string is one word
+  for the secret rule: a name there blocks at the word's end (`"apps/api/.env"`) or as a `.ssh/` or
+  `.wrangler/config/` path anywhere, and on any line of an unquoted heredoc; over 200 nested substitutions also block;
 - files outside the hard-stop list that still touch auth, such as the `/api/auth` mount in `apps/api/src/app.ts`; the
   merge-risk Impact category covers it.
 

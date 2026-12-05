@@ -47,18 +47,25 @@ try {
       )
       .filter(Boolean);
 
-  // A heredoc whose opening line runs a shell, xargs, eval or source executes its body, quoted or not.
-  const RUNNER = /(^|[\s|;&(`])(?:\S*\/)?((?:ba|da|k|z)?sh|xargs|eval|source|\.)(?=$|[\s|;&)<])/;
+  const WRAPPER = /^(?:\S*\/)?(command|exec|env|nohup|sudo|time|timeout|nice|then|do|else|if|while|until)$/;
+  // A heredoc whose opening line has a shell, xargs, eval or source as a command word executes its body, quoted or not.
+  const RUNNER = /^(?:\S*\/)?((?:ba|da|k|z)?sh|xargs|eval|source|\.)$/;
+  const runsBody = (line) =>
+    line.split(/[|;&()`{}!]/).some((p) => {
+      const w = words(p);
+      return RUNNER.test(w[0] ?? '') || RUNNER.test(w[commandIndex(w)] ?? '');
+    });
 
   // Reads the shell quoting of one text. inert[i] is 1 inside a closed '…' or $'…' string and 2 in the body and end
   // line of a heredoc with a quoted delimiter (<<'X', <<"X", <<\X) whose opening line runs no shell: text there never
-  // runs. top[i] is 1 outside quotes, substitutions and heredoc bodies. subs holds the text of each $(…), <(…), >(…)
-  // and backtick substitution, including those in unquoted heredoc bodies. An unclosed quote or an unterminated heredoc
-  // stays live text, so a misread can only add commands to check.
+  // runs. top[i] is 1 outside quotes, substitutions and heredoc bodies, live[i] in the other heredoc bodies. subs holds
+  // the text of each $(…), <(…), >(…) and backtick substitution, including those in unquoted heredoc bodies. An unclosed
+  // quote or an unterminated heredoc stays live text, so a misread can only add commands to check.
   function lex(s) {
     const n = s.length;
     const inert = new Uint8Array(n);
     const top = new Uint8Array(n);
+    const live = new Uint8Array(n);
     const subs = [];
     const stack = [];
     const pending = [];
@@ -97,7 +104,7 @@ try {
         if (m) pending.push({ delim: m[2].replace(/['"\\]/g, ''), quoted: /['"\\]/.test(m[2]), dash: m[1] === '-' });
         if (m) i += 1 + m[0].length;
       } else if (c === '\n' && pending.length) {
-        const runs = RUNNER.test(s.slice(lineStart, i));
+        const runs = runsBody(s.slice(lineStart, i));
         let p = i + 1;
         for (const h of pending.splice(0)) {
           let end = -1;
@@ -107,16 +114,18 @@ try {
           }
           const stop = end < 0 ? n : end;
           if (h.quoted && end >= 0 && !runs) inert.fill(2, p, stop);
-          else
+          else {
+            live.fill(1, p, stop);
             for (const m of s.slice(p, stop).matchAll(/\$\(|[<>]\(|`/g))
               subs.push(enclosed(s.slice(p + m.index + m[0].length, stop), m[0] === '`' ? '`' : ')'));
+          }
           p = stop + 1;
         }
         i = p - 2;
       } else if (c === '\n') lineStart = i + 1;
     }
     for (const open of stack) if (open.kind !== '"') subs.push(s.slice(open.start));
-    return { inert, top, subs };
+    return { inert, top, live, subs };
   }
 
   // Splits on ; | newline and a bare & (so && and || too, not the & of 2>&1, >& or &>) where pick(i) allows, takes the
@@ -139,10 +148,13 @@ try {
   // The outer commands only, in order.
   const scan = (x) => cut(x.text, blank(x), (i) => x.lx.top[i]);
   // Every separator outside a single-quoted string or a quoted heredoc body counts too (inside double quotes, $(…) and
-  // unquoted heredoc bodies), so a PR body in double quotes is still read line by line.
+  // unquoted heredoc bodies), so a PR body in double quotes is still read line by line for the commands it would run.
   const split = (x) => [...scan(x), ...cut(x.text, blank(x), (i) => !x.lx.inert[i])];
+  // The commands as the shell splits them, heredoc bodies included: a quoted string stays one argument here.
+  const shellSplit = (x) => cut(x.text, blank(x), (i) => x.lx.top[i] || x.lx.live[i]);
 
-  // Pipelines (split on && || ; newline outside inert text): [text, text with inert characters masked].
+  // Pipelines (split on && || ; newline outside inert text): [text, text with inert characters masked, the pipe stages
+  // split at each | outside quotes and substitutions].
   function pipelines(x) {
     const fill = blank(x);
     const mask = x.text.replace(/[^]/g, (ch, i) => (x.lx.inert[i] ? '_' : ch));
@@ -150,7 +162,12 @@ try {
     let start = 0;
     for (let i = 0; i <= x.text.length; i++) {
       const len = /^(&&|\|\|)/.test(mask.slice(i, i + 2)) ? 2 : /[;\n]/.test(mask[i] ?? '') ? 1 : 0;
-      if (len || i === x.text.length) out.push([fill.slice(start, i), mask.slice(start, i)]);
+      if (len || i === x.text.length) {
+        const cuts = [start];
+        for (let j = start; j < i; j++) if (mask[j] === '|' && x.lx.top[j]) cuts.push(j + 1);
+        const stages = cuts.map((c, k) => fill.slice(c, (cuts[k + 1] ?? i + 1) - 1).replace(/^[\s&({!]+/, ''));
+        out.push([fill.slice(start, i), mask.slice(start, i), stages]);
+      }
       if (len) i += len - 1;
       if (len) start = i + 1;
     }
@@ -226,6 +243,8 @@ try {
     }
   }
   const segments = new Set(texts.flatMap(split));
+  // Secret names count only in these, so a quoted regex or message is one argument, not a list of commands.
+  const shellSegments = new Set(texts.flatMap(shellSplit));
 
   // The folders each cd or pushd in this call moves to, in order, for the primary-checkout check; null when a target is
   // not a literal path ($, a backtick, a glob, cd - or ~user). Empty when the call has no cd.
@@ -262,13 +281,12 @@ try {
   // Only segments that start with one of these tools (after env assignments, a path, and wrappers such as sudo with
   // their own options) are checked, so text such as a PR body or commit message that mentions a command is not blocked.
   const TOOL = /^(?:\S*\/)?(git|gh|wrangler|npx|pnpm|npm|yarn|bunx|cf)$/;
-  const WRAPPER = /^(?:\S*\/)?(command|exec|env|nohup|sudo|time|timeout|nice|then|do|else|if|while|until)$/;
   const TOOL_START =
     /^[(\s]*(?:\w+=\S*\s+)*(?:(?:command|exec|env|nohup|sudo|time|then|do|else)\s+)*(?:\S*\/)?(git|gh|wrangler|npx|pnpm|npm|yarn|bunx|cf)\b/;
 
-  function check(s) {
+  function check(s, secrets) {
     const t = words(s);
-    const secret = checkSecrets(words(literalGlobs(s)), t);
+    const secret = secrets && checkSecrets(s);
     if (secret) return secret;
     let i = t.findIndex((w) => !/^\w+=/.test(w));
     if (WRAPPER.test(t[i] ?? '')) i = t.findIndex((w, k) => k > i && TOOL.test(w));
@@ -302,7 +320,7 @@ try {
     const ghRuns = /(^|\/)gh$/.test(t[commandIndex(t)] ?? '') || GH_COMMANDS.test(g[0] ?? '');
     if (ghRuns && g.length && g[0] !== 'api' && !GH_OK.get(g[0])?.test(g[1] ?? ''))
       return user(
-        `gh ${g.slice(0, 2).join(' ')} is not on the guard's list of reviewed gh commands, so it is for the user. Agents run gh pr create, view, list, diff, checks, comment, ready, edit and the gated merge; gh run view, list, watch and rerun; gh api GETs; gh repo view, auth status, issue view and list, release view, workflow view and list.`,
+        `gh ${g.slice(0, 2).join(' ')} is not on the guard's list of reviewed gh commands, so it is for the user. Agents run gh pr create, view, list, diff, checks, comment, ready, edit and the gated merge; gh run view, list, watch, rerun and download; gh api GETs; gh repo view, auth status, issue view and list, release view, workflow view and list, secret list.`,
       );
     if (!tool) return null;
     if (tool === 'git') return checkGit(s, t);
@@ -314,12 +332,13 @@ try {
   // the user's.
   const GH_OK = new Map([
     ['pr', /^(create|view|list|diff|checks|comment|ready|edit|merge)$/],
-    ['run', /^(view|list|watch|rerun)$/],
+    ['run', /^(view|list|watch|rerun|download)$/],
     ['repo', /^view$/],
     ['auth', /^status$/],
     ['issue', /^(view|list)$/],
     ['release', /^view$/],
     ['workflow', /^(view|list)$/],
+    ['secret', /^list$/],
   ]);
   const GH_COMMANDS =
     /^(agent-task|alias|api|attestation|auth|browse|cache|co|codespace|completion|config|copilot|extensions?|ext|gist|gpg-key|issue|label|org|pr|preview|project|release|repo|ruleset|rs|run|search|secret|ssh-key|status|variable|workflow)$/;
@@ -381,6 +400,11 @@ try {
   // Quoted * ? [ do not glob (a jq filter such as '.[].n'), so they become \u0001 before the glob check, except in the
   // value of a pattern option (find -name, rg -g), which the tool globs itself.
   const literalGlobs = (s) => s.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, (q) => q.replace(/[*?[]/g, '\u0001'));
+  const PATTERN_OPT = /^(-i?(name|path|wholename)|-g|--i?glob|--include)$/;
+  const globWords = (s) => {
+    const raw = words(s);
+    return words(literalGlobs(s)).map((w, k) => (PATTERN_OPT.test(raw[k - 1] ?? '') ? raw[k] : w));
+  };
   // Brace expansion, so {.dev.vars,x} names .dev.vars.
   const braces = (w, depth = 0) => {
     const m = /\{([^{}]*,[^{}]*)\}/.exec(w);
@@ -399,15 +423,14 @@ try {
   }
 
   // Blocks any argument (or --option=value) that names a secret file, a < redirect from one and a variable set to one,
-  // unless the command is ls, test, [, stat or rm, cp with the secret file only as its destination, or git commit with
-  // it only in the -m text. Output redirect targets (> file) and the pattern of grep, rg, ag, sed and awk do not count.
+  // unless the command is ls, test, [, stat or rm, cp with the secret file only as its destination, git check-ignore, find
+  // with it only as a name pattern and no -exec or -delete, or git commit -m or gh pr create, comment or edit --body or
+  // --title text. Output redirect targets (> file) and the pattern of grep, rg, ag, sed and awk do not count.
   const SECRET_READ =
     'Reading secret files (.dev.vars, .env, gh, wrangler or ssh credentials) is blocked. Ask the user for key names, or use .dev.vars.example.';
-  function checkSecrets(masked, raw) {
+  function checkSecrets(s) {
     const reason = user(SECRET_READ);
-    const t = masked.map((w, k) =>
-      /^(-i?(name|path|wholename)|-g|--i?glob|--include)$/.test(raw[k - 1]) ? raw[k] : w,
-    );
+    const t = globWords(s);
     const plain = (w) => w.replace(/^\d*<>?/, '');
     if (
       t.some((w, k) => (/^\d*<>?$/.test(w) && isSecret(t[k + 1] ?? '')) || (/^\d*<[^<]/.test(w) && isSecret(plain(w))))
@@ -433,7 +456,23 @@ try {
       const last = args.findLastIndex((w) => !w.startsWith('-'));
       if (!args.some((w, k) => k !== last && named(w))) return null;
     }
-    // git commit: the secret name is only in -m or --message text.
+    if (
+      name === 'find' &&
+      !args.some((w) => /^-(exec|execdir|ok|okdir|delete)$/.test(w)) &&
+      !args.some((w, k) => named(w) && !/^-i?(name|path|wholename)$/.test(args[k - 1] ?? ''))
+    )
+      return null;
+    // gh pr create, comment and edit: the secret name is only in --body or --title text.
+    const g = ghWords(t);
+    if (name === 'gh' && g[0] === 'pr' && /^(create|comment|edit)$/.test(g[1] ?? '')) {
+      const rest = [];
+      for (let k = 0; k < args.length; k++) {
+        if (/^(-[bt]|--body|--title)$/.test(args[k])) k++;
+        else if (!/^(-[bt].|--body=|--title=)/.test(args[k])) rest.push(args[k]);
+      }
+      if (!rest.some(named)) return null;
+    }
+    // git check-ignore tests names; git commit names the secret only in -m or --message text.
     if (name === 'git') {
       let k = 0;
       while (k < args.length && args[k].startsWith('-')) k += GIT_VALUE_OPTS.has(args[k]) ? 2 : 1;
@@ -443,6 +482,7 @@ try {
         if (/^(-[a-zA-Z]*m|--message)$/.test(args[k])) k++;
         else if (!/^(-[a-zA-Z]*m.|--message=)/.test(args[k])) rest.push(args[k]);
       }
+      if (sub === 'check-ignore' && !args.slice(0, args.indexOf(sub)).some(named)) return null;
       if (sub === 'commit' && !rest.some(named)) return null;
     }
     return reason;
@@ -761,24 +801,30 @@ try {
     return null;
   }
 
-  // Pipes, read with inert text masked. A push or gh merge piped into a shell or xargs is blocked before anything else.
-  const SHELL_PIPE = /\|(?:[^|]*[\s/])?(?:(?:ba|da|k|z)?sh|xargs)(?=[\s|]|$)/;
-  const lines = texts.flatMap(pipelines);
-  for (const [line, mask] of lines)
-    if (SHELL_PIPE.test(mask) && (/\bpush\b/.test(line) || GH_MERGE.test(line)))
+  // Pipes. A stage counts by its command word, after env assignments and wrappers (env, command, sudo, xargs, …): a
+  // shell, or xargs running anything. A push or gh merge piped into one is blocked before anything else.
+  const SHELL = /^(?:\S*\/)?(?:ba|da|k|z)?sh$/;
+  const feeds = (stage) => {
+    const w = words(stage);
+    const c = commandIndex(w);
+    const xargs = w.slice(0, c).some((v) => /^(?:\S*\/)?xargs$/.test(v));
+    return { shell: SHELL.test(w[c] ?? ''), xargs, git: xargs && /^(?:\S*\/)?git$/.test(w[c] ?? '') };
+  };
+  const lines = texts.flatMap(pipelines).map(([line, mask, stages]) => [line, mask, stages.slice(1).map(feeds)]);
+  for (const [line, , fed] of lines)
+    if (fed.some((f) => f.shell || f.xargs) && (/\bpush\b/.test(line) || GH_MERGE.test(line)))
       block(
         'Piping a push or gh merge into sh, bash, zsh or xargs is blocked. Run it directly so the guard can check it.',
       );
-  for (const s of segments) {
-    const reason = check(s);
+  for (const s of new Set([...segments, ...shellSegments])) {
+    const reason = check(s, shellSegments.has(s));
     if (reason) block(reason);
   }
   // In a primary checkout, anything piped into sh, bash, zsh or xargs git, whose commands the guard cannot read; and,
   // anywhere, a secret file name piped into xargs (find … | xargs cat).
-  const RUN_PIPE = /\|(?:[^|]*[\s/])?(?:(?:ba|da|k|z)?sh|xargs(?:\s[^|]*)?\s(?:\S*\/)?git)(?=[\s|]|$)/;
   const bases = /^\s*(cd|pushd)(\s|$)/.test(command) ? cdDirs : [cwd, ...cdDirs];
-  for (const [line, mask] of lines) {
-    if (RUN_PIPE.test(mask) && bases.some((b) => b === null || isPrimary(b)))
+  for (const [line, mask, fed] of lines) {
+    if (fed.some((f) => f.shell || f.git) && bases.some((b) => b === null || isPrimary(b)))
       block(
         user(
           'Piping into sh, bash, zsh or xargs git is blocked in a primary checkout, where the guard cannot read what runs. Run the commands directly, or in your own worktree.',
@@ -788,7 +834,7 @@ try {
     let start = 0;
     for (let i = 0; i <= mask.length; i++) {
       if (i < mask.length && mask[i] !== '|') continue;
-      parts.push(words(literalGlobs(line.slice(start, i))));
+      parts.push(globWords(line.slice(start, i)));
       start = i + 1;
     }
     if (parts.some((w) => w.some((v) => /(^|\/)xargs$/.test(v))) && parts.flat().some(isSecret))

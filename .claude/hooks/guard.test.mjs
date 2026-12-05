@@ -4,7 +4,7 @@
 // detached HEAD) and a fake `gh` on PATH, and
 // checks the exit code and stderr of each case. `node .claude/hooks/guard.test.mjs <old-guard.mjs>` also runs an older
 // copy on every case, prints both results, and fails if the new hook lets through anything the old one blocked, except
-// cases marked FIXED (quoted text the old hook blocked by mistake) or GATED (a merge the merge-risk gate allows).
+// cases marked FIXED (text the old hook blocked by mistake) or GATED (a merge the merge-risk gate allows).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -164,6 +164,12 @@ const USER_ONLY = new Set([
   ...[APPROVE, GH_API, GH_ALIAS, GH_BASE, GH_WRITE, GRAPHQL, GH_ADMIN, GH_TOKEN, API_WRITE],
   ...[DEPLOY, SECRETS, D1, DEPLOY_SCRIPT, WRANGLER_DELETE, SECRET, PIPE_MAIN, FAILED, USER_RUN],
 ]);
+
+// Two commit commands from agent transcripts whose message names a secret file on a later line.
+const REAL_COMMITS = [
+  'git add src/lib/__tests__/plans.test.ts && git commit -q -m "test(plans): assert requirePrice against the build, not the machine\n\nThe unconfigured-product case asserted a fact about the machine the suite runs\non: with VITE_POLAR_PRODUCT_* filled in from .env.local the ids are inlined by\nVite and requirePrice no longer throws, so a developer with a configured Polar\nsandbox got a red pnpm test.\n\nRead priceFor() first for each plan and interval, then assert the branch it\nselects: a null productId must throw MissingProductError naming its\nVITE_POLAR_PRODUCT_<PLAN>_<INTERVAL> variable, a configured one must be handed\nback unchanged. The free tier keeps its own case." && git log --oneline -1',
+  'git commit -q -m "Cut agent token spend: shared review env and seed, section-only reads, batched retros\n\n- review-env skill: one command makes a detached worktree, copies .dev.vars with every agent port\n  trusted, installs, migrates, starts the dev server on the role\'s port, and can seed data; down\n  stops it and removes the worktree.\n- seed.mts signs up a throwaway user through /api with no browser and creates realistic data\n  (every account type, six months, transfers, an overspent budget line, every goal state,\n  recurring payments; --extreme for long names and 11-digit amounts). It also writes a Playwright\n  storage state.\n- Designer, ui-critic, tester and verifier use them instead of building their own. Designer and\n  ui-critic measure with scripts and open only the screenshots they need. Later rounds review\n  only new commits.\n- Agents read only the DESIGN.md / PARITY.md sections their task touches.\n- One retro per feature or per day, in one PR; none for docs-only or agent-only PRs." && git push -q -u origin chore/agents-token-budget 2>&1 | tail -2; git log --oneline -1',
+];
 
 // Commands the verifier found blocked when they were only text: [folder, command, its block reason when it runs].
 const PROBES = [
@@ -726,7 +732,7 @@ const cases = [
     'gh api -X PUT repos/o/r/actions/variables/X',
   ].map((cmd) => [FEAT, cmd, API_WRITE]),
   // Reads off the reviewed list are blocked too.
-  ...['gh secret list', 'gh variable list', 'gh release list'].map((cmd) => [FEAT, cmd, GH_ADMIN]),
+  ...['gh variable list', 'gh release list'].map((cmd) => [FEAT, cmd, GH_ADMIN]),
   // gh reads and the deployer's PR and run commands: allowed.
   ...[
     'gh workflow list',
@@ -746,6 +752,9 @@ const cases = [
     'gh pr list --head chore/x --state all',
     'gh pr view 1 --json body,comments',
     'gh pr checks 1',
+    'gh secret list',
+    'gh secret list --env staging --repo design4pro/money-tracker.online',
+    'gh run download 1 -n playwright-report -D /tmp/report',
   ].map((cmd) => [FEAT, cmd, null]),
   // Secret files: blocked for readers, wrappers, find and xargs, redirects and variables.
   ...[
@@ -920,8 +929,13 @@ const cases = [
     'git add .env',
     'git commit -F .env',
     'git commit -m x -- .env',
-    'git check-ignore apps/api/.dev.vars',
-    "find apps -iname '.DEV.VARS'",
+    "find apps -name '.dev.vars' -delete",
+    "find apps -name '.dev.vars*' -print0 | xargs -0 cat",
+    'grep -E "KEY|TOKEN" apps/api/.dev.vars',
+    'git commit -m "x $(cat .dev.vars)"',
+    'gh pr create --title T --body "`cat .env`"',
+    'gh pr create --title T --body-file .env',
+    'gh pr edit 1 -F apps/api/.dev.vars',
   ].map((cmd) => [FEAT, cmd, SECRET]),
   ...[
     'ls -la .Dev.Vars',
@@ -932,7 +946,33 @@ const cases = [
     "git commit -m 'Ignore .env and .dev.vars'",
     'git commit -m .env.local',
     "echo 'X=1' > .env",
+    // Names only: check-ignore and find without -exec or -delete test names, not contents.
+    'git check-ignore apps/api/.dev.vars',
+    'git check-ignore -v apps/api/.dev.vars',
+    'git -C /tmp/w check-ignore -v apps/api/.env.staging',
+    "find apps -iname '.DEV.VARS'",
+    "find build -name '.dev.vars*'",
+    // A quoted regex is one argument, not commands split at its | or ;.
+    'pnpm test 2>&1 | grep -E "Tasks:|Failed:|Tests .*(passed|failed)"',
+    'pnpm -F @mt/web e2e 2>&1 | grep -E "passed|failed|at .*spec"',
+    'grep -n "describe(\\|const .* = async" apps/api/test/api.test.ts',
+    `sed -i '' "s#^const href = .*##; s#^x##" demo.mjs`,
+    // Double-quoted -m, --body and --title text is message text, on any line.
+    'git commit -m "Fix\n\nwith VITE_X filled in from .env.local the ids are inlined"',
+    'gh pr create --base staging --title "Ignore .env" --body "Summary\n\nsource of truth is apps/api/.dev.vars"',
+    'gh pr comment 1 --body "Moved\ncopies .dev.vars with every port"',
+    // A heredoc fed to cat, with . or sh as an argument earlier on its line.
+    `git add . && git commit -m "$(cat <<'EOF'\nsource of truth is .env\ngh secret set X\nEOF\n)"`,
   ].map((cmd) => [FEAT, cmd, null]),
+  ...REAL_COMMITS.map((cmd) => [FEAT, cmd, null]),
+  // A double-quoted piece that starts with a blocked command still blocks; write such patterns in single quotes.
+  [FEAT, 'grep -rn "gh pr edit\\|gh pr review" docs', GH_ADMIN],
+  // A heredoc fed to a shell through a wrapper, a process substitution or eval runs its body.
+  ...[
+    `timeout 5 bash <<'EOF'\ngh secret set X\nEOF`,
+    `tee >(sh) <<'EOF'\ngh secret set X\nEOF`,
+    `eval "$(cat <<'EOF'\ngh secret set X\nEOF\n)"`,
+  ].map((cmd) => [FEAT, cmd, GH_ADMIN]),
   // wrangler delete after option values.
   [
     FEAT,
@@ -944,11 +984,22 @@ const cases = [
   ...[
     "echo 'git status' | sh",
     'printf x | bash -s',
+    'echo x | env X=1 sh',
+    "find . -name '*.json' | xargs -I{} sh -c 'cat {}'",
     'git branch --merged | xargs git branch -d',
     `cd ${WT} && cd ${MAIN} && echo x | sh`,
   ].map((cmd) => [MAIN, cmd, PIPE_MAIN]),
   ...["echo 'git status' | sh", 'git branch --merged | xargs git branch -d'].map((cmd) => [WT, cmd, null]),
   [MAIN, 'pnpm test 2>&1 | tail -5', null],
+  // A shell name as a pipe stage's argument, or inside a quoted pattern, is not a shell.
+  ...[
+    'ls docs/plans/ | grep -i dash',
+    'ps aux | grep sh',
+    'cat x | grep -c bash',
+    'ls | grep -i -E "bulk|dash|site"',
+  ].map((cmd) => [MAIN, cmd, null]),
+  [FEAT, 'git push -u origin feature 2>&1 | grep -i dash', null, FIXED],
+  [FEAT, "echo 'git push origin main' | env X=1 sh", PIPE],
   [MAIN, "gh pr list --json number --jq '.[].number' | xargs -n1 gh pr view", null],
   // --work-tree points git at another checkout.
   [WT, `git --work-tree=${MAIN} reset --hard`, DISCARD],
@@ -1021,7 +1072,7 @@ rmSync(tmp, { recursive: true, force: true });
 console.log(`${cases.length - failed}/${cases.length} passed`);
 if (BASELINE) {
   console.log(`${looser} cases where the new hook lets through a command the old one blocked`);
-  console.log(`${fixed} FIXED cases where the old hook blocked quoted text that only mentions a blocked command`);
+  console.log(`${fixed} FIXED cases: text the old hook blocked by mistake`);
   console.log(`${gated} GATED cases: merges the merge-risk gate allows`);
 }
 process.exit(failed || looser ? 1 : 0);
