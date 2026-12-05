@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { getDb } from '../src/lib/db';
+import { assertOwnTags } from '../src/lib/ownership';
 import { parseBackup } from '../src/lib/restore';
 import { BACKUP_FORMAT, BACKUP_VERSION } from '../src/lib/user-data';
 
@@ -508,6 +510,36 @@ describe('LedgerDO', () => {
       expect(await balance('a')).toBe('0');
     });
 
+    it('checks any number of tag ids with a constant count of bound parameters', async () => {
+      const ids = Array.from({ length: 150 }, (_, i) => `t${i}`);
+      await db.batch(
+        ids.map((id) => db.prepare('INSERT INTO tags (id, user_id, name) VALUES (?, ?, ?)').bind(id, 'alice', id)),
+      );
+      const bound: number[] = [];
+      const spy = new Proxy(db, {
+        get(target, prop) {
+          if (prop !== 'prepare') return Reflect.get(target, prop).bind?.(target) ?? Reflect.get(target, prop);
+          return (query: string) => {
+            const stmt = target.prepare(query);
+            return new Proxy(stmt, {
+              get(s, p) {
+                if (p !== 'bind') return Reflect.get(s, p).bind(s);
+                return (...args: unknown[]) => {
+                  bound.push(args.length);
+                  return s.bind(...args);
+                };
+              },
+            });
+          };
+        },
+      });
+      const user = getDb(spy as D1Database);
+      await expect(assertOwnTags(user, 'alice', ids)).resolves.toBeUndefined();
+      expect(Math.max(...bound)).toBeLessThanOrEqual(3);
+      await expect(assertOwnTags(user, 'alice', [...ids, 'missing'])).rejects.toMatchObject({ name: 'NotFoundError' });
+      await expect(assertOwnTags(user, 'bob', ids)).rejects.toMatchObject({ name: 'NotFoundError' });
+    });
+
     it('counts one attempt per import and queues it behind other writes', async () => {
       await seedAccount('a', 'alice');
       const ledger = env.LEDGER.getByName('alice');
@@ -564,6 +596,14 @@ describe('LedgerDO', () => {
 
       const first = await Promise.all([ledger.restoreBackup(backup()), ledger.createAccount(newAccount)]);
       expect(first[0]).toEqual({ ok: false, error: 'account_not_empty' });
+    });
+
+    it('restores first and then gives way to the account queued behind it', async () => {
+      const ledger = env.LEDGER.getByName('alice');
+      const [restored, created] = await Promise.all([ledger.restoreBackup(backup()), ledger.createAccount(newAccount)]);
+      expect(restored).toEqual({ ok: true });
+      expect(created).toEqual(expect.any(String));
+      expect(await names()).toEqual(['Fresh', 'Restored']);
     });
 
     it('restores into an empty user, owns the rows and refuses a second restore', async () => {
