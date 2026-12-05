@@ -48,6 +48,7 @@ tester.run('money-no-float', rule, {
     },
     {
       code: "import type { Big } from 'big.js';\nNumber(a);",
+      filename: 'a.ts',
       errors: [{ messageId: 'float', data: { what: 'Number()' } }],
     },
     {
