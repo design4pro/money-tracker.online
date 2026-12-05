@@ -21,6 +21,9 @@ beforeEach(async () => {
   await db.batch([
     db.prepare('DELETE FROM balances'),
     db.prepare('DELETE FROM transactions'),
+    db.prepare('DELETE FROM payees'),
+    db.prepare('DELETE FROM tags'),
+    db.prepare('DELETE FROM categories'),
     db.prepare('DELETE FROM accounts'),
     db.prepare('DELETE FROM exchange_rates'),
     db.prepare('DELETE FROM user_settings'),
@@ -259,5 +262,172 @@ describe('LedgerDO', () => {
     ]);
     expect(await balance('a')).toBe('7');
     expect(await balance('b')).toBe('9');
+  });
+
+  describe('saving a transaction', () => {
+    const refOf = async (id: string) =>
+      (await db.prepare('SELECT ref_amount r FROM transactions WHERE id = ?').bind(id).first<{ r: string }>())!.r;
+    const rates = () =>
+      db.batch([
+        db.prepare(
+          `INSERT INTO exchange_rates (base_code, quote_code, date, rate)
+           VALUES ('EUR', 'USD', '2026-01-10', '1.25'), ('EUR', 'PLN', '2026-01-10', '4.5')`,
+        ),
+      ]);
+    const switchBase = () =>
+      db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'PLN')").run();
+    const seedLabels = () =>
+      db.batch([
+        db.prepare("INSERT INTO payees (id, user_id, name) VALUES ('p-a', 'alice', 'Shop'), ('p-b', 'bob', 'Theirs')"),
+        db.prepare(
+          "INSERT INTO tags (id, user_id, name) VALUES ('t-a', 'alice', 'one'), ('t-a2', 'alice', 'two'), ('t-b', 'bob', 'theirs')",
+        ),
+        db.prepare(
+          "INSERT INTO categories (id, user_id, name, type, color) VALUES ('c-b', 'bob', 'Theirs', 'expense', '#000000')",
+        ),
+      ]);
+    const count = async (table: string) =>
+      (await db.prepare(`SELECT COUNT(*) n FROM ${table}`).first<{ n: number }>())!.n;
+
+    it('prices a new transaction in the base currency that is current after a queued revaluation', async () => {
+      await rates();
+      await seedAccount('a', 'alice', '100');
+      const ledger = env.LEDGER.getByName('alice');
+      await switchBase();
+      const [, id] = await Promise.all([
+        ledger.revalue(),
+        ledger.createTransaction({ accountId: 'a', type: 'expense', amount: '10', time: day }),
+      ]);
+      expect(await refOf(id)).toBe('36');
+    });
+
+    it('prices an edited amount inside the queue as well', async () => {
+      await rates();
+      await seedAccount('a', 'alice', '100');
+      const ledger = env.LEDGER.getByName('alice');
+      const id = await ledger.createTransaction({ accountId: 'a', type: 'expense', amount: '10', time: day });
+      expect(await refOf(id)).toBe('10');
+      await switchBase();
+      await Promise.all([ledger.revalue(), ledger.updateTransaction({ id, amount: '20' })]);
+      expect(await refOf(id)).toBe('72');
+    });
+
+    it('prices the opening balance and credit limit of a new account inside the queue', async () => {
+      await rates();
+      await db
+        .prepare("INSERT INTO accounts (id, user_id, name, currency_code) VALUES ('x', 'alice', 'x', 'USD')")
+        .run();
+      const ledger = env.LEDGER.getByName('alice');
+      await switchBase();
+      const [, id] = await Promise.all([
+        ledger.revalue(),
+        ledger.createAccount({
+          name: 'New',
+          currencyCode: 'USD',
+          category: 'general',
+          initialBalance: '100',
+          creditLimit: '50',
+          excludeFromStats: false,
+        }),
+      ]);
+      const row = await db
+        .prepare('SELECT ref_initial_balance i, ref_current_balance c, ref_credit_limit l FROM accounts WHERE id = ?')
+        .bind(id)
+        .first();
+      expect(row).toEqual({ i: '360', c: '360', l: '180' });
+    });
+
+    it('prices an adjustment inside the queue', async () => {
+      await rates();
+      await seedAccount('a', 'alice', '100');
+      const ledger = env.LEDGER.getByName('alice');
+      await switchBase();
+      const [, id] = await Promise.all([
+        ledger.revalue(),
+        ledger.adjustBalance({
+          accountId: 'a',
+          expectedBalance: '100',
+          type: 'income',
+          amount: '10',
+          time: day,
+          note: null,
+        }),
+      ]);
+      expect(await refOf(id)).toBe('36');
+    });
+
+    it('writes payee and tags with the row, and attempts equal writes under parallel saves with tags', async () => {
+      await seedAccount('a', 'alice');
+      await seedLabels();
+      const ledger = env.LEDGER.getByName('alice');
+      const before = await ledger.stats();
+      await Promise.all(
+        Array.from({ length: 20 }, () =>
+          ledger.createTransaction({
+            accountId: 'a',
+            type: 'income',
+            amount: '1',
+            refAmount: '1',
+            time: day,
+            payeeId: 'p-a',
+            tagIds: ['t-a', 't-a2'],
+          }),
+        ),
+      );
+      const after = await ledger.stats();
+      expect(after.writes - before.writes).toBe(20);
+      expect(after.attempts - before.attempts).toBe(20);
+      expect(await count('transaction_tags')).toBe(40);
+      expect(await balance('a')).toBe('20');
+    });
+
+    it("refuses another user's category, payee and tag with NotFoundError and writes nothing", async () => {
+      await seedAccount('a', 'alice');
+      await seedLabels();
+      const ledger = env.LEDGER.getByName('alice');
+      const base = { accountId: 'a', type: 'expense' as const, amount: '5', refAmount: '5', time: day };
+      const id = await ledger.createTransaction(base);
+      const attempts = await Promise.allSettled([
+        ledger.createTransaction({ ...base, categoryId: 'c-b' }),
+        ledger.createTransaction({ ...base, payeeId: 'p-b' }),
+        ledger.createTransaction({ ...base, tagIds: ['t-a', 't-b'] }),
+        ledger.createTransaction({ ...base, tagIds: ['nope'] }),
+        ledger.updateTransaction({ id, categoryId: 'c-b' }),
+        ledger.updateTransaction({ id, payeeId: 'p-b' }),
+        ledger.updateTransaction({ id, tagIds: ['t-b'] }),
+        ledger.setTransactionLabels(id, { payeeId: 'p-b' }),
+        ledger.setTransactionLabels(id, { tagIds: ['t-b'] }),
+      ]);
+      for (const attempt of attempts)
+        expect(attempt).toMatchObject({ status: 'rejected', reason: { name: 'NotFoundError' } });
+      expect(await count('transactions')).toBe(1);
+      expect(await count('transaction_tags')).toBe(0);
+      expect(await balance('a')).toBe('-5');
+    });
+
+    it('refuses a new amount while the transaction has splits, and reports it as a result', async () => {
+      await seedAccount('a', 'alice');
+      const ledger = env.LEDGER.getByName('alice');
+      const id = await ledger.createTransaction({
+        accountId: 'a',
+        type: 'expense',
+        amount: '10',
+        refAmount: '10',
+        time: day,
+      });
+      expect(await ledger.setSplits(id, [{ amount: '4' }, { amount: '6' }])).toMatchObject({ ok: true });
+      expect(await ledger.updateTransaction({ id, amount: '11' })).toEqual({
+        ok: false,
+        error: 'transaction_has_splits',
+      });
+      expect(await ledger.updateTransaction({ id, note: 'fine' })).toEqual({ ok: true });
+      expect(await ledger.setSplits(id, [{ amount: '4' }, { amount: '5' }])).toEqual({
+        ok: false,
+        error: 'splits_total_mismatch',
+        expected: '10',
+        actual: '9',
+      });
+      expect(await balance('a')).toBe('-10');
+    });
   });
 });
