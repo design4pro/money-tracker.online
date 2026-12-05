@@ -95,7 +95,7 @@ the OAuth callback is `<BASE_URL>/api/auth/callback/<provider>`.
 | ----------- | --------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------- |
 | Local       | `http://localhost:5173`                                   | Leave unset (verification stays off), or use a test key | Separate OAuth apps with localhost URLs        |
 | Staging     | its own origin, for example `https://staging.example.com` | Own API key, same verified domain, own sender address   | Own OAuth apps, callback on the staging origin |
-| Production  | `https://money-tracker.online`                            | Own API key, verified production domain                 | Own OAuth apps, callback on production         |
+| Production  | `https://app.money-tracker.online`                        | Own API key, verified production domain                 | Own OAuth apps, callback on production         |
 
 GitHub allows exactly one callback URL per OAuth app, so it needs one app per environment. Google allows several redirect
 URIs per client, but one client per environment keeps secrets revocable independently. Resend keys should be per
@@ -261,12 +261,12 @@ It applies D1 migrations, then API, web and site, through GitHub environment `pr
 - Rafał enables Actions PR creation as above and adds `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` as secrets of
   environment `production`, scoped to production resources. Missing names produce actionable `::error::` messages.
 - Pin the real production D1 id in `apps/api/wrangler.jsonc` and `PRODUCTION_D1_IDS` in the production workflow.
-  The checked-in `local` id is for local development and is deliberately rejected; no database is guessed or created.
+  The production config pins `money-tracker` (`85abc119-3413-48ba-99b7-3b30ef984cbd`); no database is guessed or created.
 - Set the production API's top-level `BASE_URL` and `TRUSTED_ORIGINS` to `https://app.money-tracker.online`;
-  the existing localhost values are deliberately rejected.
+  localhost values are deliberately rejected.
 - Pin the real production site's SESSION KV id in `apps/site/wrangler.jsonc` and `PRODUCTION_KV_IDS`.
   An unpinned/generated namespace is deliberately rejected, never auto-provisioned by this workflow.
-  The production D1/KV ID allowlists are empty until reviewed owner setup supplies those values.
+  The production site pins `money-tracker-site-session` (`79ec6b991f3845a7b4743a4adc763dfd`), also allowlisted in the workflow.
 - Keep production Worker secrets (including `BETTER_AUTH_SECRET`, and optional providers above) in Cloudflare,
   not this repository or CI logs. Review routes/bindings before releasing.
 

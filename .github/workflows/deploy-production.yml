@@ -5,7 +5,7 @@ name: Deploy production
 # The deploy job runs no checkout code: the self-contained resolver, pinned Wrangler, path checks and explicit
 # production allowlists mirror Deploy staging. Workflow edits and uploaded code/SQL still require human review.
 # Owner prerequisites: pin real production D1/KV ids and public API vars; configure environment production (main only).
-# Empty ID allowlists intentionally block the checked-in local D1 and auto-provisioned KV. Never guess or provision.
+# Reviewed production IDs below reject local/staging databases and unpinned KV. Never guess or provision.
 
 on:
   push:
@@ -111,8 +111,8 @@ jobs:
       # Production-only allowlists. Resource IDs must be reviewed and pinned before the first release.
       PRODUCTION_WORKERS: money-tracker-api money-tracker-web money-tracker-site
       PRODUCTION_D1_NAMES: money-tracker
-      PRODUCTION_D1_IDS: '' # Owner: pin the real production D1 id here and in apps/api/wrangler.jsonc; never use local.
-      PRODUCTION_KV_IDS: '' # Owner: pin the real production SESSION KV id here and in apps/site/wrangler.jsonc.
+      PRODUCTION_D1_IDS: 85abc119-3413-48ba-99b7-3b30ef984cbd
+      PRODUCTION_KV_IDS: 79ec6b991f3845a7b4743a4adc763dfd
       PRODUCTION_ROUTE_HOSTS: money-tracker.online app.money-tracker.online
       # Run with `node -e` from the directory the wrangler steps run in. It reads DEPLOY_CONFIG with the pinned wrangler
       # exactly as the next wrangler step does (`--config "$DEPLOY_CONFIG"`, plus `--env "$DEPLOY_ENV"` when that is
