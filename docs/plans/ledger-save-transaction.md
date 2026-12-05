@@ -15,7 +15,7 @@ currency. Every write to a transaction or to what hangs off it (payee, tags, spl
 - **Payee** is the column `transactions.payee_id`, so it rides on the existing row INSERT/UPDATE; no extra statement.
 - **Tags** (`transaction_tags`) are extra statements in the same batch as the CAS:
   - create: `INSERT INTO transaction_tags SELECT ?, value FROM json_each(?) WHERE EXISTS (SELECT 1 FROM transactions
-WHERE id = ? AND user_id = ?)` after the row INSERT. The id is fresh, so the row exists only if the CAS won.
+    WHERE id = ? AND user_id = ?)` after the row INSERT. The id is fresh, so the row exists only if the CAS won.
   - update: a replace is two statements (DELETE + INSERT), and `changes() = 1` stops meaning "the CAS won" after a
     multi-row DELETE. So the tag statements are guarded by the CAS predicate itself (`casPredicate()` in `cas.ts`:
     `version = ?` for the account plus `alsoRequire` for a move) and placed before the CAS in the batch, where that
@@ -51,7 +51,7 @@ WHERE id = ? AND user_id = ?)` after the row INSERT. The id is fresh, so the row
      `lib/accounts.ts`), and `adjustBalance` pricing `refAmount` itself when it is absent.
 4. **Routes become thin.** In `routes/transactions.ts`, POST/PATCH validate, make one DO call, read the row back
    (with `tagIds`) and respond. Extend `createBody` with `payeeId: z.string().min(1).nullish()` and `tagIds:
-z.array(z.string().min(1)).max(20).optional()`; deduplicate `tagIds`. `bulk-update` → DO. In `routes/payees.ts`,
+   z.array(z.string().min(1)).max(20).optional()`; deduplicate `tagIds`. `bulk-update` → DO. In `routes/payees.ts`,
    PUT `/transactions/:id/payee` → `setTransactionLabels`. Same for `routes/tags.ts` PUT `/tags`, and in
    `routes/splits.ts` → `setSplits`. In `routes/accounts.ts`, POST `/accounts` and adjust-balance → DO, with no
    `computeRefAmount` left in routes. Grep check: `computeRefAmount` and `db.update(schema.transactions)` appear only

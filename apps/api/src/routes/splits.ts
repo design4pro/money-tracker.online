@@ -2,8 +2,6 @@ import Big from 'big.js';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-import { schema } from '@mt/db';
-
 import type { AppEnv } from '../env';
 import { moneyString, validate } from '../lib/validation';
 
