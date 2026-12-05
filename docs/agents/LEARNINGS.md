@@ -6,7 +6,7 @@ Addressed, covered and stale lessons live in `LEARNINGS-archive.md`; a retro tha
 ## lead
 
 - `lead/draft-while-fixing` While review fixes are pending on a PR the user may merge, mark it as a draft (`gh pr ready --undo`) and say why in the body; #101 merged early and the gate had gaps until #104. (2026-12-04-staging-batch-101-105)
-- `lead/parked-bug-on-path` Before parking a known bug as out of scope, check whether the PR's new UI or copy touches its path; if it does, fix it in the PR. (2026-12-04-staging-batch-113-115)
+- `lead/parked-bug-on-path` Fix a known bug only when it is in the frozen AC-n or a proven direct correctness, safety or required-check blocker; proximity to the new UI or copy alone is not scope. Register unrelated findings with evidence and severity. (2026-12-04-staging-batch-113-115)
 - `lead/ui-pr-screenshots` A UI PR body carries the ui-critic's final screenshots (light, dark, phone) so the merge-risk check has evidence. (2026-12-04-staging-batch-113-115)
 
 ## planner

@@ -13,3 +13,5 @@ Cloudflare-native port of MoneyMatter (AGPL-3.0). Monorepo: pnpm + Turborepo, Ty
 - Agent team: the `lead` agent routes tasks to specialists in `.claude/agents/`; see `docs/agents/README.md`.
 
 - Worktrees belong outside the checkout: `../money-tracker.online.worktrees/<branch-slug>`; never remove existing user worktrees.
+
+- Autonomous delivery follows `docs/agents/SDLC.md`: frozen AC-n, baseline, findings register, at most 2 repair cycles and independent PASS on current head.

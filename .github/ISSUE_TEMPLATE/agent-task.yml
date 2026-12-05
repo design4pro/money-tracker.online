@@ -1,0 +1,44 @@
+name: Agent task
+description: Scoped contract for autonomous implementation.
+labels: ['type: maintenance', 'status: pending']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and desired outcome
+      description: No secrets or personal financial data.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: 'AC-1: Observable outcome and proof'
+    validations:
+      required: true
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: Non-goals
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Dependencies, data and security constraints
+    validations:
+      required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: Required checks and baseline
+      description: Pin base SHA and record command results before edits; link the run and findings register.
+    validations:
+      required: true
+  - type: textarea
+    id: deploy
+    attributes:
+      label: Authorized deploy path
+      value: 'develop → staging CI; automatic develop → main PR; only Rafał merges main for production CI.'
+    validations:
+      required: true

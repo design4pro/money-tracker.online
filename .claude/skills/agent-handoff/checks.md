@@ -1,13 +1,13 @@
 # Check classes
 
-Reviewers run each class the brief lists, plus any whose trigger the diff hits (mark it `added` in `CHECKS:`).
+Pin and run the required baseline before edits (SDLC.md). Reviewers run each listed class plus any whose trigger the diff hits (mark `added`), without broadening the frozen AC/non-goals. Classify findings against the baseline and register unrelated ones; required red still blocks. All repairs share the persisted 2-cycle budget.
 
 ## check:gate
 
 - When: every change. By: implementer, tester, designer (`@mt/web` only), verifier, deployer.
 - Run: `pnpm format:check && pnpm typecheck && pnpm test`. Reviewers, and anyone after merging a base branch, add
   `--force` to typecheck and test: turbo replays cached results across checkouts.
-- Evidence: each command's result, failing lines.
+- Evidence: pinned base/head SHA, environment, each command result/log and failing lines; final PASS must match current head.
 
 ## check:e2e
 
@@ -125,7 +125,7 @@ Reviewers run each class the brief lists, plus any whose trigger the diff hits (
 - When: a new or changed test or CI job. By: implementer, tester, verifier.
 - Run: a new or changed test over a third of its timeout is a major finding, because CI runners are about 2x slower.
   Shared setup goes in `beforeAll`; an e2e test covers one page and seeds through `/api`. A CI job past two-thirds of
-  its `timeout-minutes` is split or sped up before the limit rises. A new retry or wait is a finding until its cause is
+  its `timeout-minutes` is compared with baseline: fix only an in-scope/direct required-check blocker; otherwise register it for a scoped follow-up, never an automatic optimization detour. A new retry or wait is a finding until its cause is
   shown by reverting it and re-measuring.
 - Evidence: slowest test, duration / timeout.
 

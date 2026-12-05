@@ -6,6 +6,16 @@
 
 <!-- Feature PR: develop. Release PR: develop -> main, generated after staging deploy; only Rafał merges. -->
 
+## Contract and evidence
+
+<!-- Link issue/spec, frozen AC-n + non-goals, adopted research recommendation/assumptions.
+Pinned base SHA + baseline commands/environment/results/logs; current head SHA + final command results.
+Run + findings register paths; regressions/direct blockers fixed; unrelated findings deferred with evidence/severity.
+Repairs started 0..2 (shared across code/UI/tests/CI, persisted across resumes); exhausted = blocked + options.
+Independent verifier and UI critic (if applicable): PASS SHA + AC-to-evidence; new commit invalidates PASS.
+Staging CI URL/SHA + smoke evidence (or not run); auto release PR; no manual fallback or agent main merge.
+Keep #120 Review history and review-rounds marker; record real rounds, never invent a PASS. -->
+
 ## Checklist
 
 ### Tests

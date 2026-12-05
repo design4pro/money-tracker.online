@@ -784,17 +784,27 @@ try {
         'wrangler deletes (Workers, D1, KV, R2, queues, ...) cannot be undone; they are for the user in every environment.',
       );
     if (/\bwrangler\b/.test(s)) {
-      if (/\b(deploy|versions\s+deploy|rollback)\b/.test(s) && !isStaging(s))
+      if (
+        /\b(deploy|versions\s+deploy|rollback)\b/.test(s) &&
+        !(
+          wr >= 0 &&
+          w[wr + 1] === 'deploy' &&
+          /(^|\s)--dry-run(\s|$)/.test(s) &&
+          !/--no-dry-run|--dry-run[=\s]+(?:false|0)\b/.test(s)
+        )
+      )
         return user(
-          'Production deploys are blocked. Use --env staging (or the deploy:staging script); the user runs production.',
+          'Manual deploys are blocked. Use the authorized develop -> staging CI path; only Rafał merges main for production CI. Dry-run bundling is allowed.',
         );
       if (/\bsecret(s)?\b/.test(s) && /\b(put|delete|bulk)\b/.test(s) && !isStaging(s))
         return user('Production secrets are for the user. Use --env staging.');
-      if (/\bd1\b/.test(s) && /--remote\b/.test(s) && !isStaging(s))
-        return user('Remote production D1 is blocked. Use --env staging, or --local.');
+      if (/\bd1\b/.test(s) && /--remote\b/.test(s))
+        return user(
+          'Remote D1 is blocked for agents. Migrations run only via authorized CI; use --local for development.',
+        );
     }
-    if (/\b(pnpm|npm|yarn)\b/.test(s) && /(^|\s)(run\s+)?deploy(\s|$)/.test(s) && !isStaging(s))
-      return user('The production deploy script is blocked. Use deploy:staging; the user runs production.');
+    if (wr < 0 && /\b(pnpm|npm|yarn)\b/.test(s) && /(^|\s)(run\s+)?deploy(?::[\w-]+)?(\s|$)/.test(s))
+      return user('Manual deploy scripts are blocked. Use the authorized develop -> staging CI path; no fallback.');
     return null;
   }
 

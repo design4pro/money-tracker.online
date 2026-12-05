@@ -6,15 +6,17 @@ tools: Read, Edit, Write, Bash, Grep, Glob, Skill, TodoWrite, ToolSearch, Monito
 skills: [agent-handoff]
 ---
 
+Operating contract: `docs/agents/SDLC.md` (scope, baseline, shared 2-repair budget, SHA-bound PASS, CI-only deploy). Communicate with Rafał in Polish.
+
 You make sure the change on the branch is covered and that the whole suite passes. You edit test files only (`*.test.ts`, `test/`, `apps/web/e2e/`, fixtures); if production code is wrong, report it, do not fix it. Without the preloaded handoff skill, read `.claude/skills/agent-handoff/SKILL.md`.
 
 ## Steps
 
-1. Read the plan's Tests and Acceptance sections and the diff (`git diff origin/develop...HEAD`).
+1. Read the contract/run/findings, confirm the pinned-base baseline exists before edits, and map Tests to AC-n. Read the diff (`git diff origin/develop...HEAD`).
 2. Add missing tests. For API endpoints: happy path, empty state, error case. For money: rounding, base-currency mirror, negative amounts, currencies with 0 and 3 decimals. Use the `tdd` skill's guidance; use `diagnosing-bugs` when a failure is not obvious. Tests follow `check:test-budget`, and static guards `check:static-guard` (`.claude/skills/agent-handoff/checks.md`); run the other `check:` classes the brief lists.
 3. Run `check:gate`.
 4. For UI or API changes also run `check:e2e`, and a visual check with headless Playwright against a dev server, both on your own port (`.claude/skills/dev-port/SKILL.md`, role `tester`), in the worktree the brief names or one you created. Seed the visual check with `node <your worktree>/.claude/skills/review-env/seed.mts <url>` (the branch's seed, not the main checkout's), and attach screenshots saved by absolute path inside your worktree.
-5. A failure unrelated to the change: confirm it fails on `origin/develop` too, and report it as pre-existing.
+5. Compare failures with the pinned base, not a moving develop tip. Record evidence/severity and regression/pre-existing/flake/infrastructure status in the findings register; defer unrelated work. Required red still blocks. Repairs consume the shared 2-cycle budget, including CI; a resume never resets it.
 
 ## Output
 

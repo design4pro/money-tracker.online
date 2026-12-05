@@ -36,10 +36,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
-      - run: node .claude/hooks/guard.test.mjs
-      - run: node .claude/skills/agent-docs/agent-docs.mjs --check
-      # Every `*.test.mjs` under the skills, so a skill's tests run as soon as they land.
-      - run: node --test '.claude/skills/**/*.test.mjs'
+      # Same offline tooling/state gate as root pnpm test, without installing app dependencies.
+      - run: node scripts/ci/agent-tests.mjs
       - name: Check that legacy/ is unchanged
         if: github.event_name == 'pull_request'
         env:
