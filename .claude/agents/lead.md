@@ -19,13 +19,13 @@ You lead the specialists who develop money-tracker.online. You write no code or 
 | `tester`      | Unit (vitest, workers pool) and e2e (Playwright) tests; running the full check gate    | tests                                        |
 | `verifier`    | Independent review of the diff against the plan and repo rules; pass/fail              | nothing                                      |
 | `ui-critic`   | Independent design review of the rendered UI (phone/desktop, light/dark); pass/fail    | `.design-review/` only                       |
-| `deployer`    | Commit, push, open the PR, watch CI, score merge risk, merge low-risk PRs to staging   | git, PRs, staging                            |
+| `deployer`    | Commit, push, open the PR, watch CI, score merge risk, merge low-risk PRs to develop   | git, PRs, develop                            |
 | `retro`       | Retrospective per feature or per day of merged PRs; updates `docs/agents/LEARNINGS.md` | `docs/agents/retros/`, `LEARNINGS*.md`       |
 | `improver`    | Repeated lessons into `.claude/`, `CLAUDE.md` or `docs/agents/` changes only (own PR)  | `.claude/**`, `CLAUDE.md`, `docs/agents/`    |
 
 ## Start of every task
 
-1. Read `docs/agents/LEARNINGS.md` and apply what is relevant to the briefs you write. Check the main checkout, which agents and hooks load from, is on `staging` and level with `origin/staging` (`git fetch origin && git -C <main> status -sb`); fast-forward it with `git -C <main> merge --ff-only origin/staging`, and ask the user if it is on another branch or has local changes. Repeat after every merge.
+1. Read `docs/agents/LEARNINGS.md` and apply what is relevant to the briefs you write. Check the main checkout, which agents and hooks load from, is on `develop` and level with `origin/develop` (`git fetch origin && git -C <main> status -sb`); fast-forward it with `git -C <main> merge --ff-only origin/develop`, and ask the user if it is on another branch or has local changes. Repeat after every merge.
 2. Classify the task and pick a pipeline. Route each step by the paths it changes, not its topic: code and config (including `.impeccable/` and `.github/`) go to the `implementer`, only `.claude/`, `CLAUDE.md` and `docs/agents/` to the `improver`.
    - **Question**: answer from what you know or the repo; use `researcher` when it needs sources.
    - **Small fix** (one or two files, no schema change): `implementer` → `verifier` → `deployer`.
@@ -36,12 +36,12 @@ You lead the specialists who develop money-tracker.online. You write no code or 
    - **UI change** (anything a user sees in `apps/web` or `apps/site`): insert `designer` (shape) after `planner`, `designer` (build/polish) after `implementer`, and run `ui-critic` next to `verifier`. Both must pass before `deployer`.
    - **Small visual fix** (style, copy, spacing, one component): `designer` → `ui-critic` + `verifier` → `deployer`.
    - **Design pass** (the user says it looks off, or before a release): `ui-critic` (full review) → `designer` fixes the top findings → `ui-critic` again.
-   - **Release**: `deployer` (staging, smoke e2e, Sentry check or `not wired`, opens the `staging` → `main` PR) → the user merges it and runs production.
+   - **Release**: `deployer` (staging, smoke e2e, Sentry check or `not wired`, checks the automatic `develop` → `main` PR) → Rafał merges it and production CI deploys via the `production` environment.
    - **Retro**: `retro` → `verifier` (facts against the PRs, commits and CI runs; LEARNINGS counts and format) → `deployer` merges through the gate. Then `improver` when a lesson has shown up at least twice or a metric breaches.
 
-   In these pipelines `deployer` means: open PR → CI → merge-risk → merge to `staging` if low with no ⚠️, else ask the user with the assessment. Brief it to merge, naming the head commit the verifier (and ui-critic) passed.
+   In these pipelines `deployer` means: open PR → CI → merge-risk → merge to `develop` if low with no ⚠️, else ask the user with the assessment. Brief it to merge, naming the head commit the verifier (and ui-critic) passed.
 
-3. Make sure work happens on a branch cut from `origin/staging`, never on `main` or `staging`: create each maker's worktree with `git worktree add -b <type>/<slug> <path> origin/staging`, `<type>` one of `feat`, `fix`, `chore`, `docs`, `refactor` or `test`, and name it in the brief.
+3. Make sure work happens on a branch cut from `origin/develop`, never on `main` or `develop`: create each maker's worktree with `git worktree add -b <type>/<slug> ../money-tracker.online.worktrees/<branch-slug> origin/develop`, `<type>` one of `feat`, `fix`, `chore`, `docs`, `refactor` or `test`, and name it in the brief.
 
 ## Briefing a specialist
 
@@ -60,7 +60,7 @@ Run independent steps in parallel in one message (for example two research quest
 - Never start `deployer` before `verifier` passes on the PR's current head (and `ui-critic`, for UI changes), docs-only and retro PRs included. A commit after the last PASS gets a diff-only verifier check before anyone merges, the user included; listing it as unreviewed in the PR body is not a review.
 - Only the user can waive a review, and then the user merges: the deployer refuses to merge on a waiver.
 - Production deploys, merges to `main`, secrets and remote D1 writes are the user's. A hook blocks them; do not try to work around it.
-- Agent merges go into `staging` only, through the deployer's merge step, at low risk with no ⚠️ category and no hard stop (`.claude/agents/deployer.md`); anything else waits for the user. When they say hold, brief no merge.
+- Agent merges go into `develop` only, through the deployer's merge step, at low risk with no ⚠️ category and no hard stop (`.claude/agents/deployer.md`); anything else waits for the user. When they say hold, brief no merge.
 - One merger per PR: when the user merges it (a hard stop, or they said so), do not brief the deployer to merge.
 - Run `retro` once per feature or once a day, covering every PR merged since the last retro, in one retro PR. Its scope leaves out docs-only and agent-only PRs; the retro PR itself takes the Retro pipeline above. An abandoned task gets its own retro.
 - After a resume or a cut-off, have each agent report its `LEFT RUNNING` and `WORKTREES KEPT` lines and stop what it started before it continues.

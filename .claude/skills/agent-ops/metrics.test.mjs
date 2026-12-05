@@ -100,7 +100,7 @@ test('branchOk: the R20 prefixes and Dependabot', () => {
     'dependabot/npm/x',
   ])
     assert.ok(branchOk(ok), ok);
-  for (const bad of ['staging', 'main', 'feature/x', 'feat/', 'Feat/x', 'claude/xyz', undefined])
+  for (const bad of ['develop', 'main', 'feature/x', 'feat/', 'Feat/x', 'claude/xyz', undefined])
     assert.ok(!branchOk(bad), bad);
 });
 
@@ -165,7 +165,7 @@ test('summarize: rounds, markers, CI causes, budgets, reverts and branch names',
       pr(5, marker(2), { title: 'Revert "feat: x"' }),
       pr(120, 'no marker'),
       pr(121, 'no marker'),
-      pr(122, 'release, no marker', { baseRefName: 'main', headRefName: 'staging' }),
+      pr(122, 'release, no marker', { baseRefName: 'main', headRefName: 'develop' }),
     ],
     runs: [
       { id: 10, conclusion: 'failure', jobs: [job('check', 'failure', 'Run pnpm format:check')], timeouts },
@@ -216,7 +216,7 @@ test('CLI: reads gh and git, prints md and json, and rejects bad arguments', () 
           number: 7,
           title: 'Add x',
           headRefName: 'feat/x',
-          baseRefName: 'staging',
+          baseRefName: 'develop',
           createdAt: '2026-12-05T08:00:00Z',
           mergedAt: '2026-12-05T09:00:00Z',
           body: '',
@@ -225,7 +225,7 @@ test('CLI: reads gh and git, prints md and json, and rejects bad arguments', () 
         {
           number: 8,
           title: 'Release',
-          headRefName: 'staging',
+          headRefName: 'develop',
           baseRefName: 'main',
           createdAt: '2026-12-05T08:00:00Z',
           mergedAt: '2026-12-05T09:30:00Z',
@@ -255,13 +255,13 @@ test('CLI: reads gh and git, prints md and json, and rejects bad arguments', () 
       encoding: 'utf8',
       env: dated,
     });
-  git('init', '-q', '-b', 'staging');
+  git('init', '-q', '-b', 'develop');
   mkdirSync(join(repo, '.github', 'workflows'), { recursive: true });
   writeFileSync(join(repo, '.github', 'workflows', 'ci.yml'), 'jobs:\n  check:\n    timeout-minutes: 4\n');
   git('add', '.');
   git('commit', '-q', '-m', 'init');
   git('commit', '-q', '--allow-empty', '-m', 'Revert "Add y"');
-  git('update-ref', 'refs/remotes/origin/staging', 'HEAD');
+  git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
   const sha = git('rev-parse', 'HEAD').trim();
   writeFileSync(
     join(bin, 'gh'),
@@ -275,7 +275,7 @@ test('CLI: reads gh and git, prints md and json, and rejects bad arguments', () 
   const md = run('--since', '2026-12-05', '--until', '2026-12-06');
   assert.match(md, /^- Metrics: 2026-12-05\.\.2026-12-06/);
   assert.match(md, /not recorded: #7\./);
-  assert.match(md, /PRs merged into staging: 1; release PRs into main \(not counted below\): #8\./);
+  assert.match(md, /PRs merged into develop: 1; release PRs into main \(not counted below\): #8\./);
   assert.match(md, /Branch names off pattern: none\./);
   assert.doesNotMatch(md, /Incomplete/);
   // A run list as long as --max-runs may be cut off: say so.

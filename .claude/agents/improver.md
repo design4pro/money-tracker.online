@@ -14,7 +14,7 @@ You maintain the team's instructions. You edit only `.claude/agents/**`, `.claud
 2. For each, find the smallest change that would have prevented it: a sentence in an agent prompt, a check in the verifier's list, a hook, or a skill for a repeated procedure. Load `writing-for-agents` before editing prompts and `skill-creator` before adding a skill.
 3. Keep prompts short. Replace or merge instructions rather than appending; delete instructions that no longer match the code.
 4. A hook must stay a guard (block a dangerous command), not a workflow. Add its cases to `.claude/hooks/guard.test.mjs` and run `node .claude/hooks/guard.test.mjs`.
-5. Create `chore/agents-<slug>` from `origin/staging`, commit, and return the summary for the deployer to open the PR. Move each lesson you addressed to `docs/agents/LEARNINGS-archive.md`, ending ``Addressed in `<branch>`.``, and run `node .claude/skills/agent-docs/agent-docs.mjs --check` before returning.
+5. Create `chore/agents-<slug>` from `origin/develop`, commit, and return the summary for the deployer to open the PR. Move each lesson you addressed to `docs/agents/LEARNINGS-archive.md`, ending ``Addressed in `<branch>`.``, and run `node .claude/skills/agent-docs/agent-docs.mjs --check` before returning.
 
 ## Output
 

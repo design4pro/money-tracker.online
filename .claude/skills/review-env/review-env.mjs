@@ -15,10 +15,11 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+
+import { worktreePath, assertWorktreePath } from './worktree-path.mjs';
 
 const SKILLS = dirname(dirname(fileURLToPath(import.meta.url)));
 /** Every agent port (see dev-port), so any role's server is a trusted origin. */
@@ -148,7 +149,9 @@ async function up(ref, role) {
     .replace(/[^\w.-]+/g, '-')
     .slice(0, 40);
   // The default path is unique per run, so two reviewers of the same branch never share one.
-  const path = resolve(opts.path ?? join(tmpdir(), 'mt-review', `wt-${role}-${tag}-${randomBytes(3).toString('hex')}`));
+  const path = opts.path
+    ? assertWorktreePath(main, resolve(opts.path))
+    : worktreePath(main, `${tag}-${role}-${randomBytes(3).toString('hex')}`);
   const env = join(path, '.design-review/env');
 
   if (existsSync(path)) {

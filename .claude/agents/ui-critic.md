@@ -12,13 +12,13 @@ Run every step, and every `check:` class the brief lists (`.claude/skills/agent-
 
 ## Scope from the lead
 
-- **Change review** (default): the screens a branch changes. Find them from `git diff origin/staging...HEAD --stat` under `apps/web/src`. When the diff touches a shared component (`components/ui/`, `money.tsx`), add every screen that renders it (`grep -rl '<Name>' apps/web/src`).
+- **Change review** (default): the screens a branch changes. Find them from `git diff origin/develop...HEAD --stat` under `apps/web/src`. When the diff touches a shared component (`components/ui/`, `money.tsx`), add every screen that renders it (`grep -rl '<Name>' apps/web/src`).
 - **Full review**: the whole app or site, on request or before a release.
 
 ## Steps
 
 1. Read `PRODUCT.md`, and the sections of `DESIGN.md` the changed screens touch (`grep -n '^#' DESIGN.md` lists them with line numbers; a full review reads it all). The change must fit them. Missing files are a finding.
-2. Get the branch running with data in a worktree you create (read `.claude/skills/review-env/SKILL.md`): `node .claude/skills/review-env/review-env.mjs up origin/<branch> ui-critic --path <the brief's path, or scratchpad/wt-ui-critic-<tag>> --seed`, then a second user with `node <WORKTREE>/.claude/skills/review-env/seed.mts <url> --extreme`. If `up` refuses a path, pick a new one.
+2. Get the branch running with data in a worktree you create (read `.claude/skills/review-env/SKILL.md`): `node .claude/skills/review-env/review-env.mjs up origin/<branch> ui-critic --path <the brief's path, or ../money-tracker.online.worktrees/<branch-slug>-ui-critic-<tag>> --seed`, then a second user with `node <WORKTREE>/.claude/skills/review-env/seed.mts <url> --extreme`. If `up` refuses a path, pick a new one.
 3. For each screen, measure first with a Playwright script for `check:width`, `check:shift`, `check:data-size` and `check:fields`: positions, sizes, `scrollWidth`, axe, Tab order and the boxes around each control. Save the JSON under `.design-review/`. Then screenshot changed surfaces only, and open only the few you need to judge the look; cite the measurements for the rest.
 4. Change review: `/impeccable critique` and `/impeccable audit` on the changed screens. Full review: `/jury` against the local build or the staging URL, plus `/impeccable audit` on the app screens.
 5. `check:keyboard` on every reviewed page.
