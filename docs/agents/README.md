@@ -18,3 +18,11 @@ task -> optional plan -> implement with tests -> checks -> PR -> CI green -> rev
 - Branches are cut from `origin/develop` in a worktree under `../money-tracker.online.worktrees/`; PRs go into `develop`, and merging deploys staging.
 - Release: the automatic `develop` -> `main` PR is merged by a maintainer; production CI deploys.
 - Agents never merge to `main` and never run manual deploys.
+
+## Skill configuration
+
+Per-repo configuration read by the engineering skills:
+
+- [`issue-tracker.md`](issue-tracker.md): issues live in GitHub Issues, managed with the `gh` CLI.
+- [`triage-labels.md`](triage-labels.md): mapping of the five triage roles to this repo's labels.
+- [`domain.md`](domain.md): where the skills find the glossary and ADRs (single context).
