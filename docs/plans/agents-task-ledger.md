@@ -190,7 +190,7 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
 - Manual verification:
   - [x] F-5 (the `waitUntil` clause the rule does not cover) stays active as `tester/waituntil-races` (lead decision)
 
-### Phase 4: `[enforce: …]` tag and the "never say it twice" rule (AC-7)
+### Phase 4: `[enforce: …]` tag and the "never say it twice" rule (AC-7) ✅
 
 - Result: an active lesson can name the mechanism that will enforce it; a lesson seen twice must name one, and
   `prose` needs a reason.
@@ -211,11 +211,11 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
     lint rule to the lead (`tools/oxlint/**` is outside your paths); a prompt sentence only for `prose` with its
     reason. At or below 311 words.
 - Automated verification:
-  - [ ] `node --test '.claude/skills/agent-docs/*.test.mjs'` → new cases fail before the script change, pass after
-  - [ ] `node .claude/skills/agent-docs/agent-docs.mjs --check` → ok on the real docs
-  - [ ] `wc -w .claude/agents/retro.md .claude/agents/improver.md` → at most 418 and 311
+  - [x] `node --test '.claude/skills/agent-docs/*.test.mjs'` → new cases fail before the script change, pass after
+  - [x] `node .claude/skills/agent-docs/agent-docs.mjs --check` → ok on the real docs
+  - [x] `wc -w .claude/agents/retro.md .claude/agents/improver.md` → at most 418 and 311
 - Manual verification:
-  - [ ] every problem message names the line and says how to fix it
+  - [x] every problem message names the line and says how to fix it
 
 ### Phase 5: run record block, parser and backfill (AC-2, AC-3 backfill)
 
