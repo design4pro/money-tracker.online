@@ -46,6 +46,38 @@ export interface CasGuard {
 }
 
 /**
+ * The condition under which a CAS on `accountId` fires: the account is still at `expectedVersion` and every account
+ * in `alsoRequire` is still at its version. It is a condition on `accounts` rows, usable as the WHERE of the CAS
+ * itself or inside `EXISTS (SELECT 1 FROM accounts WHERE ...)` by statements placed before the CAS in a batch, where
+ * it holds exactly when the CAS will fire.
+ */
+export function casPredicate(p: {
+  accountId: string;
+  userId: string;
+  expectedVersion: number;
+  alsoRequire?: readonly { accountId: string; version: number }[];
+}): CasGuard {
+  const others = p.alsoRequire ?? [];
+  return {
+    sql: `id = ? AND user_id = ? AND version = ?${others
+      .map(() => ' AND (SELECT version FROM accounts WHERE id = ? AND user_id = ?) = ?')
+      .join('')}`,
+    params: [
+      p.accountId,
+      p.userId,
+      p.expectedVersion,
+      ...others.flatMap((other) => [other.accountId, p.userId, other.version]),
+    ],
+  };
+}
+
+/** `casPredicate` as a standalone condition for statements that do not read `accounts` themselves. */
+export function whenCasHolds(p: Parameters<typeof casPredicate>[0]): CasGuard {
+  const predicate = casPredicate(p);
+  return { sql: `EXISTS (SELECT 1 FROM accounts WHERE ${predicate.sql})`, params: predicate.params };
+}
+
+/**
  * Statement 1 of every balance write. Moves both balances only if nobody changed the account since it was read;
  * every follow-up statement of the batch starts with `WHERE changes() = 1`, so a lost race writes nothing.
  */
@@ -65,34 +97,26 @@ export function casBalances(
     onlyIfPreviousChanged?: boolean;
   },
 ): D1PreparedStatement {
-  const others = p.alsoRequire ?? [];
-  const requireOthers = others
-    .map(() => ' AND (SELECT version FROM accounts WHERE id = ? AND user_id = ?) = ?')
-    .join('');
+  const predicate = casPredicate(p);
   return db
     .prepare(
       `UPDATE accounts
        SET current_balance = ?, ref_current_balance = ?, version = version + 1,
            updated_at = unixepoch('subsec') * 1000
-       WHERE id = ? AND user_id = ? AND version = ?${requireOthers}${p.guard ? ` AND (${p.guard.sql})` : ''}${
-         p.onlyIfPreviousChanged ? ' AND changes() = 1' : ''
-       }`,
+       WHERE ${predicate.sql}${p.guard ? ` AND (${p.guard.sql})` : ''}${p.onlyIfPreviousChanged ? ' AND changes() = 1' : ''}`,
     )
-    .bind(
-      p.current.toFixed(),
-      p.refCurrent.toFixed(),
-      p.accountId,
-      p.userId,
-      p.expectedVersion,
-      ...others.flatMap((other) => [other.accountId, p.userId, other.version]),
-      ...(p.guard?.params ?? []),
-    );
+    .bind(p.current.toFixed(), p.refCurrent.toFixed(), ...predicate.params, ...(p.guard?.params ?? []));
 }
 
 export interface CasPlan {
   /** Balance deltas to apply to the account. */
   delta: Big;
   refDelta: Big;
+  /**
+   * Statements run before the CAS in the same batch. They must be guarded with `whenCasHolds` for this account and
+   * version, which holds exactly when the CAS fires; `changes() = 1` is no use there.
+   */
+  before?: D1PreparedStatement[];
   /** Statements run after the CAS in the same batch; each must be guarded with `WHERE changes() = 1`. */
   followUps: D1PreparedStatement[];
 }
@@ -106,7 +130,9 @@ export async function withCas(
     ledgerStats.attempts++;
     const account = await readAccount(db, p.accountId, p.userId);
     const plan = p.plan(account);
+    const before = plan.before ?? [];
     const results = await db.batch([
+      ...before,
       casBalances(db, {
         accountId: p.accountId,
         userId: p.userId,
@@ -116,7 +142,7 @@ export async function withCas(
       }),
       ...plan.followUps,
     ]);
-    if (results[0]!.meta.changes === 1) {
+    if (results[before.length]!.meta.changes === 1) {
       ledgerStats.writes++;
       return;
     }
@@ -135,13 +161,16 @@ export async function withCasPair(
     fromId: string;
     toId: string;
     statements: (from: AccountState, to: AccountState) => D1PreparedStatement[];
+    /** Statements placed before the CAS; guard them with `whenCasHolds` (see `CasPlan.before`). */
+    before?: (from: AccountState, to: AccountState) => D1PreparedStatement[];
   },
 ): Promise<void> {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     ledgerStats.attempts++;
     const [from, to] = await Promise.all([readAccount(db, p.fromId, p.userId), readAccount(db, p.toId, p.userId)]);
-    const results = await db.batch(p.statements(from, to));
-    if (results[0]!.meta.changes === 1) {
+    const before = p.before?.(from, to) ?? [];
+    const results = await db.batch([...before, ...p.statements(from, to)]);
+    if (results[before.length]!.meta.changes === 1) {
       ledgerStats.writes++;
       return;
     }

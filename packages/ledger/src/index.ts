@@ -9,6 +9,7 @@ export {
   type BulkResult,
 } from './bulk';
 export { rebuildBalances } from './balances';
+export { setTransactionLabels, tagStatements, whenTransactionExists } from './labels';
 export { ledgerStats, withCasSet, type CasSetPlan } from './cas';
 export { ConcurrencyError, ConflictError, NotFoundError, ValidationError } from './errors';
 export { checkInvariant, type InvariantReport } from './invariant';
