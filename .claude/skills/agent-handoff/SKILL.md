@@ -23,7 +23,7 @@ Your role's row in `briefs.md` lists the fields your brief needs. If one is miss
   another worktree holds the branch, work there or on a new branch, never on a detached tip. Then run
   `gh pr list --head <branch> --state all`: if its PR is merged or closed, push nothing there; cut a new branch from
   `origin/staging` and report it.
-- **Secrets.** Never print `.dev.vars` or other secret files; list key names only.
+- **Secrets.** Never print or list secret files; ask the user for key names.
 - **Docs.** Format the docs you edit with `pnpm format` (oxfmt), then `pnpm format:check`.
 - **Long runs.** On a long review, append findings to a scratchpad file as you go, so a cut-off run can resume.
 - **MCP tools and browsers.** You get T0 and T1 tools only (`mcp.md`). Browse with headless Playwright only: the
