@@ -2,10 +2,10 @@
 
 Never put vulnerabilities, credentials or personal financial data in a public issue or PR.
 
-Report privately to this repository's owner (Rafał Wolak) through an established private channel.
+Report privately to the repository maintainers through an established private channel.
 If GitHub private vulnerability reporting is enabled for this repository, use
 https://github.com/design4pro/money-tracker.online/security/advisories/new instead.
-If unavailable, do not fall back to public disclosure; arrange a private channel with the owner.
+If unavailable, do not fall back to public disclosure; arrange a private channel with the maintainers.
 
 Include affected commit/environment, impact and a reproducible example with synthetic data.
 Never test destructively against production or another user's data. AI-assisted reports must identify

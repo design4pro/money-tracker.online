@@ -12,7 +12,7 @@ body:
     id: acceptance
     attributes:
       label: Acceptance and non-goals
-      description: Observable AC-n, explicit exclusions; research adopts its recommendation by default.
+      description: What must be observable when done, and what is out of scope.
     validations:
       required: true
   - type: textarea

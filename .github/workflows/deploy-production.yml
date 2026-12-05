@@ -1,7 +1,7 @@
 name: Deploy production
 
 # Production uses the top-level wrangler.jsonc configs (the same targets as apps/* deploy scripts).
-# Only Rafał merges develop -> main. The check/e2e/build jobs run without Cloudflare credentials.
+# Only a maintainer merges develop -> main. The check/e2e/build jobs run without Cloudflare credentials.
 # The deploy job runs no checkout code: the self-contained resolver, pinned Wrangler, path checks and explicit
 # production allowlists mirror Deploy staging. Workflow edits and uploaded code/SQL still require human review.
 # Owner prerequisites: pin real production D1/KV ids and public API vars; configure environment production (main only).
@@ -31,8 +31,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
+      - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm test:ci
 
   # Required e2e gate before production deployment.
   e2e:

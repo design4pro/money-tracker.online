@@ -23,10 +23,10 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm test:ci
 
-  # Tests the agent tooling (guard hook, agent-docs lint and the skill scripts), which import only `node:` modules, so
-  # the job needs no install. On a pull request it also keeps `legacy/`, the read-only AGPL upstream snapshot, unchanged.
-  agents:
+  # On a pull request, keeps `legacy/`, the read-only AGPL upstream snapshot, unchanged.
+  legacy:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,8 +37,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      # Same offline tooling/state gate as root pnpm test, without installing app dependencies.
-      - run: node scripts/ci/agent-tests.mjs
       - name: Check that legacy/ is unchanged
         if: github.event_name == 'pull_request'
         env:
@@ -58,7 +56,7 @@ jobs:
           fi
           echo "legacy/ is unchanged."
 
-  # Decides whether the e2e jobs run: on a pull request they skip when every changed file is docs or agent tooling
+  # Decides whether the e2e jobs run: on a pull request they skip when every changed file is docs or agent config
   # (scripts/ci/app-changed.sh); a push always runs them.
   changes:
     runs-on: ubuntu-latest
