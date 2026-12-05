@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import { NotFoundError } from '@mt/ledger';
@@ -14,4 +14,27 @@ export async function assertOwnCategory(db: Db, userId: string, categoryId: stri
     .from(c)
     .where(and(eq(c.id, categoryId), eq(c.userId, userId)));
   if (!row) throw new NotFoundError(`category ${categoryId}`);
+}
+
+/** A payee id sent by a client must belong to the same user. */
+export async function assertOwnPayee(db: Db, userId: string, payeeId: string | null | undefined): Promise<void> {
+  if (!payeeId) return;
+  const p = schema.payees;
+  const [row] = await db
+    .select({ id: p.id })
+    .from(p)
+    .where(and(eq(p.id, payeeId), eq(p.userId, userId)));
+  if (!row) throw new NotFoundError(`payee ${payeeId}`);
+}
+
+/** Every tag id sent by a client must belong to the same user; one foreign or unknown id fails the lot. */
+export async function assertOwnTags(db: Db, userId: string, tagIds: readonly string[] | undefined): Promise<void> {
+  const ids = [...new Set(tagIds ?? [])];
+  if (ids.length === 0) return;
+  const t = schema.tags;
+  const owned = await db
+    .select({ id: t.id })
+    .from(t)
+    .where(and(eq(t.userId, userId), inArray(t.id, ids)));
+  if (owned.length !== ids.length) throw new NotFoundError('tag');
 }

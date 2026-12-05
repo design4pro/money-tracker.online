@@ -19,6 +19,7 @@ import {
   setTransferTrashed,
   restoreTransaction,
   restoreTransactions,
+  setTransactionLabels,
   trashTransaction,
   trashTransactions,
   updateTransaction,
@@ -66,6 +67,8 @@ beforeEach(async () => {
   await db.batch([
     db.prepare('DELETE FROM balances'),
     db.prepare('DELETE FROM transactions'),
+    db.prepare('DELETE FROM payees'),
+    db.prepare('DELETE FROM tags'),
     db.prepare('DELETE FROM accounts'),
     db.prepare('DELETE FROM currencies'),
   ]);
@@ -1288,5 +1291,191 @@ describe('deleteTrashedTransfer', () => {
     const count = await db.prepare('SELECT COUNT(*) n FROM transactions').first<{ n: number }>();
     expect(count!.n).toBe(0);
     expect([(await account('a'))!.c, (await account('b'))!.c]).toEqual(['100', '0']);
+  });
+});
+
+describe('payee and tags in the same batch as the row', () => {
+  const seedLabels = () =>
+    db.batch([
+      db.prepare("INSERT INTO payees (id, user_id, name) VALUES ('p1', ?, 'Shop'), ('p2', ?, 'Cafe')").bind(USER, USER),
+      db
+        .prepare("INSERT INTO tags (id, user_id, name) VALUES ('t1', ?, 'one'), ('t2', ?, 'two'), ('t3', ?, 'three')")
+        .bind(USER, USER, USER),
+    ]);
+  const labels = async (id: string) => ({
+    payee: (await db.prepare('SELECT payee_id p FROM transactions WHERE id = ?').bind(id).first<{ p: string | null }>())
+      ?.p,
+    tags: (
+      await db
+        .prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ? ORDER BY tag_id')
+        .bind(id)
+        .all<{ tag_id: string }>()
+    ).results.map((r) => r.tag_id),
+  });
+  const tagRows = async () => (await db.prepare('SELECT COUNT(*) n FROM transaction_tags').first<{ n: number }>())!.n;
+  const txCount = async () => (await db.prepare('SELECT COUNT(*) n FROM transactions').first<{ n: number }>())!.n;
+
+  /** A D1 whose every batch first loses the CAS: another writer bumps the account version just before it runs. */
+  const losing = (times = Infinity): D1Database => {
+    let left = times;
+    return {
+      prepare: (sql: string) => db.prepare(sql),
+      batch: async (statements: D1PreparedStatement[]) => {
+        if (left-- > 0) await db.prepare('UPDATE accounts SET version = version + 1').run();
+        return db.batch(statements);
+      },
+    } as unknown as D1Database;
+  };
+
+  it('writes the payee and the tags with the row on create', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { payeeId: 'p1', tagIds: ['t1', 't2', 't1'] });
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t1', 't2'] });
+    expect((await account('a'))!.c).toBe('60');
+  });
+
+  it('leaves no row and no tags behind when every CAS loses on create', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    await expect(
+      createTransaction(losing(), {
+        userId: USER,
+        accountId: 'a',
+        type: 'expense',
+        amount: '40',
+        refAmount: '40',
+        time: day('2026-01-10'),
+        payeeId: 'p1',
+        tagIds: ['t1'],
+      }),
+    ).rejects.toBeInstanceOf(ConcurrencyError);
+    expect(await txCount()).toBe(0);
+    expect(await tagRows()).toBe(0);
+  });
+
+  it('writes the tags exactly once when only the first attempt loses', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    const id = await createTransaction(losing(1), {
+      userId: USER,
+      accountId: 'a',
+      type: 'expense',
+      amount: '40',
+      refAmount: '40',
+      time: day('2026-01-10'),
+      payeeId: 'p1',
+      tagIds: ['t1', 't2'],
+    });
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t1', 't2'] });
+    expect(await txCount()).toBe(1);
+  });
+
+  it('changes row, payee and tags together on update, and clears them with null and []', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { payeeId: 'p1', tagIds: ['t1'] });
+    await updateTransaction(db, {
+      userId: USER,
+      id,
+      amount: '10',
+      refAmount: '10',
+      payeeId: 'p2',
+      tagIds: ['t2', 't3'],
+    });
+    expect(await labels(id)).toEqual({ payee: 'p2', tags: ['t2', 't3'] });
+    expect((await account('a'))!.c).toBe('90');
+
+    await updateTransaction(db, { userId: USER, id, note: 'only the note' });
+    expect(await labels(id)).toEqual({ payee: 'p2', tags: ['t2', 't3'] });
+
+    await updateTransaction(db, { userId: USER, id, payeeId: null, tagIds: [] });
+    expect(await labels(id)).toEqual({ payee: null, tags: [] });
+  });
+
+  it('keeps the old payee, tags and balance when every CAS loses on update', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { payeeId: 'p1', tagIds: ['t1'] });
+    await expect(
+      updateTransaction(losing(), {
+        userId: USER,
+        id,
+        amount: '10',
+        refAmount: '10',
+        payeeId: 'p2',
+        tagIds: ['t2'],
+      }),
+    ).rejects.toBeInstanceOf(ConcurrencyError);
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t1'] });
+    expect((await account('a'))!.c).toBe('60');
+  });
+
+  it('replaces the tags exactly once when only the first update attempt loses', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { tagIds: ['t1'] });
+    await updateTransaction(losing(1), { userId: USER, id, tagIds: ['t2', 't3'] });
+    expect(await labels(id)).toEqual({ payee: null, tags: ['t2', 't3'] });
+  });
+
+  it('moves a transaction to another account together with its labels', async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { tagIds: ['t1'] });
+    await updateTransaction(db, { userId: USER, id, accountId: 'b', payeeId: 'p1', tagIds: ['t2'] });
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t2'] });
+    expect(await account('b')).toMatchObject({ c: '60' });
+
+    await expect(
+      updateTransaction(losing(), { userId: USER, id, accountId: 'a', tagIds: ['t3'] }),
+    ).rejects.toBeInstanceOf(ConcurrencyError);
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t2'] });
+  });
+
+  it('prices a new amount through `price`, once, only when refAmount is absent', async () => {
+    await seedAccount('a');
+    const id = await buy('a', '40');
+    const calls: unknown[] = [];
+    const price = async (p: { currencyCode: string; amount: string; time: Date }) => {
+      calls.push(p);
+      return '123.45';
+    };
+    await updateTransaction(db, { userId: USER, id, amount: '10', price });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ currencyCode: 'USD', amount: '10', time: day('2026-01-10') });
+    expect(await account('a')).toMatchObject({ c: '90', r: '-23.45' });
+    await updateTransaction(db, { userId: USER, id, amount: '20', refAmount: '5', price });
+    await updateTransaction(db, { userId: USER, id, note: 'x', price });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('sets labels on their own: replaces tags as a whole, clears with [], accepts transfer legs', async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { tagIds: ['t1'] });
+    await setTransactionLabels(db, { userId: USER, id, payeeId: 'p1', tagIds: ['t2', 't3'] });
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t2', 't3'] });
+    await setTransactionLabels(db, { userId: USER, id, tagIds: [] });
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: [] });
+    await setTransactionLabels(db, { userId: USER, id, payeeId: null });
+    expect(await labels(id)).toEqual({ payee: null, tags: [] });
+    expect((await account('a'))!.c).toBe('60');
+
+    const transfer = await createTransfer(db, {
+      userId: USER,
+      fromAccountId: 'a',
+      toAccountId: 'b',
+      fromAmount: '10',
+      toAmount: '10',
+      refAmount: '10',
+      time: day('2026-01-11'),
+    });
+    const leg = transfer.fromTransactionId;
+    await setTransactionLabels(db, { userId: USER, id: leg, tagIds: ['t1'] });
+    expect(await labels(leg)).toEqual({ payee: null, tags: ['t1'] });
+    await expect(setTransactionLabels(db, { userId: 'other', id, tagIds: [] })).rejects.toBeInstanceOf(NotFoundError);
   });
 });

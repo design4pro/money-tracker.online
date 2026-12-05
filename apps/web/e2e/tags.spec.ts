@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { api, createAccount, createTransaction, signUpByApi } from './api';
-import { addTransaction, gotoHydrated, navigateTo, openFilters } from './helpers';
+import { addTransaction, gotoHydrated, navigateTo, openFilters, trackTransactionWrites } from './helpers';
 
 /** Signs up with Wallet, the tag Trip and a "Coffee" expense through the API. */
 async function seed(page: Page) {
@@ -53,4 +53,32 @@ test('a tag is deleted without losing its transactions', async ({ page }) => {
   await navigateTo(page, 'Transactions');
   await expect(page.getByRole('row', { name: /Train/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Coffee/ })).toBeVisible();
+});
+
+test('the form saves a transaction with its payee and tags in one request, for create and for edit', async ({
+  page,
+}) => {
+  const { client } = await seed(page);
+  await client.send('POST', '/api/payees', { name: 'Corner Shop' });
+  await client.send('POST', '/api/tags', { name: 'Work' });
+  await gotoHydrated(page, '/transactions');
+  await expect(page.getByRole('row', { name: /Coffee/ })).toBeVisible();
+
+  const writes = trackTransactionWrites(page);
+  await addTransaction(page, { amount: '12', note: 'Train', payee: 'Corner Shop', tags: ['Trip'] });
+  await expect(page.getByRole('row', { name: /Train.*Corner Shop.*Trip/ })).toBeVisible();
+  expect(writes).toEqual(['POST /api/transactions']);
+
+  writes.length = 0;
+  await page.getByRole('button', { name: 'Edit transaction Train' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit transaction' });
+  await edit.getByLabel('Amount', { exact: true }).fill('15');
+  await edit.getByRole('checkbox', { name: 'Work', exact: true }).check();
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(edit).toBeHidden();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatch(/^PATCH \/api\/transactions\/\w+$/);
+
+  await page.reload();
+  await expect(page.getByRole('row', { name: /Train.*Corner Shop.*(Trip.*Work|Work.*Trip)/ })).toBeVisible();
 });

@@ -6,9 +6,7 @@ import { z } from 'zod';
 import { schema } from '@mt/db';
 
 import type { AppEnv } from '../env';
-import { creditLimitInBase, missingLimitRate } from '../lib/credit-limit';
 import { getDb } from '../lib/db';
-import { computeRefAmount, refConverter } from '../lib/ref-amount';
 import { isoDateTime, moneyString, nonNegativeMoney, validate } from '../lib/validation';
 
 const createBody = z.object({
@@ -73,48 +71,9 @@ export const accountsRoute = new Hono<AppEnv>()
     const [currency] = await db.select().from(schema.currencies).where(eq(schema.currencies.code, body.currencyCode));
     if (!currency) return c.json({ error: 'validation_error', message: 'unknown currency' }, 422);
 
-    // Without a base currency there is nothing to convert to, so the mirror equals the account's own value.
-    const [settings] = await db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, userId));
-    const baseCurrency = settings?.baseCurrencyCode ?? null;
-    const needsConversion = baseCurrency !== null && baseCurrency !== body.currencyCode;
-    // An opening balance of 0 is 0 in any currency, so it needs no rate, like a credit limit of 0.
-    const refInitial =
-      body.refInitialBalance ??
-      (needsConversion && !new Big(body.initialBalance).eq(0)
-        ? await computeRefAmount(db, {
-            userId,
-            currencyCode: body.currencyCode,
-            amount: body.initialBalance,
-            time: new Date(),
-          })
-        : body.initialBalance);
-    const now = new Date();
-    const refCreditLimit =
-      body.refCreditLimit ??
-      (needsConversion
-        ? ((await creditLimitInBase(await refConverter(db, userId), {
-            currencyCode: body.currencyCode,
-            creditLimit: body.creditLimit,
-            time: now,
-          })) ?? missingLimitRate(body.currencyCode, baseCurrency, now, '; send refCreditLimit'))
-        : body.creditLimit);
-
-    const [created] = await db
-      .insert(schema.accounts)
-      .values({
-        userId,
-        name: body.name,
-        category: body.category,
-        currencyCode: body.currencyCode,
-        initialBalance: body.initialBalance,
-        currentBalance: body.initialBalance,
-        refInitialBalance: refInitial,
-        refCurrentBalance: refInitial,
-        creditLimit: body.creditLimit,
-        refCreditLimit,
-        excludeFromStats: body.excludeFromStats,
-      })
-      .returning();
+    // The opening balance and credit limit are priced inside `LedgerDO`, in the base currency current then.
+    const id = await c.env.LEDGER.getByName(userId).createAccount(body);
+    const [created] = await db.select().from(schema.accounts).where(eq(schema.accounts.id, id));
     return c.json(created, 201);
   })
   .patch('/accounts/:id', validate('json', patchBody), async (c) => {
@@ -151,16 +110,12 @@ export const accountsRoute = new Hono<AppEnv>()
     const difference = new Big(body.balance).minus(new Big(expectedBalance));
     if (difference.eq(0)) return c.json({ adjusted: false });
 
-    const amount = difference.abs().toFixed();
-    const time = body.time ?? new Date();
-    const refAmount = await computeRefAmount(db, { userId, currencyCode: account.currencyCode, amount, time });
     const id = await c.env.LEDGER.getByName(userId).adjustBalance({
       accountId: account.id,
       expectedBalance,
       type: difference.gt(0) ? 'income' : 'expense',
-      amount,
-      refAmount,
-      time,
+      amount: difference.abs().toFixed(),
+      time: body.time ?? new Date(),
       note: body.note ?? 'Balance adjustment',
     });
     return c.json({ adjusted: true, transactionId: id }, 201);

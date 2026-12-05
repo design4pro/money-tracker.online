@@ -9,14 +9,15 @@ import { updateTransferBody } from '@mt/shared/transfers';
 
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
-import { assertOwnCategory } from '../lib/ownership';
-import { accountCurrency, computeRefAmount } from '../lib/ref-amount';
-import { hasSplits, splitsByTransaction } from '../lib/splits';
+import { splitsByTransaction } from '../lib/splits';
 import { readTransferDto } from '../lib/transfers';
 import { isoDateTime, moneyString, validate } from '../lib/validation';
 
 /** Keeps the `IN (...)` list within D1's bound-parameter limit. */
 const MAX_BULK_IDS = 100;
+
+/** Keeps the tag insert within D1's bound-parameter limit. */
+const MAX_TAGS_PER_TRANSACTION = 20;
 
 const createBody = z.object({
   accountId: z.string().min(1),
@@ -28,6 +29,10 @@ const createBody = z.object({
   time: isoDateTime,
   categoryId: z.string().nullish(),
   note: z.string().max(2048).nullish(),
+  /** Null clears the payee on edit. */
+  payeeId: z.string().min(1).nullish(),
+  /** The tags of the transaction as a whole; on edit `[]` clears them. */
+  tagIds: z.array(z.string().min(1)).max(MAX_TAGS_PER_TRANSACTION).optional(),
   isPlanned: z.boolean().optional(),
 });
 
@@ -94,6 +99,17 @@ async function tagIdsByTransaction(db: Db, ids: string[]): Promise<Map<string, s
       result.set(transactionId, [...(result.get(transactionId) ?? []), tagId]);
   }
   return result;
+}
+
+/** The row as the list returns it, tags included, so a save answers with what a reload would show. */
+async function readTransactionDto(db: Db, userId: string, id: string) {
+  const t = schema.transactions;
+  const [row] = await db
+    .select()
+    .from(t)
+    .where(and(eq(t.id, id), eq(t.userId, userId)));
+  if (!row) throw new NotFoundError(`transaction ${id}`);
+  return { ...row, tagIds: (await tagIdsByTransaction(db, [id])).get(id) ?? [] };
 }
 
 /** Escapes `%`, `_` and the escape character so user text matches literally in a LIKE pattern. */
@@ -195,76 +211,38 @@ export const transactionsRoute = new Hono<AppEnv>()
       nextCursor: rows.length > query.limit && last ? `${last.time.getTime()}:${last.id}` : null,
     });
   })
+  /**
+   * One request saves the row, its payee and its tags. `LedgerDO` checks ownership and, without `refAmount`, prices the
+   * amount inside its write queue, so a concurrent revaluation cannot leave a value in the old base currency.
+   */
   .post('/transactions', validate('json', createBody), async (c) => {
-    const db = getDb(c.env.DB);
     const userId = c.get('userId');
-    const body = c.req.valid('json');
-    await assertOwnCategory(db, userId, body.categoryId);
-    const refAmount =
-      body.refAmount ??
-      (await computeRefAmount(db, {
-        userId,
-        currencyCode: await accountCurrency(db, userId, body.accountId),
-        amount: body.amount,
-        time: body.time,
-      }));
-    const id = await c.env.LEDGER.getByName(userId).createTransaction({ ...body, refAmount });
-    const [row] = await db.select().from(schema.transactions).where(eq(schema.transactions.id, id));
-    return c.json(row, 201);
+    const { tagIds, ...body } = c.req.valid('json');
+    const id = await c.env.LEDGER.getByName(userId).createTransaction({
+      ...body,
+      ...(tagIds && { tagIds: [...new Set(tagIds)] }),
+    });
+    return c.json(await readTransactionDto(getDb(c.env.DB), userId, id), 201);
   })
   .patch('/transactions/:id', validate('json', updateBody), async (c) => {
-    const db = getDb(c.env.DB);
     const userId = c.get('userId');
     const id = c.req.param('id');
-    const body = c.req.valid('json');
-    const t = schema.transactions;
-    await assertOwnCategory(db, userId, body.categoryId);
+    const { tagIds, ...body } = c.req.valid('json');
+    const result = await c.env.LEDGER.getByName(userId).updateTransaction({
+      id,
+      ...body,
+      ...(tagIds && { tagIds: [...new Set(tagIds)] }),
+    });
     // The splits add up to the amount, so the amount can change only after they are removed.
-    if (body.amount !== undefined && (await hasSplits(db, userId, id)))
-      return c.json({ error: 'transaction_has_splits' }, 409);
-    const newCurrency = body.accountId ? await accountCurrency(db, userId, body.accountId) : undefined;
-
-    let refAmount = body.refAmount;
-    // A new amount or day changes the base-currency value, so it is recomputed unless the client sends one.
-    if (refAmount === undefined && (body.amount !== undefined || body.time !== undefined)) {
-      const [current] = await db
-        .select()
-        .from(t)
-        .where(and(eq(t.id, id), eq(t.userId, userId)));
-      if (!current) throw new NotFoundError(`transaction ${id}`);
-      refAmount = await computeRefAmount(db, {
-        userId,
-        currencyCode: newCurrency ?? current.currencyCode,
-        amount: body.amount ?? current.amount,
-        time: body.time ?? current.time,
-      });
-    }
-    await c.env.LEDGER.getByName(userId).updateTransaction({ id, ...body, refAmount });
-    const [row] = await db.select().from(t).where(eq(t.id, id));
-    return c.json(row);
+    if (!result.ok) return c.json({ error: result.error }, 409);
+    return c.json(await readTransactionDto(getDb(c.env.DB), userId, id));
   })
   /**
    * Sets a category, a note or the stats flag on many rows. Transfer legs are skipped: a transfer is changed only
    * through `/transfers/:transferId`, which keeps both legs in step.
    */
   .post('/transactions/bulk-update', validate('json', bulkUpdateBody), async (c) => {
-    const db = getDb(c.env.DB);
-    const userId = c.get('userId');
-    const { ids, categoryId, note, excludeFromStats } = c.req.valid('json');
-    await assertOwnCategory(db, userId, categoryId);
-    const t = schema.transactions;
-    const updated = await db
-      .update(t)
-      .set({
-        ...(categoryId !== undefined && { categoryId }),
-        ...(note !== undefined && { note }),
-        ...(excludeFromStats !== undefined && { excludeFromStats }),
-        updatedAt: new Date(),
-      })
-      .where(and(eq(t.userId, userId), inArray(t.id, ids), isNull(t.transferId)))
-      .returning({ id: t.id });
-    const done = new Set(updated.map((row) => row.id));
-    return c.json({ processed: done.size, skipped: ids.filter((id) => !done.has(id)) });
+    return c.json(await c.env.LEDGER.getByName(c.get('userId')).bulkUpdateTransactions(c.req.valid('json')));
   })
   .post('/transactions/bulk-trash', validate('json', idsBody), async (c) => {
     return c.json(await c.env.LEDGER.getByName(c.get('userId')).trashTransactions(c.req.valid('json').ids));

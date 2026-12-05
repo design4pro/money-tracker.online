@@ -2,8 +2,9 @@ import Big from 'big.js';
 
 import { positiveAmount, signedAmount, type TransactionType } from './amounts';
 import { rebuildBalances } from './balances';
-import { casBalances, readAccount, withCas, withCasPair } from './cas';
+import { casBalances, readAccount, whenCasHolds, type CasGuard, withCas, withCasPair } from './cas';
 import { NotFoundError, ValidationError } from './errors';
+import { tagStatements, whenTransactionExists } from './labels';
 
 export interface CreateTransactionInput {
   userId: string;
@@ -15,6 +16,9 @@ export interface CreateTransactionInput {
   refAmount: string;
   time: Date;
   categoryId?: string | null;
+  /** The caller has checked that the payee and the tags belong to the user. */
+  payeeId?: string | null;
+  tagIds?: readonly string[];
   note?: string | null;
   isPlanned?: boolean;
   /** Marks the row as one occurrence of a recurring payment; recording the same occurrence twice fails on a unique index. */
@@ -32,8 +36,17 @@ export interface UpdateTransactionInput {
   refAmount?: string;
   time?: Date;
   categoryId?: string | null;
+  /** `null` clears the payee. The caller has checked that the payee and the tags belong to the user. */
+  payeeId?: string | null;
+  /** Replaces the tags as a whole; `[]` clears them. */
+  tagIds?: readonly string[];
   note?: string | null;
   isPlanned?: boolean;
+  /**
+   * Prices a new amount, day or currency in the base currency when `refAmount` is absent. Called once, before the
+   * write, so the caller can price inside its own write queue.
+   */
+  price?: (p: { currencyCode: string; amount: string; time: Date }) => Promise<string>;
 }
 
 interface TransactionRow {
@@ -45,6 +58,8 @@ interface TransactionRow {
   deleted_at: number | null;
   transfer_id: string | null;
   category_id: string | null;
+  payee_id: string | null;
+  currency_code: string;
   time: number;
   note: string | null;
 }
@@ -65,19 +80,21 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
     plan: (account) => ({
       delta: planned ? new Big(0) : signedAmount(input.type, amount),
       refDelta: planned ? new Big(0) : signedAmount(input.type, refAmount),
+      // The id is fresh, so the row exists only if this batch's insert ran, which is when the CAS won.
       followUps: [
         db
           .prepare(
             `INSERT INTO transactions
-               (id, user_id, account_id, category_id, currency_code, amount, ref_amount, type, time, note, is_planned,
-                recurring_id, occurrence_date)
-             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
+               (id, user_id, account_id, category_id, payee_id, currency_code, amount, ref_amount, type, time, note,
+                is_planned, recurring_id, occurrence_date)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
           )
           .bind(
             id,
             input.userId,
             input.accountId,
             input.categoryId ?? null,
+            input.payeeId ?? null,
             account.currencyCode,
             amount,
             refAmount,
@@ -88,6 +105,13 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
             input.recurringId ?? null,
             input.occurrenceDate ?? null,
           ),
+        ...(input.tagIds?.length
+          ? tagStatements(db, {
+              transactionId: id,
+              tagIds: input.tagIds,
+              guard: whenTransactionExists({ id, userId: input.userId }),
+            })
+          : []),
       ],
     }),
   });
@@ -99,7 +123,8 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
 async function readTransaction(db: D1Database, id: string, userId: string): Promise<TransactionRow> {
   const row = await db
     .prepare(
-      `SELECT account_id, type, amount, ref_amount, is_planned, deleted_at, transfer_id, category_id, time, note
+      `SELECT account_id, type, amount, ref_amount, is_planned, deleted_at, transfer_id, category_id, payee_id, currency_code, time,
+              note
        FROM transactions WHERE id = ? AND user_id = ?`,
     )
     .bind(id, userId)
@@ -167,9 +192,26 @@ export async function restoreTransaction(db: D1Database, p: { userId: string; id
  */
 export async function updateTransaction(db: D1Database, input: UpdateTransactionInput): Promise<void> {
   const old = await readTransaction(db, input.id, input.userId);
+  const moving = input.accountId !== undefined && input.accountId !== old.account_id;
+  const target = moving ? await readAccount(db, input.accountId!, input.userId) : null;
+  // The amount is in the account's currency, so a different currency makes the old number meaningless.
+  if (target && target.currencyCode !== old.currency_code && input.amount === undefined) {
+    throw new ValidationError('amount is required when the account has a different currency');
+  }
   const type = input.type ?? old.type;
   const amount = input.amount === undefined ? old.amount : positiveAmount(input.amount, 'amount');
-  const refAmount = input.refAmount === undefined ? old.ref_amount : positiveAmount(input.refAmount, 'refAmount');
+  let refAmount = old.ref_amount;
+  if (input.refAmount !== undefined) {
+    refAmount = positiveAmount(input.refAmount, 'refAmount');
+  } else if (input.price && (input.amount !== undefined || input.time !== undefined)) {
+    // A new amount or day changes the base-currency value.
+    const priced = await input.price({
+      currencyCode: target?.currencyCode ?? old.currency_code,
+      amount,
+      time: input.time ?? new Date(old.time),
+    });
+    refAmount = positiveAmount(priced, 'refAmount');
+  }
   const planned = input.isPlanned === undefined ? old.is_planned : input.isPlanned ? 1 : 0;
   const trashed = old.deleted_at !== null;
 
@@ -182,22 +224,24 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
   const newRefEffect = effect(type, refAmount, planned);
 
   /** Rewrites the row; guarded by the state it was read in and by the CAS statement before it. */
-  const rewriteRow = (target: { accountId: string; currencyCode?: string }) =>
+  const rewriteRow = (to: { accountId: string; currencyCode?: string }) =>
     db
       .prepare(
         `UPDATE transactions
          SET account_id = ?, currency_code = COALESCE(?, currency_code), type = ?, amount = ?, ref_amount = ?,
-             time = ?, category_id = ?, note = ?, is_planned = ?, updated_at = unixepoch('subsec') * 1000
+             time = ?, category_id = ?, payee_id = ?, note = ?, is_planned = ?,
+             updated_at = unixepoch('subsec') * 1000
          WHERE id = ? AND user_id = ? AND is_planned = ? AND (deleted_at IS NOT NULL) = ? AND changes() = 1`,
       )
       .bind(
-        target.accountId,
-        target.currencyCode ?? null,
+        to.accountId,
+        to.currencyCode ?? null,
         type,
         amount,
         refAmount,
         input.time?.getTime() ?? old.time,
         input.categoryId === undefined ? old.category_id : input.categoryId,
+        input.payeeId === undefined ? old.payee_id : input.payeeId,
         input.note === undefined ? old.note : input.note,
         planned,
         input.id,
@@ -206,13 +250,20 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
         trashed ? 1 : 0,
       );
 
-  if (!input.accountId || input.accountId === old.account_id) {
+  /** Tag replacement runs before the CAS, guarded by the predicate that makes the CAS fire. */
+  const tagsBefore = (guard: CasGuard) =>
+    input.tagIds === undefined ? [] : tagStatements(db, { transactionId: input.id, tagIds: input.tagIds, guard });
+
+  if (!target) {
     await withCas(db, {
       accountId: old.account_id,
       userId: input.userId,
-      plan: () => ({
+      plan: (account) => ({
         delta: newEffect.minus(oldEffect),
         refDelta: newRefEffect.minus(oldRefEffect),
+        before: tagsBefore(
+          whenCasHolds({ accountId: old.account_id, userId: input.userId, expectedVersion: account.version }),
+        ),
         followUps: [rewriteRow({ accountId: old.account_id })],
       }),
     });
@@ -222,17 +273,20 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
     return;
   }
 
-  const targetId = input.accountId;
-  const moved = await readAccount(db, targetId, input.userId);
-  // The amount is in the account's currency, so a different currency makes the old number meaningless.
-  const oldCurrency = (await readAccount(db, old.account_id, input.userId)).currencyCode;
-  if (moved.currencyCode !== oldCurrency && input.amount === undefined) {
-    throw new ValidationError('amount is required when the account has a different currency');
-  }
+  const targetId = input.accountId!;
   await withCasPair(db, {
     userId: input.userId,
     fromId: old.account_id,
     toId: targetId,
+    before: (from, to) =>
+      tagsBefore(
+        whenCasHolds({
+          accountId: old.account_id,
+          userId: input.userId,
+          expectedVersion: from.version,
+          alsoRequire: [{ accountId: targetId, version: to.version }],
+        }),
+      ),
     // Statement order is fixed: CAS on the source (also asserting the target), CAS on the target, then the row.
     statements: (from, to) => [
       casBalances(db, {

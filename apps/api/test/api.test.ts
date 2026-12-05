@@ -588,6 +588,99 @@ describe('transactions', () => {
   });
 });
 
+describe('saving a transaction with its payee and tags', () => {
+  const payee = async (client: Client, name: string) =>
+    (await client.json('/api/payees', { body: { name } })).body as { id: string };
+  const tag = async (client: Client, name: string) =>
+    (await client.json('/api/tags', { body: { name } })).body as { id: string };
+  const rows = async (client: Client) =>
+    (await client.json<{ items: { id: string; payeeId: string | null; tagIds: string[] }[] }>('/api/transactions')).body
+      .items;
+
+  it('creates the row with payee and tags in one request, and answers with them', async () => {
+    const account = await createAccount(alice);
+    const shop = await payee(alice, 'Shop');
+    const [one, two] = [await tag(alice, 'one'), await tag(alice, 'two')];
+    const res = await alice.json('/api/transactions', {
+      body: { ...expense(account.id, '5'), payeeId: shop.id, tagIds: [one.id, two.id, one.id] },
+    });
+    expect(res.status).toBe(201);
+    const wanted = [one.id, two.id].sort();
+    expect(res.body.payeeId).toBe(shop.id);
+    expect([...res.body.tagIds].sort()).toEqual(wanted);
+    const [listed] = await rows(alice);
+    expect(listed).toMatchObject({ id: res.body.id, payeeId: shop.id });
+    expect([...listed!.tagIds].sort()).toEqual(wanted);
+
+    // A body without the new fields still works.
+    const plain = await alice.json('/api/transactions', { body: expense(account.id, '1') });
+    expect(plain.body).toMatchObject({ payeeId: null, tagIds: [] });
+  });
+
+  it('edits fields, payee and tags in one request, and clears them with null and []', async () => {
+    const account = await createAccount(alice);
+    const shop = await payee(alice, 'Shop');
+    const one = await tag(alice, 'one');
+    const created = (
+      await alice.json('/api/transactions', {
+        body: { ...expense(account.id, '5'), payeeId: shop.id, tagIds: [one.id] },
+      })
+    ).body;
+
+    const edited = await alice.json(`/api/transactions/${created.id}`, {
+      method: 'PATCH',
+      body: { amount: '8', refAmount: '8', note: 'x', payeeId: null, tagIds: [] },
+    });
+    expect(edited.body).toMatchObject({ amount: '8', note: 'x', payeeId: null, tagIds: [] });
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('92');
+
+    const labelled = await alice.json(`/api/transactions/${created.id}`, {
+      method: 'PATCH',
+      body: { payeeId: shop.id, tagIds: [one.id] },
+    });
+    expect(labelled.body).toMatchObject({ amount: '8', payeeId: shop.id, tagIds: [one.id] });
+  });
+
+  it("answers 404 for another user's payee, tag and category, and writes nothing", async () => {
+    const account = await createAccount(alice);
+    const theirPayee = await payee(bob, 'Theirs');
+    const theirTag = await tag(bob, 'theirs');
+    const theirCategory = (await bob.json('/api/categories', { body: { name: 'Theirs', color: '#ff0000' } })).body;
+    for (const extra of [{ payeeId: theirPayee.id }, { tagIds: [theirTag.id] }, { categoryId: theirCategory.id }]) {
+      expect((await alice.json('/api/transactions', { body: { ...expense(account.id, '5'), ...extra } })).status).toBe(
+        404,
+      );
+    }
+    expect(await rows(alice)).toEqual([]);
+    expect((await alice.json(`/api/accounts/${account.id}`)).body).toMatchObject({ currentBalance: '100', version: 0 });
+
+    const mine = (await alice.json('/api/transactions', { body: expense(account.id, '5') })).body;
+    for (const extra of [{ payeeId: theirPayee.id }, { tagIds: [theirTag.id] }, { categoryId: theirCategory.id }]) {
+      const res = await alice.json(`/api/transactions/${mine.id}`, {
+        method: 'PATCH',
+        body: { amount: '9', ...extra },
+      });
+      expect(res.status).toBe(404);
+    }
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('95');
+    expect(await rows(alice)).toMatchObject([{ payeeId: null, tagIds: [] }]);
+  });
+
+  it('prices the amount in the ledger when no refAmount is sent', async () => {
+    await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } });
+    await storeRates(getDb(env.DB), 'test', [
+      { baseCode: 'EUR', quoteCode: 'USD', date: '2026-01-10', rate: '1.25' },
+      { baseCode: 'EUR', quoteCode: 'PLN', date: '2026-01-10', rate: '4.5' },
+    ]);
+    const account = await createAccount(alice, { refInitialBalance: '360' });
+    const { refAmount: _unused, ...body } = expense(account.id, '10');
+    const created = (await alice.json('/api/transactions', { body })).body;
+    expect(created.refAmount).toBe('36');
+    const edited = await alice.json(`/api/transactions/${created.id}`, { method: 'PATCH', body: { amount: '20' } });
+    expect(edited.body.refAmount).toBe('72');
+  });
+});
+
 describe('rates', () => {
   const store = (base: string, quote: string, date: string, rate: string) =>
     storeRates(getDb(env.DB), 'test', [{ baseCode: base, quoteCode: quote, date, rate }]);

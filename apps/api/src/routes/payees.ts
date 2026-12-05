@@ -117,21 +117,7 @@ export const payeesRoute = new Hono<AppEnv>()
   })
   /** Sets or clears (`null`) the payee of a transaction. */
   .put('/transactions/:id/payee', validate('json', setPayeeBody), async (c) => {
-    const db = getDb(c.env.DB);
-    const userId = c.get('userId');
     const { payeeId } = c.req.valid('json');
-
-    if (payeeId) {
-      const owned = await db
-        .select({ id: schema.payees.id })
-        .from(schema.payees)
-        .where(and(eq(schema.payees.userId, userId), eq(schema.payees.id, payeeId)));
-      if (!owned.length) return c.json({ error: 'NotFoundError', message: 'unknown payee' }, 404);
-    }
-    const updated = await db
-      .update(schema.transactions)
-      .set({ payeeId })
-      .where(and(eq(schema.transactions.id, c.req.param('id')), eq(schema.transactions.userId, userId)))
-      .returning({ id: schema.transactions.id });
-    return updated.length ? c.json({ payeeId }) : c.json({ error: 'NotFoundError' }, 404);
+    await c.env.LEDGER.getByName(c.get('userId')).setTransactionLabels(c.req.param('id'), { payeeId });
+    return c.json({ payeeId });
   });

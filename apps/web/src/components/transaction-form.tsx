@@ -96,22 +96,20 @@ export function TransactionForm({
         if (accountId !== transaction.accountId) changed.accountId = accountId;
         if (categoryId !== transaction.categoryId) changed.categoryId = categoryId;
         if (date !== transaction.time.slice(0, 10)) changed.time = `${date}T12:00:00.000Z`;
+        // The pickers exist only when there is something to pick, so their fields are never sent otherwise.
+        if (payees.length > 0 && payeeId !== transaction.payeeId) changed.payeeId = payeeId;
+        if (tags.length > 0 && !sameIds(tagIds, transaction.tagIds)) changed.tagIds = tagIds;
+        // One request saves the row and its labels atomically.
         if (Object.keys(changed).length > 0) await apiSend('PATCH', `/api/transactions/${transaction.id}`, changed);
-        if (payees.length > 0 && payeeId !== transaction.payeeId) {
-          await apiSend('PUT', `/api/transactions/${transaction.id}/payee`, { payeeId });
-        }
-        if (tags.length > 0 && !sameIds(tagIds, transaction.tagIds)) {
-          await apiSend('PUT', `/api/transactions/${transaction.id}/tags`, { tagIds });
-        }
       } else {
-        const created = await apiSend<{ id: string }>('POST', '/api/transactions', {
+        await apiSend('POST', '/api/transactions', {
           accountId,
           ...fields,
           categoryId,
           time: `${date}T12:00:00.000Z`,
+          ...(payeeId && { payeeId }),
+          ...(tagIds.length > 0 && { tagIds }),
         });
-        if (payeeId) await apiSend('PUT', `/api/transactions/${created.id}/payee`, { payeeId });
-        if (tagIds.length > 0) await apiSend('PUT', `/api/transactions/${created.id}/tags`, { tagIds });
         form.reset();
         setSelectedAccountId(defaultAccountId ?? accounts[0]?.id);
       }
