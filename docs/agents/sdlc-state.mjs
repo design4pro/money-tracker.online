@@ -5,8 +5,11 @@ const sha = (s) => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s);
 const requireThat = (condition, message) => {
   if (!condition) throw new Error(message);
 };
-const isDate = (s) =>
-  typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
+const isDate = (s) => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const time = Date.parse(`${s}T00:00:00Z`);
+  return Number.isFinite(time) && new Date(time).toISOString().startsWith(s);
+};
 const isResolution = (r) => r?.constructor === Object && ['Rafał', 'default'].includes(r.by) && isDate(r.date);
 
 // A spec decision: { id: 'D-n', class: 'escalate' | 'default', resolved?: { by: 'Rafał' | 'default', date } }.

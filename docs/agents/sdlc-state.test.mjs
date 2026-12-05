@@ -218,6 +218,9 @@ test('no AC freeze while an escalate decision is open', () => {
     [{ id: 'D-1', class: 'default', resolved: { by: 'Rafał' } }],
     [{ id: 'D-1', class: 'default', resolved: { by: 'default', date: '05.12.2026' } }],
     [{ id: 'D-1', class: 'default', resolved: { by: 'default', date: '2026-02-30' } }],
+    [{ id: 'D-1', class: 'default', resolved: { by: 'default', date: '2026-13-01' } }],
+    [{ id: 'D-1', class: 'default', resolved: { by: 'default', date: '2026-00-10' } }],
+    [{ id: 'D-1', class: 'default', resolved: { by: 'default', date: '9999-99-99' } }],
     [{ id: 'D-1', class: 'default', resolved: { date: '2026-12-05' } }],
     [{ id: 'D-1', class: 'default', resolved: 'default' }],
     [
