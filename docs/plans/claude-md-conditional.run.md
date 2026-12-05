@@ -2,9 +2,9 @@
 
 - Contract: docs/plans/claude-md-conditional.md v1
 - Base SHA: 662d6e7cfda11281b812b3c7476b9fa5b1e2282c
-- Head SHA: 662d6e7cfda11281b812b3c7476b9fa5b1e2282c
+- Head SHA: 88df7145be7617aaff1fc3ba644e01d10d81cba4
 - Worktree / environment: ../money-tracker.online.worktrees/chore-claude-md-conditional, macOS, Node per engines
-- Stage: implement
+- Stage: verify
 - Repairs started: 0/2 (shared across code/UI/tests/CI; never reset on resume)
 - Active repair: none
 - Findings register: claude-md-conditional.findings.md
