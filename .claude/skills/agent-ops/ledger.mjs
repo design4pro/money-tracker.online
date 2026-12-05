@@ -14,22 +14,24 @@ export const STATUSES = ['todo', 'in_progress', 'in_review', 'blocked', 'waiting
 const KEYS = ['slug', 'branch', 'pr', 'status', 'repairs', 'active_cycle', 'verifier', 'ui_critic', 'next'];
 const REVIEW = /^rounds=([1-9]\d*) verdict=(PASS|FAIL) sha=([0-9a-f]{40})$/;
 
-/** A YAML-subset scalar: plain, 'single' ('' escapes ') or "double" (no escapes). Returns [value] or [, problem]. */
+/** A YAML-subset scalar: plain, 'single' ('' escapes ') or "double" (no escapes). Returns { value } or { problem }. */
 function scalar(key, raw) {
   if (raw.startsWith("'")) {
     const m = raw.match(/^'((?:[^']|'')*)'$/);
-    return m ? [m[1].replace(/''/g, "'")] : [, `${key}: the single-quoted value is not closed; quote the whole value`];
+    return m
+      ? { value: m[1].replace(/''/g, "'") }
+      : { problem: `${key}: the single-quoted value is not closed; quote the whole value` };
   }
   if (raw.startsWith('"')) {
     const m = raw.match(/^"([^"\\]*)"$/);
-    if (m) return [m[1]];
+    if (m) return { value: m[1] };
     return /\\/.test(raw)
-      ? [, `${key}: escape sequences are not supported; use single quotes`]
-      : [, `${key}: the double-quoted value is not closed; quote the whole value`];
+      ? { problem: `${key}: escape sequences are not supported; use single quotes` }
+      : { problem: `${key}: the double-quoted value is not closed; quote the whole value` };
   }
-  if (raw.includes(' #')) return [, `${key}: ' #' starts a YAML comment; quote the value`];
-  if (/: |:$/.test(raw)) return [, `${key}: ': ' in a plain value is ambiguous YAML; quote the value`];
-  return [raw];
+  if (raw.includes(' #')) return { problem: `${key}: ' #' starts a YAML comment; quote the value` };
+  if (/: |:$/.test(raw)) return { problem: `${key}: ': ' in a plain value is ambiguous YAML; quote the value` };
+  return { value: raw };
 }
 
 /** `none`, `n/a` (when allowed), or `rounds=<n> verdict=<PASS|FAIL> sha=<40 hex>`. */
@@ -72,7 +74,7 @@ export function parseRunRecord(text, fileName) {
     if (!KEYS.includes(key)) problems.push(`unknown key "${key}"; the keys are ${KEYS.join(', ')}`);
     else if (raw.has(key)) problems.push(`key "${key}" appears twice`);
     else {
-      const [v, problem] = scalar(key, value.trim());
+      const { value: v, problem } = scalar(key, value.trim());
       if (problem) problems.push(problem);
       raw.set(key, v);
     }
