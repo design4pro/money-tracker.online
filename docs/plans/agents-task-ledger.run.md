@@ -7,7 +7,7 @@ repairs: 1/2
 active_cycle: 1
 verifier: rounds=1 verdict=FAIL sha=ab61f66f20a1757fee26e3d851c85491bbd8418a
 ui_critic: n/a
-next: improver fixes F-11..F-14 in repair cycle 1
+next: lead briefs the verifier for round 2 on the cycle-1 head
 ---
 
 # agents-task-ledger: durable run
@@ -151,11 +151,31 @@ history" and `review-rounds` marker, and each file's own bullets):
 `production-resources.run.md` kept its cycle-1 explanation as `- Repair cycle 1: …` instead of dropping it with the
 `Active repair` bullet.
 
+## Repair cycle 1 gate (improver, on `b43275d2b6612175c90482545f66c73f984ac6cd`)
+
+Logs in the improver's session scratchpad (not durable; results below). macOS Darwin 27.3.0 arm64, Node v26.13.0.
+
+| Command                                                                                                                    | Result                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check`                                                                                                        | pass, 570 files                                                                                                                        |
+| `pnpm lint`                                                                                                                | pass, exit 0                                                                                                                           |
+| `pnpm typecheck --force`                                                                                                   | pass, 9/9 tasks, 0 cached                                                                                                              |
+| `pnpm test --force`                                                                                                        | pass: agents 85/85; turbo 8/8, 0 cached (shared 65, oxlint-plugin 109, spike-ledger-d1 6, db 22, ledger 59, web 570, auth 14, api 160) |
+| `node .claude/skills/agent-docs/agent-docs.mjs --check`                                                                    | `agent-docs: ok`                                                                                                                       |
+| `node --test '.claude/skills/agent-ops/*.test.mjs' '.claude/skills/agent-docs/*.test.mjs' docs/agents/sdlc-state.test.mjs` | 78/78                                                                                                                                  |
+| `git status --porcelain` after the gate                                                                                    | clean                                                                                                                                  |
+| `wc -w` (base → round 1 → cycle 1)                                                                                         | improver 311 → 310 → 311, lead 1415 → 1414 → 1415                                                                                      |
+
+Sentences changed to fit the budgets (each rule still stated): improver description "itself" and "for the user to
+review" dropped (Rafał merges agent PRs: `docs/agents/README.md` hard stops, this record's final certification);
+improver step 1 "(the active lessons)" dropped (`docs/agents/LEARNINGS.md` line 3); improver step 5 and lead step 3
+and "Reporting" reworded without dropping a clause. The record commit after `b43275d` changes only this file.
+
 ## Repair / review history (append, never replace)
 
-| Cycle (initial, 1, 2) | Start SHA / findings                                               | Result / full reviewed SHA | AC → evidence / commands                                            |
-| --------------------- | ------------------------------------------------------------------ | -------------------------- | ------------------------------------------------------------------- |
-| 1 start               | `ab61f66`; findings F-11…F-15 (verifier round 1 FAIL on `ab61f66`) | in progress                | F-11 AC-7, F-12 AC-2/D-5, F-13 AC-3, F-14 AC-7, F-15 noted (no fix) |
+| Cycle (initial, 1, 2) | Start SHA / findings                                                                                                                                                   | Result / full reviewed SHA                                                                | AC → evidence / commands                                                                                                                                                                                                                                                                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1                     | start `ab61f66`; findings F-11…F-15 (verifier round 1 FAIL on `ab61f66`); cycle commits `0886550` (record), `ca79c1c` (F-11, F-12), `5bcca39` (F-13), `b43275d` (F-14) | fixes done, end SHA `b43275d2b6612175c90482545f66c73f984ac6cd`; awaiting verifier round 2 | F-11 AC-7: improver step 2 has tagged, untagged and breach paths, `wc -w` 310 → 311; F-12 AC-2/D-5: lead.md line 31 and template set `verifier`/`ui_critic` via brief, `wc -w` lead 1414 → 1415; F-13 AC-3: 2 tests red before, `ledger.test.mjs` 25/25 after; F-14 AC-7: test red before, `agent-docs.test.mjs` 18/18 after; F-15 noted, no fix; gate below |
 
 Record the repair number before briefing fixes. On resume continue the active cycle.
 PASS stale after any new commit; record diff-only recheck + appropriate tests on that new head.
