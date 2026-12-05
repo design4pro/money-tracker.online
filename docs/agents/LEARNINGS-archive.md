@@ -49,6 +49,7 @@ stale after a retro (`.claude/skills/agent-docs/SKILL.md`). A retro that sees on
 - `implementer/tailwind-merge-utility` A new custom Tailwind theme utility (`text-caption`) gets registered with tailwind-merge in `cn`, plus a unit test that it survives next to a colour class. (2026-12-03-kumo-foundation) Stale after 2026-12-03-kumo-foundation.
 - `implementer/timezone-render` Server-rendered dates cover every time zone or wait for hydration: placeholders for UTC, -12h and +14h under the local value (`LocalDateTime`), server labels only for what holds in every zone, "today" and "overdue" on the client. (2026-12-03-test-speed-and-hydration, 2026-12-04-staging-batch-93-99) Addressed in #105.
 - `implementer/money-exact-input` A figure drawn over an input shows exactly what the input holds: the input's real value, or a controlled input with `autoComplete="off"` (Firefox restores values without `onChange`), and no rounding (`Money exact`); applies to designer too. (2026-12-04-staging-batch-93-99, 2026-12-04-staging-batch-101-105) Addressed in `chore/agent-lessons-112`.
+- `implementer/api-error-codes` An API error the web branches on carries a machine-readable code; the web never parses English message text. (2026-12-04-staging-batch-113-115) Covered by `tools/oxlint/README.md`.
 
 ## tester
 
@@ -62,6 +63,7 @@ stale after a retro (`.claude/skills/agent-docs/SKILL.md`). A retro that sees on
 - `tester/slow-tests-under-budget` Bring the e2e and API tests already over the time budget (a third of the timeout) under it, slowest first. (2026-12-03-full-width) Addressed in #90.
 - `tester/ci-job-budget` When a CI job's run time passes two-thirds of its `timeout-minutes`, report it and split or speed up the job before raising the limit. (2026-12-04-staging-batch-113-115) Addressed in `chore/agent-workflow-v2`.
 - `tester/pr-state-before-push` Before pushing a fix to a PR branch, check `gh pr view <n> --json state`; if it is not open, branch from `origin/staging` and open a new PR; applies to every agent that pushes. (2026-12-03-a11y-split, 2026-12-04-staging-batch-101-105) Addressed in #107.
+- `tester/direct-worker-fetch` API tests call the Worker through the direct `worker.fetch` helper in `apps/api/test/helpers.ts`, never `SELF.fetch` (it slows with every call in a file); test `waitUntil` races separately, because the helper waits for them. (2026-12-03-test-speed-and-hydration) Covered by `tools/oxlint/README.md`.
 
 ## verifier
 

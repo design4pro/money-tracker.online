@@ -110,6 +110,10 @@ Text copied verbatim from the lead's brief; the "Proof" lines sharpen how each i
   - D-7 One parser: `parseRunRecord` and `readRunRecords` live in `ledger.mjs`; `metrics.mjs` imports them.
   - D-8 Lint rules live in `tools/oxlint/**`, outside the improver scope, so the improver proposes them (to the lead,
     who routes them to the implementer); it builds tests, hooks and `check:` classes itself.
+- Lead decisions on the open questions (2026-12-05): D-3, D-6 and D-8 stay as written. F-5: archiving
+  `tester/direct-worker-fetch` keeps its `waitUntil` clause active as the new lesson `tester/waituntil-races` (same
+  ref). F-6: `planner.md` gets one replaced line saying the planner runs the baseline and commits its three files.
+  F-1 and F-2 stay deferred.
 - Assumptions / unknowns: run records of merged PRs are on `origin/develop`, so `metrics.mjs` reads them there; the
   workflow files and the root `README.md` that spell the gate without `lint` are out of scope (F-1, F-2).
 - Alternatives: a fixed key list in a fenced code block (oxfmt leaves it alone, but it is not where tools expect
@@ -173,7 +177,7 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
 - Manual verification:
   - [x] `CLAUDE.md` still reads as one bullet inside its `<important if>` block
 
-### Phase 3: archive the lessons oxlint now enforces (AC-6)
+### Phase 3: archive the lessons oxlint now enforces (AC-6) ✅
 
 - Result: active lessons hold only what no machine check covers.
 - Files: `docs/agents/LEARNINGS.md`, `docs/agents/LEARNINGS-archive.md`. Move `tester/direct-worker-fetch` under the
@@ -181,10 +185,10 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
   ``Covered by `tools/oxlint/README.md`.`` The existing status grammar accepts any existing path, so `agent-docs.mjs`
   needs no change for this. No money-as-float lesson exists; record that in the run record.
 - Automated verification:
-  - [ ] `node .claude/skills/agent-docs/agent-docs.mjs --check` → ok
-  - [ ] `grep -c 'direct-worker-fetch\|api-error-codes' docs/agents/LEARNINGS.md` → 0
+  - [x] `node .claude/skills/agent-docs/agent-docs.mjs --check` → ok
+  - [x] `grep -c 'direct-worker-fetch\|api-error-codes' docs/agents/LEARNINGS.md` → 0
 - Manual verification:
-  - [ ] F-5 (the `waitUntil` clause the rule does not cover) stays in the findings register as deferred
+  - [x] F-5 (the `waitUntil` clause the rule does not cover) stays active as `tester/waituntil-races` (lead decision)
 
 ### Phase 4: `[enforce: …]` tag and the "never say it twice" rule (AC-7)
 
