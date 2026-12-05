@@ -80,6 +80,11 @@ test('no block is legacy; an empty file or an unclosed block is a problem', () =
 });
 
 test('CRLF line ends and a UTF-8 BOM are accepted', () => {
+  ok(
+    file()
+      .replace(/^---\n/, '--- \n')
+      .replace('\n---\n\n#', '\n---\t\n\n#'),
+  );
   ok(file().replace(/\n/g, '\r\n'));
   ok(`\uFEFF${file()}`);
 });

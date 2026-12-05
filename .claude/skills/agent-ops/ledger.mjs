@@ -55,8 +55,9 @@ export function parseRunRecord(text, fileName) {
     .replace(/\r\n/g, '\n')
     .split('\n');
   if (!lines.join('').trim()) return { problems: ['the file is empty'] };
-  if (lines[0] !== '---') return { legacy: true };
-  const end = lines.indexOf('---', 1);
+  const fence = (line) => line.trimEnd() === '---';
+  if (!fence(lines[0])) return { legacy: true };
+  const end = lines.findIndex((line, i) => i > 0 && fence(line));
   if (end < 0) return { problems: ['the block opened by --- on line 1 is not closed by a --- line'] };
   const problems = [];
   const raw = new Map();
