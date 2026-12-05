@@ -27,9 +27,7 @@ Requires Node >= 22.23.4 and pnpm 10.
 
 ```sh
 pnpm install
-pnpm typecheck
-pnpm test
-pnpm format:check
+pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
 ```
 
 ## API
@@ -216,31 +214,27 @@ staging Workers and the `money-tracker-staging` database where Cloudflare allows
 Cloudflare account for staging. That is the repository owner's step. When `wrangler` moves in `pnpm-lock.yaml`, move
 `WRANGLER_VERSION` in the workflow with it, and review each key the check then reports before adding it to `KNOWN`.
 
-No manual deployment fallback: a red or unavailable workflow is blocked with evidence and concrete options (see `docs/agents/SDLC.md`).
+No manual deployment fallback: deploys run only from CI.
 
 ### Branches and releases
 
 `develop` is the integration and default branch: cut from `origin/develop`, open feature PRs against `develop`.
 Merging deploys environment `staging`. Never push directly to `main`, `develop` or frozen `staging`.
 Worktrees live outside the checkout: `../money-tracker.online.worktrees/<branch-slug>`.
-Claude Code `--worktree` and subagent isolation use the WorktreeCreate hook to fetch `origin/develop` and create there;
-the WorktreeRemove hook keeps them for owner cleanup (no files or branches deleted). Existing `.claude/worktrees/`
-remain ignored and untouched. `review-env up` uses the same sibling folder, and the worktree lister labels legacy paths.
-Hook contract: [Claude Code hooks](https://code.claude.com/docs/en/hooks#worktreecreate).
 
 After a successful push-triggered "Deploy staging" run on `develop`, `release-pr.yml` creates or updates one
-`develop` -> `main` release PR with the commits since main and staging-run evidence. The automation skips runs whose SHA is no longer develop and records the deployed SHA. Branch movement can still race the final API write; Rafał checks that evidence against the release head before merging. Enable **Settings -> Actions -> General -> Workflow permissions -> Allow GitHub Actions to create
-and approve pull requests**; creation fails with a clear error otherwise. This does not authorize agents to approve.
+`develop` -> `main` release PR with the commits since main and staging-run evidence. The automation skips runs whose SHA is no longer develop and records the deployed SHA. Branch movement can still race the final API write; a maintainer checks that evidence against the release head before merging. Enable **Settings -> Actions -> General -> Workflow permissions -> Allow GitHub Actions to create
+and approve pull requests**; creation fails with a clear error otherwise.
 `GITHUB_TOKEN`-created PRs do not fire `pull_request` workflows: `ci.yml` and `source-branch.yml` also run on pushes to
 `develop`, providing the main ruleset's exact `check`, `e2e`, `source-branch` contexts on that head SHA.
 `source-branch` rejects any PR into main not from this repository's develop.
-Only Rafał merges the release, with a merge commit (no squash/rebase); that push deploys production.
+Only a maintainer merges the release, with a merge commit (no squash/rebase); that push deploys production.
 
 ### Retired branch and environment policy
 
 The `staging` branch is frozen and is not a CI or deployment source. Keep it and existing user worktrees untouched.
 The GitHub environment `staging` remains named `staging`; its deployment-branch policy should allow only `develop`.
-If the retired branch is still listed there, Rafał removes that policy entry in Settings -> Environments.
+If the retired branch is still listed there, a maintainer removes that policy entry in Settings -> Environments.
 The production environment remains limited to `main`. No workflow changes repository settings automatically.
 
 ## Production
@@ -253,7 +247,7 @@ It applies D1 migrations, then API, web and site, through GitHub environment `pr
 
 **Owner prerequisites before the first release (intentionally fail-closed until done):**
 
-- Rafał enables Actions PR creation as above and adds `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` as secrets of
+- A maintainer enables Actions PR creation as above and adds `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` as secrets of
   environment `production`, scoped to production resources. Missing names produce actionable `::error::` messages.
 - Pin the real production D1 id in `apps/api/wrangler.jsonc` and `PRODUCTION_D1_IDS` in the production workflow.
   The production config pins `money-tracker` (`85abc119-3413-48ba-99b7-3b30ef984cbd`); no database is guessed or created.
@@ -283,4 +277,4 @@ Staging reuses its existing KV namespace for the adapter's `SESSION` binding (pi
 
 EmDash is an Astro integration (`emdash/astro` with `d1()` from `emdash/db`) that needs a D1 database, an R2 bucket for media and a KV namespace, plus a first admin passkey created on the deployed host. Once those exist: add the `emdash` package and integration, create the resources, add the bindings to `wrangler.jsonc`, and replace `src/content/home.ts` with collection queries (same block shapes). Confirm the EmDash licence first (plan, risk list).
 
-Autonomous agent operating guide: [docs/agents/SDLC.md](docs/agents/SDLC.md).
+Agent roles and workflow: [docs/agents/README.md](docs/agents/README.md).

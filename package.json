@@ -5,11 +5,11 @@
   "scripts": {
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "test": "pnpm test:agents && turbo run test",
+    "test": "turbo run test",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --disable-nested-config",
-    "test:agents": "node scripts/ci/agent-tests.mjs"
+    "test:ci": "node --test scripts/ci/*.test.mjs"
   },
   "devDependencies": {
     "oxfmt": "latest",

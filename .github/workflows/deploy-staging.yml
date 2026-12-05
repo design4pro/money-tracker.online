@@ -47,8 +47,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
+      - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm test:ci
 
   # Mirrors the e2e job in ci.yml, so a direct push to develop is not deployed without it.
   e2e:

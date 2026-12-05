@@ -22,7 +22,7 @@ nl='
 '
 
 expect false 'docs page' 'docs/a.md'
-expect false 'agent hook' '.claude/hooks/guard.mjs'
+expect false 'agent settings' '.claude/settings.json'
 expect false 'top-level markdown' 'README.md'
 expect false 'shared agent skill' '.agents/skills/shadcn/SKILL.md'
 expect false 'only skippable files' "docs/a.md${nl}.claude/agents/lead.md${nl}CLAUDE.md${nl}"

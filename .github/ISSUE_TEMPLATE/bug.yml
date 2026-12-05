@@ -18,6 +18,6 @@ body:
     id: scope
     attributes:
       label: Acceptance and non-goals
-      description: Triage freezes AC-n, non-goals and required checks before implementation (docs/agents/SDLC.md).
+      description: What a fix must do, and what is out of scope.
     validations:
       required: true

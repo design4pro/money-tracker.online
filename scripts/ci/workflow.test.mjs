@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const workflow = readFileSync(new URL('../../../.github/workflows/deploy-production.yml', import.meta.url), 'utf8');
+const workflow = readFileSync(new URL('../../.github/workflows/deploy-production.yml', import.meta.url), 'utf8');
 const code = workflow
   .split('      CHECK_DEPLOY_CONFIG: |\n')[1]
   .split('\n    steps:')[0]
@@ -127,8 +127,8 @@ test('workflow keeps token isolation, main-only production, preflights and requi
   assert.doesNotMatch(workflow.slice(0, workflow.indexOf('\n  deploy:')), /secrets\./);
   assert.ok(deploy.indexOf('Check site config') < deploy.indexOf('Apply D1 migrations'));
   assert.match(deploy, /WRANGLER_VERSION: 4\.170\.0/);
-  const ci = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  const source = readFileSync(new URL('../../../.github/workflows/source-branch.yml', import.meta.url), 'utf8');
+  const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../../.github/workflows/source-branch.yml', import.meta.url), 'utf8');
   assert.match(ci, /branches: \[main, develop\]/);
   assert.match(ci, /^  check:/m);
   assert.match(ci, /^  e2e:/m);
