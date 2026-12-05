@@ -132,7 +132,7 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
 - Manual verification:
   - [x] AC-1..AC-8 copied verbatim from the brief
 
-### Phase 1: plan phases in the spec template and prompts (AC-1)
+### Phase 1: plan phases in the spec template and prompts (AC-1) ✅
 
 - Result: specs written from the template carry phases with checkboxes; the planner writes them, the implementer
   follows and ticks them.
@@ -148,12 +148,12 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `14546b2
     lines: work the plan phase by phase from the first heading without ✅, tick items and mark the heading ✅ in the
     commit that finishes the phase; on conflict AC/non-goals > plan > research > request. Net words at or below 487.
 - Automated verification:
-  - [ ] `wc -w .claude/agents/planner.md .claude/agents/implementer.md` → at most 426 and 487
-  - [ ] `node .claude/skills/agent-docs/agent-docs.mjs --check` → `agent-docs: ok`
-  - [ ] `pnpm format:check` → ok
+  - [x] `wc -w .claude/agents/planner.md .claude/agents/implementer.md` → at most 426 and 487
+  - [x] `node .claude/skills/agent-docs/agent-docs.mjs --check` → `agent-docs: ok`
+  - [x] `pnpm format:check` → ok
 - Manual verification:
-  - [ ] no sentence in `planner.md` or `implementer.md` still describes the numbered `## Steps` format
-  - [ ] the template skeleton matches the phase format this plan uses
+  - [x] no sentence in `planner.md` or `implementer.md` still describes the numbered `## Steps` format
+  - [x] the template skeleton matches the phase format this plan uses
 
 ### Phase 2: `pnpm lint` in every spelled-out gate (AC-5)
 
