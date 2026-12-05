@@ -283,8 +283,9 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `4ce13cd
   verifier diffing the removed sentences against `deployer.md` and SDLC.md.
 - Planners mark too much as `escalate`, turning the interview into the approval round SDLC.md forbids. Noticed by: the
   ledger's `waiting_on_rafal` count and retro metrics; the template ties `escalate` to the SDLC.md boundary list.
-- Planners mark a real boundary as `default`, so Rafał never sees it. Noticed by: the verifier reading Decisions
-  against SDLC.md; mitigated by the class legend in the template.
+- Planners mark a real boundary as `default`, so Rafał never sees it. Mitigated by the class legend in the template:
+  the planner classifies, the lead asks only `escalate` items. Noticed by: no agent checks the class; a misclassified
+  boundary surfaces at review as an AC or non-goal question that only Rafał can answer.
 - The researcher drops the recommendation in favour of neutrality and the lead has nothing to adopt. Noticed by: a
   research return without `RECOMMENDATION:`; D-7 keeps the field.
 - The model's `decisions` validation is bypassed by an odd shape (strings, missing keys). Noticed by: the adversarial
