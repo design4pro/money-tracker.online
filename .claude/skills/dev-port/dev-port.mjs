@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { join } from 'node:path';
 
-const RANGES = { designer: 5180, 'ui-critic': 5190, tester: 5200, verifier: 5210 };
+const RANGES = { designer: 5180, reviewer: 5190, implementer: 5200 };
 const OTHER = 5220;
 
 const [role, wanted] = process.argv.slice(2);
