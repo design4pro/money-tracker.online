@@ -242,7 +242,7 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `4ce13cd
   - [x] no sentence in `planner.md` still describes `## Goal`/`## Non-goals and research decision` as the format
   - [x] every rule cut from `lead.md` still exists elsewhere (cite the path in the commit message)
 
-### Phase 4: neutral research (AC-3)
+### Phase 4: neutral research (AC-3) ✅
 
 - Result: research describes how things work now, with evidence against the brief's hypothesis first.
 - Files:
@@ -251,10 +251,10 @@ starts at the first phase without ✅. Word budgets are `wc -w` at base `4ce13cd
   - `.claude/agents/researcher.md` (≤ 273): one line that it answers about current behaviour and reports evidence
     against any hypothesis in the brief first; the output block per D-7.
 - Automated verification:
-  - [ ] `wc -w .claude/agents/researcher.md` → ≤ 273
-  - [ ] `node .claude/skills/agent-docs/agent-docs.mjs --check` ok
+  - [x] `wc -w .claude/agents/researcher.md` → ≤ 273
+  - [x] `node .claude/skills/agent-docs/agent-docs.mjs --check` ok
 - Manual verification:
-  - [ ] the output block has `BASE:`, `AGAINST:` before the findings, `### <finding>` headers, `READ:` and `RAN:`
+  - [x] the output block has `BASE:`, `AGAINST:` before the findings, `### <finding>` headers, `READ:` and `RAN:`
 
 ### Phase 5: archive the covered lesson (AC-4)
 

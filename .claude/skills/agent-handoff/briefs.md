@@ -10,7 +10,7 @@ apply, and the return format.
 
 | Role          | Required fields                                                                                                                                                               |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `researcher`  | question; the decision it feeds                                                                                                                                               |
+| `researcher`  | neutral questions about how the system works now (the desired change stays out); the decision it feeds; the base SHA or ref to read                                           |
 | `planner`     | task; slug; branch and absolute worktree path; research or porter output                                                                                                      |
 | `porter`      | feature; its PARITY rows                                                                                                                                                      |
 | `designer`    | mode (shape, build or polish); plan path; branch and worktree; port; the `check:` classes the ui-critic will run                                                              |
