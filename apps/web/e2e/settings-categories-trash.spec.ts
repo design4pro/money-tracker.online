@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { api, categoryIds, createAccount, createTransaction, signUpByApi, type Api } from './api';
+import { api, createAccount, createTransaction, signUpByApi, type Api } from './api';
 import { addTransaction, gotoHydrated, navigateTo, openNewTransaction, rowAction } from './helpers';
 
 async function openCategories(page: Page): Promise<void> {

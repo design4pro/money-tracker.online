@@ -7,6 +7,7 @@ import { useMarkHydrated } from '~/hooks/use-mark-hydrated';
 /** A dropped connection shows up as a fetch failure; anything else is a server-side problem. */
 function describe(error: unknown): string {
   const message = error instanceof Error ? error.message : '';
+  // oxlint-disable-next-line mt/no-error-text-parsing -- the browser network error text (fetch TypeError), not an API error; no code exists
   return /fetch|network|load failed/i.test(message)
     ? 'The connection dropped while the page was loading. Check that you are online, then try again.'
     : 'Something on our side failed while loading this page. Try again in a moment.';
