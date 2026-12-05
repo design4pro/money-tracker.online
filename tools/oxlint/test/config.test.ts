@@ -1,0 +1,96 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+// Runs the real oxlint CLI with the real root config on fixtures in a temp dir that mirrors the repo layout (config
+// globs apply only under the config's directory, and oxlint rejects paths with `..`).
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const oxlintBin = join(repoRoot, 'node_modules/.bin/oxlint');
+
+type Result = { status: number | null; byFile: Map<string, string[]> };
+
+const dirs: string[] = [];
+
+function lint(fixtures: Record<string, string>): Result {
+  const dir = mkdtempSync(join(tmpdir(), 'mt-oxlint-'));
+  dirs.push(dir);
+  symlinkSync(join(repoRoot, 'oxlint.config.mts'), join(dir, 'oxlint.config.mts'));
+  symlinkSync(join(repoRoot, 'node_modules'), join(dir, 'node_modules'));
+  mkdirSync(join(dir, 'tools'));
+  symlinkSync(join(repoRoot, 'tools/oxlint'), join(dir, 'tools/oxlint'));
+  for (const [path, code] of Object.entries(fixtures)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), code);
+  }
+  const run = spawnSync(oxlintBin, ['--disable-nested-config', '--format=json', ...Object.keys(fixtures)], {
+    cwd: dir,
+    encoding: 'utf8',
+  });
+  const report = JSON.parse(run.stdout) as { diagnostics: { code: string; filename: string }[] };
+  const byFile = new Map<string, string[]>();
+  for (const { code, filename } of report.diagnostics) {
+    byFile.set(filename, [...(byFile.get(filename) ?? []), code]);
+  }
+  return { status: run.status, byFile };
+}
+
+afterAll(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+});
+
+describe('root config, fixtures that must fire', () => {
+  let result: Result;
+  beforeAll(() => {
+    result = lint({
+      'apps/api/test/other.test.ts': "import { SELF } from 'cloudflare:test';\nexport const s = SELF;\n",
+      'apps/web/src/lib/a.ts': "import Big from 'big.js';\nexport const n = Number(new Big('1').toFixed(2));\n",
+      'apps/web/src/lib/b.ts': "export const f = (e: Error) => e.message.includes('rate');\n",
+      'packages/x/src/c.ts': "import { x } from '../../../legacy/moneymatter/x';\nexport { x };\n",
+      'apps/api/test/health.test.ts': "import { x } from '../../../legacy/moneymatter/x';\nexport { x };\n",
+    });
+  }, 30_000);
+
+  it('exits non-zero', () => {
+    expect(result.status).toBe(1);
+  });
+  it('bans SELF outside the unauthenticated test files and names the helper', () => {
+    expect(result.byFile.get('apps/api/test/other.test.ts')).toEqual(['eslint(no-restricted-imports)']);
+  });
+  it('bans float conversion in a file that imports big.js', () => {
+    expect(result.byFile.get('apps/web/src/lib/a.ts')).toEqual(['mt(money-no-float)']);
+  });
+  it('bans error text parsing in apps/web/src', () => {
+    expect(result.byFile.get('apps/web/src/lib/b.ts')).toEqual(['mt(no-error-text-parsing)']);
+  });
+  it('bans importing legacy/ from packages/', () => {
+    expect(result.byFile.get('packages/x/src/c.ts')).toEqual(['eslint(no-restricted-imports)']);
+  });
+  it('keeps the legacy ban in the files that may use SELF', () => {
+    expect(result.byFile.get('apps/api/test/health.test.ts')).toEqual(['eslint(no-restricted-imports)']);
+  });
+});
+
+describe('root config, fixtures that must stay clean', () => {
+  let result: Result;
+  beforeAll(() => {
+    result = lint({
+      'apps/api/test/health.test.ts': "import { SELF } from 'cloudflare:test';\nexport const s = SELF;\n",
+      'apps/api/test/api.test.ts': "import { SELF } from 'cloudflare:test';\nexport const s = SELF;\n",
+      'apps/api/test/d.test.ts': "import { env } from 'cloudflare:test';\nexport const e = env;\n",
+      'apps/web/test/e.test.ts': "import Big from 'big.js';\nexport const n = Number(new Big('1').toFixed(2));\n",
+      'apps/api/src/f.ts': "export const f = (e: Error) => e.message.includes('rate');\n",
+      'apps/web/src/lib/g.ts':
+        "export const f = (e: Error) =>\n  // oxlint-disable-next-line mt/no-error-text-parsing -- parses a browser error, no API code\n  e.message.includes('x');\n",
+      'apps/web/src/lib/h.ts': 'export {};\n',
+    });
+  }, 30_000);
+
+  it('exits zero with no diagnostics', () => {
+    expect([...result.byFile.entries()]).toEqual([]);
+    expect(result.status).toBe(0);
+  });
+});
