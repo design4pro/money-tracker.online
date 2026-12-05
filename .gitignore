@@ -198,3 +198,6 @@ test-results
 # Agent worktrees and browser-tool output
 .claude/worktrees/
 .playwright-mcp/
+
+# Personal Claude Code preferences
+CLAUDE.local.md
