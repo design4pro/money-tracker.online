@@ -1,13 +1,10 @@
 import Big from 'big.js';
-import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
 
 import type { AppEnv } from '../env';
-import { getDb } from '../lib/db';
-import { splitsByTransaction } from '../lib/splits';
 import { moneyString, validate } from '../lib/validation';
 
 const MAX_SPLITS = 20;
@@ -32,46 +29,11 @@ export const splitsRoute = new Hono<AppEnv>()
    * transfers cannot be split.
    */
   .put('/transactions/:id/splits', validate('json', setSplitsBody), async (c) => {
-    const db = getDb(c.env.DB);
-    const userId = c.get('userId');
-    const transactionId = c.req.param('id');
-    const { splits } = c.req.valid('json');
-
-    const [transaction] = await db
-      .select({ amount: schema.transactions.amount, transferId: schema.transactions.transferId })
-      .from(schema.transactions)
-      .where(and(eq(schema.transactions.id, transactionId), eq(schema.transactions.userId, userId)));
-    if (!transaction) return c.json({ error: 'NotFoundError' }, 404);
-    if (transaction.transferId) return c.json({ error: 'transfer_not_splittable' }, 422);
-
-    if (splits.length) {
-      const total = splits.reduce((sum, split) => sum.plus(split.amount), new Big(0));
-      if (!total.eq(transaction.amount))
-        return c.json({ error: 'splits_total_mismatch', expected: transaction.amount, actual: total.toFixed() }, 422);
-
-      const categoryIds = [...new Set(splits.flatMap((split) => (split.categoryId ? [split.categoryId] : [])))];
-      if (categoryIds.length) {
-        const owned = await db
-          .select({ id: schema.categories.id })
-          .from(schema.categories)
-          .where(and(eq(schema.categories.userId, userId), inArray(schema.categories.id, categoryIds)));
-        if (owned.length !== categoryIds.length)
-          return c.json({ error: 'NotFoundError', message: 'unknown category' }, 404);
-      }
-    }
-
-    await db.batch([
-      db.delete(schema.transactionSplits).where(eq(schema.transactionSplits.transactionId, transactionId)),
-      ...splits.map((split, position) =>
-        db.insert(schema.transactionSplits).values({
-          userId,
-          transactionId,
-          categoryId: split.categoryId ?? null,
-          amount: split.amount,
-          note: split.note ?? null,
-          position,
-        }),
-      ),
-    ]);
-    return c.json({ splits: (await splitsByTransaction(db, [transactionId])).get(transactionId) ?? [] });
+    const result = await c.env.LEDGER.getByName(c.get('userId')).setSplits(
+      c.req.param('id'),
+      c.req.valid('json').splits,
+    );
+    if (result.ok) return c.json({ splits: result.splits });
+    const { ok: _ok, ...body } = result;
+    return c.json(body, 422);
   });

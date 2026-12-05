@@ -185,6 +185,8 @@ export const importExportRoute = new Hono<AppEnv>()
     let failure: unknown = null;
     for (const [index, row] of rows.entries()) {
       try {
+        const payeeId = row.payeeId ?? (row.newPayee ? payeeIds.get(row.newPayee.toLowerCase()) : undefined);
+        const rowTags = [...row.tagIds, ...row.newTags.flatMap((name) => tagIds.get(name.toLowerCase()) ?? [])];
         const id = await ledger.createTransaction({
           accountId: row.accountId,
           categoryId: row.categoryId,
@@ -193,19 +195,10 @@ export const importExportRoute = new Hono<AppEnv>()
           refAmount: values[index]!,
           time: row.time,
           note: row.note,
+          ...(payeeId && { payeeId }),
+          ...(rowTags.length > 0 && { tagIds: [...new Set(rowTags)] }),
         });
         created.push(id);
-        const payeeId = row.payeeId ?? (row.newPayee ? payeeIds.get(row.newPayee.toLowerCase()) : undefined);
-        const rowTags = [...row.tagIds, ...row.newTags.flatMap((name) => tagIds.get(name.toLowerCase()) ?? [])];
-        const statements = [];
-        if (payeeId)
-          statements.push(db.update(schema.transactions).set({ payeeId }).where(eq(schema.transactions.id, id)));
-        if (rowTags.length > 0) {
-          statements.push(
-            db.insert(schema.transactionTags).values(rowTags.map((tagId) => ({ transactionId: id, tagId }))),
-          );
-        }
-        if (statements.length > 0) await db.batch(statements as [(typeof statements)[number], ...typeof statements]);
       } catch (error) {
         failure = error;
         break;
