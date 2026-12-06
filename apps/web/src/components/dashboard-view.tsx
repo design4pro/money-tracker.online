@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { BalanceTrendWidget } from '~/components/dashboard/balance-trend-widget';
 import { BudgetWidget } from '~/components/dashboard/budget-widget';
 import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
 import { CategoriesWatchlistWidget } from '~/components/dashboard/categories-watchlist-widget';
@@ -12,6 +13,7 @@ import { RecurringWidget } from '~/components/dashboard/recurring-widget';
 
 import type {
   AccountDto,
+  BalanceHistoryDto,
   BudgetDto,
   CategoryDto,
   CategoryMonthlyDto,
@@ -43,6 +45,8 @@ export function DashboardView({
   loadedOn,
   months,
   includeCreditLimit = false,
+  balanceHistory = null,
+  account,
 }: {
   overview: OverviewDto;
   categories: CategoryDto[];
@@ -64,6 +68,10 @@ export function DashboardView({
   months?: 12;
   /** The credit limits are subtracted from balances: credit utilization reads a balance as the credit left. */
   includeCreditLimit?: boolean;
+  /** The month's balance history for Balance trend; null when it could not be loaded. */
+  balanceHistory?: BalanceHistoryDto | null;
+  /** The one account Balance trend shows; absent for all accounts. */
+  account?: string;
 }) {
   if (accounts.length === 0) {
     return (
@@ -99,6 +107,16 @@ export function DashboardView({
         goals: <GoalsWidget goals={goals} />,
         'credit-utilization': (
           <CreditUtilizationWidget accounts={accounts} currency={currency} includeCreditLimit={includeCreditLimit} />
+        ),
+        'balance-trend': (
+          <BalanceTrendWidget
+            history={balanceHistory}
+            month={overview.month}
+            today={loadedOn}
+            currency={currency}
+            accounts={accounts}
+            account={account}
+          />
         ),
       }}
     </DashboardGrid>

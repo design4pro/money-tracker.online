@@ -587,6 +587,7 @@ describe('DashboardView', () => {
     'Budget',
     'Goals',
     'Credit utilization',
+    'Balance trend',
   ];
 
   it('shows the nine widgets as regions, in order, with no summary strip', async () => {

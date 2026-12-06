@@ -97,7 +97,8 @@ type Id =
   | 'recurring'
   | 'budget'
   | 'goals'
-  | 'credit-utilization';
+  | 'credit-utilization'
+  | 'balance-trend';
 
 const IDS: Id[] = [
   'net-worth',
@@ -109,6 +110,7 @@ const IDS: Id[] = [
   'budget',
   'goals',
   'credit-utilization',
+  'balance-trend',
 ];
 
 /** Each widget's box, rounded to whole pixels, in the order the widgets come in the page. */
@@ -149,7 +151,7 @@ async function expectLayout(
 ) {
   await page.setViewportSize({ width, height: 900 });
   await gotoHydrated(page, months === 12 ? '/dashboard?months=12' : '/dashboard');
-  await expect(page.locator('[data-widget]')).toHaveCount(9);
+  await expect(page.locator('[data-widget]')).toHaveCount(10);
   const boxes = await widgets(page);
   expect(rows(boxes), `rows at ${width}px`).toEqual(expected);
 
@@ -205,7 +207,7 @@ async function expectNoSidewaysScroll(page: Page, label: string) {
 }
 
 for (const width of [320, 375]) {
-  test(`at ${width}px the nine widgets stack in one column and the page never scrolls sideways`, async ({ page }) => {
+  test(`at ${width}px the ten widgets stack in one column and the page never scrolls sideways`, async ({ page }) => {
     await expectLayout(
       page,
       width,
@@ -275,6 +277,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       ['recurring', 'budget'],
       ['goals'],
       ['credit-utilization'],
+      ['balance-trend'],
     ],
     {
       'net-worth': 2,
@@ -286,6 +289,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       budget: 1,
       goals: 2,
       'credit-utilization': 2,
+      'balance-trend': 2,
     },
     2,
   ],
@@ -296,6 +300,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       ['categories-watchlist'],
       ['recurring', 'budget'],
       ['goals', 'credit-utilization'],
+      ['balance-trend'],
     ],
     {
       'net-worth': 1,
@@ -307,6 +312,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       budget: 2,
       goals: 2,
       'credit-utilization': 1,
+      'balance-trend': 3,
     },
     3,
   ],
@@ -316,6 +322,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       ['expenses-structure', 'recurring'],
       ['categories-watchlist', 'budget'],
       ['goals', 'credit-utilization'],
+      ['balance-trend'],
     ],
     {
       'net-worth': 2,
@@ -325,8 +332,9 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       'categories-watchlist': 2,
       recurring: 1,
       budget: 2,
-      goals: 1,
-      'credit-utilization': 1,
+      goals: 2,
+      'credit-utilization': 2,
+      'balance-trend': 4,
     },
     4,
   ],
@@ -364,7 +372,7 @@ test('at 1280px the grid has two columns, Cash flow beside Latest transactions a
 test('at 1920px the grid has three columns, Expenses structure across two beside Cash flow', async ({ page }) => {
   const { box } = await expectCashFlowBeside(page, 1920, ['net-worth', 'latest-transactions']);
   expectEndTogether(box, '1920px');
-  await expectOwnHeight(page, ['goals', 'credit-utilization'], '1920px');
+  await expectOwnHeight(page, ['goals', 'credit-utilization', 'balance-trend'], '1920px');
 });
 
 test('at 2560px the grid has four columns and Expenses structure spans two, its ring beside its table', async ({
@@ -375,7 +383,7 @@ test('at 2560px the grid has four columns and Expenses structure spans two, its 
   const column = (grid.width - grid.gap * 3) / 4;
   expect(Math.abs(box.recurring.x - (grid.left + 2 * (column + grid.gap))), 'Recurring in column 3').toBeLessThan(2);
   expect(box.recurring.y, 'Recurring in row 2').toBe(box['expenses-structure'].y);
-  await expectOwnHeight(page, ['recurring', 'budget', 'goals', 'credit-utilization'], '2560px');
+  await expectOwnHeight(page, ['recurring', 'budget', 'goals', 'credit-utilization', 'balance-trend'], '2560px');
   const expenses = page.locator('[data-widget="expenses-structure"]');
   const ring = await expenses.locator('[data-slot="chart"]').boundingBox();
   const table = await expenses.getByRole('table', { name: 'Spending by category' }).boundingBox();

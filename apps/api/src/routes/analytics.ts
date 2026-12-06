@@ -9,7 +9,7 @@ import { MONTH_PATTERN, monthBounds, monthsEndingAt, type MonthFlowDto, type Ove
 import type { AppEnv } from '../env';
 import { netByCategory } from '../lib/category-spending';
 import { getDb } from '../lib/db';
-import { netWorthAt, ownFundsBalance } from '../lib/net-worth';
+import { dailyNetWorth, netWorthAt } from '../lib/net-worth';
 import { countedTransactions } from '../lib/stats';
 import { validate } from '../lib/validation';
 
@@ -45,7 +45,6 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
     db
       .select({
         id: schema.accounts.id,
-        balance: schema.accounts.refCurrentBalance,
         refInitialBalance: schema.accounts.refInitialBalance,
         refCreditLimit: schema.accounts.refCreditLimit,
         createdAt: schema.accounts.createdAt,
@@ -59,8 +58,12 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
       .innerJoin(schema.accounts, eq(schema.accounts.id, schema.balances.accountId))
       .where(and(eq(schema.accounts.userId, userId), eq(schema.accounts.excludeFromStats, false))),
   ]);
-  // The last day of each trend month, to read the balance history at.
-  const monthEnds = trendMonths.map((m) => new Date(monthBounds(m).end.getTime() - 1).toISOString().slice(0, 10));
+  // The last day of each trend month, to read the balance history at; a month still running ends today.
+  const today = new Date().toISOString().slice(0, 10);
+  const monthEnds = trendMonths.map((m) => {
+    const lastDay = new Date(monthBounds(m).end.getTime() - 1).toISOString().slice(0, 10);
+    return lastDay < today ? lastDay : today;
+  });
   const subtractCreditLimits = settings[0]?.subtractCreditLimits ?? false;
   const worth = netWorthAt(accounts, history, monthEnds, subtractCreditLimits);
 
@@ -82,9 +85,7 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
   const body: OverviewDto = {
     month,
     currencyCode: settings[0]?.code ?? null,
-    netWorth: accounts
-      .reduce((sum, a) => sum.plus(ownFundsBalance(a.balance, a.refCreditLimit, subtractCreditLimits)), new Big(0))
-      .toFixed(),
+    netWorth: dailyNetWorth(accounts, history, today, today, subtractCreditLimits).days[0]!.balance,
     totals: toDto(month),
     byCategory: [...byCategory]
       .filter(([, amount]) => amount.gt(0))

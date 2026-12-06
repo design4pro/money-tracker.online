@@ -13,6 +13,7 @@ import type {
   BudgetDto,
   GoalDto,
   ImportBatchDto,
+  BalanceHistoryDto,
   OverviewDto,
   PayeeDto,
   RecurringPaymentDto,
@@ -121,6 +122,16 @@ export const getCategoryMonthlyFn = createServerFn({ method: 'GET' })
     const { data } = await apiGet<CategoryMonthlyDto>(
       `/api/analytics/spending-by-category/monthly${search ? `?${search}` : ''}`,
     );
+    return data;
+  });
+
+/** The balance per day over a range, one account or all; null when it could not be loaded. */
+export const getBalanceHistoryFn = createServerFn({ method: 'GET' })
+  .validator((input: { from: string; to: string; accountId?: string }) => input)
+  .handler(async ({ data: input }): Promise<BalanceHistoryDto | null> => {
+    const query = new URLSearchParams({ from: input.from, to: input.to });
+    if (input.accountId) query.set('accountId', input.accountId);
+    const { data } = await apiGet<BalanceHistoryDto>(`/api/analytics/balance-history?${query}`);
     return data;
   });
 
