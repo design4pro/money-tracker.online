@@ -1,5 +1,7 @@
 # Plan: remaining P0 parity batch
 
+Status: implemented. S1 #151, S2 #148, S3 #154, S4 #152, S5 #150, S6 #155, S7 #149, planned-flip refusal #153, S8 this PR.
+
 Slug `p0-parity-batch`. Task branch `feat/p0-parity-batch`; each slice is one PR into it, cut from its tip.
 Decisions: `docs/plans/p0-parity-batch.grill.md` (decisions 1 to 18), ADR-0001, ADR-0002, ADR-0003,
 `docs/research/do-long-call-from-request.md`. Terms: `GLOSSARY.md` (Planned transaction, Confirm, Excluded from
