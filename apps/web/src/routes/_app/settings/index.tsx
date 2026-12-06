@@ -19,11 +19,7 @@ function SettingsPage() {
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold">Settings</h1>
-      <BaseCurrencyForm
-        currencies={currencies}
-        baseCurrencyCode={settings.baseCurrencyCode}
-        onSaved={() => router.invalidate()}
-      />
+      <BaseCurrencyForm currencies={currencies} baseCurrencyCode={settings.baseCurrencyCode} />
       <CreditLimitSettingForm
         includeCreditLimit={settings.includeCreditLimitInStats}
         onSaved={() => router.invalidate()}

@@ -236,8 +236,23 @@ export interface AuthFeaturesDto {
   github: boolean;
 }
 
+/** Progress of a base currency change; `done` stays until the next change. Revalued one account at a time. */
+export interface BaseCurrencyChangeDto {
+  state: 'running' | 'failed' | 'done';
+  baseCurrencyCode: string;
+  /** ISO timestamp; the code and this identify the change. */
+  startedAt: string;
+  accountsDone: number;
+  accountsTotal: number;
+  /** Values without an exchange rate, which keep their old base-currency value. */
+  skipped: number;
+  error?: 'revalue_failed';
+}
+
 export interface SettingsDto {
   baseCurrencyCode: string | null;
+  /** The newest base currency change, or null when the user has never had one. */
+  baseCurrencyChange: BaseCurrencyChangeDto | null;
   /** Currencies the user works with; empty means every currency is offered. */
   currencyCodes: string[];
   /** Whether balances, net worth and credit utilization subtract each account's credit limit (own funds). */

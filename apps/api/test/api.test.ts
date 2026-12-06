@@ -9,7 +9,7 @@ import { purgeExpiredTrash } from '../src/lib/purge-trash';
 import { storeRates } from '../src/lib/rates';
 import { recordDueRecurring } from '../src/lib/recurring';
 import { refreshRates } from '../src/lib/refresh-rates';
-import { ORIGIN, resetDatabase, signUp, type Client } from './helpers';
+import { ORIGIN, finishChange, resetDatabase, signUp, type Client } from './helpers';
 
 let alice: Client;
 let bob: Client;
@@ -97,43 +97,48 @@ describe('currencies and settings', () => {
   it('stores the base currency per user', async () => {
     expect((await alice.json('/api/settings')).body).toEqual({
       baseCurrencyCode: null,
+      baseCurrencyChange: null,
       currencyCodes: [],
       includeCreditLimitInStats: false,
     });
     expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } })).status).toBe(200);
     expect((await alice.json('/api/settings')).body).toEqual({
       baseCurrencyCode: 'PLN',
+      baseCurrencyChange: {
+        state: 'done',
+        baseCurrencyCode: 'PLN',
+        startedAt: expect.any(String),
+        accountsDone: 0,
+        accountsTotal: 0,
+        skipped: 0,
+      },
       currencyCodes: [],
       includeCreditLimitInStats: false,
     });
     expect((await bob.json('/api/settings')).body).toEqual({
       baseCurrencyCode: null,
+      baseCurrencyChange: null,
       currencyCodes: [],
       includeCreditLimitInStats: false,
     });
     expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'ZZZ' } })).status).toBe(422);
   });
 
-  it('answers a base currency change with the revalue counts and keeps the setting when it fails', async () => {
+  it('answers a base currency change with its status: 200 done without accounts, 202 running with them', async () => {
     const put = (body: Record<string, unknown>) => alice.json('/api/settings', { method: 'PUT', body });
-    expect((await put({ baseCurrencyCode: 'PLN' })).body).toEqual({ baseCurrencyCode: 'PLN', accounts: 0, skipped: 0 });
-    await env.DB.prepare(
-      "CREATE TRIGGER fail_revalue BEFORE UPDATE ON accounts BEGIN SELECT RAISE(ABORT, 'forced'); END",
-    ).run();
-    await env.DB.prepare(
-      "INSERT INTO accounts (id, user_id, name, currency_code) VALUES ('fa', (SELECT id FROM user WHERE email = ?), 'x', 'USD')",
-    )
-      .bind('alice@example.com')
-      .run();
-    try {
-      const failed = await put({ baseCurrencyCode: 'USD' });
-      expect(failed.status).toBe(500);
-      expect(failed.body).toEqual({ error: 'revalue_failed' });
-    } finally {
-      await env.DB.prepare('DROP TRIGGER fail_revalue').run();
-    }
-    expect((await alice.json('/api/settings')).body).toMatchObject({ baseCurrencyCode: 'USD' });
-    expect((await put({ baseCurrencyCode: 'USD' })).status).toBe(200);
+    const none = await put({ baseCurrencyCode: 'PLN' });
+    expect(none.status).toBe(200);
+    expect(none.body).toMatchObject({ state: 'done', baseCurrencyCode: 'PLN', accountsDone: 0, accountsTotal: 0 });
+
+    await createAccount(alice, { currencyCode: 'PLN' });
+    const running = await put({ baseCurrencyCode: 'USD' });
+    expect(running.status).toBe(202);
+    expect(running.body).toMatchObject({ state: 'running', baseCurrencyCode: 'USD', accountsTotal: 1 });
+    await finishChange(alice.userId);
+    expect((await alice.json('/api/settings')).body).toMatchObject({
+      baseCurrencyCode: 'USD',
+      baseCurrencyChange: { state: 'done', accountsDone: 1, accountsTotal: 1 },
+    });
   });
 
   it('refuses a base currency change while a budget amount exists unless asked to clear it', async () => {
@@ -153,7 +158,7 @@ describe('currencies and settings', () => {
     expect(locked.status).toBe(409);
     expect(locked.body).toEqual({ error: 'base_currency_locked_by_budget', count: 1 });
     expect((await alice.json('/api/settings')).body).toMatchObject({ baseCurrencyCode: 'USD' });
-    // Saving the same currency is never refused.
+    // Saving the same currency is never refused; its change is done already, so nothing starts.
     expect((await put({ baseCurrencyCode: 'USD' })).status).toBe(200);
 
     const cleared = await put({ baseCurrencyCode: 'PLN', clearBudgetAmounts: true });
@@ -171,6 +176,7 @@ describe('currencies and settings', () => {
     expect((await patch(alice, { includeCreditLimitInStats: true })).status).toBe(200);
     expect((await alice.json('/api/settings')).body).toEqual({
       baseCurrencyCode: null,
+      baseCurrencyChange: null,
       currencyCodes: [],
       includeCreditLimitInStats: true,
     });

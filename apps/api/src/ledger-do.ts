@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { and, count, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import {
@@ -29,17 +29,31 @@ import {
   type UpdateTransactionInput,
   type UpdateTransferInput,
 } from '@mt/ledger';
+import type { BaseCurrencyChangeDto } from '@mt/shared';
 
 import type { Bindings } from './env';
 import { createAccount, type CreateAccountInput } from './lib/accounts';
-import { changeBaseCurrency, type ChangeBaseCurrencyInput, type ChangeBaseCurrencyResult } from './lib/base-currency';
+import {
+  ACCOUNTS_PER_RUN,
+  CHANGE_KEY,
+  answersExisting,
+  backoffFor,
+  idOf,
+  logChange,
+  newChange,
+  statusOf,
+  type ChangeBaseCurrencyInput,
+  type ChangeBaseCurrencyResult,
+  type ChangeId,
+  type ChangeRecord,
+} from './lib/base-currency';
 import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
 import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
 import { recordOccurrences } from './lib/recurring';
 import { accountCurrency, computeRefAmount, refConverter } from './lib/ref-amount';
 import { restoreStatements, type ParsedBackup } from './lib/restore';
-import { revalueUser, type RevalueResult } from './lib/revalue';
+import { revalueAccount } from './lib/revalue';
 import { hasSplits, replaceSplits, type ReplaceSplitsResult, type SplitInput } from './lib/splits';
 import { deleteUserData } from './lib/user-data';
 
@@ -80,6 +94,21 @@ export type RestoreResult =
  */
 export class LedgerDO extends DurableObject<Bindings> {
   #tail: Promise<unknown> = Promise.resolve();
+
+  /**
+   * A change that was running when the object was reset continues with its next account step, queued before any call
+   * that arrives. Nothing else waits on it: the step is not awaited. A change that waits on a backoff (`attempts > 0`)
+   * is left to its alarm, so a wake-up does not retry the failing account early.
+   */
+  constructor(ctx: DurableObjectState, env: Bindings) {
+    super(ctx, env);
+    void ctx.blockConcurrencyWhile(async () => {
+      const record = await ctx.storage.get<ChangeRecord>(CHANGE_KEY);
+      if (record?.state !== 'running' || record.attempts > 0) return;
+      const id = idOf(record);
+      this.#serial(() => this.#step(id)).catch((error) => console.error('base currency step failed', error));
+    });
+  }
 
   #userId(): string {
     const name = this.ctx.id.name;
@@ -128,20 +157,168 @@ export class LedgerDO extends DurableObject<Bindings> {
     return this.#serial(() => recordOccurrences(this.env, this.#userId(), ruleId, opts));
   }
 
-  /** Re-expresses every account in the current base currency; call it after the base currency changed. */
-  revalue(): Promise<RevalueResult> {
-    return this.#serial(() => revalueUser(getDb(this.env.DB), this.env.DB, this.#userId()));
+  /**
+   * Saves a new base currency and starts converting the accounts one by one, or answers the change that already
+   * exists (see `answersExisting`). The change record and the alarm are written before the D1 save, in this same task,
+   * so a reset between the two never leaves a saved currency with nothing to revalue it; the first account step queues
+   * behind this task, so it cannot run before the save. If the save throws, the previous record and its alarm are put
+   * back, or deleted when there was none.
+   */
+  changeBaseCurrency(input: ChangeBaseCurrencyInput): Promise<ChangeBaseCurrencyResult> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const db = getDb(this.env.DB);
+      const { baseCurrencyCode, clearBudgetAmounts } = input;
+      const [settings] = await db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, userId));
+      const stored = settings?.baseCurrencyCode ?? null;
+      const record = await this.ctx.storage.get<ChangeRecord>(CHANGE_KEY);
+
+      const ownLines = db
+        .select({ id: schema.budgetLines.id })
+        .from(schema.budgetLines)
+        .where(eq(schema.budgetLines.userId, userId));
+      if (baseCurrencyCode !== stored && !clearBudgetAmounts) {
+        const [{ total } = { total: 0 }] = await db
+          .select({ total: count() })
+          .from(schema.budgetAssignments)
+          .where(inArray(schema.budgetAssignments.lineId, ownLines));
+        if (total > 0) return { ok: false, error: 'base_currency_locked_by_budget', count: total };
+      }
+
+      if (record && answersExisting(stored, baseCurrencyCode, record)) return { ok: true, status: statusOf(record) };
+
+      const accounts = await db
+        .select({ id: schema.accounts.id })
+        .from(schema.accounts)
+        .where(eq(schema.accounts.userId, userId))
+        .orderBy(asc(schema.accounts.id));
+      const started = newChange(
+        baseCurrencyCode,
+        accounts.map((account) => account.id),
+        new Date(),
+      );
+      const previousAlarm = await this.ctx.storage.getAlarm();
+      await this.ctx.storage.put(CHANGE_KEY, started);
+      if (started.state === 'running') await this.ctx.storage.setAlarm(Date.now());
+
+      const save = db
+        .insert(schema.userSettings)
+        .values({ userId, baseCurrencyCode })
+        .onConflictDoUpdate({ target: schema.userSettings.userId, set: { baseCurrencyCode } });
+      try {
+        if (clearBudgetAmounts) {
+          await db.batch([
+            db.delete(schema.budgetAssignments).where(inArray(schema.budgetAssignments.lineId, ownLines)),
+            save,
+          ]);
+        } else {
+          await db.batch([save]);
+        }
+      } catch (error) {
+        if (record) {
+          await this.ctx.storage.put(CHANGE_KEY, record);
+          if (record.state === 'running') await this.ctx.storage.setAlarm(previousAlarm ?? Date.now());
+          else await this.ctx.storage.deleteAlarm();
+        } else {
+          await this.ctx.storage.delete(CHANGE_KEY);
+          await this.ctx.storage.deleteAlarm();
+        }
+        throw error;
+      }
+
+      logChange('started', userId, started);
+      if (started.state === 'done') logChange('done', userId, started);
+      return { ok: true, status: statusOf(started) };
+    });
+  }
+
+  /** The newest base currency change, read from storage without waiting behind the ledger writes. */
+  async baseCurrencyChange(): Promise<BaseCurrencyChangeDto | null> {
+    const record = await this.ctx.storage.get<ChangeRecord>(CHANGE_KEY);
+    return record ? statusOf(record) : null;
   }
 
   /**
-   * Saves the base currency and revalues every account as one task (see `changeBaseCurrency`); every other write
-   * queues behind it. The same promise goes to `ctx.waitUntil`, so with `durable_object_io_tasks_prevent_eviction`
-   * the object stays in memory until the task settles, whether or not the caller is still connected.
+   * Converts up to `ACCOUNTS_PER_RUN` accounts of the running change, each as its own task on the queue so other
+   * writes run in between. A step sets the alarm again while accounts remain. It never throws: a failed account is
+   * retried by its own backoff, and the platform's retry of an uncaught alarm is only a backstop.
    */
-  changeBaseCurrency(input: ChangeBaseCurrencyInput): Promise<ChangeBaseCurrencyResult> {
-    const task = this.#serial(() => changeBaseCurrency(getDb(this.env.DB), this.env.DB, this.#userId(), input));
-    this.ctx.waitUntil(task);
-    return task;
+  async alarm(): Promise<void> {
+    try {
+      const record = await this.ctx.storage.get<ChangeRecord>(CHANGE_KEY);
+      if (record?.state !== 'running') return;
+      const id = idOf(record);
+      for (let run = 0; run < ACCOUNTS_PER_RUN; run++) {
+        if ((await this.#serial(() => this.#step(id))) !== 'continue') return;
+      }
+    } catch (error) {
+      console.error('base currency alarm failed', error);
+    }
+  }
+
+  /**
+   * Converts the next account of the change `id`, inside the queue. A step for a change that is no longer the record
+   * (another currency or `startedAt`, or not running) writes nothing, and every storage write or alarm call comes
+   * after that check in the same task. Answers `continue` when more accounts remain and the alarm is set again.
+   */
+  async #step(id: ChangeId): Promise<'continue' | 'stopped'> {
+    const record = await this.ctx.storage.get<ChangeRecord>(CHANGE_KEY);
+    if (
+      !record ||
+      record.state !== 'running' ||
+      record.baseCurrencyCode !== id.baseCurrencyCode ||
+      record.startedAt !== id.startedAt
+    ) {
+      return 'stopped';
+    }
+    const userId = this.#userId();
+    const accountId = record.accountIds[record.accountsDone];
+
+    let outcome: Awaited<ReturnType<typeof revalueAccount>>;
+    try {
+      outcome = accountId
+        ? await revalueAccount(getDb(this.env.DB), this.env.DB, userId, accountId, record.baseCurrencyCode)
+        : { status: 'done', skipped: 0 };
+    } catch (error) {
+      const attempts = record.attempts + 1;
+      const wait = backoffFor(attempts);
+      if (wait !== null) {
+        await this.ctx.storage.put(CHANGE_KEY, { ...record, attempts });
+        await this.ctx.storage.setAlarm(Date.now() + wait);
+        logChange('account_failed', userId, record, error);
+      } else {
+        const failed: ChangeRecord = { ...record, attempts, state: 'failed', error: 'revalue_failed' };
+        await this.ctx.storage.put(CHANGE_KEY, failed);
+        await this.ctx.storage.deleteAlarm();
+        logChange('failed', userId, failed, error);
+      }
+      return 'stopped';
+    }
+
+    if (outcome.status === 'dropped') {
+      await this.ctx.storage.delete(CHANGE_KEY);
+      await this.ctx.storage.deleteAlarm();
+      logChange('dropped', userId, record);
+      return 'stopped';
+    }
+
+    const accountsDone = record.accountsDone + 1;
+    const finished = accountsDone >= record.accountIds.length;
+    const next: ChangeRecord = {
+      ...record,
+      accountsDone,
+      skipped: record.skipped + outcome.skipped,
+      attempts: 0,
+      state: finished ? 'done' : 'running',
+    };
+    await this.ctx.storage.put(CHANGE_KEY, next);
+    if (!finished) {
+      await this.ctx.storage.setAlarm(Date.now());
+      return 'continue';
+    }
+    await this.ctx.storage.deleteAlarm();
+    logChange('done', userId, next);
+    return 'stopped';
   }
 
   /**
@@ -318,7 +495,11 @@ export class LedgerDO extends DurableObject<Bindings> {
 
   /** Permanently deletes the user and all their data; serialized with every other ledger write. */
   deleteAccount(email: string): Promise<void> {
-    return this.#serial(() => deleteUserData(getDb(this.env.DB), this.#userId(), email));
+    return this.#serial(async () => {
+      await deleteUserData(getDb(this.env.DB), this.#userId(), email);
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+    });
   }
 
   /**

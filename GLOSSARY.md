@@ -86,14 +86,19 @@ _Avoid_: Main currency, home currency
 A transaction's amount in the base currency, priced at the exchange rate of the transaction's day.
 
 **Revalue**:
-Re-expressing every account and transaction in a new base currency after the user changed it. A value without an
-exchange rate for its day keeps its previous base-currency value and is reported as skipped.
+Re-expressing every account and transaction in a new base currency after the user changed it, one account at a time;
+each account is revalued as a whole from the amounts in its own currency, so revaluing it again gives the same result.
+A value without an exchange rate for its day keeps its previous base-currency value and is reported as skipped.
 
 **Base currency change**:
-Switching the base currency and revaluing the whole ledger as one step; every change to the ledger waits until it has
-finished. Budget amounts are in the base currency, so the change goes ahead only once the user agrees to clear them;
-budget lines and their categories are kept.
-_Avoid_: Base currency lock
+Switching the base currency: the new currency is saved at once, then the ledger is revalued account by account while
+the user keeps working. A change covers the accounts the user had when it started; an account opened later is already
+in the new currency. A change is running, failed or done; until it is done, accounts not yet revalued still carry
+values in the previous base currency. A newer change replaces one that is running. Saving the same currency again
+retries a change that failed, and starts one when the ledger has no change on record; after a change is done it
+changes nothing. Budget amounts are in the base currency, so the change goes ahead only once the user agrees to clear
+them; budget lines and their categories are kept.
+_Avoid_: Base currency lock, revalue job
 
 ## Imports
 

@@ -4,56 +4,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { getDb } from '../src/lib/db';
 import { findRate, rateTable, storeRates } from '../src/lib/rates';
-import { revalueUser } from '../src/lib/revalue';
+import { revalueAccount } from '../src/lib/revalue';
+import { countingD1 } from './helpers';
 
 const raw = env.DB;
 const USER = 'alice';
 const START = Date.UTC(2025, 0, 1);
 const DAY_MS = 86_400_000;
 const isoDay = (offset: number) => new Date(START + offset * DAY_MS).toISOString().slice(0, 10);
-
-/** A D1 binding that counts every call that reaches the database: `all`, `first`, `run`, `raw`, `exec` and `batch`. */
-function countingD1(real: D1Database) {
-  const counter = { calls: 0 };
-  const originals = new WeakMap<object, D1PreparedStatement>();
-  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
-    const proxy: D1PreparedStatement = new Proxy(statement, {
-      get(target, prop) {
-        if (prop === 'all' || prop === 'first' || prop === 'run' || prop === 'raw') {
-          return (...args: unknown[]) => {
-            counter.calls++;
-            return (target as any)[prop](...args);
-          };
-        }
-        if (prop === 'bind') return (...args: unknown[]) => wrap(target.bind(...args));
-        const value = (target as any)[prop];
-        return typeof value === 'function' ? value.bind(target) : value;
-      },
-    });
-    originals.set(proxy, statement);
-    return proxy;
-  };
-  const d1 = new Proxy(real, {
-    get(target, prop) {
-      if (prop === 'prepare') return (sql: string) => wrap(target.prepare(sql));
-      if (prop === 'batch') {
-        return (statements: D1PreparedStatement[]) => {
-          counter.calls++;
-          return target.batch(statements.map((s) => originals.get(s) ?? s));
-        };
-      }
-      if (prop === 'exec') {
-        return (sql: string) => {
-          counter.calls++;
-          return target.exec(sql);
-        };
-      }
-      const value = (target as any)[prop];
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
-  return { d1, counter };
-}
 
 async function reset() {
   await raw.batch(
@@ -184,11 +142,18 @@ async function seed(days: number): Promise<Seed> {
 async function run(days: number) {
   const s = await seed(days);
   const { d1, counter } = countingD1(raw);
-  const result = await revalueUser(getDb(d1), d1, USER);
+  const db = getDb(d1);
+  const result = { accounts: 0, skipped: 0 };
+  for (const accountId of ['a-pln', 'a-usd', 'a-gbp', 'a-usd2']) {
+    const outcome = await revalueAccount(db, d1, USER, accountId, 'PLN');
+    if (outcome.status !== 'done') throw new Error(`account ${accountId} was dropped`);
+    result.accounts++;
+    result.skipped += outcome.skipped;
+  }
   return { s, result, calls: counter.calls };
 }
 
-describe('revalueUser query budget', () => {
+describe('revalueAccount query budget', () => {
   beforeEach(reset);
 
   it('makes the same number of D1 calls for 30 and 365 days, within a bound linear in accounts and pairs', async () => {
@@ -198,8 +163,8 @@ describe('revalueUser query budget', () => {
 
     const accounts = 4;
     const pairs = 2;
-    expect(long.calls).toBeLessThanOrEqual(10 * accounts + 2 * pairs + 5);
-    console.log(`revalueUser D1 calls: 30 days = ${short.calls}, 365 days = ${long.calls}`);
+    expect(long.calls).toBeLessThanOrEqual(14 * accounts + 2 * pairs + 5);
+    console.log(`revalueAccount D1 calls: 30 days = ${short.calls}, 365 days = ${long.calls}`);
   });
 
   it('prices every transaction, balance and history like the per-day rate lookup', async () => {
