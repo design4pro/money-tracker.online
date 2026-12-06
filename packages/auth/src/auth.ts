@@ -100,7 +100,7 @@ export function createAuth(config: AuthConfig) {
       additionalFields: { demoExpiresAt: { type: 'date', required: false, input: false } },
     },
     plugins: [demo()],
-    ...(config.demo && { hooks: { before: demoGuard(config.demo) } }),
+    ...(config.demo && { hooks: demoGuard(config.demo) }),
     databaseHooks: {
       user: { create: { after: async (user) => seedDefaultCategories(config.db, user.id) } },
     },

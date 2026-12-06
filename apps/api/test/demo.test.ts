@@ -378,6 +378,12 @@ describe('refusals for a demo account', () => {
       const allowed = await alice.request(`/api/auth${path}`, { method: 'POST', body: payload });
       expect(allowed.status, path).not.toBe(403);
     }
+
+    const callback = '/api/auth/delete-user/callback?token=abc';
+    const refused = await demo.request(callback);
+    expect(refused.status, callback).toBe(403);
+    expect(await refused.json(), callback).toMatchObject({ message: 'demo_restricted' });
+    expect((await alice.request(callback)).status, callback).not.toBe(403);
   });
 
   it('keeps export and the base currency change available', async () => {
@@ -421,6 +427,36 @@ describe('leaving a demo', () => {
     });
   });
 
+  it('signs out and logs the failure when removing the demo throws; the sweep removes it later', async () => {
+    const demo = await demoUser();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const broken = new Proxy(env.LEDGER, {
+        get: (target, prop) =>
+          prop === 'getByName'
+            ? () => ({ deleteAccount: async () => Promise.reject(new Error('boom')) })
+            : (target as any)[prop],
+      });
+      const ctx = createExecutionContext();
+      const response = await worker.fetch(
+        new Request(`${API}/api/auth/sign-out`, {
+          method: 'POST',
+          headers: { cookie: demo.cookie, origin: ORIGIN, 'content-type': 'application/json' },
+          body: '{}',
+        }),
+        { ...env, LEDGER: broken } as never,
+        ctx,
+      );
+      await waitOnExecutionContext(ctx);
+
+      expect(response.status).toBe(200);
+      expect(error).toHaveBeenCalledWith('demo removal failed', demo.userId, expect.any(Error));
+      expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', demo.userId)).toBe(1);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it('leaves a normal user and their data alone on sign out', async () => {
     const alice = await signUp('alice@example.com');
     await alice.json('/api/accounts', { body: { name: 'Mine', currencyCode: 'USD' } });
@@ -445,6 +481,30 @@ describe('leaving a demo', () => {
     expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(1);
     expect(await count('SELECT COUNT(*) AS n FROM transactions')).toBe(0);
     expect(await count('SELECT COUNT(*) AS n FROM accounts WHERE user_id = ?', user.id)).toBe(0);
+  });
+});
+
+describe('a failed sign up from a demo', () => {
+  const signUpFromDemo = (demo: Awaited<ReturnType<typeof demoUser>>, email: string, password: string) =>
+    demo.request('/api/auth/sign-up/email', { method: 'POST', body: body({ email, password, name: 'New' }) });
+
+  it('keeps the demo when the password is too short', async () => {
+    const demo = await demoUser();
+
+    expect((await signUpFromDemo(demo, 'newcomer@example.com', 'short')).status).toBe(400);
+
+    expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', demo.userId)).toBe(1);
+    expect((await demo.request('/api/accounts')).status).toBe(200);
+  });
+
+  it('keeps the demo when the email is taken', async () => {
+    await signUp('alice@example.com');
+    const demo = await demoUser();
+
+    expect((await signUpFromDemo(demo, 'alice@example.com', 'correct horse battery')).status).toBe(422);
+
+    expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', demo.userId)).toBe(1);
+    expect((await demo.request('/api/accounts')).status).toBe(200);
   });
 });
 

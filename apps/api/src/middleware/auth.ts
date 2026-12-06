@@ -1,6 +1,6 @@
 import { createMiddleware } from 'hono/factory';
 
-import { authFeatures, createAuth, senderFromEnv, type AuthConfig } from '@mt/auth';
+import { authFeatures, createAuth, isDemoUser, senderFromEnv, type AuthConfig } from '@mt/auth';
 
 import type { AppEnv, Bindings } from '../env';
 import { demoEnabled, logDemo } from '../lib/demo';
@@ -28,6 +28,7 @@ export function authFor(env: Bindings, waitUntil?: AuthConfig['waitUntil']) {
           .deleteAccount(user.email)
           .then(() => logDemo('removed', user.id)),
       refused: (userId) => logDemo('refused', userId),
+      removeFailed: (userId, error) => console.error('demo removal failed', userId, error),
     },
     ...featureConfig(env),
   });
@@ -48,7 +49,7 @@ export const requireSession = createMiddleware<AppEnv>(async (c, next) => {
   const session = await authFor(c.env).api.getSession({ headers: c.req.raw.headers });
   if (!session) return c.json({ error: 'unauthorized' }, 401);
   c.set('userId', session.user.id);
-  c.set('isDemo', Boolean((session.user as { demoExpiresAt?: Date | null }).demoExpiresAt));
+  c.set('isDemo', isDemoUser(session.user));
   await next();
 });
 
@@ -58,7 +59,8 @@ export const requireSession = createMiddleware<AppEnv>(async (c, next) => {
  * sharing and billing. Better Auth's own endpoints are guarded by the hook in `@mt/auth`.
  */
 export const refuseDemo = createMiddleware<AppEnv>(async (c, next) => {
-  if (!c.get('isDemo')) return next();
+  // Fails closed: without `requireSession` before it `isDemo` is unset, which is not `false`, so the request is refused.
+  if (c.get('isDemo') === false) return next();
   logDemo('refused', c.get('userId'));
   return c.json({ error: 'demo_restricted' }, 403);
 });

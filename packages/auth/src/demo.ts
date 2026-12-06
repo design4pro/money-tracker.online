@@ -42,8 +42,14 @@ const RESTRICTED = new Set([
   '/link-social',
 ]);
 
-/** Endpoints after which a demo account is no longer wanted: the visitor leaves it or signs up for a real one. */
-const LEAVING = new Set(['/sign-out', '/sign-up/email']);
+/** Whether a user is a demo account: only the demo plugin writes `demoExpiresAt`. */
+export const isDemoUser = (user: object): boolean => Boolean((user as { demoExpiresAt?: Date | null }).demoExpiresAt);
+
+/** Signing out ends a demo at once. */
+const SIGN_OUT = '/sign-out';
+
+/** Signing up replaces a demo, but only once the new account exists. */
+const SIGN_UP = '/sign-up/email';
 
 /** What the guard asks of the application, which owns the ledger writer and the log. */
 export interface DemoHooks {
@@ -51,22 +57,46 @@ export interface DemoHooks {
   remove: (user: { id: string; email: string }) => Promise<void>;
   /** A restricted endpoint was refused. */
   refused: (userId: string) => void;
+  /** Removing the account on sign out failed; the sign out still goes through and the sweep removes the account. */
+  removeFailed?: (userId: string, error: unknown) => void;
 }
 
+/** The demo accounts whose sign up is in flight, keyed by request, for the `after` hook. */
+const signingUp = new WeakMap<object, { id: string; email: string }>();
+
 /**
- * A `before` hook on every Better Auth endpoint: a session whose user has `demoExpiresAt` gets 403 `demo_restricted` on
- * the restricted endpoints, and its account is removed on sign out and sign up. Other sessions pass untouched.
+ * Hooks on every Better Auth endpoint. `before`: a session whose user has `demoExpiresAt` gets 403 `demo_restricted` on
+ * the restricted endpoints, and its account is removed on sign out. A sign up from a demo notes the demo account, and
+ * `after` removes it only when the sign up succeeded, so a failed one (short password, taken email) keeps the demo.
+ * Other sessions pass untouched.
  */
-export const demoGuard = (hooks: DemoHooks) =>
-  createAuthMiddleware(async (ctx) => {
-    const restricted = RESTRICTED.has(ctx.path);
-    if (!restricted && !LEAVING.has(ctx.path)) return;
-    const session = await getSessionFromCtx(ctx, { disableRefresh: true });
-    if (!session || !(session.user as { demoExpiresAt?: Date | null }).demoExpiresAt) return;
-    if (!restricted) {
-      await hooks.remove(session.user);
-      return;
+export const demoGuard = (hooks: DemoHooks) => {
+  const removeSafely = async (user: { id: string; email: string }) => {
+    try {
+      await hooks.remove(user);
+    } catch (error) {
+      hooks.removeFailed?.(user.id, error);
     }
-    hooks.refused(session.user.id);
-    throw new APIError('FORBIDDEN', { message: 'demo_restricted', code: 'DEMO_RESTRICTED' });
-  });
+  };
+  return {
+    before: createAuthMiddleware(async (ctx) => {
+      const restricted = RESTRICTED.has(ctx.path);
+      if (!restricted && ctx.path !== SIGN_OUT && ctx.path !== SIGN_UP) return;
+      const session = await getSessionFromCtx(ctx, { disableRefresh: true });
+      if (!session || !isDemoUser(session.user)) return;
+      if (restricted) {
+        hooks.refused(session.user.id);
+        throw new APIError('FORBIDDEN', { message: 'demo_restricted', code: 'DEMO_RESTRICTED' });
+      }
+      if (ctx.path === SIGN_OUT) await removeSafely(session.user);
+      else if (ctx.request) signingUp.set(ctx.request, session.user);
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== SIGN_UP || !ctx.request) return;
+      const demoUser = signingUp.get(ctx.request);
+      if (!demoUser) return;
+      signingUp.delete(ctx.request);
+      if (!(ctx.context.returned instanceof APIError)) await removeSafely(demoUser);
+    }),
+  };
+};
