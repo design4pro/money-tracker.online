@@ -522,6 +522,41 @@ describe('transactions', () => {
     expect((await bob.json(`/api/accounts/${theirs.id}`)).body.currentBalance).toBe('100');
   });
 
+  it('stores excludeFromStats without moving the balance and flips it both ways', async () => {
+    const account = await createAccount(alice);
+    const tx = (
+      await alice.json('/api/transactions', { body: { ...expense(account.id, '30'), excludeFromStats: true } })
+    ).body;
+    expect(tx.excludeFromStats).toBe(true);
+    const listed = (await alice.json<{ items: { id: string; excludeFromStats: boolean }[] }>('/api/transactions')).body
+      .items;
+    expect(listed.find((t) => t.id === tx.id)?.excludeFromStats).toBe(true);
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('70');
+
+    const off = await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { excludeFromStats: false } });
+    expect(off.body.excludeFromStats).toBe(false);
+    const on = await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { excludeFromStats: true } });
+    expect(on.body.excludeFromStats).toBe(true);
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('70');
+    expect((await alice.json('/api/transactions', { body: expense(account.id, '1') })).body.excludeFromStats).toBe(
+      false,
+    );
+  });
+
+  it('confirms a planned transaction with a future date: it moves the balance once confirmed', async () => {
+    const account = await createAccount(alice);
+    const planned = (await alice.json('/api/transactions', { body: { ...expense(account.id, '40'), isPlanned: true } }))
+      .body;
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('100');
+    const now = new Date().toISOString();
+    const res = await alice.json(`/api/transactions/${planned.id}`, {
+      method: 'PATCH',
+      body: { isPlanned: false, time: now },
+    });
+    expect(res.body).toMatchObject({ isPlanned: false, time: now });
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('60');
+  });
+
   it('trashes and restores, with the trash listed separately', async () => {
     const account = await createAccount(alice);
     const tx = (await alice.json('/api/transactions', { body: expense(account.id, '40') })).body;
