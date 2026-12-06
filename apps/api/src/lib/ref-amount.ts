@@ -65,8 +65,17 @@ export async function refConverter(db: Db, userId: string) {
 export async function refConverterFor(db: Db, userId: string, currencyCodes: Iterable<string>) {
   const { baseCode, decimals } = await baseCurrency(db, userId);
   if (!baseCode) return converterWith(null, decimals, async () => null);
-  const table = await rateTable(db, currencyCodes, baseCode);
-  return converterWith(baseCode, decimals, (base, quote, day) => table.find(base, quote, day));
+  return refConverterInBase(db, { baseCode, decimals }, currencyCodes);
+}
+
+/** Like `refConverterFor` for a base currency that is given instead of read from the user's settings. */
+export async function refConverterInBase(
+  db: Db,
+  base: { baseCode: string; decimals: number },
+  currencyCodes: Iterable<string>,
+) {
+  const table = await rateTable(db, currencyCodes, base.baseCode);
+  return converterWith(base.baseCode, base.decimals, (from, quote, day) => table.find(from, quote, day));
 }
 
 /**

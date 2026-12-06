@@ -4,6 +4,8 @@ BASE_URL=http://localhost:5173
 # Origins of the web app (it proxies /api to this Worker), comma-separated; 5173 is `vite dev` in apps/web.
 # An e2e run on E2E_PORT=<port> needs http://localhost:<port> here too (.claude/skills/dev-port/dev-port.mjs adds it).
 TRUSTED_ORIGINS=http://localhost:5173
+# Local only: opens POST /api/dev/sample-data (sample ledger for dev, screenshots and e2e). Never set it on a deployed Worker.
+ENABLE_DEV_SEED=true
 
 # Optional: each feature switches on only when its values are set (see README, "Email and social sign-in").
 # RESEND_API_KEY=
