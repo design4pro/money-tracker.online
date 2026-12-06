@@ -43,6 +43,7 @@ describe('authentication', () => {
       '/api/transactions',
       '/api/currencies',
       '/api/settings',
+      '/api/settings/preferences',
       '/api/budget',
       '/api/goals',
       '/api/recurring',
