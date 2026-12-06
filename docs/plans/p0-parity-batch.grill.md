@@ -184,6 +184,7 @@ Deferred to round 2 (depends on 9): the setting's label, description and glossar
 ### Round 2
 
 Facts found for round 2:
+
 - `revalueUser` (`apps/api/src/lib/revalue.ts`) writes one `applyRevalue` per account, so a failure part way leaves
   some accounts revalued and others not; re-running fixes it.
 - A value without an exchange rate (a transaction's day, an account's first day, today's rate for a credit limit) is
@@ -205,6 +206,7 @@ Answers: "accept all" for Q1 to Q4. R1 (Q11 revisited after the research): optio
 ### Round 3
 
 Facts found for round 3:
+
 - `findRate` (`apps/api/src/lib/rates.ts`) costs 2 to 6 D1 queries per currency and day, cached per day only, so the
   revalue's query count today grows with distinct currency-days; batching must load rates per currency pair.
 - `durable_object_io_tasks_prevent_eviction` (default from compatibility date 2026-10-01; ours is 2026-08-01) makes
