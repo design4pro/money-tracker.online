@@ -137,6 +137,14 @@ Round 1 answers: Q3, Q4 and Q5 auto-accepted; the user answered "accept all" for
     re-runs the revalue.
 16. **Missing rates (round 2 Q3).** Success answers `{ baseCurrencyCode, accounts, skipped }`; a missing rate does not
     block the change; the form shows a warning when `skipped` is above 0.
+17. **Keeping `LedgerDO` alive (round 3 Q1).** The base currency change runs inside `LedgerDO`'s own
+    `ctx.waitUntil`, and `apps/api/wrangler.jsonc` gains the `durable_object_io_tasks_prevent_eviction` compatibility
+    flag, at the top level and in the staging environment. The compatibility date stays 2026-08-01. ADR-0003 updated.
+18. **Proving the query budget (round 3 Q2).** Both: (a) a required unit test that seeds several accounts, two foreign
+    currencies and about a year of daily transactions, counts the D1 calls during the revalue, and asserts the count
+    grows with accounts and currency pairs, not with days (rates loaded once per currency pair); (b) a PR checklist
+    item for the base currency slice: one staging run with a large synthetic history, its time and CPU noted in the
+    PR. Follow-up for 202 + status + resumable revalue: issue #147.
 
 ## Rejected options
 
@@ -204,3 +212,5 @@ Facts found for round 3:
 
 1. Keeping `LedgerDO` alive after the caller leaves.
 2. Proving the query budget.
+
+Answers: "accept all" for Q1 and Q2.

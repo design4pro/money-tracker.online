@@ -27,10 +27,17 @@ From the research (Cloudflare docs, not yet measured on staging):
 
 ## Mitigations in this decision
 
+- The task runs inside `LedgerDO`'s own `ctx.waitUntil`, and `apps/api/wrangler.jsonc` sets the
+  `durable_object_io_tasks_prevent_eviction` compatibility flag (top level and staging; the compatibility date stays
+  2026-08-01). Pending `waitUntil` promises then keep the object in memory for up to 15 minutes, so the change is not
+  evicted while it waits on D1, whether or not the caller is still connected.
 - `limits.cpu_ms` is set to 300000 in `apps/api/wrangler.jsonc`, so a large revalue stays under the CPU limit.
 - The revalue batches its D1 work so the number of queries grows with the number of accounts, not with the number of
   transactions or currency-days: exchange rates are loaded once per currency pair instead of per day, and updates go
   out in `db.batch()` calls. A large history stays well under 1000 queries per invocation.
+- Proof: a unit test counts the D1 calls of a revalue over several accounts, two foreign currencies and a year of
+  daily transactions and asserts that the count does not grow with the number of days; the PR that lands the change
+  records one staging run over a large synthetic history, with its time and CPU.
 
 ## Considered options
 
