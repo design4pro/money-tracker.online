@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
+import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
 
@@ -28,6 +29,7 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
   const [pending, setPending] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [categoryId, setCategoryId] = useState('');
+  const [note, setNote] = useState('');
 
   async function run(path: string, body: Record<string, unknown>) {
     setError(null);
@@ -38,7 +40,11 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
       setConfirmingDelete(false);
       await onDone();
       const skipped = result.skipped.length;
-      setMessage(`${result.processed} changed${skipped > 0 ? `, ${skipped} skipped` : ''}.`);
+      setMessage(
+        skipped > 0
+          ? `${result.processed} changed, ${skipped} skipped. Transfers are changed from the transfer itself.`
+          : `${result.processed} changed.`,
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
     } finally {
@@ -113,6 +119,45 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
               onClick={() => run('bulk-update', { categoryId: categoryId || null })}
             >
               Set category
+            </Button>
+            <div className="flex max-w-full min-w-0 items-center gap-2">
+              <label htmlFor={`${id}-note`} className="text-sm">
+                Note
+              </label>
+              <Input
+                id={`${id}-note`}
+                className="w-48 max-w-full"
+                maxLength={2048}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={pending || note.trim() === ''}
+              onClick={() => run('bulk-update', { note: note.trim() })}
+            >
+              Set note
+            </Button>
+            <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-update', { note: null })}>
+              Clear note
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() => run('bulk-update', { excludeFromStats: true })}
+            >
+              Exclude from statistics
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() => run('bulk-update', { excludeFromStats: false })}
+            >
+              Include in statistics
             </Button>
             <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-trash', {})}>
               Trash selected
