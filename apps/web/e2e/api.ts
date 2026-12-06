@@ -124,3 +124,12 @@ export async function seedAssignedFood(
   const { month } = await client.get<{ month: string }>('/api/budget');
   await client.send('PUT', `/api/budget/lines/${id}/assignments/${month}`, { amount });
 }
+
+/**
+ * Fills the signed-in user's empty ledger with the sample data: 4 accounts, 36 months of transactions, a budget,
+ * goals and recurring payments, so every dashboard widget shows something. Goes through `/api/dev/sample-data`, which
+ * needs `ENABLE_DEV_SEED=true` in `apps/api/.dev.vars` (the example file has it) and answers 404 off localhost.
+ */
+export async function seedSampleData(owner: Page | BrowserContext, seed = 1): Promise<void> {
+  await api(owner).send('POST', '/api/dev/sample-data', { seed });
+}

@@ -1,0 +1,191 @@
+import Big from 'big.js';
+import { describe, expect, it } from 'vitest';
+
+import { readPreferences } from '@mt/shared/preferences';
+
+import { buildSampleBackup, MissingRateError, type SampleDataOptions } from '../src/lib/sample-data';
+
+const TODAY = '2026-12-06';
+
+/** Rates to USD as literals, independent of the generator: 1 EUR = 1.10 USD, 1 PLN = 0.25 USD. */
+const TO_USD: Record<string, string> = { USD: '1', EUR: '1.1', PLN: '0.25' };
+const convert: SampleDataOptions['convert'] = async ({ currencyCode, amount }) =>
+  new Big(amount).times(TO_USD[currencyCode]!).round(2).toFixed();
+
+function counter(prefix = 'id') {
+  let n = 0;
+  return () => `${prefix}${(n += 1).toString().padStart(6, '0')}`;
+}
+
+const build = (over: Partial<SampleDataOptions> = {}) =>
+  buildSampleBackup({ today: TODAY, seed: 7, newId: counter(), convert, ...over });
+
+type Row = Record<string, any>;
+const rows = (backup: Awaited<ReturnType<typeof build>>, key: string): Row[] =>
+  backup.tables.find((table) => table.key === key)!.rows;
+
+describe('buildSampleBackup', () => {
+  it('returns the same document for the same day, seed and ids, and another one for another seed', async () => {
+    expect(await build()).toEqual(await build());
+    expect(await build({ seed: 8 })).not.toEqual(await build());
+  });
+
+  it('gives every row a fresh id on each call when the id factory is random', async () => {
+    const newId = () => crypto.randomUUID().replaceAll('-', '');
+    const idsOf = async () => {
+      const backup = await build({ newId });
+      return backup.tables.flatMap((table) => table.rows.map((row) => row.id).filter(Boolean));
+    };
+    const first = await idsOf();
+    const second = await idsOf();
+    expect(new Set(first).size).toBe(first.length);
+    expect(first.filter((id) => second.includes(id))).toEqual([]);
+  });
+
+  it('states for each account the balance its real transactions add up to', async () => {
+    const backup = await build();
+    const transactions = rows(backup, 'transactions');
+    for (const account of rows(backup, 'accounts')) {
+      let native = new Big(account.initialBalance);
+      let ref = new Big(account.refInitialBalance);
+      for (const tx of transactions.filter((t) => t.accountId === account.id && !t.isPlanned && !t.deletedAt)) {
+        const sign = tx.type === 'income' ? 1 : -1;
+        native = native.plus(new Big(tx.amount).times(sign));
+        ref = ref.plus(new Big(tx.refAmount).times(sign));
+      }
+      expect(account.currentBalance, account.name).toBe(native.toFixed());
+      expect(account.refCurrentBalance, account.name).toBe(ref.toFixed());
+    }
+  });
+
+  it('prices each transaction in USD with the rate lookup it was given', async () => {
+    const backup = await build();
+    for (const tx of rows(backup, 'transactions')) {
+      expect(tx.refAmount, tx.id).toBe(new Big(tx.amount).times(TO_USD[tx.currencyCode]!).round(2).toFixed());
+    }
+  });
+
+  it('writes every transfer as an expense leg and an income leg with one base-currency value', async () => {
+    const legs = rows(await build(), 'transactions').filter((t) => t.transferId);
+    const byTransfer = new Map<string, Row[]>();
+    for (const leg of legs) byTransfer.set(leg.transferId, [...(byTransfer.get(leg.transferId) ?? []), leg]);
+    expect(byTransfer.size).toBeGreaterThan(36);
+    for (const [, pair] of byTransfer) {
+      expect(pair.map((leg) => leg.type).sort()).toEqual(['expense', 'income']);
+      expect(pair[0]!.refAmount).toBe(pair[1]!.refAmount);
+      expect(pair[0]!.accountId).not.toBe(pair[1]!.accountId);
+      expect(pair.every((leg) => leg.transferNature === 'transfer_between_user_accounts')).toBe(true);
+    }
+    const crossCurrency = [...byTransfer.values()].filter((pair) => pair[0]!.currencyCode !== pair[1]!.currencyCode);
+    expect(crossCurrency.length).toBeGreaterThan(0);
+  });
+
+  it('keeps money as decimal strings everywhere', async () => {
+    const moneyKeys = new Set([
+      'amount',
+      'refAmount',
+      'initialBalance',
+      'refInitialBalance',
+      'currentBalance',
+      'refCurrentBalance',
+      'creditLimit',
+      'refCreditLimit',
+      'targetAmount',
+      'fixedAmount',
+      'sharePercent',
+    ]);
+    const backup = await build();
+    let checked = 0;
+    for (const { rows: tableRows } of backup.tables) {
+      for (const row of tableRows) {
+        for (const [key, value] of Object.entries(row)) {
+          if (!moneyKeys.has(key) || value === null) continue;
+          checked += 1;
+          expect(typeof value, key).toBe('string');
+          expect(value as string, key).toMatch(/^-?\d+(\.\d+)?$/);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(1000);
+  });
+
+  it('covers 36 months of history with real, planned, excluded and split transactions', async () => {
+    const backup = await build();
+    const transactions = rows(backup, 'transactions');
+    const real = transactions.filter((t) => !t.isPlanned);
+    const days = real.map((t) => (t.time as Date).toISOString().slice(0, 10)).sort();
+    expect(days[0]! <= '2024-01-31').toBe(true);
+    expect(days[0]! >= '2024-01-01').toBe(true);
+    expect(days.at(-1)! <= TODAY).toBe(true);
+    expect(days.filter((day) => day.startsWith('2026-12')).length).toBeGreaterThan(0);
+
+    const planned = transactions.filter((t) => t.isPlanned);
+    expect(planned.length).toBeGreaterThan(0);
+    expect(planned.every((t) => (t.time as Date).toISOString().slice(0, 10) > TODAY)).toBe(true);
+    expect(transactions.some((t) => t.excludeFromStats)).toBe(true);
+
+    const splits = rows(backup, 'transactionSplits');
+    expect(splits.length).toBeGreaterThan(0);
+    for (const id of new Set(splits.map((s) => s.transactionId))) {
+      const own = splits.filter((s) => s.transactionId === id);
+      const total = own.reduce((sum, s) => sum.plus(s.amount), new Big(0));
+      expect(total.eq(transactions.find((t) => t.id === id)!.amount)).toBe(true);
+    }
+  });
+
+  it('has settings, currencies, accounts, nested categories, payees with aliases and tags', async () => {
+    const backup = await build();
+    expect(backup.settings?.baseCurrencyCode).toBe('USD');
+    expect(rows(backup, 'currencies').map((c) => c.currencyCode)).toEqual(['USD', 'EUR', 'PLN']);
+
+    const accounts = rows(backup, 'accounts');
+    expect(accounts.map((a) => [a.category, a.currencyCode])).toEqual([
+      ['current-account', 'USD'],
+      ['saving', 'USD'],
+      ['cash', 'PLN'],
+      ['credit-card', 'EUR'],
+    ]);
+    expect(new Big(accounts[3]!.creditLimit).gt(0)).toBe(true);
+
+    const categories = rows(backup, 'categories');
+    expect(categories.filter((c) => c.parentId).length).toBeGreaterThan(3);
+    expect(categories.map((c) => c.key)).toEqual(expect.arrayContaining(['groceries', 'restaurants', 'income']));
+    expect(rows(backup, 'payeeAliases').length).toBeGreaterThan(0);
+    expect(rows(backup, 'tags').length).toBeGreaterThan(0);
+    expect(rows(backup, 'transactionTags').length).toBeGreaterThan(0);
+  });
+
+  it('sets up budget, goals, recurring payments and preferences that point at its own rows', async () => {
+    const backup = await build();
+    const categoryIds = new Set(rows(backup, 'categories').map((c) => c.id));
+    const accountIds = new Set(rows(backup, 'accounts').map((a) => a.id));
+
+    expect(rows(backup, 'budgetLines').length).toBeGreaterThanOrEqual(4);
+    expect(rows(backup, 'budgetLineCategories').every((l) => categoryIds.has(l.categoryId))).toBe(true);
+    const months = rows(backup, 'budgetAssignments').map((a) => a.month);
+    expect(months).toContain('2026-12');
+
+    expect(rows(backup, 'goals').length).toBeGreaterThanOrEqual(2);
+    const goalAccounts = rows(backup, 'goalAccounts');
+    expect(goalAccounts.length).toBeGreaterThan(0);
+    expect(
+      goalAccounts.every((g) => accountIds.has(g.accountId) && (g.sharePercent === null) !== (g.fixedAmount === null)),
+    ).toBe(true);
+
+    const recurring = rows(backup, 'recurringPayments');
+    expect(recurring.length).toBeGreaterThanOrEqual(3);
+    expect(recurring.every((r) => r.nextDate > TODAY)).toBe(true);
+    const recorded = rows(backup, 'transactions').filter((t) => t.recurringId);
+    expect(recorded.length).toBeGreaterThan(36);
+
+    const preferences = readPreferences(backup.settings?.preferences as string);
+    expect(preferences.watchedCategoryIds!.every((id) => categoryIds.has(id))).toBe(true);
+    expect(preferences.fire?.birthYear).toBeGreaterThan(1900);
+  });
+
+  it('refuses to build when a currency has no rate', async () => {
+    await expect(build({ convert: async ({ currencyCode }) => (currencyCode === 'PLN' ? null : '1') })).rejects.toThrow(
+      MissingRateError,
+    );
+  });
+});

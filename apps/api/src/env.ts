@@ -10,6 +10,8 @@ export interface Bindings {
   BASE_URL: string;
   /** Comma-separated origins of the web app allowed to call the API with cookies. */
   TRUSTED_ORIGINS?: string;
+  /** `true` in a local `.dev.vars` opens `POST /api/dev/sample-data`; it stays closed unless `BASE_URL` is local too. */
+  ENABLE_DEV_SEED?: string;
   /** Optional Worker secrets. Email (Resend) and each OAuth provider switch on only when theirs are set. */
   RESEND_API_KEY?: string;
   /** Sender address on a domain verified in Resend, for example `money-tracker <no-reply@example.com>`. */

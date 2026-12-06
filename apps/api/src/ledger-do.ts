@@ -51,9 +51,10 @@ import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
 import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
 import { recordOccurrences } from './lib/recurring';
-import { accountCurrency, computeRefAmount, refConverter } from './lib/ref-amount';
+import { accountCurrency, computeRefAmount, refConverter, refConverterInBase } from './lib/ref-amount';
 import { restoreStatements, type ParsedBackup } from './lib/restore';
 import { revalueAccount } from './lib/revalue';
+import { buildSampleBackup, MissingRateError, SAMPLE_BASE_CURRENCY } from './lib/sample-data';
 import { hasSplits, replaceSplits, type ReplaceSplitsResult, type SplitInput } from './lib/splits';
 import { deleteUserData } from './lib/user-data';
 
@@ -79,9 +80,11 @@ export type RemoveAccountResult =
   | { ok: false; error: 'account_has_transactions'; count: number };
 
 /** Why a restore did not happen; every one of them leaves the account as it was. */
-export type RestoreResult =
-  | { ok: true }
-  | { ok: false; error: 'account_not_empty' | 'restore_conflict' | 'invalid_backup' };
+type RestoreError = 'account_not_empty' | 'restore_conflict' | 'invalid_backup';
+export type RestoreResult = { ok: true } | { ok: false; error: RestoreError };
+
+/** Why the sample data was not seeded; every one of them leaves the account as it was. */
+export type SeedSampleDataResult = { ok: true } | { ok: false; error: RestoreError | 'missing_rates' };
 
 /**
  * Single writer of one user's ledger. D1 calls are asynchronous and a Durable Object interleaves requests at every
@@ -556,21 +559,51 @@ export class LedgerDO extends DurableObject<Bindings> {
    * does not survive the RPC boundary. The balance history of every restored account is rebuilt once afterwards.
    */
   restoreBackup(backup: ParsedBackup): Promise<RestoreResult> {
+    return this.#serial(() => this.#restore(backup));
+  }
+
+  /**
+   * Fills a user who has no accounts and no transactions with the sample ledger (`buildSampleBackup`) through the
+   * same atomic restore, so the ledger gets all of it or nothing. The document is built inside the queue and priced
+   * with the stored exchange rates, which must reach back over the whole history: without them nothing is written
+   * and the result says `missing_rates`.
+   */
+  seedSampleData(input: { today: string; seed: number }): Promise<SeedSampleDataResult> {
     return this.#serial(async () => {
-      const userId = this.#userId();
+      const converter = await refConverterInBase(getDb(this.env.DB), { baseCode: SAMPLE_BASE_CURRENCY, decimals: 2 }, [
+        'USD',
+        'EUR',
+        'PLN',
+      ]);
+      let backup: ParsedBackup;
       try {
-        await this.env.DB.batch(restoreStatements(this.env.DB, userId, backup));
+        backup = await buildSampleBackup({
+          ...input,
+          newId: () => crypto.randomUUID().replaceAll('-', ''),
+          convert: (p) => converter.convert(p),
+        });
       } catch (error) {
-        if (isBatchAbort(error)) return { ok: false, error: 'account_not_empty' };
-        const reason = String((error as { cause?: unknown })?.cause ?? error);
-        if (/UNIQUE|PRIMARY KEY/.test(reason)) return { ok: false, error: 'restore_conflict' };
-        if (/NOT NULL|FOREIGN KEY|CHECK|constraint/i.test(reason)) return { ok: false, error: 'invalid_backup' };
+        if (error instanceof MissingRateError) return { ok: false, error: 'missing_rates' };
         throw error;
       }
-      const accounts = backup.tables.find((table) => table.key === 'accounts')?.rows ?? [];
-      for (const { id } of accounts) await rebuildBalances(this.env.DB, { accountId: id as string, userId });
-      return { ok: true };
+      return this.#restore(backup);
     });
+  }
+
+  async #restore(backup: ParsedBackup): Promise<RestoreResult> {
+    const userId = this.#userId();
+    try {
+      await this.env.DB.batch(restoreStatements(this.env.DB, userId, backup));
+    } catch (error) {
+      if (isBatchAbort(error)) return { ok: false, error: 'account_not_empty' };
+      const reason = String((error as { cause?: unknown })?.cause ?? error);
+      if (/UNIQUE|PRIMARY KEY/.test(reason)) return { ok: false, error: 'restore_conflict' };
+      if (/NOT NULL|FOREIGN KEY|CHECK|constraint/i.test(reason)) return { ok: false, error: 'invalid_backup' };
+      throw error;
+    }
+    const accounts = backup.tables.find((table) => table.key === 'accounts')?.rows ?? [];
+    for (const { id } of accounts) await rebuildBalances(this.env.DB, { accountId: id as string, userId });
+    return { ok: true };
   }
 
   /** Updates an account's metadata (never balances or the credit limit); false when the account is not the user's. */
