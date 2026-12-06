@@ -59,34 +59,44 @@ Task branch: `feat/user-preferences`. Sources: `docs/plans/moneymatter-gap-roadm
 6. Reads fill every key with its default; a read never creates a row. (auto-accepted)
 7. Strict writes (422), lenient reads per key, no version number, keys are only added. (auto-accepted)
 8. Stale ids stay in storage and are dropped when read. (auto-accepted)
-9. + 10. 2.6 ships `watchedCategoryIds` (1 to 20 unique ids, ordered; unset or `null` means the server's top 5; an
-   empty list is refused; if none of the chosen ids exists any more, the top 5 come back), the web wiring to the
-   watchlist, and a minimal "Choose categories" multi-select with "Reset to top categories". Dashboard layout and FIRE
-   keys come with 2.7 and 2.8. (user)
-11. The request body and the stored document are each capped at 16 KB of JSON, plus per-key limits. (user)
+9. - 10. 2.6 ships `watchedCategoryIds` (1 to 20 unique ids, ordered; unset or `null` means the server's top 5; an
+         empty list is refused; if none of the chosen ids exists any more, the top 5 come back), the web wiring to the
+         watchlist, and a minimal "Choose categories" multi-select with "Reset to top categories". Dashboard layout and FIRE
+         keys come with 2.7 and 2.8. (user)
+10. The request body and the stored document are each capped at 16 KB of JSON, plus per-key limits. (user)
 
-12. The watchlist endpoint reads `preferences.watchedCategoryIds` itself and drops ids that no longer exist; when
+11. The watchlist endpoint reads `preferences.watchedCategoryIds` itself and drops ids that no longer exist; when
     nothing is chosen or none of the chosen is left it returns the top 5 roots with `selection: 'top'`. The
     `categoryIds` query parameter is removed. (user)
-13. Preferences are read with a separate `GET /settings/preferences`, every key filled with its default, never creating
+12. Preferences are read with a separate `GET /settings/preferences`, every key filled with its default, never creating
     a row; `GET /settings` is unchanged. (auto-accepted)
-14. A write checks `watchedCategoryIds` for shape only: 1 to 20 unique non-empty strings of at most 64 characters, order
+13. A write checks `watchedCategoryIds` for shape only: 1 to 20 unique non-empty strings of at most 64 characters, order
     kept; an empty list is refused with 422. Existence and ownership are not checked on write; unknown ids are dropped
     on read. (auto-accepted)
-15. The write is one D1 upsert built with `json_set` (keys sent with a value) and `json_remove` (keys sent as `null`),
+14. The write is one D1 upsert built with `json_set` (keys sent with a value) and `json_remove` (keys sent as `null`),
     applied to `CASE WHEN json_valid(preferences) THEN preferences ELSE '{}' END`, so a corrupt stored document heals
     to `{}`; `RETURNING preferences` is passed through the lenient read for the response. A request body over 16 KB is
     refused with 413. The stored document stays under 16 KB through the per-key limits, held by a unit test that the
     largest allowed values of all keys together stay under 16 KB. (user)
-16. Backup exports `settings.preferences` as a JSON object. Restore keeps the keys that are valid and drops the invalid
+15. Backup exports `settings.preferences` as a JSON object. Restore keeps the keys that are valid and drops the invalid
     ones, and stores `{}` when the value is not an object or is over 16 KB; a backup is never rejected because of its
     preferences. `BACKUP_VERSION` stays 1 and ids are not remapped. (user)
-17. The watchlist widget gets a "Choose categories" header action that opens a dialog with a checkbox tree of the
+16. The watchlist widget gets a "Choose categories" header action that opens a dialog with a checkbox tree of the
     unarchived, non-internal categories (roots and children); a category already watched but archived stays listed and
     ticked. At most 20 can be ticked, enforced in the UI. The choice is saved in tree order, with no reordering. A
     parent and its child both ticked keep the 2.5 roll-up (the child's spending stays on the child's row). Save and
     Cancel; "Reset to top categories" shows only when `selection` is `chosen` and sends `null`. The designer owns the
     visuals. (user)
+17. The picker dialog opens with exactly what the widget shows ticked: the top 5 when `selection` is `top`, the
+    stored list when it is `chosen`. Ticked ids the tree would not offer (archived or internal) stay listed and ticked.
+    Save is disabled until the ticks differ from the opening state, and while nothing is ticked. "Reset to top
+    categories" returns to automatic. (auto-accepted)
+18. The tree is built from the category list the dashboard loader already fetches; the ticks come from the watchlist
+    response's `categories[].categoryId` and `selection`. The web does not call `GET /settings/preferences` in 2.6.
+    After a successful `PATCH` or Reset the dialog closes and the page reloads with `router.invalidate()`; on an error
+    the dialog stays open with a `sonner` toast and the ticks are kept. (auto-accepted)
+19. `GET /settings/preferences` returns the stored ids after the per-key shape check, with defaults, without querying
+    categories; consumers drop stale ids. (auto-accepted)
 
 ADR-0005 records 1 to 8, 11, 15 and 16: hard to reverse (data would need migrating out of the JSON), surprising beside
 typed columns, and chosen over typed columns and a key-value table.
@@ -127,8 +137,8 @@ typed columns, and chosen over typed columns and a key-value table.
 6. Read semantics. Yes. (auto-accepted)
 7. Evolution: strict write, lenient read, no version number. Yes. (auto-accepted)
 8. Stale ids kept in storage, dropped on read. Yes. (auto-accepted)
-9. + 10. Scope and watched categories. User: "Key + picker (Recommended)".
-11. Limits. User: "16 KB cap (Recommended)".
+9. - 10. Scope and watched categories. User: "Key + picker (Recommended)".
+10. Limits. User: "16 KB cap (Recommended)".
 
 ### Round 2 (answered)
 
@@ -137,11 +147,17 @@ typed columns, and chosen over typed columns and a key-value table.
 3. What a write checks in `watchedCategoryIds`. Yes. (auto-accepted)
 4. The atomic per-key write in D1 and how the 16 KB caps are enforced. User: "As proposed (Recommended)".
 5. Backup and restore of preferences. User: "Lenient restore (Recommended)".
-6. + 7. Which categories the picker offers, their saved order, where the picker lives and how it saves. User: "As
-   proposed (Recommended)".
+6. - 7. Which categories the picker offers, their saved order, where the picker lives and how it saves. User: "As
+        proposed (Recommended)".
 
-### Round 3 (asked)
+### Round 3 (answered)
 
-1. What the dialog starts with ticked, and when Save is enabled.
-2. Where the dialog gets its data, and what happens after Save.
-3. Whether `GET /settings/preferences` filters stale ids.
+1. What the dialog starts with ticked, and when Save is enabled. Yes. (auto-accepted)
+2. Where the dialog gets its data, and what happens after Save. Yes. (auto-accepted)
+3. Whether `GET /settings/preferences` filters stale ids. Yes. (auto-accepted)
+
+At the spec gate the user answered "Go ahead (Recommended)", keeping every auto-accepted decision.
+
+## Frontier
+
+Empty. The spec is `docs/plans/user-preferences.md`.
