@@ -216,3 +216,10 @@ Facts found for round 3:
 2. Proving the query budget.
 
 Answers: "accept all" for Q1 and Q2.
+
+### Re-planning
+
+Answer: "yes" to refusing it. `PATCH /transactions/:id` with `isPlanned: true` on a real (non-planned) transaction
+returns 422 `planned_flip_not_allowed`, checked in `updateTransaction` so every caller gets it; planned to real
+(confirm) stays allowed and the form is unchanged. A two-way door: it can be relaxed later with upstream-style guards,
+and it protects the links of future recurring-payment occurrences.
