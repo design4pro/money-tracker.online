@@ -264,4 +264,23 @@ describe('rateTable', () => {
       }
     }
   });
+
+  it('agrees with findRate with three foreign currencies sharing the EUR legs of the base', async () => {
+    const db = getDb(raw);
+    await raw.prepare("INSERT INTO currencies (code, name) VALUES ('CHF', 'Franc')").run();
+    const eurPln = ['2026-01-02', '2026-01-09', '2026-01-16', '2026-01-23', '2026-01-30'];
+    await storeRates(getDb(raw), 'test', [
+      ...eurPln.map((date, i) => ({ baseCode: 'EUR', quoteCode: 'PLN', date, rate: String(4 + i / 4) })),
+      ...eurPln.map((date, i) => ({ baseCode: 'EUR', quoteCode: 'CHF', date, rate: String(1 + i / 10) })),
+      { baseCode: 'EUR', quoteCode: 'USD', date: '2026-01-05', rate: '1.25' },
+      { baseCode: 'EUR', quoteCode: 'GBP', date: '2026-01-12', rate: '0.8' },
+    ]);
+    const table = await rateTable(db, ['USD', 'GBP', 'CHF', 'PLN'], 'PLN');
+    for (let d = 1; d <= 31; d++) {
+      const day = `2026-01-${String(d).padStart(2, '0')}`;
+      for (const base of ['USD', 'GBP', 'CHF', 'EUR']) {
+        expect(await table.find(base, 'PLN', day)).toEqual(await findRate(db, base, 'PLN', day));
+      }
+    }
+  });
 });

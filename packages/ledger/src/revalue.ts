@@ -14,7 +14,12 @@ export interface ApplyRevalueInput {
   refCreditLimit: string;
   /** New base-currency value by transaction id; rows that are not listed keep their value. */
   refAmounts: Record<string, string>;
+  /** Ids sent per statement; defaults to `REVALUE_CHUNK_SIZE`. Exposed so tests can cross a chunk boundary. */
+  chunkSize?: number;
 }
+
+/** About 500 KB of JSON per statement at 50 bytes an entry, far below D1's 2 MB limit on a bound string. */
+export const REVALUE_CHUNK_SIZE = 10_000;
 
 interface Row {
   id: string;
@@ -38,17 +43,22 @@ export async function applyRevalue(db: D1Database, input: ApplyRevalueInput): Pr
     .bind(input.accountId, input.userId)
     .all<Row>();
 
-  // One statement however many rows change; json_each yields one row per id with its new value as text.
-  if (Object.keys(input.refAmounts).length > 0) {
-    await db
-      .prepare(
-        `UPDATE transactions SET ref_amount = j.value
-         FROM json_each(?) AS j
-         WHERE transactions.id = j.key AND transactions.account_id = ? AND transactions.user_id = ?`,
-      )
-      .bind(JSON.stringify(input.refAmounts), input.accountId, input.userId)
-      .run();
+  // One statement per chunk, all in one batch: the call count stays constant and no bound string nears D1's 2 MB
+  // limit. json_each yields one row per id with its new value as text.
+  const entries = Object.entries(input.refAmounts);
+  const size = Math.max(1, input.chunkSize ?? REVALUE_CHUNK_SIZE);
+  const update = db.prepare(
+    `UPDATE transactions SET ref_amount = j.value
+     FROM json_each(?) AS j
+     WHERE transactions.id = j.key AND transactions.account_id = ? AND transactions.user_id = ?`,
+  );
+  const statements: D1PreparedStatement[] = [];
+  for (let i = 0; i < entries.length; i += size) {
+    statements.push(
+      update.bind(JSON.stringify(Object.fromEntries(entries.slice(i, i + size))), input.accountId, input.userId),
+    );
   }
+  if (statements.length > 0) await db.batch(statements);
 
   const refCurrent = rows
     .filter((row) => row.is_planned === 0 && row.deleted_at === null)

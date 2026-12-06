@@ -91,12 +91,13 @@ export interface RateTable {
 
 /**
  * Loads every stored quote that `findRate` could use to convert each of `currencyCodes` into `baseCode` (the direct
- * and inverse quotes and both EUR legs), one query per currency, and answers "newest on or before a day" from memory
+ * and inverse quotes and both EUR legs), at most one query per currency (each pair is read once), and answers "newest on or before a day" from memory
  * with the same inversion and EUR cross rules. Pricing a long history then costs a fixed number of queries.
  */
 export async function rateTable(db: Db, currencyCodes: Iterable<string>, baseCode: string): Promise<RateTable> {
   const r = schema.exchangeRates;
   const series = new Map<string, StoredQuote[]>();
+  const loaded = new Set<string>();
 
   for (const code of new Set(currencyCodes)) {
     if (code === baseCode) continue;
@@ -107,7 +108,11 @@ export async function rateTable(db: Db, currencyCodes: Iterable<string>, baseCod
       [PIVOT_CODE, code],
       [PIVOT_CODE, baseCode],
       [baseCode, PIVOT_CODE],
-    ].filter(([a, b]) => a !== b);
+    ].filter(([a, b]) => a !== b && !loaded.has(`${a}|${b}`));
+    // The legs through EUR and the base are shared by every currency: each pair is read once so its list stays sorted
+    // and free of duplicates for the binary search.
+    if (legs.length === 0) continue;
+    for (const [a, b] of legs) loaded.add(`${a}|${b}`);
     const rows = await db
       .select()
       .from(r)
