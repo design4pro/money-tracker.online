@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cleanPreferences,
   jsonBytes,
+  MAX_DASHBOARD_WIDGETS,
   MAX_WATCHED_CATEGORIES,
   PREFERENCE_DEFAULTS,
   PREFERENCE_KEYS,
@@ -11,6 +12,7 @@ import {
   readPreferences,
 } from '../src/preferences';
 
+const slugs = (count: number) => Array.from({ length: count }, (_, i) => `w-${i}`);
 const ids = (count: number, length = 5) => Array.from({ length: count }, (_, i) => String(i).padStart(length, 'x'));
 
 describe('preferencesPatch', () => {
@@ -47,6 +49,43 @@ describe('preferencesPatch', () => {
   });
 });
 
+describe('preferencesPatch dashboardLayout', () => {
+  const parse = (value: unknown) => preferencesPatch.safeParse({ dashboardLayout: value });
+  const layout = { order: ['net-worth', 'cash-flow'], hidden: ['cash-flow'] };
+
+  it('accepts a layout, empty lists, 32 ids, a 40-character id and null', () => {
+    expect(parse(layout).success).toBe(true);
+    expect(parse({ order: [], hidden: [] }).success).toBe(true);
+    expect(parse({ order: slugs(MAX_DASHBOARD_WIDGETS), hidden: [] }).success).toBe(true);
+    expect(parse({ order: ['a'.repeat(40)], hidden: [] }).success).toBe(true);
+    expect(parse(null).success).toBe(true);
+  });
+
+  it('keeps the order of the ids', () => {
+    expect(parse({ order: ['b', 'a'], hidden: ['c'] }).data).toEqual({
+      dashboardLayout: { order: ['b', 'a'], hidden: ['c'] },
+    });
+  });
+
+  it.each([
+    ['a missing hidden', { order: ['a'] }],
+    ['a missing order', { hidden: ['a'] }],
+    ['an extra field', { order: ['a'], hidden: [], extra: 1 }],
+    ['an id with capitals', { order: ['Net Worth'], hidden: [] }],
+    ['an id of 41 characters', { order: ['a'.repeat(41)], hidden: [] }],
+    ['an id with a double hyphen', { order: ['a--b'], hidden: [] }],
+    ['an empty id', { order: [''], hidden: [] }],
+    ['a repeated id in order', { order: ['a', 'a'], hidden: [] }],
+    ['a repeated id in hidden', { order: [], hidden: ['a', 'a'] }],
+    ['33 ids in order', { order: slugs(33), hidden: [] }],
+    ['33 ids in hidden', { order: [], hidden: slugs(33) }],
+    ['a string', 'net-worth'],
+    ['an array', ['a']],
+  ])('refuses %s', (_name, value) => {
+    expect(parse(value).success).toBe(false);
+  });
+});
+
 describe('readPreferences', () => {
   it.each([null, undefined, '', 'not json', '[]', '"text"', '12', 'null'])('gives the defaults for %j', (stored) => {
     expect(readPreferences(stored)).toEqual(PREFERENCE_DEFAULTS);
@@ -54,6 +93,7 @@ describe('readPreferences', () => {
 
   it('keeps a valid key and defaults an invalid one', () => {
     expect(readPreferences(JSON.stringify({ watchedCategoryIds: ['a', 'b'] }))).toEqual({
+      ...PREFERENCE_DEFAULTS,
       watchedCategoryIds: ['a', 'b'],
     });
     expect(readPreferences(JSON.stringify({ watchedCategoryIds: [] }))).toEqual(PREFERENCE_DEFAULTS);
@@ -62,6 +102,20 @@ describe('readPreferences', () => {
 
   it('defaults the watchlist to the server top categories', () => {
     expect(PREFERENCE_DEFAULTS.watchedCategoryIds).toBeNull();
+  });
+
+  it('defaults the dashboard layout to null, the default layout', () => {
+    expect(PREFERENCE_DEFAULTS.dashboardLayout).toBeNull();
+  });
+
+  it('reads a corrupt dashboardLayout as null and keeps the watchlist', () => {
+    const stored = JSON.stringify({ watchedCategoryIds: ['a'], dashboardLayout: { order: ['A'], hidden: [] } });
+    expect(readPreferences(stored)).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: null });
+  });
+
+  it('keeps a valid dashboardLayout', () => {
+    const dashboardLayout = { order: ['b', 'a'], hidden: ['a'] };
+    expect(readPreferences(JSON.stringify({ dashboardLayout }))).toEqual({ ...PREFERENCE_DEFAULTS, dashboardLayout });
   });
 });
 
@@ -95,6 +149,10 @@ describe('the stored document size', () => {
       { length: MAX_WATCHED_CATEGORIES },
       (_, i) => `${String(i).padStart(2, '0')}${'€'.repeat(62)}`,
     ),
+    dashboardLayout: {
+      order: Array.from({ length: MAX_DASHBOARD_WIDGETS }, (_, i) => `${String(i).padStart(2, '0')}${'a'.repeat(38)}`),
+      hidden: Array.from({ length: MAX_DASHBOARD_WIDGETS }, (_, i) => `${String(i).padStart(2, '0')}${'b'.repeat(38)}`),
+    },
   };
 
   it('has a worst case for every key, and each one is accepted', () => {

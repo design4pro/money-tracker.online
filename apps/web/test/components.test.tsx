@@ -35,6 +35,7 @@ import { ConfirmDialog } from '~/components/row-actions';
 import { TransactionsTable } from '~/components/transactions-table';
 import { Badge } from '~/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { resolveLayout } from '~/lib/dashboard-layout';
 
 import { renderPage } from './render-page';
 
@@ -561,6 +562,7 @@ describe('DashboardView', () => {
           budget={budget}
           comparison={null}
           watchlist={null}
+          layout={resolveLayout(null)}
           goals={goals}
           rules={rules}
           loadedOn="2026-03-10"

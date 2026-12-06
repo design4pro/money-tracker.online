@@ -134,6 +134,10 @@ The categories the dashboard's watchlist follows month by month: one to twenty, 
 list, and one of the user's preferences. Until the user chooses their own, or once none of the ones they chose exists
 any more, the server picks the five root categories with the most net spending over the last six months.
 
+**Dashboard layout**:
+Which widgets the dashboard shows and in what order, and one of the user's preferences. Until the user chooses their own it is every widget, in the default order. A widget the app does not know, or does not find in the user's list, never breaks it: unknown ones are ignored and new ones show at the end.
+_Avoid_: Dashboard settings
+
 ## Settings and preferences
 
 **Settings**:

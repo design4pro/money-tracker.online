@@ -529,6 +529,16 @@ A dialog that picks from a list that could be long (the Categories watchlist's "
 - **Why Save is off** ("Choose at least one category to save.", "Change the selection to save.") is a line below the list too, and Save points to it with `aria-describedby`.
 - **Buttons:** Save (primary), Cancel (outline), then any other action as outline after them, pushed to the right from 640px (`sm:ml-auto`) and on a line of its own on a phone ("Reset to top categories").
 
+### Customize sheet
+
+The dashboard's "Customize" (`components/dashboard/dashboard-customize.tsx`) is an outline button in the header with a `SlidersHorizontal` icon. Below 640px it shares the title's line and the month switcher keeps its own line; from 640px it sits after the switcher. It opens a `Sheet`, from the bottom below 768px (`max-h-[92dvh]`, rounded top corners) and from the right from 768px. It follows the checklist rules above, with a switch and two buttons per row instead of a checkbox:
+
+- **Shape:** the title "Customize dashboard", a one-line description, an `<ol aria-label="Widgets">` in a bordered box that scrolls inside itself (`max-h-[min(28rem,55dvh)]`, rows 36px, 44px on a touch screen), the reason Save is off below the list, then the buttons: Save (primary), Cancel (outline) and, only while a layout is stored, Reset to default (outline, `sm:ml-auto`).
+- **Rows:** a small `Switch` labelled with the widget's title (the label never says "Hidden"), then icon buttons "Move Net worth up" and "Move Net worth down". The first row's up and the last row's down are disabled.
+- **Draft:** the sheet edits a draft and the grid behind it stays as it is. Save stores it and Cancel or Escape throws it away. Reset to default stores the default at once. Either closes the sheet and reloads the page data; a failure keeps the sheet and the draft and shows a toast.
+- **Focus:** after a move, focus stays on the button that was pressed and follows its row. When that button becomes disabled (the row reached the top or the bottom), focus goes to the row's other move button. On close, focus returns to "Customize". A polite live region says "Net worth moved to position 2 of 10."
+- **No drag-and-drop:** the order changes with the buttons only, so a keyboard or a touch screen needs no other way.
+
 ### Toasts
 
 `Toaster` (`components/ui/sonner.tsx`, mounted once in `routes/__root.tsx`) shows a short message about something that happened outside the current form, such as a save from a dialog that failed while the dialog stays open. It uses the `popover` surface, the `line` border, the app's font (`--font-sans`), and an error toast's icon in `danger`. From 768px toasts come in at the bottom right; on phones they come in at the top, because form dialogs there are sheets rising from the bottom and a toast at the bottom would cover their buttons.
