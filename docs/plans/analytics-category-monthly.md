@@ -117,3 +117,4 @@ Seams, highest first: the HTTP API (`SELF.fetch` through `apps/api/test/helpers.
 ## Deviations while building
 
 - The watchlist's list layout starts below a 34rem table, not 21rem: its four columns and the 11rem amount column do not fit a narrower table.
+- Expenses structure with the "vs last month" comparison column shown switches to its two-line list below a 34rem table (21rem when the comparison could not be loaded): four fixed columns left a category name about 60px at 1280px. In the two-line list the second column is a fixed 10rem in both widgets (the amount's box), not `auto`, so hiding amounts does not move the names. Recorded in `DESIGN.md`.
