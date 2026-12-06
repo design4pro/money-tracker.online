@@ -3,6 +3,9 @@ import { z } from 'zod';
 /** The most categories the dashboard watchlist may follow. */
 export const MAX_WATCHED_CATEGORIES = 20;
 
+/** The most widgets the dashboard layout lists in `order` or in `hidden`. */
+export const MAX_DASHBOARD_WIDGETS = 32;
+
 /** The stored preferences document, as JSON text, stays under this many UTF-8 bytes (ADR-0005). */
 export const PREFERENCES_MAX_BYTES = 16 * 1024;
 
@@ -12,6 +15,17 @@ const encoder = new TextEncoder();
 export function jsonBytes(value: unknown): number {
   return encoder.encode(JSON.stringify(value)).length;
 }
+
+/** A list of widget ids: kebab slugs, no repeats, at most {@link MAX_DASHBOARD_WIDGETS}. */
+const dashboardWidgetIds = z
+  .array(
+    z
+      .string()
+      .max(40)
+      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+  )
+  .max(MAX_DASHBOARD_WIDGETS)
+  .refine((ids) => new Set(ids).size === ids.length, { message: 'must not repeat an id' });
 
 /**
  * Every preference key with the schema of its value. Each function below walks this record, so adding a key here
@@ -24,6 +38,14 @@ export const PREFERENCE_KEYS = {
     .min(1)
     .max(MAX_WATCHED_CATEGORIES)
     .refine((ids) => new Set(ids).size === ids.length, { message: 'must not repeat an id' }),
+  /**
+   * Which dashboard widgets show and in what order; absent means every widget, in the default order. The API checks
+   * the shape only: the list of widgets lives in the web app, so any client stays compatible with any API version.
+   */
+  dashboardLayout: z.strictObject({
+    order: dashboardWidgetIds,
+    hidden: dashboardWidgetIds,
+  }),
 } satisfies Record<string, z.ZodType>;
 
 export type PreferenceKey = keyof typeof PREFERENCE_KEYS;
@@ -36,8 +58,11 @@ export const preferencesPatch = z.strictObject(
 );
 export type PreferencesPatch = z.infer<typeof preferencesPatch>;
 
-/** What a key reads as when nothing is stored for it. `null` for the watchlist means the server's top categories. */
-export const PREFERENCE_DEFAULTS = { watchedCategoryIds: null } as const satisfies {
+/**
+ * What a key reads as when nothing is stored for it. `null` for the watchlist means the server's top categories;
+ * `null` for the dashboard layout means every widget, in the default order.
+ */
+export const PREFERENCE_DEFAULTS = { watchedCategoryIds: null, dashboardLayout: null } as const satisfies {
   [K in PreferenceKey]: z.infer<(typeof PREFERENCE_KEYS)[K]> | null;
 };
 

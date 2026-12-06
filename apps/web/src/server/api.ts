@@ -23,6 +23,7 @@ import type {
   TransactionFilters,
   TransactionPageDto,
 } from '@mt/shared';
+import { PREFERENCE_DEFAULTS, type PreferencesDto } from '@mt/shared/preferences';
 
 /** The host is irrelevant for a service binding; it only has to be a valid URL. */
 const API_ORIGIN = 'https://api.internal';
@@ -144,6 +145,12 @@ export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async ():
   return (
     data ?? { baseCurrencyCode: null, baseCurrencyChange: null, currencyCodes: [], includeCreditLimitInStats: false }
   );
+});
+
+/** The user's preferences; the defaults when the call fails, so a page still shows. */
+export const getPreferencesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<PreferencesDto> => {
+  const { data } = await apiGet<PreferencesDto>('/api/settings/preferences');
+  return data ?? PREFERENCE_DEFAULTS;
 });
 
 export const listTransactionsFn = createServerFn({ method: 'GET' })
