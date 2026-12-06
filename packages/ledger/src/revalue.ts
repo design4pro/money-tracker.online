@@ -5,9 +5,6 @@ import { rebuildBalances } from './balances';
 import { readAccount } from './cas';
 import { ConcurrencyError } from './errors';
 
-/** Statements per D1 batch, kept well under the platform's limit. */
-const UPDATES_PER_BATCH = 90;
-
 export interface ApplyRevalueInput {
   userId: string;
   accountId: string;
@@ -41,17 +38,16 @@ export async function applyRevalue(db: D1Database, input: ApplyRevalueInput): Pr
     .bind(input.accountId, input.userId)
     .all<Row>();
 
-  const changed = rows.filter((row) => input.refAmounts[row.id] !== undefined);
-  for (let i = 0; i < changed.length; i += UPDATES_PER_BATCH) {
-    await db.batch(
-      changed
-        .slice(i, i + UPDATES_PER_BATCH)
-        .map((row) =>
-          db
-            .prepare('UPDATE transactions SET ref_amount = ? WHERE id = ? AND account_id = ? AND user_id = ?')
-            .bind(input.refAmounts[row.id]!, row.id, input.accountId, input.userId),
-        ),
-    );
+  // One statement however many rows change; json_each yields one row per id with its new value as text.
+  if (Object.keys(input.refAmounts).length > 0) {
+    await db
+      .prepare(
+        `UPDATE transactions SET ref_amount = j.value
+         FROM json_each(?) AS j
+         WHERE transactions.id = j.key AND transactions.account_id = ? AND transactions.user_id = ?`,
+      )
+      .bind(JSON.stringify(input.refAmounts), input.accountId, input.userId)
+      .run();
   }
 
   const refCurrent = rows
