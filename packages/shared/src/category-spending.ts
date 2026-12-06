@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { MONTH_PATTERN } from './budgets';
-import { MAX_WATCHED_CATEGORIES } from './preferences';
 
 const month = z
   .string()
@@ -10,27 +9,9 @@ const month = z
 
 export const spendingByCategoryQuery = z.object({ month });
 
-/** "a,b,c": trimmed, empty parts dropped, de-duplicated in order; no id left means absent. */
-function parseCategoryIds(value: string | undefined): string[] | undefined {
-  const ids = [
-    ...new Set(
-      (value ?? '')
-        .split(',')
-        .map((id) => id.trim())
-        .filter(Boolean),
-    ),
-  ];
-  return ids.length > 0 ? ids : undefined;
-}
-
 export const categoryMonthlyQuery = z.object({
   month,
   months: z.coerce.number().int().min(2).max(24).default(6),
-  categoryIds: z
-    .string()
-    .optional()
-    .transform(parseCategoryIds)
-    .pipe(z.array(z.string()).max(MAX_WATCHED_CATEGORIES).optional()),
 });
 
 /** A category's spending in the month and the one before, in the base currency. */
@@ -55,13 +36,14 @@ export interface SpendingByCategoryDto {
   categories: CategorySpendingDto[];
 }
 
-/** GET /api/analytics/spending-by-category/monthly?month=&months=&categoryIds= */
+/** GET /api/analytics/spending-by-category/monthly?month=&months= */
 export interface CategoryMonthlyDto {
   /** Oldest first, ending at the requested month. */
   months: string[];
   currencyCode: string | null;
-  /** `top`: no ids were sent, so the server chose the root categories with the most spending in the window;
-   *  `chosen`: the ids sent, in their order. */
+  /** `top`: the user has no watched categories (or none of them exists any more), so the server chose the root
+   *  categories with the most spending in the window; `chosen`: the user's watched categories that still exist, in
+   *  their stored order (preference `watchedCategoryIds`). */
   selection: 'top' | 'chosen';
   categories: { categoryId: string; series: { month: string; amount: string }[] }[];
 }

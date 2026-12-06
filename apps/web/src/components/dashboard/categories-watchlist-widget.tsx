@@ -13,8 +13,8 @@ const LIST = '@max-[34rem]:p-0';
 
 /**
  * Categories watchlist: one row per watched category with a sparkline of its last months, this month's spending and
- * how it changed against the month before. The server picks the categories (the biggest root categories, until the
- * user chooses their own), and a child's spending counts in its parent. Spending is net of refunds, never below 0.
+ * how it changed against the month before. The categories are the user's watched ones, or the server's pick (the
+ * biggest root categories) when there are none; a child's spending counts in its parent. Spending is net of refunds, never below 0.
  * Below a 34rem table (a phone, or a card in a narrow column) each category takes two lines: its name and change, then
  * its sparkline and amount. `monthly` is null when it could not be loaded.
  */

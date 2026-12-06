@@ -31,6 +31,11 @@ const byMonth = (client: Client, month: string) =>
   client.json<SpendingByCategoryDto>(`/api/analytics/spending-by-category?month=${month}`);
 const monthly = (client: Client, query: string) =>
   client.json<CategoryMonthlyDto>(`/api/analytics/spending-by-category/monthly?${query}`);
+/** Saves the user's watched categories, the way the dashboard's picker does. */
+const choose = async (client: Client, ids: string[] | null) => {
+  const res = await client.json('/api/settings/preferences', { method: 'PATCH', body: { watchedCategoryIds: ids } });
+  expect(res.status).toBe(200);
+};
 const overview = async (client: Client, month: string) =>
   (await client.json<OverviewDto>(`/api/analytics/overview?month=${month}&months=1`)).body;
 
@@ -157,7 +162,8 @@ describe('spending by category with the previous month', () => {
     expect(march.total).toBe('62');
 
     // Rolled up, the split's two children sit under Food with its own 12.
-    const series = (await monthly(alice, `month=2026-03&months=2&categoryIds=${food.id}`)).body;
+    await choose(alice, [food.id]);
+    const series = (await monthly(alice, 'month=2026-03&months=2')).body;
     expect(series.categories).toEqual([
       {
         categoryId: food.id,
@@ -193,7 +199,8 @@ describe('monthly spending of categories', () => {
     expect(body.categories.map((c) => c.categoryId)).toEqual([fun.id, food.id]);
 
     const roots = [food.id, fun.id];
-    const chosen = (await monthly(alice, `month=2026-03&months=3&categoryIds=${roots.join(',')}`)).body;
+    await choose(alice, roots);
+    const chosen = (await monthly(alice, 'month=2026-03&months=3')).body;
     expect(chosen.selection).toBe('chosen');
     for (const month of ['2026-02', '2026-03']) {
       const analytics = await overview(alice, month);
@@ -205,7 +212,8 @@ describe('monthly spending of categories', () => {
 
   it('adds children into their parent after clamping each, with every month present', async () => {
     const { food, cafe } = await seedTwoMonths();
-    const body = (await monthly(alice, `month=2026-03&months=3&categoryIds=${food.id},${cafe.id}`)).body;
+    await choose(alice, [food.id, cafe.id]);
+    const body = (await monthly(alice, 'month=2026-03&months=3')).body;
     expect(body.categories).toEqual([
       {
         categoryId: food.id,
@@ -225,7 +233,8 @@ describe('monthly spending of categories', () => {
       },
     ]);
     // Without choosing Cafe, its spending goes to Food: 30 + 4, 50.5 + 20.
-    const parentOnly = (await monthly(alice, `month=2026-03&months=3&categoryIds=${food.id}`)).body;
+    await choose(alice, [food.id]);
+    const parentOnly = (await monthly(alice, 'month=2026-03&months=3')).body;
     expect(parentOnly.categories[0]!.series.map((p) => p.amount)).toEqual(['0', '34', '70.5']);
   });
 
@@ -247,7 +256,8 @@ describe('monthly spending of categories', () => {
   it('gives top an empty list and chosen a zero series when nothing was spent', async () => {
     const food = await createCategory(alice, 'Food');
     expect((await monthly(alice, 'month=2026-03')).body).toMatchObject({ selection: 'top', categories: [] });
-    const chosen = (await monthly(alice, `month=2026-03&months=2&categoryIds=${food.id}`)).body;
+    await choose(alice, [food.id]);
+    const chosen = (await monthly(alice, 'month=2026-03&months=2')).body;
     expect(chosen.categories).toEqual([
       {
         categoryId: food.id,
@@ -264,18 +274,48 @@ describe('monthly spending of categories', () => {
     const food = await createCategory(alice, 'Food');
     const theirs = await createCategory(bob, 'Theirs');
     await spend(account.id, '9', '2026-03-05T12:00:00.000Z', { categoryId: food.id });
-    const body = (await monthly(alice, `month=2026-03&months=2&categoryIds=nope,${theirs.id},${food.id}`)).body;
+    await choose(alice, ['nope', theirs.id, food.id]);
+    const body = (await monthly(alice, 'month=2026-03&months=2')).body;
     expect(body.categories.map((c) => c.categoryId)).toEqual([food.id]);
     expect(body.categories[0]!.series[1]!.amount).toBe('9');
     expect((await monthly(bob, 'month=2026-03')).body.categories).toEqual([]);
+  });
+
+  it('falls back to the top categories when every chosen category is gone, and keeps the stored order', async () => {
+    const account = await createAccount(alice);
+    const food = await createCategory(alice, 'Food');
+    const fun = await createCategory(alice, 'Fun');
+    const gone = await createCategory(alice, 'Gone');
+    await spend(account.id, '9', '2026-03-05T12:00:00.000Z', { categoryId: food.id });
+    await spend(account.id, '5', '2026-03-05T12:00:00.000Z', { categoryId: fun.id });
+
+    await choose(alice, [fun.id, food.id]);
+    const chosen = (await monthly(alice, 'month=2026-03&months=2')).body;
+    expect(chosen.selection).toBe('chosen');
+    expect(chosen.categories.map((c) => c.categoryId)).toEqual([fun.id, food.id]);
+
+    await choose(alice, [gone.id]);
+    await alice.request(`/api/categories/${gone.id}`, { method: 'DELETE' });
+    const fallback = (await monthly(alice, 'month=2026-03&months=2')).body;
+    expect(fallback.selection).toBe('top');
+    expect(fallback.categories.map((c) => c.categoryId)).toEqual([food.id, fun.id]);
+  });
+
+  it('ignores a categoryIds query parameter', async () => {
+    const account = await createAccount(alice);
+    const food = await createCategory(alice, 'Food');
+    const fun = await createCategory(alice, 'Fun');
+    await spend(account.id, '9', '2026-03-05T12:00:00.000Z', { categoryId: food.id });
+    await spend(account.id, '5', '2026-03-05T12:00:00.000Z', { categoryId: fun.id });
+    const body = (await monthly(alice, `month=2026-03&months=2&categoryIds=${fun.id}`)).body;
+    expect(body.selection).toBe('top');
+    expect(body.categories.map((c) => c.categoryId)).toEqual([food.id, fun.id]);
   });
 
   it('answers 422 to bad queries and 401 without a session', async () => {
     expect((await monthly(alice, 'month=2026-3')).status).toBe(422);
     expect((await monthly(alice, 'months=1')).status).toBe(422);
     expect((await monthly(alice, 'months=25')).status).toBe(422);
-    const ids = Array.from({ length: 21 }, (_, i) => `c${i}`).join(',');
-    expect((await monthly(alice, `categoryIds=${ids}`)).status).toBe(422);
     const anonymous = await fetchWorker('https://api.example.com/api/analytics/spending-by-category/monthly');
     expect(anonymous.status).toBe(401);
   });

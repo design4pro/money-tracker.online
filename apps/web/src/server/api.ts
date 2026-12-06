@@ -112,12 +112,11 @@ export const getSpendingByCategoryFn = createServerFn({ method: 'GET' })
 
 /** The watchlist's monthly series, ending at `month`; null when it could not be loaded. */
 export const getCategoryMonthlyFn = createServerFn({ method: 'GET' })
-  .validator((input: { month?: string; months?: number; categoryIds?: string[] }) => input)
+  .validator((input: { month?: string; months?: number }) => input)
   .handler(async ({ data: input }): Promise<CategoryMonthlyDto | null> => {
     const query = new URLSearchParams();
     if (input.month) query.set('month', input.month);
     if (input.months) query.set('months', String(input.months));
-    if (input.categoryIds?.length) query.set('categoryIds', input.categoryIds.join(','));
     const search = query.toString();
     const { data } = await apiGet<CategoryMonthlyDto>(
       `/api/analytics/spending-by-category/monthly${search ? `?${search}` : ''}`,
