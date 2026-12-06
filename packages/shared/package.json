@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./transfers": "./src/transfers.ts",
     "./category-spending": "./src/category-spending.ts",
+    "./preferences": "./src/preferences.ts",
     "./balance-history": "./src/balance-history.ts",
     "./e2e-port": "./node/e2e-port.ts"
   },

@@ -11,6 +11,7 @@ import {
   type SpendingByCategoryDto,
 } from '@mt/shared';
 import { categoryMonthlyQuery, spendingByCategoryQuery } from '@mt/shared/category-spending';
+import { readPreferences } from '@mt/shared/preferences';
 
 import type { AppEnv } from '../env';
 import { monthlyNet, rollUp, topRoots } from '../lib/category-spending';
@@ -21,13 +22,15 @@ import { validate } from '../lib/validation';
 /** How many root categories the watchlist shows when the user has not chosen any. */
 const TOP_CATEGORY_COUNT = 5;
 
-const baseCurrency = async (db: ReturnType<typeof getDb>, userId: string) => {
+const userSettings = async (db: ReturnType<typeof getDb>, userId: string) => {
   const [settings] = await db
-    .select({ code: schema.userSettings.baseCurrencyCode })
+    .select({ code: schema.userSettings.baseCurrencyCode, preferences: schema.userSettings.preferences })
     .from(schema.userSettings)
     .where(eq(schema.userSettings.userId, userId));
-  return settings?.code ?? null;
+  return { code: settings?.code ?? null, preferences: readPreferences(settings?.preferences) };
 };
+
+const baseCurrency = async (db: ReturnType<typeof getDb>, userId: string) => (await userSettings(db, userId)).code;
 
 export const spendingByCategoryRoute = new Hono<AppEnv>()
   .get('/analytics/spending-by-category', validate('query', spendingByCategoryQuery), async (c) => {
@@ -69,11 +72,11 @@ export const spendingByCategoryRoute = new Hono<AppEnv>()
   .get('/analytics/spending-by-category/monthly', validate('query', categoryMonthlyQuery), async (c) => {
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
-    const { month, months, categoryIds } = c.req.valid('query');
+    const { month, months } = c.req.valid('query');
     const window = monthsEndingAt(month, months);
 
-    const [currencyCode, rows, categories] = await Promise.all([
-      baseCurrency(db, userId),
+    const [{ code: currencyCode, preferences }, rows, categories] = await Promise.all([
+      userSettings(db, userId),
       countedTransactions(db, userId, monthBounds(window[0]!).start, monthBounds(month).end),
       db
         .select({
@@ -87,17 +90,18 @@ export const spendingByCategoryRoute = new Hono<AppEnv>()
     ]);
     const net = monthlyNet(rows, window);
 
-    // A stale or foreign id is dropped, so a preference that outlives its category cannot break the dashboard.
+    // A stale or foreign id is dropped, so a preference that outlives its category cannot break the dashboard; when
+    // none is left the user sees the top categories again.
     const known = new Set(categories.map((category) => category.id));
-    const watched = categoryIds
-      ? categoryIds.filter((id) => known.has(id))
-      : topRoots(net, categories, TOP_CATEGORY_COUNT);
+    const chosen = preferences.watchedCategoryIds?.filter((id) => known.has(id)) ?? [];
+    const selection = chosen.length > 0 ? 'chosen' : 'top';
+    const watched = chosen.length > 0 ? chosen : topRoots(net, categories, TOP_CATEGORY_COUNT);
     const perMonth = window.map((m) => rollUp(net.get(m)!, categories, watched));
 
     const body: CategoryMonthlyDto = {
       months: window,
       currencyCode,
-      selection: categoryIds ? 'chosen' : 'top',
+      selection,
       categories: watched.map((categoryId) => ({
         categoryId,
         series: window.map((m, i) => ({ month: m, amount: perMonth[i]!.get(categoryId)!.toFixed() })),

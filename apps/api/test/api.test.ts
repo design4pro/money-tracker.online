@@ -43,6 +43,7 @@ describe('authentication', () => {
       '/api/transactions',
       '/api/currencies',
       '/api/settings',
+      '/api/settings/preferences',
       '/api/budget',
       '/api/goals',
       '/api/recurring',
@@ -3141,6 +3142,7 @@ describe('backup and account deletion', () => {
   it('exports only the caller’s data as a downloadable JSON backup', async () => {
     await fill(alice, 'a');
     await fill(bob, 'b');
+    await alice.json('/api/settings/preferences', { method: 'PATCH', body: { watchedCategoryIds: ['c-a'] } });
     const res = await alice.request('/api/export/backup.json');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-disposition')).toMatch(
@@ -3158,6 +3160,7 @@ describe('backup and account deletion', () => {
     expect(data.budgetLines.map((l: any) => l.name)).toEqual(['Line a']);
     expect(data.budgetAssignments).toHaveLength(1);
     expect(data.goals.map((g: any) => g.name)).toEqual(['Goal a']);
+    expect(data.settings.preferences).toEqual({ watchedCategoryIds: ['c-a'] });
     expect((await SELF.fetch('https://api.example.com/api/export/backup.json')).status).toBe(401);
   }, 20_000);
 
@@ -3209,8 +3212,10 @@ describe('backup and account deletion', () => {
 
   it('restores a backup into a fresh account and the data reads back the same', async () => {
     await fill(alice, 'a');
+    await alice.json('/api/settings/preferences', { method: 'PATCH', body: { watchedCategoryIds: ['c-a'] } });
     const backup = (await (await alice.request('/api/export/backup.json')).json()) as any;
     expect(backup.data.transactionSplits).toHaveLength(2);
+    expect(backup.data.settings.preferences).toEqual({ watchedCategoryIds: ['c-a'] });
     await alice.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
 
     const again = await signUp('alice@example.com');
@@ -3223,6 +3228,7 @@ describe('backup and account deletion', () => {
     const strip = (data: Record<string, any>, userId: string) =>
       JSON.parse(JSON.stringify(data).replaceAll(userId, 'USER'));
     expect(strip(after.data, again.userId)).toEqual(strip(backup.data, alice.userId));
+    expect((await again.json('/api/settings/preferences')).body).toEqual({ watchedCategoryIds: ['c-a'] });
     expect((await again.json<{ name: string }[]>('/api/categories')).body.map((c) => c.name).sort()).toEqual(
       backup.data.categories.map((c: { name: string }) => c.name).sort(),
     );

@@ -1,6 +1,7 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, type ErrorComponentProps } from '@tanstack/react-router';
 import { type ReactNode } from 'react';
 import { RouteError } from '~/components/route-status';
+import { Toaster } from '~/components/ui/sonner';
 import { useMarkHydrated } from '~/hooks/use-mark-hydrated';
 
 import appCss from '../styles.css?url';
@@ -56,6 +57,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
           Skip to content
         </a>
         {children}
+        <Toaster />
         <Scripts />
       </body>
     </html>

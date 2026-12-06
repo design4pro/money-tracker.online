@@ -67,7 +67,8 @@ export const Route = createFileRoute('/_app/dashboard')({
         () => false,
       ),
       getSpendingByCategoryFn({ data: { month: deps.month } }),
-      // Until the user can choose, the server picks the top categories of the last 6 months.
+      // The server follows the user's watched categories (preference `watchedCategoryIds`), or picks the top
+      // categories of the last 6 months when there are none.
       getCategoryMonthlyFn({ data: { month: deps.month, months: 6 } }),
     ]);
     // A transfer's two legs make one line, so twice as many transactions always fill the list.
