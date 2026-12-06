@@ -34,3 +34,20 @@ describe('netWorthAt', () => {
     expect(netWorthAt(late, [], ['2026-02-28'])).toEqual(['0']);
   });
 });
+
+describe('netWorthAt with credit limits subtracted', () => {
+  const card = { ...account('card', '1200', '2026-01-01'), refCreditLimit: '1000' };
+  const free = { ...account('free', '50', '2026-01-01'), refCreditLimit: '0' };
+  const balances = [{ accountId: 'card', date: '2026-02-01', amount: '900.5' }];
+
+  it('takes the current limit off a limited account on every day it counts', () => {
+    expect(netWorthAt([card, free], balances, ['2026-01-15', '2026-02-15'], true)).toEqual(['250', '-49.5']);
+  });
+
+  it('leaves the balances alone when off, and does not count an account before it existed', () => {
+    expect(netWorthAt([card, free], balances, ['2026-01-15', '2026-02-15'])).toEqual(['1250', '950.5']);
+    expect(netWorthAt([{ ...card, createdAt: new Date('2026-06-01T10:00:00Z') }], [], ['2026-02-15'], true)).toEqual([
+      '0',
+    ]);
+  });
+});

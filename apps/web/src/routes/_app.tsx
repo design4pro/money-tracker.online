@@ -23,6 +23,8 @@ import { getSessionFn, getSettingsFn, listAccountsFn, listCategoriesFn, listPaye
 /** The shell's data: what "New transaction" offers, the base currency for the sidebar totals, the sidebar state. */
 interface ShellData extends NewTransactionData {
   baseCurrencyCode: string | null;
+  /** The sidebar's balances are the accounts' own funds: less their credit limits. */
+  includeCreditLimit: boolean;
   sidebarState: SidebarState;
 }
 
@@ -52,18 +54,21 @@ export const Route = createFileRoute('/_app')({
     return { user };
   },
   loader: async (): Promise<ShellData> => {
-    const [accounts, categories, tags, payees, baseCurrencyCode] = await Promise.all([
+    const [accounts, categories, tags, payees, settings] = await Promise.all([
       listAccountsFn(),
       listCategoriesFn(),
       listTagsFn(),
       listPayeesFn(),
-      // Without it, mixed-currency groups show no total rather than a wrong one.
+      // Without it, mixed-currency groups show no total rather than a wrong one, and balances show as they are.
       getSettingsFn().then(
-        (settings) => settings.baseCurrencyCode,
-        () => null,
+        ({ baseCurrencyCode, includeCreditLimitInStats }) => ({
+          baseCurrencyCode,
+          includeCreditLimit: includeCreditLimitInStats,
+        }),
+        () => ({ baseCurrencyCode: null, includeCreditLimit: false }),
       ),
     ]);
-    return { accounts, categories, tags, payees, baseCurrencyCode, sidebarState: readSidebarState() };
+    return { accounts, categories, tags, payees, ...settings, sidebarState: readSidebarState() };
   },
   component: AppLayout,
   errorComponent: AppError,
@@ -137,6 +142,7 @@ function Shell({
         email={email}
         accounts={data?.accounts}
         baseCurrencyCode={data?.baseCurrencyCode}
+        includeCreditLimit={data?.includeCreditLimit}
         sidebarState={sidebarState}
         width={width}
         onWidthChange={changeWidth}

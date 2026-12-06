@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { BaseCurrencyForm } from '~/components/base-currency-form';
+import { CreditLimitSettingForm } from '~/components/credit-limit-setting-form';
 import { UserCurrenciesForm } from '~/components/user-currencies-form';
 import { getSettingsFn, listCurrenciesFn } from '~/server/api';
 
@@ -21,6 +22,10 @@ function SettingsPage() {
       <BaseCurrencyForm
         currencies={currencies}
         baseCurrencyCode={settings.baseCurrencyCode}
+        onSaved={() => router.invalidate()}
+      />
+      <CreditLimitSettingForm
+        includeCreditLimit={settings.includeCreditLimitInStats}
         onSaved={() => router.invalidate()}
       />
       <UserCurrenciesForm

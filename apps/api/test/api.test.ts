@@ -95,11 +95,53 @@ describe('currencies and settings', () => {
   });
 
   it('stores the base currency per user', async () => {
-    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: null, currencyCodes: [] });
+    expect((await alice.json('/api/settings')).body).toEqual({
+      baseCurrencyCode: null,
+      currencyCodes: [],
+      includeCreditLimitInStats: false,
+    });
     expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } })).status).toBe(200);
-    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: 'PLN', currencyCodes: [] });
-    expect((await bob.json('/api/settings')).body).toEqual({ baseCurrencyCode: null, currencyCodes: [] });
+    expect((await alice.json('/api/settings')).body).toEqual({
+      baseCurrencyCode: 'PLN',
+      currencyCodes: [],
+      includeCreditLimitInStats: false,
+    });
+    expect((await bob.json('/api/settings')).body).toEqual({
+      baseCurrencyCode: null,
+      currencyCodes: [],
+      includeCreditLimitInStats: false,
+    });
     expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'ZZZ' } })).status).toBe(422);
+  });
+
+  it('stores whether credit limits are subtracted per user without touching the base currency', async () => {
+    const patch = (client: Client, body: Record<string, unknown>) =>
+      client.json('/api/settings', { method: 'PATCH', body });
+    // A first save creates the row, with no base currency chosen yet.
+    expect((await patch(alice, { includeCreditLimitInStats: true })).status).toBe(200);
+    expect((await alice.json('/api/settings')).body).toEqual({
+      baseCurrencyCode: null,
+      currencyCodes: [],
+      includeCreditLimitInStats: true,
+    });
+    await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } });
+    expect((await alice.json('/api/settings')).body).toMatchObject({
+      baseCurrencyCode: 'PLN',
+      includeCreditLimitInStats: true,
+    });
+    // The flag changes alone: the base currency stays, and an empty body changes nothing.
+    await patch(alice, { includeCreditLimitInStats: false });
+    expect((await alice.json('/api/settings')).body).toMatchObject({
+      baseCurrencyCode: 'PLN',
+      includeCreditLimitInStats: false,
+    });
+    await patch(alice, { includeCreditLimitInStats: true });
+    expect((await patch(alice, {})).status).toBe(200);
+    expect((await alice.json('/api/settings')).body).toMatchObject({ includeCreditLimitInStats: true });
+    expect((await bob.json('/api/settings')).body).toMatchObject({ includeCreditLimitInStats: false });
+    expect((await patch(alice, { includeCreditLimitInStats: 'yes' })).status).toBe(422);
+    expect((await patch(alice, { baseCurrencyCode: 'EUR' })).status).toBe(200);
+    expect((await alice.json('/api/settings')).body).toMatchObject({ baseCurrencyCode: 'PLN' });
   });
 });
 
@@ -2450,6 +2492,36 @@ describe('analytics', () => {
     expect(result.totals).toMatchObject({ income: '0', expense: '16' });
     // The hidden account's 100 less 32 is not part of the net worth either.
     expect(result.netWorth).toBe(String(100 - 4 - 8 - 16 + 8));
+  });
+
+  it('subtracts credit limits from the net worth and its trend when the setting is on', async () => {
+    const card = await createAccount(alice, {
+      name: 'Card',
+      category: 'credit-card',
+      initialBalance: '1200',
+      creditLimit: '1000',
+    });
+    // No limit, so it keeps its balance.
+    const wallet = await createAccount(alice, { name: 'Wallet', initialBalance: '100' });
+    await post(alice, income(wallet.id, '50', '2026-02-10T12:00:00.000Z'));
+    await post(alice, expense(card.id, '100', '2026-03-05T12:00:00.000Z'));
+    const trend = async () => (await overview(alice, '?month=2026-03&months=3')).netWorthTrend;
+
+    const off = await overview(alice, '?month=2026-03&months=3');
+    expect(off.netWorth).toBe('1250');
+
+    await alice.json('/api/settings', { method: 'PATCH', body: { includeCreditLimitInStats: true } });
+    const on = await overview(alice, '?month=2026-03&months=3');
+    // 1100 on the card less its 1000 limit, plus 150 in the wallet.
+    expect(on.netWorth).toBe('250');
+    // The current limit comes off on every day an account counts; the card has no history before March.
+    expect(await trend()).toEqual([
+      { month: '2026-01', netWorth: '0' },
+      { month: '2026-02', netWorth: '150' },
+      { month: '2026-03', netWorth: '250' },
+    ]);
+    // Income and expense do not move.
+    expect(on.totals).toEqual(off.totals);
   });
 
   it('keeps every user to their own data and validates the query', async () => {

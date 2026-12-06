@@ -12,6 +12,7 @@ import {
   listPayeesFn,
   listRecurringFn,
   listTagsFn,
+  getSettingsFn,
   listTransactionsFn,
 } from '~/server/api';
 
@@ -28,31 +29,37 @@ export const Route = createFileRoute('/_app/dashboard')({
   }),
   loaderDeps: ({ search }) => ({ month: search.month, months: search.months }),
   loader: async ({ deps }) => {
-    const [overview, categories, page, accounts, tags, payees, budget, goals, rules] = await Promise.all([
-      getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
-      listCategoriesFn(),
-      listTransactionsFn({ data: {} }),
-      listAccountsFn(),
-      listTagsFn(),
-      listPayeesFn(),
-      getBudgetFn({ data: { month: deps.month } }),
-      listGoalsFn(),
-      listRecurringFn(),
-    ]);
+    const [overview, categories, page, accounts, tags, payees, budget, goals, rules, includeCreditLimit] =
+      await Promise.all([
+        getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
+        listCategoriesFn(),
+        listTransactionsFn({ data: {} }),
+        listAccountsFn(),
+        listTagsFn(),
+        listPayeesFn(),
+        getBudgetFn({ data: { month: deps.month } }),
+        listGoalsFn(),
+        listRecurringFn(),
+        // Without it the widget reads balances as they are.
+        getSettingsFn().then(
+          (settings) => settings.includeCreditLimitInStats,
+          () => false,
+        ),
+      ]);
     // A transfer's two legs make one line, so twice as many transactions always fill the list.
     const recent = page.items.slice(0, LATEST_COUNT * 2);
     // The server's UTC date at load. Before hydration it places Recurring's 30 days and, through `overdueBefore`,
     // decides the overdue badges for dates before the day before it. It must stay the UTC date at load time: the
     // guarantee that those badges hold in every time zone depends on it.
     const loadedOn = new Date().toISOString().slice(0, 10);
-    return { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn };
+    return { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn, includeCreditLimit };
   },
   head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
   component: DashboardPage,
 });
 
 function DashboardPage() {
-  const { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn } =
+  const { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn, includeCreditLimit } =
     Route.useLoaderData();
   const { months } = Route.useSearch();
 
@@ -95,6 +102,7 @@ function DashboardPage() {
         rules={rules}
         loadedOn={loadedOn}
         months={months}
+        includeCreditLimit={includeCreditLimit}
       />
     </>
   );

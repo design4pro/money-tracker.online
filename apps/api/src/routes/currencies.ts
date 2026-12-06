@@ -23,7 +23,11 @@ export const currenciesRoute = new Hono<AppEnv>()
       .from(schema.userCurrencies)
       .where(eq(schema.userCurrencies.userId, c.get('userId')))
       .orderBy(asc(schema.userCurrencies.currencyCode));
-    return c.json({ baseCurrencyCode: row?.baseCurrencyCode ?? null, currencyCodes: chosen.map((r) => r.code) });
+    return c.json({
+      baseCurrencyCode: row?.baseCurrencyCode ?? null,
+      currencyCodes: chosen.map((r) => r.code),
+      includeCreditLimitInStats: row?.includeCreditLimitInStats ?? false,
+    });
   })
   /** Replaces the list of currencies the user works with. An empty list means every currency is offered. */
   .put(
@@ -70,4 +74,18 @@ export const currenciesRoute = new Hono<AppEnv>()
       );
     }
     return c.json({ baseCurrencyCode });
+  })
+  /** Saves the settings other than the base currency; only the fields sent change. */
+  .patch('/settings', validate('json', z.object({ includeCreditLimitInStats: z.boolean().optional() })), async (c) => {
+    const { includeCreditLimitInStats } = c.req.valid('json');
+    const userId = c.get('userId');
+    const db = getDb(c.env.DB);
+    if (includeCreditLimitInStats !== undefined) {
+      await db
+        .insert(schema.userSettings)
+        .values({ userId, includeCreditLimitInStats })
+        .onConflictDoUpdate({ target: schema.userSettings.userId, set: { includeCreditLimitInStats } });
+    }
+    const [row] = await db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, userId));
+    return c.json({ includeCreditLimitInStats: row?.includeCreditLimitInStats ?? false });
   });

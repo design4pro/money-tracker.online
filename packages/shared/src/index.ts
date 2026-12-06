@@ -238,6 +238,8 @@ export interface SettingsDto {
   baseCurrencyCode: string | null;
   /** Currencies the user works with; empty means every currency is offered. */
   currencyCodes: string[];
+  /** Whether balances, net worth and credit utilization subtract each account's credit limit (own funds). */
+  includeCreditLimitInStats: boolean;
 }
 
 export * from './category-tree';

@@ -1,4 +1,5 @@
 import Big from 'big.js';
+import { withOwnFunds } from '~/lib/own-funds';
 
 import { ACCOUNT_CATEGORIES, ACCOUNT_CATEGORY_GROUP_LABELS, type AccountCategory } from '@mt/shared';
 import type { AccountDto } from '@mt/shared';
@@ -52,21 +53,26 @@ function groupTotal(accounts: AccountDto[], baseCurrencyCode: string | null): Gr
  * Active accounts grouped by type for the sidebar: groups in `ACCOUNT_CATEGORIES` order with unknown types in
  * "Other" last, accounts by name. Totals cover every active account of the group, so `hideZero` drops zero-balance
  * rows (and groups left empty) without changing any total. `hiddenCount` is how many rows it dropped.
+ *
+ * With `includeCreditLimit`, every balance in the groups (rows, totals and the zero test) is the account's own
+ * funds: the balance less its credit limit.
  */
 export function groupAccounts({
   accounts,
   baseCurrencyCode,
   hideZero,
+  includeCreditLimit = false,
 }: {
   accounts: AccountDto[];
   baseCurrencyCode: string | null;
   hideZero: boolean;
+  includeCreditLimit?: boolean;
 }): { groups: AccountGroup[]; hiddenCount: number } {
   const byKey = new Map<AccountGroupKey, AccountDto[]>();
   for (const account of accounts) {
     if (account.status !== 'active') continue;
     const key: AccountGroupKey = KNOWN.has(account.category) ? (account.category as AccountCategory) : 'other';
-    byKey.set(key, [...(byKey.get(key) ?? []), account]);
+    byKey.set(key, [...(byKey.get(key) ?? []), withOwnFunds(account, includeCreditLimit)]);
   }
 
   const groups: AccountGroup[] = [];

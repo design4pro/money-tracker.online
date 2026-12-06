@@ -349,6 +349,7 @@ export function AppSidebar({
   email,
   accounts,
   baseCurrencyCode = null,
+  includeCreditLimit = false,
   sidebarState,
   width = SIDEBAR_WIDTH.default,
   onWidthChange = () => {},
@@ -356,6 +357,8 @@ export function AppSidebar({
   email?: string;
   accounts?: AccountDto[];
   baseCurrencyCode?: string | null;
+  /** Balances and totals are the accounts' own funds: less their credit limits. */
+  includeCreditLimit?: boolean;
   sidebarState: SidebarState;
   /** The saved desktop width in pixels. */
   width?: number;
@@ -380,7 +383,7 @@ export function AppSidebar({
     updateSidebarCookie({ hideZero: next });
   };
   // Active accounts only, so an archived account has no row to mark current.
-  const grouped = accounts ? groupAccounts({ accounts, baseCurrencyCode, hideZero }) : undefined;
+  const grouped = accounts ? groupAccounts({ accounts, baseCurrencyCode, hideZero, includeCreditLimit }) : undefined;
   // In the rail every shown group has a button, closed or not, so its accounts count as on screen there.
   const shownIds = grouped ? shownAccountIds(grouped.groups, inRail ? [] : closedGroups) : undefined;
 
