@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/com
 import { Field, FieldLabel } from '~/components/ui/field';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Progress } from '~/components/ui/progress';
-import { ApiError, apiSend } from '~/lib/api-client';
+import { ApiError } from '~/lib/api-client';
 
 interface Props {
   currencies: CurrencyOption[];
