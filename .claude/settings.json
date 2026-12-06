@@ -1,5 +1,5 @@
 {
-  "agent": "lead",
+  "agent": "matt",
   "permissions": {
     "deny": [
       "Read(**/.dev.vars)",
