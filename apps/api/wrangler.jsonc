@@ -2,7 +2,10 @@
   "name": "money-tracker-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
-  "compatibility_flags": ["nodejs_compat"],
+  // The base currency change is one long LedgerDO task: the flag keeps the object in memory while it waits on D1 and
+  // the CPU limit leaves room for a large history.
+  "compatibility_flags": ["nodejs_compat", "durable_object_io_tasks_prevent_eviction"],
+  "limits": { "cpu_ms": 300000 },
   "observability": { "enabled": true },
   // ECB publishes around 16:00 CET on working days; the run just after covers it.
   "triggers": { "crons": ["30 16 * * *"] },
@@ -23,6 +26,8 @@
   // inherited by an environment, so they are repeated. The browser reaches it through the staging web Worker.
   "env": {
     "staging": {
+      "compatibility_flags": ["nodejs_compat", "durable_object_io_tasks_prevent_eviction"],
+      "limits": { "cpu_ms": 300000 },
       "triggers": { "crons": [] },
       "vars": {
         "BASE_URL": "https://staging.money-tracker.online",
