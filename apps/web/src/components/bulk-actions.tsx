@@ -40,9 +40,11 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
       setConfirmingDelete(false);
       await onDone();
       const skipped = result.skipped.length;
+      // Only an update skips transfer legs; trash, restore and delete skip rows already in that state.
+      const transferHint = path === 'bulk-update' ? ' Transfers are changed from the transfer itself.' : '';
       setMessage(
         skipped > 0
-          ? `${result.processed} changed, ${skipped} skipped. Transfers are changed from the transfer itself.`
+          ? `${result.processed} changed, ${skipped} skipped.${transferHint}`
           : `${result.processed} changed.`,
       );
     } catch (e) {
@@ -120,29 +122,32 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
             >
               Set category
             </Button>
-            <div className="flex max-w-full min-w-0 items-center gap-2">
-              <label htmlFor={`${id}-note`} className="text-sm">
-                Note
-              </label>
-              <Input
-                id={`${id}-note`}
-                className="w-48 max-w-full"
-                maxLength={2048}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-              />
+            {/* Field and its two buttons stay on one row on desktop; on a phone the group wraps as a whole. */}
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <div className="flex max-w-full min-w-0 items-center gap-2">
+                <label htmlFor={`${id}-note`} className="text-sm">
+                  Note
+                </label>
+                <Input
+                  id={`${id}-note`}
+                  className="w-48 max-w-full"
+                  maxLength={2048}
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pending || note.trim() === ''}
+                onClick={() => run('bulk-update', { note: note.trim() })}
+              >
+                Set note
+              </Button>
+              <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-update', { note: null })}>
+                Clear note
+              </Button>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pending || note.trim() === ''}
-              onClick={() => run('bulk-update', { note: note.trim() })}
-            >
-              Set note
-            </Button>
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-update', { note: null })}>
-              Clear note
-            </Button>
             <Button
               variant="outline"
               size="sm"
