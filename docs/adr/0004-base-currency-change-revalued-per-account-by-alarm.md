@@ -8,10 +8,12 @@ task on the object's queue, it:
 
 1. checks budget amounts (409 `base_currency_locked_by_budget` stays synchronous);
 2. writes the change record to the object's own SQLite storage: the new currency, `state: 'running'`, `startedAt`, and
-   the ids of the user's accounts at this moment;
+   the ids of the user's accounts at this moment, and sets the alarm in the same task;
 3. saves the base currency in one D1 batch, clearing budget amounts when asked; if that batch throws, it deletes the
-   record and the request answers 500;
-4. sets the alarm and answers 202 with the change's status.
+   record and the alarm, and the request answers 500;
+4. answers 202 with the change's status.
+
+The first account step cannot run before the D1 save: steps run on the same queue as the start, behind it.
 
 A user with no accounts has nothing to revalue: the change is `done` within the same task, with `accountsDone` and
 `accountsTotal` 0, no alarm is set, and the request answers 200.

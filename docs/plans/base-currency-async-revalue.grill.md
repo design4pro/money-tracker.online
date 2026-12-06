@@ -99,6 +99,10 @@ Round 2 (recorded in ADR-0004 and GLOSSARY.md):
 - Q12 totals as they are, plus "Totals may be off until every account is converted.": accepted, confirmed by the
   prototype review (round 4).
 - Q13 the 7 API tests with `runDurableObjectAlarm`, the resume-first unit test, the e2e update: accepted.
+  The 7 API tests: (1) resume after a reset from `accountsDone = k` equals a revalue from scratch; (2) a repeated
+  account step gives identical values; (3) writes to revalued and not-yet-revalued accounts between runs end equal to
+  a revalue from scratch; (4) D1 calls per alarm run stay bounded; (5) a newer change restarts the revalue; (6) a
+  failure ends as `failed` and saving the same currency retries it; (7) the Q1 drop rule.
 - Q14 remove `LedgerDO.revalue()`, `revalueUser` and the old `changeBaseCurrency` result in the same PR; web
   `ChangeResult` moves to the status shape. (auto-accepted)
 

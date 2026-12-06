@@ -43,10 +43,11 @@ Status, `BaseCurrencyChangeDto` in `packages/shared/src/index.ts`, built by `sta
 3. If `code === stored` and the record names the same currency: `running` returns `{ ok: true, status }` (202);
    `done` returns it and starts nothing (200); `failed` restarts. No record, or a record for another currency, starts.
 4. Start: select the user's account ids; `put` a new record (`startedAt` now; `state` `running`, or `done` with no
-   accounts; counters 0).
-5. One D1 batch: save the currency, and delete own budget amounts when asked. If it throws: `delete` the record and
-   rethrow (the global handler answers 500 `internal_error`).
-6. If running: `setAlarm(Date.now())`. Log `started` (and `done` when there were no accounts). Return the status.
+   accounts; counters 0); if running, `setAlarm(Date.now())` in the same task (ADR-0004: record and alarm first). The
+   alarm's step queues on `#serial` behind this task, so it never runs before the D1 save.
+5. One D1 batch: save the currency, and delete own budget amounts when asked. If it throws: `delete` the record,
+   `deleteAlarm()`, and rethrow (the global handler answers 500 `internal_error`).
+6. Log `started` (and `done` when there were no accounts). Return the status.
 
 **Constructor**: `ctx.blockConcurrencyWhile` only reads the record; if `running`, it assigns
 `this.#serial(() => this.#step(id))` (with a `.catch` so nothing is unhandled) without awaiting it, so after a reset the
@@ -68,7 +69,7 @@ happens after the identity check, in the same task:
    `error: 'revalue_failed'`, `deleteAlarm()`, log `failed` with the cause, return `stopped`.
 5. Success (a removed account returns `{ skipped: 0 }`): one `put` with `accountsDone + 1`, `skipped + n`, `attempts: 0`.
    Last account: `state: 'done'`, `deleteAlarm()`, log `done`, return `stopped`. Otherwise `setAlarm(Date.now())`
-   (re-arms the next run, and covers a reset between the D1 batch and the first alarm), return `continue`.
+   (re-arms the next run), return `continue`.
 
 Export the backoff (`STEP_BACKOFF_MS`) and the run size (`ACCOUNTS_PER_RUN = 25`) so tests read them.
 
@@ -158,6 +159,13 @@ ledger gives (seed twice under two users, revalue one with no interference, comp
    progress kept, no alarm; drop the trigger, `PUT` the same currency: 202, new `startedAt`; ends `done`.
 7. **Delete and drop**: `deleteAccount` leaves no alarm and no record; a record whose currency differs from D1 (set D1
    directly) is dropped by the next step: status `null`, no alarm.
+8. **Repeated step**: run the step for the same account twice (reset `accountsDone` in the record between them); every
+   value is identical after the second run.
+9. **D1 calls per run stay bounded**: count D1 calls of one alarm run over 25 accounts with a year of daily transactions
+   in two foreign currencies; the count does not grow with the number of transactions or days, and stays under 200.
+
+Tests 3, 4, 5, 6, 7 (drop part), 8 and 9 are the seven API tests accepted in the grill (Q13, round 2); 1, 2 and 7
+(delete part) are added from the acceptance criteria.
 
 Resume-first unit test (in `apps/api/test/ledger-do.test.ts`): with a running record stored, construct a fresh
 `LedgerDO` over the same `state` and call `createTransaction` at once; when it resolves the record's `accountsDone` is
