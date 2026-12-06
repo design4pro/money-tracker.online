@@ -733,3 +733,95 @@ describe('nextAlarmTime', () => {
     expect(nextAlarmTime(null, null)).toBeNull();
   });
 });
+
+describe('fixture quotes are visible to a demo account only', () => {
+  const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+
+  /** A demo and a normal account, each with a EUR account and USD as the base currency; no real quote is stored. */
+  async function demoAndNormal() {
+    const demo = await demoUser();
+    const demoAccounts = (await (await demo.request('/api/accounts')).json()) as {
+      id: string;
+      name: string;
+      currencyCode: string;
+    }[];
+    const demoEuro = demoAccounts.find((a) => a.currencyCode === 'EUR')!;
+    const alice = await signUp('alice@example.com');
+    expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'USD' } })).status).toBe(200);
+    // An opening balance in EUR would itself need a EUR/USD quote, which a normal account has none of.
+    const aliceEuro = (
+      await alice.json('/api/accounts', { body: { name: 'Euro', currencyCode: 'EUR', initialBalance: '0' } })
+    ).body;
+    return { demo, demoEuro, alice, aliceEuro };
+  }
+
+  it('serves a quote from GET /api/rates to the demo and answers 404 to a normal account', async () => {
+    const { demo, alice } = await demoAndNormal();
+    const path = `/api/rates?base=EUR&quote=USD&date=${monthAgo}`;
+
+    const shown = await demo.request(path);
+    expect(shown.status).toBe(200);
+    expect(await shown.json()).toMatchObject({ rate: expect.stringMatching(/^1\.\d+$/) });
+    expect((await alice.json(path)).status).toBe(404);
+  });
+
+  it('values a recurring rule in the base currency for the demo and leaves it null for a normal account', async () => {
+    const { demo, demoEuro, alice, aliceEuro } = await demoAndNormal();
+    const rule = (accountId: string) => ({
+      name: 'Rent',
+      accountId,
+      type: 'expense',
+      amount: '40',
+      unit: 'month',
+      startDate: monthAgo,
+    });
+    expect((await demo.request('/api/recurring', { method: 'POST', body: body(rule(demoEuro.id)) })).status).toBe(201);
+    expect((await alice.json('/api/recurring', { body: rule(aliceEuro.id) })).status).toBe(201);
+
+    const demoRules = (await (await demo.request('/api/recurring')).json()) as { refAmount: string | null }[];
+    expect(demoRules[0]!.refAmount).toMatch(/^\d/);
+    expect((await alice.json<{ refAmount: string | null }[]>('/api/recurring')).body[0]!.refAmount).toBeNull();
+  });
+
+  it('converts a goal account in another currency for the demo and flags the missing rate for a normal account', async () => {
+    const { demo, demoEuro, alice, aliceEuro } = await demoAndNormal();
+    const goal = { name: 'Holiday', currencyCode: 'USD', targetAmount: '1000' };
+    const demoGoal = (await (await demo.request('/api/goals', { method: 'POST', body: body(goal) })).json()) as {
+      id: string;
+    };
+    const aliceGoal = (await alice.json('/api/goals', { body: goal })).body;
+    const linkTo = (accountId: string) => ({ accounts: [{ accountId, sharePercent: '100' }] });
+    const linked = await demo.request(`/api/goals/${demoGoal.id}/accounts`, {
+      method: 'PUT',
+      body: body(linkTo(demoEuro.id)),
+    });
+    expect(linked.status).toBe(200);
+    const aliceLinked = await alice.json(`/api/goals/${aliceGoal.id}/accounts`, {
+      method: 'PUT',
+      body: linkTo(aliceEuro.id),
+    });
+    expect(aliceLinked.status).toBe(200);
+
+    const demoGoals = (await (await demo.request('/api/goals')).json()) as { accounts: Record<string, unknown>[] }[];
+    const demoOwn = demoGoals.find((g) => g.accounts.some((a) => a.accountId === demoEuro.id))!;
+    expect(demoOwn.accounts[0]).toMatchObject({ rateMissing: false });
+    const [aliceSeen] = (await alice.json<{ accounts: Record<string, unknown>[] }[]>('/api/goals')).body;
+    expect(aliceSeen!.accounts[0]).toMatchObject({ backed: '0', rateMissing: true });
+  });
+
+  it('prices a backdated CSV row for the demo and reports the missing rate to a normal account', async () => {
+    const { demo, demoEuro, alice, aliceEuro } = await demoAndNormal();
+    const csv = (account: string) => `date,account,type,amount,category,note\n${monthAgo},${account},expense,10,,\n`;
+
+    const priced = await demo.request('/api/import/transactions', {
+      method: 'POST',
+      body: body({ csv: csv(demoEuro.name), dryRun: true }),
+    });
+    expect(priced.status).toBe(200);
+    expect(await priced.json()).toMatchObject({ rows: 1, imported: 0 });
+
+    const refused = await alice.json('/api/import/transactions', { body: { csv: csv(aliceEuro.name), dryRun: true } });
+    expect(refused.status).toBe(422);
+    expect(refused.body.problems[0].message).toMatch(/^no exchange rate EUR\/USD on or before \d{4}-\d{2}-\d{2}$/);
+  });
+});
