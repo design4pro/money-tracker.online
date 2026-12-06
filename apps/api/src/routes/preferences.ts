@@ -1,5 +1,5 @@
-import { bodyLimit } from 'hono/body-limit';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 
 import { PREFERENCES_MAX_BYTES, preferencesPatch } from '@mt/shared/preferences';
 

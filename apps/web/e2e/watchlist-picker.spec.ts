@@ -27,7 +27,8 @@ test.beforeEach(async ({ page }) => {
 
 const watchlist = (page: Page) => page.locator('[data-widget="categories-watchlist"]');
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Choose categories' });
-const rows = (page: Page) => watchlist(page).getByRole('table', { name: 'Watched categories by month' }).getByRole('rowheader');
+const rows = (page: Page) =>
+  watchlist(page).getByRole('table', { name: 'Watched categories by month' }).getByRole('rowheader');
 
 const open = async (page: Page) => {
   await watchlist(page).getByRole('button', { name: 'Choose categories' }).click();
@@ -91,7 +92,9 @@ test('saves a choice, shows it after the reload and on a new page load, and Rese
 
 test('a failed save shows a message and keeps the dialog and its ticks', async ({ page }) => {
   await page.route('**/api/settings/preferences', (route) =>
-    route.request().method() === 'PATCH' ? route.fulfill({ status: 500, json: { error: 'internal_error' } }) : route.fallback(),
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 500, json: { error: 'internal_error' } })
+      : route.fallback(),
   );
   await open(page);
   const picker = dialog(page);

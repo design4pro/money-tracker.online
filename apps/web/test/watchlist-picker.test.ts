@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { canSave, inTreeOrder, pickerTree, toggle } from '~/lib/watchlist-picker';
 
 import type { CategoryDto } from '@mt/shared';
-
-import { canSave, inTreeOrder, pickerTree, toggle } from '~/lib/watchlist-picker';
 
 const category = (id: string, overrides: Partial<CategoryDto> = {}): CategoryDto => ({
   id,
