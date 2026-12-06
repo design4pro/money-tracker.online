@@ -4,11 +4,13 @@ import { LATEST_COUNT } from '~/components/dashboard/latest-transactions-widget'
 import { MonthNav } from '~/components/month-nav';
 import { PageDataError } from '~/components/route-status';
 import { monthRange } from '~/lib/balance-trend';
+import { resolveLayout } from '~/lib/dashboard-layout';
 import {
   getBalanceHistoryFn,
   getBudgetFn,
   getCategoryMonthlyFn,
   getOverviewFn,
+  getPreferencesFn,
   getSpendingByCategoryFn,
   listAccountsFn,
   listCategoriesFn,
@@ -51,6 +53,7 @@ export const Route = createFileRoute('/_app/dashboard')({
       includeCreditLimit,
       comparison,
       watchlist,
+      preferences,
     ] = await Promise.all([
       getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
       listCategoriesFn(),
@@ -70,6 +73,8 @@ export const Route = createFileRoute('/_app/dashboard')({
       // The server follows the user's watched categories (preference `watchedCategoryIds`), or picks the top
       // categories of the last 6 months when there are none.
       getCategoryMonthlyFn({ data: { month: deps.month, months: 6 } }),
+      // The dashboard layout; a failed call shows the default one.
+      getPreferencesFn(),
     ]);
     // A transfer's two legs make one line, so twice as many transactions always fill the list.
     const recent = page.items.slice(0, LATEST_COUNT * 2);
@@ -91,6 +96,7 @@ export const Route = createFileRoute('/_app/dashboard')({
       includeCreditLimit,
       comparison,
       watchlist,
+      preferences,
       balanceHistory: await balanceHistory,
     };
   },
@@ -113,6 +119,7 @@ function DashboardPage() {
     includeCreditLimit,
     comparison,
     watchlist,
+    preferences,
     balanceHistory,
   } = Route.useLoaderData();
   const { months, account } = Route.useSearch();
@@ -154,6 +161,7 @@ function DashboardPage() {
         budget={budget}
         comparison={comparison}
         watchlist={watchlist}
+        layout={resolveLayout(preferences.dashboardLayout)}
         goals={goals}
         rules={rules}
         loadedOn={loadedOn}

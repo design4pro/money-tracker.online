@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
 import { CategoriesWatchlistWidget } from '~/components/dashboard/categories-watchlist-widget';
+import { DASHBOARD_LAYOUT, DashboardGrid } from '~/components/dashboard/dashboard-grid';
 import { ExpensesStructureWidget } from '~/components/dashboard/expenses-structure-widget';
 import { LatestTransactionsWidget } from '~/components/dashboard/latest-transactions-widget';
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
@@ -11,6 +12,7 @@ import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { HideAmountsProvider } from '~/components/hide-amounts';
 import { moneyWidthEm } from '~/components/money';
 import { MonthNav } from '~/components/month-nav';
+import { DASHBOARD_WIDGETS, move, resolveLayout, setVisible, type DashboardWidgetId } from '~/lib/dashboard-layout';
 
 import type {
   AccountDto,
@@ -851,5 +853,70 @@ describe('LatestTransactionsWidget', () => {
     expect(rows.slice(0, 5).every((row) => !row.className.includes('@6xl/dashboard'))).toBe(true);
     expect(rows[5]!.className).toMatch(/(^| )hidden( |$)/);
     expect(rows[5]!.className).toContain('@6xl/dashboard:table-row');
+  });
+});
+
+describe('DashboardGrid', () => {
+  const children = Object.fromEntries(
+    DASHBOARD_WIDGETS.map(({ id }) => [
+      id,
+      <p key={id} data-testid={`widget-${id}`}>
+        {id}
+      </p>,
+    ]),
+  ) as Record<DashboardWidgetId, ReactNode>;
+  const renderGrid = async (layout = resolveLayout(null)) => {
+    const view = await renderPage(
+      <div data-testid="page">
+        <DashboardGrid layout={layout}>{children}</DashboardGrid>
+      </div>,
+    );
+    const shown = [...view.container.querySelectorAll('[data-testid^="widget-"]')];
+    return {
+      shown: shown.map((el) => el.getAttribute('data-testid')!.replace('widget-', '')),
+      slot: (id: string) => screen.getByTestId(`widget-${id}`).parentElement!,
+      grid: view.container.querySelector('.grid')!,
+    };
+  };
+
+  it('renders every widget in the default order for the default layout, each in its tuned place', async () => {
+    const { shown, slot, grid } = await renderGrid();
+    expect(shown).toEqual(DASHBOARD_WIDGETS.map(({ id }) => id));
+    for (const { id, place } of DASHBOARD_LAYOUT) expect(slot(id).className).toBe(`min-w-0 ${place}`.trimEnd());
+    expect(grid.className).toContain('grid-rows-[');
+  });
+
+  it('renders only the visible widgets, in the layout order', async () => {
+    const layout = setVisible(move(move(resolveLayout(null), 'cash-flow', -1), 'cash-flow', -1), 'budget', false);
+    const { shown } = await renderGrid(layout);
+    expect(shown.slice(0, 3)).toEqual(['cash-flow', 'net-worth', 'latest-transactions']);
+    expect(shown).not.toContain('budget');
+    expect(shown).toHaveLength(DASHBOARD_WIDGETS.length - 1);
+  });
+
+  it('flows a custom layout: no fixed start or row span, no row template, every card at its own height', async () => {
+    const { slot, grid } = await renderGrid(move(resolveLayout(null), 'goals', -1));
+    for (const { id } of DASHBOARD_WIDGETS) {
+      const classes = slot(id).className;
+      expect(classes, id).not.toMatch(/col-start|row-start|row-span/);
+      expect(classes.split(' '), id).toContain('self-start');
+    }
+    expect(grid.className).not.toContain('grid-rows-[');
+    expect(grid.className).not.toContain('grid-flow-dense');
+  });
+
+  it('keeps the column spans of the default layout in the flow classes', async () => {
+    const { slot } = await renderGrid(setVisible(resolveLayout(null), 'budget', false));
+    expect(slot('net-worth').className).toContain('@3xl/dashboard:col-span-2');
+    expect(slot('balance-trend').className).toContain('@min-[120rem]/dashboard:col-span-4');
+  });
+
+  it('gives each widget a literal flow class made of col-span classes and self-start only', () => {
+    for (const { id, flow } of DASHBOARD_LAYOUT) {
+      expect(
+        flow.split(' ').every((token) => token === 'self-start' || /^@[\w[\]-]+\/dashboard:col-span-\d$/.test(token)),
+        id,
+      ).toBe(true);
+    }
   });
 });

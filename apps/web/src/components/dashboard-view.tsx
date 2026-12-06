@@ -10,6 +10,7 @@ import { GoalsWidget } from '~/components/dashboard/goals-widget';
 import { LatestTransactionsWidget } from '~/components/dashboard/latest-transactions-widget';
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
 import { RecurringWidget } from '~/components/dashboard/recurring-widget';
+import type { ResolvedLayout } from '~/lib/dashboard-layout';
 
 import type {
   AccountDto,
@@ -40,6 +41,7 @@ export function DashboardView({
   budget,
   comparison,
   watchlist,
+  layout,
   goals,
   rules,
   loadedOn,
@@ -60,6 +62,8 @@ export function DashboardView({
   comparison: SpendingByCategoryDto | null;
   /** The watched categories' last months; null when it could not be loaded. */
   watchlist: CategoryMonthlyDto | null;
+  /** The widgets in the order they show, and which of them show. */
+  layout: ResolvedLayout;
   goals: GoalDto[];
   rules: RecurringPaymentDto[];
   /** The UTC day the data was loaded on, `YYYY-MM-DD`: Recurring's today until the reader's own date is known. */
@@ -85,7 +89,7 @@ export function DashboardView({
   }
   const currency = overview.currencyCode ?? '';
   return (
-    <DashboardGrid>
+    <DashboardGrid layout={layout}>
       {{
         'net-worth': <NetWorthWidget overview={overview} />,
         'latest-transactions': (
