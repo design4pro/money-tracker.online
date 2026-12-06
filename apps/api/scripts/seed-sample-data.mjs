@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Seeds a named local user with the sample ledger, for development and the screenshot script.
 //
-//   pnpm -F @mt/api seed:sample -- [--email demo@example.com] [--password <password>] [--url http://localhost:5173]
+//   pnpm -F @mt/api seed:sample [--email demo@example.com] [--password <password>] [--url http://localhost:5173]
 //
 // The app must be running (`pnpm -F @mt/web dev`) with ENABLE_DEV_SEED=true in apps/api/.dev.vars, and the origin of
 // --url must be in TRUSTED_ORIGINS. The user is signed up, or signed in when the email is already taken. The API
