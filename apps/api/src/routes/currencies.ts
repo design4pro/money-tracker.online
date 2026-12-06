@@ -23,8 +23,10 @@ export const currenciesRoute = new Hono<AppEnv>()
       .from(schema.userCurrencies)
       .where(eq(schema.userCurrencies.userId, c.get('userId')))
       .orderBy(asc(schema.userCurrencies.currencyCode));
+    const baseCurrencyChange = await c.env.LEDGER.getByName(c.get('userId')).baseCurrencyChange();
     return c.json({
       baseCurrencyCode: row?.baseCurrencyCode ?? null,
+      baseCurrencyChange,
       currencyCodes: chosen.map((r) => r.code),
       includeCreditLimitInStats: row?.includeCreditLimitInStats ?? false,
     });
@@ -52,8 +54,8 @@ export const currenciesRoute = new Hono<AppEnv>()
     },
   )
   /**
-   * Changes the base currency and answers once every value is revalued, or the revalue failed. The work runs in the
-   * user's `LedgerDO`, which queues every other ledger write behind it.
+   * Saves the base currency and answers the change's status: 202 while it runs (started, restarted or already
+   * running), 200 when nothing starts. The accounts are revalued one at a time by the user's `LedgerDO` (ADR-0004).
    */
   .put(
     '/settings',
@@ -72,11 +74,8 @@ export const currenciesRoute = new Hono<AppEnv>()
         baseCurrencyCode,
         clearBudgetAmounts,
       });
-      if (result.ok) return c.json({ baseCurrencyCode, accounts: result.accounts, skipped: result.skipped });
-      if (result.error === 'base_currency_locked_by_budget') {
-        return c.json({ error: result.error, count: result.count }, 409);
-      }
-      return c.json({ error: result.error }, 500);
+      if (!result.ok) return c.json({ error: result.error, count: result.count }, 409);
+      return c.json(result.status, result.status.state === 'running' ? 202 : 200);
     },
   )
   /** Saves the settings other than the base currency; only the fields sent change. */

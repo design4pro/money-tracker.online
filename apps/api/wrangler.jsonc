@@ -2,8 +2,8 @@
   "name": "money-tracker-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
-  // The base currency change is one long LedgerDO task: the flag keeps the object in memory while it waits on D1 and
-  // the CPU limit leaves room for a large history.
+  // The base currency change is converted one account per LedgerDO task, driven by an alarm (ADR-0004): the flag keeps
+  // the object in memory while a step waits on D1 and the CPU limit leaves room for a large account.
   "compatibility_flags": ["nodejs_compat", "durable_object_io_tasks_prevent_eviction"],
   "limits": { "cpu_ms": 300000 },
   "observability": { "enabled": true },

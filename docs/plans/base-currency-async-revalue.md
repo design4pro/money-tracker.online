@@ -21,12 +21,12 @@ in a non-blocking alert, with "Try again" when it failed.
 interface ChangeRecord {
   baseCurrencyCode: string;
   startedAt: string; // ISO; code + startedAt identify the change
-  state: "running" | "failed" | "done";
+  state: 'running' | 'failed' | 'done';
   accountIds: string[]; // the user's accounts at the start, ORDER BY id; fixed for the change
   accountsDone: number; // also the index of the next account
   skipped: number; // saved in the same put as accountsDone
   attempts: number; // failed tries of accountIds[accountsDone]; 0 after a success
-  error?: "revalue_failed";
+  error?: 'revalue_failed';
 }
 ```
 

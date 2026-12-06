@@ -66,7 +66,7 @@ Round 1 (recorded in ADR-0004 and GLOSSARY.md):
   no gate and no 423; writes never wait for the whole revalue. After a reset, the resume goes first in the queue.
   Supersedes ADR-0003's rule that every write waits.
 - Q5 status is a nullable `baseCurrencyChange` field on `GET /settings`: `{ state: 'running'|'failed'|'done',
-baseCurrencyCode, accountsDone, accountsTotal, skipped }`; the 202 returns the same object; `done` stays until the
+  baseCurrencyCode, accountsDone, accountsTotal, skipped }`; the 202 returns the same object; `done` stays until the
   next change. (auto-accepted)
 - Q6 newest change wins: accepted. A different currency restarts from the first account; the same currency while
   running returns the current status; the same currency after a failure restarts. No 409 for a change in progress.
