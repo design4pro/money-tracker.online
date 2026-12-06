@@ -97,13 +97,14 @@ export class LedgerDO extends DurableObject<Bindings> {
 
   /**
    * A change that was running when the object was reset continues with its next account step, queued before any call
-   * that arrives. Nothing else waits on it: the step is not awaited.
+   * that arrives. Nothing else waits on it: the step is not awaited. A change that waits on a backoff (`attempts > 0`)
+   * is left to its alarm, so a wake-up does not retry the failing account early.
    */
   constructor(ctx: DurableObjectState, env: Bindings) {
     super(ctx, env);
     void ctx.blockConcurrencyWhile(async () => {
       const record = await ctx.storage.get<ChangeRecord>(CHANGE_KEY);
-      if (record?.state !== 'running') return;
+      if (record?.state !== 'running' || record.attempts > 0) return;
       const id = idOf(record);
       this.#serial(() => this.#step(id)).catch((error) => console.error('base currency step failed', error));
     });
@@ -160,7 +161,8 @@ export class LedgerDO extends DurableObject<Bindings> {
    * Saves a new base currency and starts converting the accounts one by one, or answers the change that already
    * exists (see `answersExisting`). The change record and the alarm are written before the D1 save, in this same task,
    * so a reset between the two never leaves a saved currency with nothing to revalue it; the first account step queues
-   * behind this task, so it cannot run before the save. If the save throws, the record and the alarm are deleted.
+   * behind this task, so it cannot run before the save. If the save throws, the previous record and its alarm are put
+   * back, or deleted when there was none.
    */
   changeBaseCurrency(input: ChangeBaseCurrencyInput): Promise<ChangeBaseCurrencyResult> {
     return this.#serial(async () => {
@@ -195,6 +197,7 @@ export class LedgerDO extends DurableObject<Bindings> {
         accounts.map((account) => account.id),
         new Date(),
       );
+      const previousAlarm = await this.ctx.storage.getAlarm();
       await this.ctx.storage.put(CHANGE_KEY, started);
       if (started.state === 'running') await this.ctx.storage.setAlarm(Date.now());
 
@@ -212,8 +215,14 @@ export class LedgerDO extends DurableObject<Bindings> {
           await db.batch([save]);
         }
       } catch (error) {
-        await this.ctx.storage.delete(CHANGE_KEY);
-        await this.ctx.storage.deleteAlarm();
+        if (record) {
+          await this.ctx.storage.put(CHANGE_KEY, record);
+          if (record.state === 'running') await this.ctx.storage.setAlarm(previousAlarm ?? Date.now());
+          else await this.ctx.storage.deleteAlarm();
+        } else {
+          await this.ctx.storage.delete(CHANGE_KEY);
+          await this.ctx.storage.deleteAlarm();
+        }
         throw error;
       }
 

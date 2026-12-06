@@ -9,8 +9,8 @@ task on the object's queue, it:
 1. checks budget amounts (409 `base_currency_locked_by_budget` stays synchronous);
 2. writes the change record to the object's own SQLite storage: the new currency, `state: 'running'`, `startedAt`, and
    the ids of the user's accounts at this moment, and sets the alarm in the same task;
-3. saves the base currency in one D1 batch, clearing budget amounts when asked; if that batch throws, it deletes the
-   record and the alarm, and the request answers 500;
+3. saves the base currency in one D1 batch, clearing budget amounts when asked; if that batch throws, it puts the
+   previous record and its alarm back (or deletes both when there was none), and the request answers 500;
 4. answers 202 with the change's status.
 
 The first account step cannot run before the D1 save: steps run on the same queue as the start, behind it.
@@ -28,8 +28,9 @@ fresh when it runs, and the record's progress is saved after every account. A st
 stops if the record now names a different change (another currency or another `startedAt`), so a stale step never
 saves progress into a newer change. When the run's accounts are done, the
 alarm sets itself again for now, until every account is done. Nothing runs inside `blockConcurrencyWhile` except the
-constructor reading the record; when a change is running, the constructor puts its next step at the head of the queue
-without awaiting it, so after a reset the revalue goes before any write that arrives.
+constructor reading the record; when a change is running and not waiting on a backoff (`attempts` is 0), the constructor puts
+its next step at the head of the queue without awaiting it, so after a reset the revalue goes before any write that
+arrives. A change that waits on a backoff is left to its alarm, so a wake-up does not retry early.
 
 A change covers the accounts recorded when it started. An account created later is priced in the new currency already
 and is skipped; an account removed in the meantime counts as done.

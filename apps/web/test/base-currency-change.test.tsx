@@ -3,11 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BaseCurrencyChangeDto } from '@mt/shared';
 
-const { apiGet, apiSend, invalidate } = vi.hoisted(() => ({ apiGet: vi.fn(), apiSend: vi.fn(), invalidate: vi.fn() }));
+const { apiGet, apiSend, invalidate, route } = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  apiSend: vi.fn(),
+  invalidate: vi.fn(),
+  route: { pathname: '/' },
+}));
 vi.mock('~/lib/api-client', () => ({ apiGet, apiSend }));
 vi.mock('@tanstack/react-router', () => ({
   useRouter: () => ({ invalidate }),
-  useRouterState: () => false,
+  useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => unknown }) =>
+    select({ location: { pathname: route.pathname } }),
   Link: ({ children }: { children: React.ReactNode }) => <a href="/settings">{children}</a>,
 }));
 
@@ -52,6 +58,7 @@ describe('BaseCurrencyChangeProvider', () => {
     setHidden(false);
     apiGet.mockReset();
     invalidate.mockReset();
+    route.pathname = '/';
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -123,10 +130,45 @@ describe('BaseCurrencyChangeProvider', () => {
     unmount();
     const failed = mount({ ...change('failed', 1), error: 'revalue_failed' });
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByText(changeErrorMessage('revalue_failed'))).toBeInTheDocument();
     failed.unmount();
     mount(change('done', 3));
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+});
+
+describe('BaseCurrencyChangeAlert on Settings', () => {
+  const statuses = [
+    ['running', change('running', 1)],
+    ['failed', { ...change('failed', 1), error: 'revalue_failed' as const }],
+  ] as const;
+
+  afterEach(() => {
+    route.pathname = '/';
+  });
+
+  it.each(statuses)('renders nothing for a %s change on /settings, with or without a trailing slash', (_, status) => {
+    for (const pathname of ['/settings', '/settings/']) {
+      route.pathname = pathname;
+      const { container, unmount } = render(
+        <BaseCurrencyChangeProvider initial={status}>
+          <BaseCurrencyChangeAlert />
+        </BaseCurrencyChangeProvider>,
+      );
+      expect(container).toBeEmptyDOMElement();
+      unmount();
+    }
+  });
+
+  it.each(statuses)('renders the alert for a %s change on another page', (_, status) => {
+    route.pathname = '/transactions';
+    const { container } = render(
+      <BaseCurrencyChangeProvider initial={status}>
+        <BaseCurrencyChangeAlert />
+      </BaseCurrencyChangeProvider>,
+    );
+    expect(container).not.toBeEmptyDOMElement();
   });
 });
 

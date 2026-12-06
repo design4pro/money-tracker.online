@@ -288,6 +288,47 @@ describe('PUT /settings and GET /settings', () => {
     });
   });
 
+  it('puts the running change and its alarm back when the batch of a newer one throws', async () => {
+    const ids = await seedLedger(alice.userId, 'al', { accounts: 6 });
+    await hold(ids[3]!);
+    const first = await put({ baseCurrencyCode: 'PLN' });
+    expect(first.status).toBe(202);
+    const paused = await pausedAfter(alice.userId, 3);
+
+    await env.DB.batch([
+      env.DB.prepare(
+        "CREATE TRIGGER fail_eur_insert BEFORE INSERT ON user_settings WHEN NEW.base_currency_code = 'EUR' BEGIN SELECT RAISE(ABORT, 'f'); END",
+      ),
+      env.DB.prepare(
+        "CREATE TRIGGER fail_eur_update BEFORE UPDATE ON user_settings WHEN NEW.base_currency_code = 'EUR' BEGIN SELECT RAISE(ABORT, 'f'); END",
+      ),
+    ]);
+    try {
+      expect((await put({ baseCurrencyCode: 'EUR' })).status).toBe(500);
+    } finally {
+      await env.DB.batch([
+        env.DB.prepare('DROP TRIGGER fail_eur_insert'),
+        env.DB.prepare('DROP TRIGGER fail_eur_update'),
+      ]);
+    }
+
+    expect(await recordOf(alice.userId)).toEqual(paused);
+    expect(await alarmOf(alice.userId)).not.toBeNull();
+    expect((await alice.json('/api/settings')).body).toMatchObject({
+      baseCurrencyCode: 'PLN',
+      baseCurrencyChange: { state: 'running', baseCurrencyCode: 'PLN', startedAt: first.body.startedAt },
+    });
+
+    await release();
+    await finishChange(alice.userId);
+    expect(await env.LEDGER.getByName(alice.userId).baseCurrencyChange()).toMatchObject({
+      state: 'done',
+      baseCurrencyCode: 'PLN',
+      accountsDone: 6,
+    });
+    expect(await snapshot(alice.userId)).toEqual(await fromScratch('PLN', { accounts: 6 }));
+  });
+
   it('answers the running change for the same currency, 200 once it is done, and starts one for a stored currency without a record', async () => {
     const ids = await seedLedger(alice.userId, 'al', { accounts: 3 });
     await hold(ids[1]!);
@@ -376,6 +417,39 @@ describe('the alarm', () => {
 
     expect(await env.LEDGER.getByName(name).baseCurrencyChange()).toMatchObject({ state: 'done', accountsDone: 12 });
     expect(await snapshot(name)).toEqual(await fromScratch('PLN', { accounts: 12 }));
+  });
+
+  it('leaves the next step of a change that waits on a backoff to its alarm when the object restarts', async () => {
+    const waiting = track('resume-backoff');
+    const ready = track('resume-ready');
+    const restart = async (name: string, attempts: number) => {
+      const ids = await seedLedger(name, name, { accounts: 3 });
+      await withBase(name, 'PLN');
+      const record: ChangeRecord = {
+        baseCurrencyCode: 'PLN',
+        startedAt: new Date().toISOString(),
+        state: 'running',
+        accountIds: ids,
+        accountsDone: 0,
+        skipped: 0,
+        attempts,
+      };
+      await inside(name, async (_instance, state) => {
+        await state.storage.put(CHANGE_KEY, record);
+        await state.storage.setAlarm(Date.now() + 3_600_000);
+        new LedgerDO(state, env);
+        await state.blockConcurrencyWhile(async () => {});
+      });
+    };
+    await restart(waiting, 1);
+    await restart(ready, 0);
+
+    // The step of the change with nothing waiting is the control: it shows the wait below was long enough to see one.
+    await until(
+      () => recordOf(ready),
+      (record) => (record?.accountsDone ?? 0) > 0,
+    );
+    expect(await recordOf(waiting)).toMatchObject({ accountsDone: 0, attempts: 1 });
   });
 
   it('keeps writes made between accounts, and an account created or removed meanwhile', async () => {

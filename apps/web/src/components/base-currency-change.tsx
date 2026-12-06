@@ -142,7 +142,7 @@ export function BaseCurrencyChangeAlert() {
         <div className="col-start-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="min-w-0 flex-1 basis-64">
             Converting accounts to {code} stopped at {accountsDone} of {accountsTotal}. Totals may be off until every
-            account is converted.
+            account is converted. <span>{changeErrorMessage(status.error)}</span>
             {retryError && <span className="mt-1 block">{retryError}</span>}
           </p>
           <div className="flex gap-2">
