@@ -24,7 +24,7 @@ export type ChangeBaseCurrencyResult =
 export interface ChangeRecord {
   baseCurrencyCode: string;
   startedAt: string;
-  state: 'running' | 'failed' | 'done';
+  state: BaseCurrencyChangeDto['state'];
   /** The user's accounts when the change started, ordered by id; fixed for the change. */
   accountIds: string[];
   /** Also the index of the next account. */
@@ -32,7 +32,7 @@ export interface ChangeRecord {
   skipped: number;
   /** Failed tries of the next account; 0 after a success. */
   attempts: number;
-  error?: 'revalue_failed';
+  error?: BaseCurrencyChangeDto['error'];
 }
 
 /** The identity of a change: what a step carries so it can tell that the record is still the change it belongs to. */
