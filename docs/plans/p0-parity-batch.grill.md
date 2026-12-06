@@ -79,11 +79,57 @@ Source: `docs/cloudflare-port/PARITY.md`, "Remaining P0". Out of scope: original
 
 ## Decisions
 
-None yet.
+Round 1 answers: Q3, Q4 and Q5 auto-accepted; the user answered "accept all" for the rest.
+
+1. **Planned toggle (Q1).** The "Planned" toggle is offered on create for income and expense, never for transfers. On
+   edit it shows only on a planned transaction; turning it off confirms the transaction: a future date becomes now, a
+   past date is kept. A real transaction cannot be made planned again from the form.
+2. **Exclude checkbox (Q2).** An "Exclude from statistics" checkbox, unchecked by default, on create and edit for
+   income and expense, never for transfers. `excludeFromStats` is added to the create and update bodies and the ledger
+   inputs; it moves no balance.
+3. **Row markers (Q3, auto-accepted).** Rows show a "Planned" badge and an "Excluded from statistics" marker, each an icon
+   with a text or screen-reader label, never colour alone.
+4. **Bulk note (Q4, auto-accepted).** "Set note" replaces the note on the selected rows; "Clear note" sends `null`.
+   Transfer legs are skipped and reported as skipped.
+5. **Bulk exclude and include (Q5, auto-accepted).** Two bulk bar buttons, "Exclude from statistics" and "Include in
+   statistics"; transfer legs are skipped and reported.
+6. **Filter totals (Q6).** New `GET /transactions/summary`: the list's filters without `cursor` and `limit`, returning
+   `{ count, income, expense, net, transfers }` as decimal strings in the base currency, summed with big.js in the Worker
+   over every matching row. It sums what the list shows (planned rows when shown, excluded rows, rows on excluded
+   accounts). A transfer counts once, in `transfers`, never in income, expense or net. Under a category filter a split
+   transaction counts only its share in those categories (`allocateRefAmount`). The trash view has no totals.
+7. **Selection totals (Q7).** While rows are ticked the totals cover the ticked rows only, computed in the browser with
+   big.js from the loaded rows under the Q6 rules; with nothing ticked they show the filter totals.
+8. **Placement (Q8).** One always-visible line above the table: "N transactions · Income · Expense · Net", with
+   "Transfers" only when not zero; it wraps on a phone. No popover.
+9. **Credit limit setting semantics (Q9).** When on, every account with a credit limit above 0 shows balance minus
+   limit, and ref balance minus ref credit limit: account rows in the sidebar and on the accounts page, group totals and
+   hide-zero, net worth now and its trend (the current limit subtracted on every day), and credit utilization (a
+   positive balance is available credit, so used = limit - balance). The adjust-balance panel and transaction rows keep
+   the real balance. Default off.
+10. **Storing the setting (Q10).** D1 migration adding `user_settings.include_credit_limit_in_stats INTEGER NOT NULL
+    DEFAULT 0`. `GET /settings` returns `includeCreditLimitInStats`; a new `PATCH /settings` takes
+    `{ includeCreditLimitInStats?: boolean }` and upserts that column only. The base currency stays on `PUT /settings`.
+    The field name matches upstream for backup parity.
+11. **Base currency change (Q11).** One `LedgerDO` task writes the setting and then revalues; `PUT /settings` awaits
+    it. Ledger writes queue behind it: no lock flag, no 423, no status endpoint. Saving the same currency again re-runs
+    the revalue. The Save button stays pending until it finishes. ADR-0003, pending the scout's research
+    (`docs/research/do-long-call-from-request.md`, not landed at round 2).
+12. **Writes bypassing `LedgerDO` (Q12).** `DELETE /accounts/:id` and `PATCH /accounts/:id` (metadata) go through
+    `LedgerDO`. Non-ledger writes are not ordered against a base currency change: currency list, categories, tags,
+    payees, goals, recurring rules, budgets, the new setting. Follows ADR-0001; no new ADR.
+13. **Budgets (Q13).** A base currency change is refused with 409 `base_currency_locked_by_budget` while any budget
+    assignment exists (a zero assignment is deleted, so any row counts); the settings form explains why. Two-way door,
+    no ADR.
 
 ## Rejected options
 
-None yet.
+- Upstream's Redis-style lock with 423 on mutating routes and a polled status endpoint (Q11, ADR-0003).
+- Fire-and-forget revalue in `waitUntil` (today's code) (Q11, ADR-0003).
+- Totals in a popover behind a button (Q8).
+- Converting budget amounts at the change day's rate, or leaving them unconverted (Q13).
+- Letting a bulk note reach transfer legs, as upstream does (Q4; a leg is never edited on its own).
+- Making a real transaction planned again from the form (Q1).
 
 ## Rounds asked
 
@@ -107,3 +153,21 @@ Needs outside facts (scout) for 11: whether a Durable Object RPC keeps running w
 and the wall-time limits on a Worker request awaiting a long Durable Object call.
 
 Deferred to round 2 (depends on 9): the setting's label, description and glossary term.
+
+### Round 2
+
+Facts found for round 2:
+- `revalueUser` (`apps/api/src/lib/revalue.ts`) writes one `applyRevalue` per account, so a failure part way leaves
+  some accounts revalued and others not; re-running fixes it.
+- A value without an exchange rate (a transaction's day, an account's first day, today's rate for a credit limit) is
+  counted in `skipped` and keeps its old base-currency value, i.e. stays in the previous base currency.
+- `refConverter` reads the base currency from `user_settings`, so the task must write the setting before revaluing.
+- Budget assignments of 0 are deleted (`PUT /budget/lines/:id/assignments/:month`), and there is no bulk clear: to
+  pass the Q13 check a user must zero every month of every line by hand.
+- Upstream English copy for the setting: label "Include credit limits in balance", description saying limits are
+  subtracted from balances to show the actual financial position instead of available credit.
+
+1. Credit limit setting: glossary term, label and description.
+2. A failed revalue: response and form state.
+3. Values without an exchange rate after a change.
+4. How a user with budgets gets past the 409.

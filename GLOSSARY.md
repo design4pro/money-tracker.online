@@ -35,6 +35,10 @@ A transaction that is neither planned nor trashed; only real transactions move a
 A transaction recorded ahead of time that does not move the balance until the user confirms it.
 _Avoid_: Scheduled, pending
 
+**Confirm**:
+To turn a planned transaction into a real one once the money has moved; a future date becomes today, a past date is
+kept. A real transaction is never made planned again.
+
 **Trash**:
 Where a deleted transaction goes; it stops moving the balance and can be restored.
 _Avoid_: Deleted (for a transaction that can still be restored)
@@ -79,6 +83,11 @@ A transaction's amount in the base currency, priced at the exchange rate of the 
 **Revalue**:
 Re-expressing every account and transaction in a new base currency after the user changed it.
 
+**Base currency change**:
+Switching the base currency and revaluing the whole ledger as one step; every change to the ledger waits until it has
+finished. Budget amounts are in the base currency, so the change is refused while the user has any.
+_Avoid_: Base currency lock
+
 ## Imports
 
 **Import batch**:
@@ -91,3 +100,9 @@ them that is not trashed yet to the trash, including ones edited since.
 The income, expense and net worth figures the app reports, in the base currency: real transactions that are not
 transfers and not excluded from statistics, on accounts that are not excluded from statistics.
 _Avoid_: Stats (in user-facing text), analytics (for the figures themselves)
+
+**List summary**:
+The count, income, expense, net and transfers of the transactions a list shows, or of the rows ticked in it, in the
+base currency. It describes the list, so planned and excluded transactions count when the list shows them; a transfer
+counts once, as a transfer.
+_Avoid_: Statistics, totals
