@@ -2694,6 +2694,19 @@ describe('analytics', () => {
     expect(body.netWorth).toBe('100');
   });
 
+  it('counts a real transaction dated after today in the net worth only from its day', async () => {
+    const account = await createAccount(alice, { initialBalance: '100', refInitialBalance: '100' });
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
+    await post(alice, income(account.id, '50', day(-1)));
+    await post(alice, expense(account.id, '30', day(2)));
+
+    const body = await overview(alice, `?month=${day(0).slice(0, 7)}&months=2`);
+    expect(body.netWorth).toBe('150');
+    expect(body.netWorthTrend.at(-1).netWorth).toBe('150');
+    // The account's own balance still includes the later transaction.
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.refCurrentBalance).toBe('120');
+  });
+
   it('counts only real money movement and leaves out excluded accounts', async () => {
     const account = await createAccount(alice, { initialBalance: '100' });
     const hidden = await createAccount(alice, { name: 'Hidden', initialBalance: '100' });

@@ -159,7 +159,10 @@ export interface MonthFlowDto {
 export interface OverviewDto {
   month: string;
   currencyCode: string | null;
-  /** Sum of the base-currency balances of accounts that are not excluded from statistics. */
+  /**
+   * Net worth today: the base-currency balance history at the end of today (UTC), summed over the accounts counted
+   * in statistics. A real transaction dated later counts from its day.
+   */
   netWorth: string;
   totals: MonthFlowDto;
   /** Net spending (expenses minus refunds) per category in the month, largest first; positive amounts only. */
