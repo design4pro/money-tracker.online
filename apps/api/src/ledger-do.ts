@@ -55,7 +55,7 @@ import { recordOccurrences } from './lib/recurring';
 import { accountCurrency, computeRefAmount, refConverter, refConverterInBase } from './lib/ref-amount';
 import { restoreStatements, type ParsedBackup } from './lib/restore';
 import { revalueAccount } from './lib/revalue';
-import { buildSampleBackup, MissingRateError, SAMPLE_BASE_CURRENCY } from './lib/sample-data';
+import { buildSampleBackup, MissingRateError, SAMPLE_BASE_CURRENCY, seededIds } from './lib/sample-data';
 import { hasSplits, replaceSplits, type ReplaceSplitsResult, type SplitInput } from './lib/splits';
 import { deleteUserData } from './lib/user-data';
 
@@ -631,13 +631,14 @@ export class LedgerDO extends DurableObject<Bindings> {
    * Fills a user who has no accounts and no transactions with the sample ledger (`buildSampleBackup`) through the
    * same atomic restore, so the ledger gets all of it or nothing. The document is built inside the queue and priced
    * with the stored exchange rates, which must reach back over the whole history: without them nothing is written
-   * and the result says `missing_rates`.
+   * and the result says `missing_rates`. Ids are random unless an `idSalt` is given, which makes them repeat (see
+   * `seededIds`); a second ledger with the same salt in one database is refused as a `restore_conflict`.
    */
-  seedSampleData(input: { today: string; seed: number }): Promise<SeedSampleDataResult> {
+  seedSampleData(input: { today: string; seed: number; idSalt?: string }): Promise<SeedSampleDataResult> {
     return this.#serial(() => this.#seed(input));
   }
 
-  async #seed(input: { today: string; seed: number }): Promise<SeedSampleDataResult> {
+  async #seed(input: { today: string; seed: number; idSalt?: string }): Promise<SeedSampleDataResult> {
     const converter = await refConverterInBase(
       getDb(this.env.DB),
       { baseCode: SAMPLE_BASE_CURRENCY, decimals: 2 },
@@ -649,7 +650,10 @@ export class LedgerDO extends DurableObject<Bindings> {
       backup = await buildSampleBackup({
         today: input.today,
         seed: input.seed,
-        newId: () => crypto.randomUUID().replaceAll('-', ''),
+        newId:
+          input.idSalt === undefined
+            ? () => crypto.randomUUID().replaceAll('-', '')
+            : seededIds(input.seed, input.idSalt),
         convert: (p) => converter.convert(p),
       });
     } catch (error) {

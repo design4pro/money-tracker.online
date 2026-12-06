@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readPreferences } from '@mt/shared/preferences';
 
-import { buildSampleBackup, MissingRateError, type SampleDataOptions } from '../src/lib/sample-data';
+import { buildSampleBackup, MissingRateError, seededIds, type SampleDataOptions } from '../src/lib/sample-data';
 
 const TODAY = '2026-12-06';
 
@@ -40,6 +40,13 @@ describe('buildSampleBackup', () => {
     const second = await idsOf();
     expect(new Set(first).size).toBe(first.length);
     expect(first.filter((id) => second.includes(id))).toEqual([]);
+  });
+
+  it('gives every transaction its own time, so no list order depends on ids', async () => {
+    const backup = await build({ newId: () => crypto.randomUUID().replaceAll('-', '') });
+    const times = rows(backup, 'transactions').map((tx) => (tx.time as Date).toISOString());
+    expect(new Set(times).size).toBe(times.length);
+    for (const time of times) expect(time).toMatch(/T12:[0-5]\d:00\.000Z$/);
   });
 
   it('states for each account the balance its real transactions add up to', async () => {
@@ -187,5 +194,27 @@ describe('buildSampleBackup', () => {
     await expect(build({ convert: async ({ currencyCode }) => (currencyCode === 'PLN' ? null : '1') })).rejects.toThrow(
       MissingRateError,
     );
+  });
+});
+
+describe('seededIds', () => {
+  const take = (next: () => string, n: number) => Array.from({ length: n }, next);
+
+  it('repeats the same ids for the same seed and salt, and other ids for another seed or salt', () => {
+    expect(take(seededIds(1, 'a'), 50)).toEqual(take(seededIds(1, 'a'), 50));
+    expect(take(seededIds(1, 'a'), 5)).not.toEqual(take(seededIds(2, 'a'), 5));
+    expect(take(seededIds(1, 'a'), 5)).not.toEqual(take(seededIds(1, 'b'), 5));
+  });
+
+  it('gives 32 hex characters, like a UUID without dashes, and never the same id twice', () => {
+    const ids = take(seededIds(1, 'a'), 20_000);
+    for (const id of ids.slice(0, 100)) expect(id).toMatch(/^[0-9a-f]{32}$/);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('makes a whole sample document that is identical on every build', async () => {
+    const withIds = (salt: string) => build({ newId: seededIds(7, salt) });
+    expect(await withIds('x')).toEqual(await withIds('x'));
+    expect(await withIds('x')).not.toEqual(await withIds('y'));
   });
 });

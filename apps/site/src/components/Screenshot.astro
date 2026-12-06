@@ -1,0 +1,43 @@
+---
+import type { ImageMetadata } from 'astro';
+
+import { screenshotFile } from '~/content/home';
+
+interface Props {
+  /** Stem of the files in src/assets/screenshots: `<name>-<light|dark>-<desktop|mobile>.webp`. */
+  name: string;
+  alt: string;
+}
+
+const { name, alt } = Astro.props;
+const files = import.meta.glob<ImageMetadata>('../assets/screenshots/*.webp', { eager: true, import: 'default' });
+const find = (scheme: 'light' | 'dark', size: 'desktop' | 'mobile'): ImageMetadata => {
+  const file = screenshotFile(name, scheme, size);
+  const image = files[`../assets/screenshots/${file}`];
+  if (!image) throw new Error(`Missing screenshot ${file}; run pnpm -F @mt/site screenshots`);
+  return image;
+};
+const light = find('light', 'desktop');
+const sources = [
+  { media: '(max-width: 639px) and (prefers-color-scheme: dark)', image: find('dark', 'mobile') },
+  { media: '(max-width: 639px)', image: find('light', 'mobile') },
+  { media: '(prefers-color-scheme: dark)', image: find('dark', 'desktop') },
+];
+---
+
+<picture>
+  {
+    sources.map(({ media, image }) => (
+      <source media={media} srcset={image.src} width={image.width} height={image.height} type="image/webp" />
+    ))
+  }
+  <img
+    src={light.src}
+    width={light.width}
+    height={light.height}
+    alt={alt}
+    loading="lazy"
+    decoding="async"
+    class="h-auto w-full rounded-lg ring ring-border"
+  />
+</picture>

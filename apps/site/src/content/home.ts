@@ -18,6 +18,32 @@ export const hero = {
   badges: ['AGPL-3.0', 'Self-hosted'],
 };
 
+/** File name of a screenshot in src/assets/screenshots, written by `pnpm -F @mt/site screenshots`. */
+export function screenshotFile(name: string, scheme: 'light' | 'dark', size: 'desktop' | 'mobile'): string {
+  return `${name}-${scheme}-${size}.webp`;
+}
+
+/**
+ * Feature sections with a screenshot of the app seeded with the sample data (a fixed day, 31 December 2026). Amounts in
+ * the copy follow the app's money format: ISO code first, a minus sign for money going out.
+ */
+export const showcase: { id: string; title: string; text: string; image: string; alt: string }[] = [
+  {
+    id: 'own-and-owe',
+    title: 'Everything you own and owe.',
+    text: 'Accounts in several currencies sit in one list, and on a wide screen in a tree grouped by type. Net worth adds them up in your base currency: a EUR credit card and a PLN wallet count next to USD savings. In the sample ledger, net worth is USD 65,579.45, and the Travel card owes −EUR 719.82.',
+    image: 'overview',
+    alt: 'The accounts of a sample ledger, with balances in three currencies: Cash wallet PLN 1,061.85, Everyday account USD 36,047.64, Savings USD 28,502.49 and Travel card −EUR 719.82. On a wide screen the dashboard also shows Net worth, USD 65,579.45, beside the account tree grouped into Cash, Current accounts, Credit cards and Savings.',
+  },
+  {
+    id: 'where-it-goes',
+    title: 'See where it goes.',
+    text: 'Expenses structure splits the month by category, Cash flow sets income against spending, and the Categories watchlist follows the ones you choose over six months. In December 2026 the sample ledger spent USD 3,332.77 and saved 27.8% of its income.',
+    image: 'spending',
+    alt: 'Expenses structure for December 2026: a ring chart and a category list totalling USD 3,332.77, led by Housing / Rent at USD 1,450.00. On a wide screen it sits next to Cash flow, with income and expense bars for six months, and above Categories watchlist, which lists six categories with a trend line each.',
+  },
+];
+
 export type IconName = 'globe' | 'wallet' | 'target' | 'repeat';
 export const features: { icon: IconName; title: string; text: string }[] = [
   {

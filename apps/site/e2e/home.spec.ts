@@ -157,6 +157,74 @@ test.describe('MCP', () => {
   });
 });
 
+test.describe('feature screenshots', () => {
+  const headings = ['Everything you own and owe.', 'See where it goes.'];
+
+  test('both feature sections are present and the four cards stay as a compact grid after them', async ({ page }) => {
+    await page.goto('/');
+    for (const name of headings) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+    const order = await page.locator('main h2').allTextContents();
+    expect(order.indexOf(headings[1])).toBeLessThan(order.indexOf('Everything you need to stay on top.'));
+    await expect(page.getByRole('heading', { level: 3, name: 'Multi-currency' })).toBeVisible();
+  });
+
+  test('every screenshot has alt text, explicit size and lazy loading', async ({ page }) => {
+    await page.goto('/');
+    const images = await page.locator('picture img').all();
+    expect(images).toHaveLength(headings.length);
+    for (const image of images) {
+      expect(((await image.getAttribute('alt')) ?? '').length).toBeGreaterThan(40);
+      expect(Number(await image.getAttribute('width'))).toBeGreaterThan(0);
+      expect(Number(await image.getAttribute('height'))).toBeGreaterThan(0);
+      await expect(image).toHaveAttribute('loading', 'lazy');
+    }
+    // Every source states its own size too, so a swap to the phone or dark image keeps the reserved space.
+    for (const source of await page.locator('picture source').all()) {
+      expect(Number(await source.getAttribute('width'))).toBeGreaterThan(0);
+      expect(Number(await source.getAttribute('height'))).toBeGreaterThan(0);
+    }
+  });
+
+  const variants = [
+    { scheme: 'light', width: 1280, expected: 'light-desktop' },
+    { scheme: 'dark', width: 1280, expected: 'dark-desktop' },
+    { scheme: 'light', width: 375, expected: 'light-mobile' },
+    { scheme: 'dark', width: 375, expected: 'dark-mobile' },
+  ] as const;
+  for (const { scheme, width, expected } of variants) {
+    test(`serves the ${expected} image (${scheme}, ${width} px)`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      for (const image of await page.locator('picture img').all()) {
+        await image.scrollIntoViewIfNeeded();
+        await expect
+          .poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
+          .toBe(true);
+        expect(await image.evaluate((el: HTMLImageElement) => el.currentSrc)).toContain(expected);
+      }
+    });
+  }
+
+  test('loading the screenshots does not shift the layout', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { shift: number };
+      w.shift = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
+          if (!entry.hadRecentInput) w.shift += entry.value;
+        }
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    await page.goto('/');
+    for (const image of await page.locator('picture img').all()) {
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete)).toBe(true);
+    }
+    expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.01);
+  });
+});
+
 test.describe('open source', () => {
   test('shows the license and the orange Deploy to Cloudflare button, with or without repository figures', async ({
     page,
