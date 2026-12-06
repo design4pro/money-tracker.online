@@ -32,6 +32,7 @@ import {
 
 import type { Bindings } from './env';
 import { createAccount, type CreateAccountInput } from './lib/accounts';
+import { changeBaseCurrency, type ChangeBaseCurrencyInput, type ChangeBaseCurrencyResult } from './lib/base-currency';
 import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
 import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
@@ -130,6 +131,17 @@ export class LedgerDO extends DurableObject<Bindings> {
   /** Re-expresses every account in the current base currency; call it after the base currency changed. */
   revalue(): Promise<RevalueResult> {
     return this.#serial(() => revalueUser(getDb(this.env.DB), this.env.DB, this.#userId()));
+  }
+
+  /**
+   * Saves the base currency and revalues every account as one task (see `changeBaseCurrency`); every other write
+   * queues behind it. The same promise goes to `ctx.waitUntil`, so with `durable_object_io_tasks_prevent_eviction`
+   * the object stays in memory until the task settles, whether or not the caller is still connected.
+   */
+  changeBaseCurrency(input: ChangeBaseCurrencyInput): Promise<ChangeBaseCurrencyResult> {
+    const task = this.#serial(() => changeBaseCurrency(getDb(this.env.DB), this.env.DB, this.#userId(), input));
+    this.ctx.waitUntil(task);
+    return task;
   }
 
   /**

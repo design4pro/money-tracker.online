@@ -636,6 +636,77 @@ describe('BaseCurrencyForm', () => {
     expect(onSaved).toHaveBeenCalled();
     expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
   });
+
+  it('stays pending until the change has finished', async () => {
+    let finish: (value: unknown) => void = () => {};
+    apiSend.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={vi.fn()} />);
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    finish({ baseCurrencyCode: 'EUR', accounts: 1, skipped: 0 });
+    await screen.findByRole('status');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('warns when values had no exchange rate', async () => {
+    apiSend.mockResolvedValue({ baseCurrencyCode: 'EUR', accounts: 2, skipped: 3 });
+    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={vi.fn()} />);
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(
+        '3 values had no exchange rate for their day and keep their previous base-currency value.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('asks before clearing budget amounts and resends with the confirmation', async () => {
+    apiSend
+      .mockRejectedValueOnce(new ApiError('conflict', 409, 'base_currency_locked_by_budget', { count: 4 }))
+      .mockResolvedValueOnce({ baseCurrencyCode: 'EUR', accounts: 1, skipped: 0 });
+    const onSaved = vi.fn();
+    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={onSaved} />);
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'Changing the base currency clears all 4 budget amounts. Budget lines and their categories are kept.',
+    );
+    expect(onSaved).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change base currency' }));
+    expect(apiSend).toHaveBeenLastCalledWith('PUT', '/api/settings', {
+      baseCurrencyCode: 'EUR',
+      clearBudgetAmounts: true,
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
+    expect(onSaved).toHaveBeenCalled();
+  });
+
+  it('sends nothing more when the confirmation is cancelled', async () => {
+    apiSend.mockRejectedValueOnce(new ApiError('conflict', 409, 'base_currency_locked_by_budget', { count: 1 }));
+    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={vi.fn()} />);
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(apiSend).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says the currency was saved when the revalue failed, and refreshes the page data', async () => {
+    apiSend.mockRejectedValueOnce(new ApiError('Request failed (500)', 500, 'revalue_failed'));
+    const onSaved = vi.fn();
+    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={onSaved} />);
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(
+        'Your base currency was saved, but some values were not converted. Save again to finish.',
+      ),
+    ).toBeInTheDocument();
+    expect(onSaved).toHaveBeenCalled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
 });
 
 describe('CategoriesPanel', () => {

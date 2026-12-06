@@ -61,6 +61,8 @@ test('production public origins, custom domains and internal API target agree', 
 
 test('staging remains isolated with its existing names, resources, origins and routes', () => {
   assert.deepEqual(api.env.staging, {
+    compatibility_flags: ['nodejs_compat', 'durable_object_io_tasks_prevent_eviction'],
+    limits: { cpu_ms: 300000 },
     triggers: { crons: [] },
     vars: {
       BASE_URL: 'https://staging.money-tracker.online',

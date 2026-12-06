@@ -114,6 +114,56 @@ describe('currencies and settings', () => {
     expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'ZZZ' } })).status).toBe(422);
   });
 
+  it('answers a base currency change with the revalue counts and keeps the setting when it fails', async () => {
+    const put = (body: Record<string, unknown>) => alice.json('/api/settings', { method: 'PUT', body });
+    expect((await put({ baseCurrencyCode: 'PLN' })).body).toEqual({ baseCurrencyCode: 'PLN', accounts: 0, skipped: 0 });
+    await env.DB.prepare(
+      "CREATE TRIGGER fail_revalue BEFORE UPDATE ON accounts BEGIN SELECT RAISE(ABORT, 'forced'); END",
+    ).run();
+    await env.DB.prepare(
+      "INSERT INTO accounts (id, user_id, name, currency_code) VALUES ('fa', (SELECT id FROM user WHERE email = ?), 'x', 'USD')",
+    )
+      .bind('alice@example.com')
+      .run();
+    try {
+      const failed = await put({ baseCurrencyCode: 'USD' });
+      expect(failed.status).toBe(500);
+      expect(failed.body).toEqual({ error: 'revalue_failed' });
+    } finally {
+      await env.DB.prepare('DROP TRIGGER fail_revalue').run();
+    }
+    expect((await alice.json('/api/settings')).body).toMatchObject({ baseCurrencyCode: 'USD' });
+    expect((await put({ baseCurrencyCode: 'USD' })).status).toBe(200);
+  });
+
+  it('refuses a base currency change while a budget amount exists unless asked to clear it', async () => {
+    const put = (body: Record<string, unknown>) => alice.json('/api/settings', { method: 'PUT', body });
+    await put({ baseCurrencyCode: 'USD' });
+    const line = await alice.json<{ id: string }>('/api/budget/lines', {
+      method: 'POST',
+      body: { name: 'Food', categoryIds: [] },
+    });
+    const { body: budget } = await alice.json<{ month: string }>('/api/budget');
+    await alice.json(`/api/budget/lines/${line.body.id}/assignments/${budget.month}`, {
+      method: 'PUT',
+      body: { amount: '40' },
+    });
+
+    const locked = await put({ baseCurrencyCode: 'PLN' });
+    expect(locked.status).toBe(409);
+    expect(locked.body).toEqual({ error: 'base_currency_locked_by_budget', count: 1 });
+    expect((await alice.json('/api/settings')).body).toMatchObject({ baseCurrencyCode: 'USD' });
+    // Saving the same currency is never refused.
+    expect((await put({ baseCurrencyCode: 'USD' })).status).toBe(200);
+
+    const cleared = await put({ baseCurrencyCode: 'PLN', clearBudgetAmounts: true });
+    expect(cleared.status).toBe(200);
+    const assignments = await env.DB.prepare('SELECT COUNT(*) n FROM budget_assignments').first<{ n: number }>();
+    expect(assignments!.n).toBe(0);
+    const lines = await env.DB.prepare('SELECT COUNT(*) n FROM budget_lines').first<{ n: number }>();
+    expect(lines!.n).toBe(1);
+  });
+
   it('stores whether credit limits are subtracted per user without touching the base currency', async () => {
     const patch = (client: Client, body: Record<string, unknown>) =>
       client.json('/api/settings', { method: 'PATCH', body });
