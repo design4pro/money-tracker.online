@@ -130,9 +130,9 @@ A category's expenses less its refunds in a month, in the base currency, never b
 _Avoid_: Spending (when refunds matter), expenses
 
 **Watched categories**:
-The categories the dashboard's watchlist follows month by month: one to twenty, in the order the user chose them, and
-one of their preferences. Until the user chooses their own, or once none of the ones they chose exists any more, the
-server picks the five root categories with the most net spending over the last six months.
+The categories the dashboard's watchlist follows month by month: one to twenty, shown in the order of the category
+list, and one of the user's preferences. Until the user chooses their own, or once none of the ones they chose exists
+any more, the server picks the five root categories with the most net spending over the last six months.
 
 ## Settings and preferences
 

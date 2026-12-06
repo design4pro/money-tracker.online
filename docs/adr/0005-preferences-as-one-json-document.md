@@ -17,8 +17,17 @@ The document is read and written as a whole of top-level keys:
 - `PATCH /settings/preferences` replaces each top-level key it is sent, whole; `null` removes the key so it reads as
   its default; keys not sent are untouched; concurrent writes to different keys both land, and the last write to one
   key wins. The response is the full document with defaults filled in.
-- Writes are strict: an unknown key, a bad value or a body over 16 KB is refused with 422. Reads are lenient per key:
-  a stored key that no longer parses reads as its default, and the other keys are kept.
+- A write is one D1 upsert: `json_set` for each key sent with a value and `json_remove` for each key sent as `null`,
+  applied to the stored document, or to `{}` when the stored text is not valid JSON, so one corrupt document heals
+  on the next write instead of making every write fail. `RETURNING preferences` goes through the lenient read to
+  build the response. No read-modify-write in the Worker, so there is no window for a lost update.
+- Writes are strict: an unknown key or a bad value is refused with 422, a body over 16 KB with 413. Reads are lenient
+  per key: a stored key that no longer parses reads as its default, and the other keys are kept.
+- The stored document is held under 16 KB by the per-key limits, not by a check at write time: a unit test proves the
+  largest allowed values of every key together stay under 16 KB.
+- Backup exports the document as a JSON object. Restore is lenient: valid keys are kept, invalid ones dropped, and a
+  value that is not an object or is over 16 KB is stored as `{}`. A backup is never rejected because of its
+  preferences, and the backup version does not change.
 - There is no version number. Keys are only ever added; a key whose meaning changes gets a new name.
 - A read never creates a row. A user without a row, or without a key, reads the defaults.
 - Ids inside a preference (such as category ids) are not cleaned up when their target is deleted; whoever reads them
@@ -37,6 +46,9 @@ The document is read and written as a whole of top-level keys:
 - **Upstream's single deep-merged JSONB `settings`.** Rejected: deep merge makes "reset this nested value" and
   "remove an array item" ambiguous, and upstream mixes figure-changing settings into the same blob. Here only
   top-level keys merge, and settings stay typed.
+- **Read-modify-write in the Worker.** Rejected: two concurrent writes to different keys could lose one of them,
+  which the per-key promise rules out.
+- **Strict restore of preferences.** Rejected: a display-only choice is not worth failing a whole backup restore for.
 - **Keep preferences in the browser.** Rejected: watched categories and the dashboard layout are meant to follow the
   user to every device.
 

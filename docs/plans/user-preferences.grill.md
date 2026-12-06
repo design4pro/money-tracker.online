@@ -41,6 +41,9 @@ Task branch: `feat/user-preferences`. Sources: `docs/plans/moneymatter-gap-roadm
 - `validate()` (`apps/api/src/lib/validation.ts`) answers 422 `validation_error`. There is no request body limit in
   the API today.
 - The dashboard loader already fetches `GET /settings`; the watchlist is fetched with `categoryIds` only when given.
+- The watchlist response lists the resolved ids in `categories[].categoryId` with `selection`, so the page already
+  holds the current watched list. `topRoots` ranks every root with spending, archived and `internal` ones included, so
+  the top 5 can hold a category the picker would not offer.
 
 ## Decisions
 
@@ -62,8 +65,31 @@ Task branch: `feat/user-preferences`. Sources: `docs/plans/moneymatter-gap-roadm
    keys come with 2.7 and 2.8. (user)
 11. The request body and the stored document are each capped at 16 KB of JSON, plus per-key limits. (user)
 
-ADR-0005 records 1 to 8 and 11: hard to reverse (data would need migrating out of the JSON), surprising beside typed
-columns, and chosen over typed columns and a key-value table.
+12. The watchlist endpoint reads `preferences.watchedCategoryIds` itself and drops ids that no longer exist; when
+    nothing is chosen or none of the chosen is left it returns the top 5 roots with `selection: 'top'`. The
+    `categoryIds` query parameter is removed. (user)
+13. Preferences are read with a separate `GET /settings/preferences`, every key filled with its default, never creating
+    a row; `GET /settings` is unchanged. (auto-accepted)
+14. A write checks `watchedCategoryIds` for shape only: 1 to 20 unique non-empty strings of at most 64 characters, order
+    kept; an empty list is refused with 422. Existence and ownership are not checked on write; unknown ids are dropped
+    on read. (auto-accepted)
+15. The write is one D1 upsert built with `json_set` (keys sent with a value) and `json_remove` (keys sent as `null`),
+    applied to `CASE WHEN json_valid(preferences) THEN preferences ELSE '{}' END`, so a corrupt stored document heals
+    to `{}`; `RETURNING preferences` is passed through the lenient read for the response. A request body over 16 KB is
+    refused with 413. The stored document stays under 16 KB through the per-key limits, held by a unit test that the
+    largest allowed values of all keys together stay under 16 KB. (user)
+16. Backup exports `settings.preferences` as a JSON object. Restore keeps the keys that are valid and drops the invalid
+    ones, and stores `{}` when the value is not an object or is over 16 KB; a backup is never rejected because of its
+    preferences. `BACKUP_VERSION` stays 1 and ids are not remapped. (user)
+17. The watchlist widget gets a "Choose categories" header action that opens a dialog with a checkbox tree of the
+    unarchived, non-internal categories (roots and children); a category already watched but archived stays listed and
+    ticked. At most 20 can be ticked, enforced in the UI. The choice is saved in tree order, with no reordering. A
+    parent and its child both ticked keep the 2.5 roll-up (the child's spending stays on the child's row). Save and
+    Cancel; "Reset to top categories" shows only when `selection` is `chosen` and sends `null`. The designer owns the
+    visuals. (user)
+
+ADR-0005 records 1 to 8, 11, 15 and 16: hard to reverse (data would need migrating out of the JSON), surprising beside
+typed columns, and chosen over typed columns and a key-value table.
 
 ## Rejected options
 
@@ -74,13 +100,20 @@ columns, and chosen over typed columns and a key-value table.
 - A version number with migrations on read (Q7).
 - Pruning ids from preferences when a category is deleted (Q8).
 - Shipping only the key without a picker, or the layout and FIRE keys now (Q9, Q10).
+- The web client reading the preference and passing `categoryIds` to the watchlist (R2 Q1): two round trips and two
+  places that resolve the fallback.
+- Preferences inside `GET /settings` (R2 Q2).
+- Checking that watched ids exist and belong to the user on write (R2 Q3): a later delete makes them stale anyway.
+- Read-modify-write in the Worker, and 422 for an oversized body (R2 Q4).
+- Rejecting a backup with invalid preferences, or bumping `BACKUP_VERSION` (R2 Q5).
+- A roots-only picker, and drag-to-reorder (R2 Q6).
 
 ## Shared language
 
 - **Preferences** and **Settings** added to `GLOSSARY.md` (section "Settings and preferences"); per-browser choices
   are described there as neither.
-- **Watched categories** sharpened: one to twenty, in the user's order, a preference, top 5 when none is chosen or none
-  of the chosen exists any more.
+- **Watched categories** sharpened: one to twenty, in the order of the category list, a preference, top 5 when none is
+  chosen or none of the chosen exists any more.
 
 ## Rounds
 
@@ -97,12 +130,18 @@ columns, and chosen over typed columns and a key-value table.
 9. + 10. Scope and watched categories. User: "Key + picker (Recommended)".
 11. Limits. User: "16 KB cap (Recommended)".
 
-### Round 2 (asked)
+### Round 2 (answered)
 
-1. Where watched categories are resolved, and the all-stale fallback.
-2. Read endpoint: `GET /settings/preferences`, `GET /settings` unchanged.
-3. What a write checks in `watchedCategoryIds`.
-4. The atomic per-key write in D1 and how the 16 KB caps are enforced.
-5. Backup and restore of preferences.
-6. Which categories the picker offers, and in what order they are saved.
-7. Where the picker lives and how it saves.
+1. Where watched categories are resolved, and the all-stale fallback. User: "Server reads pref (Recommended)".
+2. Read endpoint: `GET /settings/preferences`, `GET /settings` unchanged. Yes. (auto-accepted)
+3. What a write checks in `watchedCategoryIds`. Yes. (auto-accepted)
+4. The atomic per-key write in D1 and how the 16 KB caps are enforced. User: "As proposed (Recommended)".
+5. Backup and restore of preferences. User: "Lenient restore (Recommended)".
+6. + 7. Which categories the picker offers, their saved order, where the picker lives and how it saves. User: "As
+   proposed (Recommended)".
+
+### Round 3 (asked)
+
+1. What the dialog starts with ticked, and when Save is enabled.
+2. Where the dialog gets its data, and what happens after Save.
+3. Whether `GET /settings/preferences` filters stale ids.
