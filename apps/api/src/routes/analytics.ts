@@ -4,9 +4,10 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
-import { MONTH_PATTERN, monthBounds, type MonthFlowDto, type OverviewDto } from '@mt/shared';
+import { MONTH_PATTERN, monthBounds, monthsEndingAt, type MonthFlowDto, type OverviewDto } from '@mt/shared';
 
 import type { AppEnv } from '../env';
+import { netByCategory } from '../lib/category-spending';
 import { getDb } from '../lib/db';
 import { dailyNetWorth, netWorthAt } from '../lib/net-worth';
 import { countedTransactions } from '../lib/stats';
@@ -24,15 +25,6 @@ const query = z.object({
 
 /** `YYYY-MM` of the time, in UTC like the month boundaries. */
 const monthOf = (time: Date) => time.toISOString().slice(0, 7);
-
-/** The `count` months ending at `month`, oldest first. */
-function monthsEndingAt(month: string, count: number): string[] {
-  const [year, mon] = month.split('-').map(Number) as [number, number];
-  return Array.from({ length: count }, (_, i) => {
-    const index = year * 12 + (mon - 1) - (count - 1 - i);
-    return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
-  });
-}
 
 export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', validate('query', query), async (c) => {
   const db = getDb(c.env.DB);
@@ -78,19 +70,13 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
   const flow = new Map<string, { income: Big; expense: Big }>(
     trendMonths.map((m) => [m, { income: new Big(0), expense: new Big(0) }]),
   );
-  const byCategory = new Map<string | null, Big>();
   for (const row of rows) {
     const bucket = flow.get(monthOf(row.time))!;
     const amount = new Big(row.refAmount);
     if (row.type === 'income') bucket.income = bucket.income.plus(amount);
     else bucket.expense = bucket.expense.plus(amount);
-    // Income only offsets spending as a refund in a category; income without a category (a salary) is not one.
-    const refundWithoutCategory = row.type === 'income' && row.categoryId === null;
-    if (monthOf(row.time) === month && !refundWithoutCategory) {
-      const signed = row.type === 'expense' ? amount : amount.times(-1);
-      byCategory.set(row.categoryId, (byCategory.get(row.categoryId) ?? new Big(0)).plus(signed));
-    }
   }
+  const byCategory = netByCategory(rows.filter((row) => monthOf(row.time) === month));
 
   const toDto = (m: string): MonthFlowDto => {
     const { income, expense } = flow.get(m)!;

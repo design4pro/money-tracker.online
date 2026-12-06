@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { lineForCategory, MONTH_PATTERN, monthBounds, type CategoryNode } from '../src';
+import { lineForCategory, MONTH_PATTERN, monthBounds, monthsEndingAt, type CategoryNode } from '../src';
 
 const node = (id: string, parentId: string | null = null): CategoryNode => ({ id, parentId, type: 'custom' });
 const tree = [node('food'), node('cafe', 'food'), node('latte', 'cafe'), node('fun')];
@@ -39,5 +39,17 @@ describe('lineForCategory', () => {
   it('is null without a claiming line or a category', () => {
     expect(lineForCategory('fun', tree, lines)).toBeNull();
     expect(lineForCategory(null, tree, lines)).toBeNull();
+  });
+});
+
+describe('monthsEndingAt', () => {
+  it('lists the months oldest first, ending at the given one', () => {
+    expect(monthsEndingAt('2026-03', 3)).toEqual(['2026-01', '2026-02', '2026-03']);
+    expect(monthsEndingAt('2026-03', 1)).toEqual(['2026-03']);
+  });
+
+  it('crosses a year boundary in both directions', () => {
+    expect(monthsEndingAt('2026-02', 4)).toEqual(['2025-11', '2025-12', '2026-01', '2026-02']);
+    expect(monthsEndingAt('2026-12', 2)).toEqual(['2026-11', '2026-12']);
   });
 });

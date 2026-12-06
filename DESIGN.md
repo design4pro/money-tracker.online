@@ -342,6 +342,8 @@ Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pi
 
 **The Chart Text Rule.** Every chart has a table or list with the same figures beside it, and every progress bar prints its figure as text. This is what allows chart colours below 3:1.
 
+A second exception: the Categories watchlist's sparklines (Dashboard). A sparkline is a 6rem by 2rem line with no axes, scaled from 0 to its own largest month, so it shows a shape, not a size. Its figures are not beside it as a table; instead each month's amount is in the tooltip on hover (through `Money`) and in a list that only screen readers get ("{category} by month"), and the row prints this month's amount and the change against last month as text. The chart is a named image ("{category}, last 6 months") and not a Tab stop. The line stays drawn while amounts are hidden: a shape reveals no amount, and the row's amount is masked. Its stroke is `chart-1`.
+
 One exception: the Dashboard's Recurring widget lists at most 5 payments, because a daily rule would give it 31 rows, so a day past those 5 has no figure printed beside the strip. What it does instead: the last row ("{k} more on Recurring", "through {date}") states how many payments are left out and their sum going out (and coming in, when not 0), so the headline and the table add up to the strip's total; each day's figure is in the bar's tooltip on hover and in a list after the chart that only screen readers get ("Going out by day": the date, the amount through `Money`, and "overdue" or "due soon"); and the link leads to the page that lists every payment. A keyboard user who sees the screen reads those days on the Recurring page, since the chart is not a Tab stop. So the strip's bars reach 3:1 (see Chart). A progress bar whose share is hidden (Hide amounts) prints nothing, and is drawn empty, so the rule holds there too.
 
 ## Typography
@@ -393,14 +395,14 @@ The content area fills the width next to the sidebar, with no maximum and no cen
 
 **Grids.** Grid tracks that hold text use `minmax(0, 1fr)`, and grid or flex children that hold long text get `min-w-0`. Without these, a long name or a nowrap amount widens the whole page and it scrolls sideways.
 
-The dashboard's widget grid (`components/dashboard/dashboard-grid.tsx`) is sized by the content width, not the window, so a resized sidebar changes it too. It is a named container (`@container/dashboard`) with `gap-4`: 1 column, 2 from 48rem (`@3xl`), 3 from 72rem (`@6xl`) and 4 from 120rem. A 1280px window has 2, a 1920px window 3 and a 2560px window 4. Three columns at 1280px would leave each card about 290px, too narrow for a table and 11-digit amounts. Each widget's place comes from one list, `DASHBOARD_LAYOUT`, so a new widget adds one row to it. Cash flow is the tallest widget (a row per month, all twelve at 12M), so from 2 columns it takes the last column and two rows, and the others fill the columns beside it. DOM order is reading order: Net worth (NW), Latest transactions (LT), Cash flow (CF), Expenses structure (ES), Recurring (RC), Budget (BU), Goals (GO), Credit utilization (CU), Balance trend (BT).
+The dashboard's widget grid (`components/dashboard/dashboard-grid.tsx`) is sized by the content width, not the window, so a resized sidebar changes it too. It is a named container (`@container/dashboard`) with `gap-4`: 1 column, 2 from 48rem (`@3xl`), 3 from 72rem (`@6xl`) and 4 from 120rem. A 1280px window has 2, a 1920px window 3 and a 2560px window 4. Three columns at 1280px would leave each card about 290px, too narrow for a table and 11-digit amounts. Each widget's place comes from one list, `DASHBOARD_LAYOUT`, so a new widget adds one row to it. Cash flow is the tallest widget (a row per month, all twelve at 12M), so from 2 columns it takes the last column and two rows, and the others fill the columns beside it. DOM order is reading order: Net worth (NW), Latest transactions (LT), Cash flow (CF), Expenses structure (ES), Categories watchlist (CW), Recurring (RC), Budget (BU), Goals (GO), Credit utilization (CU), Balance trend (BT). The watchlist takes a full row where it can: `ES CF / CW CW / RC BU` at 2 columns, `CW CW CW` at 3 and `CW CW BU BU` beside Cash flow's column at 4. Balance trend takes the last row's full width. No row has a hole at any column count: at 4 columns Goals and Credit utilization take two columns each (`GO GO CU CU`).
 
-| Columns | Rows                                                  |
-| ------- | ----------------------------------------------------- |
-| 1       | NW / LT / CF / ES / RC / BU / GO / CU / BT            |
-| 2       | NW NW / LT CF / ES CF / RC BU / GO GO / CU CU / BT BT |
-| 3       | NW LT CF / ES ES CF / RC BU BU / GO GO CU / BT BT BT  |
-| 4       | NW NW LT CF / ES ES RC CF / BU BU GO CU / BT BT BT BT |
+| Columns | Rows                                                                |
+| ------- | ------------------------------------------------------------------- |
+| 1       | NW / LT / CF / ES / CW / RC / BU / GO / CU / BT                     |
+| 2       | NW NW / LT CF / ES CF / CW CW / RC BU / GO GO / CU CU / BT BT       |
+| 3       | NW LT CF / ES ES CF / CW CW CW / RC BU BU / GO GO CU / BT BT BT     |
+| 4       | NW NW LT CF / ES ES RC CF / CW CW BU BU / GO GO CU CU / BT BT BT BT |
 
 The row Cash flow ends in is the flexible one (`grid-rows-[auto_auto_1fr]`, `[auto_1fr]`), so a taller Cash flow grows that row only and the rows above it keep their content's height. Cards in the first row share its height (the grid's stretch, with each card's panel filling its card), so they end together. Expenses structure keeps its own height (`self-start`): beside a 12-month Cash flow its row is far taller than its content, and a stretched card would be mostly empty. Recurring does the same in the 4-column free cell beside Cash flow. Below Cash flow:
 
@@ -408,6 +410,12 @@ The row Cash flow ends in is the flexible one (`grid-rows-[auto_auto_1fr]`, `[au
 - **The grid's last row keeps its own height** (`self-start`): `BT` spans the full width from 2 columns, since a chart of every day of the month wants the room. Nothing sits below it, so a shorter card leaves a ragged bottom edge, never a hole and never a tall empty panel.
 - **A widget that would be far shorter than its neighbour gets a row of its own.** At 2 columns Goals (six goals, about 600px at 25rem) and Credit utilization (a few accounts, about 300px) each span both columns: side by side, Credit would stretch into a mostly empty panel, and across both columns Goals gets two columns of goals and Credit its table.
 - Lists that could grow without end are capped (6 budget lines, 6 goals, 5 payments, 5 or 6 transactions) and end in a "{n} more on {Page}" link, so no widget scrolls inside and none grows past its neighbours. Credit accounts are few and are not capped.
+
+The Categories watchlist (four columns: category, trend, this month, change) is a table from a 34rem table and a two-line list below it: the name and the change on the first line, the sparkline and the amount on the second. The list layout starts at 34rem, not 21rem as in Expenses structure, because four columns with an 11rem amount column do not fit a narrower table.
+
+Expenses structure has the same rule once its "vs last month" column is there: its table (category, share, vs last month, spent) is a table from 34rem and the two-line list below it (swatch, name and share on the first line, the badge and the amount on the second), and 21rem as before when the comparison could not be loaded. Four fixed columns left a category name about 60px at 1280px, where the card is one column wide, so "Food & drinks" and "Food & drinks / Groceries" both read "Food…". The badge stays a column of its own on wider cards rather than moving under the amount, so a column of changes can be scanned; an e2e check keeps every seeded category name uncut at 1280px. In both widgets' two-line list the second column is a fixed 10rem (the amount's box), not `auto`, so hiding amounts leaves the name as wide as it was.
+
+A spending change badge (`SpendingChangeBadge`, `ChangeBadge` with `tone="cost"`) reads a rise as bad: red for a rise, green for a fall, the reverse of a gain. The rule: a previous amount above 0 gives a percent with one decimal (−100% when this month is 0); a previous 0 with spending this month gives "New"; both 0 gives "—" with a screen-reader-only "no spending in either month".
 
 Each widget lays itself out by its own width (`@container`), not by the column count. `e2e/dashboard-layout.spec.ts` checks the placement at 320, 375, 1280, 1920 and 2560px, at 6M and 12M.
 

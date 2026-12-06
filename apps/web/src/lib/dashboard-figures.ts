@@ -25,3 +25,17 @@ export function percentChange(current: string, previous: string): number | null 
   if (before.eq(0)) return null;
   return new Big(current).minus(before).div(before.abs()).times(100).round(1, Big.roundHalfUp).toNumber();
 }
+
+/** A spending figure against the previous month's: a percent, `New`, or nothing to compare. */
+export type SpendingChange = { percent: number } | { isNew: true } | null;
+
+/**
+ * How this month's spending compares with last month's (both zero or more): the percent of last month when anything
+ * was spent then (−100 when nothing was spent this month), `New` when only this month has spending, and nothing when
+ * neither has.
+ */
+export function spendingChange(current: string, previous: string): SpendingChange {
+  const percent = percentChange(current, previous);
+  if (percent !== null) return { percent };
+  return new Big(current).gt(0) ? { isNew: true } : null;
+}

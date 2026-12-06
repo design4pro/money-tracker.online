@@ -559,6 +559,8 @@ describe('DashboardView', () => {
           tags={[]}
           payees={[]}
           budget={budget}
+          comparison={null}
+          watchlist={null}
           goals={goals}
           rules={rules}
           loadedOn="2026-03-10"
@@ -580,6 +582,7 @@ describe('DashboardView', () => {
     'Latest transactions',
     'Cash flow',
     'Expenses structure',
+    'Categories watchlist',
     'Recurring',
     'Budget',
     'Goals',
