@@ -40,6 +40,7 @@ export function LoginForm({
   callbackURL = '/accounts',
   initialNotice = null,
   initialError = null,
+  initialMode = 'sign-in',
 }: {
   onSuccess: () => void | Promise<void>;
   features?: AuthFeaturesDto;
@@ -47,9 +48,11 @@ export function LoginForm({
   callbackURL?: string;
   initialNotice?: string | null;
   initialError?: string | null;
+  /** Which form shows first; the marketing site's "Try free" opens `sign-up`. */
+  initialMode?: Mode;
 }) {
   const id = useId();
-  const [mode, setMode] = useState<Mode>('sign-in');
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [error, setError] = useState<string | null>(initialError);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(initialNotice);
