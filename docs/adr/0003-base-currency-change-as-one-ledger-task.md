@@ -1,6 +1,6 @@
 # A base currency change is one LedgerDO task, awaited by the request
 
-Status: accepted. Research: `docs/research/do-long-call-from-request.md`.
+Status: superseded by ADR-0004 (`0004-base-currency-change-revalued-per-account-by-alarm.md`). Research: `docs/research/do-long-call-from-request.md`.
 
 Changing the base currency writes `user_settings.base_currency_code` and then revalues every account and transaction,
 both inside one task on the user's `LedgerDO` (ADR-0001). `PUT /settings` awaits that task and answers only when the
