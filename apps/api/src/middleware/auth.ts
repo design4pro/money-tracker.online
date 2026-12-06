@@ -3,6 +3,7 @@ import { createMiddleware } from 'hono/factory';
 import { authFeatures, createAuth, senderFromEnv, type AuthConfig } from '@mt/auth';
 
 import type { AppEnv, Bindings } from '../env';
+import { demoEnabled } from '../lib/demo';
 
 /** Providers and email exist only when their secrets are set, so a deployment without them still works. */
 function featureConfig(env: Bindings): Pick<AuthConfig, 'email' | 'google' | 'github'> {
@@ -26,7 +27,7 @@ export function authFor(env: Bindings, waitUntil?: AuthConfig['waitUntil']) {
 }
 
 /** What the sign-in screen may offer. */
-export const authFeaturesFor = (env: Bindings) => authFeatures(featureConfig(env));
+export const authFeaturesFor = (env: Bindings) => ({ ...authFeatures(featureConfig(env)), demo: demoEnabled(env) });
 
 export function trustedOrigins(env: Bindings): string[] {
   return (env.TRUSTED_ORIGINS ?? '')

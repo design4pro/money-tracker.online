@@ -13,6 +13,7 @@ import { balanceHistoryRoute } from './routes/balance-history';
 import { budgetRoute } from './routes/budget';
 import { categoriesRoute } from './routes/categories';
 import { currenciesRoute } from './routes/currencies';
+import { demoRoute } from './routes/demo';
 import { devSeedRoute } from './routes/dev-seed';
 import { fireRoute } from './routes/fire';
 import { goalsRoute } from './routes/goals';
@@ -46,6 +47,8 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
 );
 // Public: the sign-in screen needs it before there is a session.
 app.get('/api/auth-features', (c) => c.json(authFeaturesFor(c.env)));
+// Public: one click starts a demo account, so there is no session to require.
+app.route('/api', demoRoute);
 
 const api = new Hono<AppEnv>();
 api.use('*', requireSession);

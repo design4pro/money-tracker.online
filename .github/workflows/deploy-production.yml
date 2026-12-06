@@ -284,6 +284,10 @@ jobs:
           routes: (v) => (Array.isArray(v) ? v.forEach((r, i) => route(r, `routes[${i}]`)) : errors.push('routes is not a list')),
           route: (v) => route(v, 'route'),
           assets: (v) => fields('assets', v, ['directory', 'binding', 'html_handling', 'not_found_handling', 'run_worker_first']),
+          ratelimits: (v) =>
+            entries('ratelimits', v, ['name', 'namespace_id', 'simple'], (r, what) =>
+              fields(`${what}.simple`, r.simple, ['limit', 'period']),
+            ),
           durable_objects: (v) => {
             if (!fields('durable_objects', v, ['bindings'])) return;
             // Durable Object bindings without a script_name use this Worker's own classes.

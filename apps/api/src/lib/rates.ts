@@ -148,16 +148,24 @@ export interface RateInput {
   rate: string;
 }
 
-/** Stores quotes idempotently: a second write for the same pair and day replaces the first. */
-export async function storeRates(db: Db, provider: string, rates: RateInput[]): Promise<void> {
+/**
+ * Stores quotes idempotently: a second write for the same pair and day replaces the first, or with `keepExisting`
+ * leaves it as it is.
+ */
+export async function storeRates(
+  db: Db,
+  provider: string,
+  rates: RateInput[],
+  { keepExisting = false }: { keepExisting?: boolean } = {},
+): Promise<void> {
   const chunk = 10; // keeps each statement below D1's bound-parameter limit
+  const target = [schema.exchangeRates.baseCode, schema.exchangeRates.quoteCode, schema.exchangeRates.date];
   for (let i = 0; i < rates.length; i += chunk) {
-    await db
+    const insert = db
       .insert(schema.exchangeRates)
-      .values(rates.slice(i, i + chunk).map((r) => ({ ...r, rate: normalizeMoney(r.rate), provider })))
-      .onConflictDoUpdate({
-        target: [schema.exchangeRates.baseCode, schema.exchangeRates.quoteCode, schema.exchangeRates.date],
-        set: { rate: sql`excluded.rate`, provider: sql`excluded.provider` },
-      });
+      .values(rates.slice(i, i + chunk).map((r) => ({ ...r, rate: normalizeMoney(r.rate), provider })));
+    await (keepExisting
+      ? insert.onConflictDoNothing({ target })
+      : insert.onConflictDoUpdate({ target, set: { rate: sql`excluded.rate`, provider: sql`excluded.provider` } }));
   }
 }

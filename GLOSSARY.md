@@ -170,3 +170,19 @@ _Avoid_: Settings (for these), options
 
 Choices that belong to one browser, such as hiding amounts or keeping the sidebar collapsed, are neither: they stay on
 that device and do not follow the user.
+
+## Demo
+
+**Demo account**:
+A temporary account a visitor gets with one click, filled with sample data and removed 4 hours later. It is a real
+account in every way except that it cannot be tied to a person: its email is a made-up address nobody can receive mail
+at, and changing the email or password, linking a login, deleting the account by email, restoring a backup, MCP,
+sharing and billing are refused. Signing up from a demo starts an empty account; the demo data is not carried over.
+_Avoid_: Trial, guest, anonymous user, test account
+
+**Sample data**:
+The made-up ledger a demo account starts with: four accounts in three currencies, three years of transactions, and
+enough budgets, goals, recurring payments and watched categories that every dashboard widget has something to show.
+The same day and seed give the same ledger, and it is written through the account's own ledger writer like any other
+data.
+_Avoid_: Fixture (outside tests), dummy data, seed data

@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/d1';
 
 import { schema, seedDefaultCategories } from '@mt/db';
 
+import { demo } from './demo';
 import type { EmailSender } from './email';
 import { renderResetPassword, renderVerifyEmail, type RenderedEmail } from './emails/render';
 
@@ -92,6 +93,11 @@ export function createAuth(config: AuthConfig) {
       ...(config.google && { google: config.google }),
       ...(config.github && { github: config.github }),
     },
+    user: {
+      // Written by the demo plugin only: `input: false` refuses it from sign-up and from update-user.
+      additionalFields: { demoExpiresAt: { type: 'date', required: false, input: false } },
+    },
+    plugins: [demo()],
     databaseHooks: {
       user: { create: { after: async (user) => seedDefaultCategories(config.db, user.id) } },
     },

@@ -5,6 +5,7 @@ declare namespace Cloudflare {
     BETTER_AUTH_SECRET: string;
     BASE_URL: string;
     TRUSTED_ORIGINS: string;
+    DEMO_LIMITER: RateLimit;
     TEST_MIGRATIONS: import('cloudflare:test').D1Migration[];
   }
 }

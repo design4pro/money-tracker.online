@@ -6,6 +6,8 @@ BASE_URL=http://localhost:5173
 TRUSTED_ORIGINS=http://localhost:5173
 # Local only: opens POST /api/dev/sample-data (sample ledger for dev, screenshots and e2e). Never set it on a deployed Worker.
 ENABLE_DEV_SEED=true
+# Local: opens POST /api/demo (a temporary account with sample data, removed after 4 hours). Off unless it is `true`.
+DEMO_ENABLED=true
 
 # Optional: each feature switches on only when its values are set (see README, "Email and social sign-in").
 # RESEND_API_KEY=

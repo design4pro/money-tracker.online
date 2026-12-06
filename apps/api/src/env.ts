@@ -12,6 +12,12 @@ export interface Bindings {
   TRUSTED_ORIGINS?: string;
   /** `true` in a local `.dev.vars` opens `POST /api/dev/sample-data`; it stays closed unless `BASE_URL` is local too. */
   ENABLE_DEV_SEED?: string;
+  /** Per-IP limit on demo starts (Workers Rate Limiting). */
+  DEMO_LIMITER: RateLimit;
+  /** `true` opens `POST /api/demo`; anything else, or unset, keeps it closed (404). Off in production by default. */
+  DEMO_ENABLED?: string;
+  /** Overrides the cap of live demo accounts (500); a positive whole number. */
+  DEMO_MAX_LIVE?: string;
   /** Optional Worker secrets. Email (Resend) and each OAuth provider switch on only when theirs are set. */
   RESEND_API_KEY?: string;
   /** Sender address on a domain verified in Resend, for example `money-tracker <no-reply@example.com>`. */

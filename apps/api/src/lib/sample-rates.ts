@@ -1,3 +1,7 @@
+import { eq, min } from 'drizzle-orm';
+
+import { schema } from '@mt/db';
+
 import type { Db } from './db';
 import { storeRates, type RateInput } from './rates';
 import { addMonths, SAMPLE_MONTHS } from './sample-data';
@@ -35,4 +39,21 @@ export function sampleRates(today: string): RateInput[] {
  */
 export function storeSampleRates(db: Db, today: string): Promise<void> {
   return storeRates(db, SAMPLE_RATE_PROVIDER, sampleRates(today));
+}
+
+/**
+ * Gives a database with real rates the history the sample ledger needs, without touching a real quote: a pair gets
+ * fixture quotes only for the days before its oldest stored quote, and none replaces a quote already stored. Newer
+ * days are priced by the real quotes, which the lookup takes as the newest on or before the day.
+ */
+export async function ensureSampleRates(db: Db, today: string): Promise<void> {
+  const r = schema.exchangeRates;
+  const oldest = await db
+    .select({ quoteCode: r.quoteCode, date: min(r.date) })
+    .from(r)
+    .where(eq(r.baseCode, 'EUR'))
+    .groupBy(r.quoteCode);
+  const oldestOf = new Map(oldest.map((row) => [row.quoteCode, row.date ?? '']));
+  const missing = sampleRates(today).filter((q) => q.date < (oldestOf.get(q.quoteCode) ?? '9999-12-31'));
+  if (missing.length > 0) await storeRates(db, SAMPLE_RATE_PROVIDER, missing, { keepExisting: true });
 }
