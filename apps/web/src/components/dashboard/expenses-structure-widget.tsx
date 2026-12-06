@@ -1,14 +1,15 @@
 import { categoryName } from '~/components/analytics-cards';
 import { ChartSwatch, shareText, SpendingRing } from '~/components/charts';
+import { SpendingChangeBadge } from '~/components/dashboard/spending-change';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { WidgetEmpty } from '~/components/dashboard/widget-empty';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { sumDecimals } from '~/lib/dashboard-figures';
 import { monthLabel } from '~/lib/months';
-import { toSlices } from '~/lib/shares';
+import { MAX_SLICES, toSlices } from '~/lib/shares';
 
-import type { CategoryDto, OverviewDto } from '@mt/shared';
+import type { CategoryDto, OverviewDto, SpendingByCategoryDto } from '@mt/shared';
 
 /** Classes of the table's list layout, below a 21rem table: two lines per category, the amount on the second. */
 const LIST = '@max-[21rem]:p-0';
@@ -20,13 +21,19 @@ const LIST = '@max-[21rem]:p-0';
  * too), in two equal columns as on Net worth, so where the two widgets span the same columns their tables line up.
  * From an 80rem card the total and the ring keep a 20rem column and the table stops at 48rem, so each name stays near
  * its figures. On the Dashboard the card spans two columns from 3 columns on and keeps its own height (`self-start`).
+ *
+ * With `comparison` (the same month and the one before, from the same net-spending rule as the overview) each row has
+ * a "vs last month" badge and the total one beside it; "Other" compares with the sum of its categories' previous
+ * amounts. Without it (null: it could not be loaded) the column and the badge are left out.
  */
 export function ExpensesStructureWidget({
   overview,
   categories,
+  comparison,
 }: {
   overview: OverviewDto;
   categories: CategoryDto[];
+  comparison: SpendingByCategoryDto | null;
 }) {
   const currency = overview.currencyCode ?? '';
   const name = categoryName(categories);
@@ -38,6 +45,15 @@ export function ExpensesStructureWidget({
       amount: row.amount,
     })),
   );
+  // The previous month's amount of each slice; the categories grouped into "Other" add up.
+  const previousOf = new Map((comparison?.categories ?? []).map((row) => [row.categoryId, row.previousAmount]));
+  const previousByKey = new Map<string, string[]>();
+  overview.byCategory.forEach((row, i) => {
+    const key = i < MAX_SLICES ? (row.categoryId ?? 'none') : 'other';
+    previousByKey.set(key, [...(previousByKey.get(key) ?? []), previousOf.get(row.categoryId) ?? '0']);
+  });
+  const previous = (key: string) => sumDecimals(previousByKey.get(key) ?? []);
+  const compare = comparison !== null;
 
   return (
     <WidgetCard
@@ -57,6 +73,16 @@ export function ExpensesStructureWidget({
               <p className="@container text-3xl leading-9 font-semibold">
                 <Money amount={total} currency={currency} fit="100cqi" fitMin="14px" />
               </p>
+              {compare && (
+                <div
+                  role="group"
+                  aria-label="Total against the previous month"
+                  className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"
+                >
+                  <SpendingChangeBadge current={total} previous={comparison.previousTotal} none={false} />
+                  <span className="text-caption text-muted-foreground">vs previous month</span>
+                </div>
+              )}
             </div>
             {/*
               The centre repeats the headline for the eye, so screen readers skip it. Its amount has a 7rem box with
@@ -94,6 +120,11 @@ export function ExpensesStructureWidget({
                   <TableHead scope="col" className="w-16 text-right">
                     Share
                   </TableHead>
+                  {compare && (
+                    <TableHead scope="col" className="w-20 text-right">
+                      vs last month
+                    </TableHead>
+                  )}
                   <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
                     Spent
                   </TableHead>
@@ -123,7 +154,16 @@ export function ExpensesStructureWidget({
                     >
                       {shareText(slice)}
                     </TableCell>
-                    <TableCell className={`text-right ${LIST} @max-[21rem]:col-span-2 @max-[21rem]:row-start-2`}>
+                    {compare && (
+                      <TableCell
+                        className={`text-right ${LIST} @max-[21rem]:col-start-1 @max-[21rem]:row-start-2 @max-[21rem]:text-left`}
+                      >
+                        <SpendingChangeBadge current={slice.amount} previous={previous(slice.key)} />
+                      </TableCell>
+                    )}
+                    <TableCell
+                      className={`text-right ${LIST} ${compare ? '@max-[21rem]:col-start-2' : '@max-[21rem]:col-span-2'} @max-[21rem]:row-start-2`}
+                    >
                       <Money amount={slice.amount} currency={currency} fit={AMOUNT_BOX} />
                     </TableCell>
                   </TableRow>

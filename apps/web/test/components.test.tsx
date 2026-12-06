@@ -559,6 +559,7 @@ describe('DashboardView', () => {
           tags={[]}
           payees={[]}
           budget={budget}
+          comparison={null}
           goals={goals}
           rules={rules}
           loadedOn="2026-03-10"

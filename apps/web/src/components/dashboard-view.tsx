@@ -17,6 +17,7 @@ import type {
   OverviewDto,
   PayeeDto,
   RecurringPaymentDto,
+  SpendingByCategoryDto,
   TagDto,
   TransactionDto,
 } from '@mt/shared';
@@ -33,6 +34,7 @@ export function DashboardView({
   tags,
   payees,
   budget,
+  comparison,
   goals,
   rules,
   loadedOn,
@@ -47,6 +49,8 @@ export function DashboardView({
   payees: PayeeDto[];
   /** The chosen month's budget; null when it could not be loaded. */
   budget: BudgetDto | null;
+  /** The chosen month's spending per category beside the month before's; null when it could not be loaded. */
+  comparison: SpendingByCategoryDto | null;
   goals: GoalDto[];
   rules: RecurringPaymentDto[];
   /** The UTC day the data was loaded on, `YYYY-MM-DD`: Recurring's today until the reader's own date is known. */
@@ -81,7 +85,9 @@ export function DashboardView({
           />
         ),
         'cash-flow': <CashFlowWidget overview={overview} months={months} />,
-        'expenses-structure': <ExpensesStructureWidget overview={overview} categories={categories} />,
+        'expenses-structure': (
+          <ExpensesStructureWidget overview={overview} categories={categories} comparison={comparison} />
+        ),
         recurring: <RecurringWidget rules={rules} accounts={accounts} loadedOn={loadedOn} currency={currency} />,
         budget: <BudgetWidget budget={budget} month={overview.month} />,
         goals: <GoalsWidget goals={goals} />,

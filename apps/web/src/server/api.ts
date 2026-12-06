@@ -7,6 +7,7 @@ import type {
   AccountDto,
   AuthFeaturesDto,
   CategoryDto,
+  CategoryMonthlyDto,
   SessionUserDto,
   SettingsDto,
   BudgetDto,
@@ -15,6 +16,7 @@ import type {
   OverviewDto,
   PayeeDto,
   RecurringPaymentDto,
+  SpendingByCategoryDto,
   TagDto,
   ListSummary,
   TransactionFilters,
@@ -94,6 +96,31 @@ export const getOverviewFn = createServerFn({ method: 'GET' })
     if (input.months) query.set('months', String(input.months));
     const search = query.toString();
     const { data } = await apiGet<OverviewDto>(`/api/analytics/overview${search ? `?${search}` : ''}`);
+    return data;
+  });
+
+/** The month's spending per category beside the month before's; null when it could not be loaded. */
+export const getSpendingByCategoryFn = createServerFn({ method: 'GET' })
+  .validator((input: { month?: string }) => input)
+  .handler(async ({ data: input }): Promise<SpendingByCategoryDto | null> => {
+    const { data } = await apiGet<SpendingByCategoryDto>(
+      `/api/analytics/spending-by-category${input.month ? `?month=${input.month}` : ''}`,
+    );
+    return data;
+  });
+
+/** The watchlist's monthly series, ending at `month`; null when it could not be loaded. */
+export const getCategoryMonthlyFn = createServerFn({ method: 'GET' })
+  .validator((input: { month?: string; months?: number; categoryIds?: string[] }) => input)
+  .handler(async ({ data: input }): Promise<CategoryMonthlyDto | null> => {
+    const query = new URLSearchParams();
+    if (input.month) query.set('month', input.month);
+    if (input.months) query.set('months', String(input.months));
+    if (input.categoryIds?.length) query.set('categoryIds', input.categoryIds.join(','));
+    const search = query.toString();
+    const { data } = await apiGet<CategoryMonthlyDto>(
+      `/api/analytics/spending-by-category/monthly${search ? `?${search}` : ''}`,
+    );
     return data;
   });
 

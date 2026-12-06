@@ -6,6 +6,7 @@ import { PageDataError } from '~/components/route-status';
 import {
   getBudgetFn,
   getOverviewFn,
+  getSpendingByCategoryFn,
   listAccountsFn,
   listCategoriesFn,
   listGoalsFn,
@@ -29,7 +30,7 @@ export const Route = createFileRoute('/_app/dashboard')({
   }),
   loaderDeps: ({ search }) => ({ month: search.month, months: search.months }),
   loader: async ({ deps }) => {
-    const [overview, categories, page, accounts, tags, payees, budget, goals, rules, includeCreditLimit] =
+    const [overview, categories, page, accounts, tags, payees, budget, goals, rules, includeCreditLimit, comparison] =
       await Promise.all([
         getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
         listCategoriesFn(),
@@ -45,6 +46,7 @@ export const Route = createFileRoute('/_app/dashboard')({
           (settings) => settings.includeCreditLimitInStats,
           () => false,
         ),
+        getSpendingByCategoryFn({ data: { month: deps.month } }),
       ]);
     // A transfer's two legs make one line, so twice as many transactions always fill the list.
     const recent = page.items.slice(0, LATEST_COUNT * 2);
@@ -52,15 +54,40 @@ export const Route = createFileRoute('/_app/dashboard')({
     // decides the overdue badges for dates before the day before it. It must stay the UTC date at load time: the
     // guarantee that those badges hold in every time zone depends on it.
     const loadedOn = new Date().toISOString().slice(0, 10);
-    return { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn, includeCreditLimit };
+    return {
+      overview,
+      categories,
+      recent,
+      accounts,
+      tags,
+      payees,
+      budget,
+      goals,
+      rules,
+      loadedOn,
+      includeCreditLimit,
+      comparison,
+    };
   },
   head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
   component: DashboardPage,
 });
 
 function DashboardPage() {
-  const { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn, includeCreditLimit } =
-    Route.useLoaderData();
+  const {
+    overview,
+    categories,
+    recent,
+    accounts,
+    tags,
+    payees,
+    budget,
+    goals,
+    rules,
+    loadedOn,
+    includeCreditLimit,
+    comparison,
+  } = Route.useLoaderData();
   const { months } = Route.useSearch();
 
   if (!overview) return <PageDataError what="The dashboard" />;
@@ -98,6 +125,7 @@ function DashboardPage() {
         tags={tags}
         payees={payees}
         budget={budget}
+        comparison={comparison}
         goals={goals}
         rules={rules}
         loadedOn={loadedOn}

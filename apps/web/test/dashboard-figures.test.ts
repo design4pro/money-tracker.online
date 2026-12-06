@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { percentChange, savingsRate, sumDecimals } from '~/lib/dashboard-figures';
+import { percentChange, savingsRate, spendingChange, sumDecimals } from '~/lib/dashboard-figures';
 import { formatChangePercent } from '~/lib/format';
 
 describe('sumDecimals', () => {
@@ -95,5 +95,25 @@ describe('formatChangePercent', () => {
 
   it('prints no sign for no change', () => {
     expect(formatChangePercent(0)).toBe('0%');
+  });
+});
+
+describe('spendingChange', () => {
+  it('is the percent against last month, one decimal, half up', () => {
+    expect(spendingChange('112.5', '100')).toEqual({ percent: 12.5 });
+    expect(spendingChange('80', '100')).toEqual({ percent: -20 });
+    expect(spendingChange('1.0045', '1')).toEqual({ percent: 0.5 });
+  });
+
+  it('is −100% when nothing was spent this month after spending last month', () => {
+    expect(spendingChange('0', '40')).toEqual({ percent: -100 });
+  });
+
+  it('is New when there was no spending last month', () => {
+    expect(spendingChange('5', '0')).toEqual({ isNew: true });
+  });
+
+  it('is none when nothing was spent in either month', () => {
+    expect(spendingChange('0', '0')).toBeNull();
   });
 });
