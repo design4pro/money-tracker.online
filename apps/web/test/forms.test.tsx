@@ -23,6 +23,13 @@ vi.mock('~/lib/api-client', () => ({
   },
 }));
 
+// The runtime zone cannot be switched reliably inside a worker, so tests run in UTC and pick another zone through this seam.
+const zone = vi.hoisted(() => ({ current: 'UTC' }));
+vi.mock('~/lib/local-date', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/lib/local-date')>();
+  return { ...actual, localToday: (timeZone?: string) => actual.localToday(timeZone ?? zone.current) };
+});
+
 import { AccountForm } from '~/components/account-form';
 import { DeleteAccountPanel, EditAccountPanel } from '~/components/account-panels';
 import { BaseCurrencyForm } from '~/components/base-currency-form';
@@ -544,8 +551,7 @@ describe('TransactionForm planned and excluded toggles', () => {
   });
 
   it('confirms on the local calendar day, stored as noon UTC, near local midnight outside UTC', async () => {
-    const zone = process.env.TZ;
-    process.env.TZ = 'Europe/Warsaw';
+    zone.current = 'Europe/Warsaw';
     try {
       // 00:30 on 15 June in Warsaw is still 14 June in UTC.
       vi.setSystemTime(new Date('2026-06-14T22:30:00.000Z'));
@@ -557,8 +563,7 @@ describe('TransactionForm planned and excluded toggles', () => {
         time: '2026-06-15T12:00:00.000Z',
       });
     } finally {
-      if (zone === undefined) delete process.env.TZ;
-      else process.env.TZ = zone;
+      zone.current = 'UTC';
     }
   });
 
