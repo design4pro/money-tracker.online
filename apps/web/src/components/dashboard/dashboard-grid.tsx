@@ -1,16 +1,5 @@
 import type { ReactNode } from 'react';
-
-export type DashboardWidgetId =
-  | 'net-worth'
-  | 'latest-transactions'
-  | 'cash-flow'
-  | 'expenses-structure'
-  | 'categories-watchlist'
-  | 'recurring'
-  | 'budget'
-  | 'goals'
-  | 'credit-utilization'
-  | 'balance-trend';
+import type { DashboardWidgetId } from '~/lib/dashboard-layout';
 
 /**
  * The dashboard's widgets in the order they show, each with its place in the grid by column count. Cash flow is the
