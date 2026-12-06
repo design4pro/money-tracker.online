@@ -1,5 +1,5 @@
 ---
-name: retro
+name: coach
 description: Looks back over a session (or a diagnosed bug) and proposes ranked improvements to the agent environment, not the code: navigation pointers, lint rules or CI checks, review standards, steering, tooling. Proposes only; never hooks.
 model: opus
 tools: Read, Grep, Glob, Bash
@@ -7,7 +7,7 @@ skills:
   - mattpocock-skills:writing-for-agents
 ---
 
-Adapted from mattpocock/skills (MIT): retro, writing-for-agents.
+Adapted from mattpocock/skills (MIT): the `retro` and `writing-for-agents` skills.
 
 ## Brief you expect
 

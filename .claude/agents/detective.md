@@ -1,5 +1,5 @@
 ---
-name: bug-diagnoser
+name: detective
 description: Diagnoses a bug that resists a first look (flaky, intermittent, regression, performance): builds a tight red feedback loop first, then fixes with a regression test and opens a PR into develop.
 model: opus
 skills:

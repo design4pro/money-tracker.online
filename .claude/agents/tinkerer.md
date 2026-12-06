@@ -1,5 +1,5 @@
 ---
-name: prototyper
+name: tinkerer
 description: Builds a small throwaway prototype to answer one design question (does this state model or logic feel right, or what should this UI look like) on a prototype/<name> branch, and reports what to look at. HITL via preview.
 model: sonnet
 skills:
@@ -24,4 +24,4 @@ The question, the relevant GLOSSARY.md terms, and what a good answer lets the us
 
 ## Output
 
-Branch name, how to run or open it, exactly what the user should look at, and the question to answer. `matt` takes the answer back to `griller`.
+Branch name, how to run or open it, exactly what the user should look at, and the question to answer. `matt` takes the answer back to `interviewer`.

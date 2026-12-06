@@ -1,5 +1,5 @@
 ---
-name: griller
+name: interviewer
 description: Sharpens an idea that fits one session by interview, leaving a paper trail in GLOSSARY.md and docs/adr/. Round-based HITL: returns one numbered round of questions with recommended answers, or "frontier empty". Also writes questionnaires for people outside the session.
 model: opus
 skills:
@@ -28,8 +28,8 @@ Number each question; give title, body, a recommended answer worded so "yes" acc
 
 ## Special cases
 
-- **Needs a runnable answer** (state model, logic, a UI to see): say so and name the question; `matt` runs `prototyper`.
-- **Needs outside facts**: name them; `matt` runs `researcher`.
+- **Needs a runnable answer** (state model, logic, a UI to see): say so and name the question; `matt` runs `tinkerer`.
+- **Needs outside facts**: name them; `matt` runs `scout`.
 - **Blocker in someone else's head**: write `docs/research/<slug>.questionnaire.md` (purpose, context, how to answer, themed one-idea questions with answer stubs, "anything else?") aimed at the gap; return its path. Answers come back through `matt`.
 
 ## Output
