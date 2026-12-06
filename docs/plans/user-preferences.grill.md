@@ -30,39 +30,79 @@ Task branch: `feat/user-preferences`. Sources: `docs/plans/moneymatter-gap-roadm
   never writes defaults over stored values; unknown widget column ids are dropped client-side on read. Watched
   categories live in the dashboard widget's own config (`dashboard.widgets[i].config.selectedCategoryIds`); FIRE has
   its own `fire` slice. Upstream also stores per-user `hideZeroBalances`; here it is per browser.
+- D1 already runs SQLite JSON functions in production code (`json_extract` in `packages/ledger/src/cas.ts`, which relies
+  on malformed JSON raising an error). `json_set`/`json_remove` on a malformed stored document would raise the same
+  way, so one bad document would make every later write fail.
+- Restore (`lib/restore.ts`) copies every known `user_settings` column through `reviveRow` without checking values, so
+  a new `preferences` column travels in backups with no code change; a backup without it gets the column default.
+- The watchlist roll-up sends a row to its nearest chosen ancestor-or-self: with a parent and its child both chosen,
+  the child's spending stays on the child's row (`rollUp` in `apps/api/src/lib/category-spending.ts`). Any category
+  id, root or child, archived or not, counts as known.
+- `validate()` (`apps/api/src/lib/validation.ts`) answers 422 `validation_error`. There is no request body limit in
+  the API today.
+- The dashboard loader already fetches `GET /settings`; the watchlist is fetched with `categoryIds` only when given.
 
 ## Decisions
 
-(none yet)
+1. Three-way rule: **Settings** change what a figure means and stay typed; **Preferences** change only what is shown
+   and follow the user to every device; per-browser state stays in the browser. Glossary term **Preferences**, with
+   "Settings" avoided for these. (auto-accepted) Recorded in ADR-0005.
+2. Storage: one migration adding `user_settings.preferences TEXT NOT NULL DEFAULT '{}'`, a JSON object. (user)
+3. Nothing existing moves in 2.6: base currency, credit-limit flag and currencies stay typed; Hide amounts and sidebar
+   state stay per-browser cookies. (user)
+4. Preference writes go straight to D1, not through `LedgerDO`. (auto-accepted)
+5. `PATCH /settings/preferences`: each top-level key sent replaces that key whole, `null` resets it to its default,
+   unsent keys are untouched, last write wins per key, the response is the full preferences. (user)
+6. Reads fill every key with its default; a read never creates a row. (auto-accepted)
+7. Strict writes (422), lenient reads per key, no version number, keys are only added. (auto-accepted)
+8. Stale ids stay in storage and are dropped when read. (auto-accepted)
+9. + 10. 2.6 ships `watchedCategoryIds` (1 to 20 unique ids, ordered; unset or `null` means the server's top 5; an
+   empty list is refused; if none of the chosen ids exists any more, the top 5 come back), the web wiring to the
+   watchlist, and a minimal "Choose categories" multi-select with "Reset to top categories". Dashboard layout and FIRE
+   keys come with 2.7 and 2.8. (user)
+11. The request body and the stored document are each capped at 16 KB of JSON, plus per-key limits. (user)
+
+ADR-0005 records 1 to 8 and 11: hard to reverse (data would need migrating out of the JSON), surprising beside typed
+columns, and chosen over typed columns and a key-value table.
 
 ## Rejected options
 
-(none yet)
+- A typed column per preference; a key-value preferences table; upstream's deep-merged JSONB blob (Q2, ADR-0005).
+- Moving Hide amounts or sidebar state into preferences (Q3).
+- Writing preferences through `LedgerDO` (Q4).
+- `PUT` of the whole document (Q5): two tabs editing different keys would overwrite each other.
+- A version number with migrations on read (Q7).
+- Pruning ids from preferences when a category is deleted (Q8).
+- Shipping only the key without a picker, or the layout and FIRE keys now (Q9, Q10).
 
 ## Shared language
 
-Pending round 1, Q1: "Preferences" vs "Settings".
+- **Preferences** and **Settings** added to `GLOSSARY.md` (section "Settings and preferences"); per-browser choices
+  are described there as neither.
+- **Watched categories** sharpened: one to twenty, in the user's order, a preference, top 5 when none is chosen or none
+  of the chosen exists any more.
 
 ## Rounds
 
-### Round 1 (asked)
+### Round 1 (answered)
 
-1. Preferences vs settings: the dividing rule and the glossary term.
-2. Storage: one JSON TEXT column `preferences` on `user_settings`.
-3. Existing settings stay where they are (typed columns; per-browser cookie state).
-4. Plain D1 writes, not `LedgerDO`.
-5. Write semantics: `PATCH /settings/preferences`, top-level keys replaced whole, `null` resets a key, last write wins.
-6. Read semantics: `GET` returns every key filled with its default; no row is created by a read.
-7. Evolution: strict write, lenient read, no version number.
-8. Stale ids are kept in storage and dropped by the consumer.
-9. Scope of 2.6: `watchedCategoryIds` key plus the web wiring and a minimal picker; layout and FIRE keys come with 2.7
-   and 2.8.
-10. Watched categories: key name, limits, and what "none chosen" means.
-11. Limits: payload size cap.
+1. Preferences vs settings: the dividing rule and the glossary term. Yes. (auto-accepted)
+2. Storage: one JSON TEXT column `preferences` on `user_settings`. User: "JSON column (Recommended)".
+3. Existing settings stay where they are. User, in the storage answer.
+4. Plain D1 writes, not `LedgerDO`. Yes. (auto-accepted)
+5. Write semantics. User: "PATCH per key (Recommended)".
+6. Read semantics. Yes. (auto-accepted)
+7. Evolution: strict write, lenient read, no version number. Yes. (auto-accepted)
+8. Stale ids kept in storage, dropped on read. Yes. (auto-accepted)
+9. + 10. Scope and watched categories. User: "Key + picker (Recommended)".
+11. Limits. User: "16 KB cap (Recommended)".
 
-### Waiting for round 2
+### Round 2 (asked)
 
-- Backups carry preferences and restore validates them with the lenient read (depends on Q2 and Q7).
-- How the atomic per-key write is done in D1 (depends on Q2 and Q5).
-- Whether 2.6 needs a `GLOSSARY.md` entry beyond the term from Q1, and whether any decision earns an ADR (Q2 is the
-  candidate if the user picks something other than the roadmap's JSON column).
+1. Where watched categories are resolved, and the all-stale fallback.
+2. Read endpoint: `GET /settings/preferences`, `GET /settings` unchanged.
+3. What a write checks in `watchedCategoryIds`.
+4. The atomic per-key write in D1 and how the 16 KB caps are enforced.
+5. Backup and restore of preferences.
+6. Which categories the picker offers, and in what order they are saved.
+7. Where the picker lives and how it saves.

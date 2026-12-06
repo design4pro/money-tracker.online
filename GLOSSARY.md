@@ -130,4 +130,22 @@ A category's expenses less its refunds in a month, in the base currency, never b
 _Avoid_: Spending (when refunds matter), expenses
 
 **Watched categories**:
-The categories the dashboard's watchlist follows month by month. Until the user chooses their own, the server picks the five root categories with the most net spending over the last six months.
+The categories the dashboard's watchlist follows month by month: one to twenty, in the order the user chose them, and
+one of their preferences. Until the user chooses their own, or once none of the ones they chose exists any more, the
+server picks the five root categories with the most net spending over the last six months.
+
+## Settings and preferences
+
+**Settings**:
+A user's choices that change what the app's figures mean, such as the base currency or whether credit limits count
+against own funds.
+_Avoid_: Preferences (for these)
+
+**Preferences**:
+A user's choices about what the app shows them and how, kept with their account so they are the same on every device,
+such as their watched categories. A preference never changes a figure; a choice that does is a setting. A preference
+the user has not chosen reads as its default, and resetting it brings the default back.
+_Avoid_: Settings (for these), options
+
+Choices that belong to one browser, such as hiding amounts or keeping the sidebar collapsed, are neither: they stay on
+that device and do not follow the user.
