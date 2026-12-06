@@ -79,6 +79,29 @@ describe('POST /api/demo', () => {
     expect(await get<unknown[]>('/api/accounts')).toHaveLength(4);
   });
 
+  it('answers 403 for a foreign or missing Origin, before the limiter, and creates and overwrites nothing', async () => {
+    const limit = vi.fn(async () => ({ success: true }));
+    const post = async (headers: Record<string, string>) => {
+      const ctx = createExecutionContext();
+      const response = await worker.fetch(
+        new Request(`${API}/api/demo`, { method: 'POST', headers: { 'cf-connecting-ip': IP, ...headers } }),
+        { ...env, DEMO_ENABLED: 'true', DEMO_LIMITER: { limit } } as never,
+        ctx,
+      );
+      await waitOnExecutionContext(ctx);
+      return response;
+    };
+
+    for (const headers of [{ origin: 'https://evil.example' }, {}] as Record<string, string>[]) {
+      const response = await post(headers);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: 'forbidden_origin' });
+      expect(response.headers.getSetCookie()).toEqual([]);
+    }
+    expect(limit).not.toHaveBeenCalled();
+    expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(0);
+  });
+
   it('adds fixture quotes only before the oldest real one and never replaces a real quote', async () => {
     const today = new Date().toISOString().slice(0, 10);
     const real = [
@@ -102,6 +125,33 @@ describe('POST /api/demo', () => {
       0,
     );
     expect(await count("SELECT COUNT(*) AS n FROM exchange_rates WHERE provider = 'sample'")).toBeGreaterThan(30);
+  });
+
+  it('prices a backdated write with the fixture quotes for the demo only, never for another user', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    await storeRates(getDb(env.DB), 'frankfurter', [
+      { baseCode: 'EUR', quoteCode: 'USD', date: today, rate: '1.2' },
+      { baseCode: 'EUR', quoteCode: 'PLN', date: today, rate: '4.5' },
+    ]);
+    const demo = await demoUser();
+    const alice = await signUp('alice@example.com');
+    const base = await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'USD' } });
+    expect(base.status).toBeLessThan(300);
+    const account = (
+      await alice.json('/api/accounts', { body: { name: 'Euro', currencyCode: 'EUR', initialBalance: '0' } })
+    ).body;
+    const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const expense = (accountId: string) => ({ accountId, type: 'expense', amount: '10', time: monthAgo });
+
+    const refused = await alice.json('/api/transactions', { body: expense(account.id) });
+    expect(refused.status).toBe(422);
+    expect(refused.body.message).toMatch(/^no exchange rate EUR\/USD on or before \d{4}-\d{2}-\d{2}; send refAmount$/);
+    expect((await alice.json(`/api/rates?base=EUR&quote=USD&date=${monthAgo.slice(0, 10)}`)).status).toBe(404);
+
+    const accounts = (await (await demo.request('/api/accounts')).json()) as { id: string; currencyCode: string }[];
+    const euro = accounts.find((a) => a.currencyCode === 'EUR')!;
+    const allowed = await demo.request('/api/transactions', { method: 'POST', body: JSON.stringify(expense(euro.id)) });
+    expect(allowed.status).toBe(201);
   });
 
   it('is not reachable through the public auth router', async () => {
@@ -128,6 +178,19 @@ describe('POST /api/demo', () => {
     // Better Auth refuses a field declared with `input: false`; either way nothing is stored.
     expect(response.status).toBe(400);
     expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(0);
+  });
+
+  it('refuses demoExpiresAt in Better Auth update-user and keeps the stored value', async () => {
+    const demo = await demoUser();
+    const response = await demo.request('/api/auth/update-user', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Renamed', demoExpiresAt: Date.now() + 365 * 24 * 3600 * 1000 }),
+    });
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    const row = await env.DB.prepare('SELECT demo_expires_at FROM user WHERE id = ?')
+      .bind(demo.userId)
+      .first<{ demo_expires_at: number }>();
+    expect(row!.demo_expires_at).toBe(demo.expiresAt);
   });
 
   it('answers 404 unless DEMO_ENABLED is true, and creates nothing', async () => {
@@ -301,6 +364,32 @@ describe('demo removal by the LedgerDO alarm', () => {
 
     expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(1);
     expect((await alice.json('/api/accounts')).status).toBe(200);
+  });
+
+  it('sets the alarm again when the removal fails, and removes the account on the next alarm', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { stub, userId } = await demoUser();
+      await setExpiry(stub, Date.now() - 1);
+      // The user delete is the last statement of the batch, so the whole removal fails and rolls back.
+      await env.DB.exec(
+        "CREATE TRIGGER refuse_user_delete BEFORE DELETE ON user BEGIN SELECT RAISE(ABORT, 'd1 unavailable'); END",
+      );
+
+      await runDurableObjectAlarm(stub);
+
+      expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', userId)).toBe(1);
+      await runInDurableObject(stub, async (_instance, state) => {
+        expect(await state.storage.getAlarm()).toBeGreaterThan(Date.now());
+      });
+
+      await env.DB.exec('DROP TRIGGER refuse_user_delete');
+      await untilRemoved(stub, userId);
+      expect(Object.values(await rowCounts()).every((n) => n === 0)).toBe(true);
+    } finally {
+      await env.DB.exec('DROP TRIGGER IF EXISTS refuse_user_delete');
+      error.mockRestore();
+    }
   });
 
   it('removes the account before any account is revalued when the expiry is already due, and drops the change', async () => {

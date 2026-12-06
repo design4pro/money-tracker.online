@@ -1,5 +1,6 @@
-import { count, isNotNull, lt } from 'drizzle-orm';
+import { count, eq, isNotNull, lt } from 'drizzle-orm';
 
+import { isDemoUser } from '@mt/auth';
 import { schema } from '@mt/db';
 
 import type { Bindings } from '../env';
@@ -13,6 +14,9 @@ export interface DemoRecord {
   /** Epoch milliseconds; the alarm removes the account at this time. */
   expiresAt: number;
 }
+
+/** How long the alarm waits before it tries to remove an expired demo again after a failed removal. */
+export const DEMO_REMOVAL_RETRY_MS = 30_000;
 
 /** Demo accounts that may exist at once, expired ones the sweep has not removed yet included. */
 export const DEFAULT_MAX_LIVE_DEMOS = 500;
@@ -69,4 +73,13 @@ export async function sweepExpiredDemos(env: Bindings, now = new Date()): Promis
     }
   }
   return removed;
+}
+
+/** Whether the user is a demo account, the only kind that sees the fixture exchange rates (ADR-0007). */
+export async function isDemoUserId(db: Db, userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ demoExpiresAt: schema.user.demoExpiresAt })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId));
+  return row !== undefined && isDemoUser(row);
 }

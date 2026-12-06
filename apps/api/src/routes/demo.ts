@@ -4,7 +4,7 @@ import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
 import { demoEnabled, liveDemoCount, logDemo, maxLiveDemos } from '../lib/demo';
 import { ensureSampleRates } from '../lib/sample-rates';
-import { authFor } from '../middleware/auth';
+import { authFor, trustedOrigins } from '../middleware/auth';
 
 /** Every demo shows the same sample ledger, so the screenshots and the demo agree. */
 const SAMPLE_SEED = 1;
@@ -19,6 +19,11 @@ const SAMPLE_SEED = 1;
  */
 export const demoRoute = new Hono<AppEnv>().post('/demo', async (c) => {
   if (!demoEnabled(c.env)) return c.json({ error: 'not_found' }, 404);
+
+  // This route creates a session without any credential, so a cross-site form post must not reach it: it would
+  // replace the visitor's session cookie. A missing Origin is refused as well.
+  const origin = c.req.header('origin');
+  if (!origin || !trustedOrigins(c.env).includes(origin)) return c.json({ error: 'forbidden_origin' }, 403);
 
   const { success } = await c.env.DEMO_LIMITER.limit({ key: c.req.header('cf-connecting-ip') ?? 'unknown' });
   if (!success) {

@@ -26,7 +26,11 @@ drive a base currency change, so the alarm becomes a scheduler.
   deletes the row with the user.
 - The sample ledger is priced with stored exchange rates, which a deployed database holds only from the day the daily
   cron first ran. Before each start the route adds fixture quotes (provider `sample`) for the days before the oldest
-  stored quote of a pair, and never replaces a stored quote.
+  stored quote of a pair, and never replaces a stored quote. The quotes live in the shared `exchange_rates` table, so
+  every rate lookup (`findRate`, `rateTable`, and the converters built on them) leaves provider `sample` out unless the
+  caller asks for it: the converters ask only for a user whose `demo_expires_at` is set, and the sample seeding asks
+  explicitly. A real user's backdated write, import or revalue before the oldest real quote still fails with
+  `no exchange rate ... send refAmount`.
 
 ## Why
 
