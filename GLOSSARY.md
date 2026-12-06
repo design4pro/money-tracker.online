@@ -118,3 +118,10 @@ The count, income, expense, net and transfers of the transactions a list shows, 
 base currency. It describes the list, so planned and excluded transactions count when the list shows them; a transfer
 counts once, as a transfer.
 _Avoid_: Statistics, totals
+
+**Net spending**:
+A category's expenses less its refunds in a month, in the base currency, never below 0. A child category's net spending counts in its parent only on the watchlist; Analytics and the Expenses structure keep one figure per assigned category.
+_Avoid_: Spending (when refunds matter), expenses
+
+**Watched categories**:
+The categories the dashboard's watchlist follows month by month. Until the user chooses their own, the server picks the five root categories with the most net spending over the last six months.

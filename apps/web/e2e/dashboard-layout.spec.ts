@@ -93,6 +93,7 @@ type Id =
   | 'latest-transactions'
   | 'cash-flow'
   | 'expenses-structure'
+  | 'categories-watchlist'
   | 'recurring'
   | 'budget'
   | 'goals'
@@ -103,6 +104,7 @@ const IDS: Id[] = [
   'latest-transactions',
   'cash-flow',
   'expenses-structure',
+  'categories-watchlist',
   'recurring',
   'budget',
   'goals',
@@ -147,7 +149,7 @@ async function expectLayout(
 ) {
   await page.setViewportSize({ width, height: 900 });
   await gotoHydrated(page, months === 12 ? '/dashboard?months=12' : '/dashboard');
-  await expect(page.locator('[data-widget]')).toHaveCount(8);
+  await expect(page.locator('[data-widget]')).toHaveCount(9);
   const boxes = await widgets(page);
   expect(rows(boxes), `rows at ${width}px`).toEqual(expected);
 
@@ -203,7 +205,7 @@ async function expectNoSidewaysScroll(page: Page, label: string) {
 }
 
 for (const width of [320, 375]) {
-  test(`at ${width}px the eight widgets stack in one column and the page never scrolls sideways`, async ({ page }) => {
+  test(`at ${width}px the nine widgets stack in one column and the page never scrolls sideways`, async ({ page }) => {
     await expectLayout(
       page,
       width,
@@ -269,6 +271,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       ['net-worth'],
       ['latest-transactions', 'cash-flow'],
       ['expenses-structure'],
+      ['categories-watchlist'],
       ['recurring', 'budget'],
       ['goals'],
       ['credit-utilization'],
@@ -278,6 +281,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       'latest-transactions': 1,
       'cash-flow': 1,
       'expenses-structure': 1,
+      'categories-watchlist': 2,
       recurring: 1,
       budget: 1,
       goals: 2,
@@ -289,6 +293,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
     [
       ['net-worth', 'latest-transactions', 'cash-flow'],
       ['expenses-structure'],
+      ['categories-watchlist'],
       ['recurring', 'budget'],
       ['goals', 'credit-utilization'],
     ],
@@ -297,6 +302,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       'latest-transactions': 1,
       'cash-flow': 1,
       'expenses-structure': 2,
+      'categories-watchlist': 3,
       recurring: 1,
       budget: 2,
       goals: 2,
@@ -308,13 +314,15 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
     [
       ['net-worth', 'latest-transactions', 'cash-flow'],
       ['expenses-structure', 'recurring'],
-      ['budget', 'goals', 'credit-utilization'],
+      ['categories-watchlist', 'budget'],
+      ['goals', 'credit-utilization'],
     ],
     {
       'net-worth': 2,
       'latest-transactions': 1,
       'cash-flow': 1,
       'expenses-structure': 2,
+      'categories-watchlist': 2,
       recurring: 1,
       budget: 2,
       goals: 1,

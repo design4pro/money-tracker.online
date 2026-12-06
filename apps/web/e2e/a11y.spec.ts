@@ -132,8 +132,8 @@ const pages: { path: string; heading: string; label: string; extra?: (page: Page
     label: 'dashboard',
     extra: async (page) => {
       await expectMutedChartTicks(page);
-      // Cash flow, Expenses structure and Recurring.
-      await expectChartsOutOfTabOrder(page, 3);
+      // Cash flow, Expenses structure, Recurring and the one sparkline of the Categories watchlist (one category is seeded).
+      await expectChartsOutOfTabOrder(page, 4);
     },
   },
   { path: '/transactions', heading: 'Transactions', label: 'transactions' },
