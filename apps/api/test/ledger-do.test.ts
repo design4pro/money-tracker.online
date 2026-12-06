@@ -695,6 +695,19 @@ describe('LedgerDO', () => {
         });
       });
 
+      it('keeps a valid dashboardLayout', async () => {
+        const dashboardLayout = { order: ['b', 'a'], hidden: ['a'] };
+        expect(JSON.parse((await restoredPreferences({ dashboardLayout }))!)).toEqual({ dashboardLayout });
+      });
+
+      it('drops only an invalid dashboardLayout and still restores', async () => {
+        const stored = await restoredPreferences({
+          watchedCategoryIds: ['a'],
+          dashboardLayout: { order: ['Net Worth'], hidden: [] },
+        });
+        expect(JSON.parse(stored!)).toEqual({ watchedCategoryIds: ['a'] });
+      });
+
       it('drops an invalid key and keeps the valid one, or an unknown key', async () => {
         expect(JSON.parse((await restoredPreferences({ watchedCategoryIds: [], unknown: 1 }))!)).toEqual({});
       });
