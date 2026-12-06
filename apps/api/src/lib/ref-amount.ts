@@ -5,7 +5,8 @@ import { normalizeMoney, schema } from '@mt/db';
 import { NotFoundError, ValidationError } from '@mt/ledger';
 
 import type { Db } from './db';
-import { findRate, rateTable } from './rates';
+import { isDemoUser } from './demo';
+import { findRate, rateTable, type RateScope } from './rates';
 
 /** The account's currency; unknown or foreign accounts are a 404, like everywhere else in the API. */
 export async function accountCurrency(db: Db, userId: string, accountId: string): Promise<string> {
@@ -55,7 +56,8 @@ function converterWith(baseCode: string | null, decimals: number, find: FindQuot
  */
 export async function refConverter(db: Db, userId: string) {
   const { baseCode, decimals } = await baseCurrency(db, userId);
-  return converterWith(baseCode, decimals, (base, quote, day) => findRate(db, base, quote, day));
+  const scope = await rateScope(db, userId);
+  return converterWith(baseCode, decimals, (base, quote, day) => findRate(db, base, quote, day, scope));
 }
 
 /**
@@ -65,7 +67,12 @@ export async function refConverter(db: Db, userId: string) {
 export async function refConverterFor(db: Db, userId: string, currencyCodes: Iterable<string>) {
   const { baseCode, decimals } = await baseCurrency(db, userId);
   if (!baseCode) return converterWith(null, decimals, async () => null);
-  return refConverterInBase(db, { baseCode, decimals }, currencyCodes);
+  return refConverterInBase(db, { baseCode, decimals }, currencyCodes, await rateScope(db, userId));
+}
+
+/** Fixture quotes are visible to demo accounts only. */
+async function rateScope(db: Db, userId: string): Promise<RateScope> {
+  return { includeSample: await isDemoUser(db, userId) };
 }
 
 /** Like `refConverterFor` for a base currency that is given instead of read from the user's settings. */
@@ -73,8 +80,9 @@ export async function refConverterInBase(
   db: Db,
   base: { baseCode: string; decimals: number },
   currencyCodes: Iterable<string>,
+  scope: RateScope = {},
 ) {
-  const table = await rateTable(db, currencyCodes, base.baseCode);
+  const table = await rateTable(db, currencyCodes, base.baseCode, scope);
   return converterWith(base.baseCode, base.decimals, (from, quote, day) => table.find(from, quote, day));
 }
 

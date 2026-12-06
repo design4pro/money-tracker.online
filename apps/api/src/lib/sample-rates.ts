@@ -3,11 +3,10 @@ import { eq, min } from 'drizzle-orm';
 import { schema } from '@mt/db';
 
 import type { Db } from './db';
-import { storeRates, type RateInput } from './rates';
+import { SAMPLE_RATE_PROVIDER, storeRates, type RateInput } from './rates';
 import { addMonths, SAMPLE_MONTHS } from './sample-data';
 
-/** Provider name the fixture quotes are stored under, so they are told apart from real ones. */
-export const SAMPLE_RATE_PROVIDER = 'sample';
+export { SAMPLE_RATE_PROVIDER };
 
 /** Offsets in ten-thousandths, repeated by month: a plausible wobble around a fixed level, with no floats involved. */
 const WOBBLE = [0, 120, 240, 300, 260, 140, -20, -150, -260, -300, -200, -80];

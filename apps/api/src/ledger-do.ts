@@ -638,11 +638,12 @@ export class LedgerDO extends DurableObject<Bindings> {
   }
 
   async #seed(input: { today: string; seed: number }): Promise<SeedSampleDataResult> {
-    const converter = await refConverterInBase(getDb(this.env.DB), { baseCode: SAMPLE_BASE_CURRENCY, decimals: 2 }, [
-      'USD',
-      'EUR',
-      'PLN',
-    ]);
+    const converter = await refConverterInBase(
+      getDb(this.env.DB),
+      { baseCode: SAMPLE_BASE_CURRENCY, decimals: 2 },
+      ['USD', 'EUR', 'PLN'],
+      { includeSample: true },
+    );
     let backup: ParsedBackup;
     try {
       backup = await buildSampleBackup({

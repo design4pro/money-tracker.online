@@ -127,6 +127,33 @@ describe('POST /api/demo', () => {
     expect(await count("SELECT COUNT(*) AS n FROM exchange_rates WHERE provider = 'sample'")).toBeGreaterThan(30);
   });
 
+  it('prices a backdated write with the fixture quotes for the demo only, never for another user', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    await storeRates(getDb(env.DB), 'frankfurter', [
+      { baseCode: 'EUR', quoteCode: 'USD', date: today, rate: '1.2' },
+      { baseCode: 'EUR', quoteCode: 'PLN', date: today, rate: '4.5' },
+    ]);
+    const demo = await demoUser();
+    const alice = await signUp('alice@example.com');
+    const base = await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'USD' } });
+    expect(base.status).toBeLessThan(300);
+    const account = (
+      await alice.json('/api/accounts', { body: { name: 'Euro', currencyCode: 'EUR', initialBalance: '0' } })
+    ).body;
+    const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const expense = (accountId: string) => ({ accountId, type: 'expense', amount: '10', time: monthAgo });
+
+    const refused = await alice.json('/api/transactions', { body: expense(account.id) });
+    expect(refused.status).toBe(422);
+    expect(refused.body.message).toMatch(/^no exchange rate EUR\/USD on or before \d{4}-\d{2}-\d{2}; send refAmount$/);
+    expect((await alice.json(`/api/rates?base=EUR&quote=USD&date=${monthAgo.slice(0, 10)}`)).status).toBe(404);
+
+    const accounts = (await (await demo.request('/api/accounts')).json()) as { id: string; currencyCode: string }[];
+    const euro = accounts.find((a) => a.currencyCode === 'EUR')!;
+    const allowed = await demo.request('/api/transactions', { method: 'POST', body: JSON.stringify(expense(euro.id)) });
+    expect(allowed.status).toBe(201);
+  });
+
   it('is not reachable through the public auth router', async () => {
     const response = await fetchWorker(`${API}/api/auth/demo/start`, {
       method: 'POST',

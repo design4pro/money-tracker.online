@@ -1,4 +1,4 @@
-import { count, isNotNull } from 'drizzle-orm';
+import { count, eq, isNotNull } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 
@@ -46,4 +46,13 @@ export function nextAlarmTime(revalueAt: number | null, demoExpiresAt: number | 
 /** One JSON line per event of a demo account, with the user id and never the email or the visitor's address. */
 export function logDemo(event: 'started' | 'removed' | 'swept' | 'refused' | 'rate_limited', userId?: string) {
   console.log(JSON.stringify({ msg: 'demo', event, ...(userId === undefined ? {} : { userId }) }));
+}
+
+/** Whether the user is a demo account, the only kind that sees the fixture exchange rates (ADR-0007). */
+export async function isDemoUser(db: Db, userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ demoExpiresAt: schema.user.demoExpiresAt })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId));
+  return row?.demoExpiresAt != null;
 }

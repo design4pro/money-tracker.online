@@ -7,12 +7,21 @@ import { checkInvariant } from '@mt/ledger';
 import worker from '../src/index';
 import { getDb } from '../src/lib/db';
 import { storeSampleRates } from '../src/lib/sample-rates';
-import { ORIGIN, resetDatabase, signUp } from './helpers';
+import { ORIGIN, resetDatabase, signUp as signUpUser } from './helpers';
 
 /** The routes read the real clock, so the sample ledger is seeded relative to it. */
 const TODAY = new Date().toISOString().slice(0, 10);
 
 beforeEach(resetDatabase);
+
+/** A user flagged as a demo account, the only kind that is priced with the fixture quotes. */
+async function signUp(email: string) {
+  const client = await signUpUser(email);
+  await env.DB.prepare('UPDATE user SET demo_expires_at = ? WHERE id = ?')
+    .bind(Date.now() + 3_600_000, client.userId)
+    .run();
+  return client;
+}
 
 const LEDGER_TABLES = ['accounts', 'transactions', 'payees', 'tags', 'budget_lines', 'goals', 'recurring_payments'];
 
