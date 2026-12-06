@@ -5,7 +5,7 @@ Status: accepted (2026-12-06). Question Q2 in `docs/plans/moneymatter-demo-parit
 Investments and venture are cut (decision 2026-12-02, PARITY section 12), so there are no portfolios. We keep FIRE
 anyway, and what it calls "Saved" is the user's **net worth** as `GLOSSARY.md` defines it: the own funds of the
 accounts counted in statistics, at the end of today (UTC). It is the same figure the Net worth widget shows on the same
-day, from the same code (`dailyNetWorth` in `apps/api/src/lib/net-worth.ts`).
+day, from the same rules as `dailyNetWorth` in `apps/api/src/lib/net-worth.ts`: `accountsWorthOn` there returns the per-account worth, and a test keeps its sum equal to `dailyNetWorth`.
 
 Upstream's "Saved" is a different sum: from the last point of its net worth history it adds cash, credit card and
 overdraft balances and investment portfolios, plus ventures, vehicles and loans only when the user switches each on.

@@ -151,6 +151,39 @@ describe('FireWidget', () => {
     expect(within(region()).queryByRole('img')).not.toBeInTheDocument();
   });
 
+  it('says there is no spending when 3 or more months have no expenses', async () => {
+    await show({
+      ...ready,
+      status: 'needs-spending',
+      monthsUsed: 5,
+      target: null,
+      annualSpending: null,
+      progressPct: null,
+      eta: null,
+      milestones: [],
+      nextMilestone: null,
+    });
+    expect(region()).toHaveTextContent('No expenses were recorded in the last 5 months');
+    expect(region()).not.toHaveTextContent('5 of 3 months');
+  });
+
+  it('drops the reached status line while amounts are hidden', async () => {
+    await show(
+      {
+        ...ready,
+        status: 'reached',
+        saved: '1200000',
+        progressPct: 120,
+        eta: null,
+        nextMilestone: null,
+        milestones: milestones.map((m) => ({ ...m, hitMonth: 0, date: null, reached: true })),
+        reached: { monthlyIncome: '4000' },
+      },
+      true,
+    );
+    expect(region()).not.toHaveTextContent('FIRE reached');
+  });
+
   it('shows an empty state with a link to Accounts when there is nothing to measure', async () => {
     await show({ ...ready, status: 'no-data', saved: '0', monthsUsed: 0, target: null, annualSpending: null });
     expect(within(region()).getByRole('link', { name: 'Open Accounts' })).toHaveAttribute('href', '/accounts');

@@ -175,18 +175,26 @@ export function FireWidget({
   if (fire.status === 'needs-spending') {
     return card(
       <WidgetEmpty link={{ to: '/transactions', label: 'Add a transaction' }}>
-        FIRE needs {FIRE_MIN_SEED_MONTHS} months of income and expenses.
-        <span className="block">
-          {fire.monthsUsed} of {FIRE_MIN_SEED_MONTHS} months so far.
-        </span>
+        {fire.monthsUsed < FIRE_MIN_SEED_MONTHS ? (
+          <>
+            FIRE needs {FIRE_MIN_SEED_MONTHS} months of income and expenses.
+            <span className="block">
+              {fire.monthsUsed} of {FIRE_MIN_SEED_MONTHS} months so far.
+            </span>
+          </>
+        ) : (
+          `No expenses were recorded in the last ${fire.monthsUsed} months, so there is no spending to plan on.`
+        )}
       </WidgetEmpty>,
     );
   }
 
   const type = TYPE_NAME[fire.assumptions.targetType];
   const pct = fire.progressPct ?? 0;
-  const status =
-    fire.status === 'reached'
+  // Hidden amounts hide the ring, so the status that would give the progress away goes too.
+  const status = hidden
+    ? null
+    : fire.status === 'reached'
       ? `${type} FIRE reached`
       : fire.status === 'unreachable'
         ? 'Out of reach at this pace'
