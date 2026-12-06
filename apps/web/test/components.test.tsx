@@ -560,6 +560,7 @@ describe('DashboardView', () => {
           payees={[]}
           budget={budget}
           comparison={null}
+          watchlist={null}
           goals={goals}
           rules={rules}
           loadedOn="2026-03-10"
@@ -581,13 +582,14 @@ describe('DashboardView', () => {
     'Latest transactions',
     'Cash flow',
     'Expenses structure',
+    'Categories watchlist',
     'Recurring',
     'Budget',
     'Goals',
     'Credit utilization',
   ];
 
-  it('shows the eight widgets as regions, in order, with no summary strip', async () => {
+  it('shows the nine widgets as regions, in order, with no summary strip', async () => {
     await renderPage(<View />);
     expect(widgets()).toEqual(NAMES);
     for (const name of NAMES) expect(screen.getByRole('region', { name })).toHaveAttribute('data-variant', 'layer');

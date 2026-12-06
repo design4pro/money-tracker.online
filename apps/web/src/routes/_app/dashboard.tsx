@@ -5,6 +5,7 @@ import { MonthNav } from '~/components/month-nav';
 import { PageDataError } from '~/components/route-status';
 import {
   getBudgetFn,
+  getCategoryMonthlyFn,
   getOverviewFn,
   getSpendingByCategoryFn,
   listAccountsFn,
@@ -30,24 +31,38 @@ export const Route = createFileRoute('/_app/dashboard')({
   }),
   loaderDeps: ({ search }) => ({ month: search.month, months: search.months }),
   loader: async ({ deps }) => {
-    const [overview, categories, page, accounts, tags, payees, budget, goals, rules, includeCreditLimit, comparison] =
-      await Promise.all([
-        getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
-        listCategoriesFn(),
-        listTransactionsFn({ data: {} }),
-        listAccountsFn(),
-        listTagsFn(),
-        listPayeesFn(),
-        getBudgetFn({ data: { month: deps.month } }),
-        listGoalsFn(),
-        listRecurringFn(),
-        // Without it the widget reads balances as they are.
-        getSettingsFn().then(
-          (settings) => settings.includeCreditLimitInStats,
-          () => false,
-        ),
-        getSpendingByCategoryFn({ data: { month: deps.month } }),
-      ]);
+    const [
+      overview,
+      categories,
+      page,
+      accounts,
+      tags,
+      payees,
+      budget,
+      goals,
+      rules,
+      includeCreditLimit,
+      comparison,
+      watchlist,
+    ] = await Promise.all([
+      getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
+      listCategoriesFn(),
+      listTransactionsFn({ data: {} }),
+      listAccountsFn(),
+      listTagsFn(),
+      listPayeesFn(),
+      getBudgetFn({ data: { month: deps.month } }),
+      listGoalsFn(),
+      listRecurringFn(),
+      // Without it the widget reads balances as they are.
+      getSettingsFn().then(
+        (settings) => settings.includeCreditLimitInStats,
+        () => false,
+      ),
+      getSpendingByCategoryFn({ data: { month: deps.month } }),
+      // Until the user can choose, the server picks the top categories of the last 6 months.
+      getCategoryMonthlyFn({ data: { month: deps.month, months: 6 } }),
+    ]);
     // A transfer's two legs make one line, so twice as many transactions always fill the list.
     const recent = page.items.slice(0, LATEST_COUNT * 2);
     // The server's UTC date at load. Before hydration it places Recurring's 30 days and, through `overdueBefore`,
@@ -67,6 +82,7 @@ export const Route = createFileRoute('/_app/dashboard')({
       loadedOn,
       includeCreditLimit,
       comparison,
+      watchlist,
     };
   },
   head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
@@ -87,6 +103,7 @@ function DashboardPage() {
     loadedOn,
     includeCreditLimit,
     comparison,
+    watchlist,
   } = Route.useLoaderData();
   const { months } = Route.useSearch();
 
@@ -126,6 +143,7 @@ function DashboardPage() {
         payees={payees}
         budget={budget}
         comparison={comparison}
+        watchlist={watchlist}
         goals={goals}
         rules={rules}
         loadedOn={loadedOn}

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
+import { CategoriesWatchlistWidget } from '~/components/dashboard/categories-watchlist-widget';
 import { ExpensesStructureWidget } from '~/components/dashboard/expenses-structure-widget';
 import { LatestTransactionsWidget } from '~/components/dashboard/latest-transactions-widget';
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
@@ -14,6 +15,7 @@ import { MonthNav } from '~/components/month-nav';
 import type {
   AccountDto,
   CategoryDto,
+  CategoryMonthlyDto,
   OverviewDto,
   PayeeDto,
   SpendingByCategoryDto,
@@ -551,6 +553,114 @@ describe('ExpensesStructureWidget', () => {
     expect(region).toHaveTextContent('No spending this month.');
     expect(within(region).queryByRole('table')).not.toBeInTheDocument();
     expect(within(region).queryByRole('img')).not.toBeInTheDocument();
+  });
+});
+
+describe('CategoriesWatchlistWidget', () => {
+  const months = ['2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03'];
+  const series = (amounts: string[]) => months.map((month, i) => ({ month, amount: amounts[i]! }));
+  const monthly: CategoryMonthlyDto = {
+    months,
+    currencyCode: 'USD',
+    selection: 'top',
+    categories: [
+      { categoryId: 'c1', series: series(['0', '10', '20', '30', '40', '50.5']) },
+      { categoryId: 'c2', series: series(['5', '5', '5', '5', '5', '0']) },
+      { categoryId: 'c3', series: series(['0', '0', '0', '0', '0', '7']) },
+    ],
+  };
+  const watchlistCategories = [
+    ...categories,
+    { id: 'c2', name: 'Fun', parentId: null, type: 'custom', archived: false },
+    { id: 'c3', name: 'Gifts', parentId: null, type: 'custom', archived: false },
+  ] as CategoryDto[];
+  const renderWidget = (value: CategoryMonthlyDto | null, hidden = false) =>
+    renderPage(
+      <HideAmountsProvider initialHidden={hidden}>
+        <div data-testid="page">
+          <CategoriesWatchlistWidget monthly={value} categories={watchlistCategories} />
+        </div>
+      </HideAmountsProvider>,
+    );
+
+  it('lists each category with a sparkline, this month and the change, and names the selection', async () => {
+    await renderWidget(monthly);
+    const region = screen.getByRole('region', { name: 'Categories watchlist' });
+    expect(region).toHaveTextContent('Top categories, last 6 months');
+    const table = within(region).getByRole('table', { name: 'Watched categories by month' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['Food', 'Fun', 'Gifts']);
+    const cells = (row: HTMLElement) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent);
+    // The trend cell holds only the sparkline's screen-reader list, which the figures below it repeat.
+    expect(cells(rows[0]!).at(-2)).toBe('USD 50.50');
+    expect(cells(rows[0]!).at(-1)).toBe('+26.3%');
+    expect(cells(rows[1]!).at(-1)).toBe('−100%');
+    expect(cells(rows[2]!).at(-1)).toBe('New');
+    const badge = (row: HTMLElement) => row.querySelector<HTMLElement>('[data-slot="badge"]')!;
+    expect(badge(rows[0]!).className).toContain('text-danger');
+    expect(badge(rows[1]!).className).toContain('text-success');
+    expect(within(region).getByRole('link', { name: 'Open analytics' })).toHaveAttribute(
+      'href',
+      '/analytics?month=2026-03',
+    );
+  });
+
+  it('draws each sparkline as a named image with its months for screen readers, and no Tab stop', async () => {
+    await renderWidget(monthly);
+    const region = screen.getByRole('region', { name: 'Categories watchlist' });
+    const food = within(region).getByRole('img', { name: 'Food, last 6 months' });
+    expect(food.querySelector('[tabindex="0"]')).toBeNull();
+    expect(food.getAttribute('tabindex')).not.toBe('0');
+    const list = within(region).getByRole('list', { name: 'Food by month' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'October 2025: USD 0.00',
+      'November 2025: USD 10.00',
+      'December 2025: USD 20.00',
+      'January 2026: USD 30.00',
+      'February 2026: USD 40.00',
+      'March 2026: USD 50.50',
+    ]);
+  });
+
+  it('says "Watched" for a chosen list', async () => {
+    await renderWidget({ ...monthly, selection: 'chosen' });
+    expect(screen.getByRole('region', { name: 'Categories watchlist' })).toHaveTextContent(
+      'Watched categories, last 6 months',
+    );
+  });
+
+  it('keeps the sparklines and the change while amounts are hidden, and masks the amounts', async () => {
+    await renderWidget(monthly, true);
+    const region = screen.getByRole('region', { name: 'Categories watchlist' });
+    expect(within(region).getByRole('img', { name: 'Food, last 6 months' })).toBeInTheDocument();
+    expect(region).toHaveTextContent('+26.3%');
+    expect(region.textContent).not.toMatch(/[A-Z]{3}\s\d/);
+    expect(region.textContent).not.toContain('50.50');
+  });
+
+  it('says so when nothing was spent in the window, with a link to add spending', async () => {
+    await renderWidget({ ...monthly, categories: [] });
+    const region = screen.getByRole('region', { name: 'Categories watchlist' });
+    expect(region).toHaveTextContent('No spending in the last 6 months.');
+    expect(within(region).getByRole('link', { name: 'Add one on Transactions' })).toHaveAttribute(
+      'href',
+      '/transactions',
+    );
+    expect(within(region).queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('says so when the watchlist could not be loaded', async () => {
+    await renderWidget(null);
+    expect(screen.getByRole('region', { name: 'Categories watchlist' })).toHaveTextContent(
+      'The watchlist could not be loaded.',
+    );
   });
 });
 

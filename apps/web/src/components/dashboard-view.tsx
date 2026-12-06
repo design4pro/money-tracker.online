@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { BudgetWidget } from '~/components/dashboard/budget-widget';
 import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
+import { CategoriesWatchlistWidget } from '~/components/dashboard/categories-watchlist-widget';
 import { CreditUtilizationWidget } from '~/components/dashboard/credit-utilization-widget';
 import { DashboardGrid } from '~/components/dashboard/dashboard-grid';
 import { ExpensesStructureWidget } from '~/components/dashboard/expenses-structure-widget';
@@ -13,6 +14,7 @@ import type {
   AccountDto,
   BudgetDto,
   CategoryDto,
+  CategoryMonthlyDto,
   GoalDto,
   OverviewDto,
   PayeeDto,
@@ -24,7 +26,7 @@ import type {
 
 /**
  * The dashboard: the chosen month's figures as a grid of widgets. Without an account there are no figures yet, so it
- * shows one message instead of eight empty widgets.
+ * shows one message instead of nine empty widgets.
  */
 export function DashboardView({
   overview,
@@ -35,6 +37,7 @@ export function DashboardView({
   payees,
   budget,
   comparison,
+  watchlist,
   goals,
   rules,
   loadedOn,
@@ -51,6 +54,8 @@ export function DashboardView({
   budget: BudgetDto | null;
   /** The chosen month's spending per category beside the month before's; null when it could not be loaded. */
   comparison: SpendingByCategoryDto | null;
+  /** The watched categories' last months; null when it could not be loaded. */
+  watchlist: CategoryMonthlyDto | null;
   goals: GoalDto[];
   rules: RecurringPaymentDto[];
   /** The UTC day the data was loaded on, `YYYY-MM-DD`: Recurring's today until the reader's own date is known. */
@@ -88,6 +93,7 @@ export function DashboardView({
         'expenses-structure': (
           <ExpensesStructureWidget overview={overview} categories={categories} comparison={comparison} />
         ),
+        'categories-watchlist': <CategoriesWatchlistWidget monthly={watchlist} categories={categories} />,
         recurring: <RecurringWidget rules={rules} accounts={accounts} loadedOn={loadedOn} currency={currency} />,
         budget: <BudgetWidget budget={budget} month={overview.month} />,
         goals: <GoalsWidget goals={goals} />,

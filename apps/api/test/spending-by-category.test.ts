@@ -1,9 +1,8 @@
-import { SELF } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { CategoryMonthlyDto, OverviewDto, SpendingByCategoryDto } from '@mt/shared';
 
-import { resetDatabase, signUp, type Client } from './helpers';
+import { fetchWorker, resetDatabase, signUp, type Client } from './helpers';
 
 let alice: Client;
 let bob: Client;
@@ -172,7 +171,7 @@ describe('spending by category with the previous month', () => {
     expect((await byMonth(bob, '2026-03')).body).toMatchObject({ total: '0', previousTotal: '0', categories: [] });
     expect((await byMonth(alice, '2026-3')).status).toBe(422);
     expect((await alice.json('/api/analytics/spending-by-category?month=2026-13')).status).toBe(422);
-    const anonymous = await SELF.fetch('https://api.example.com/api/analytics/spending-by-category');
+    const anonymous = await fetchWorker('https://api.example.com/api/analytics/spending-by-category');
     expect(anonymous.status).toBe(401);
   });
 
@@ -279,7 +278,7 @@ describe('monthly spending of categories', () => {
     expect((await monthly(alice, 'months=25')).status).toBe(422);
     const ids = Array.from({ length: 21 }, (_, i) => `c${i}`).join(',');
     expect((await monthly(alice, `categoryIds=${ids}`)).status).toBe(422);
-    const anonymous = await SELF.fetch('https://api.example.com/api/analytics/spending-by-category/monthly');
+    const anonymous = await fetchWorker('https://api.example.com/api/analytics/spending-by-category/monthly');
     expect(anonymous.status).toBe(401);
   });
 });
