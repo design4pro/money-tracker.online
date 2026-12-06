@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
@@ -15,31 +15,6 @@ import { validate } from '../lib/validation';
 const distinctNames = (names: string[]) =>
   [...new Map(names.reverse().map((name) => [name.toLowerCase(), name])).values()].reverse();
 
-/** Creates the payees or tags that do not exist yet and returns lowercase name to id. */
-async function createNamed(
-  db: ReturnType<typeof getDb>,
-  table: typeof schema.payees | typeof schema.tags,
-  userId: string,
-  names: string[],
-): Promise<Map<string, string>> {
-  const ids = new Map<string, string>();
-  for (let i = 0; i < names.length; i += CHUNK) {
-    const part = names.slice(i, i + CHUNK);
-    await db
-      .insert(table)
-      .values(part.map((name) => ({ id: crypto.randomUUID().replaceAll('-', ''), userId, name })))
-      .onConflictDoNothing();
-    const found = await db
-      .select({ id: table.id, name: table.name })
-      .from(table)
-      .where(and(eq(table.userId, userId), inArray(table.name, part)));
-    for (const { id, name } of found) ids.set(name.toLowerCase(), id);
-  }
-  return ids;
-}
-
-/** Keeps the `IN (...)` list within D1's bound-parameter limit. */
-const CHUNK = 40;
 const MAX_CSV_CHARS = 1_000_000;
 
 const exportQuery = z.object({ from: z.iso.datetime().optional(), to: z.iso.datetime().optional() });
@@ -115,8 +90,8 @@ export const importExportRoute = new Hono<AppEnv>()
   })
   /**
    * Imports transactions from CSV (see `readTransactionCsv` for the columns). Any problem in the file refuses the
-   * whole file, so nothing is half imported by mistake; `dryRun` only checks. The import is recorded as a batch that
-   * can be undone.
+   * whole file, so nothing is half imported by mistake; `dryRun` only checks. The import is one atomic ledger
+   * operation recorded as a batch that can be undone.
    */
   .post('/import/transactions', validate('json', importBody), async (c) => {
     const db = getDb(c.env.DB);
@@ -147,9 +122,8 @@ export const importExportRoute = new Hono<AppEnv>()
       body.mapping,
     );
 
-    // Every row is valued in the base currency before anything is written, so a missing exchange rate is a problem
-    // of the file like any other.
-    const values: string[] = [];
+    // Every row is valued in the base currency up front, so a missing exchange rate is a problem of the file like any
+    // other, also in a dry run. The ledger prices the rows again inside its queue, where the base currency is final.
     for (const row of rows) {
       const ref = await converter.convert({ currencyCode: row.currencyCode, amount: row.amount, time: row.time });
       if (ref === null) {
@@ -158,7 +132,6 @@ export const importExportRoute = new Hono<AppEnv>()
           message: `no exchange rate ${row.currencyCode}/${converter.baseCode} on or before ${row.time.toISOString().slice(0, 10)}`,
         });
       }
-      values.push(ref ?? '0');
     }
     if (problems.length > 0) return c.json({ error: 'invalid_csv', problems, headers, mapping }, 422);
 
@@ -176,53 +149,13 @@ export const importExportRoute = new Hono<AppEnv>()
       });
     }
 
-    const payeeIds = await createNamed(db, schema.payees, userId, newPayees);
-    const tagIds = await createNamed(db, schema.tags, userId, newTags);
-
-    const ledger = c.env.LEDGER.getByName(userId);
-    const batchId = crypto.randomUUID().replaceAll('-', '');
-    const created: string[] = [];
-    let failure: unknown = null;
-    for (const [index, row] of rows.entries()) {
-      try {
-        const payeeId = row.payeeId ?? (row.newPayee ? payeeIds.get(row.newPayee.toLowerCase()) : undefined);
-        const rowTags = [...row.tagIds, ...row.newTags.flatMap((name) => tagIds.get(name.toLowerCase()) ?? [])];
-        const id = await ledger.createTransaction({
-          accountId: row.accountId,
-          categoryId: row.categoryId,
-          type: row.type,
-          amount: row.amount,
-          refAmount: values[index]!,
-          time: row.time,
-          note: row.note,
-          ...(payeeId && { payeeId }),
-          ...(rowTags.length > 0 && { tagIds: [...new Set(rowTags)] }),
-        });
-        created.push(id);
-      } catch (error) {
-        failure = error;
-        break;
-      }
-    }
-
-    // What was written is recorded even when the run stopped early, so it can still be undone.
-    if (created.length > 0) {
-      await db.insert(schema.importBatches).values({ id: batchId, userId, rowCount: created.length });
-      const links = created.map((transactionId) => ({ batchId, transactionId }));
-      const statements = [];
-      for (let i = 0; i < links.length; i += CHUNK) {
-        statements.push(db.insert(schema.importBatchTransactions).values(links.slice(i, i + CHUNK)));
-      }
-      await db.batch(statements as [(typeof statements)[number], ...typeof statements]);
-    }
-    if (failure) {
-      console.error('import stopped', failure);
-      return c.json(
-        { error: 'import_interrupted', imported: created.length, batchId: created.length ? batchId : null },
-        502,
-      );
-    }
-    return c.json({ rows: rows.length, imported: created.length, batchId }, 201);
+    const result = await c.env.LEDGER.getByName(userId).importTransactions({
+      rows,
+      newPayees,
+      newTags,
+    });
+    if (!result.ok) return c.json({ error: result.error, problems: result.problems, headers, mapping }, 422);
+    return c.json({ rows: rows.length, imported: result.imported, batchId: result.batchId }, 201);
   })
   .get('/import/batches', async (c) => {
     const db = getDb(c.env.DB);

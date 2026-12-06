@@ -6,7 +6,7 @@ import { schema } from '@mt/db';
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
-import { InvalidBackupError, restoreStatements } from '../lib/restore';
+import { InvalidBackupError, parseBackup } from '../lib/restore';
 import { exportUserData } from '../lib/user-data';
 import { validate } from '../lib/validation';
 
@@ -40,7 +40,7 @@ export const accountDataRoute = new Hono<AppEnv>()
   })
   /**
    * Restores a backup (`GET /export/backup.json`) into an account that has no accounts and no transactions yet,
-   * for example after signing up again. It is all or nothing; ids from the file are kept, so a backup whose rows
+   * for example after signing up again. It runs inside the user's `LedgerDO` and is all or nothing; ids from the file are kept, so a backup whose rows
    * still exist elsewhere is refused.
    */
   .post('/import/backup', async (c) => {
@@ -52,22 +52,16 @@ export const accountDataRoute = new Hono<AppEnv>()
     ]);
     if (accounts[0]!.n > 0 || transactions[0]!.n > 0) return c.json({ error: 'account_not_empty' }, 409);
 
-    let statements;
+    let backup;
     try {
-      statements = restoreStatements(db, userId, await c.req.json());
+      backup = parseBackup(await c.req.json());
     } catch (error) {
       if (error instanceof InvalidBackupError || error instanceof SyntaxError) {
         return c.json({ error: 'invalid_backup', message: error.message }, 422);
       }
       throw error;
     }
-    try {
-      await db.batch(statements);
-    } catch (error) {
-      const reason = String((error as { cause?: unknown })?.cause ?? error);
-      if (/UNIQUE|PRIMARY KEY/.test(reason)) return c.json({ error: 'restore_conflict' }, 409);
-      if (/NOT NULL|FOREIGN KEY|CHECK|constraint/i.test(reason)) return c.json({ error: 'invalid_backup' }, 422);
-      throw error;
-    }
+    const result = await c.env.LEDGER.getByName(userId).restoreBackup(backup);
+    if (!result.ok) return c.json({ error: result.error }, result.error === 'invalid_backup' ? 422 : 409);
     return c.json({ restored: true }, 201);
   });

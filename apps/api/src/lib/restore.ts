@@ -2,8 +2,9 @@ import { eq, getTableColumns, type Table } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import { schema } from '@mt/db';
+import { abortUnless, whenLedgerEmpty } from '@mt/ledger';
 
-import type { Db } from './db';
+import { getDb } from './db';
 import { BACKUP_FORMAT, BACKUP_VERSION } from './user-data';
 
 /** Total rows one restore accepts: it is one atomic batch, so it has to stay small enough for D1. */
@@ -38,12 +39,12 @@ export class InvalidBackupError extends Error {}
 
 type Row = Record<string, unknown>;
 
-/** A backup row as insertable values: known columns only, dates revived, the owner replaced. */
-function reviveRow(table: SQLiteTable, row: Row, userId: string): Row {
+/** A backup row as insertable values: known columns only, dates revived; the owner is set when it is written. */
+function reviveRow(table: SQLiteTable, row: Row): Row {
   const values: Row = {};
   for (const [key, column] of Object.entries(getTableColumns(table as Table))) {
-    if (key === 'userId') values[key] = userId;
-    else if (key in row && row[key] !== undefined) {
+    if (key === 'userId') continue;
+    if (key in row && row[key] !== undefined) {
       const value = row[key];
       if (column.columnType === 'SQLiteTimestamp' && value !== null) {
         const date = new Date(value as string);
@@ -73,12 +74,14 @@ function parentsFirst(rows: Row[]): Row[] {
   return ordered;
 }
 
-/**
- * The statements that put a backup into an account that has nothing yet: they first clear what a new account is
- * seeded with (default categories, settings, currencies), then insert every table. One atomic batch, so a bad
- * backup leaves the account exactly as it was.
- */
-export function restoreStatements(db: Db, userId: string, backup: unknown) {
+/** A validated backup: rows per table in insertion order, ready to be sent to the ledger. */
+export interface ParsedBackup {
+  settings: Row | null;
+  tables: { key: (typeof TABLES)[number]['key']; rows: Row[] }[];
+}
+
+/** Checks the shape of a backup file and revives its rows. Pure: it reads nothing and writes nothing. */
+export function parseBackup(backup: unknown): ParsedBackup {
   const file = backup as { format?: unknown; version?: unknown; data?: Record<string, unknown> };
   if (file?.format !== BACKUP_FORMAT) throw new InvalidBackupError('not a money-tracker backup');
   if (file.version !== BACKUP_VERSION)
@@ -95,30 +98,52 @@ export function restoreStatements(db: Db, userId: string, backup: unknown) {
     return value as Row[];
   };
   const lists = TABLES.map((entry) => ({ ...entry, rows: listOf(entry.key) }));
-  const settings = data.settings;
   if (lists.reduce((sum, l) => sum + l.rows.length, 0) > MAX_RESTORE_ROWS) {
     throw new InvalidBackupError(`more than ${MAX_RESTORE_ROWS} rows`);
   }
+  const settings = data.settings;
+  return {
+    settings: settings && typeof settings === 'object' ? reviveRow(schema.userSettings, settings as Row) : null,
+    tables: lists.map(({ key, table, rows }) => ({
+      key,
+      rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
+    })),
+  };
+}
+
+/**
+ * The statements that put a backup into an account that has nothing yet: a guard that the user still has no
+ * accounts and no transactions, then they clear what a new account is seeded with (default categories, settings,
+ * currencies) and insert every table. Run as one atomic batch, so a bad backup leaves the account exactly as it was.
+ */
+export function restoreStatements(d1: D1Database, userId: string, backup: ParsedBackup): D1PreparedStatement[] {
+  const db = getDb(d1);
+  const prepare = (query: { toSQL(): { sql: string; params: unknown[] } }) => {
+    const { sql, params } = query.toSQL();
+    return d1.prepare(sql).bind(...params);
+  };
+  const owned = (table: SQLiteTable, row: Row): Row =>
+    'userId' in getTableColumns(table as Table) ? { ...row, userId } : row;
 
   const statements = [
-    db.delete(schema.categories).where(eq(schema.categories.userId, userId)),
-    db.delete(schema.userCurrencies).where(eq(schema.userCurrencies.userId, userId)),
-    db.delete(schema.userSettings).where(eq(schema.userSettings.userId, userId)),
+    abortUnless(d1, whenLedgerEmpty(userId)),
+    prepare(db.delete(schema.categories).where(eq(schema.categories.userId, userId))),
+    prepare(db.delete(schema.userCurrencies).where(eq(schema.userCurrencies.userId, userId))),
+    prepare(db.delete(schema.userSettings).where(eq(schema.userSettings.userId, userId))),
   ];
-  const inserts = [];
-  if (settings && typeof settings === 'object') {
-    // Settings come first: they name the base currency the rest was valued in.
-    inserts.push(
-      db.insert(schema.userSettings).values(reviveRow(schema.userSettings, settings as Row, userId) as never),
+  // Settings come first: they name the base currency the rest was valued in.
+  if (backup.settings) {
+    statements.push(
+      prepare(db.insert(schema.userSettings).values(owned(schema.userSettings, backup.settings) as never)),
     );
   }
-  for (const { key, table, rows } of lists) {
-    const ordered = key === 'categories' ? parentsFirst(rows) : rows;
+  for (const { key, rows } of backup.tables) {
+    const table = TABLES.find((entry) => entry.key === key)!.table;
     const perStatement = Math.max(1, Math.floor(PARAM_BUDGET / Object.keys(getTableColumns(table as Table)).length));
-    for (let i = 0; i < ordered.length; i += perStatement) {
-      const chunk = ordered.slice(i, i + perStatement).map((row) => reviveRow(table, row, userId));
-      inserts.push(db.insert(table).values(chunk as never));
+    for (let i = 0; i < rows.length; i += perStatement) {
+      const chunk = rows.slice(i, i + perStatement).map((row) => owned(table, row));
+      statements.push(prepare(db.insert(table).values(chunk as never)));
     }
   }
-  return [...statements, ...inserts] as [(typeof statements)[number], ...(typeof statements)[number][]];
+  return statements;
 }

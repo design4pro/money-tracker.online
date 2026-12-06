@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import { NotFoundError } from '@mt/ledger';
@@ -27,7 +27,10 @@ export async function assertOwnPayee(db: Db, userId: string, payeeId: string | n
   if (!row) throw new NotFoundError(`payee ${payeeId}`);
 }
 
-/** Every tag id sent by a client must belong to the same user; one foreign or unknown id fails the lot. */
+/**
+ * Every tag id sent by a client must belong to the same user; one foreign or unknown id fails the lot. The ids travel
+ * as one JSON parameter expanded with `json_each`, so a large import stays under D1's bound-parameter limit.
+ */
 export async function assertOwnTags(db: Db, userId: string, tagIds: readonly string[] | undefined): Promise<void> {
   const ids = [...new Set(tagIds ?? [])];
   if (ids.length === 0) return;
@@ -35,6 +38,6 @@ export async function assertOwnTags(db: Db, userId: string, tagIds: readonly str
   const owned = await db
     .select({ id: t.id })
     .from(t)
-    .where(and(eq(t.userId, userId), inArray(t.id, ids)));
+    .where(and(eq(t.userId, userId), sql`${t.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`));
   if (owned.length !== ids.length) throw new NotFoundError('tag');
 }

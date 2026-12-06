@@ -78,6 +78,45 @@ export function whenCasHolds(p: Parameters<typeof casPredicate>[0]): CasGuard {
 }
 
 /**
+ * Holds while every account in `versions` still belongs to `userId` at the version it was read at. The versions
+ * travel as one JSON object parameter expanded with `json_each`, so the statement binds 3 parameters however many
+ * accounts there are, well under D1's limit of 100.
+ */
+export function whenVersionsHold(userId: string, versions: ReadonlyMap<string, number>): CasGuard {
+  return {
+    sql: `(SELECT count(*) FROM json_each(?) j
+           JOIN accounts a ON a.id = j.key AND a.user_id = ? AND a.version = j.value) = ?`,
+    params: [JSON.stringify(Object.fromEntries(versions)), userId, versions.size],
+  };
+}
+
+/** Holds while the user has no account and no transaction at all. */
+export function whenLedgerEmpty(userId: string): CasGuard {
+  return {
+    sql: `NOT EXISTS (SELECT 1 FROM accounts WHERE user_id = ?) AND NOT EXISTS (SELECT 1 FROM transactions WHERE user_id = ?)`,
+    params: [userId, userId],
+  };
+}
+
+/** What `abortUnless` raises; `isBatchAbort` recognises it. */
+const ABORT_MESSAGE = /malformed JSON/i;
+
+/**
+ * A statement that makes the whole `db.batch()` fail, and so roll back, unless `guard` holds. Put it first in the
+ * batch. D1 has no `RAISE` outside triggers, so the failure is provoked on purpose: `json_extract` of text that is
+ * not JSON is an error that SQLite raises at run time, and a failing statement rolls back the batch.
+ */
+export function abortUnless(db: D1Database, guard: CasGuard): D1PreparedStatement {
+  return db.prepare(`SELECT CASE WHEN NOT (${guard.sql}) THEN json_extract('abort', '$') END`).bind(...guard.params);
+}
+
+/** Whether `error`, thrown by `db.batch()`, is the failure of an `abortUnless` guard. */
+export function isBatchAbort(error: unknown): boolean {
+  const reason = `${(error as { message?: unknown })?.message ?? ''} ${String((error as { cause?: unknown })?.cause ?? '')}`;
+  return ABORT_MESSAGE.test(reason);
+}
+
+/**
  * Statement 1 of every balance write. Moves both balances only if nobody changed the account since it was read;
  * every follow-up statement of the batch starts with `WHERE changes() = 1`, so a lost race writes nothing.
  */
