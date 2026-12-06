@@ -38,19 +38,57 @@ export const features: { icon: IconName; title: string; text: string }[] = [
   },
 ];
 
+/** The MCP server is not built yet (PARITY section 15), so nothing here may say or imply that it works today. */
 export const mcp = {
-  title: 'Ask Claude or ChatGPT about your money.',
-  text: 'A built-in MCP server connects your assistant to your own data. You approve access, and you can revoke it at any time.',
-  prompt: 'How much did I spend on groceries last month?',
-  tool: 'list_transactions',
-  args: '{ "category": "Groceries", "period": "last_month" }',
+  status: 'Planned',
+  title: 'An MCP server for your assistant is planned.',
+  text: 'We plan to add a Model Context Protocol (MCP) server so an assistant such as Claude or ChatGPT can work with your data after you approve access. It is not built yet, so nothing connects today.',
 };
 
 export const openSource = {
   title: 'Open source. Deploy it in one click.',
   text: 'The code is AGPL-3.0 and runs on your Cloudflare account. You own the data, the database, and the domain.',
+  license: 'AGPL-3.0',
+  repo: 'design4pro/money-tracker.online',
   command: 'git clone https://github.com/design4pro/money-tracker.online',
 };
+
+export const faq: { question: string; answer: string }[] = [
+  {
+    question: 'How much does it cost?',
+    answer:
+      'The software is free: it is open source under AGPL-3.0. If you host it yourself, you pay only for what your own Cloudflare account uses.',
+  },
+  {
+    question: 'Where does my data live?',
+    answer:
+      'Each person has a private ledger stored on Cloudflare, in a Durable Object with its own SQLite database. Sign-in data sits in a separate Cloudflare D1 database. When you self-host, both live in your Cloudflare account.',
+  },
+  {
+    question: 'Can I host it myself?',
+    answer:
+      'Yes. Use the Deploy to Cloudflare button, or clone the repository and deploy it with Wrangler. You need a Cloudflare account.',
+  },
+  {
+    question: 'Does it support several currencies?',
+    answer:
+      'Yes. Every account keeps its own currency, and amounts are stored as exact decimals, never rounded. Exchange rates are applied only when you view reports.',
+  },
+  {
+    question: 'Can I import and export my data?',
+    answer:
+      'Yes. You can import transactions from a CSV file (up to 500 rows per file), export them as CSV, and download a full JSON backup of everything. Import from other budgeting apps is not available yet.',
+  },
+  {
+    question: 'How do I delete my account?',
+    answer:
+      'Export your data first, then request deletion in the app. You confirm it by email, and your ledger and account are removed.',
+  },
+  {
+    question: 'Does it work with Claude or ChatGPT through MCP?',
+    answer: 'Not yet. An MCP server is planned, but it is not built, so no assistant can connect to your data today.',
+  },
+];
 
 export const finalCta = {
   title: 'Start tracking today.',
@@ -62,6 +100,7 @@ export const footerColumns: { title: string; links: { label: string; href: strin
     title: 'Product',
     links: [
       { label: 'Features', href: '#features' },
+      { label: 'FAQ', href: '#faq' },
       { label: 'Open the app', href: links.app },
     ],
   },

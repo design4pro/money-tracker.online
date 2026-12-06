@@ -1,14 +1,29 @@
 ---
 export const prerender = true;
 
+import { ChevronDown } from 'lucide-react';
 import { Badge } from '~/components/ui/badge';
 import { buttonVariants } from '~/components/ui/button';
 import { FeatureCard } from '~/components/FeatureCard';
 import { HeroPreview } from '~/components/HeroPreview';
 import SiteFooter from '~/components/SiteFooter.astro';
 import SiteHeader from '~/components/SiteHeader.astro';
-import { features, finalCta, hero, links, mcp, openSource } from '~/content/home';
+import { faq, features, finalCta, hero, links, mcp, openSource } from '~/content/home';
 import Base from '~/layouts/Base.astro';
+import { getRepoFiguresOnce } from '~/lib/repo-figures-build';
+
+const figures = await getRepoFiguresOnce(openSource.repo);
+const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
+const numberFormat = new Intl.NumberFormat('en');
+const faqJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faq.map(({ question, answer }) => ({
+    '@type': 'Question',
+    name: question,
+    acceptedAnswer: { '@type': 'Answer', text: answer },
+  })),
+};
 ---
 
 <Base
@@ -61,27 +76,56 @@ import Base from '~/layouts/Base.astro';
       </div>
     </section>
 
-    <section aria-labelledby="mcp-title" class="mx-auto grid max-w-6xl gap-10 px-6 py-16 md:grid-cols-2 md:py-24">
-      <div class="flex flex-col gap-4">
-        <h2 id="mcp-title" class="text-balance text-3xl font-bold">{mcp.title}</h2>
-        <p class="max-w-[65ch] text-pretty text-muted-foreground">{mcp.text}</p>
-      </div>
-      <figure
-        class="flex flex-col gap-3 rounded-xl bg-card p-6 font-mono text-sm shadow-xs ring ring-border"
-        aria-label="Example conversation"
-      >
-        <p><span class="text-muted-foreground">You:</span> {mcp.prompt}</p>
-        <p class="break-words">
-          <span class="text-muted-foreground">Tool call:</span>{" "}
-          <span class="font-medium">{mcp.tool}</span>({mcp.args})
-        </p>
-      </figure>
+    <section aria-labelledby="mcp-title" class="mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-16 md:py-24">
+      <Badge variant="warning">{mcp.status}</Badge>
+      <h2 id="mcp-title" class="text-balance text-3xl font-bold">{mcp.title}</h2>
+      <p class="max-w-[65ch] text-pretty text-muted-foreground">{mcp.text}</p>
     </section>
 
     <section aria-labelledby="oss-title" class="bg-recessed">
       <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
         <h2 id="oss-title" class="text-balance text-3xl font-bold">{openSource.title}</h2>
         <p class="max-w-[65ch] text-pretty text-muted-foreground">{openSource.text}</p>
+        <dl class="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3 lg:grid-cols-6" aria-label="Repository figures">
+          <div>
+            <dt class="text-sm text-muted-foreground">License</dt>
+            <dd class="font-medium">{openSource.license}</dd>
+          </div>
+          {
+            figures && (
+              <>
+                <div>
+                  <dt class="text-sm text-muted-foreground">Last commit</dt>
+                  <dd class="font-medium">
+                    <time datetime={figures.lastCommitDate}>{dateFormat.format(new Date(figures.lastCommitDate))}</time>
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-sm text-muted-foreground">Commits</dt>
+                  <dd class="font-medium">{numberFormat.format(figures.commitCount)}</dd>
+                </div>
+                {figures.community && (
+                  <>
+                    <div>
+                      <dt class="text-sm text-muted-foreground">Stars</dt>
+                      <dd class="font-medium">{numberFormat.format(figures.community.stars)}</dd>
+                    </div>
+                    <div>
+                      <dt class="text-sm text-muted-foreground">Forks</dt>
+                      <dd class="font-medium">{numberFormat.format(figures.community.forks)}</dd>
+                    </div>
+                    {figures.community.contributors !== undefined && (
+                      <div>
+                        <dt class="text-sm text-muted-foreground">Contributors</dt>
+                        <dd class="font-medium">{numberFormat.format(figures.community.contributors)}</dd>
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
+            )
+          }
+        </dl>
         <code class="max-w-full overflow-x-auto rounded-md bg-card px-4 py-3 font-mono text-sm ring ring-border">
           {openSource.command}
         </code>
@@ -91,6 +135,27 @@ import Base from '~/layouts/Base.astro';
         </div>
       </div>
     </section>
+
+    <section id="faq" aria-labelledby="faq-title" class="mx-auto max-w-3xl px-6 py-16 md:py-24">
+      <h2 id="faq-title" class="mb-8 text-balance text-3xl font-bold">Questions, answered.</h2>
+      <div class="border-t">
+        {
+          faq.map(({ question, answer }) => (
+            <details class="group border-b">
+              <summary class="flex min-h-11 cursor-pointer list-none items-start justify-between gap-4 rounded-md py-3 text-left text-base font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                {question}
+                <ChevronDown
+                  className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </summary>
+              <p class="max-w-[65ch] pb-4 text-pretty text-muted-foreground">{answer}</p>
+            </details>
+          ))
+        }
+      </div>
+    </section>
+    <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
 
     <section aria-labelledby="cta-title">
       <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
