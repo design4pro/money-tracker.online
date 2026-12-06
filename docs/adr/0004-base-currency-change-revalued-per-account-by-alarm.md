@@ -3,18 +3,41 @@
 Status: accepted. Supersedes ADR-0003. Research: `docs/research/do-long-call-from-request.md`,
 `docs/research/do-long-call-followups.md`. Grill: `docs/plans/base-currency-async-revalue.grill.md`.
 
-`PUT /settings` with a new base currency no longer waits for the revalue. Inside the user's `LedgerDO` (ADR-0001) it
-checks budget amounts (409 `base_currency_locked_by_budget` stays synchronous), saves the base currency in one D1 batch
-(clearing budget amounts when asked), records the change as running in the object's own SQLite storage, and answers
-202 with the change's status. The revalue then runs from a `LedgerDO` alarm, one account at a time: each account step
-is its own task on the object's queue, so other ledger writes run between account steps and never wait for the whole
-revalue. The alarm re-arms itself until every account is done. After a reset, the resumed revalue goes first in the
-queue.
+`PUT /settings` with a new base currency does not wait for the revalue. Inside the user's `LedgerDO` (ADR-0001), as one
+task on the object's queue, it:
+
+1. checks budget amounts (409 `base_currency_locked_by_budget` stays synchronous);
+2. writes the change record to the object's own SQLite storage: the new currency, `state: 'running'`, and the ids of
+   the user's accounts at this moment;
+3. saves the base currency in one D1 batch, clearing budget amounts when asked; if that batch throws, it deletes the
+   record and the request answers 500;
+4. sets the alarm and answers 202 with the change's status.
+
+The record goes first so that a reset between the two writes never leaves a saved currency with nothing to revalue
+it. A record whose currency differs from the one saved in D1 (the batch failed, or a later restore replaced it) is
+dropped by the alarm, which compares the two before every account.
+
+The alarm revalues at most 25 accounts per run. Each account is its own task on the object's queue, so other ledger
+writes run between accounts and never wait for the whole revalue; each account step reads its rows and exchange rates
+fresh when it runs, and the record's progress is saved after every account. When the run's accounts are done, the
+alarm sets itself again for now, until every account is done. Nothing runs inside `blockConcurrencyWhile` except the
+constructor reading the record; when a change is running, the constructor puts its next step at the head of the queue
+without awaiting it, so after a reset the revalue goes before any write that arrives.
+
+A change covers the accounts recorded when it started. An account created later is priced in the new currency already
+and is skipped; an account removed in the meantime counts as done.
+
+An account step that fails is retried up to 5 times with backoff of 2, 4, 8, 16 and 32 s; then the change becomes
+`failed` with `error: 'revalue_failed'`. The cause goes to the log only. The platform's own alarm retries on an
+uncaught throw are a backstop, not the retry budget.
 
 The status lives in `LedgerDO` storage, not in D1, so no migration is needed. It is read through a light RPC that does
 not queue behind the ledger writes, and `GET /settings` returns it as a nullable `baseCurrencyChange` field
-`{ state: 'running' | 'failed' | 'done', baseCurrencyCode, accountsDone, accountsTotal, skipped }`; the 202 returns the
-same object, and `done` stays until the next change.
+`{ state: 'running' | 'failed' | 'done', baseCurrencyCode, accountsDone, accountsTotal, skipped, error? }`; the 202
+returns the same object, and `done` stays until the next change. Saving the current currency while no change is
+running, or after the last one is done, answers 200 with the status and starts nothing.
+
+Deleting the user (`LedgerDO.deleteAccount`) also deletes the object's alarm and storage.
 
 ## Why
 
@@ -23,7 +46,12 @@ the object is evicted or reset, and a large ledger kept the settings form pendin
 alarm has at-least-once delivery, retries an uncaught throw with backoff, and runs one handler at a time per object,
 which a promise held in memory does not give. Re-running one account's revalue is idempotent, because it recomputes
 every value from the amounts in the account's own currency, so an account step can be repeated after a reset or a
-duplicate alarm.
+duplicate alarm. A transfer's income leg takes the source leg's amount in its own currency, never its base-currency
+value, so the order in which accounts are revalued does not matter.
+
+The alarm, not `ctx.waitUntil`, keeps the object alive while the revalue runs, so the revalue no longer uses
+`waitUntil`. `apps/api/wrangler.jsonc` keeps `durable_object_io_tasks_prevent_eviction` and `limits.cpu_ms` 300000,
+with comments that point to this ADR.
 
 ## Considered options
 
@@ -35,6 +63,10 @@ duplicate alarm.
   Rejected: writes would wait for, or be refused during, the whole revalue. Interleaving per account is safe because
   the base currency is saved before the first account step, so every write in between is priced in the new currency.
 - Status in a D1 table. Rejected: needs a migration and a second writer for state only `LedgerDO` changes.
+- D1 save before the storage record. Rejected: a reset between the two leaves the new currency saved with no record,
+  so nothing revalues the ledger and nothing tells the user.
+- The whole revalue in one alarm run. Rejected: the D1 query limit inside a Durable Object is undocumented, and a run
+  that dies part way repeats every account.
 
 ## Consequences
 
@@ -42,5 +74,8 @@ duplicate alarm.
   totals across accounts mix the two.
 - A newer change wins: a different currency restarts from the first account; the same currency while running answers
   the current status; the same currency after a failure restarts. No 409 for a change in progress.
-- A failing account step is retried automatically with backoff, then the change becomes `failed` with its progress;
-  the user retries by saving the same currency again.
+- The user retries a failed change by saving the same currency again; there is no separate retry route.
+- `LedgerDO.revalue()`, `revalueUser` and the synchronous `changeBaseCurrency` result are removed with this change.
+- Proof: API tests drive the alarm with `runDurableObjectAlarm`, a unit test shows the resume goes before a queued
+  write, and the PR records one staging run over a large synthetic history; further measurements are a follow-up
+  issue.

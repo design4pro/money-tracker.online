@@ -92,8 +92,10 @@ A value without an exchange rate for its day keeps its previous base-currency va
 
 **Base currency change**:
 Switching the base currency: the new currency is saved at once, then the ledger is revalued account by account while
-the user keeps working. A change is running, failed or done; until it is done, accounts not yet revalued still carry
-values in the previous base currency. A newer change replaces one that is running. Budget amounts are in the base
+the user keeps working. A change covers the accounts the user had when it started; an account opened later is already
+in the new currency. A change is running, failed or done; until it is done, accounts not yet revalued still carry
+values in the previous base currency. A newer change replaces one that is running, and saving the same currency again
+retries one that failed. Budget amounts are in the base
 currency, so the change goes ahead only once the user agrees to clear them; budget lines and their categories are
 kept.
 _Avoid_: Base currency lock, revalue job
