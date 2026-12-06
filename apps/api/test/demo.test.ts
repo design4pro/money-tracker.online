@@ -309,6 +309,19 @@ async function demoUser() {
 
 const body = (value: unknown) => JSON.stringify(value);
 
+/** `env.LEDGER` whose `deleteAccount` rejects, for the account `failFor` or, without it, for every account. */
+function brokenLedger(failFor?: string) {
+  return new Proxy(env.LEDGER, {
+    get(target, prop) {
+      if (prop !== 'getByName') return (target as any)[prop];
+      return (name: string) =>
+        failFor === undefined || name === failFor
+          ? { deleteAccount: async () => Promise.reject(new Error('boom')) }
+          : target.getByName(name);
+    },
+  });
+}
+
 /** Moves the demo's expiry and the object's alarm, as if time had passed. */
 const setExpiry = (stub: ReturnType<typeof env.LEDGER.getByName>, expiresAt: number) =>
   runInDurableObject(stub, async (_instance, state) => {
@@ -520,12 +533,7 @@ describe('leaving a demo', () => {
     const demo = await demoUser();
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      const broken = new Proxy(env.LEDGER, {
-        get: (target, prop) =>
-          prop === 'getByName'
-            ? () => ({ deleteAccount: async () => Promise.reject(new Error('boom')) })
-            : (target as any)[prop],
-      });
+      const broken = brokenLedger();
       const ctx = createExecutionContext();
       const response = await worker.fetch(
         new Request(`${API}/api/auth/sign-out`, {
@@ -597,6 +605,60 @@ describe('a failed sign up from a demo', () => {
   });
 });
 
+describe('a sign up from a demo with email verification on', () => {
+  const mail = { RESEND_API_KEY: 'test-key', EMAIL_FROM: 'MT <no-reply@example.com>' };
+
+  async function signUpFromDemo(demo: Awaited<ReturnType<typeof demoUser>>, email: string) {
+    const ctx = createExecutionContext();
+    const response = await worker.fetch(
+      new Request(`${API}/api/auth/sign-up/email`, {
+        method: 'POST',
+        headers: { cookie: demo.cookie, origin: ORIGIN, 'content-type': 'application/json' },
+        body: body({ email, password: 'correct horse battery', name: 'New' }),
+      }),
+      { ...env, ...mail } as never,
+      ctx,
+    );
+    await waitOnExecutionContext(ctx);
+    return response;
+  }
+
+  const mailProvider = () =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 200 })),
+    );
+
+  it('keeps the demo when the email is taken, though Better Auth answers 200 to hide it', async () => {
+    mailProvider();
+    try {
+      await signUp('alice@example.com');
+      const demo = await demoUser();
+
+      expect((await signUpFromDemo(demo, 'alice@example.com')).status).toBe(200);
+
+      expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', demo.userId)).toBe(1);
+      expect((await demo.request('/api/accounts')).status).toBe(200);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('discards the demo when the sign up creates a new account', async () => {
+    mailProvider();
+    try {
+      const demo = await demoUser();
+
+      expect((await signUpFromDemo(demo, 'newcomer@example.com')).status).toBe(200);
+
+      expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', demo.userId)).toBe(0);
+      expect(await count('SELECT COUNT(*) AS n FROM user WHERE email = ?', 'newcomer@example.com')).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('the daily sweep of demo accounts', () => {
   const HOUR = 3_600_000;
 
@@ -648,15 +710,7 @@ describe('the daily sweep of demo accounts', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
-      const broken = new Proxy(env.LEDGER, {
-        get(target, prop) {
-          if (prop !== 'getByName') return (target as any)[prop];
-          return (name: string) =>
-            name === failing.userId
-              ? { deleteAccount: async () => Promise.reject(new Error('boom')) }
-              : target.getByName(name);
-        },
-      });
+      const broken = brokenLedger(failing.userId);
 
       expect(await sweepExpiredDemos({ ...env, LEDGER: broken } as never)).toBe(1);
 

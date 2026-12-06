@@ -113,7 +113,7 @@ export const importExportRoute = new Hono<AppEnv>()
         .from(schema.payeeAliases)
         .where(eq(schema.payeeAliases.userId, userId)),
       db.select({ id: schema.tags.id, name: schema.tags.name }).from(schema.tags).where(eq(schema.tags.userId, userId)),
-      refConverter(db, userId),
+      refConverter(db, userId, c.get('isDemo')),
     ]);
     const { rows, problems, headers, mapping } = readTransactionCsv(
       body.csv,

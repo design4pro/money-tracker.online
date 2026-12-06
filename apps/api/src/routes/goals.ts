@@ -8,7 +8,6 @@ import type { GoalDto } from '@mt/shared';
 
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
-import { isDemoUserId } from '../lib/demo';
 import { allocateBalances, type GoalLink } from '../lib/goal-allocation';
 import { findRate } from '../lib/rates';
 import { moneyString, validate } from '../lib/validation';
@@ -64,7 +63,7 @@ function monthsUntil(date: string, now: Date): number {
   return Math.max(1, (year - now.getUTCFullYear()) * 12 + (month - 1 - now.getUTCMonth()));
 }
 
-async function listGoals(db: Db, userId: string, now: Date): Promise<GoalDto[]> {
+async function listGoals(db: Db, userId: string, isDemo: boolean, now: Date): Promise<GoalDto[]> {
   const [goals, accounts] = await Promise.all([
     db
       .select()
@@ -106,7 +105,7 @@ async function listGoals(db: Db, userId: string, now: Date): Promise<GoalDto[]> 
       await db.select({ code: schema.currencies.code, decimals: schema.currencies.decimals }).from(schema.currencies)
     ).map((c) => [c.code, c.decimals]),
   );
-  const includeSample = await isDemoUserId(db, userId);
+  const includeSample = isDemo;
   const rates = new Map<string, Promise<Awaited<ReturnType<typeof findRate>>>>();
   const rateFor = (from: string, to: string) => {
     const key = `${from}|${to}`;
@@ -158,7 +157,7 @@ async function listGoals(db: Db, userId: string, now: Date): Promise<GoalDto[]> 
 }
 
 export const goalsRoute = new Hono<AppEnv>()
-  .get('/goals', async (c) => c.json(await listGoals(getDb(c.env.DB), c.get('userId'), new Date())))
+  .get('/goals', async (c) => c.json(await listGoals(getDb(c.env.DB), c.get('userId'), c.get('isDemo'), new Date())))
   .post('/goals', validate('json', createBody), async (c) => {
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
@@ -179,7 +178,7 @@ export const goalsRoute = new Hono<AppEnv>()
       })
       .returning();
     return c.json(
-      (await listGoals(db, userId, new Date())).find((g) => g.id === row!.id),
+      (await listGoals(db, userId, c.get('isDemo'), new Date())).find((g) => g.id === row!.id),
       201,
     );
   })
@@ -193,7 +192,7 @@ export const goalsRoute = new Hono<AppEnv>()
       .where(and(eq(schema.goals.id, id), eq(schema.goals.userId, userId)))
       .returning({ id: schema.goals.id });
     if (!updated.length) return c.json(notFound, 404);
-    return c.json((await listGoals(db, userId, new Date())).find((g) => g.id === id));
+    return c.json((await listGoals(db, userId, c.get('isDemo'), new Date())).find((g) => g.id === id));
   })
   .delete('/goals/:id', async (c) => {
     const deleted = await getDb(c.env.DB)
@@ -264,5 +263,5 @@ export const goalsRoute = new Hono<AppEnv>()
         }),
       ),
     ]);
-    return c.json((await listGoals(db, userId, new Date())).find((g) => g.id === id));
+    return c.json((await listGoals(db, userId, c.get('isDemo'), new Date())).find((g) => g.id === id));
   });

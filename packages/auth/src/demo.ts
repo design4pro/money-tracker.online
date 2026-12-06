@@ -1,5 +1,5 @@
 import type { BetterAuthPlugin } from 'better-auth';
-import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 
 /** How long a demo account, and its session, live before the account's `LedgerDO` removes it. */
@@ -67,7 +67,8 @@ const signingUp = new WeakMap<object, { id: string; email: string }>();
 /**
  * Hooks on every Better Auth endpoint. `before`: a session whose user has `demoExpiresAt` gets 403 `demo_restricted` on
  * the restricted endpoints, and its account is removed on sign out. A sign up from a demo notes the demo account, and
- * `after` removes it only when the sign up succeeded, so a failed one (short password, taken email) keeps the demo.
+ * `after` removes it only when the sign up stored a new account, so a failed one (short password, taken email, including
+ * the 200 a taken email gets under email verification) keeps the demo.
  * Other sessions pass untouched.
  */
 export const demoGuard = (hooks: DemoHooks) => {
@@ -96,7 +97,13 @@ export const demoGuard = (hooks: DemoHooks) => {
       const demoUser = signingUp.get(ctx.request);
       if (!demoUser) return;
       signingUp.delete(ctx.request);
-      if (!(ctx.context.returned instanceof APIError)) await removeSafely(demoUser);
+      const returned = ctx.context.returned;
+      if (isAPIError(returned)) return;
+      // With email verification on, Better Auth answers a taken email with 200 and a made-up user that was never
+      // stored, so the demo goes only when the returned user exists and is not the demo itself.
+      const created = (returned as { user?: { id?: string } } | undefined)?.user?.id;
+      if (!created || created === demoUser.id) return;
+      if (await ctx.context.internalAdapter.findUserById(created)) await removeSafely(demoUser);
     }),
   };
 };
