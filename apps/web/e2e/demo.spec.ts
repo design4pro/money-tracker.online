@@ -1,0 +1,187 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Browser, type Cookie, type Page } from '@playwright/test';
+
+import { sharedUser } from './api';
+import { gotoHydrated, PASSWORD, signOut, uniqueEmail } from './helpers';
+
+// `POST /api/demo` allows three starts per minute and address (`DEMO_LIMITER`), so only the tests that need a real
+// demo start one: the flow, the sign-up path and the expiry. The error states and the accessibility of `/demo` answer
+// the request themselves.
+//
+// DEMO_ENABLED=true comes from `apps/api/.dev.vars` (copied from `.dev.vars.example` by the `dev-port` skill and CI).
+
+// A demo start stores fixture quotes (provider `sample`) for the days before the oldest stored rate, and the local
+// seeding route (`dev-sample`, used by sample-data.spec.ts) never replaces them, so a user it seeds afterwards would
+// have days without a rate. Seeding once first stores the dev quotes for those days, and the demo adds nothing.
+test.beforeAll(async ({ browser }) => {
+  await sharedUser(browser, (client) => client.send('POST', '/api/dev/sample-data', { seed: 1 }));
+});
+
+const BANNER = /You're exploring a demo with sample data\./;
+
+/** Runs axe against WCAG 2.2 AA (contrast included) and expects no violations. */
+async function expectNoViolations(page: Page, label: string): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        // A cancelled animation (a chart redrawn) rejects `finished`; it is over either way.
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(
+    violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(' ')) })),
+    label,
+  ).toEqual([]);
+}
+
+/** Opens `/demo` and waits for the dashboard of the new demo account. */
+async function startDemo(page: Page): Promise<void> {
+  await page.goto('/demo');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+}
+
+/** Whether a browser holding only these cookies is still signed in: the API answers 401 once the user is gone. */
+async function stillSignedIn(browser: Browser, cookies: Cookie[]): Promise<boolean> {
+  const context = await browser.newContext();
+  try {
+    await context.addCookies(cookies);
+    const response = await context.request.get('/api/accounts');
+    return response.status() !== 401;
+  } finally {
+    await context.close();
+  }
+}
+
+test('a demo visitor lands on a filled dashboard with the banner, refused controls disabled, and sign out removes the demo', async ({
+  page,
+  browser,
+}) => {
+  await startDemo(page);
+
+  for (const name of ['Balance trend', 'Net worth', 'Cash flow', 'Latest transactions', 'Goals']) {
+    const widget = page.getByRole('region', { name, exact: true });
+    await expect(widget, name).toBeVisible();
+    await expect(widget.getByText(/could not be loaded|^No |^Nothing |^Add an account/), name).toHaveCount(0);
+  }
+
+  const banner = page.getByRole('status').filter({ hasText: BANNER });
+  await expect(banner).toContainText(/It resets in (3 h 5\d|4 h 0) min\./);
+  await expect(banner.getByRole('button', { name: 'Sign up' })).toBeVisible();
+  // The header keeps the page's one orange button; the banner's is an outline.
+  await expect(banner.getByRole('button', { name: 'Sign up' })).toHaveClass(/border/);
+
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expectNoViolations(page, `dashboard with the banner, ${scheme}`);
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  // The settings page shows what a demo may not do, disabled and with the reason.
+  await gotoHydrated(page, '/settings/data');
+  await expect(banner).toBeVisible();
+  await expect(page.getByLabel('Backup file')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Restore backup' })).toBeDisabled();
+  await expect(page.getByText('Restoring a backup is not available in the demo.')).toBeVisible();
+  await expect(page.getByLabel(/^Type .* to confirm$/)).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Delete my account and data' })).toBeDisabled();
+  await expect(page.getByText(/Deleting the account is not available in the demo/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download full backup (JSON)' })).toBeVisible();
+
+  const cookies = await page.context().cookies();
+  expect(await stillSignedIn(browser, cookies)).toBe(true);
+  await signOut(page);
+  await expect(page.getByRole('heading', { level: 2, name: 'Sign in' })).toBeVisible();
+  expect(await stillSignedIn(browser, cookies), 'the demo user is gone').toBe(false);
+});
+
+test('"Sign up" in the banner discards the demo and opens an empty account', async ({ page, browser }) => {
+  await startDemo(page);
+  const cookies = await page.context().cookies();
+
+  await page.getByRole('status').filter({ hasText: BANNER }).getByRole('button', { name: 'Sign up' }).click();
+  await expect(page).toHaveURL(/\/login\?mode=sign-up$/);
+  await expect(page.getByLabel('Name')).toBeVisible();
+  expect(await stillSignedIn(browser, cookies), 'the demo user is gone').toBe(false);
+
+  await page.getByLabel('Name').fill('E2E User');
+  await page.getByLabel('Email').fill(uniqueEmail());
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
+  expect(await (await page.request.get('/api/accounts')).json()).toEqual([]);
+});
+
+test('at the expiry the visitor is signed out and lands on the sign-in page with a notice', async ({ page }) => {
+  await page.clock.install();
+  await startDemo(page);
+  await expect(page.getByRole('status').filter({ hasText: BANNER })).toBeVisible();
+
+  await page.clock.fastForward('04:00:05');
+
+  await expect(page).toHaveURL(/\/login\?demo=ended$/);
+  await expect(page.getByRole('status')).toContainText('Your demo has ended');
+  await expect(page.getByRole('heading', { level: 2, name: 'Sign in' })).toBeVisible();
+});
+
+for (const [status, reason, canRetry] of [
+  [404, 'The demo is not available right now.', false],
+  [429, 'Too many demos were started from your network.', true],
+  [503, 'The demo is full right now.', true],
+] as const) {
+  test(`/demo explains a ${status} and offers sign-up`, async ({ page }) => {
+    await page.route('**/api/demo', (route) => route.fulfill({ status, json: { error: 'refused' } }));
+    await page.goto('/demo');
+
+    await expect(page.getByRole('heading', { level: 1, name: 'The demo did not start' })).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText(reason);
+    await expect(page.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/login?mode=sign-up');
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(canRetry ? 1 : 0);
+    await expect(page).toHaveURL(/\/demo$/);
+  });
+}
+
+test('/demo shows the progress while the demo starts, and passes axe in light and dark, then fails soft', async ({
+  page,
+}) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/demo', async (route) => {
+    await gate;
+    await route.fulfill({ status: 503, json: { error: 'demo_capacity' } });
+  });
+  await page.goto('/demo');
+  await expect(page.getByRole('heading', { level: 1, name: 'Preparing your demo...' })).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Preparing your demo' })).toBeVisible();
+
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    // The bar pulses for ever, which axe measures at its faintest; the text around it is what contrast checks.
+    await expectNoViolations(page, `/demo preparing, ${scheme}`);
+  }
+
+  release();
+  await expect(page.getByRole('heading', { level: 1, name: 'The demo did not start' })).toBeVisible();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expectNoViolations(page, `/demo failed, ${scheme}`);
+  }
+});
+
+test('a visitor who is signed in is sent to their dashboard instead of a new demo', async ({ page }) => {
+  const email = uniqueEmail();
+  await page.request.post('/api/auth/sign-up/email', {
+    data: { name: 'E2E User', email, password: PASSWORD },
+    headers: { origin: new URL(test.info().project.use.baseURL!).origin },
+  });
+  await page.goto('/demo');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect((await (await page.request.get('/api/auth/get-session')).json()).user.email).toBe(email);
+});

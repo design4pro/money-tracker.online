@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { DeleteUserForm } from '~/components/delete-user-form';
 import { ImportExportPanel } from '~/components/import-export-panel';
 import { RestoreBackupForm } from '~/components/restore-backup-form';
+import { DEMO_REFUSAL, isDemoUser } from '~/lib/demo';
 import { listImportBatchesFn } from '~/server/api';
 
 export const Route = createFileRoute('/_app/settings/data')({
@@ -14,6 +15,7 @@ function DataPage() {
   const { batches } = Route.useLoaderData();
   const { user } = Route.useRouteContext();
   const router = useRouter();
+  const demo = isDemoUser(user);
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold">Import and export</h1>
@@ -21,9 +23,10 @@ function DataPage() {
       <div className="@container">
         <div className="grid items-start gap-6 @5xl:grid-cols-2">
           <ImportExportPanel batches={batches} onChanged={() => router.invalidate()} />
-          <RestoreBackupForm onRestored={() => router.invalidate()} />
+          <RestoreBackupForm onRestored={() => router.invalidate()} refusal={demo ? DEMO_REFUSAL.restore : undefined} />
           <DeleteUserForm
             email={user.email}
+            refusal={demo ? DEMO_REFUSAL.deleteAccount : undefined}
             onDeleted={async () => {
               await router.invalidate();
               await router.navigate({ to: '/login' });

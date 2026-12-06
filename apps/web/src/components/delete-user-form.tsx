@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
+import { Refusal } from '~/components/refusal';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldLabel } from '~/components/ui/field';
@@ -11,10 +12,12 @@ interface Props {
   email: string;
   /** Called after the account is gone; the session no longer exists. */
   onDeleted: () => void | Promise<void>;
+  /** Why deleting is refused for this account (a demo); the form then shows disabled with the reason. */
+  refusal?: string;
 }
 
 /** Permanently deletes the account and all its data after the user repeats their email address. */
-export function DeleteUserForm({ email, onDeleted }: Props) {
+export function DeleteUserForm({ email, onDeleted, refusal }: Props) {
   const id = useId();
   const [confirmEmail, setConfirmEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -59,13 +62,20 @@ export function DeleteUserForm({ email, onDeleted }: Props) {
               type="email"
               autoComplete="off"
               required
+              disabled={Boolean(refusal)}
+              aria-describedby={refusal ? `${id}-refusal` : undefined}
               value={confirmEmail}
               onChange={(event) => setConfirmEmail(event.target.value)}
             />
           </Field>
+          {refusal && <Refusal id={`${id}-refusal`}>{refusal}</Refusal>}
           <FormError message={error} />
           <div>
-            <Button type="submit" variant="destructive" disabled={pending || confirmEmail.trim() === ''}>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={pending || confirmEmail.trim() === '' || Boolean(refusal)}
+            >
               Delete my account and data
             </Button>
           </div>

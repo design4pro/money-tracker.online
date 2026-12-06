@@ -220,6 +220,8 @@ export interface SessionUserDto {
   id: string;
   name: string;
   email: string;
+  /** ISO timestamp at which a demo account is removed; absent or null for a real account. */
+  demoExpiresAt?: string | null;
 }
 
 export interface CategoryDto {
