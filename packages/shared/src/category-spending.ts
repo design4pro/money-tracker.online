@@ -1,9 +1,7 @@
 import { z } from 'zod';
 
 import { MONTH_PATTERN } from './budgets';
-
-/** The most categories one watchlist request may name. */
-export const MAX_WATCHED_CATEGORIES = 20;
+import { MAX_WATCHED_CATEGORIES } from './preferences';
 
 const month = z
   .string()
