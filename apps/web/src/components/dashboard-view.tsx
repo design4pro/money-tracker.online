@@ -6,6 +6,7 @@ import { CategoriesWatchlistWidget } from '~/components/dashboard/categories-wat
 import { CreditUtilizationWidget } from '~/components/dashboard/credit-utilization-widget';
 import { DashboardGrid } from '~/components/dashboard/dashboard-grid';
 import { ExpensesStructureWidget } from '~/components/dashboard/expenses-structure-widget';
+import { FireAssumptionsSheet } from '~/components/dashboard/fire-assumptions';
 import { FireWidget } from '~/components/dashboard/fire-widget';
 import { GoalsWidget } from '~/components/dashboard/goals-widget';
 import { LatestTransactionsWidget } from '~/components/dashboard/latest-transactions-widget';
@@ -117,7 +118,13 @@ export function DashboardView({
         'credit-utilization': (
           <CreditUtilizationWidget accounts={accounts} currency={currency} includeCreditLimit={includeCreditLimit} />
         ),
-        fire: <FireWidget fire={fire} currency={currency} />,
+        fire: (
+          <FireWidget
+            fire={fire}
+            currency={currency}
+            action={fire ? <FireAssumptionsSheet assumptions={fire.assumptions} /> : undefined}
+          />
+        ),
         'balance-trend': (
           <BalanceTrendWidget
             history={balanceHistory}

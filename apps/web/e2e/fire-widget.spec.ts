@@ -98,3 +98,56 @@ test('the ring takes no Tab focus', async ({ page }) => {
   );
   expect(stops).toBe(0);
 });
+
+test('the Assumptions sheet changes the FIRE number, which survives a reload, and Reset restores 4%', async ({
+  page,
+  context,
+}) => {
+  // This test writes the preference, so it has a user of its own.
+  await context.clearCookies();
+  await signUpByApi(context);
+  const client = api(context);
+  await setBaseCurrency(client);
+  const wallet = await createAccount(client, 'Wallet', '100000');
+  for (let ago = 1; ago <= 4; ago++) {
+    await createTransaction(client, { accountId: wallet, amount: '3000', type: 'income', day: monthsAgo(ago) });
+    await createTransaction(client, { accountId: wallet, amount: '2000', day: monthsAgo(ago, 11) });
+  }
+
+  await gotoHydrated(page, '/dashboard');
+  const fire = page.getByRole('region', { name: 'FIRE progress' });
+  const target = fire.getByRole('row', { name: /Regular FIRE number/ });
+  await expect(target).toContainText('USD 600,000.00');
+
+  const trigger = fire.getByRole('button', { name: 'Assumptions' });
+  await trigger.click();
+  const sheet = page.getByRole('dialog', { name: 'FIRE assumptions' });
+  await sheet.getByLabel('Withdrawal rate (%)').fill('5');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(target).toContainText('USD 480,000.00');
+  await expect(target).toContainText('At 5% withdrawal');
+
+  await gotoHydrated(page, '/dashboard');
+  await expect(fire.getByRole('row', { name: /Regular FIRE number/ })).toContainText('USD 480,000.00');
+
+  await fire.getByRole('button', { name: 'Assumptions' }).click();
+  await sheet.getByRole('button', { name: 'Reset to default' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(fire.getByRole('row', { name: /Regular FIRE number/ })).toContainText('USD 600,000.00');
+});
+
+test('the Assumptions sheet works with the keyboard alone and has no axe violations', async ({ page }) => {
+  await gotoHydrated(page, '/dashboard');
+  const trigger = page.getByRole('region', { name: 'FIRE progress' }).getByRole('button', { name: 'Assumptions' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'FIRE assumptions' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByLabel('Withdrawal rate (%)')).toBeVisible();
+  const results = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  expect(results.violations).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
