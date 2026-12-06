@@ -3239,6 +3239,7 @@ describe('backup and account deletion', () => {
     expect((await again.json('/api/settings/preferences')).body).toEqual({
       watchedCategoryIds: ['c-a'],
       dashboardLayout,
+      fire: null,
     });
     expect((await again.json<{ name: string }[]>('/api/categories')).body.map((c) => c.name).sort()).toEqual(
       backup.data.categories.map((c: { name: string }) => c.name).sort(),

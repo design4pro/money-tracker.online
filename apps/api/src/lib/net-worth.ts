@@ -104,3 +104,34 @@ export function netWorthAt(
   const byDate = new Map(series.map((point) => [point.date, point.balance]));
   return days.map((day) => byDate.get(day)!);
 }
+
+/**
+ * Each account's own funds at the end of `day`, in the order of `accounts`: the account's latest balance on or before
+ * the day, or its initial balance from the day it was created when it has no row yet. An account that does not exist
+ * yet is left out. `dailyNetWorth` is the sum of these on every day, with the same rule for credit limits.
+ */
+export function accountsWorthOn(
+  accounts: readonly WorthAccount[],
+  balances: readonly WorthBalance[],
+  day: string,
+  subtractCreditLimits = false,
+): { id: string; worth: string }[] {
+  const latest = new Map<string, WorthBalance>();
+  for (const row of balances) {
+    if (row.date > day) continue;
+    const seen = latest.get(row.accountId);
+    if (!seen || row.date >= seen.date) latest.set(row.accountId, row);
+  }
+  const result: { id: string; worth: string }[] = [];
+  for (const account of accounts) {
+    const row = latest.get(account.id);
+    const amount = row
+      ? row.amount
+      : account.createdAt.toISOString().slice(0, 10) <= day
+        ? account.refInitialBalance
+        : null;
+    if (amount === null) continue;
+    result.push({ id: account.id, worth: ownFundsBalance(amount, account.refCreditLimit, subtractCreditLimits) });
+  }
+  return result;
+}
