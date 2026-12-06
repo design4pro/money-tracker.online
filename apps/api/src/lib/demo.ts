@@ -1,9 +1,10 @@
-import { count, eq, isNotNull } from 'drizzle-orm';
+import { count, eq, isNotNull, lt } from 'drizzle-orm';
 
+import { isDemoUser } from '@mt/auth';
 import { schema } from '@mt/db';
 
 import type { Bindings } from '../env';
-import type { Db } from './db';
+import { getDb, type Db } from './db';
 
 export { DEMO_LIFETIME_MS } from '@mt/auth';
 
@@ -48,11 +49,37 @@ export function logDemo(event: 'started' | 'removed' | 'swept' | 'refused' | 'ra
   console.log(JSON.stringify({ msg: 'demo', event, ...(userId === undefined ? {} : { userId }) }));
 }
 
+/** A demo whose alarm should have removed it an hour ago is taken to have lost it. */
+export const SWEEP_GRACE_MS = 60 * 60 * 1000;
+
+/**
+ * Cron entry point and backstop of the alarm: removes the demo accounts that expired more than an hour ago, one at a
+ * time, through their own `LedgerDO`. A failure is logged and the next account still goes. Returns how many it removed.
+ */
+export async function sweepExpiredDemos(env: Bindings, now = new Date()): Promise<number> {
+  const u = schema.user;
+  const expired = await getDb(env.DB)
+    .select({ id: u.id, email: u.email })
+    .from(u)
+    .where(lt(u.demoExpiresAt, new Date(now.getTime() - SWEEP_GRACE_MS)));
+  let removed = 0;
+  for (const { id, email } of expired) {
+    try {
+      await env.LEDGER.getByName(id).deleteAccount(email);
+      logDemo('swept', id);
+      removed++;
+    } catch (error) {
+      console.error('demo sweep failed', id, error);
+    }
+  }
+  return removed;
+}
+
 /** Whether the user is a demo account, the only kind that sees the fixture exchange rates (ADR-0007). */
-export async function isDemoUser(db: Db, userId: string): Promise<boolean> {
+export async function isDemoUserId(db: Db, userId: string): Promise<boolean> {
   const [row] = await db
     .select({ demoExpiresAt: schema.user.demoExpiresAt })
     .from(schema.user)
     .where(eq(schema.user.id, userId));
-  return row?.demoExpiresAt != null;
+  return row !== undefined && isDemoUser(row);
 }

@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import worker from '../src/index';
 import { getDb } from '../src/lib/db';
-import { DEMO_LIFETIME_MS, nextAlarmTime } from '../src/lib/demo';
+import { DEMO_LIFETIME_MS, nextAlarmTime, sweepExpiredDemos } from '../src/lib/demo';
 import { storeRates } from '../src/lib/rates';
 import { fetchWorker, finishChange, ORIGIN, resetDatabase, signUp } from './helpers';
 
@@ -307,6 +307,8 @@ async function demoUser() {
   return { userId: row!.id, cookie, expiresAt: Date.parse(expiresAt), request, stub: env.LEDGER.getByName(row!.id) };
 }
 
+const body = (value: unknown) => JSON.stringify(value);
+
 /** Moves the demo's expiry and the object's alarm, as if time had passed. */
 const setExpiry = (stub: ReturnType<typeof env.LEDGER.getByName>, expiresAt: number) =>
   runInDurableObject(stub, async (_instance, state) => {
@@ -423,6 +425,248 @@ describe('demo removal by the LedgerDO alarm', () => {
     await finishChange(demo.userId);
     expect(await demo.stub.baseCurrencyChange()).toMatchObject({ state: 'done' });
     expect(await alarm()).toBe(soon);
+  });
+});
+
+describe('refusals for a demo account', () => {
+  it('refuses each restricted API route with 403 demo_restricted, and lets a normal user through', async () => {
+    const demo = await demoUser();
+    const alice = await signUp('alice@example.com');
+    const routes = [
+      ['/api/account/delete', { confirmEmail: 'demo' }],
+      ['/api/import/backup', {}],
+    ] as const;
+
+    for (const [path, payload] of routes) {
+      const refused = await demo.request(path, { method: 'POST', body: body(payload) });
+      expect(refused.status, path).toBe(403);
+      expect(await refused.json(), path).toEqual({ error: 'demo_restricted' });
+
+      const allowed = await alice.json(path, { body: payload });
+      expect(allowed.status, path).not.toBe(403);
+    }
+    // The demo's data is untouched by the refused deletion and restore.
+    expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', demo.userId)).toBe(1);
+  });
+
+  it('refuses each restricted Better Auth endpoint with 403 demo_restricted, and lets a normal user through', async () => {
+    const demo = await demoUser();
+    const alice = await signUp('alice@example.com');
+    const endpoints = [
+      ['/change-email', { newEmail: 'new@example.com' }],
+      ['/change-password', { currentPassword: 'a', newPassword: 'correct horse battery' }],
+      ['/delete-user', { password: 'x' }],
+      ['/link-social', { provider: 'github' }],
+    ] as const;
+
+    for (const [path, payload] of endpoints) {
+      const refused = await demo.request(`/api/auth${path}`, { method: 'POST', body: body(payload) });
+      expect(refused.status, path).toBe(403);
+      expect(await refused.json(), path).toMatchObject({ message: 'demo_restricted' });
+
+      const allowed = await alice.request(`/api/auth${path}`, { method: 'POST', body: payload });
+      expect(allowed.status, path).not.toBe(403);
+    }
+
+    const callback = '/api/auth/delete-user/callback?token=abc';
+    const refused = await demo.request(callback);
+    expect(refused.status, callback).toBe(403);
+    expect(await refused.json(), callback).toMatchObject({ message: 'demo_restricted' });
+    expect((await alice.request(callback)).status, callback).not.toBe(403);
+  });
+
+  it('keeps export and the base currency change available', async () => {
+    const demo = await demoUser();
+    expect((await demo.request('/api/export/backup.json')).status).toBe(200);
+    expect((await demo.request('/api/settings', changeToEur)).status).toBe(202);
+  });
+
+  it('logs a refused event with the user id', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const demo = await demoUser();
+      await demo.request('/api/import/backup', { method: 'POST', body: '{}' });
+      await demo.request('/api/auth/change-email', { method: 'POST', body: body({ newEmail: 'a@example.com' }) });
+      const refused = log.mock.calls
+        .map(([line]) => String(line))
+        .filter((line) => line.includes('"refused"'))
+        .map((line) => JSON.parse(line));
+      expect(refused).toEqual([
+        { msg: 'demo', event: 'refused', userId: demo.userId },
+        { msg: 'demo', event: 'refused', userId: demo.userId },
+      ]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
+describe('leaving a demo', () => {
+  it('removes the demo account at once on sign out', async () => {
+    const demo = await demoUser();
+    expect(Object.values(await rowCounts()).some((n) => n > 0)).toBe(true);
+
+    const response = await demo.request('/api/auth/sign-out', { method: 'POST', body: '{}' });
+
+    expect(response.status).toBe(200);
+    expect(Object.values(await rowCounts()).every((n) => n === 0)).toBe(true);
+    await runInDurableObject(demo.stub, async (_instance, state) => {
+      expect(await state.storage.getAlarm()).toBeNull();
+      expect([...(await state.storage.list())]).toEqual([]);
+    });
+  });
+
+  it('signs out and logs the failure when removing the demo throws; the sweep removes it later', async () => {
+    const demo = await demoUser();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const broken = new Proxy(env.LEDGER, {
+        get: (target, prop) =>
+          prop === 'getByName'
+            ? () => ({ deleteAccount: async () => Promise.reject(new Error('boom')) })
+            : (target as any)[prop],
+      });
+      const ctx = createExecutionContext();
+      const response = await worker.fetch(
+        new Request(`${API}/api/auth/sign-out`, {
+          method: 'POST',
+          headers: { cookie: demo.cookie, origin: ORIGIN, 'content-type': 'application/json' },
+          body: '{}',
+        }),
+        { ...env, LEDGER: broken } as never,
+        ctx,
+      );
+      await waitOnExecutionContext(ctx);
+
+      expect(response.status).toBe(200);
+      expect(error).toHaveBeenCalledWith('demo removal failed', demo.userId, expect.any(Error));
+      expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', demo.userId)).toBe(1);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it('leaves a normal user and their data alone on sign out', async () => {
+    const alice = await signUp('alice@example.com');
+    await alice.json('/api/accounts', { body: { name: 'Mine', currencyCode: 'USD' } });
+
+    expect((await alice.request('/api/auth/sign-out', { method: 'POST', body: {} })).status).toBe(200);
+
+    expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(1);
+    expect(await count('SELECT COUNT(*) AS n FROM accounts')).toBe(1);
+  });
+
+  it('discards the demo and starts an empty account when the visitor signs up', async () => {
+    const demo = await demoUser();
+
+    const response = await demo.request('/api/auth/sign-up/email', {
+      method: 'POST',
+      body: body({ email: 'newcomer@example.com', password: 'correct horse battery', name: 'New' }),
+    });
+
+    expect(response.status).toBe(200);
+    const { user } = await response.json<{ user: { id: string } }>();
+    expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', demo.userId)).toBe(0);
+    expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(1);
+    expect(await count('SELECT COUNT(*) AS n FROM transactions')).toBe(0);
+    expect(await count('SELECT COUNT(*) AS n FROM accounts WHERE user_id = ?', user.id)).toBe(0);
+  });
+});
+
+describe('a failed sign up from a demo', () => {
+  const signUpFromDemo = (demo: Awaited<ReturnType<typeof demoUser>>, email: string, password: string) =>
+    demo.request('/api/auth/sign-up/email', { method: 'POST', body: body({ email, password, name: 'New' }) });
+
+  it('keeps the demo when the password is too short', async () => {
+    const demo = await demoUser();
+
+    expect((await signUpFromDemo(demo, 'newcomer@example.com', 'short')).status).toBe(400);
+
+    expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', demo.userId)).toBe(1);
+    expect((await demo.request('/api/accounts')).status).toBe(200);
+  });
+
+  it('keeps the demo when the email is taken', async () => {
+    await signUp('alice@example.com');
+    const demo = await demoUser();
+
+    expect((await signUpFromDemo(demo, 'alice@example.com', 'correct horse battery')).status).toBe(422);
+
+    expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', demo.userId)).toBe(1);
+    expect((await demo.request('/api/accounts')).status).toBe(200);
+  });
+});
+
+describe('the daily sweep of demo accounts', () => {
+  const HOUR = 3_600_000;
+
+  /** An expired demo whose alarm was lost: the row says it is over, the object has no alarm. */
+  async function lostAlarm(expiredAgo: number) {
+    const demo = await demoUser();
+    await env.DB.prepare('UPDATE user SET demo_expires_at = ? WHERE id = ?')
+      .bind(Date.now() - expiredAgo, demo.userId)
+      .run();
+    await runInDurableObject(demo.stub, async (_instance, state) => {
+      await state.storage.put('demo', { expiresAt: Date.now() + 4 * HOUR });
+      await state.storage.deleteAlarm();
+    });
+    return demo;
+  }
+
+  it('removes a demo that expired more than an hour ago and whose alarm was lost, logging it', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const demo = await lostAlarm(2 * HOUR);
+
+      expect(await sweepExpiredDemos(env)).toBe(1);
+
+      expect(Object.values(await rowCounts()).every((n) => n === 0)).toBe(true);
+      await runInDurableObject(demo.stub, async (_instance, state) => {
+        expect([...(await state.storage.list())]).toEqual([]);
+      });
+      const swept = log.mock.calls.map(([line]) => String(line)).filter((line) => line.includes('"swept"'));
+      expect(swept.map((line) => JSON.parse(line))).toEqual([{ msg: 'demo', event: 'swept', userId: demo.userId }]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('leaves a demo that expired less than an hour ago, a live demo and a normal user', async () => {
+    await signUp('alice@example.com');
+    await lostAlarm(10 * 60_000);
+    await demoUser();
+    const before = await rowCounts();
+
+    expect(await sweepExpiredDemos(env)).toBe(0);
+
+    expect(await rowCounts()).toEqual(before);
+  });
+
+  it('removes several one at a time and carries on when one fails', async () => {
+    const failing = await lostAlarm(3 * HOUR);
+    await lostAlarm(2 * HOUR);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const broken = new Proxy(env.LEDGER, {
+        get(target, prop) {
+          if (prop !== 'getByName') return (target as any)[prop];
+          return (name: string) =>
+            name === failing.userId
+              ? { deleteAccount: async () => Promise.reject(new Error('boom')) }
+              : target.getByName(name);
+        },
+      });
+
+      expect(await sweepExpiredDemos({ ...env, LEDGER: broken } as never)).toBe(1);
+
+      expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(1);
+      expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', failing.userId)).toBe(1);
+      expect(error).toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+      log.mockRestore();
+    }
   });
 });
 

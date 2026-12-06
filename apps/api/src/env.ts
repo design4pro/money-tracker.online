@@ -30,6 +30,8 @@ export interface Bindings {
 
 export interface Variables {
   userId: string;
+  /** The session belongs to a demo account (`user.demo_expires_at` is set). */
+  isDemo: boolean;
 }
 
 export type AppEnv = { Bindings: Bindings; Variables: Variables };

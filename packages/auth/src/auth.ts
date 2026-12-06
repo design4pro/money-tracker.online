@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/d1';
 
 import { schema, seedDefaultCategories } from '@mt/db';
 
-import { demo } from './demo';
+import { demo, demoGuard, type DemoHooks } from './demo';
 import type { EmailSender } from './email';
 import { renderResetPassword, renderVerifyEmail, type RenderedEmail } from './emails/render';
 
@@ -29,6 +29,8 @@ export interface AuthConfig {
   /** A provider is offered only when its credentials are set. */
   google?: OAuthCredentials;
   github?: OAuthCredentials;
+  /** How a demo account is refused and removed; without it a demo account's session passes every endpoint. */
+  demo?: DemoHooks;
   /** Keeps work alive after the response (the Worker's `waitUntil`); mail is never awaited in the request. */
   waitUntil?: (promise: Promise<unknown>) => void;
 }
@@ -98,6 +100,7 @@ export function createAuth(config: AuthConfig) {
       additionalFields: { demoExpiresAt: { type: 'date', required: false, input: false } },
     },
     plugins: [demo()],
+    ...(config.demo && { hooks: demoGuard(config.demo) }),
     databaseHooks: {
       user: { create: { after: async (user) => seedDefaultCategories(config.db, user.id) } },
     },

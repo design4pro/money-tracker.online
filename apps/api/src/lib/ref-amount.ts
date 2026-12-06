@@ -5,7 +5,7 @@ import { normalizeMoney, schema } from '@mt/db';
 import { NotFoundError, ValidationError } from '@mt/ledger';
 
 import type { Db } from './db';
-import { isDemoUser } from './demo';
+import { isDemoUserId } from './demo';
 import { findRate, rateTable, type RateScope } from './rates';
 
 /** The account's currency; unknown or foreign accounts are a 404, like everywhere else in the API. */
@@ -72,7 +72,7 @@ export async function refConverterFor(db: Db, userId: string, currencyCodes: Ite
 
 /** Fixture quotes are visible to demo accounts only. */
 async function rateScope(db: Db, userId: string): Promise<RateScope> {
-  return { includeSample: await isDemoUser(db, userId) };
+  return { includeSample: await isDemoUserId(db, userId) };
 }
 
 /** Like `refConverterFor` for a base currency that is given instead of read from the user's settings. */
