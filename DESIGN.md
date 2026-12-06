@@ -411,7 +411,7 @@ The row Cash flow ends in is the flexible one (`grid-rows-[auto_auto_1fr]`, `[au
 - **A widget that would be far shorter than its neighbour gets a row of its own.** At 2 columns Goals (six goals, about 600px at 25rem) and Credit utilization (a few accounts, about 300px) each span both columns: side by side, Credit would stretch into a mostly empty panel, and across both columns Goals gets two columns of goals and Credit its table.
 - Lists that could grow without end are capped (6 budget lines, 6 goals, 5 payments, 5 or 6 transactions) and end in a "{n} more on {Page}" link, so no widget scrolls inside and none grows past its neighbours. Credit accounts are few and are not capped.
 
-The Categories watchlist (four columns: category, trend, this month, change) is a table from a 34rem table and a two-line list below it: the name and the change on the first line, the sparkline and the amount on the second. The list layout starts at 34rem, not 21rem as in Expenses structure, because four columns with an 11rem amount column do not fit a narrower table.
+The Categories watchlist (four columns: category, trend, this month, change) is a table from a 34rem table and a two-line list below it: the name and the change on the first line, the sparkline and the amount on the second. The list layout starts at 34rem, not 21rem as in Expenses structure, because four columns with an 11rem amount column do not fit a narrower table. Its header has two actions, "Choose categories" (a checklist icon that opens the picker) and "Open analytics" (↗), in that order. They fit beside the title from 375px, with a touch screen's 44px buttons too; at 320px the title wraps to a second line and the actions stay on its first.
 
 Expenses structure has the same rule once its "vs last month" column is there: its table (category, share, vs last month, spent) is a table from 34rem and the two-line list below it (swatch, name and share on the first line, the badge and the amount on the second), and 21rem as before when the comparison could not be loaded. Four fixed columns left a category name about 60px at 1280px, where the card is one column wide, so "Food & drinks" and "Food & drinks / Groceries" both read "Food…". The badge stays a column of its own on wider cards rather than moving under the amount, so a column of changes can be scanned; an e2e check keeps every seeded category name uncut at 1280px. In both widgets' two-line list the second column is a fixed 10rem (the amount's box), not `auto`, so hiding amounts leaves the name as wide as it was.
 
@@ -515,6 +515,23 @@ Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one
 - A form in a dialog uses at most three columns side by side, so dates and account names stay readable.
 - **New transaction** is one dialog for the whole app (`NewTransactionProvider` in `components/new-transaction-dialog.tsx`). The header's "New transaction" opens it on any page, without leaving the page. The Transactions page's "Add transaction" opens the same dialog.
 - It opens on the Amount field. On the Transactions page of one account, the account is already chosen. Saving reloads the page behind it.
+
+### Checklists in a dialog
+
+A dialog that picks from a list that could be long (the Categories watchlist's "Choose categories", `components/dashboard/categories-watchlist-picker.tsx`) follows this shape, top to bottom:
+
+- **The count** ("3 of 20 selected", `font-medium`, `tabular-nums`) above the list, as a polite live region. At the limit it also says "Limit reached." to screen readers.
+- **The list** in a bordered box (`rounded-lg border px-3 py-2`) that scrolls inside itself: `max-h-[min(24rem,50dvh)]`, `overflow-y-auto overscroll-contain`, so the dialog's buttons stay in view and a scroll at the list's end does not move the sheet behind it. It is a plain overflow box, not `ScrollArea`: the native scrollbar follows `color-scheme` in both modes, is always visible where the system shows one, and the browser scrolls a focused box into view as Tab moves down the list.
+- **Rows** are 36px (`min-h-9`), 44px on a touch screen, so the checkboxes' 44px tap areas do not overlap. The label fills the rest of the row, so the whole row ticks the box. A long name wraps (`wrap-anywhere`) and never pushes the row sideways.
+- **A tree** indents each level by 1.5rem: the 16px box and its 8px gap, so a child's box sits under its parent's name. Roots are `font-medium`, children `font-normal`. A child whose parent is not in the list stands at the root and shows its path ("Food & drinks / Groceries").
+- **A state that would hide an item elsewhere** (archived, internal) is a `secondary` badge at the row's end ("Archived", "Internal"). The checkbox points to it with `aria-describedby`, so its name stays the category's name.
+- **At the limit** the unticked boxes are disabled (the label dims with them), and the reason is a line below the list: "Limit reached: 20 categories. Untick one to choose another." Each disabled box points to it with `aria-describedby`. The line sits below the list, not above it, so ticking the last box never moves the list under the pointer.
+- **Why Save is off** ("Choose at least one category to save.", "Change the selection to save.") is a line below the list too, and Save points to it with `aria-describedby`.
+- **Buttons:** Save (primary), Cancel (outline), then any other action as outline after them, pushed to the right from 640px (`sm:ml-auto`) and on a line of its own on a phone ("Reset to top categories").
+
+### Toasts
+
+`Toaster` (`components/ui/sonner.tsx`, mounted once in `routes/__root.tsx`) shows a short message about something that happened outside the current form, such as a save from a dialog that failed while the dialog stays open. It uses the `popover` surface, the `line` border, the app's font (`--font-sans`), and an error toast's icon in `danger`. From 768px toasts come in at the bottom right; on phones they come in at the top, because form dialogs there are sheets rising from the bottom and a toast at the bottom would cover their buttons.
 
 ### Filters
 
