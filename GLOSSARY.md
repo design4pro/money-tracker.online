@@ -19,6 +19,11 @@ An account's balance at the end of each day, in the base currency.
 **Credit limit**:
 The most credit an account, such as a credit card or an overdraft, offers. It is not money the user has.
 
+**Own funds**:
+An account's balance minus its credit limit: the part of the balance that is the user's own money, for a user who
+records a credit card's balance as the credit still available on it.
+_Avoid_: Available credit, net balance
+
 **Ledger**:
 Everything that makes up a user's balances: their accounts and transactions, kept consistent as one whole.
 
@@ -81,11 +86,13 @@ _Avoid_: Main currency, home currency
 A transaction's amount in the base currency, priced at the exchange rate of the transaction's day.
 
 **Revalue**:
-Re-expressing every account and transaction in a new base currency after the user changed it.
+Re-expressing every account and transaction in a new base currency after the user changed it. A value without an
+exchange rate for its day keeps its previous base-currency value and is reported as skipped.
 
 **Base currency change**:
 Switching the base currency and revaluing the whole ledger as one step; every change to the ledger waits until it has
-finished. Budget amounts are in the base currency, so the change is refused while the user has any.
+finished. Budget amounts are in the base currency, so the change goes ahead only once the user agrees to clear them;
+budget lines and their categories are kept.
 _Avoid_: Base currency lock
 
 ## Imports

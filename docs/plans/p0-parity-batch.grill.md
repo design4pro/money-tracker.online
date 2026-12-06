@@ -111,16 +111,32 @@ Round 1 answers: Q3, Q4 and Q5 auto-accepted; the user answered "accept all" for
     DEFAULT 0`. `GET /settings` returns `includeCreditLimitInStats`; a new `PATCH /settings` takes
     `{ includeCreditLimitInStats?: boolean }` and upserts that column only. The base currency stays on `PUT /settings`.
     The field name matches upstream for backup parity.
-11. **Base currency change (Q11).** One `LedgerDO` task writes the setting and then revalues; `PUT /settings` awaits
-    it. Ledger writes queue behind it: no lock flag, no 423, no status endpoint. Saving the same currency again re-runs
-    the revalue. The Save button stays pending until it finishes. ADR-0003, pending the scout's research
-    (`docs/research/do-long-call-from-request.md`, not landed at round 2).
+11. **Base currency change (Q11, confirmed as R1 after the research).** One `LedgerDO` task writes the setting and then
+    revalues; `PUT /settings` awaits it. Ledger writes queue behind it: no lock flag, no 423, no status endpoint.
+    Saving the same currency again re-runs the revalue. The Save button stays pending until it finishes. ADR-0003,
+    accepted with the research in `docs/research/do-long-call-from-request.md`. Mitigations in this batch:
+    `limits.cpu_ms: 300000` in `apps/api/wrangler.jsonc`, and the revalue's D1 work batched so its query count grows
+    with accounts, not with transactions or currency-days (rates loaded once per currency pair, updates in
+    `db.batch()`), keeping a large history well under 1000 queries per invocation. Follow-up, not in this batch: 202 +
+    a stored status + a resumable revalue (alarm or Workflow).
 12. **Writes bypassing `LedgerDO` (Q12).** `DELETE /accounts/:id` and `PATCH /accounts/:id` (metadata) go through
     `LedgerDO`. Non-ledger writes are not ordered against a base currency change: currency list, categories, tags,
     payees, goals, recurring rules, budgets, the new setting. Follows ADR-0001; no new ADR.
-13. **Budgets (Q13).** A base currency change is refused with 409 `base_currency_locked_by_budget` while any budget
-    assignment exists (a zero assignment is deleted, so any row counts); the settings form explains why. Two-way door,
-    no ADR.
+13. **Budgets (Q13, refined by round 2 Q4).** While any budget assignment exists (a zero assignment is deleted, so
+    any row counts), a base currency change answers 409 `base_currency_locked_by_budget` with the number of budget
+    amounts. The form asks: "Changing the base currency clears all N budget amounts. Budget lines and their categories
+    are kept." Confirming resends with `clearBudgetAmounts: true`, which deletes every budget assignment and then runs
+    the change. Saving the same currency again is never refused. Two-way door, no ADR.
+14. **Credit limit setting copy (round 2 Q1).** Glossary term "Own funds" (balance minus credit limit). Label
+    "Subtract credit limits from balances"; description "Turn this on if you enter a credit card's balance as the
+    credit you still have. Balances, net worth and credit utilization then subtract each account's credit limit, so
+    they show only your own money. Income and expense are not affected." The API field stays
+    `includeCreditLimitInStats`.
+15. **Failed revalue (round 2 Q2).** The setting stays saved; `PUT /settings` answers 500 `revalue_failed`; the form
+    says "Your base currency was saved, but some values were not converted. Save again to finish." Saving again
+    re-runs the revalue.
+16. **Missing rates (round 2 Q3).** Success answers `{ baseCurrencyCode, accounts, skipped }`; a missing rate does not
+    block the change; the form shows a warning when `skipped` is above 0.
 
 ## Rejected options
 
@@ -128,6 +144,9 @@ Round 1 answers: Q3, Q4 and Q5 auto-accepted; the user answered "accept all" for
 - Fire-and-forget revalue in `waitUntil` (today's code) (Q11, ADR-0003).
 - Totals in a popover behind a button (Q8).
 - Converting budget amounts at the change day's rate, or leaving them unconverted (Q13).
+- 202 + stored status + resumable revalue for this batch (R1; kept as the follow-up).
+- Blocking a base currency change on a missing exchange rate (round 2 Q3).
+- Upstream's label "Include credit limits in balance" (round 2 Q1).
 - Letting a bulk note reach transfer legs, as upstream does (Q4; a leg is never edited on its own).
 - Making a real transaction planned again from the form (Q1).
 
@@ -171,3 +190,17 @@ Facts found for round 2:
 2. A failed revalue: response and form state.
 3. Values without an exchange rate after a change.
 4. How a user with budgets gets past the 409.
+
+Answers: "accept all" for Q1 to Q4. R1 (Q11 revisited after the research): option (a), keep the awaited task, plus
+`limits.cpu_ms` and batched D1 queries; 202 + status + resumable revalue becomes a follow-up issue.
+
+### Round 3
+
+Facts found for round 3:
+- `findRate` (`apps/api/src/lib/rates.ts`) costs 2 to 6 D1 queries per currency and day, cached per day only, so the
+  revalue's query count today grows with distinct currency-days; batching must load rates per currency pair.
+- `durable_object_io_tasks_prevent_eviction` (default from compatibility date 2026-10-01; ours is 2026-08-01) makes
+  `waitUntil` promises and pending RPC keep a Durable Object in memory for up to 15 minutes. D1 calls are not named.
+
+1. Keeping `LedgerDO` alive after the caller leaves.
+2. Proving the query budget.
