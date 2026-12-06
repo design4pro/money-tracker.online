@@ -17,15 +17,15 @@ Sources: `docs/plans/moneymatter-gap-roadmap.md` (Ground rules, UI, Phase 3 item
 
 ## Slices
 
-| #   | Slice                                           | Roadmap        | Depends on          |
-| --- | ----------------------------------------------- | -------------- | ------------------- |
-| 1   | Hero ("Try free"), final CTA, footer columns    | 9              | none (Q8 for copy)  |
-| 2   | Sample-data fixture through `LedgerDO`          | demo-parity A4 | none                |
-| 3   | Feature sections with scripted screenshots      | 10             | 2                   |
-| 4   | MCP, open source with build-time figures, FAQ   | 11             | Q6, Q7              |
-| 5   | `POST /api/demo`, D1 flag, alarm removal, sweep | 12             | 2, Q1-Q5            |
-| 6   | Web `/demo` route, banner, refused controls     | 12             | 5                   |
-| 7   | Site demo section and "View live demo"          | 12             | 5, 6, owner enables |
+| #   | Slice                                              | Roadmap      | Depends on           |
+| --- | -------------------------------------------------- | ------------ | -------------------- |
+| 1   | Hero ("Try free"), final CTA, footer columns       | 9            | none (Q8 for copy)   |
+| 2   | Sample-data fixture through `LedgerDO`             | demo-parity A4 | none               |
+| 3   | Feature sections with scripted screenshots         | 10           | 2                    |
+| 4   | MCP, open source with build-time figures, FAQ      | 11           | Q6, Q7               |
+| 5   | `POST /api/demo`, D1 flag, alarm removal, sweep    | 12           | 2, Q1-Q5             |
+| 6   | Web `/demo` route, banner, refused controls        | 12           | 5                    |
+| 7   | Site demo section and "View live demo"             | 12           | 5, 6, owner enables  |
 
 ## Decisions carried over (not open)
 
