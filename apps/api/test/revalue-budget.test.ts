@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { getDb } from '../src/lib/db';
 import { findRate, rateTable, storeRates } from '../src/lib/rates';
-import { revalueUser } from '../src/lib/revalue';
+import { revalueAccount } from '../src/lib/revalue';
 
 const raw = env.DB;
 const USER = 'alice';
@@ -184,11 +184,18 @@ async function seed(days: number): Promise<Seed> {
 async function run(days: number) {
   const s = await seed(days);
   const { d1, counter } = countingD1(raw);
-  const result = await revalueUser(getDb(d1), d1, USER);
+  const db = getDb(d1);
+  const result = { accounts: 0, skipped: 0 };
+  for (const accountId of ['a-pln', 'a-usd', 'a-gbp', 'a-usd2']) {
+    const outcome = await revalueAccount(db, d1, USER, accountId, 'PLN');
+    if (outcome.status !== 'done') throw new Error(`account ${accountId} was dropped`);
+    result.accounts++;
+    result.skipped += outcome.skipped;
+  }
   return { s, result, calls: counter.calls };
 }
 
-describe('revalueUser query budget', () => {
+describe('revalueAccount query budget', () => {
   beforeEach(reset);
 
   it('makes the same number of D1 calls for 30 and 365 days, within a bound linear in accounts and pairs', async () => {
@@ -198,8 +205,8 @@ describe('revalueUser query budget', () => {
 
     const accounts = 4;
     const pairs = 2;
-    expect(long.calls).toBeLessThanOrEqual(10 * accounts + 2 * pairs + 5);
-    console.log(`revalueUser D1 calls: 30 days = ${short.calls}, 365 days = ${long.calls}`);
+    expect(long.calls).toBeLessThanOrEqual(14 * accounts + 2 * pairs + 5);
+    console.log(`revalueAccount D1 calls: 30 days = ${short.calls}, 365 days = ${long.calls}`);
   });
 
   it('prices every transaction, balance and history like the per-day rate lookup', async () => {
