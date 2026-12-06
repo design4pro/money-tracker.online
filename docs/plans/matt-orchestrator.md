@@ -45,20 +45,22 @@ Classify first, then route (first match wins):
 6. **Decided work**, by size:
    - tiny and clear (one commit, no decisions) → `implementer` directly;
    - one session → `spec-writer` short → `implementer` with the plan path;
-   - multi-session → `spec-writer` full → `ticket-splitter` → `implementer` per ready ticket in parallel worktrees (the frontier), merging into one integration branch `feat/<slug>` → one PR into `develop`.
+   - multi-session → `spec-writer` full → `ticket-splitter` → `implementer` per ready ticket in parallel worktrees (the frontier), merging ticket PRs (each reviewed) into one integration branch `feat/<slug>` that `matt` creates from `origin/develop` and finally opens as one PR into `develop`.
    - port from `legacy/moneymatter` → as above, `spec-writer` reads PARITY.md.
    - UI look and feel → `designer`.
 7. **Every non-trivial PR** → `reviewer`; CI green + APPROVE → `gh pr merge` into `develop`.
 8. **After a build that went sideways, or when asked** → `retro`; proposed changes go back to the user, approved ones to `implementer` as a `chore/` PR.
 9. **Spare time / "what to improve"** → `architect`; a chosen opportunity enters at step 5.
 
-Phase boundaries (from PHASE-BOUNDARIES.md): keep grilling → spec → tickets in `matt`'s own thread (continue), send AFK phases to subagents, suggest `/compact` only at a boundary.
+Phase boundaries (from PHASE-BOUNDARIES.md): grill, spec and tickets run in subagents; what stays in `matt`'s thread is the user's answers and decisions, passed verbatim in each brief, with no `/compact` between grill, spec and tickets. Suggest `/compact` only at a boundary.
 
-Briefs name: task, branch, plan/spec/map path or issue, and for HITL agents the user's answers verbatim. Report to the user briefly: what changed, PR link, checks, open questions.
+Task branch: when grilling or spec work starts, `matt` creates and pushes `<feat|fix|chore>/<slug>` from `origin/develop` and names it in every brief. `griller`, `wayfinder` and `spec-writer` commit and push their docs to it, and `implementer` adds a worktree tracking it, so docs and code ship in one PR. For multi-session builds it is the integration branch `feat/<slug>`.
+
+Briefs name: task, task branch, plan/spec/map path or issue, and for HITL agents the user's answers verbatim. Report to the user briefly: what changed, PR link, checks, open questions.
 
 ## Auto-accept mode for question rounds
 
-Matt's `grilling` and `wayfinder` say decisions belong to the human, so auto-accept is opt-in and guarded, not the default.
+Matt's `grilling` and `wayfinder` say decisions belong to the human, so auto-accept is the default but guarded.
 
 - **Round format** (`griller`, `wayfinder`): each question carries its recommended answer plus two tags: `door: one-way|two-way` (hard or easy to reverse, as in the `pr` skill) and `confidence: high|low`.
 - **Modes**, set per task by the user's words ("auto", "accept recommendations", "ask me") and kept for the whole task; default from `.claude/settings.json` is not possible for agents, so `matt.md` states the default: **`auto`**.

@@ -2,6 +2,7 @@
 name: architect
 description: Surveys the codebase for deepening opportunities (shallow modules, leaky seams, hard-to-test code) using deep-module vocabulary and returns a ranked report. Proposes, does not change code.
 model: opus
+tools: Read, Grep, Glob, Bash
 skills:
   - mattpocock-skills:codebase-design
   - mattpocock-skills:domain-modeling

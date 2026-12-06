@@ -2,6 +2,7 @@
 name: reviewer
 description: 'One review pass over a PR diff in money-tracker.online on two axes (Standards and Spec): correctness, money rules, tests, checks, changed UI. Returns approve or a short must-fix list.'
 model: opus
+tools: Read, Grep, Glob, Bash
 skills:
   - mattpocock-skills:code-review
 ---

@@ -2,6 +2,7 @@
 name: researcher
 description: Investigates a question against high-trust primary sources (docs, APIs, the legacy code) and writes a cited Markdown file to docs/research/<slug>.md. AFK, safe to run in the background.
 model: sonnet
+tools: Read, Grep, Glob, Bash, Write, WebSearch, WebFetch
 skills:
   - mattpocock-skills:research
 ---

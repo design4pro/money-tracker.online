@@ -29,7 +29,8 @@ Main flow, idea to ship:
 griller (rounds) -> [prototyper | researcher as needed] -> spec-writer
    -> one session:  implementer -> reviewer -> merge into develop
    -> multi-session: ticket-splitter -> implementer per ready ticket (parallel worktrees,
-                     integration branch feat/<slug>) -> reviewer -> one PR into develop
+                     ticket PRs into integration branch feat/<slug>, each reviewed and merged
+                     by matt) -> reviewer -> one PR feat/<slug> into develop
 ```
 
 Tiny and clear tasks skip straight to `implementer`. UI look and feel goes to `designer`. `retro` closes the loop after a build that went sideways.
@@ -47,12 +48,16 @@ On-ramps that merge onto the main flow:
 
 `matt` defaults to `auto` mode (say "ask me" to get every round yourself). In `auto` it accepts recommendations, except questions that are one-way, low-confidence, touch money amounts, the ledger or `LedgerDO`, D1 schema, auth or pricing, or contradict an ADR; those escalate together in one round. Accepted decisions are recorded with `(auto-accepted)` and listed to you before `spec-writer` runs so you can overturn any. Wayfinder prototype tickets always go to you.
 
+### Task branch
+
+When grilling or spec work starts, `matt` creates and pushes one task branch `<feat|fix|chore>/<slug>` from `origin/develop` and names it in every brief. `griller`, `wayfinder` and `spec-writer` commit and push their paper trail (GLOSSARY, ADRs, `<slug>.grill.md`, `docs/plans/<slug>.md`) to it, and `implementer` works on a worktree tracking it, so docs and code ship in one PR. For multi-session builds the task branch is the integration branch `feat/<slug>`: ticket PRs go into it, `matt` merges them after a `reviewer` pass, then opens one PR into `develop`.
+
 ### Delivery rules
 
 - Checks: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`, plus e2e for UI or API changes (skill `dev-port` gives a free port per worktree).
 - Branches are cut from `origin/develop` in a worktree under `../money-tracker.online.worktrees/`; PRs go into `develop`, and merging deploys staging.
 - Release: the automatic `develop` -> `main` PR is merged by a maintainer; production CI deploys.
-- Agents never merge to `main` and never run manual deploys.
+- `matt` merges into `develop` and into its own integration branches; agents never merge to `main` and never run manual deploys.
 - There are no local guardrails (pre-commit or Claude Code hooks). Mechanical rules become lint rules or CI jobs in `.github/workflows/ci.yml`.
 
 ### Labels

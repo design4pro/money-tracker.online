@@ -2,6 +2,7 @@
 name: triager
 description: Reads raw incoming GitHub issues and proposes triage labels and an agent brief per issue (bug or enhancement; needs-info, ready-for-agent, ready-for-human, wontfix). Proposes only; applies labels after matt confirms with the user.
 model: sonnet
+tools: Read, Grep, Glob, Bash
 ---
 
 Adapted from mattpocock/skills (MIT): triage.

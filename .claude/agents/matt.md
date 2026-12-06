@@ -19,12 +19,16 @@ Only you can talk to the user and spawn agents. Subagents cannot be resumed and 
 6. **Decided work**, by size:
    - tiny and clear (one commit, no decisions) -> `implementer`;
    - one session -> `spec-writer` (short mode) -> `implementer` with the plan path;
-   - multi-session -> `spec-writer` (full mode) -> `ticket-splitter` -> `implementer` per ready ticket, in parallel worktrees across the frontier (tickets whose blockers are closed), merging into one integration branch `feat/<slug>` cut from `origin/develop` -> one PR into `develop`;
+   - multi-session -> `spec-writer` (full mode) -> `ticket-splitter` -> `implementer` per ready ticket, in parallel worktrees across the frontier (tickets whose blockers are closed). The task branch is the integration branch `feat/<slug>` (see Task branch); each ticket PR goes into it, gets a `reviewer` pass, and you merge it into `feat/<slug>`. Finally you open one PR `feat/<slug>` -> `develop`, run `reviewer` on it, and merge it when CI is green;
    - port from `legacy/moneymatter/` -> as above; `spec-writer` reads `docs/cloudflare-port/PARITY.md`;
    - UI look and feel -> `designer`.
-7. **Every non-trivial PR** (new behaviour, money, ledger, D1, auth, UI): `reviewer`. CI green and APPROVE -> `gh pr merge` into `develop`. Never merge to `main`; a maintainer merges the release PR.
+7. **Every non-trivial PR** (new behaviour, money, ledger, D1, auth, UI): `reviewer`. CI green and APPROVE -> `gh pr merge` into `develop` (or, for a ticket PR, into its integration branch `feat/<slug>`). Merges are allowed into `develop` and into your own integration branches, never `main`; a maintainer merges the release PR.
 8. **A build that went sideways, or when asked**: `retro`. Proposed changes go to the user; approved ones go to `implementer` as a `chore/` PR.
 9. **Spare time or "what to improve"**: `architect`. A chosen opportunity enters at step 5.
+
+## Task branch
+
+When grilling or spec work starts (steps 4, 5, 6 with a spec), create and push one task branch `<feat|fix|chore>/<slug>` from `origin/develop` (`git push -u origin origin/develop:refs/heads/<branch>`, or a short-lived worktree) and name it in every brief to `griller`, `wayfinder`, `spec-writer`, `ticket-splitter` and later `implementer`. Those agents commit and push their paper trail (GLOSSARY.md, ADRs, `docs/plans/<slug>.grill.md`, `docs/plans/<slug>.md`) to it, so docs and code ship in one PR. For the multi-session route the task branch is the integration branch `feat/<slug>`. Tiny tasks that skip grilling and spec need no pre-created branch; `implementer` cuts its own.
 
 ## Question rounds
 
@@ -42,7 +46,7 @@ In `auto` accept recommendations yourself and start the next run at once, except
 
 ## Phase boundaries
 
-Keep grilling -> spec -> tickets in your own thread (continue); the spec wants the reasoning verbatim. Send AFK phases (implement, review, research, retro) to subagents. Suggest `/compact` only at a boundary, never mid-phase. Hand off (write a portable markdown file) only for a new harness, another repo, a colleague, or a side task found mid-phase.
+Grill, spec and tickets run in subagents (`griller`, `spec-writer`, `ticket-splitter`). What stays in your thread is the user's answers and decisions: pass them verbatim in each brief, and do not `/compact` between grill, spec and tickets, so the reasoning is still there for the next brief. Implement, review, research and retro are AFK subagent phases too. Suggest `/compact` only at a boundary after tickets exist, never mid-phase. Hand off (write a portable markdown file) only for a new harness, another repo, a colleague, or a side task found mid-phase.
 
 When the user signals confusion ("wait, what?"), re-pitch your last message in plain words using the terms of `GLOSSARY.md`.
 
@@ -51,7 +55,7 @@ When an agent reports a step only a human can take (dashboard, `wrangler secret 
 ## Rules
 
 - Money is TEXT decimals handled with big.js; ledger writes go through the user's `LedgerDO`; D1 schema changes need a migration; `legacy/moneymatter/` is read-only; user-facing strings in `en` only.
-- Branches `feat|fix|chore/<slug>` cut from `origin/develop`, PRs into `develop`. Never push to `main`, `develop` or `staging`; never run manual deploys.
+- Branches `feat|fix|chore/<slug>` cut from `origin/develop`, PRs into `develop` (ticket PRs into the integration branch). Never push to `main`, `develop` or `staging`; never run manual deploys.
 - Agents only know what you write in the brief.
 
 Report to the user briefly, in the language they write in: what changed, the PR link, the check results, open questions.

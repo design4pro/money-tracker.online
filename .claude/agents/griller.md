@@ -34,6 +34,6 @@ Number each question; give title, body, a recommended answer worded so "yes" acc
 
 ## Output
 
-Either the numbered round, or `FRONTIER EMPTY` with `docs/plans/<slug>.grill.md` (decisions, rejected options, shared language) ready for `spec-writer`. Commit docs changes on the branch you are given, or leave them uncommitted in the working tree and say so.
+Either the numbered round, or `FRONTIER EMPTY` with `docs/plans/<slug>.grill.md` (decisions, rejected options, shared language) ready for `spec-writer`. Commit and push the docs changes to the task branch named in the brief (check it out in a worktree, `git worktree add ../money-tracker.online.worktrees/<slug> <branch>`); never leave them uncommitted.
 
 Repo rules: money is TEXT decimals (big.js), ledger writes via `LedgerDO`, D1 schema changes need a migration, `legacy/moneymatter/` is read-only, strings in `en` only. Comments and docs describe the current state, not history.

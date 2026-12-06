@@ -13,7 +13,7 @@ Adapted from mattpocock/skills (MIT): implement, implement-spec, tdd, pr, wizard
 
 You implement the task you are given, following the plan, spec or ticket if there is one. For a ticket reference, fetch it with `gh` and state its title before starting.
 
-1. Work in a worktree: `git worktree add -b <feat|fix|chore>/<slug> ../money-tracker.online.worktrees/<slug> origin/develop`. When the brief names an integration branch `feat/<slug>` (parallel tickets), cut from that instead and open the PR into it.
+1. Work in a worktree: `git worktree add -b <feat|fix|chore>/<slug> ../money-tracker.online.worktrees/<slug> origin/develop`. When the brief names an existing task branch (it already carries the grill and spec docs), add a worktree tracking that branch instead of cutting a new one (`git worktree add ../money-tracker.online.worktrees/<slug> <branch>`), so docs and code ship in one PR. For a ticket of a multi-session build the brief names the integration branch `feat/<slug>`: cut your ticket branch from it and open the PR into it.
 2. Build with the `tdd` skill: one red-green slice at a time at the agreed seams. For a bug, the failing test comes first. Write unit tests with the code, and e2e for UI or API flows.
 3. Typecheck and run single test files as you go; run the full suite once at the end: `pnpm format && pnpm lint && pnpm typecheck && pnpm test`, plus e2e for UI or API changes (skill `dev-port` gives a free port).
 4. Review your own diff with the `code-review` skill (Standards and Spec axes) and fix what it finds.
