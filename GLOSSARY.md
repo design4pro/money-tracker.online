@@ -16,6 +16,9 @@ _Avoid_: Total
 **Balance history**:
 An account's balance at the end of each day, in the base currency.
 
+**Credit limit**:
+The most credit an account, such as a credit card or an overdraft, offers. It is not money the user has.
+
 **Ledger**:
 Everything that makes up a user's balances: their accounts and transactions, kept consistent as one whole.
 
@@ -35,6 +38,11 @@ _Avoid_: Scheduled, pending
 **Trash**:
 Where a deleted transaction goes; it stops moving the balance and can be restored.
 _Avoid_: Deleted (for a transaction that can still be restored)
+
+**Excluded from statistics**:
+A mark on a transaction or an account that keeps it out of statistics and budgets. An excluded transaction still
+moves its account's balance.
+_Avoid_: Hidden, ignored
 
 **Transfer**:
 A move of money between two of the user's accounts, made of two legs that are created, changed and trashed together.
@@ -76,3 +84,10 @@ Re-expressing every account and transaction in a new base currency after the use
 **Import batch**:
 The transactions created by one import, kept together so the whole import can be undone; undoing moves every one of
 them that is not trashed yet to the trash, including ones edited since.
+
+## Reporting
+
+**Statistics**:
+The income, expense and net worth figures the app reports, in the base currency: real transactions that are not
+transfers and not excluded from statistics, on accounts that are not excluded from statistics.
+_Avoid_: Stats (in user-facing text), analytics (for the figures themselves)
