@@ -279,7 +279,9 @@ export function BalanceAreaChart({
                   <Money amount={(item.payload as { balance: string }).balance} currency={currency} />
                 </span>
               )}
-              labelFormatter={(_label, items) => formatDate((items[0]?.payload as { date: string }).date)}
+              labelFormatter={(_label, items) =>
+                formatDate((items[0]?.payload as { date: string } | undefined)?.date ?? '')
+              }
               hideIndicator
             />
           }
