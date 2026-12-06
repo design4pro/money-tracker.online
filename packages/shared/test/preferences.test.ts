@@ -206,7 +206,7 @@ describe('the stored document size', () => {
     },
     fire: {
       withdrawalRatePct: 10,
-      expectedReturnPct: -9.123456789012345,
+      expectedReturnPct: -9.12345678901234,
       inflationPct: 30,
       targetType: 'regular',
       birthYear: 2100,
