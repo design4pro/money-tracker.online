@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 
-import { transactionQuery } from '@mt/shared';
+import { transactionQuery, transactionSummaryQuery } from '@mt/shared';
 import type {
   AccountDto,
   AuthFeaturesDto,
@@ -16,6 +16,7 @@ import type {
   PayeeDto,
   RecurringPaymentDto,
   TagDto,
+  ListSummary,
   TransactionFilters,
   TransactionPageDto,
 } from '@mt/shared';
@@ -112,4 +113,12 @@ export const listTransactionsFn = createServerFn({ method: 'GET' })
     const { cursor, ...filters } = input;
     const { data } = await apiGet<TransactionPageDto>(`/api/transactions?${transactionQuery(filters, { cursor })}`);
     return data ?? { items: [], nextCursor: null };
+  });
+
+/** The totals of every transaction the list matches, in the base currency; null when they cannot be read. */
+export const getTransactionSummaryFn = createServerFn({ method: 'GET' })
+  .validator((input: TransactionFilters) => input)
+  .handler(async ({ data: filters }): Promise<ListSummary | null> => {
+    const { data } = await apiGet<ListSummary>(`/api/transactions/summary?${transactionSummaryQuery(filters)}`);
+    return data ?? null;
   });

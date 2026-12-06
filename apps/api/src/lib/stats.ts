@@ -1,41 +1,15 @@
-import Big from 'big.js';
 import { and, eq, gte, isNull, lt, notInArray } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
+import { allocateRefAmount } from '@mt/shared';
 
 import type { Db } from './db';
-
-/** Base-currency amounts of a split are rounded to at least this many decimals. */
-const MIN_REF_DECIMALS = 2;
 
 export interface CountedRow {
   time: Date;
   categoryId: string | null;
   type: 'income' | 'expense';
   refAmount: string;
-}
-
-interface SplitPart {
-  categoryId: string | null;
-  amount: string;
-}
-
-/**
- * Shares the base-currency value of a split transaction between its splits in proportion to their amounts. Every
- * part but the last is rounded, and the last takes the remainder, so the parts always add up to `refAmount`.
- */
-export function allocateRefAmount(refAmount: string, amount: string, parts: SplitPart[]): string[] {
-  const total = new Big(refAmount);
-  const decimals = Math.max(MIN_REF_DECIMALS, refAmount.split('.')[1]?.length ?? 0);
-  let allocated = new Big(0);
-  return parts.map((part, index) => {
-    const share =
-      index === parts.length - 1
-        ? total.minus(allocated)
-        : total.times(part.amount).div(amount).round(decimals, Big.roundHalfUp);
-    allocated = allocated.plus(share);
-    return share.toFixed();
-  });
 }
 
 /**
