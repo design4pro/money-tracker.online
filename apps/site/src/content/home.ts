@@ -7,12 +7,15 @@ export const links = {
   github: 'https://github.com/design4pro/money-tracker.online',
   deploy: 'https://deploy.workers.cloudflare.com/?url=https://github.com/design4pro/money-tracker.online',
   docs: 'https://github.com/design4pro/money-tracker.online#readme',
+  /** The app's sign-in route opened on its sign-up form. */
+  signUp: 'https://app.money-tracker.online/login?mode=sign-up',
+  license: 'https://github.com/design4pro/money-tracker.online/blob/main/LICENSE',
 } as const;
 
 export const hero = {
   title: 'Know where your money goes.',
   lead: 'Track accounts in any currency, plan budgets, and reach your goals. Open source, and yours to host.',
-  badges: ['AGPL-3.0', 'Self-hosted', 'MCP server'],
+  badges: ['AGPL-3.0', 'Self-hosted'],
 };
 
 export type IconName = 'globe' | 'wallet' | 'target' | 'repeat';
@@ -48,3 +51,33 @@ export const openSource = {
   text: 'The code is AGPL-3.0 and runs on your Cloudflare account. You own the data, the database, and the domain.',
   command: 'git clone https://github.com/design4pro/money-tracker.online',
 };
+
+export const finalCta = {
+  title: 'Start tracking today.',
+  text: 'Create a free account in a minute, or read the code and host your own copy.',
+};
+
+export const footerColumns: { title: string; links: { label: string; href: string }[] }[] = [
+  {
+    title: 'Product',
+    links: [
+      { label: 'Features', href: '#features' },
+      { label: 'Open the app', href: links.app },
+    ],
+  },
+  {
+    title: 'Resources',
+    links: [
+      { label: 'Docs', href: links.docs },
+      { label: 'GitHub', href: links.github },
+      { label: 'Deploy to Cloudflare', href: links.deploy },
+    ],
+  },
+  {
+    title: 'Source',
+    links: [
+      { label: 'Source code', href: links.github },
+      { label: 'License AGPL-3.0', href: links.license },
+    ],
+  },
+];
