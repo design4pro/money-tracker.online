@@ -32,43 +32,33 @@ export const Route = createFileRoute('/_app/dashboard')({
   }),
   loaderDeps: ({ search }) => ({ month: search.month, months: search.months, account: search.account }),
   loader: async ({ deps }) => {
+    // Started first so it runs beside the other requests; a failed call leaves Balance trend with its error state.
+    const balanceHistory = getBalanceHistoryFn({
+      data: { ...monthRange(deps.month ?? new Date().toISOString().slice(0, 7)), accountId: deps.account },
+    }).catch(() => null);
+    const [overview, categories, page, accounts, tags, payees, budget, goals, rules, includeCreditLimit] =
+      await Promise.all([
+        getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
+        listCategoriesFn(),
+        listTransactionsFn({ data: {} }),
+        listAccountsFn(),
+        listTagsFn(),
+        listPayeesFn(),
+        getBudgetFn({ data: { month: deps.month } }),
+        listGoalsFn(),
+        listRecurringFn(),
+        // Without it the widget reads balances as they are.
+        getSettingsFn().then(
+          (settings) => settings.includeCreditLimitInStats,
+          () => false,
+        ),
+      ]);
+    // A transfer's two legs make one line, so twice as many transactions always fill the list.
+    const recent = page.items.slice(0, LATEST_COUNT * 2);
     // The server's UTC date at load. Before hydration it places Recurring's 30 days and, through `overdueBefore`,
     // decides the overdue badges for dates before the day before it. It must stay the UTC date at load time: the
     // guarantee that those badges hold in every time zone depends on it.
     const loadedOn = new Date().toISOString().slice(0, 10);
-    const [
-      overview,
-      categories,
-      page,
-      accounts,
-      tags,
-      payees,
-      budget,
-      goals,
-      rules,
-      includeCreditLimit,
-      balanceHistory,
-    ] = await Promise.all([
-      getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
-      listCategoriesFn(),
-      listTransactionsFn({ data: {} }),
-      listAccountsFn(),
-      listTagsFn(),
-      listPayeesFn(),
-      getBudgetFn({ data: { month: deps.month } }),
-      listGoalsFn(),
-      listRecurringFn(),
-      // Without it the widget reads balances as they are.
-      getSettingsFn().then(
-        (settings) => settings.includeCreditLimitInStats,
-        () => false,
-      ),
-      getBalanceHistoryFn({
-        data: { ...monthRange(deps.month ?? loadedOn.slice(0, 7)), accountId: deps.account },
-      }),
-    ]);
-    // A transfer's two legs make one line, so twice as many transactions always fill the list.
-    const recent = page.items.slice(0, LATEST_COUNT * 2);
     return {
       overview,
       categories,
@@ -81,7 +71,7 @@ export const Route = createFileRoute('/_app/dashboard')({
       rules,
       loadedOn,
       includeCreditLimit,
-      balanceHistory,
+      balanceHistory: await balanceHistory,
     };
   },
   head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
