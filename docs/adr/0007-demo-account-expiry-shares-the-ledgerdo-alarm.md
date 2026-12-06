@@ -30,7 +30,10 @@ drive a base currency change, so the alarm becomes a scheduler.
   every rate lookup (`findRate`, `rateTable`, and the converters built on them) leaves provider `sample` out unless the
   caller asks for it: the converters ask only for a user whose `demo_expires_at` is set, and the sample seeding asks
   explicitly. A real user's backdated write, import or revalue before the oldest real quote still fails with
-  `no exchange rate ... send refAmount`.
+  `no exchange rate ... send refAmount`. The local seeding route (`POST /api/dev/sample-data`) seeds a normal user, so
+  it stores its quotes under provider `dev-sample`, which lookups do not leave out, and replaces only quotes that
+  provider stored before.
+- A failed removal puts the alarm back 30 seconds later (`DEMO_REMOVAL_RETRY_MS`), so the next alarm retries it.
 
 ## Why
 

@@ -22,6 +22,12 @@ const INVERSE_DECIMAL_PLACES = 18;
 /** Provider name the fixture quotes of the sample ledger are stored under, so they are told apart from real ones. */
 export const SAMPLE_RATE_PROVIDER = 'sample';
 
+/**
+ * Provider name of the fixture quotes the local seeding route stores. Unlike `sample` it is not left out of a lookup,
+ * so the normal user that route seeds is priced like any other; the route is closed on a deployed host.
+ */
+export const DEV_SAMPLE_RATE_PROVIDER = 'dev-sample';
+
 export interface RateScope {
   /**
    * Whether the fixture quotes (provider `sample`) count. Only a demo account sees them: for anyone else they would
@@ -176,14 +182,15 @@ export interface RateInput {
 }
 
 /**
- * Stores quotes idempotently: a second write for the same pair and day replaces the first, or with `keepExisting`
- * leaves it as it is.
+ * Stores quotes idempotently. The stored quote of a pair and day is keyed without its provider, so a second write for
+ * it replaces the first, or with `keepExisting` leaves it as it is, or with `replaceOnlyProvider` replaces it only
+ * when that provider stored it.
  */
 export async function storeRates(
   db: Db,
   provider: string,
   rates: RateInput[],
-  { keepExisting = false }: { keepExisting?: boolean } = {},
+  { keepExisting = false, replaceOnlyProvider }: { keepExisting?: boolean; replaceOnlyProvider?: string } = {},
 ): Promise<void> {
   const chunk = 10; // keeps each statement below D1's bound-parameter limit
   const target = [schema.exchangeRates.baseCode, schema.exchangeRates.quoteCode, schema.exchangeRates.date];
@@ -193,6 +200,12 @@ export async function storeRates(
       .values(rates.slice(i, i + chunk).map((r) => ({ ...r, rate: normalizeMoney(r.rate), provider })));
     await (keepExisting
       ? insert.onConflictDoNothing({ target })
-      : insert.onConflictDoUpdate({ target, set: { rate: sql`excluded.rate`, provider: sql`excluded.provider` } }));
+      : insert.onConflictDoUpdate({
+          target,
+          set: { rate: sql`excluded.rate`, provider: sql`excluded.provider` },
+          ...(replaceOnlyProvider === undefined
+            ? {}
+            : { setWhere: eq(schema.exchangeRates.provider, replaceOnlyProvider) }),
+        }));
   }
 }

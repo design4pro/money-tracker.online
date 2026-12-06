@@ -3,7 +3,7 @@ import { eq, min } from 'drizzle-orm';
 import { schema } from '@mt/db';
 
 import type { Db } from './db';
-import { SAMPLE_RATE_PROVIDER, storeRates, type RateInput } from './rates';
+import { DEV_SAMPLE_RATE_PROVIDER, SAMPLE_RATE_PROVIDER, storeRates, type RateInput } from './rates';
 import { addMonths, SAMPLE_MONTHS } from './sample-data';
 
 export { SAMPLE_RATE_PROVIDER };
@@ -33,11 +33,14 @@ export function sampleRates(today: string): RateInput[] {
 }
 
 /**
- * Stores the fixture rates in the database the Worker is bound to, which must be a local one: the callers are the
- * local seeding route and the tests. Idempotent, so a second run replaces the quotes it stored before.
+ * Stores the fixture rates of the local seeding route under the provider `dev-sample`, which lookups do not leave out.
+ * The database must be a local one. A second run replaces only the quotes `dev-sample` stored before: a real quote or
+ * a demo fixture quote of the same pair and day stays.
  */
 export function storeSampleRates(db: Db, today: string): Promise<void> {
-  return storeRates(db, SAMPLE_RATE_PROVIDER, sampleRates(today));
+  return storeRates(db, DEV_SAMPLE_RATE_PROVIDER, sampleRates(today), {
+    replaceOnlyProvider: DEV_SAMPLE_RATE_PROVIDER,
+  });
 }
 
 /**
