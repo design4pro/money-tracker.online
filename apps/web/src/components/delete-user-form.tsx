@@ -75,6 +75,7 @@ export function DeleteUserForm({ email, onDeleted, refusal }: Props) {
               type="submit"
               variant="destructive"
               disabled={pending || confirmEmail.trim() === '' || Boolean(refusal)}
+              aria-describedby={refusal ? `${id}-refusal` : undefined}
             >
               Delete my account and data
             </Button>

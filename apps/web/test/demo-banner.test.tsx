@@ -29,14 +29,35 @@ describe('DemoBanner', () => {
 
   it('says the account is a demo with sample data and how long is left', () => {
     render(<DemoBanner expiresAt={expiresAt} />);
-    expect(screen.getByRole('status')).toHaveTextContent("You're exploring a demo with sample data.");
-    expect(screen.getByRole('status')).toHaveTextContent('It resets in 4 h 0 min.');
+    const banner = screen.getByRole('region', { name: "You're exploring a demo with sample data." });
+    expect(banner).toHaveTextContent('It resets in 4 h 0 min.');
+  });
+
+  it('is not a live region, so the minute countdown is not announced', () => {
+    render(<DemoBanner expiresAt={expiresAt} />);
+    const banner = screen.getByRole('region', { name: /demo with sample data/ });
+    expect(banner.closest('[aria-live]')).toBeNull();
+    expect(banner.querySelector('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+  });
+
+  it('announces the end only at 10 minutes and 1 minute, in a separate status', async () => {
+    render(<DemoBanner expiresAt={expiresAt} />);
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    await jumpTo(4 * HOUR - 30 * 60_000);
+    expect(status).toBeEmptyDOMElement();
+    await jumpTo(4 * HOUR - 10 * 60_000);
+    expect(status).toHaveTextContent('The demo ends in 10 minutes.');
+    await jumpTo(4 * HOUR - 5 * 60_000);
+    expect(status).toHaveTextContent('The demo ends in 10 minutes.');
+    await jumpTo(4 * HOUR - 60_000);
+    expect(status).toHaveTextContent('The demo ends in 1 minute.');
   });
 
   it('counts down on the client', async () => {
     render(<DemoBanner expiresAt={expiresAt} />);
     await jumpTo(HOUR + 30 * 60_000);
-    expect(screen.getByRole('status')).toHaveTextContent('It resets in 2 h 30 min.');
+    expect(screen.getByRole('region', { name: /demo with sample data/ })).toHaveTextContent('It resets in 2 h 30 min.');
   });
 
   it('signs out and lands on the sign-in notice at the expiry', async () => {

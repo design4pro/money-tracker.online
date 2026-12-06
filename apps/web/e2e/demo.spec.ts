@@ -6,7 +6,8 @@ import { gotoHydrated, PASSWORD, signOut, uniqueEmail } from './helpers';
 
 // `POST /api/demo` allows three starts per minute and address (`DEMO_LIMITER`), so only the tests that need a real
 // demo start one: the flow, the sign-up path and the expiry. The error states and the accessibility of `/demo` answer
-// the request themselves.
+// the request themselves. Those three tests run serially and without retries: a retry would be a fourth start within
+// the minute and get a 429. A run starts from a fresh limiter state (`apps/web/.wrangler/state/v3/ratelimit`).
 //
 // DEMO_ENABLED=true comes from `apps/api/.dev.vars` (copied from `.dev.vars.example` by the `dev-port` skill and CI).
 
@@ -59,76 +60,80 @@ async function stillSignedIn(browser: Browser, cookies: Cookie[]): Promise<boole
   }
 }
 
-test('a demo visitor lands on a filled dashboard with the banner, refused controls disabled, and sign out removes the demo', async ({
-  page,
-  browser,
-}) => {
-  await startDemo(page);
+test.describe('real demo starts', () => {
+  test.describe.configure({ mode: 'serial', retries: 0 });
 
-  for (const name of ['Balance trend', 'Net worth', 'Cash flow', 'Latest transactions', 'Goals']) {
-    const widget = page.getByRole('region', { name, exact: true });
-    await expect(widget, name).toBeVisible();
-    await expect(widget.getByText(/could not be loaded|^No |^Nothing |^Add an account/), name).toHaveCount(0);
-  }
+  test('a demo visitor lands on a filled dashboard with the banner, refused controls disabled, and sign out removes the demo', async ({
+    page,
+    browser,
+  }) => {
+    await startDemo(page);
 
-  const banner = page.getByRole('status').filter({ hasText: BANNER });
-  await expect(banner).toContainText(/It resets in (3 h 5\d|4 h 0) min\./);
-  await expect(banner.getByRole('button', { name: 'Sign up' })).toBeVisible();
-  // The header keeps the page's one orange button; the banner's is an outline.
-  await expect(banner.getByRole('button', { name: 'Sign up' })).toHaveClass(/border/);
+    for (const name of ['Balance trend', 'Net worth', 'Cash flow', 'Latest transactions', 'Goals']) {
+      const widget = page.getByRole('region', { name, exact: true });
+      await expect(widget, name).toBeVisible();
+      await expect(widget.getByText(/could not be loaded|^No |^Nothing |^Add an account/), name).toHaveCount(0);
+    }
 
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await expectNoViolations(page, `dashboard with the banner, ${scheme}`);
-  }
-  await page.emulateMedia({ colorScheme: 'light' });
+    const banner = page.getByRole('region', { name: BANNER });
+    await expect(banner).toContainText(/It resets in (3 h 5\d|4 h 0) min\./);
+    await expect(banner.getByRole('button', { name: 'Sign up' })).toBeVisible();
+    // The header keeps the page's one orange button; the banner's is an outline.
+    await expect(banner.getByRole('button', { name: 'Sign up' })).toHaveClass(/border/);
 
-  // The settings page shows what a demo may not do, disabled and with the reason.
-  await gotoHydrated(page, '/settings/data');
-  await expect(banner).toBeVisible();
-  await expect(page.getByLabel('Backup file')).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Restore backup' })).toBeDisabled();
-  await expect(page.getByText('Restoring a backup is not available in the demo.')).toBeVisible();
-  await expect(page.getByLabel(/^Type .* to confirm$/)).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Delete my account and data' })).toBeDisabled();
-  await expect(page.getByText(/Deleting the account is not available in the demo/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Download full backup (JSON)' })).toBeVisible();
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectNoViolations(page, `dashboard with the banner, ${scheme}`);
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
 
-  const cookies = await page.context().cookies();
-  expect(await stillSignedIn(browser, cookies)).toBe(true);
-  await signOut(page);
-  await expect(page.getByRole('heading', { level: 2, name: 'Sign in' })).toBeVisible();
-  expect(await stillSignedIn(browser, cookies), 'the demo user is gone').toBe(false);
-});
+    // The settings page shows what a demo may not do, disabled and with the reason.
+    await gotoHydrated(page, '/settings/data');
+    await expect(banner).toBeVisible();
+    await expect(page.getByLabel('Backup file')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Restore backup' })).toBeDisabled();
+    await expect(page.getByText('Restoring a backup is not available in the demo.')).toBeVisible();
+    await expect(page.getByLabel(/^Type .* to confirm$/)).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Delete my account and data' })).toBeDisabled();
+    await expect(page.getByText(/Deleting the account is not available in the demo/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Download full backup (JSON)' })).toBeVisible();
 
-test('"Sign up" in the banner discards the demo and opens an empty account', async ({ page, browser }) => {
-  await startDemo(page);
-  const cookies = await page.context().cookies();
+    const cookies = await page.context().cookies();
+    expect(await stillSignedIn(browser, cookies)).toBe(true);
+    await signOut(page);
+    await expect(page.getByRole('heading', { level: 2, name: 'Sign in' })).toBeVisible();
+    expect(await stillSignedIn(browser, cookies), 'the demo user is gone').toBe(false);
+  });
 
-  await page.getByRole('status').filter({ hasText: BANNER }).getByRole('button', { name: 'Sign up' }).click();
-  await expect(page).toHaveURL(/\/login\?mode=sign-up$/);
-  await expect(page.getByLabel('Name')).toBeVisible();
-  expect(await stillSignedIn(browser, cookies), 'the demo user is gone').toBe(false);
+  test('"Sign up" in the banner discards the demo and opens an empty account', async ({ page, browser }) => {
+    await startDemo(page);
+    const cookies = await page.context().cookies();
 
-  await page.getByLabel('Name').fill('E2E User');
-  await page.getByLabel('Email').fill(uniqueEmail());
-  await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/accounts$/);
-  await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
-  expect(await (await page.request.get('/api/accounts')).json()).toEqual([]);
-});
+    await page.getByRole('region', { name: BANNER }).getByRole('button', { name: 'Sign up' }).click();
+    await expect(page).toHaveURL(/\/login\?mode=sign-up$/);
+    await expect(page.getByLabel('Name')).toBeVisible();
+    expect(await stillSignedIn(browser, cookies), 'the demo user is gone').toBe(false);
 
-test('at the expiry the visitor is signed out and lands on the sign-in page with a notice', async ({ page }) => {
-  await page.clock.install();
-  await startDemo(page);
-  await expect(page.getByRole('status').filter({ hasText: BANNER })).toBeVisible();
+    await page.getByLabel('Name').fill('E2E User');
+    await page.getByLabel('Email').fill(uniqueEmail());
+    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
+    expect(await (await page.request.get('/api/accounts')).json()).toEqual([]);
+  });
 
-  await page.clock.fastForward('04:00:05');
+  test('at the expiry the visitor is signed out and lands on the sign-in page with a notice', async ({ page }) => {
+    await page.clock.install();
+    await startDemo(page);
+    await expect(page.getByRole('region', { name: BANNER })).toBeVisible();
 
-  await expect(page).toHaveURL(/\/login\?demo=ended$/);
-  await expect(page.getByRole('status')).toContainText('Your demo has ended');
-  await expect(page.getByRole('heading', { level: 2, name: 'Sign in' })).toBeVisible();
+    await page.clock.fastForward('04:00:05');
+
+    await expect(page).toHaveURL(/\/login\?demo=ended$/);
+    await expect(page.getByRole('status')).toContainText('Your demo has ended');
+    await expect(page.getByRole('heading', { level: 2, name: 'Sign in' })).toBeVisible();
+  });
 });
 
 for (const [status, reason, canRetry] of [
@@ -147,6 +152,17 @@ for (const [status, reason, canRetry] of [
     await expect(page).toHaveURL(/\/demo$/);
   });
 }
+
+test('/demo moves focus to the failure heading when a retry fails again', async ({ page }) => {
+  await page.route('**/api/demo', (route) => route.fulfill({ status: 503, json: { error: 'demo_capacity' } }));
+  await page.goto('/demo');
+  const heading = page.getByRole('heading', { level: 1, name: 'The demo did not start' });
+  await expect(heading).toBeVisible();
+
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeFocused();
+});
 
 test('/demo shows the progress while the demo starts, and passes axe in light and dark, then fails soft', async ({
   page,

@@ -98,7 +98,12 @@ export function RestoreBackupForm({
             </p>
           )}
           <div>
-            <Button type="submit" variant="outline" disabled={pending || Boolean(refusal)}>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={pending || Boolean(refusal)}
+              aria-describedby={refusal ? `${id}-refusal` : undefined}
+            >
               Restore backup
             </Button>
           </div>

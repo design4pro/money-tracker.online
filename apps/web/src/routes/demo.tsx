@@ -28,6 +28,7 @@ function DemoPage() {
   const [failure, setFailure] = useState<DemoStartFailure | null>(null);
   const [attempt, setAttempt] = useState(0);
   const started = useRef<number | null>(null);
+  const heading = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // React runs this effect twice in development; a second POST would start a second demo.
@@ -44,12 +45,17 @@ function DemoPage() {
     })();
   }, [attempt, router]);
 
+  // The retry button disappears with the failure, so focus would fall to the body; the failure heading takes it.
+  useEffect(() => {
+    if (failure) heading.current?.focus();
+  }, [failure]);
+
   return (
     <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-6 px-4">
       <Logo className="h-8" />
       <Card className="w-full">
         <CardHeader>
-          <CardTitle role="heading" aria-level={1}>
+          <CardTitle ref={heading} role="heading" aria-level={1} tabIndex={-1} className="outline-none">
             {failure ? 'The demo did not start' : 'Preparing your demo...'}
           </CardTitle>
         </CardHeader>
