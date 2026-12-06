@@ -72,6 +72,15 @@ The command signs the user up (or in) and calls `POST /api/dev/sample-data`; its
 Sign in afterwards with the email and the `--password` (default `correct horse battery`). In e2e specs call
 `seedSampleData(page)` from `apps/web/e2e/api.ts` after `signUpByApi(page)`.
 
+`seed:sample` also takes `--today YYYY-MM-DD` (the route's `today` field) to count the history back from a fixed day.
+
+### Site screenshots
+
+The home page's screenshots are WebP files in `apps/site/src/assets/screenshots/`, committed. Regenerate them with
+`pnpm -F @mt/site screenshots` after `pnpm exec playwright install chromium` (or with `PLAYWRIGHT_CHROMIUM_PATH` set):
+the script starts the app on `SCREENSHOT_PORT` (default 5173, which must be in `TRUSTED_ORIGINS`), seeds a throwaway
+user at a fixed day and captures the dashboard at 1280 px and 375 px, light and dark. See DESIGN.md, "Screenshots".
+
 ### End-to-end tests
 
 `E2E_PORT=<port> pnpm -F @mt/web e2e e2e/<name>.spec.ts` runs Playwright against its own `vite dev` on `<port>` (it

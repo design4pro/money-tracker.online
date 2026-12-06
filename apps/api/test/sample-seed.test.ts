@@ -168,11 +168,11 @@ describe('LedgerDO.seedSampleData', () => {
 });
 
 describe('POST /api/dev/sample-data', () => {
-  const post = (cookie: string, bindings: object) => {
+  const post = (cookie: string, bindings: object, body: object = {}) => {
     const request = new Request('https://api.example.com/api/dev/sample-data', {
       method: 'POST',
       headers: { cookie, origin: ORIGIN, 'content-type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify(body),
     });
     return worker.fetch(
       request,
@@ -209,5 +209,25 @@ describe('POST /api/dev/sample-data', () => {
     const second = await post(alice.cookie, local);
     expect(second.status).toBe(409);
     expect(await second.json()).toEqual({ error: 'account_not_empty' });
+  });
+
+  it('seeds relative to a given day, so a scripted run is repeatable', async () => {
+    const local = { ENABLE_DEV_SEED: 'true', BASE_URL: 'https://localhost:8787' };
+    const alice = await signUp('alice@example.com');
+
+    const seeded = await post(alice.cookie, local, { today: '2026-06-15' });
+    expect(seeded.status).toBe(201);
+
+    // The history covers the 36 months that end with the month of the given day.
+    const earliest = await env.DB.prepare('SELECT MIN(time) AS earliest FROM transactions WHERE user_id = ?')
+      .bind(alice.userId)
+      .first<{ earliest: number }>();
+    expect(new Date(earliest!.earliest).toISOString().slice(0, 7)).toBe('2023-07');
+  });
+
+  it('refuses a day that is not a calendar date', async () => {
+    const local = { ENABLE_DEV_SEED: 'true', BASE_URL: 'https://localhost:8787' };
+    const alice = await signUp('alice@example.com');
+    expect((await post(alice.cookie, local, { today: '15 June' })).status).toBe(422);
   });
 });

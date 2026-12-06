@@ -8,7 +8,8 @@ import { FeatureCard } from '~/components/FeatureCard';
 import { HeroPreview } from '~/components/HeroPreview';
 import SiteFooter from '~/components/SiteFooter.astro';
 import SiteHeader from '~/components/SiteHeader.astro';
-import { faq, features, finalCta, hero, links, mcp, openSource } from '~/content/home';
+import Screenshot from '~/components/Screenshot.astro';
+import { faq, features, finalCta, hero, links, mcp, openSource, showcase } from '~/content/home';
 import Base from '~/layouts/Base.astro';
 import { getRepoFiguresOnce } from '~/lib/repo-figures-build';
 
@@ -61,7 +62,27 @@ const faqJsonLd = {
       <HeroPreview />
     </section>
 
-    <section id="features" aria-labelledby="features-title" class="bg-recessed">
+    {
+      showcase.map((item, index) => (
+        <section
+          id={index === 0 ? 'features' : item.id}
+          aria-labelledby={`${item.id}-title`}
+          class={index % 2 === 0 ? 'bg-recessed' : undefined}
+        >
+          <div class="mx-auto grid max-w-6xl items-center gap-10 px-6 py-16 md:grid-cols-2 md:gap-14 md:py-24">
+            <div class:list={['flex flex-col items-start gap-4', index % 2 === 1 && 'md:order-2']}>
+              <h2 id={`${item.id}-title`} class="text-balance text-3xl font-bold">
+                {item.title}
+              </h2>
+              <p class="max-w-[65ch] text-pretty text-muted-foreground">{item.text}</p>
+            </div>
+            <Screenshot name={item.image} alt={item.alt} />
+          </div>
+        </section>
+      ))
+    }
+
+    <section aria-labelledby="features-title" class="bg-recessed">
       <div class="mx-auto max-w-6xl px-6 py-16 md:py-24">
         <h2 id="features-title" class="mb-10 text-balance text-3xl font-bold">Everything you need to stay on top.</h2>
         <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -4,7 +4,8 @@
 //   pnpm -F @mt/api seed:sample [--email demo@example.com] [--password <password>] [--url http://localhost:5173]
 //
 // The app must be running (`pnpm -F @mt/web dev`) with ENABLE_DEV_SEED=true in apps/api/.dev.vars, and the origin of
-// --url must be in TRUSTED_ORIGINS. The user is signed up, or signed in when the email is already taken. The API
+// --url must be in TRUSTED_ORIGINS. --today YYYY-MM-DD fixes the day the history counts back from (default: the real
+// day), so a run can be repeated exactly. The user is signed up, or signed in when the email is already taken. The API
 // answers 404 on a deployed host, so this never writes to a remote database.
 
 import { parseArgs } from 'node:util';
@@ -14,6 +15,7 @@ const { values } = parseArgs({
     email: { type: 'string', default: 'demo@example.com' },
     password: { type: 'string', default: 'correct horse battery' },
     url: { type: 'string', default: 'http://localhost:5173' },
+    today: { type: 'string' },
   },
   allowPositionals: false,
 });
@@ -53,7 +55,11 @@ if (!session.response.ok) {
 }
 
 const started = performance.now();
-const seeded = await call('/api/dev/sample-data', {}, cookieOf(session.response));
+const seeded = await call(
+  '/api/dev/sample-data',
+  values.today ? { today: values.today } : {},
+  cookieOf(session.response),
+);
 const seconds = ((performance.now() - started) / 1000).toFixed(1);
 if (seeded.response.status === 404) {
   console.error('The API answered 404: set ENABLE_DEV_SEED=true in apps/api/.dev.vars and restart it.');

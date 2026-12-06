@@ -18,6 +18,32 @@ export const hero = {
   badges: ['AGPL-3.0', 'Self-hosted'],
 };
 
+/** File name of a screenshot in src/assets/screenshots, written by `pnpm -F @mt/site screenshots`. */
+export function screenshotFile(name: string, scheme: 'light' | 'dark', size: 'desktop' | 'mobile'): string {
+  return `${name}-${scheme}-${size}.webp`;
+}
+
+/**
+ * Feature sections with a screenshot of the app seeded with the sample data (a fixed day, 1 December 2026). Amounts in
+ * the copy follow the app's money format: ISO code first, a minus sign for money going out.
+ */
+export const showcase: { id: string; title: string; text: string; image: string; alt: string }[] = [
+  {
+    id: 'own-and-owe',
+    title: 'Everything you own and owe.',
+    text: 'Accounts in several currencies sit in one tree, grouped by type. Net worth adds them up in your base currency: a EUR credit card and a PLN wallet count next to USD savings. Credit utilization shows how much of each limit is in use. In the sample ledger, net worth is USD 65,843.12, and the Travel card owes −EUR 848.46 of a EUR 3,000.00 limit.',
+    image: 'overview',
+    alt: 'The dashboard of a sample ledger. The sidebar groups accounts into Cash, Current accounts, Credit cards and Savings, with balances in PLN, USD and EUR. Beside it, Net worth shows USD 65,843.12 with a table of the last six months.',
+  },
+  {
+    id: 'where-it-goes',
+    title: 'See where it goes.',
+    text: 'Expenses structure splits the month by category, Cash flow sets income against spending, and the Categories watchlist follows the ones you choose over six months. In December 2026 the sample ledger spent USD 1,494.15 and saved 67.5% of its income.',
+    image: 'spending',
+    alt: 'Dashboard widgets for December 2026. Latest transactions and Cash flow, with income and expense bars for six months, sit above Expenses structure, a ring chart and category list totalling USD 1,494.15. Categories watchlist lists six categories with a trend line each.',
+  },
+];
+
 export type IconName = 'globe' | 'wallet' | 'target' | 'repeat';
 export const features: { icon: IconName; title: string; text: string }[] = [
   {
