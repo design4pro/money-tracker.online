@@ -101,10 +101,10 @@ export function TransactionForm({
         if (categoryId !== transaction.categoryId) changed.categoryId = categoryId;
         if (date !== transaction.time.slice(0, 10)) changed.time = `${date}T12:00:00.000Z`;
         if (excluded !== (transaction.excludeFromStats ?? false)) changed.excludeFromStats = excluded;
-        // Turning "Planned" off confirms the transaction: a future date becomes now, a date that has come is kept.
+        // Turning "Planned" off confirms the transaction: a future date becomes today, a date that has come is kept.
         if (transaction.isPlanned && !planned) {
           changed.isPlanned = false;
-          if (date > localToday()) changed.time = new Date().toISOString();
+          if (date > localToday()) changed.time = `${localToday()}T12:00:00.000Z`;
         }
         // The pickers exist only when there is something to pick, so their fields are never sent otherwise.
         if (payees.length > 0 && payeeId !== transaction.payeeId) changed.payeeId = payeeId;

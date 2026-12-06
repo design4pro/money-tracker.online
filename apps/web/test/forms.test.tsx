@@ -543,6 +543,25 @@ describe('TransactionForm planned and excluded toggles', () => {
     });
   });
 
+  it('confirms on the local calendar day, stored as noon UTC, near local midnight outside UTC', async () => {
+    const zone = process.env.TZ;
+    process.env.TZ = 'Europe/Warsaw';
+    try {
+      // 00:30 on 15 June in Warsaw is still 14 June in UTC.
+      vi.setSystemTime(new Date('2026-06-14T22:30:00.000Z'));
+      render(<TransactionForm accounts={[account]} categories={categories} transaction={planned} onDone={vi.fn()} />);
+      await userEvent.click(screen.getByRole('switch', { name: 'Planned' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', {
+        isPlanned: false,
+        time: '2026-06-15T12:00:00.000Z',
+      });
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+
   it('keeps the date of a planned transaction in the past when confirming it', async () => {
     const overdue = { ...planned, time: '2026-06-10T12:00:00.000Z' } as TransactionDto;
     render(<TransactionForm accounts={[account]} categories={categories} transaction={overdue} onDone={vi.fn()} />);
