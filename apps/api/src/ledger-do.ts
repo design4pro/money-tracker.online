@@ -1,15 +1,21 @@
 import { DurableObject } from 'cloudflare:workers';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 
+import { schema } from '@mt/db';
 import {
   adjustBalance,
   createTransaction,
   createTransfer,
   deleteTrashedTransactions,
   deleteTrashedTransfer,
+  importTransactions,
+  isBatchAbort,
   ledgerStats,
+  rebuildBalances,
   purgeTrash,
   restoreTransaction,
   restoreTransactions,
+  setTransactionLabels,
   setTransferTrashed,
   trashTransaction,
   trashTransactions,
@@ -18,19 +24,40 @@ import {
   type AdjustBalanceInput,
   type CreateTransactionInput,
   type CreateTransferInput,
+  type ImportTransactionRow,
   type UpdateTransactionInput,
   type UpdateTransferInput,
 } from '@mt/ledger';
 
 import type { Bindings } from './env';
+import { createAccount, type CreateAccountInput } from './lib/accounts';
 import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
+import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
 import { recordOccurrences } from './lib/recurring';
-import { accountCurrency, computeRefAmount } from './lib/ref-amount';
+import { accountCurrency, computeRefAmount, refConverter } from './lib/ref-amount';
+import { restoreStatements, type ParsedBackup } from './lib/restore';
 import { revalueUser, type RevalueResult } from './lib/revalue';
+import { hasSplits, replaceSplits, type ReplaceSplitsResult, type SplitInput } from './lib/splits';
 import { deleteUserData } from './lib/user-data';
 
 type WithoutUser<T> = Omit<T, 'userId'>;
+
+/** A write that can be refused for a reason the endpoint reports in its own body. */
+export type UpdateTransactionResult = { ok: true } | { ok: false; error: 'transaction_has_splits' };
+
+/** A row of an import before it is priced; `row` is its spreadsheet row number, for the problems reported. */
+export type ImportRowInput = Omit<ImportTransactionRow, 'refAmount'> & { row: number };
+
+/** A file is refused as a whole when a row has no exchange rate to the base currency. */
+export type ImportResult =
+  | { ok: true; batchId: string; imported: number }
+  | { ok: false; error: 'invalid_csv'; problems: { row: number; message: string }[] };
+
+/** Why a restore did not happen; every one of them leaves the account as it was. */
+export type RestoreResult =
+  | { ok: true }
+  | { ok: false; error: 'account_not_empty' | 'restore_conflict' | 'invalid_backup' };
 
 /**
  * Single writer of one user's ledger. D1 calls are asynchronous and a Durable Object interleaves requests at every
@@ -56,8 +83,30 @@ export class LedgerDO extends DurableObject<Bindings> {
     return result;
   }
 
-  createTransaction(input: WithoutUser<CreateTransactionInput>): Promise<string> {
-    return this.#serial(() => createTransaction(this.env.DB, { ...input, userId: this.#userId() }));
+  /**
+   * Creates a transaction with its payee and tags in one atomic batch. Ownership of the category, payee and tags is
+   * checked and, without `refAmount`, the amount is priced here, inside the queue, so it is always priced in the
+   * base currency that is current when the write runs.
+   */
+  createTransaction(
+    input: Omit<WithoutUser<CreateTransactionInput>, 'refAmount'> & { refAmount?: string },
+  ): Promise<string> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const db = getDb(this.env.DB);
+      await assertOwnCategory(db, userId, input.categoryId);
+      await assertOwnPayee(db, userId, input.payeeId);
+      await assertOwnTags(db, userId, input.tagIds);
+      const refAmount =
+        input.refAmount ??
+        (await computeRefAmount(db, {
+          userId,
+          currencyCode: await accountCurrency(db, userId, input.accountId),
+          amount: input.amount,
+          time: input.time,
+        }));
+      return createTransaction(this.env.DB, { ...input, refAmount, userId });
+    });
   }
 
   setTransferTrashed(transferId: string, trashed: boolean): Promise<void> {
@@ -82,12 +131,99 @@ export class LedgerDO extends DurableObject<Bindings> {
     return this.#serial(() => setCreditLimit(getDb(this.env.DB), this.#userId(), input));
   }
 
-  adjustBalance(input: WithoutUser<AdjustBalanceInput>): Promise<string> {
-    return this.#serial(() => adjustBalance(this.env.DB, { ...input, userId: this.#userId() }));
+  /** Records the difference to a wanted balance; without `refAmount` it is priced inside the queue. */
+  adjustBalance(input: Omit<WithoutUser<AdjustBalanceInput>, 'refAmount'> & { refAmount?: string }): Promise<string> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const db = getDb(this.env.DB);
+      const refAmount =
+        input.refAmount ??
+        (await computeRefAmount(db, {
+          userId,
+          currencyCode: await accountCurrency(db, userId, input.accountId),
+          amount: input.amount,
+          time: input.time,
+        }));
+      return adjustBalance(this.env.DB, { ...input, refAmount, userId });
+    });
   }
 
-  updateTransaction(input: WithoutUser<UpdateTransactionInput>): Promise<void> {
-    return this.#serial(() => updateTransaction(this.env.DB, { ...input, userId: this.#userId() }));
+  /**
+   * Edits a transaction, its payee and its tags in one atomic batch. Ownership is checked and a new amount, day or
+   * currency is priced here, inside the queue, unless `refAmount` is sent. A new amount is refused while the
+   * transaction has splits, which add up to the old one.
+   */
+  updateTransaction(input: WithoutUser<Omit<UpdateTransactionInput, 'price'>>): Promise<UpdateTransactionResult> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const db = getDb(this.env.DB);
+      await assertOwnCategory(db, userId, input.categoryId);
+      await assertOwnPayee(db, userId, input.payeeId);
+      await assertOwnTags(db, userId, input.tagIds);
+      if (input.amount !== undefined && (await hasSplits(db, userId, input.id)))
+        return { ok: false, error: 'transaction_has_splits' };
+      await updateTransaction(this.env.DB, {
+        ...input,
+        userId,
+        price: (p) => computeRefAmount(db, { userId, ...p }),
+      });
+      return { ok: true };
+    });
+  }
+
+  /** Sets the payee and/or replaces the tags of a transaction (transfer legs included) in one atomic batch. */
+  setTransactionLabels(id: string, labels: { payeeId?: string | null; tagIds?: string[] }): Promise<void> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const db = getDb(this.env.DB);
+      await assertOwnPayee(db, userId, labels.payeeId);
+      await assertOwnTags(db, userId, labels.tagIds);
+      await setTransactionLabels(this.env.DB, { userId, id, ...labels });
+    });
+  }
+
+  /**
+   * Sets a category, a note or the stats flag on many rows. Transfer legs are skipped: a transfer is changed only
+   * through its transfer, which keeps both legs in step.
+   */
+  bulkUpdateTransactions(input: {
+    ids: string[];
+    categoryId?: string | null;
+    note?: string | null;
+    excludeFromStats?: boolean;
+  }): Promise<{ processed: number; skipped: string[] }> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const db = getDb(this.env.DB);
+      const { ids, categoryId, note, excludeFromStats } = input;
+      await assertOwnCategory(db, userId, categoryId);
+      const t = schema.transactions;
+      const updated = await db
+        .update(t)
+        .set({
+          ...(categoryId !== undefined && { categoryId }),
+          ...(note !== undefined && { note }),
+          ...(excludeFromStats !== undefined && { excludeFromStats }),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(t.userId, userId), inArray(t.id, ids), isNull(t.transferId)))
+        .returning({ id: t.id });
+      const done = new Set(updated.map((row) => row.id));
+      return { processed: done.size, skipped: ids.filter((id) => !done.has(id)) };
+    });
+  }
+
+  /** Replaces the splits of a transaction as a whole (see `replaceSplits`). */
+  setSplits(transactionId: string, splits: SplitInput[]): Promise<ReplaceSplitsResult> {
+    return this.#serial(() => replaceSplits(getDb(this.env.DB), this.#userId(), transactionId, splits));
+  }
+
+  /**
+   * Creates an account whose opening balance and credit limit are priced in the base currency that is current when
+   * the write runs. Returns the new id.
+   */
+  createAccount(input: CreateAccountInput): Promise<string> {
+    return this.#serial(() => createAccount(getDb(this.env.DB), this.#userId(), input));
   }
 
   trashTransaction(id: string): Promise<void> {
@@ -157,6 +293,77 @@ export class LedgerDO extends DurableObject<Bindings> {
   /** Permanently deletes the user and all their data; serialized with every other ledger write. */
   deleteAccount(email: string): Promise<void> {
     return this.#serial(() => deleteUserData(getDb(this.env.DB), this.#userId(), email));
+  }
+
+  /**
+   * Imports many rows as one atomic batch (see `importTransactions`). Ownership of the categories, payees and tags
+   * is checked and every row is priced here, inside the queue, in the base currency that is current when the write
+   * runs. A row without an exchange rate refuses the whole file and writes nothing.
+   */
+  importTransactions(input: { rows: ImportRowInput[]; newPayees: string[]; newTags: string[] }): Promise<ImportResult> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const db = getDb(this.env.DB);
+      for (const categoryId of new Set(input.rows.map((row) => row.categoryId))) {
+        await assertOwnCategory(db, userId, categoryId);
+      }
+      for (const payeeId of new Set(input.rows.map((row) => row.payeeId))) await assertOwnPayee(db, userId, payeeId);
+      await assertOwnTags(
+        db,
+        userId,
+        input.rows.flatMap((row) => row.tagIds),
+      );
+
+      const converter = await refConverter(db, userId);
+      const currencies = new Map<string, string>();
+      for (const { accountId } of input.rows) {
+        if (!currencies.has(accountId)) currencies.set(accountId, await accountCurrency(db, userId, accountId));
+      }
+      const problems: { row: number; message: string }[] = [];
+      const rows: ImportTransactionRow[] = [];
+      for (const { row: rowNumber, ...row } of input.rows) {
+        const currencyCode = currencies.get(row.accountId)!;
+        const refAmount = await converter.convert({ currencyCode, amount: row.amount, time: row.time });
+        if (refAmount === null) {
+          problems.push({
+            row: rowNumber,
+            message: `no exchange rate ${currencyCode}/${converter.baseCode} on or before ${row.time.toISOString().slice(0, 10)}`,
+          });
+        } else rows.push({ ...row, refAmount });
+      }
+      if (problems.length > 0) return { ok: false, error: 'invalid_csv', problems };
+
+      const { batchId, ids } = await importTransactions(this.env.DB, {
+        userId,
+        rows,
+        newPayees: input.newPayees,
+        newTags: input.newTags,
+      });
+      return { ok: true, batchId, imported: ids.length };
+    });
+  }
+
+  /**
+   * Restores a validated backup into a user who has no accounts and no transactions, as one atomic batch that
+   * starts with a guard on exactly that. The outcome is a result, not an error, because the cause of a D1 failure
+   * does not survive the RPC boundary. The balance history of every restored account is rebuilt once afterwards.
+   */
+  restoreBackup(backup: ParsedBackup): Promise<RestoreResult> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      try {
+        await this.env.DB.batch(restoreStatements(this.env.DB, userId, backup));
+      } catch (error) {
+        if (isBatchAbort(error)) return { ok: false, error: 'account_not_empty' };
+        const reason = String((error as { cause?: unknown })?.cause ?? error);
+        if (/UNIQUE|PRIMARY KEY/.test(reason)) return { ok: false, error: 'restore_conflict' };
+        if (/NOT NULL|FOREIGN KEY|CHECK|constraint/i.test(reason)) return { ok: false, error: 'invalid_backup' };
+        throw error;
+      }
+      const accounts = backup.tables.find((table) => table.key === 'accounts')?.rows ?? [];
+      for (const { id } of accounts) await rebuildBalances(this.env.DB, { accountId: id as string, userId });
+      return { ok: true };
+    });
   }
 
   /** Compare-and-set attempts and commits since this object started; equal when no retry was needed. */

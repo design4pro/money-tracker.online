@@ -637,11 +637,11 @@ Checked against `DESIGN.md` on `origin/staging` (`03ff40d`). Part A conflicts wi
 
 ## PARITY.md rows
 
-In section 11, below the row "Sidebar: 5 pozycji…" (line 224). Polish, ASCII only, statuses from the legend. Run `pnpm format` afterwards to realign the table.
+In section 11, below the row "Sidebar: 5 items…" (line 227). In English, statuses from the legend. Run `pnpm format` afterwards to realign the table.
 
 ```
-| Ukrywanie kwot (przycisk oka w stopce sidebara) | Zrobione | - | `components/hide-amounts.tsx`, `components/money.tsx`; stan w ciasteczku `mt_sidebar` (`ha`), wiec serwer od razu renderuje ukryte kwoty (upstream: localStorage); kwoty bez znaku i koloru, czytnik ekranu slyszy "amount hidden"; pola w oknach edycji nie sa ukrywane, a pole "Assigned" w budzecie zastepuje ukryta kwota |
-| Sidebar: menu uzytkownika (wylogowanie), zwijanie i rozwijanie wszystkich grup kont, ikony typow kont | Zrobione | - | `components/user-menu.tsx`, `components/sidebar-accounts.tsx`, `lib/account-group-icons.ts`; szczegoly konta i pomoc pozniej |
+| Hiding amounts (eye button in the sidebar footer) | Done | - | `components/hide-amounts.tsx`, `components/money.tsx`; state in the `mt_sidebar` cookie (`ha`), so the server renders hidden amounts right away (upstream: localStorage); amounts without sign and color, a screen reader hears "amount hidden"; fields in edit dialogs are not hidden, and the "Assigned" field in the budget is replaced by a hidden amount |
+| Sidebar: user menu (sign-out), collapse and expand all account groups, account type icons | Done | - | `components/user-menu.tsx`, `components/sidebar-accounts.tsx`, `lib/account-group-icons.ts`; account details and help later |
 ```
 
 ## Upstream and licence

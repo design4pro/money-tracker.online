@@ -288,3 +288,15 @@ export async function assignedShownAndHeld(field: Locator): Promise<{ held: stri
     return { held: input.value, shown: transparent ? figure : input.value };
   });
 }
+
+/** Records every write request (not GET) the page sends to `/api/transactions*`, as `METHOD path`. */
+export function trackTransactionWrites(page: Page): string[] {
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() !== 'GET' && pathname.startsWith('/api/transactions')) {
+      writes.push(`${request.method()} ${pathname}`);
+    }
+  });
+  return writes;
+}

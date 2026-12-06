@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
@@ -68,30 +68,7 @@ export const tagsRoute = new Hono<AppEnv>()
   })
   /** Replaces the tags of a transaction as a whole. */
   .put('/transactions/:id/tags', validate('json', setTagsBody), async (c) => {
-    const db = getDb(c.env.DB);
-    const userId = c.get('userId');
-    const transactionId = c.req.param('id');
     const tagIds = [...new Set(c.req.valid('json').tagIds)];
-
-    const [transaction] = await db
-      .select({ id: schema.transactions.id })
-      .from(schema.transactions)
-      .where(and(eq(schema.transactions.id, transactionId), eq(schema.transactions.userId, userId)));
-    if (!transaction) return c.json({ error: 'NotFoundError' }, 404);
-
-    const owned = tagIds.length
-      ? await db
-          .select({ id: schema.tags.id })
-          .from(schema.tags)
-          .where(and(eq(schema.tags.userId, userId), inArray(schema.tags.id, tagIds)))
-      : [];
-    if (owned.length !== tagIds.length) return c.json({ error: 'NotFoundError', message: 'unknown tag' }, 404);
-
-    await db.batch([
-      db.delete(schema.transactionTags).where(eq(schema.transactionTags.transactionId, transactionId)),
-      ...(tagIds.length
-        ? [db.insert(schema.transactionTags).values(tagIds.map((tagId) => ({ transactionId, tagId })))]
-        : []),
-    ]);
+    await c.env.LEDGER.getByName(c.get('userId')).setTransactionLabels(c.req.param('id'), { tagIds });
     return c.json({ tagIds });
   });

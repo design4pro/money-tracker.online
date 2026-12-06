@@ -344,7 +344,76 @@ describe('TransactionForm tags', () => {
     await userEvent.type(screen.getByLabelText('Amount'), '5');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Work' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
-    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/transactions/new1/tags', { tagIds: ['t2'] });
+    expect(apiSend).toHaveBeenCalledTimes(1);
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/transactions', expect.objectContaining({ tagIds: ['t2'] }));
+  });
+
+  describe('with payees and tags', () => {
+    const payees = [
+      { id: 'p1', name: 'Shop', usage: 0, aliases: [] },
+      { id: 'p2', name: 'Cafe', usage: 0, aliases: [] },
+    ];
+    const labelled = { ...transaction, payeeId: null } as unknown as TransactionDto;
+    const renderForm = (props: Partial<React.ComponentProps<typeof TransactionForm>> = {}) =>
+      render(
+        <TransactionForm
+          accounts={[account]}
+          categories={categories}
+          tags={tags}
+          payees={payees}
+          onDone={vi.fn()}
+          {...props}
+        />,
+      );
+
+    it('creates with payee and tags in exactly one POST', async () => {
+      apiSend.mockResolvedValue({ id: 'new1' });
+      renderForm();
+      await userEvent.type(screen.getByLabelText('Amount'), '5');
+      await userEvent.selectOptions(screen.getByLabelText('Payee'), 'p2');
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Trip' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+      expect(apiSend).toHaveBeenCalledTimes(1);
+      expect(apiSend).toHaveBeenCalledWith(
+        'POST',
+        '/api/transactions',
+        expect.objectContaining({ payeeId: 'p2', tagIds: ['t1'] }),
+      );
+    });
+
+    it('edits amount, payee and tags in exactly one PATCH', async () => {
+      apiSend.mockResolvedValue({});
+      renderForm({ transaction: labelled });
+      await userEvent.clear(screen.getByLabelText('Amount'));
+      await userEvent.type(screen.getByLabelText('Amount'), '20');
+      await userEvent.selectOptions(screen.getByLabelText('Payee'), 'p1');
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Work' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(apiSend).toHaveBeenCalledTimes(1);
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', {
+        amount: '20',
+        payeeId: 'p1',
+        tagIds: ['t2'],
+      });
+    });
+
+    it('makes no call for an unchanged edit', async () => {
+      renderForm({ transaction: labelled });
+      await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(apiSend).not.toHaveBeenCalled();
+    });
+
+    it('shows the error of a rejected POST and keeps the form filled', async () => {
+      apiSend.mockRejectedValue(new Error('unknown payee'));
+      renderForm();
+      await userEvent.type(screen.getByLabelText('Amount'), '5');
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Trip' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+      expect(await screen.findByText('unknown payee')).toBeInTheDocument();
+      expect(screen.getByLabelText('Amount')).toHaveValue('5');
+      expect(screen.getByRole('checkbox', { name: 'Trip' })).toBeChecked();
+      expect(apiSend).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
@@ -1014,7 +1083,8 @@ describe('payees', () => {
     await userEvent.type(screen.getByLabelText('Amount'), '5');
     await userEvent.selectOptions(screen.getByLabelText('Payee'), 'p1');
     await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
-    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/transactions/new1/payee', { payeeId: 'p1' });
+    expect(apiSend).toHaveBeenCalledTimes(1);
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/transactions', expect.objectContaining({ payeeId: 'p1' }));
   });
 });
 

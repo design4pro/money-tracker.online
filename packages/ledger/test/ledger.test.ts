@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  abortUnless,
   adjustBalance,
   applyRevalue,
   checkInvariant,
@@ -10,6 +11,10 @@ import {
   createTransaction,
   ConflictError,
   createTransfer,
+  importTransactions,
+  isBatchAbort,
+  MAX_IMPORT_ROWS,
+  whenVersionsHold,
   deleteTrashedTransactions,
   deleteTrashedTransfer,
   ledgerStats,
@@ -19,6 +24,7 @@ import {
   setTransferTrashed,
   restoreTransaction,
   restoreTransactions,
+  setTransactionLabels,
   trashTransaction,
   trashTransactions,
   updateTransaction,
@@ -66,6 +72,8 @@ beforeEach(async () => {
   await db.batch([
     db.prepare('DELETE FROM balances'),
     db.prepare('DELETE FROM transactions'),
+    db.prepare('DELETE FROM payees'),
+    db.prepare('DELETE FROM tags'),
     db.prepare('DELETE FROM accounts'),
     db.prepare('DELETE FROM currencies'),
   ]);
@@ -1288,5 +1296,387 @@ describe('deleteTrashedTransfer', () => {
     const count = await db.prepare('SELECT COUNT(*) n FROM transactions').first<{ n: number }>();
     expect(count!.n).toBe(0);
     expect([(await account('a'))!.c, (await account('b'))!.c]).toEqual(['100', '0']);
+  });
+});
+
+describe('payee and tags in the same batch as the row', () => {
+  const seedLabels = () =>
+    db.batch([
+      db.prepare("INSERT INTO payees (id, user_id, name) VALUES ('p1', ?, 'Shop'), ('p2', ?, 'Cafe')").bind(USER, USER),
+      db
+        .prepare("INSERT INTO tags (id, user_id, name) VALUES ('t1', ?, 'one'), ('t2', ?, 'two'), ('t3', ?, 'three')")
+        .bind(USER, USER, USER),
+    ]);
+  const labels = async (id: string) => ({
+    payee: (await db.prepare('SELECT payee_id p FROM transactions WHERE id = ?').bind(id).first<{ p: string | null }>())
+      ?.p,
+    tags: (
+      await db
+        .prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ? ORDER BY tag_id')
+        .bind(id)
+        .all<{ tag_id: string }>()
+    ).results.map((r) => r.tag_id),
+  });
+  const tagRows = async () => (await db.prepare('SELECT COUNT(*) n FROM transaction_tags').first<{ n: number }>())!.n;
+  const txCount = async () => (await db.prepare('SELECT COUNT(*) n FROM transactions').first<{ n: number }>())!.n;
+
+  /** A D1 whose every batch first loses the CAS: another writer bumps the account version just before it runs. */
+  const losing = (times = Infinity): D1Database => {
+    let left = times;
+    return {
+      prepare: (sql: string) => db.prepare(sql),
+      batch: async (statements: D1PreparedStatement[]) => {
+        if (left-- > 0) await db.prepare('UPDATE accounts SET version = version + 1').run();
+        return db.batch(statements);
+      },
+    } as unknown as D1Database;
+  };
+
+  it('writes the payee and the tags with the row on create', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { payeeId: 'p1', tagIds: ['t1', 't2', 't1'] });
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t1', 't2'] });
+    expect((await account('a'))!.c).toBe('60');
+  });
+
+  it('leaves no row and no tags behind when every CAS loses on create', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    await expect(
+      createTransaction(losing(), {
+        userId: USER,
+        accountId: 'a',
+        type: 'expense',
+        amount: '40',
+        refAmount: '40',
+        time: day('2026-01-10'),
+        payeeId: 'p1',
+        tagIds: ['t1'],
+      }),
+    ).rejects.toBeInstanceOf(ConcurrencyError);
+    expect(await txCount()).toBe(0);
+    expect(await tagRows()).toBe(0);
+  });
+
+  it('writes the tags exactly once when only the first attempt loses', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    const id = await createTransaction(losing(1), {
+      userId: USER,
+      accountId: 'a',
+      type: 'expense',
+      amount: '40',
+      refAmount: '40',
+      time: day('2026-01-10'),
+      payeeId: 'p1',
+      tagIds: ['t1', 't2'],
+    });
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t1', 't2'] });
+    expect(await txCount()).toBe(1);
+  });
+
+  it('changes row, payee and tags together on update, and clears them with null and []', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { payeeId: 'p1', tagIds: ['t1'] });
+    await updateTransaction(db, {
+      userId: USER,
+      id,
+      amount: '10',
+      refAmount: '10',
+      payeeId: 'p2',
+      tagIds: ['t2', 't3'],
+    });
+    expect(await labels(id)).toEqual({ payee: 'p2', tags: ['t2', 't3'] });
+    expect((await account('a'))!.c).toBe('90');
+
+    await updateTransaction(db, { userId: USER, id, note: 'only the note' });
+    expect(await labels(id)).toEqual({ payee: 'p2', tags: ['t2', 't3'] });
+
+    await updateTransaction(db, { userId: USER, id, payeeId: null, tagIds: [] });
+    expect(await labels(id)).toEqual({ payee: null, tags: [] });
+  });
+
+  it('keeps the old payee, tags and balance when every CAS loses on update', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { payeeId: 'p1', tagIds: ['t1'] });
+    await expect(
+      updateTransaction(losing(), {
+        userId: USER,
+        id,
+        amount: '10',
+        refAmount: '10',
+        payeeId: 'p2',
+        tagIds: ['t2'],
+      }),
+    ).rejects.toBeInstanceOf(ConcurrencyError);
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t1'] });
+    expect((await account('a'))!.c).toBe('60');
+  });
+
+  it('replaces the tags exactly once when only the first update attempt loses', async () => {
+    await seedAccount('a');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { tagIds: ['t1'] });
+    await updateTransaction(losing(1), { userId: USER, id, tagIds: ['t2', 't3'] });
+    expect(await labels(id)).toEqual({ payee: null, tags: ['t2', 't3'] });
+  });
+
+  it('moves a transaction to another account together with its labels', async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { tagIds: ['t1'] });
+    await updateTransaction(db, { userId: USER, id, accountId: 'b', payeeId: 'p1', tagIds: ['t2'] });
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t2'] });
+    expect(await account('b')).toMatchObject({ c: '60' });
+
+    await expect(
+      updateTransaction(losing(), { userId: USER, id, accountId: 'a', tagIds: ['t3'] }),
+    ).rejects.toBeInstanceOf(ConcurrencyError);
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t2'] });
+  });
+
+  it('prices a new amount through `price`, once, only when refAmount is absent', async () => {
+    await seedAccount('a');
+    const id = await buy('a', '40');
+    const calls: unknown[] = [];
+    const price = async (p: { currencyCode: string; amount: string; time: Date }) => {
+      calls.push(p);
+      return '123.45';
+    };
+    await updateTransaction(db, { userId: USER, id, amount: '10', price });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ currencyCode: 'USD', amount: '10', time: day('2026-01-10') });
+    expect(await account('a')).toMatchObject({ c: '90', r: '-23.45' });
+    await updateTransaction(db, { userId: USER, id, amount: '20', refAmount: '5', price });
+    await updateTransaction(db, { userId: USER, id, note: 'x', price });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('sets labels on their own: replaces tags as a whole, clears with [], accepts transfer legs', async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    await seedLabels();
+    const id = await buy('a', '40', day('2026-01-10'), { tagIds: ['t1'] });
+    await setTransactionLabels(db, { userId: USER, id, payeeId: 'p1', tagIds: ['t2', 't3'] });
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: ['t2', 't3'] });
+    await setTransactionLabels(db, { userId: USER, id, tagIds: [] });
+    expect(await labels(id)).toEqual({ payee: 'p1', tags: [] });
+    await setTransactionLabels(db, { userId: USER, id, payeeId: null });
+    expect(await labels(id)).toEqual({ payee: null, tags: [] });
+    expect((await account('a'))!.c).toBe('60');
+
+    const transfer = await createTransfer(db, {
+      userId: USER,
+      fromAccountId: 'a',
+      toAccountId: 'b',
+      fromAmount: '10',
+      toAmount: '10',
+      refAmount: '10',
+      time: day('2026-01-11'),
+    });
+    const leg = transfer.fromTransactionId;
+    await setTransactionLabels(db, { userId: USER, id: leg, tagIds: ['t1'] });
+    expect(await labels(leg)).toEqual({ payee: null, tags: ['t1'] });
+    await expect(setTransactionLabels(db, { userId: 'other', id, tagIds: [] })).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe('abortUnless', () => {
+  const marker = () => db.prepare("INSERT INTO payees (id, user_id, name) VALUES ('m', ?, 'marker')").bind(USER);
+  const markers = async () => (await db.prepare('SELECT COUNT(*) n FROM payees').first<{ n: number }>())!.n;
+
+  it('rolls back the whole batch when the guard fails, and writes everything when it holds', async () => {
+    await seedAccount('a');
+    const v = (await account('a'))!.v;
+    await db.batch([abortUnless(db, whenVersionsHold(USER, new Map([['a', v]]))), marker()]);
+    expect(await markers()).toBe(1);
+
+    await db.prepare('DELETE FROM payees').run();
+    const stale = db.batch([
+      marker(),
+      abortUnless(db, whenVersionsHold(USER, new Map([['a', v + 1]]))),
+      db.prepare("INSERT INTO payees (id, user_id, name) VALUES ('n', ?, 'second')").bind(USER),
+    ]);
+    await expect(stale).rejects.toSatisfy(isBatchAbort);
+    expect(await markers()).toBe(0);
+  });
+
+  it('refuses a version of an account the user does not own, and binds one parameter set for 40 accounts', async () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `acc${i}`);
+    for (const id of ids) await seedAccount(id);
+    const versions = new Map(ids.map((id) => [id, 0]));
+    const guard = whenVersionsHold(USER, versions);
+    expect(guard.params).toHaveLength(3);
+    await db.batch([abortUnless(db, guard), marker()]);
+    expect(await markers()).toBe(1);
+
+    await db.prepare('DELETE FROM payees').run();
+    await expect(db.batch([abortUnless(db, whenVersionsHold('someone-else', versions)), marker()])).rejects.toSatisfy(
+      isBatchAbort,
+    );
+    expect(await markers()).toBe(0);
+  });
+
+  it('does not treat another failure as an abort', async () => {
+    const failing = db.batch([db.prepare('INSERT INTO payees (id, user_id, name) VALUES (NULL, NULL, NULL)')]);
+    await expect(failing).rejects.not.toSatisfy(isBatchAbort);
+  });
+});
+
+describe('importTransactions', () => {
+  const row = (
+    accountId: string,
+    amount: string,
+    extra: Partial<Parameters<typeof importTransactions>[1]['rows'][0]> = {},
+  ) => ({
+    accountId,
+    type: 'expense' as const,
+    amount,
+    refAmount: amount,
+    time: day('2026-01-10'),
+    categoryId: null,
+    payeeId: null,
+    newPayee: null,
+    tagIds: [],
+    newTags: [],
+    note: null,
+    ...extra,
+  });
+  const run = (
+    rows: Parameters<typeof importTransactions>[1]['rows'],
+    extra: { database?: D1Database; newPayees?: string[]; newTags?: string[] } = {},
+  ) =>
+    importTransactions(extra.database ?? db, {
+      userId: USER,
+      rows,
+      newPayees: extra.newPayees ?? [],
+      newTags: extra.newTags ?? [],
+    });
+  const count = async (table: string) =>
+    (await db.prepare(`SELECT COUNT(*) n FROM ${table}`).first<{ n: number }>())!.n;
+  const losing = (times: number): D1Database => {
+    let left = times;
+    return {
+      prepare: (sql: string) => db.prepare(sql),
+      batch: async (statements: D1PreparedStatement[]) => {
+        if (left-- > 0) await db.prepare('UPDATE accounts SET version = version + 1').run();
+        return db.batch(statements);
+      },
+    } as unknown as D1Database;
+  };
+
+  beforeEach(async () => {
+    await db.batch([
+      db.prepare('DELETE FROM import_batches'),
+      db.prepare('DELETE FROM transaction_tags'),
+      db.prepare("INSERT INTO payees (id, user_id, name) VALUES ('p1', 'u1', 'Shop')"),
+      db.prepare("INSERT INTO tags (id, user_id, name) VALUES ('t1', 'u1', 'one')"),
+    ]);
+  });
+
+  it('writes rows, labels, batch and balances for several accounts, rebuilding each history once', async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '50' });
+    await seedAccount('c', { currency: 'PLN', initial: '10', refInitial: '3' });
+    const { batchId, ids } = await run(
+      [
+        row('a', '0.10', { payeeId: 'p1', tagIds: ['t1'] }),
+        row('a', '0.20', { newPayee: 'Cafe', newTags: ['fresh'] }),
+        row('b', '5', { type: 'income', refAmount: '5', newPayee: 'cafe', newTags: ['FRESH', 'one-more'] }),
+        row('c', '10', { refAmount: '2.5' }),
+      ],
+      { newPayees: ['Cafe'], newTags: ['fresh', 'one-more'] },
+    );
+    expect(ids).toHaveLength(4);
+    expect(await account('a')).toEqual({ c: '99.7', r: '99.7', v: 1 });
+    expect(await account('b')).toEqual({ c: '55', r: '55', v: 1 });
+    expect(await account('c')).toEqual({ c: '0', r: '0.5', v: 1 });
+    expect(await history('a')).toEqual([{ date: '2026-01-10', amount: '99.7' }]);
+    expect(await history('c')).toEqual([{ date: '2026-01-10', amount: '0.5' }]);
+    for (const accountId of ['a', 'b', 'c']) expect((await checkInvariant(db, { accountId })).ok).toBe(true);
+
+    const payees = (await db.prepare('SELECT name FROM payees ORDER BY name').all<{ name: string }>()).results;
+    expect(payees.map((p) => p.name)).toEqual(['Cafe', 'Shop']);
+    const tags = (await db.prepare('SELECT name FROM tags ORDER BY name').all<{ name: string }>()).results;
+    expect(tags.map((t) => t.name)).toEqual(['fresh', 'one', 'one-more']);
+    const cafe = await db.prepare("SELECT id FROM payees WHERE name = 'Cafe'").first<{ id: string }>();
+    const used = await db.prepare('SELECT id, payee_id, currency_code FROM transactions ORDER BY id').all<{
+      id: string;
+      payee_id: string | null;
+      currency_code: string;
+    }>();
+    expect(used.results.filter((t) => t.payee_id === cafe!.id)).toHaveLength(2);
+    expect(used.results.find((t) => t.id === ids[3])!.currency_code).toBe('PLN');
+    expect(
+      (await db.prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?').bind(ids[2]).all()).results,
+    ).toHaveLength(2);
+    expect(await count('transaction_tags')).toBe(4);
+    expect(await db.prepare('SELECT row_count n FROM import_batches WHERE id = ?').bind(batchId).first()).toEqual({
+      n: 4,
+    });
+    expect(await count('import_batch_transactions')).toBe(4);
+    expect(ledgerStats).toEqual({ attempts: 1, writes: 1 });
+  });
+
+  it('reuses a payee that exists by name instead of failing or duplicating it', async () => {
+    await seedAccount('a');
+    await run([row('a', '1', { newPayee: 'Shop' })], { newPayees: ['Shop'] });
+    expect(await count('payees')).toBe(1);
+    const tx = await db.prepare('SELECT payee_id p FROM transactions').first<{ p: string }>();
+    expect(tx!.p).toBe('p1');
+  });
+
+  it('writes nothing when one row fails inside the batch', async () => {
+    await seedAccount('a');
+    await seedAccount('b');
+    await expect(
+      run(
+        [row('a', '1', { newPayee: 'Cafe', newTags: ['fresh'] }), row('b', '2'), row('a', '3', { categoryId: 'nope' })],
+        { newPayees: ['Cafe'], newTags: ['fresh'] },
+      ),
+    ).rejects.toThrow();
+    expect(await count('transactions')).toBe(0);
+    expect(await count('payees')).toBe(1);
+    expect(await count('tags')).toBe(1);
+    expect(await count('transaction_tags')).toBe(0);
+    expect(await count('import_batches')).toBe(0);
+    expect(await count('import_batch_transactions')).toBe(0);
+    expect(await account('a')).toEqual({ c: '100', r: '100', v: 0 });
+    expect(await account('b')).toEqual({ c: '100', r: '100', v: 0 });
+    expect(await history('a')).toEqual([]);
+  });
+
+  it('plans again when the first attempt loses a race, and gives up when every one does', async () => {
+    await seedAccount('a');
+    await run([row('a', '1')], { database: losing(1) });
+    expect(await count('transactions')).toBe(1);
+    expect(await account('a')).toEqual({ c: '99', r: '99', v: 2 });
+    expect(ledgerStats).toEqual({ attempts: 2, writes: 1 });
+
+    await expect(run([row('a', '1')], { database: losing(Infinity) })).rejects.toBeInstanceOf(ConcurrencyError);
+    expect(await count('transactions')).toBe(1);
+    expect(await count('import_batches')).toBe(1);
+  });
+
+  it('accepts 500 rows and refuses 501', async () => {
+    await seedAccount('a', { initial: '1000' });
+    const rows = (n: number) =>
+      Array.from({ length: n }, (_, i) => row('a', '1', { time: day('2026-02-01'), note: `r${i}` }));
+    await run(rows(MAX_IMPORT_ROWS));
+    expect(await count('transactions')).toBe(500);
+    expect(await account('a')).toEqual({ c: '500', r: '500', v: 1 });
+    await expect(run(rows(MAX_IMPORT_ROWS + 1))).rejects.toBeInstanceOf(ValidationError);
+    await expect(run([])).rejects.toBeInstanceOf(ValidationError);
+    expect(await count('transactions')).toBe(500);
+  });
+
+  it('refuses an account of another user', async () => {
+    await seedAccount('a', { user: 'other' });
+    await expect(run([row('a', '1')])).rejects.toBeInstanceOf(NotFoundError);
+    expect(await count('transactions')).toBe(0);
   });
 });

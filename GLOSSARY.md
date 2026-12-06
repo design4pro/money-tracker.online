@@ -1,0 +1,78 @@
+# money-tracker.online
+
+A personal finance tracker: a user records where their money is and where it goes, in any currency, and sees it in
+one currency of their choice.
+
+## Accounts and balances
+
+**Account**:
+A place where a user keeps money in one currency, such as a bank account, a wallet or a card, with an initial balance.
+_Avoid_: Wallet (as the general term)
+
+**Balance**:
+An account's initial balance plus the amounts of all its real transactions.
+_Avoid_: Total
+
+**Balance history**:
+An account's balance at the end of each day, in the base currency.
+
+**Ledger**:
+Everything that makes up a user's balances: their accounts and transactions, kept consistent as one whole.
+
+## Transactions
+
+**Transaction**:
+One income or expense on one account: an amount in the account's currency and a direction.
+_Avoid_: Entry, operation, record
+
+**Real transaction**:
+A transaction that is neither planned nor trashed; only real transactions move a balance.
+
+**Planned transaction**:
+A transaction recorded ahead of time that does not move the balance until the user confirms it.
+_Avoid_: Scheduled, pending
+
+**Trash**:
+Where a deleted transaction goes; it stops moving the balance and can be restored.
+_Avoid_: Deleted (for a transaction that can still be restored)
+
+**Transfer**:
+A move of money between two of the user's accounts, made of two legs that are created, changed and trashed together.
+A transfer is neither income nor expense, so it never appears in statistics or budgets.
+
+**Leg**:
+One of the two transactions of a transfer: the expense on the source account or the income on the target account. A
+leg is never edited on its own and cannot be split.
+
+**Split**:
+One part of a transaction assigned to its own category; the splits of a transaction add up to its amount and, while
+they exist, replace the transaction's category.
+
+**Category**:
+A user's label for what a transaction was for, optionally nested under a parent category; built-in categories cannot
+be changed.
+
+**Payee**:
+Who got or gave the money, with optional aliases that name the same payee.
+_Avoid_: Merchant, counterparty
+
+**Tag**:
+A free label; a transaction carries any number of tags, independent of its category.
+
+## Currencies
+
+**Base currency**:
+The one currency a user reports in; every account and transaction also carries its value in it.
+_Avoid_: Main currency, home currency
+
+**Ref amount**:
+A transaction's amount in the base currency, priced at the exchange rate of the transaction's day.
+
+**Revalue**:
+Re-expressing every account and transaction in a new base currency after the user changed it.
+
+## Imports
+
+**Import batch**:
+The transactions created by one import, kept together so the whole import can be undone; undoing moves every one of
+them that is not trashed yet to the trash, including ones edited since.

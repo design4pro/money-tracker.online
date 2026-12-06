@@ -1,5 +1,6 @@
 import Big from 'big.js';
 
+import { MAX_IMPORT_ROWS } from '@mt/ledger';
 import {
   categoryPath,
   CSV_IMPORT_FIELDS,
@@ -13,8 +14,8 @@ import {
 
 import { isoDateTime, moneyString } from './validation';
 
-/** Rows per request: each becomes one ledger write, so a request stays well inside the Worker's time. */
-export const MAX_IMPORT_ROWS = 500;
+/** Rows per request: they are written as one atomic batch, so a file has to stay small enough for D1. */
+export { MAX_IMPORT_ROWS };
 
 export interface ImportContext {
   accounts: { id: string; name: string; currencyCode: string }[];
