@@ -675,6 +675,44 @@ describe('LedgerDO', () => {
       expect(await ledger.restoreBackup(backup())).toEqual({ ok: false, error: 'account_not_empty' });
     });
 
+    describe('preferences', () => {
+      const withPreferences = (preferences?: unknown) =>
+        parseBackup({
+          format: BACKUP_FORMAT,
+          version: BACKUP_VERSION,
+          data: { settings: preferences === undefined ? { userId: 'old' } : { userId: 'old', preferences } },
+        });
+      const restoredPreferences = async (preferences?: unknown) => {
+        expect(await env.LEDGER.getByName('alice').restoreBackup(withPreferences(preferences))).toEqual({ ok: true });
+        return (
+          await db.prepare("SELECT preferences p FROM user_settings WHERE user_id = 'alice'").first<{ p: string }>()
+        )?.p;
+      };
+
+      it('keeps a valid watchedCategoryIds in order', async () => {
+        expect(JSON.parse((await restoredPreferences({ watchedCategoryIds: ['b', 'a'] }))!)).toEqual({
+          watchedCategoryIds: ['b', 'a'],
+        });
+      });
+
+      it('drops an invalid key and keeps the valid one, or an unknown key', async () => {
+        expect(JSON.parse((await restoredPreferences({ watchedCategoryIds: [], unknown: 1 }))!)).toEqual({});
+      });
+
+      it.each([
+        ['a string', 'text'],
+        ['an array', ['a']],
+        ['null', null],
+        ['an object over 16 KB', { watchedCategoryIds: ['a'], padding: 'x'.repeat(16 * 1024) }],
+      ])('stores {} for %s without rejecting the backup', async (_name, value) => {
+        expect(await restoredPreferences(value)).toBe('{}');
+      });
+
+      it('restores a backup without the key to the column default', async () => {
+        expect(await restoredPreferences()).toBe('{}');
+      });
+    });
+
     it('maps a failure inside the batch to a result and leaves nothing behind', async () => {
       await db
         .prepare("INSERT INTO accounts (id, user_id, name, currency_code) VALUES ('restored', 'bob', 'x', 'USD')")

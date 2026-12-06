@@ -3,6 +3,7 @@ import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import { schema } from '@mt/db';
 import { abortUnless, whenLedgerEmpty } from '@mt/ledger';
+import { cleanPreferences } from '@mt/shared/preferences';
 
 import { getDb } from './db';
 import { BACKUP_FORMAT, BACKUP_VERSION } from './user-data';
@@ -80,6 +81,17 @@ export interface ParsedBackup {
   tables: { key: (typeof TABLES)[number]['key']; rows: Row[] }[];
 }
 
+/**
+ * The settings row of a backup. Its preferences are an object in the file and text in the column; they are cleaned
+ * rather than checked, so a bad value never rejects the backup (ADR-0005). A file without the key gets the default.
+ */
+function reviveSettings(settings: unknown): Row | null {
+  if (!settings || typeof settings !== 'object') return null;
+  const row = reviveRow(schema.userSettings, settings as Row);
+  if ('preferences' in settings) row.preferences = JSON.stringify(cleanPreferences(settings.preferences));
+  return row;
+}
+
 /** Checks the shape of a backup file and revives its rows. Pure: it reads nothing and writes nothing. */
 export function parseBackup(backup: unknown): ParsedBackup {
   const file = backup as { format?: unknown; version?: unknown; data?: Record<string, unknown> };
@@ -101,9 +113,8 @@ export function parseBackup(backup: unknown): ParsedBackup {
   if (lists.reduce((sum, l) => sum + l.rows.length, 0) > MAX_RESTORE_ROWS) {
     throw new InvalidBackupError(`more than ${MAX_RESTORE_ROWS} rows`);
   }
-  const settings = data.settings;
   return {
-    settings: settings && typeof settings === 'object' ? reviveRow(schema.userSettings, settings as Row) : null,
+    settings: reviveSettings(data.settings),
     tables: lists.map(({ key, table, rows }) => ({
       key,
       rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
