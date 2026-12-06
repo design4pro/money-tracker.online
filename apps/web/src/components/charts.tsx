@@ -1,6 +1,6 @@
 import Big from 'big.js';
 import type { ReactNode } from 'react';
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis } from 'recharts';
 import { Money } from '~/components/money';
 import {
   type ChartConfig,
@@ -9,7 +9,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '~/components/ui/chart';
-import { formatPercent } from '~/lib/format';
+import { formatDate, formatDayMonth, formatPercent } from '~/lib/format';
 import { MAX_SLICES, type Slice } from '~/lib/shares';
 import { cn } from '~/lib/utils';
 
@@ -231,5 +231,71 @@ export function TrendChart({
         </BarChart>
       </ChartContainer>
     </>
+  );
+}
+
+const BALANCE_CONFIG = { balance: { label: 'Balance', color: 'var(--chart-1)' } } satisfies ChartConfig;
+
+/**
+ * The balance by day as an area with a vertical gradient fill in the first chart colour: a balance is neither gain
+ * nor loss, so it takes no semantic colour. There is no Y axis; the table beside the chart lists every figure the
+ * line shows (a carried-over day repeats the figure above it). Plot values are numbers for geometry only; the tooltip
+ * prints the original decimal strings through `Money`, so Hide amounts masks it. One day has no line to draw, so it
+ * shows as a dot. The chart takes no keyboard focus (no accessibility layer).
+ */
+export function BalanceAreaChart({
+  points,
+  currency,
+  className,
+}: {
+  points: { date: string; balance: string }[];
+  currency: string;
+  className?: string;
+}) {
+  // oxlint-disable-next-line mt/money-no-float -- sizes the area; the figure shown comes from `balance`, the decimal string
+  const data = points.map((p) => ({ ...p, label: formatDayMonth(p.date), value: Number(p.balance) }));
+  return (
+    <ChartContainer
+      config={BALANCE_CONFIG}
+      className={cn('h-48 w-full', className)}
+      role="img"
+      aria-label="Balance by day chart"
+    >
+      <AreaChart data={data} accessibilityLayer={false}>
+        <defs>
+          <linearGradient id="balance-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.4} />
+            <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.04} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="label" tickLine={false} axisLine={false} interval="equidistantPreserveStart" />
+        <ChartTooltip
+          content={
+            <ChartTooltipContent
+              formatter={(_value, _name, item) => (
+                <span className="flex w-full justify-between gap-4">
+                  <span>Balance</span>
+                  <Money amount={(item.payload as { balance: string }).balance} currency={currency} />
+                </span>
+              )}
+              labelFormatter={(_label, items) =>
+                formatDate((items[0]?.payload as { date: string } | undefined)?.date ?? '')
+              }
+              hideIndicator
+            />
+          }
+        />
+        <Area
+          dataKey="value"
+          type="linear"
+          stroke="var(--chart-1)"
+          strokeWidth={2}
+          fill="url(#balance-fill)"
+          dot={data.length === 1}
+          isAnimationActive={false}
+        />
+      </AreaChart>
+    </ChartContainer>
   );
 }

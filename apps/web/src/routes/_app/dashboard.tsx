@@ -3,7 +3,9 @@ import { DashboardView } from '~/components/dashboard-view';
 import { LATEST_COUNT } from '~/components/dashboard/latest-transactions-widget';
 import { MonthNav } from '~/components/month-nav';
 import { PageDataError } from '~/components/route-status';
+import { monthRange } from '~/lib/balance-trend';
 import {
+  getBalanceHistoryFn,
   getBudgetFn,
   getOverviewFn,
   listAccountsFn,
@@ -20,15 +22,20 @@ import { MONTH_PATTERN } from '@mt/shared';
 
 /**
  * `month` picks the month shown, the server's current month when absent. `months` is how many months the Cash flow
- * chart covers: 12, or 6 when absent.
+ * chart covers: 12, or 6 when absent. `account` is the one account Balance trend shows, all accounts when absent.
  */
 export const Route = createFileRoute('/_app/dashboard')({
-  validateSearch: (search: Record<string, unknown>): { month?: string; months?: 12 } => ({
+  validateSearch: (search: Record<string, unknown>): { month?: string; months?: 12; account?: string } => ({
     month: typeof search.month === 'string' && MONTH_PATTERN.test(search.month) ? search.month : undefined,
     months: search.months === 12 || search.months === '12' ? 12 : undefined,
+    account: typeof search.account === 'string' && search.account !== '' ? search.account : undefined,
   }),
-  loaderDeps: ({ search }) => ({ month: search.month, months: search.months }),
+  loaderDeps: ({ search }) => ({ month: search.month, months: search.months, account: search.account }),
   loader: async ({ deps }) => {
+    // Started first so it runs beside the other requests; a failed call leaves Balance trend with its error state.
+    const balanceHistory = getBalanceHistoryFn({
+      data: { ...monthRange(deps.month ?? new Date().toISOString().slice(0, 7)), accountId: deps.account },
+    }).catch(() => null);
     const [overview, categories, page, accounts, tags, payees, budget, goals, rules, includeCreditLimit] =
       await Promise.all([
         getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
@@ -52,16 +59,41 @@ export const Route = createFileRoute('/_app/dashboard')({
     // decides the overdue badges for dates before the day before it. It must stay the UTC date at load time: the
     // guarantee that those badges hold in every time zone depends on it.
     const loadedOn = new Date().toISOString().slice(0, 10);
-    return { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn, includeCreditLimit };
+    return {
+      overview,
+      categories,
+      recent,
+      accounts,
+      tags,
+      payees,
+      budget,
+      goals,
+      rules,
+      loadedOn,
+      includeCreditLimit,
+      balanceHistory: await balanceHistory,
+    };
   },
   head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
   component: DashboardPage,
 });
 
 function DashboardPage() {
-  const { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn, includeCreditLimit } =
-    Route.useLoaderData();
-  const { months } = Route.useSearch();
+  const {
+    overview,
+    categories,
+    recent,
+    accounts,
+    tags,
+    payees,
+    budget,
+    goals,
+    rules,
+    loadedOn,
+    includeCreditLimit,
+    balanceHistory,
+  } = Route.useLoaderData();
+  const { months, account } = Route.useSearch();
 
   if (!overview) return <PageDataError what="The dashboard" />;
   if (!overview.currencyCode) {
@@ -103,6 +135,8 @@ function DashboardPage() {
         loadedOn={loadedOn}
         months={months}
         includeCreditLimit={includeCreditLimit}
+        balanceHistory={balanceHistory}
+        account={account}
       />
     </>
   );

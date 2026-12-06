@@ -584,9 +584,10 @@ describe('DashboardView', () => {
     'Budget',
     'Goals',
     'Credit utilization',
+    'Balance trend',
   ];
 
-  it('shows the eight widgets as regions, in order, with no summary strip', async () => {
+  it('shows the nine widgets as regions, in order, with no summary strip', async () => {
     await renderPage(<View />);
     expect(widgets()).toEqual(NAMES);
     for (const name of NAMES) expect(screen.getByRole('region', { name })).toHaveAttribute('data-variant', 'layer');

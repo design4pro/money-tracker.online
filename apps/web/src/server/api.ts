@@ -12,6 +12,7 @@ import type {
   BudgetDto,
   GoalDto,
   ImportBatchDto,
+  BalanceHistoryDto,
   OverviewDto,
   PayeeDto,
   RecurringPaymentDto,
@@ -94,6 +95,15 @@ export const getOverviewFn = createServerFn({ method: 'GET' })
     if (input.months) query.set('months', String(input.months));
     const search = query.toString();
     const { data } = await apiGet<OverviewDto>(`/api/analytics/overview${search ? `?${search}` : ''}`);
+    return data;
+  });
+
+export const getBalanceHistoryFn = createServerFn({ method: 'GET' })
+  .validator((input: { from: string; to: string; accountId?: string }) => input)
+  .handler(async ({ data: input }): Promise<BalanceHistoryDto | null> => {
+    const query = new URLSearchParams({ from: input.from, to: input.to });
+    if (input.accountId) query.set('accountId', input.accountId);
+    const { data } = await apiGet<BalanceHistoryDto>(`/api/analytics/balance-history?${query}`);
     return data;
   });
 

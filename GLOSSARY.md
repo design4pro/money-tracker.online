@@ -24,6 +24,12 @@ An account's balance minus its credit limit: the part of the balance that is the
 records a credit card's balance as the credit still available on it.
 _Avoid_: Available credit, net balance
 
+**Net worth**:
+The sum of the own funds of the accounts counted in statistics, each at its balance history figure at the end of today
+(UTC). A real transaction dated in the future counts from its day, so an account's own balance, which includes it, can
+be higher than its share of the net worth.
+_Avoid_: Total balance
+
 **Ledger**:
 Everything that makes up a user's balances: their accounts and transactions, kept consistent as one whole.
 

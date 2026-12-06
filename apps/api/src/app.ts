@@ -9,6 +9,7 @@ import { authFeaturesFor, authFor, requireSession, trustedOrigins } from './midd
 import { accountDataRoute } from './routes/account-data';
 import { accountsRoute } from './routes/accounts';
 import { analyticsRoute } from './routes/analytics';
+import { balanceHistoryRoute } from './routes/balance-history';
 import { budgetRoute } from './routes/budget';
 import { categoriesRoute } from './routes/categories';
 import { currenciesRoute } from './routes/currencies';
@@ -56,6 +57,7 @@ api.route('/', budgetRoute);
 api.route('/', goalsRoute);
 api.route('/', recurringRoute);
 api.route('/', analyticsRoute);
+api.route('/', balanceHistoryRoute);
 api.route('/', importExportRoute);
 api.route('/', accountDataRoute);
 app.route('/api', api);
