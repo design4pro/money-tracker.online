@@ -91,15 +91,51 @@ describe('FireWidget', () => {
     expect(row(/Time to FIRE/)).toHaveTextContent('7 mo · Jul 2027');
   });
 
-  it('hides the ring, the percentage and every amount while amounts are hidden, and keeps the time to FIRE', async () => {
+  it('hides the ring, the percentage, every amount, the time to FIRE and the milestone while amounts are hidden', async () => {
     await show({ ...ready, eta: { ...ready.eta!, age: 49 } }, true);
     expect(within(region()).getByRole('img', { name: 'FIRE progress hidden' })).toBeInTheDocument();
     expect(region()).not.toHaveTextContent('12.3%');
     expect(region()).not.toHaveTextContent('123,456');
     expect(row(/Saved/)).toHaveTextContent('amount hidden');
     expect(row(/Regular FIRE number/)).toHaveTextContent('amount hidden');
-    expect(row(/Time to FIRE/)).toHaveTextContent('13 yr 4 mo · Apr 2040 · at 49');
-    expect(row(/Next milestone/)).toHaveTextContent('25% · Dec 2031');
+    expect(row(/Time to FIRE/)).toHaveTextContent('hidden');
+    expect(row(/Time to FIRE/)).not.toHaveTextContent('2040');
+    expect(row(/Next milestone/)).toHaveTextContent('hidden');
+    expect(row(/Next milestone/)).not.toHaveTextContent('25%');
+  });
+
+  it('shows the same rows in every state while amounts are hidden', async () => {
+    const rowNames = () =>
+      within(within(region()).getByRole('table', { name: 'FIRE figures' }))
+        .getAllByRole('row')
+        .map((r) => r.textContent);
+    const reached: FireDto = {
+      ...ready,
+      status: 'reached',
+      saved: '1200000',
+      progressPct: 120,
+      eta: null,
+      nextMilestone: null,
+      milestones: milestones.map((m) => ({ ...m, hitMonth: 0, date: null, reached: true })),
+      reached: { monthlyIncome: '4000' },
+    };
+    const unreachable: FireDto = {
+      ...ready,
+      status: 'unreachable',
+      eta: null,
+      milestones: milestones.map((m) => ({ ...m, hitMonth: null, date: null })),
+      nextMilestone: { ...milestones[0]!, hitMonth: null, date: null },
+      unreachable: { requiredMonthlyContribution: '833.33' },
+    };
+    const texts: (string | null)[][] = [];
+    for (const fire of [ready, reached, unreachable]) {
+      const { unmount } = await show(fire, true);
+      texts.push(rowNames());
+      unmount();
+    }
+    expect(texts[0]).toHaveLength(7);
+    expect(texts[1]).toEqual(texts[0]);
+    expect(texts[2]).toEqual(texts[0]);
   });
 
   it('says "Regular FIRE reached" with the monthly income the savings support', async () => {

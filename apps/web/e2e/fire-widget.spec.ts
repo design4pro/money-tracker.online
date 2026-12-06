@@ -47,14 +47,18 @@ test('shows the ring, Saved equal to the Net worth widget and the figures behind
   await expect(table.getByRole('row', { name: /Next milestone/ })).toContainText(/%/);
 });
 
-test('hiding amounts hides the ring and the percentage but keeps the time to FIRE', async ({ page }) => {
+test('hiding amounts hides the ring, the percentage, the time to FIRE and the milestone', async ({ page }) => {
   await gotoHydrated(page, '/dashboard');
   await page.getByRole('button', { name: 'Hide amounts' }).click();
   const fire = page.getByRole('region', { name: 'FIRE progress' });
   await expect(fire.getByRole('img', { name: 'FIRE progress hidden' })).toBeVisible();
   await expect(fire).not.toContainText('17.3%');
   await expect(fire).not.toContainText('104,000');
-  await expect(fire.getByRole('row', { name: /Time to FIRE/ })).toContainText(/yr/);
+  await expect(fire.getByRole('row', { name: /Time to FIRE/ })).not.toContainText(/yr|\d{4}/);
+  await expect(fire.getByRole('row', { name: /Next milestone/ })).not.toContainText('%');
+  await expect(fire.getByRole('row', { name: /Time to FIRE/ })).toContainText('hidden');
+  await expect(fire.getByRole('row', { name: /Next milestone/ })).toContainText('hidden');
+  await expect(fire.getByRole('row')).toHaveCount(7);
 });
 
 test('shows the empty state with a link to Accounts for a user with nothing to measure', async ({ page, context }) => {

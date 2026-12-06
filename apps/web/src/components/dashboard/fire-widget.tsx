@@ -43,6 +43,8 @@ interface FigureRow {
   /** An amount in the base currency, printed through `Money`; otherwise `text`. */
   amount?: string;
   text?: string;
+  /** A ready-made value, such as the mask of a hidden figure. */
+  node?: ReactNode;
 }
 
 /**
@@ -69,13 +71,55 @@ function FigureTable({ rows, currency }: { rows: FigureRow[]; currency: string }
               {row.caption && <span className="block text-caption text-muted-foreground">{row.caption}</span>}
             </TableHead>
             <TableCell className={`${AMOUNT_COLUMN} text-right whitespace-normal ${LIST}`}>
-              {row.amount === undefined ? row.text : <Money amount={row.amount} currency={currency} fit={AMOUNT_BOX} />}
+              {row.node ??
+                (row.amount === undefined ? (
+                  row.text
+                ) : (
+                  <Money amount={row.amount} currency={currency} fit={AMOUNT_BOX} />
+                ))}
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
   );
+}
+
+/** A hidden figure that is not an amount: dots for sighted users, "hidden" for screen readers. */
+const MASKED = (
+  <>
+    <span aria-hidden className="text-subtle">
+      ••••
+    </span>
+    <span className="sr-only">hidden</span>
+  </>
+);
+
+/**
+ * The rows while amounts are hidden: the same in every state, so the table gives away neither progress nor whether
+ * the target is reached or out of reach. Every figure is masked, the time to FIRE and the milestone included.
+ */
+function hiddenRows(fire: FireDto): FigureRow[] {
+  const type = TYPE_NAME[fire.assumptions.targetType];
+  const rate = formatPercent(fire.assumptions.withdrawalRatePct);
+  return [
+    { key: 'saved', label: 'Saved (net worth)', amount: fire.saved },
+    { key: 'target', label: `${type} FIRE number`, caption: `At ${rate} withdrawal`, amount: fire.target! },
+    { key: 'time', label: 'Time to FIRE', node: MASKED },
+    { key: 'milestone', label: 'Next milestone', node: MASKED },
+    {
+      key: 'spending',
+      label: 'Annual spending',
+      caption: `Average of ${fire.monthsUsed} months × 12`,
+      amount: fire.annualSpending!,
+    },
+    {
+      key: 'saving',
+      label: 'Monthly saving',
+      caption: `Average of ${fire.monthsUsed} months`,
+      amount: fire.monthlyContribution,
+    },
+  ];
 }
 
 /** The rows of a plan that has a target. */
@@ -142,7 +186,7 @@ const WARNING_TEXT: Record<FireDto['warnings'][number], string> = {
 /**
  * FIRE progress: how far the net worth ("Saved") is from the FIRE number, as a ring with the percentage in its
  * centre, and the figures behind it as a table (ADR-0006). The ring and its percentage are progress, so while amounts
- * are hidden the ring is an empty track and the centre reads "••••"; the time to FIRE is not an amount and stays. A
+ * are hidden the ring is an empty track and the centre reads "••••"; the table shows the same rows in every state, with the time to FIRE and the milestone masked too. A
  * plan without a target shows one sentence instead: nothing to measure yet, or fewer than 3 months of income and
  * expenses. `fire` is null when the plan could not be loaded. The ring sits above the table and beside it from a
  * 42rem panel.
@@ -218,7 +262,7 @@ export function FireWidget({
           {status && <p className="text-center text-sm font-medium">{status}</p>}
         </div>
         <div className="@container grid min-w-0 gap-3">
-          <FigureTable rows={rowsFor(fire)} currency={currency} />
+          <FigureTable rows={hidden ? hiddenRows(fire) : rowsFor(fire)} currency={currency} />
           {fire.warnings.map((warning) => (
             <p key={warning} className="text-sm text-muted-foreground">
               {WARNING_TEXT[warning]}
