@@ -37,6 +37,8 @@ import { Badge } from '~/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { resolveLayout } from '~/lib/dashboard-layout';
 
+import { FIRE_DEFAULTS, type FireDto } from '@mt/shared/fire';
+
 import { renderPage } from './render-page';
 
 const account: AccountDto = {
@@ -549,6 +551,23 @@ describe('DashboardView', () => {
     refCreditLimit: '1000',
   };
 
+  const fire: FireDto = {
+    status: 'ready',
+    assumptions: FIRE_DEFAULTS,
+    saved: '1484.5',
+    target: '1000000',
+    annualSpending: '40000',
+    monthlyContribution: '914.5',
+    monthsUsed: 3,
+    progressPct: 0.1,
+    eta: { months: 400, years: 33, remainingMonths: 4, date: '2059-07', age: null },
+    milestones: [],
+    nextMilestone: { pct: 25, amount: '250000', hitMonth: 200, date: '2043-11', reached: false },
+    reached: null,
+    unreachable: null,
+    warnings: [],
+  };
+
   function View({ accounts = [account, card] }: { accounts?: AccountDto[] }) {
     return (
       <div data-testid="page">
@@ -566,6 +585,7 @@ describe('DashboardView', () => {
           goals={goals}
           rules={rules}
           loadedOn="2026-03-10"
+          fire={fire}
         />
       </div>
     );
@@ -589,10 +609,11 @@ describe('DashboardView', () => {
     'Budget',
     'Goals',
     'Credit utilization',
+    'FIRE progress',
     'Balance trend',
   ];
 
-  it('shows the nine widgets as regions, in order, with no summary strip', async () => {
+  it('shows the eleven widgets as regions, in order, with no summary strip', async () => {
     await renderPage(<View />);
     expect(widgets()).toEqual(NAMES);
     for (const name of NAMES) expect(screen.getByRole('region', { name })).toHaveAttribute('data-variant', 'layer');
@@ -620,6 +641,8 @@ describe('DashboardView', () => {
     expect(screen.getByRole('region', { name: 'Credit utilization' })).toHaveTextContent('••••share hidden');
     const centre = screen.getByRole('img', { name: 'Spending structure chart' }).nextElementSibling!;
     expect(centre).toHaveTextContent('Total••••');
+    expect(screen.getByRole('region', { name: 'FIRE progress' })).toHaveTextContent('••••of FIRE number');
+    expect(screen.getByRole('img', { name: 'FIRE progress hidden' })).toBeInTheDocument();
     expect(page).toHaveTextContent('+160.4%');
     expect(page).toHaveTextContent('90.5%');
     expect(page).toHaveTextContent('77.1%');

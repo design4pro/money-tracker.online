@@ -6,6 +6,7 @@ import { CategoriesWatchlistWidget } from '~/components/dashboard/categories-wat
 import { CreditUtilizationWidget } from '~/components/dashboard/credit-utilization-widget';
 import { DashboardGrid } from '~/components/dashboard/dashboard-grid';
 import { ExpensesStructureWidget } from '~/components/dashboard/expenses-structure-widget';
+import { FireWidget } from '~/components/dashboard/fire-widget';
 import { GoalsWidget } from '~/components/dashboard/goals-widget';
 import { LatestTransactionsWidget } from '~/components/dashboard/latest-transactions-widget';
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
@@ -26,10 +27,11 @@ import type {
   TagDto,
   TransactionDto,
 } from '@mt/shared';
+import type { FireDto } from '@mt/shared/fire';
 
 /**
  * The dashboard: the chosen month's figures as a grid of widgets. Without an account there are no figures yet, so it
- * shows one message instead of nine empty widgets.
+ * shows one message instead of eleven empty widgets.
  */
 export function DashboardView({
   overview,
@@ -48,6 +50,7 @@ export function DashboardView({
   months,
   includeCreditLimit = false,
   balanceHistory = null,
+  fire = null,
   account,
 }: {
   overview: OverviewDto;
@@ -74,6 +77,8 @@ export function DashboardView({
   includeCreditLimit?: boolean;
   /** The month's balance history for Balance trend; null when it could not be loaded. */
   balanceHistory?: BalanceHistoryDto | null;
+  /** The FIRE plan as of today; null when it could not be loaded. */
+  fire?: FireDto | null;
   /** The one account Balance trend shows; absent for all accounts. */
   account?: string;
 }) {
@@ -112,6 +117,7 @@ export function DashboardView({
         'credit-utilization': (
           <CreditUtilizationWidget accounts={accounts} currency={currency} includeCreditLimit={includeCreditLimit} />
         ),
+        fire: <FireWidget fire={fire} currency={currency} />,
         'balance-trend': (
           <BalanceTrendWidget
             history={balanceHistory}

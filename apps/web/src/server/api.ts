@@ -23,6 +23,7 @@ import type {
   TransactionFilters,
   TransactionPageDto,
 } from '@mt/shared';
+import type { FireDto } from '@mt/shared/fire';
 import { PREFERENCE_DEFAULTS, type PreferencesDto } from '@mt/shared/preferences';
 
 /** The host is irrelevant for a service binding; it only has to be a valid URL. */
@@ -134,6 +135,12 @@ export const getBalanceHistoryFn = createServerFn({ method: 'GET' })
     const { data } = await apiGet<BalanceHistoryDto>(`/api/analytics/balance-history?${query}`);
     return data;
   });
+
+/** The FIRE plan (net worth against the FIRE number); null when it could not be loaded. */
+export const getFireFn = createServerFn({ method: 'GET' }).handler(async (): Promise<FireDto | null> => {
+  const { data } = await apiGet<FireDto>('/api/analytics/fire');
+  return data;
+});
 
 export const listImportBatchesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<ImportBatchDto[]> => {
   const { data } = await apiGet<ImportBatchDto[]>('/api/import/batches');

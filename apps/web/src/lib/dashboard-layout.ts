@@ -10,6 +10,7 @@ export type DashboardWidgetId =
   | 'budget'
   | 'goals'
   | 'credit-utilization'
+  | 'fire'
   | 'balance-trend';
 
 /** Every dashboard widget in the default order, with the title its card shows. */
@@ -23,6 +24,7 @@ export const DASHBOARD_WIDGETS: { id: DashboardWidgetId; title: string }[] = [
   { id: 'budget', title: 'Budget' },
   { id: 'goals', title: 'Goals' },
   { id: 'credit-utilization', title: 'Credit utilization' },
+  { id: 'fire', title: 'FIRE progress' },
   { id: 'balance-trend', title: 'Balance trend' },
 ];
 

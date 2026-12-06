@@ -14,3 +14,11 @@ export function monthLabel(month: string, locale = DISPLAY_LOCALE): string {
     new Date(Date.UTC(year, mon - 1, 1)),
   );
 }
+
+/** A short month and year such as "Apr 2040", in UTC. */
+export function monthLabelShort(month: string, locale = DISPLAY_LOCALE): string {
+  const [year, mon] = month.split('-').map(Number) as [number, number];
+  return new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, mon - 1, 1)),
+  );
+}

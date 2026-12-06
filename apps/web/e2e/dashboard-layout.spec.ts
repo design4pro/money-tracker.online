@@ -98,6 +98,7 @@ type Id =
   | 'budget'
   | 'goals'
   | 'credit-utilization'
+  | 'fire'
   | 'balance-trend';
 
 const IDS: Id[] = [
@@ -110,6 +111,7 @@ const IDS: Id[] = [
   'budget',
   'goals',
   'credit-utilization',
+  'fire',
   'balance-trend',
 ];
 
@@ -151,7 +153,7 @@ async function expectLayout(
 ) {
   await page.setViewportSize({ width, height: 900 });
   await gotoHydrated(page, months === 12 ? '/dashboard?months=12' : '/dashboard');
-  await expect(page.locator('[data-widget]')).toHaveCount(10);
+  await expect(page.locator('[data-widget]')).toHaveCount(11);
   const boxes = await widgets(page);
   expect(rows(boxes), `rows at ${width}px`).toEqual(expected);
 
@@ -207,7 +209,7 @@ async function expectNoSidewaysScroll(page: Page, label: string) {
 }
 
 for (const width of [320, 375]) {
-  test(`at ${width}px the ten widgets stack in one column and the page never scrolls sideways`, async ({ page }) => {
+  test(`at ${width}px the eleven widgets stack in one column and the page never scrolls sideways`, async ({ page }) => {
     await expectLayout(
       page,
       width,
@@ -277,6 +279,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       ['recurring', 'budget'],
       ['goals'],
       ['credit-utilization'],
+      ['fire'],
       ['balance-trend'],
     ],
     {
@@ -289,6 +292,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       budget: 1,
       goals: 2,
       'credit-utilization': 2,
+      fire: 2,
       'balance-trend': 2,
     },
     2,
@@ -300,6 +304,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       ['categories-watchlist'],
       ['recurring', 'budget'],
       ['goals', 'credit-utilization'],
+      ['fire'],
       ['balance-trend'],
     ],
     {
@@ -312,6 +317,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       budget: 2,
       goals: 2,
       'credit-utilization': 1,
+      fire: 3,
       'balance-trend': 3,
     },
     3,
@@ -322,6 +328,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       ['expenses-structure', 'recurring'],
       ['categories-watchlist', 'budget'],
       ['goals', 'credit-utilization'],
+      ['fire'],
       ['balance-trend'],
     ],
     {
@@ -334,6 +341,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       budget: 2,
       goals: 2,
       'credit-utilization': 2,
+      fire: 4,
       'balance-trend': 4,
     },
     4,

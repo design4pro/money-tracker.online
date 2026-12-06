@@ -10,6 +10,7 @@ import {
   getBalanceHistoryFn,
   getBudgetFn,
   getCategoryMonthlyFn,
+  getFireFn,
   getOverviewFn,
   getPreferencesFn,
   getSpendingByCategoryFn,
@@ -41,6 +42,8 @@ export const Route = createFileRoute('/_app/dashboard')({
     const balanceHistory = getBalanceHistoryFn({
       data: { ...monthRange(deps.month ?? new Date().toISOString().slice(0, 7)), accountId: deps.account },
     }).catch(() => null);
+    // The FIRE figures are as of today whatever month shows; a failed call leaves its widget with an error state.
+    const fire = getFireFn().catch(() => null);
     const [
       overview,
       categories,
@@ -99,6 +102,7 @@ export const Route = createFileRoute('/_app/dashboard')({
       watchlist,
       preferences,
       balanceHistory: await balanceHistory,
+      fire: await fire,
     };
   },
   head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
@@ -122,6 +126,7 @@ function DashboardPage() {
     watchlist,
     preferences,
     balanceHistory,
+    fire,
   } = Route.useLoaderData();
   const { months, account } = Route.useSearch();
   const layout = resolveLayout(preferences.dashboardLayout);
@@ -178,6 +183,7 @@ function DashboardPage() {
         months={months}
         includeCreditLimit={includeCreditLimit}
         balanceHistory={balanceHistory}
+        fire={fire}
         account={account}
       />
     </>

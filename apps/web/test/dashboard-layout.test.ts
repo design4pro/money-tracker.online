@@ -20,6 +20,7 @@ const defaultIds = [
   'budget',
   'goals',
   'credit-utilization',
+  'fire',
   'balance-trend',
 ];
 const ids = (layout: { id: string }[]) => layout.map(({ id }) => id);
@@ -38,6 +39,7 @@ describe('DASHBOARD_WIDGETS', () => {
       'Budget',
       'Goals',
       'Credit utilization',
+      'FIRE progress',
       'Balance trend',
     ]);
   });
