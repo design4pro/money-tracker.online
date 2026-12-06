@@ -42,7 +42,7 @@ _Avoid_: Scheduled, pending
 
 **Confirm**:
 To turn a planned transaction into a real one once the money has moved; a future date becomes today, a past date is
-kept. A real transaction is never made planned again.
+kept. A real transaction is never made planned again; the API refuses it.
 
 **Trash**:
 Where a deleted transaction goes; it stops moving the balance and can be restored.

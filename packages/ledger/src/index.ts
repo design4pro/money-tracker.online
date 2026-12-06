@@ -21,7 +21,7 @@ export {
   type CasSetPlan,
 } from './cas';
 export { importTransactions, MAX_IMPORT_ROWS, type ImportTransactionRow, type ImportTransactionsInput } from './import';
-export { ConcurrencyError, ConflictError, NotFoundError, ValidationError } from './errors';
+export { ConcurrencyError, ConflictError, NotFoundError, PlannedFlipError, ValidationError } from './errors';
 export { checkInvariant, type InvariantReport } from './invariant';
 export {
   createTransaction,

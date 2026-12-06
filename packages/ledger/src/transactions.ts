@@ -3,7 +3,7 @@ import Big from 'big.js';
 import { positiveAmount, signedAmount, type TransactionType } from './amounts';
 import { rebuildBalances } from './balances';
 import { casBalances, readAccount, whenCasHolds, type CasGuard, withCas, withCasPair } from './cas';
-import { NotFoundError, ValidationError } from './errors';
+import { NotFoundError, PlannedFlipError, ValidationError } from './errors';
 import { tagStatements, whenTransactionExists } from './labels';
 
 export interface CreateTransactionInput {
@@ -218,6 +218,7 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
     });
     refAmount = positiveAmount(priced, 'refAmount');
   }
+  if (input.isPlanned && old.is_planned === 0) throw new PlannedFlipError('a real transaction cannot become planned');
   const planned = input.isPlanned === undefined ? old.is_planned : input.isPlanned ? 1 : 0;
   const excluded = input.excludeFromStats === undefined ? old.exclude_from_stats : input.excludeFromStats ? 1 : 0;
   const trashed = old.deleted_at !== null;

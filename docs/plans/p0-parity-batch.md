@@ -218,5 +218,5 @@ batching. One commit after the slices merge, so no slice edits adjacent PARITY r
 
 - Copy for the skipped warning is not decided; proposed: "N values had no exchange rate for their day and keep their
   previous base-currency value."
-- The API still lets `PATCH /transactions/:id` set `isPlanned: true` on a real transaction; decision 1 restricts only
-  the form, while the glossary says a real transaction is never made planned again.
+- Decided (see the grill file, "Re-planning"): `PATCH /transactions/:id` with `isPlanned: true` on a real transaction
+  returns 422 `planned_flip_not_allowed`; confirming a planned one stays allowed.

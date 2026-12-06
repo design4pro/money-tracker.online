@@ -557,6 +557,22 @@ describe('transactions', () => {
     expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('60');
   });
 
+  it('refuses to make a real transaction planned again: 422, balance and row unchanged', async () => {
+    const account = await createAccount(alice);
+    const tx = (await alice.json('/api/transactions', { body: expense(account.id, '40') })).body;
+    const res = await alice.json(`/api/transactions/${tx.id}`, {
+      method: 'PATCH',
+      body: { isPlanned: true, note: 'changed' },
+    });
+    expect(res).toMatchObject({ status: 422, body: { error: 'planned_flip_not_allowed' } });
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('60');
+    expect((await alice.json('/api/transactions')).body.items).toMatchObject([
+      { id: tx.id, isPlanned: false, note: tx.note, updatedAt: tx.updatedAt },
+    ]);
+    const same = await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { isPlanned: false } });
+    expect(same.status).toBe(200);
+  });
+
   it('trashes and restores, with the trash listed separately', async () => {
     const account = await createAccount(alice);
     const tx = (await alice.json('/api/transactions', { body: expense(account.id, '40') })).body;

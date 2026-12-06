@@ -19,6 +19,7 @@ import {
   setTransferTrashed,
   trashTransaction,
   trashTransactions,
+  PlannedFlipError,
   updateTransaction,
   updateTransfer,
   type AdjustBalanceInput,
@@ -44,7 +45,9 @@ import { deleteUserData } from './lib/user-data';
 type WithoutUser<T> = Omit<T, 'userId'>;
 
 /** A write that can be refused for a reason the endpoint reports in its own body. */
-export type UpdateTransactionResult = { ok: true } | { ok: false; error: 'transaction_has_splits' };
+export type UpdateTransactionResult =
+  | { ok: true }
+  | { ok: false; error: 'transaction_has_splits' | 'planned_flip_not_allowed' };
 
 /** A row of an import before it is priced; `row` is its spreadsheet row number, for the problems reported. */
 export type ImportRowInput = Omit<ImportTransactionRow, 'refAmount'> & { row: number };
@@ -157,7 +160,7 @@ export class LedgerDO extends DurableObject<Bindings> {
   /**
    * Edits a transaction, its payee and its tags in one atomic batch. Ownership is checked and a new amount, day or
    * currency is priced here, inside the queue, unless `refAmount` is sent. A new amount is refused while the
-   * transaction has splits, which add up to the old one.
+   * transaction has splits, which add up to the old one. `isPlanned: true` on a real transaction is refused.
    */
   updateTransaction(input: WithoutUser<Omit<UpdateTransactionInput, 'price'>>): Promise<UpdateTransactionResult> {
     return this.#serial(async () => {
@@ -168,11 +171,16 @@ export class LedgerDO extends DurableObject<Bindings> {
       await assertOwnTags(db, userId, input.tagIds);
       if (input.amount !== undefined && (await hasSplits(db, userId, input.id)))
         return { ok: false, error: 'transaction_has_splits' };
-      await updateTransaction(this.env.DB, {
-        ...input,
-        userId,
-        price: (p) => computeRefAmount(db, { userId, ...p }),
-      });
+      try {
+        await updateTransaction(this.env.DB, {
+          ...input,
+          userId,
+          price: (p) => computeRefAmount(db, { userId, ...p }),
+        });
+      } catch (err) {
+        if (err instanceof PlannedFlipError) return { ok: false, error: 'planned_flip_not_allowed' };
+        throw err;
+      }
       return { ok: true };
     });
   }

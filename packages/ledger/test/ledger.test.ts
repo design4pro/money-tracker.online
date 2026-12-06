@@ -188,6 +188,24 @@ describe('updateTransaction', () => {
     expect((await checkInvariant(db, { accountId: 'a' })).ok).toBe(true);
   });
 
+  it('refuses to make a real transaction planned again and leaves balance and row untouched', async () => {
+    await seedAccount('a');
+    const id = await buy('a', '40', day('2026-01-10'));
+    await expect(updateTransaction(db, { userId: USER, id, isPlanned: true, note: 'x' })).rejects.toMatchObject({
+      name: 'PlannedFlipError',
+    });
+    expect((await account('a'))!.c).toBe('60');
+    expect(await db.prepare('SELECT is_planned, note FROM transactions WHERE id = ?').bind(id).first()).toEqual({
+      is_planned: 0,
+      note: null,
+    });
+    // Planned stays planned, and a real row may be sent `isPlanned: false`.
+    const planned = await buy('a', '10', day('2026-01-11'), { isPlanned: true });
+    await updateTransaction(db, { userId: USER, id: planned, isPlanned: true, amount: '12', refAmount: '12' });
+    await updateTransaction(db, { userId: USER, id, isPlanned: false, amount: '41', refAmount: '41' });
+    expect((await account('a'))!.c).toBe('59');
+  });
+
   it('only rewrites the row while it is planned or trashed, and applies it when it becomes real', async () => {
     await seedAccount('a');
     const planned = await buy('a', '40', day('2026-01-10'), { isPlanned: true });

@@ -235,7 +235,7 @@ export const transactionsRoute = new Hono<AppEnv>()
       ...(tagIds && { tagIds: [...new Set(tagIds)] }),
     });
     // The splits add up to the amount, so the amount can change only after they are removed.
-    if (!result.ok) return c.json({ error: result.error }, 409);
+    if (!result.ok) return c.json({ error: result.error }, result.error === 'planned_flip_not_allowed' ? 422 : 409);
     return c.json(await readTransactionDto(getDb(c.env.DB), userId, id));
   })
   /**
