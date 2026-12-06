@@ -253,6 +253,8 @@ test.describe('on a desktop', () => {
           ].map((element) => round(element.getBoundingClientRect()));
           const lists = [...root.querySelectorAll('table, ul[aria-label="Spending structure"]')].map((list) =>
             [...list.querySelectorAll('th, td, li > *')]
+              // The sparklines' lists for screen readers hold amounts too, but take no room on the page.
+              .filter((cell) => !cell.closest('.sr-only'))
               .map((cell) => cell.getBoundingClientRect())
               .filter((rect) => rect.width > 0)
               .map((rect) => [Math.round(rect.x), Math.round(rect.width)]),

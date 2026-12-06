@@ -11,8 +11,36 @@ import { MAX_SLICES, toSlices } from '~/lib/shares';
 
 import type { CategoryDto, OverviewDto, SpendingByCategoryDto } from '@mt/shared';
 
-/** Classes of the table's list layout, below a 21rem table: two lines per category, the amount on the second. */
-const LIST = '@max-[21rem]:p-0';
+/**
+ * Classes of the table's list layout, two lines per category: the swatch, the name and the share, then the badge and
+ * the amount. It starts below a 21rem table, or below a 34rem table when the "vs last month" column is there, since
+ * four fixed columns leave the name under 4rem in a card as wide as one dashboard column. Literal, so Tailwind finds
+ * them.
+ */
+const LAYOUT = {
+  plain: {
+    list: '@max-[21rem]:p-0',
+    block: '@max-[21rem]:block',
+    hidden: '@max-[21rem]:sr-only',
+    row: '@max-[21rem]:grid @max-[21rem]:grid-cols-[minmax(0,1fr)_auto] @max-[21rem]:gap-x-3 @max-[21rem]:gap-y-0.5 @max-[21rem]:px-2 @max-[21rem]:py-2',
+    name: '@max-[21rem]:col-start-1 @max-[21rem]:row-start-1 @max-[21rem]:h-auto',
+    share: '@max-[21rem]:col-start-2 @max-[21rem]:row-start-1',
+    badge: '@max-[21rem]:col-start-1 @max-[21rem]:row-start-2 @max-[21rem]:text-left',
+    amount: '@max-[21rem]:col-start-2 @max-[21rem]:row-start-2',
+    amountAlone: '@max-[21rem]:col-span-2 @max-[21rem]:row-start-2',
+  },
+  compared: {
+    list: '@max-[34rem]:p-0',
+    block: '@max-[34rem]:block',
+    hidden: '@max-[34rem]:sr-only',
+    row: '@max-[34rem]:grid @max-[34rem]:grid-cols-[minmax(0,1fr)_10rem] @max-[34rem]:gap-x-3 @max-[34rem]:gap-y-0.5 @max-[34rem]:px-2 @max-[34rem]:py-2',
+    name: '@max-[34rem]:col-start-1 @max-[34rem]:row-start-1 @max-[34rem]:h-auto',
+    share: '@max-[34rem]:col-start-2 @max-[34rem]:row-start-1',
+    badge: '@max-[34rem]:col-start-1 @max-[34rem]:row-start-2 @max-[34rem]:text-left',
+    amount: '@max-[34rem]:col-start-2 @max-[34rem]:row-start-2',
+    amountAlone: '@max-[34rem]:col-span-2 @max-[34rem]:row-start-2',
+  },
+};
 
 /**
  * Expenses structure: the chosen month's total spending, a ring of the six largest categories and "Other", and the
@@ -54,6 +82,7 @@ export function ExpensesStructureWidget({
   });
   const previous = (key: string) => sumDecimals(previousByKey.get(key) ?? []);
   const compare = comparison !== null;
+  const layout = compare ? LAYOUT.compared : LAYOUT.plain;
 
   return (
     <WidgetCard
@@ -109,12 +138,13 @@ export function ExpensesStructureWidget({
           </div>
           {/*
             Fixed widths (table-fixed), so hiding amounts moves nothing. The category takes the free width. Below a
-            21rem table (a phone) the amount's column would leave the category no room, so each category takes two
-            lines: the swatch, the name and the share, then the amount under them in a box as wide as the row.
+            21rem table (a phone), or a 34rem table with the comparison column, the fixed columns would leave the
+            category no room, so each category takes two lines: the swatch, the name and the share, then the badge and
+            the amount under them in a box as wide as the row.
           */}
           <div className="@container min-w-0 @7xl/expenses:max-w-3xl">
-            <Table aria-label="Spending by category" className="table-fixed @max-[21rem]:block">
-              <TableHeader className="@max-[21rem]:sr-only">
+            <Table aria-label="Spending by category" className={`table-fixed ${layout.block}`}>
+              <TableHeader className={layout.hidden}>
                 <TableRow>
                   <TableHead scope="col">Category</TableHead>
                   <TableHead scope="col" className="w-16 text-right">
@@ -130,17 +160,10 @@ export function ExpensesStructureWidget({
                   </TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody className="@max-[21rem]:block">
+              <TableBody className={layout.block}>
                 {slices.map((slice) => (
-                  <TableRow
-                    key={slice.key}
-                    className="@max-[21rem]:grid @max-[21rem]:grid-cols-[minmax(0,1fr)_auto] @max-[21rem]:gap-x-3 @max-[21rem]:gap-y-0.5 @max-[21rem]:px-2 @max-[21rem]:py-2"
-                  >
-                    <TableHead
-                      scope="row"
-                      title={slice.label}
-                      className={`font-normal ${LIST} @max-[21rem]:col-start-1 @max-[21rem]:row-start-1 @max-[21rem]:h-auto`}
-                    >
+                  <TableRow key={slice.key} className={layout.row}>
+                    <TableHead scope="row" title={slice.label} className={`font-normal ${layout.list} ${layout.name}`}>
                       <span className="grid grid-cols-[0.75rem_minmax(0,1fr)] items-center gap-2">
                         <ChartSwatch series={slice.series} />
                         {/* One line with "…" from 768px, two lines on a phone, which has no tooltip. */}
@@ -150,20 +173,16 @@ export function ExpensesStructureWidget({
                       </span>
                     </TableHead>
                     <TableCell
-                      className={`text-right tabular-nums text-muted-foreground ${LIST} @max-[21rem]:col-start-2 @max-[21rem]:row-start-1`}
+                      className={`text-right tabular-nums text-muted-foreground ${layout.list} ${layout.share}`}
                     >
                       {shareText(slice)}
                     </TableCell>
                     {compare && (
-                      <TableCell
-                        className={`text-right ${LIST} @max-[21rem]:col-start-1 @max-[21rem]:row-start-2 @max-[21rem]:text-left`}
-                      >
+                      <TableCell className={`text-right ${layout.list} ${layout.badge}`}>
                         <SpendingChangeBadge current={slice.amount} previous={previous(slice.key)} />
                       </TableCell>
                     )}
-                    <TableCell
-                      className={`text-right ${LIST} ${compare ? '@max-[21rem]:col-start-2' : '@max-[21rem]:col-span-2'} @max-[21rem]:row-start-2`}
-                    >
+                    <TableCell className={`text-right ${layout.list} ${compare ? layout.amount : layout.amountAlone}`}>
                       <Money amount={slice.amount} currency={currency} fit={AMOUNT_BOX} />
                     </TableCell>
                   </TableRow>

@@ -66,6 +66,30 @@ test('Expenses structure compares each category and the total with last month', 
   await expect(headline).toContainText('vs previous month');
 });
 
+test('at 1280px every category name in Expenses structure is readable beside the comparison column', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await gotoHydrated(page, '/dashboard');
+  const table = expenses(page).getByRole('table', { name: 'Spending by category' });
+  await expect(table.getByRole('rowheader', { name: 'Food & drinks / Groceries', exact: true })).toBeVisible();
+  const names = await table.getByRole('rowheader').evaluateAll((cells) =>
+    cells.map((cell) => {
+      const label = cell.querySelector<HTMLElement>('.truncate')!;
+      return {
+        text: label.textContent!,
+        // The name has room for all of its text: nothing is cut to an ellipsis.
+        cut: label.scrollWidth > label.clientWidth,
+        shown: label.getBoundingClientRect().width,
+      };
+    }),
+  );
+  expect(names.map((name) => name.text)).toEqual(
+    expect.arrayContaining(['Food & drinks', 'Food & drinks / Groceries', 'Transport', 'Health']),
+  );
+  for (const name of names) expect(name.cut, `${name.text} is cut off (${name.shown}px shown)`).toBe(false);
+});
+
 test('Hide amounts masks the amounts and keeps the badges and the sparklines', async ({ page }) => {
   await gotoHydrated(page, '/dashboard');
   await page.getByRole('navigation', { name: 'User' }).getByRole('button', { name: 'Hide amounts' }).click();

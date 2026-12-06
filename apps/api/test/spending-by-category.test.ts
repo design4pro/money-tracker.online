@@ -1,3 +1,4 @@
+import Big from 'big.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { CategoryMonthlyDto, OverviewDto, SpendingByCategoryDto } from '@mt/shared';
@@ -55,6 +56,9 @@ async function seedTwoMonths() {
   return { account, food, cafe, fun, gifts };
 }
 
+/** The exact sum of decimal strings, as a decimal string. */
+const sumDecimals = (amounts: string[]) => amounts.reduce((total, amount) => total.plus(amount), new Big(0)).toString();
+
 describe('spending by category with the previous month', () => {
   it('matches the Analytics overview row for row and totals the same, month after month', async () => {
     const { food, cafe, fun } = await seedTwoMonths();
@@ -65,8 +69,7 @@ describe('spending by category with the previous month', () => {
       expect(
         body.categories.filter((c) => c.amount !== '0').map(({ categoryId, amount }) => ({ categoryId, amount })),
       ).toEqual(analytics.byCategory);
-      const sum = analytics.byCategory.reduce((total, c) => total + Number(c.amount), 0);
-      expect(Number(body.total)).toBeCloseTo(sum, 10);
+      expect(body.total).toBe(sumDecimals(analytics.byCategory.map((c) => c.amount)));
     }
 
     const march = (await byMonth(alice, '2026-03')).body;
@@ -78,7 +81,7 @@ describe('spending by category with the previous month', () => {
       { categoryId: null, amount: '3', previousAmount: '7' },
     ]);
     const february = await overview(alice, '2026-02');
-    expect(march.previousTotal).toBe(february.byCategory.reduce((t, c) => t + Number(c.amount), 0).toString());
+    expect(march.previousTotal).toBe(sumDecimals(february.byCategory.map((c) => c.amount)));
   });
 
   it('lists a category that was spent on only last month with amount 0, and none that is empty in both', async () => {
@@ -194,13 +197,8 @@ describe('monthly spending of categories', () => {
     expect(chosen.selection).toBe('chosen');
     for (const month of ['2026-02', '2026-03']) {
       const analytics = await overview(alice, month);
-      const expected = analytics.byCategory
-        .filter((c) => c.categoryId !== null)
-        .reduce((t, c) => t + Number(c.amount), 0);
-      const sum = chosen.categories.reduce(
-        (t, c) => t + Number(c.series.find((point) => point.month === month)!.amount),
-        0,
-      );
+      const expected = sumDecimals(analytics.byCategory.filter((c) => c.categoryId !== null).map((c) => c.amount));
+      const sum = sumDecimals(chosen.categories.map((c) => c.series.find((point) => point.month === month)!.amount));
       expect(sum).toBe(expected);
     }
   });

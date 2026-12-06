@@ -54,7 +54,10 @@ export const DASHBOARD_LAYOUT: { id: DashboardWidgetId; place: string }[] = [
   },
   { id: 'budget', place: '@6xl/dashboard:col-span-2 @min-[120rem]/dashboard:self-start' },
   { id: 'goals', place: 'self-start @3xl/dashboard:col-span-2' },
-  { id: 'credit-utilization', place: 'self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-1 @min-[120rem]/dashboard:col-span-2' },
+  {
+    id: 'credit-utilization',
+    place: 'self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-1 @min-[120rem]/dashboard:col-span-2',
+  },
   // The last row, full width from 2 columns: a chart of every day of the month wants the room.
   {
     id: 'balance-trend',

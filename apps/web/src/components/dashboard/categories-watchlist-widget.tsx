@@ -82,7 +82,7 @@ function WatchlistTable({ monthly, categories }: { monthly: CategoryMonthlyDto; 
               return (
                 <TableRow
                   key={categoryId}
-                  className="@max-[34rem]:grid @max-[34rem]:grid-cols-[minmax(0,1fr)_auto] @max-[34rem]:items-center @max-[34rem]:gap-x-3 @max-[34rem]:gap-y-1 @max-[34rem]:px-2 @max-[34rem]:py-2"
+                  className="@max-[34rem]:grid @max-[34rem]:grid-cols-[minmax(0,1fr)_10rem] @max-[34rem]:items-center @max-[34rem]:gap-x-3 @max-[34rem]:gap-y-1 @max-[34rem]:px-2 @max-[34rem]:py-2"
                 >
                   <TableHead
                     scope="row"
