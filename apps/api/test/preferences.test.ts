@@ -30,7 +30,10 @@ const stored = async (client: Client) =>
 describe('GET /settings/preferences', () => {
   it('answers the defaults for a user without a row and creates no row', async () => {
     const before = await rowCount();
-    expect(await read(alice)).toEqual({ status: 200, body: { watchedCategoryIds: null, dashboardLayout: null } });
+    expect(await read(alice)).toEqual({
+      status: 200,
+      body: { watchedCategoryIds: null, dashboardLayout: null, fire: null },
+    });
     expect(await rowCount()).toBe(before);
   });
 
@@ -46,27 +49,46 @@ describe('GET /settings/preferences', () => {
     await env.DB.prepare('UPDATE user_settings SET preferences = ? WHERE user_id = ?')
       .bind('not json', alice.userId)
       .run();
-    expect((await read(alice)).body).toEqual({ watchedCategoryIds: null, dashboardLayout: null });
+    expect((await read(alice)).body).toEqual({ watchedCategoryIds: null, dashboardLayout: null, fire: null });
   });
 });
 
 describe('PATCH /settings/preferences', () => {
   const layout = { order: ['cash-flow', 'net-worth'], hidden: ['budget'] };
 
+  it('stores the FIRE assumptions, replaces them whole, then resets them with null', async () => {
+    const fire = { withdrawalRatePct: 3.5, targetType: 'lean' };
+    expect((await patch(alice, { fire })).body).toEqual({ watchedCategoryIds: null, dashboardLayout: null, fire });
+    expect(JSON.parse((await stored(alice))!)).toEqual({ fire });
+
+    const replaced = { birthYear: 1990 };
+    expect((await patch(alice, { fire: replaced })).body.fire).toEqual(replaced);
+
+    expect((await patch(alice, { fire: null })).body.fire).toBeNull();
+    expect(await stored(alice)).toBe('{}');
+  });
+
+  it('answers 422 to FIRE assumptions out of range, with an unknown field or of the wrong type', async () => {
+    for (const fire of [{ withdrawalRatePct: 11 }, { targetType: 'barista' }, { spendingOverride: 1 }, [4], 'x']) {
+      expect((await patch(alice, { fire })).status, JSON.stringify(fire)).toBe(422);
+    }
+    expect(await rowCount()).toBe(0);
+  });
+
   it('stores a dashboard layout beside the watchlist, then resets it with null', async () => {
     await patch(alice, { watchedCategoryIds: ['a'] });
     const res = await patch(alice, { dashboardLayout: layout });
-    expect(res).toEqual({ status: 200, body: { watchedCategoryIds: ['a'], dashboardLayout: layout } });
+    expect(res).toEqual({ status: 200, body: { watchedCategoryIds: ['a'], dashboardLayout: layout, fire: null } });
     expect(JSON.parse((await stored(alice))!)).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: layout });
 
     const reset = await patch(alice, { dashboardLayout: null });
-    expect(reset.body).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: null });
+    expect(reset.body).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: null, fire: null });
     expect(JSON.parse((await stored(alice))!)).toEqual({ watchedCategoryIds: ['a'] });
   });
 
   it('stores both keys from one patch', async () => {
     const res = await patch(alice, { watchedCategoryIds: ['a'], dashboardLayout: layout });
-    expect(res.body).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: layout });
+    expect(res.body).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: layout, fire: null });
   });
 
   it('answers 422 to a malformed dashboard layout', async () => {
@@ -86,8 +108,8 @@ describe('PATCH /settings/preferences', () => {
 
   it('stores a key and answers the whole document', async () => {
     const res = await patch(alice, { watchedCategoryIds: ['b', 'a'] });
-    expect(res).toEqual({ status: 200, body: { watchedCategoryIds: ['b', 'a'], dashboardLayout: null } });
-    expect((await read(alice)).body).toEqual({ watchedCategoryIds: ['b', 'a'], dashboardLayout: null });
+    expect(res).toEqual({ status: 200, body: { watchedCategoryIds: ['b', 'a'], dashboardLayout: null, fire: null } });
+    expect((await read(alice)).body).toEqual({ watchedCategoryIds: ['b', 'a'], dashboardLayout: null, fire: null });
     expect(JSON.parse((await stored(alice))!)).toEqual({ watchedCategoryIds: ['b', 'a'] });
   });
 
@@ -101,16 +123,17 @@ describe('PATCH /settings/preferences', () => {
     expect((await patch(alice, { watchedCategoryIds: ['z'] })).body).toEqual({
       watchedCategoryIds: ['z'],
       dashboardLayout: null,
+      fire: null,
     });
   });
 
   it('writes nothing for an empty patch and answers the current preferences', async () => {
     const before = await rowCount();
-    expect((await patch(alice, {})).body).toEqual({ watchedCategoryIds: null, dashboardLayout: null });
+    expect((await patch(alice, {})).body).toEqual({ watchedCategoryIds: null, dashboardLayout: null, fire: null });
     expect(await rowCount()).toBe(before);
 
     await patch(alice, { watchedCategoryIds: ['a'] });
-    expect((await patch(alice, {})).body).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: null });
+    expect((await patch(alice, {})).body).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: null, fire: null });
   });
 
   it('resets a key to its default with null', async () => {
@@ -118,6 +141,7 @@ describe('PATCH /settings/preferences', () => {
     expect((await patch(alice, { watchedCategoryIds: null })).body).toEqual({
       watchedCategoryIds: null,
       dashboardLayout: null,
+      fire: null,
     });
     expect(await stored(alice)).toBe('{}');
   });
@@ -145,7 +169,7 @@ describe('PATCH /settings/preferences', () => {
   it('treats a request without a body as an empty patch', async () => {
     const res = await alice.request('/api/settings/preferences', { method: 'PATCH' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ watchedCategoryIds: null, dashboardLayout: null });
+    expect(await res.json()).toEqual({ watchedCategoryIds: null, dashboardLayout: null, fire: null });
     expect(await rowCount()).toBe(0);
   });
 
@@ -163,16 +187,17 @@ describe('PATCH /settings/preferences', () => {
     expect((await patch(alice, { watchedCategoryIds: ['b'] })).body).toEqual({
       watchedCategoryIds: ['b'],
       dashboardLayout: null,
+      fire: null,
     });
     expect(await stored(alice)).toBe('{"watchedCategoryIds":["b"]}');
   });
 
   it('keeps one user from seeing or touching another', async () => {
     await patch(alice, { watchedCategoryIds: ['a'] });
-    expect((await read(bob)).body).toEqual({ watchedCategoryIds: null, dashboardLayout: null });
+    expect((await read(bob)).body).toEqual({ watchedCategoryIds: null, dashboardLayout: null, fire: null });
     await patch(bob, { watchedCategoryIds: ['b'] });
     await patch(bob, { watchedCategoryIds: null });
-    expect((await read(alice)).body).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: null });
+    expect((await read(alice)).body).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: null, fire: null });
   });
 
   it('leaves the other settings of the row alone, and a base currency change leaves the preferences', async () => {
@@ -187,6 +212,6 @@ describe('PATCH /settings/preferences', () => {
     await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'EUR' } });
     await finishChange(alice.userId);
     expect((await alice.json('/api/settings')).body).toMatchObject({ baseCurrencyCode: 'EUR' });
-    expect((await read(alice)).body).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: null });
+    expect((await read(alice)).body).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: null, fire: null });
   });
 });
