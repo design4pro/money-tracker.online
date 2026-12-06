@@ -1,5 +1,6 @@
 import { app } from './app';
 import type { Bindings } from './env';
+import { sweepExpiredDemos } from './lib/demo';
 import { purgeExpiredTrash } from './lib/purge-trash';
 import { recordDueRecurring } from './lib/recurring';
 import { refreshRates } from './lib/refresh-rates';
@@ -17,6 +18,7 @@ export default {
       );
     ctx.waitUntil(
       Promise.all([
+        job('expired demo accounts removed', () => sweepExpiredDemos(env)),
         job('exchange rates refreshed', () => refreshRates(env.DB)),
         job('trash purged', () => purgeExpiredTrash(env)),
         job('recurring payments recorded', () => recordDueRecurring(env, new Date().toISOString().slice(0, 10))),

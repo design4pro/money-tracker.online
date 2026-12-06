@@ -1,5 +1,5 @@
 import type { BetterAuthPlugin } from 'better-auth';
-import { createAuthEndpoint } from 'better-auth/api';
+import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 
 /** How long a demo account, and its session, live before the account's `LedgerDO` removes it. */
@@ -32,3 +32,41 @@ export const demo = () =>
       }),
     },
   }) satisfies BetterAuthPlugin;
+
+/** Better Auth endpoints a demo account may not call: they tie the account to a person or a login. */
+const RESTRICTED = new Set([
+  '/change-email',
+  '/change-password',
+  '/delete-user',
+  '/delete-user/callback',
+  '/link-social',
+]);
+
+/** Endpoints after which a demo account is no longer wanted: the visitor leaves it or signs up for a real one. */
+const LEAVING = new Set(['/sign-out', '/sign-up/email']);
+
+/** What the guard asks of the application, which owns the ledger writer and the log. */
+export interface DemoHooks {
+  /** Removes the account at once (its `LedgerDO` does, so the ledger goes with the user). */
+  remove: (user: { id: string; email: string }) => Promise<void>;
+  /** A restricted endpoint was refused. */
+  refused: (userId: string) => void;
+}
+
+/**
+ * A `before` hook on every Better Auth endpoint: a session whose user has `demoExpiresAt` gets 403 `demo_restricted` on
+ * the restricted endpoints, and its account is removed on sign out and sign up. Other sessions pass untouched.
+ */
+export const demoGuard = (hooks: DemoHooks) =>
+  createAuthMiddleware(async (ctx) => {
+    const restricted = RESTRICTED.has(ctx.path);
+    if (!restricted && !LEAVING.has(ctx.path)) return;
+    const session = await getSessionFromCtx(ctx, { disableRefresh: true });
+    if (!session || !(session.user as { demoExpiresAt?: Date | null }).demoExpiresAt) return;
+    if (!restricted) {
+      await hooks.remove(session.user);
+      return;
+    }
+    hooks.refused(session.user.id);
+    throw new APIError('FORBIDDEN', { message: 'demo_restricted', code: 'DEMO_RESTRICTED' });
+  });
