@@ -91,6 +91,16 @@ describe('BalanceTrendWidget', () => {
     expect(screen.getByText('No balance history for March 2026.')).toBeInTheDocument();
   });
 
+  it('compares balances as decimals: 0.00 and 0 are empty, 0.01 is not', async () => {
+    const empty = 'No balance history for March 2026.';
+    const { unmount } = await renderPage(widget(history('0.00', ['0.00', '0'])));
+    expect(screen.getByText(empty)).toBeInTheDocument();
+    unmount();
+
+    await renderPage(widget(history('0.00', ['0.00', '0.01'])));
+    expect(screen.queryByText(empty)).not.toBeInTheDocument();
+  });
+
   it('shows the error state with the account select still there', async () => {
     await renderPage(widget(null, 'a3'));
     const region = screen.getByRole('region', { name: 'Balance trend' });

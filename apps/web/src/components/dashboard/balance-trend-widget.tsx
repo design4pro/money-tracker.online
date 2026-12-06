@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
+import Big from 'big.js';
 import { BalanceAreaChart } from '~/components/charts';
 import { ChangeBadge } from '~/components/dashboard/net-worth-widget';
 import { WidgetCard } from '~/components/dashboard/widget-card';
@@ -126,7 +127,7 @@ export function BalanceTrendWidget({
       </WidgetCard>
     );
   }
-  const flatZero = history.opening === '0' && history.points.every((p) => Number(p.balance) === 0);
+  const flatZero = new Big(history.opening).eq(0) && history.points.every((p) => new Big(p.balance).eq(0));
   if (history.points.length === 0 || flatZero) {
     return (
       <WidgetCard id="balance-trend" title="Balance trend" action={select}>
