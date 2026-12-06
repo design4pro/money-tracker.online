@@ -136,19 +136,19 @@ export interface BalanceHistoryDto {
   "Today" equal to Net worth's figure; picking an account updates the URL and the figures; a zero-balance account
   shows the empty state; axe at 375 and 1280, light and dark; nothing in the chart takes Tab focus.
 
-## Assumptions to confirm
+## Assumptions (decided)
 
-| #   | Assumption                                                                                                   | Door    | Confidence |
-| --- | ------------------------------------------------------------------------------------------------------------ | ------- | ---------- |
-| 1   | Net worth today = balance history at end of today (UTC); future-dated real transactions count from their day | two-way | medium     |
-| 2   | Per-account series in the base currency, not the account's own currency                                      | two-way | high       |
-| 3   | "All accounts" = counted in statistics; one excluded account can still be chosen alone                       | two-way | medium     |
-| 4   | The credit-limit setting applies to the total and to one account                                             | two-way | high       |
-| 5   | The widget follows the dashboard month (no own range toggle); the API takes any range up to 366 days         | two-way | medium     |
-| 6   | "Previous period" = balance at the end of the day before `from` (upstream `balance-trend.vue`)               | two-way | high       |
-| 7   | The chosen account lives in the URL (`account`), so changing it reruns the dashboard loader                  | two-way | medium     |
-| 8   | The table lists change days (first 6, rest in a Collapsible); designer confirms it meets the Chart Text Rule | two-way | medium     |
-| 9   | No Y axis; placement in the last full-width row                                                              | two-way | medium     |
+| #   | Assumption                                                                                                   | Door    | Decision                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------- |
+| 1   | Net worth today = balance history at end of today (UTC); future-dated real transactions count from their day | two-way | Decided by the user: "Balance at end of today (Recommended)". Sidebar balances still include them |
+| 2   | Per-account series in the base currency, not the account's own currency                                      | two-way | Accepted as recommended (auto-accepted)                                                           |
+| 3   | "All accounts" = counted in statistics; one excluded account can still be chosen alone                       | two-way | Decided by the user: "Counted in stats (Recommended)"                                             |
+| 4   | The credit-limit setting applies to the total and to one account                                             | two-way | Accepted as recommended (auto-accepted)                                                           |
+| 5   | The widget follows the dashboard month (no own range toggle); the API takes any range up to 366 days         | two-way | Accepted as recommended (auto-accepted)                                                           |
+| 6   | "Previous period" = balance at the end of the day before `from` (upstream `balance-trend.vue`)               | two-way | Accepted as recommended (auto-accepted)                                                           |
+| 7   | The chosen account lives in the URL (`account`), so changing it reruns the dashboard loader                  | two-way | Accepted as recommended (auto-accepted)                                                           |
+| 8   | The table lists change days (first 6, rest in a Collapsible); designer confirms it meets the Chart Text Rule | two-way | Accepted as recommended (auto-accepted); recorded in DESIGN.md, Chart ("Balance trend")           |
+| 9   | No Y axis; placement in the last full-width row                                                              | two-way | Accepted as recommended (auto-accepted); recorded in DESIGN.md, Chart and the grid table          |
 
 **Out of scope:** upstream's daily revaluation of foreign-currency history (`foreign-currency-balance-history.md`;
 our history keeps each day's rate, as `ref_current_balance` does, so A1 is unaffected; a PARITY row records it),

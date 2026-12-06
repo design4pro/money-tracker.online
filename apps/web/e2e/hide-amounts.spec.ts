@@ -270,12 +270,12 @@ test.describe('on a desktop', () => {
       };
 
       await gotoHydrated(page, '/dashboard');
-      // Net worth, Latest transactions, Cash flow, Expenses structure, Recurring, Budget and Credit accounts; Goals is a
-      // list.
-      await expect(main.getByRole('table')).toHaveCount(7);
+      // Net worth, Latest transactions, Cash flow, Expenses structure, Recurring, Budget, Credit accounts and Balance
+      // trend; Goals is a list.
+      await expect(main.getByRole('table')).toHaveCount(8);
       const shown = await cells();
-      // 8 widgets, 5 headlines, Cash flow's and Credit's 3 figures each, and at least a meter per widget with bars.
-      expect(shown.boxes.length, 'widgets, headlines, figures and meters').toBeGreaterThanOrEqual(8 + 5 + 6 + 3);
+      // 9 widgets, 6 headlines, Cash flow's and Credit's 3 figures each, and at least a meter per widget with bars.
+      expect(shown.boxes.length, 'widgets, headlines, figures and meters').toBeGreaterThanOrEqual(9 + 6 + 6 + 3);
       await toggle('Hide amounts');
       expect(await cells(), 'desktop').toEqual(shown);
 
@@ -547,8 +547,8 @@ test.describe('with 11-digit amounts', () => {
       const sizes = await main
         .locator('[data-widget] p.text-3xl > [data-slot="money"]')
         .evaluateAll((figures) => figures.map((figure) => parseFloat(getComputedStyle(figure).fontSize)));
-      // Net worth, Cash flow, Expenses structure, Recurring and Budget.
-      expect(sizes).toHaveLength(5);
+      // Net worth, Cash flow, Expenses structure, Recurring, Budget and Balance trend.
+      expect(sizes).toHaveLength(6);
       expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
     });
   }
