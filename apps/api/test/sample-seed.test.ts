@@ -225,6 +225,37 @@ describe('POST /api/dev/sample-data', () => {
     expect(new Date(earliest!.earliest).toISOString().slice(0, 7)).toBe('2023-07');
   });
 
+  it('answers 404, not a validation error, off a local host', async () => {
+    const alice = await signUp('alice@example.com');
+    const deployed = { ENABLE_DEV_SEED: 'true', BASE_URL: 'https://app.money-tracker.online' };
+    expect((await post(alice.cookie, deployed, { today: '15 June' })).status).toBe(404);
+  });
+
+  it('takes an id salt: a fresh database gets the same ids again, and a reused salt is refused', async () => {
+    const local = { ENABLE_DEV_SEED: 'true', BASE_URL: 'https://localhost:8787' };
+    const accountIds = async (userId: string) => {
+      const { results } = await env.DB.prepare('SELECT id FROM accounts WHERE user_id = ? ORDER BY name')
+        .bind(userId)
+        .all<{ id: string }>();
+      return results.map((row) => row.id);
+    };
+
+    const alice = await signUp('alice@example.com');
+    expect((await post(alice.cookie, local, { idSalt: 'screenshots' })).status).toBe(201);
+    const first = await accountIds(alice.userId);
+    expect(first).toHaveLength(4);
+
+    // Ids are global, so a second ledger cannot reuse the salt.
+    const bob = await signUp('bob@example.com');
+    expect((await post(bob.cookie, local, { idSalt: 'screenshots' })).status).toBe(500);
+    expect((await post(bob.cookie, local)).status).toBe(201);
+
+    await resetDatabase();
+    const carol = await signUp('carol@example.com');
+    expect((await post(carol.cookie, local, { idSalt: 'screenshots' })).status).toBe(201);
+    expect(await accountIds(carol.userId)).toEqual(first);
+  });
+
   it('refuses a day that is not a calendar date', async () => {
     const local = { ENABLE_DEV_SEED: 'true', BASE_URL: 'https://localhost:8787' };
     const alice = await signUp('alice@example.com');
