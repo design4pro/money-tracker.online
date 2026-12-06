@@ -1,5 +1,6 @@
 import { categoryName } from '~/components/analytics-cards';
 import { Sparkline } from '~/components/charts';
+import { CategoriesWatchlistPicker } from '~/components/dashboard/categories-watchlist-picker';
 import { SpendingChangeBadge } from '~/components/dashboard/spending-change';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { WidgetEmpty } from '~/components/dashboard/widget-empty';
@@ -31,7 +32,15 @@ export function CategoriesWatchlistWidget({
       id="categories-watchlist"
       title="Categories watchlist"
       className="@container/watchlist"
-      action={month && <WidgetLink to="/analytics" search={{ month }} label="Open analytics" />}
+      action={
+        monthly &&
+        month && (
+          <>
+            <CategoriesWatchlistPicker monthly={monthly} categories={categories} />
+            <WidgetLink to="/analytics" search={{ month }} label="Open analytics" />
+          </>
+        )
+      }
     >
       {monthly === null ? (
         <WidgetEmpty>The watchlist could not be loaded.</WidgetEmpty>
