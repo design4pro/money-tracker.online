@@ -711,6 +711,15 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 - **Empty:** a page shows one empty message, never two. Transactions without any account shows only "Add an account first…", not the empty list as well.
 - One sentence says what is missing and, when there is one, links to the next step ("Add an account first").
 
+### Screenshots (marketing site)
+
+- **Real and scripted.** Screenshots on the home page show the app itself, filled with the sample data at a fixed day, never mock-ups. `pnpm -F @mt/site screenshots` regenerates all of them: it starts the local app, seeds a throwaway user (`seed:sample --today 2026-12-31`), fixes the browser clock and captures with Playwright. The WebP files are committed in `apps/site/src/assets/screenshots/`; the site build never runs the app. Re-run it after a change to a dashboard widget that a screenshot shows.
+- **Light and dark.** Every image exists in both schemes, as `<name>-<light|dark>-<desktop|mobile>.webp`. The `<picture>` serves the dark one through a `prefers-color-scheme: dark` source.
+- **Sizes.** Desktop is captured at 1280px, mobile at 375px (shown below 640px) at 2x density, so the file is 750px wide; each is saved at its captured size, because the site uses the passthrough image service and does not resize. The `img` and every `source` carry the file's own `width` and `height`, so the page reserves the space and does not shift.
+- **Loading.** `loading="lazy"` and `decoding="async"`; the home page's screenshots sit below the hero, so none is the largest paint.
+- **Alt text** says what the screenshot shows: which widgets, the period and the headline figure in the app's money format ("USD 65,579.45", "−EUR 719.82"). It does not say "screenshot of". Copy next to an image uses the same figures as the image.
+- **Frame.** A hairline ring (`ring-border`) and the medium radius; no shadow, no device frame.
+
 ## Do's and Don'ts
 
 ### Do:

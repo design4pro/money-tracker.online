@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Seeds a named local user with the sample ledger, for development and the screenshot script.
 //
-//   pnpm -F @mt/api seed:sample [--email demo@example.com] [--password <password>] [--url http://localhost:5173]
+//   pnpm -F @mt/api seed:sample [--email demo@example.com] [--name demo] [--password <password>] [--url http://localhost:5173]
 //
 // The app must be running (`pnpm -F @mt/web dev`) with ENABLE_DEV_SEED=true in apps/api/.dev.vars, and the origin of
-// --url must be in TRUSTED_ORIGINS. The user is signed up, or signed in when the email is already taken. The API
+// --url must be in TRUSTED_ORIGINS. --id-salt makes the row ids repeat (one ledger per salt in a database). --name is the display name (default: the part of the email before the @). --today YYYY-MM-DD fixes the day the history counts back from (default: the real
+// day), so a run can be repeated exactly. The user is signed up, or signed in when the email is already taken. The API
 // answers 404 on a deployed host, so this never writes to a remote database.
 
 import { parseArgs } from 'node:util';
@@ -12,8 +13,11 @@ import { parseArgs } from 'node:util';
 const { values } = parseArgs({
   options: {
     email: { type: 'string', default: 'demo@example.com' },
+    name: { type: 'string' },
     password: { type: 'string', default: 'correct horse battery' },
     url: { type: 'string', default: 'http://localhost:5173' },
+    today: { type: 'string' },
+    'id-salt': { type: 'string' },
   },
   allowPositionals: false,
 });
@@ -42,7 +46,7 @@ const cookieOf = (response) =>
 let session = await call('/api/auth/sign-up/email', {
   email: values.email,
   password: values.password,
-  name: values.email.split('@')[0],
+  name: values.name ?? values.email.split('@')[0],
 });
 if (!session.response.ok) {
   session = await call('/api/auth/sign-in/email', { email: values.email, password: values.password });
@@ -53,7 +57,11 @@ if (!session.response.ok) {
 }
 
 const started = performance.now();
-const seeded = await call('/api/dev/sample-data', {}, cookieOf(session.response));
+const seeded = await call(
+  '/api/dev/sample-data',
+  { ...(values.today && { today: values.today }), ...(values['id-salt'] && { idSalt: values['id-salt'] }) },
+  cookieOf(session.response),
+);
 const seconds = ((performance.now() - started) / 1000).toFixed(1);
 if (seeded.response.status === 404) {
   console.error('The API answered 404: set ENABLE_DEV_SEED=true in apps/api/.dev.vars and restart it.');

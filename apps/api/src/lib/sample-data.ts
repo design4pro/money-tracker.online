@@ -28,21 +28,42 @@ export interface SampleDataOptions {
 type Row = Record<string, unknown>;
 type TableKey = ParsedBackup['tables'][number]['key'];
 
-/** A small deterministic generator (mulberry32). */
-function random(seed: number) {
+/** A small deterministic generator (mulberry32): numbers in `[0, 1)`. */
+function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
-  const next = () => {
+  return () => {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+function random(seed: number) {
+  const next = mulberry32(seed);
   return {
     /** An integer in `min..max`, both included. */
     int: (min: number, max: number) => min + Math.floor(next() * (max - min + 1)),
     chance: (p: number) => next() < p,
   };
+}
+
+/**
+ * Ids that repeat: the same `seed` and `salt` give the same sequence of 32 hex characters (the shape of a UUID without
+ * dashes). Ids are global, so two ledgers in one database need different salts; a run on a fresh database can fix one
+ * and get the same ids every time.
+ */
+export function seededIds(seed: number, salt: string): () => string {
+  let hash = 0x811c9dc5;
+  for (const char of `${seed}:${salt}`) hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193) >>> 0;
+  const next = mulberry32(hash);
+  return () =>
+    Array.from({ length: 4 }, () =>
+      Math.floor(next() * 4294967296)
+        .toString(16)
+        .padStart(8, '0'),
+    ).join('');
 }
 
 /** `cents / 100` as a decimal string with two digits. */
@@ -117,6 +138,13 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
   const { today, newId, convert } = options;
   const rng = random(options.seed);
   const tables = new Map<TableKey, Row[]>();
+  // Each transaction of a day gets the next minute after noon, so lists sorted by time never fall back to the ids.
+  const used = new Map<string, number>();
+  const slot = (day: string): Date => {
+    const n = used.get(day) ?? 0;
+    used.set(day, n + 1);
+    return new Date(noon(day).getTime() + n * 60_000);
+  };
   const add = (key: TableKey, row: Row): Row => {
     const list = tables.get(key) ?? [];
     list.push(row);
@@ -285,7 +313,7 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
       account.balance = account.balance.plus(new Big(tx.amount).times(sign));
       account.refBalance = account.refBalance.plus(new Big(refAmount).times(sign));
     }
-    const time = noon(tx.day);
+    const time = slot(tx.day);
     const id = newId();
     add('transactions', {
       id,
