@@ -199,10 +199,11 @@ test('an account is deleted only while it has no transactions', async ({ page })
 test('chosen currencies narrow the list offered for a new account', async ({ page }) => {
   await signUpByApi(page);
   await gotoHydrated(page, '/settings');
-  await page.getByRole('checkbox', { name: /^PLN - / }).check();
-  await page.getByRole('checkbox', { name: /^EUR - / }).check();
-  await page.getByRole('button', { name: 'Save currencies' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Currencies saved.' })).toBeVisible();
+  const form = page.getByRole('form', { name: 'My currencies' });
+  await form.getByRole('checkbox', { name: /^PLN - / }).check();
+  await form.getByRole('checkbox', { name: /^EUR - / }).check();
+  await form.getByRole('button', { name: 'Save currencies' }).click();
+  await expect(form.getByRole('status')).toHaveText('Currencies saved.');
 
   await navigateTo(page, 'Accounts');
   const dialog = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');

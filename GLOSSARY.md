@@ -16,6 +16,20 @@ _Avoid_: Total
 **Balance history**:
 An account's balance at the end of each day, in the base currency.
 
+**Credit limit**:
+The most credit an account, such as a credit card or an overdraft, offers. It is not money the user has.
+
+**Own funds**:
+An account's balance minus its credit limit: the part of the balance that is the user's own money, for a user who
+records a credit card's balance as the credit still available on it.
+_Avoid_: Available credit, net balance
+
+**Net worth**:
+The sum of the own funds of the accounts counted in statistics, each at its balance history figure at the end of today
+(UTC). A real transaction dated in the future counts from its day, so an account's own balance, which includes it, can
+be higher than its share of the net worth.
+_Avoid_: Total balance
+
 **Ledger**:
 Everything that makes up a user's balances: their accounts and transactions, kept consistent as one whole.
 
@@ -32,9 +46,18 @@ A transaction that is neither planned nor trashed; only real transactions move a
 A transaction recorded ahead of time that does not move the balance until the user confirms it.
 _Avoid_: Scheduled, pending
 
+**Confirm**:
+To turn a planned transaction into a real one once the money has moved; a future date becomes today, a past date is
+kept. A real transaction is never made planned again; the API refuses it.
+
 **Trash**:
 Where a deleted transaction goes; it stops moving the balance and can be restored.
 _Avoid_: Deleted (for a transaction that can still be restored)
+
+**Excluded from statistics**:
+A mark on a transaction or an account that keeps it out of statistics and budgets. An excluded transaction still
+moves its account's balance.
+_Avoid_: Hidden, ignored
 
 **Transfer**:
 A move of money between two of the user's accounts, made of two legs that are created, changed and trashed together.
@@ -69,10 +92,60 @@ _Avoid_: Main currency, home currency
 A transaction's amount in the base currency, priced at the exchange rate of the transaction's day.
 
 **Revalue**:
-Re-expressing every account and transaction in a new base currency after the user changed it.
+Re-expressing every account and transaction in a new base currency after the user changed it, one account at a time;
+each account is revalued as a whole from the amounts in its own currency, so revaluing it again gives the same result.
+A value without an exchange rate for its day keeps its previous base-currency value and is reported as skipped.
+
+**Base currency change**:
+Switching the base currency: the new currency is saved at once, then the ledger is revalued account by account while
+the user keeps working. A change covers the accounts the user had when it started; an account opened later is already
+in the new currency. A change is running, failed or done; until it is done, accounts not yet revalued still carry
+values in the previous base currency. A newer change replaces one that is running. Saving the same currency again
+retries a change that failed, and starts one when the ledger has no change on record; after a change is done it
+changes nothing. Budget amounts are in the base currency, so the change goes ahead only once the user agrees to clear
+them; budget lines and their categories are kept.
+_Avoid_: Base currency lock, revalue job
 
 ## Imports
 
 **Import batch**:
 The transactions created by one import, kept together so the whole import can be undone; undoing moves every one of
 them that is not trashed yet to the trash, including ones edited since.
+
+## Reporting
+
+**Statistics**:
+The income, expense and net worth figures the app reports, in the base currency: real transactions that are not
+transfers and not excluded from statistics, on accounts that are not excluded from statistics.
+_Avoid_: Stats (in user-facing text), analytics (for the figures themselves)
+
+**List summary**:
+The count, income, expense, net and transfers of the transactions a list shows, or of the rows ticked in it, in the
+base currency. It describes the list, so planned and excluded transactions count when the list shows them; a transfer
+counts once, as a transfer.
+_Avoid_: Statistics, totals
+
+**Net spending**:
+A category's expenses less its refunds in a month, in the base currency, never below 0. A child category's net spending counts in its parent only on the watchlist; Analytics and the Expenses structure keep one figure per assigned category.
+_Avoid_: Spending (when refunds matter), expenses
+
+**Watched categories**:
+The categories the dashboard's watchlist follows month by month: one to twenty, shown in the order of the category
+list, and one of the user's preferences. Until the user chooses their own, or once none of the ones they chose exists
+any more, the server picks the five root categories with the most net spending over the last six months.
+
+## Settings and preferences
+
+**Settings**:
+A user's choices that change what the app's figures mean, such as the base currency or whether credit limits count
+against own funds.
+_Avoid_: Preferences (for these)
+
+**Preferences**:
+A user's choices about what the app shows them and how, kept with their account so they are the same on every device,
+such as their watched categories. A preference never changes a figure; a choice that does is a setting. A preference
+the user has not chosen reads as its default, and resetting it brings the default back.
+_Avoid_: Settings (for these), options
+
+Choices that belong to one browser, such as hiding amounts or keeping the sidebar collapsed, are neither: they stay on
+that device and do not follow the user.

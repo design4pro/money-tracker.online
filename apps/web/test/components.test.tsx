@@ -62,6 +62,7 @@ const tx = (over: Partial<TransactionDto>): TransactionDto => ({
   time: '2026-01-02T00:00:00.000Z',
   note: 'Coffee',
   isPlanned: false,
+  excludeFromStats: false,
   transferId: null,
   transferCurrencyCode: null,
   tagIds: [],
@@ -246,6 +247,32 @@ describe('TransactionsTable', () => {
     expect(loadPage).toHaveBeenCalledWith({ accountId: 'a1', cursor: '1:t1' });
     expect(await screen.findByRole('cell', { name: 'Rent' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+});
+
+describe('TransactionsTable markers', () => {
+  it('marks a planned row and an excluded row with text, and leaves other rows unmarked', () => {
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        categories={[]}
+        initialPage={{
+          items: [
+            tx({ id: 'p', note: 'Rent', isPlanned: true }),
+            tx({ id: 'x', note: 'Gift', excludeFromStats: true }),
+            tx({ id: 'n', note: 'Coffee' }),
+          ],
+          nextCursor: null,
+        }}
+      />,
+    );
+    const row = (name: RegExp) => screen.getByRole('row', { name });
+    expect(within(row(/Rent/)).getByText('Planned')).toBeVisible();
+    expect(within(row(/Rent/)).queryByText('Excluded from statistics')).not.toBeInTheDocument();
+    expect(within(row(/Gift/)).getByText('Excluded from statistics')).toBeInTheDocument();
+    expect(within(row(/Gift/)).queryByText('Planned')).not.toBeInTheDocument();
+    expect(within(row(/Coffee/)).queryByText('Planned')).not.toBeInTheDocument();
+    expect(within(row(/Coffee/)).queryByText('Excluded from statistics')).not.toBeInTheDocument();
   });
 });
 
@@ -532,6 +559,8 @@ describe('DashboardView', () => {
           tags={[]}
           payees={[]}
           budget={budget}
+          comparison={null}
+          watchlist={null}
           goals={goals}
           rules={rules}
           loadedOn="2026-03-10"
@@ -553,13 +582,15 @@ describe('DashboardView', () => {
     'Latest transactions',
     'Cash flow',
     'Expenses structure',
+    'Categories watchlist',
     'Recurring',
     'Budget',
     'Goals',
     'Credit utilization',
+    'Balance trend',
   ];
 
-  it('shows the eight widgets as regions, in order, with no summary strip', async () => {
+  it('shows the nine widgets as regions, in order, with no summary strip', async () => {
     await renderPage(<View />);
     expect(widgets()).toEqual(NAMES);
     for (const name of NAMES) expect(screen.getByRole('region', { name })).toHaveAttribute('data-variant', 'layer');

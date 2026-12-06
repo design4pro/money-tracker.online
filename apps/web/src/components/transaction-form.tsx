@@ -6,8 +6,10 @@ import { Checkbox } from '~/components/ui/checkbox';
 import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
+import { Switch } from '~/components/ui/switch';
 import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
+import { localToday } from '~/lib/local-date';
 import { cn } from '~/lib/utils';
 
 import {
@@ -61,6 +63,8 @@ export function TransactionForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const amountField = useRef<HTMLInputElement>(null);
+  const [planned, setPlanned] = useState(transaction?.isPlanned ?? false);
+  const [excluded, setExcluded] = useState(transaction?.excludeFromStats ?? false);
   const [selectedAccountId, setSelectedAccountId] = useState(
     transaction?.accountId ?? defaultAccountId ?? accounts[0]?.id,
   );
@@ -96,6 +100,12 @@ export function TransactionForm({
         if (accountId !== transaction.accountId) changed.accountId = accountId;
         if (categoryId !== transaction.categoryId) changed.categoryId = categoryId;
         if (date !== transaction.time.slice(0, 10)) changed.time = `${date}T12:00:00.000Z`;
+        if (excluded !== (transaction.excludeFromStats ?? false)) changed.excludeFromStats = excluded;
+        // Turning "Planned" off confirms the transaction: a future date becomes today, a date that has come is kept.
+        if (transaction.isPlanned && !planned) {
+          changed.isPlanned = false;
+          if (date > localToday()) changed.time = `${localToday()}T12:00:00.000Z`;
+        }
         // The pickers exist only when there is something to pick, so their fields are never sent otherwise.
         if (payees.length > 0 && payeeId !== transaction.payeeId) changed.payeeId = payeeId;
         if (tags.length > 0 && !sameIds(tagIds, transaction.tagIds)) changed.tagIds = tagIds;
@@ -109,8 +119,12 @@ export function TransactionForm({
           time: `${date}T12:00:00.000Z`,
           ...(payeeId && { payeeId }),
           ...(tagIds.length > 0 && { tagIds }),
+          ...(planned && { isPlanned: true }),
+          ...(excluded && { excludeFromStats: true }),
         });
         form.reset();
+        setPlanned(false);
+        setExcluded(false);
         setSelectedAccountId(defaultAccountId ?? accounts[0]?.id);
       }
       await onDone();
@@ -230,6 +244,35 @@ export function TransactionForm({
           ))}
         </fieldset>
       )}
+      <div className="col-span-full flex flex-wrap items-center gap-x-6 gap-y-3">
+        {/* A real transaction is never made planned again, so the switch exists only to confirm a planned one. */}
+        {(!editing || transaction.isPlanned) && (
+          <div className="grid gap-1">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <Switch checked={planned} onCheckedChange={setPlanned} aria-describedby={`${id}-planned-hint`} />
+              Planned
+            </label>
+            <p id={`${id}-planned-hint`} className="text-sm text-muted-foreground">
+              {editing
+                ? 'Turn off to confirm it. A future date becomes now.'
+                : 'It does not change the balance until you confirm it.'}
+            </p>
+          </div>
+        )}
+        <div className="grid gap-1">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <Checkbox
+              checked={excluded}
+              onCheckedChange={(checked) => setExcluded(checked === true)}
+              aria-describedby={`${id}-exclude-hint`}
+            />
+            Exclude from statistics
+          </label>
+          <p id={`${id}-exclude-hint`} className="text-sm text-muted-foreground">
+            It still changes the balance.
+          </p>
+        </div>
+      </div>
       <div className="col-span-full grid gap-4">
         <FormError message={error} />
         <div className="flex gap-2">

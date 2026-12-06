@@ -1,6 +1,7 @@
 import { eq, inArray } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
+import { cleanPreferences } from '@mt/shared/preferences';
 
 import type { Db } from './db';
 
@@ -66,7 +67,7 @@ export async function exportUserData(db: Db, userId: string) {
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     data: {
-      settings: settings[0] ?? null,
+      settings: settings[0] ? { ...settings[0], preferences: exportedPreferences(settings[0].preferences) } : null,
       currencies,
       accounts,
       balances,
@@ -87,6 +88,15 @@ export async function exportUserData(db: Db, userId: string) {
       importBatchTransactions: batchTransactions,
     },
   };
+}
+
+/** The stored preferences text as an object; `{}` when it does not parse (the same lenient read as restore). */
+function exportedPreferences(stored: string): Record<string, unknown> {
+  try {
+    return cleanPreferences(JSON.parse(stored));
+  } catch {
+    return {};
+  }
 }
 
 /** Keeps the `IN (...)` list within D1's bound-parameter limit. */

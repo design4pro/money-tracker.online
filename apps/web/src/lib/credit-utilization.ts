@@ -20,8 +20,15 @@ export interface CreditRow {
   over: boolean;
 }
 
-/** What is in use of a credit line: the balance below zero, or nothing. */
-export function creditUsed(balance: string): string {
+/**
+ * What is in use of a credit line: the balance below zero, or nothing. With `creditLimit` (the balance is entered as
+ * the credit still available) it is the limit less the balance, and nothing when more than the limit is available.
+ */
+export function creditUsed(balance: string, creditLimit?: string): string {
+  if (creditLimit !== undefined) {
+    const used = new Big(creditLimit).minus(balance);
+    return used.lt(0) ? '0' : used.toFixed();
+  }
   const value = new Big(balance);
   return value.lt(0) ? value.neg().toFixed() : '0';
 }
@@ -45,13 +52,13 @@ export function utilizationBand(share: number): UtilizationBand {
 
 /**
  * One row per active account counted in statistics that has a credit limit, in its own currency, by share (highest
- * first), then by name.
+ * first), then by name. With `includeCreditLimit` each balance is read as the credit still available.
  */
-export function creditRows(accounts: AccountDto[]): CreditRow[] {
+export function creditRows(accounts: AccountDto[], includeCreditLimit = false): CreditRow[] {
   return accounts
     .filter((a) => a.status === 'active' && !a.excludeFromStats && new Big(a.creditLimit).gt(0))
     .map((account) => {
-      const used = creditUsed(account.currentBalance);
+      const used = creditUsed(account.currentBalance, includeCreditLimit ? account.creditLimit : undefined);
       const share = utilizationShare(used, account.creditLimit);
       return {
         account,
@@ -67,7 +74,10 @@ export function creditRows(accounts: AccountDto[]): CreditRow[] {
 }
 
 /** The rows' totals in the base currency, from the base-currency mirrors; no share when the limits add up to 0. */
-export function creditTotal(rows: CreditRow[]): {
+export function creditTotal(
+  rows: CreditRow[],
+  includeCreditLimit = false,
+): {
   used: string;
   limit: string;
   available: string;
@@ -77,7 +87,7 @@ export function creditTotal(rows: CreditRow[]): {
   let used = new Big(0);
   let limit = new Big(0);
   for (const { account } of rows) {
-    used = used.plus(creditUsed(account.refCurrentBalance));
+    used = used.plus(creditUsed(account.refCurrentBalance, includeCreditLimit ? account.refCreditLimit : undefined));
     limit = limit.plus(account.refCreditLimit);
   }
   return {

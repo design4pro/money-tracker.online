@@ -18,11 +18,29 @@ const MONTH_ENDS = 6;
 const LIST = '@max-[21rem]:p-0';
 
 /**
- * A change in percent as a badge: green and ↗ for a rise, red and ↘ for a fall, plain for none. The sign is in the
- * text, so the colour and the arrow only repeat it. A percent is not an amount, so it stays while amounts are hidden.
+ * A change in percent as a badge: green and ↗ for a rise, red and ↘ for a fall, plain for none. With `tone="cost"`
+ * (spending) the colours swap, since a rise is bad: red and ↗, green and ↘. `'new'` is a plain "New", for a figure
+ * that had nothing to compare with. The sign is in the text, so the colour and the arrow only repeat it. A percent is
+ * not an amount, so it stays while amounts are hidden.
  */
-export function ChangeBadge({ percent, className }: { percent: number; className?: string }) {
-  const variant = percent > 0 ? 'success' : percent < 0 ? 'danger' : 'outline';
+export function ChangeBadge({
+  percent,
+  tone = 'gain',
+  className,
+}: {
+  percent: number | 'new';
+  tone?: 'gain' | 'cost';
+  className?: string;
+}) {
+  if (percent === 'new') {
+    return (
+      <Badge variant="outline" className={cn('tabular-nums', className)}>
+        New
+      </Badge>
+    );
+  }
+  const good = tone === 'gain' ? percent > 0 : percent < 0;
+  const variant = percent === 0 ? 'outline' : good ? 'success' : 'danger';
   return (
     <Badge variant={variant} className={cn('tabular-nums', className)}>
       {percent > 0 && <ArrowUpRight aria-hidden="true" />}

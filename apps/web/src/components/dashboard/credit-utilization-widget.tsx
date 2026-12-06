@@ -24,10 +24,19 @@ const FIGURE_VALUE =
  * row say "over limit"; exactly at the limit they show 100% and 0 available, with no word. While amounts are hidden,
  * the share reads "••••" ("share hidden"), and the bars and the "over limit" words go.
  */
-export function CreditUtilizationWidget({ accounts, currency }: { accounts: AccountDto[]; currency: string }) {
+export function CreditUtilizationWidget({
+  accounts,
+  currency,
+  includeCreditLimit = false,
+}: {
+  accounts: AccountDto[];
+  currency: string;
+  /** Balances are the credit still available, so used is the limit less the balance. */
+  includeCreditLimit?: boolean;
+}) {
   const hidden = useAmountsHidden();
-  const rows = creditRows(accounts);
-  const total = creditTotal(rows);
+  const rows = creditRows(accounts, includeCreditLimit);
+  const total = creditTotal(rows, includeCreditLimit);
 
   return (
     <WidgetCard

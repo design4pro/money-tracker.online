@@ -153,3 +153,17 @@ describe('categories and exchange rates', () => {
     expect(row!.rate).toBe('3.912345678901234567');
   });
 });
+
+describe('user settings', () => {
+  it('leaves credit limits out of the statistics until the user turns it on', async () => {
+    await db.insert(schema.userSettings).values({ userId: 'u-settings' });
+    const [row] = await db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, 'u-settings'));
+    expect(row?.includeCreditLimitInStats).toBe(false);
+  });
+
+  it('gives a new row an empty preferences document', async () => {
+    await db.insert(schema.userSettings).values({ userId: 'u-prefs' });
+    const [row] = await db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, 'u-prefs'));
+    expect(row?.preferences).toBe('{}');
+  });
+});

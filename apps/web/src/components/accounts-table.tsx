@@ -3,6 +3,7 @@ import { Money } from '~/components/money';
 import { RowActions, type RowAction } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { withOwnFunds } from '~/lib/own-funds';
 import { cn } from '~/lib/utils';
 
 import { ACCOUNT_CATEGORIES, ACCOUNT_CATEGORY_LABELS, type AccountCategory } from '@mt/shared';
@@ -19,6 +20,8 @@ export type AccountAction = 'edit' | 'adjust' | 'delete' | 'archive' | 'unarchiv
 
 interface Props {
   accounts: AccountDto[];
+  /** Each balance is the account's own funds: less its credit limit. */
+  includeCreditLimit?: boolean;
   /** Adds the row actions to every row. */
   onAction?: (action: AccountAction, account: AccountDto) => void;
 }
@@ -39,7 +42,7 @@ const LIST_ROW =
 /** The name's room for the "…" button (32px, 44px on touch) and the 12px gap before it. */
 const LIST_NAME_ACTIONS = '@max-3xl:pr-11 @max-3xl:pointer-coarse:pr-14';
 
-export function AccountsTable({ accounts, onAction }: Props) {
+export function AccountsTable({ accounts, onAction, includeCreditLimit = false }: Props) {
   if (accounts.length === 0) return <p className="py-6 text-muted-foreground">No accounts yet.</p>;
 
   return (
@@ -105,7 +108,11 @@ export function AccountsTable({ accounts, onAction }: Props) {
                   <Badge variant={archived ? 'secondary' : 'outline'}>{archived ? 'Archived' : 'Active'}</Badge>
                 </TableCell>
                 <TableCell className="text-right @max-3xl:col-start-2 @max-3xl:row-start-2 @max-3xl:self-baseline @max-3xl:p-0">
-                  <Money amount={account.currentBalance} currency={account.currencyCode} fit="11rem" />
+                  <Money
+                    amount={withOwnFunds(account, includeCreditLimit).currentBalance}
+                    currency={account.currencyCode}
+                    fit="11rem"
+                  />
                 </TableCell>
                 {onAction && (
                   <TableCell className="py-1 @max-3xl:col-start-2 @max-3xl:row-start-1 @max-3xl:justify-self-end @max-3xl:p-0">
