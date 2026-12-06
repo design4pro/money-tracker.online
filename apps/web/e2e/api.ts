@@ -67,8 +67,15 @@ export async function categoryIds(client: Api): Promise<Record<string, string>> 
   return Object.fromEntries(categories.map((category) => [category.name, category.id]));
 }
 
+/** Saves the base currency and waits until the background revalue has ended. */
 export async function setBaseCurrency(client: Api, code = 'USD'): Promise<void> {
   await client.send('PUT', '/api/settings', { baseCurrencyCode: code });
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const { baseCurrencyChange } = await client.get<{ baseCurrencyChange: { state: string } | null }>('/api/settings');
+    if (baseCurrencyChange?.state !== 'running') return;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`The base currency change to ${code} did not finish`);
 }
 
 /** Adds a USD account of the "general" type unless `extra` says otherwise, and returns its id. */

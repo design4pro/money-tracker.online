@@ -5,7 +5,9 @@ import type { AccountDto, BudgetDto } from '@mt/shared';
 import { api, setBaseCurrency, signUpByApi } from './api';
 import { gotoHydrated } from './helpers';
 
-test('changing the base currency waits for the revalue and asks before clearing budget amounts', async ({ page }) => {
+test('changing the base currency revalues in the background and asks before clearing budget amounts', async ({
+  page,
+}) => {
   await signUpByApi(page);
   const client = api(page);
   await setBaseCurrency(client, 'USD');
@@ -40,14 +42,20 @@ test('changing the base currency waits for the revalue and asks before clearing 
   expect((await client.get<{ baseCurrencyCode: string }>('/api/settings')).baseCurrencyCode).toBe('USD');
   await dialog.getByRole('button', { name: 'Change base currency' }).click();
 
-  await expect(form.getByRole('status')).toHaveText('Saved.');
+  await expect(form.getByRole('status')).toHaveText('Saved.', { timeout: 15_000 });
+  // The card says it all on Settings; the app-wide alert stays out of the way.
+  await expect(page.getByRole('group', { name: 'Base currency change' })).toHaveCount(0);
   expect((await client.get<{ baseCurrencyCode: string }>('/api/settings')).baseCurrencyCode).toBe('EUR');
   // The EUR account is now valued in its own currency, and the budget keeps its line without an amount.
   expect(await refBalance()).toBe('100');
   const budget = await client.get<BudgetDto>('/api/budget');
   expect(budget.lines.map((line) => [line.name, line.assigned])).toEqual([['Food', '0']]);
 
-  // Saving the same currency again is never refused.
+  // Saving the same currency again is never refused and answers 200: nothing runs.
+  const again = page.waitForResponse(
+    (response) => response.url().includes('/api/settings') && response.request().method() === 'PUT',
+  );
   await form.getByRole('button', { name: 'Save', exact: true }).click();
+  expect((await again).status()).toBe(200);
   await expect(form.getByRole('status')).toHaveText('Saved.');
 });

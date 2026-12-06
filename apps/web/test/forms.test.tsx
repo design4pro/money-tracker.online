@@ -5,7 +5,7 @@ import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccountDto, CategoryDto, TransactionDto, TransferDto } from '@mt/shared';
+import type { AccountDto, BaseCurrencyChangeDto, CategoryDto, TransactionDto, TransferDto } from '@mt/shared';
 
 const { apiSend, apiGet } = vi.hoisted(() => ({ apiSend: vi.fn(), apiGet: vi.fn() }));
 vi.mock('~/lib/api-client', () => ({
@@ -30,8 +30,15 @@ vi.mock('~/lib/local-date', async (importOriginal) => {
   return { ...actual, localToday: (timeZone?: string) => actual.localToday(timeZone ?? zone.current) };
 });
 
+const invalidate = vi.hoisted(() => vi.fn());
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@tanstack/react-router')>();
+  return { ...actual, useRouter: () => ({ invalidate }) };
+});
+
 import { AccountForm } from '~/components/account-form';
 import { DeleteAccountPanel, EditAccountPanel } from '~/components/account-panels';
+import { BaseCurrencyChangeProvider } from '~/components/base-currency-change';
 import { BaseCurrencyForm } from '~/components/base-currency-form';
 import { BudgetView } from '~/components/budget-view';
 import { BulkActions } from '~/components/bulk-actions';
@@ -626,32 +633,65 @@ describe('TransactionForm categories', () => {
 });
 
 describe('BaseCurrencyForm', () => {
-  it('saves the chosen currency and confirms politely', async () => {
-    apiSend.mockResolvedValue({});
-    const onSaved = vi.fn();
-    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode={null} onSaved={onSaved} />);
+  const change = (
+    state: BaseCurrencyChangeDto['state'],
+    extra: Partial<BaseCurrencyChangeDto> = {},
+  ): BaseCurrencyChangeDto => ({
+    state,
+    baseCurrencyCode: 'EUR',
+    startedAt: '2026-12-06T10:00:00.000Z',
+    accountsDone: 0,
+    accountsTotal: 2,
+    skipped: 0,
+    ...extra,
+  });
+  const renderForm = (code: string | null, initial: BaseCurrencyChangeDto | null = null) =>
+    render(
+      <BaseCurrencyChangeProvider initial={initial}>
+        <BaseCurrencyForm currencies={currencies} baseCurrencyCode={code} />
+      </BaseCurrencyChangeProvider>,
+    );
+
+  beforeEach(() => invalidate.mockReset());
+
+  it('saves the chosen currency, confirms politely and refreshes the page data', async () => {
+    apiSend.mockResolvedValue(change('done'));
+    renderForm(null);
     await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(apiSend).toHaveBeenCalledWith('PUT', '/api/settings', { baseCurrencyCode: 'EUR' });
-    expect(onSaved).toHaveBeenCalled();
     expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
+    expect(invalidate).toHaveBeenCalledTimes(1);
   });
 
-  it('stays pending until the change has finished', async () => {
+  it('shows the progress of a change that runs in the background and says nothing else', async () => {
+    apiSend.mockResolvedValue(change('running', { accountsDone: 1 }));
+    renderForm('USD');
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Converting accounts to EUR: 1 of 2')).toBeInTheDocument();
+    const bar = screen.getByRole('progressbar', { name: 'Converting accounts to EUR' });
+    expect(bar).toHaveAttribute('aria-valuetext', '1 of 2');
+    expect(screen.getByRole('status')).toHaveTextContent('Converting accounts to EUR.');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('stays pending until the API has answered', async () => {
     let finish: (value: unknown) => void = () => {};
     apiSend.mockReturnValue(new Promise((resolve) => (finish = resolve)));
-    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={vi.fn()} />);
+    renderForm('USD');
     await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    finish({ baseCurrencyCode: 'EUR', accounts: 1, skipped: 0 });
+    finish(change('done'));
     await screen.findByRole('status');
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('warns when values had no exchange rate', async () => {
-    apiSend.mockResolvedValue({ baseCurrencyCode: 'EUR', accounts: 2, skipped: 3 });
-    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={vi.fn()} />);
+    apiSend.mockResolvedValue(change('done', { skipped: 3 }));
+    renderForm('USD');
     await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(
@@ -664,28 +704,26 @@ describe('BaseCurrencyForm', () => {
   it('asks before clearing budget amounts and resends with the confirmation', async () => {
     apiSend
       .mockRejectedValueOnce(new ApiError('conflict', 409, 'base_currency_locked_by_budget', { count: 4 }))
-      .mockResolvedValueOnce({ baseCurrencyCode: 'EUR', accounts: 1, skipped: 0 });
-    const onSaved = vi.fn();
-    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={onSaved} />);
+      .mockResolvedValueOnce(change('done'));
+    renderForm('USD');
     await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(
       'Changing the base currency clears all 4 budget amounts. Budget lines and their categories are kept.',
     );
-    expect(onSaved).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Change base currency' }));
     expect(apiSend).toHaveBeenLastCalledWith('PUT', '/api/settings', {
       baseCurrencyCode: 'EUR',
       clearBudgetAmounts: true,
     });
     expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
-    expect(onSaved).toHaveBeenCalled();
   });
 
   it('sends nothing more when the confirmation is cancelled', async () => {
     apiSend.mockRejectedValueOnce(new ApiError('conflict', 409, 'base_currency_locked_by_budget', { count: 1 }));
-    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={vi.fn()} />);
+    renderForm('USD');
     await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
@@ -693,19 +731,23 @@ describe('BaseCurrencyForm', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('says the currency was saved when the revalue failed, and refreshes the page data', async () => {
-    apiSend.mockRejectedValueOnce(new ApiError('Request failed (500)', 500, 'revalue_failed'));
-    const onSaved = vi.fn();
-    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={onSaved} />);
+  it('says what stopped a failed change in words and retries it with the same currency', async () => {
+    apiSend.mockResolvedValueOnce(change('running'));
+    renderForm('EUR', change('failed', { accountsDone: 1, error: 'revalue_failed' }));
+    expect(
+      screen.getByText(/stopped at 1 of 2\. Something went wrong while converting your accounts\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/revalue_failed/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/api/settings', { baseCurrencyCode: 'EUR' });
+  });
+
+  it('shows a refusal that is not about budgets', async () => {
+    apiSend.mockRejectedValueOnce(new ApiError('Request failed (500)', 500));
+    renderForm('USD');
     await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(
-      await screen.findByText(
-        'Your base currency was saved, but some values were not converted. Save again to finish.',
-      ),
-    ).toBeInTheDocument();
-    expect(onSaved).toHaveBeenCalled();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(await screen.findByText('Request failed (500)')).toBeInTheDocument();
   });
 });
 
