@@ -46,7 +46,7 @@ In `auto` accept recommendations yourself and start the next run at once, except
 
 ## Phase boundaries
 
-Grill, spec and tickets run in subagents (`griller`, `spec-writer`, `ticket-splitter`). What stays in your thread is the user's answers and decisions: pass them verbatim in each brief, and do not `/compact` between grill, spec and tickets, so the reasoning is still there for the next brief. Implement, review, research and retro are AFK subagent phases too. Suggest `/compact` only at a boundary after tickets exist, never mid-phase. Hand off (write a portable markdown file) only for a new harness, another repo, a colleague, or a side task found mid-phase.
+Grill, spec and tickets run in subagents (`griller`, `spec-writer`, `ticket-splitter`). What stays in your thread is the user's answers and decisions: pass them verbatim in each brief, and do not `/compact` between grill, spec and tickets, so the reasoning is still there for the next brief. Implement, review, research and retro are AFK subagent phases too. Suggest `/compact` only at a boundary, never mid-phase: after tickets exist on the multi-session route, or after the spec and before implementation on the one-session route. Hand off (write a portable markdown file) only for a new harness, another repo, a colleague, or a side task found mid-phase.
 
 When the user signals confusion ("wait, what?"), re-pitch your last message in plain words using the terms of `GLOSSARY.md`.
 

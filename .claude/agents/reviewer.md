@@ -2,7 +2,6 @@
 name: reviewer
 description: 'One review pass over a PR diff in money-tracker.online on two axes (Standards and Spec): correctness, money rules, tests, checks, changed UI. Returns approve or a short must-fix list.'
 model: opus
-tools: Read, Grep, Glob, Bash
 skills:
   - mattpocock-skills:code-review
 ---
@@ -18,6 +17,6 @@ Check:
 - Tests exist for the new behaviour (unit, and e2e for UI/API flows).
 - `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test` pass in a checkout of the PR head (e2e for UI/API changes).
 - For UI changes, open the app on a free port (skill `dev-port`) and look with Playwright at phone and desktop widths. Stop servers you started.
-- The PR targets `develop` and was cut from it.
+- The PR targets `develop`, or for a ticket PR the integration branch `feat/<slug>` named in the brief.
 
 Answer `APPROVE` or `CHANGES` with a short list of must-fix items, each as `path:line — problem — fix`, tagged `standards` or `spec`. Skip style nits.

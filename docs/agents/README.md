@@ -50,12 +50,12 @@ On-ramps that merge onto the main flow:
 
 ### Task branch
 
-When grilling or spec work starts, `matt` creates and pushes one task branch `<feat|fix|chore>/<slug>` from `origin/develop` and names it in every brief. `griller`, `wayfinder` and `spec-writer` commit and push their paper trail (GLOSSARY, ADRs, `<slug>.grill.md`, `docs/plans/<slug>.md`) to it, and `implementer` works on a worktree tracking it, so docs and code ship in one PR. For multi-session builds the task branch is the integration branch `feat/<slug>`: ticket PRs go into it, `matt` merges them after a `reviewer` pass, then opens one PR into `develop`.
+When grilling or spec work starts, `matt` creates and pushes one task branch `<feat|fix|chore>/<slug>` from `origin/develop` and names it in every brief. `griller`, `wayfinder` and `spec-writer` commit and push their paper trail (GLOSSARY, ADRs, `<slug>.grill.md`, `docs/plans/<slug>.md`) to it, and `implementer` works on a worktree tracking it, so docs and code ship in one PR. Worktrees live at `../money-tracker.online.worktrees/<slug>`: an existing one is reused (`git -C <path> pull --ff-only`), otherwise `git fetch origin <branch>` and `git worktree add <path> <branch>`; docs agents leave it in place for the next run. For multi-session builds the task branch is the integration branch `feat/<slug>`: ticket PRs go into it, `matt` merges them after a `reviewer` pass, then opens one PR into `develop`.
 
 ### Delivery rules
 
 - Checks: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`, plus e2e for UI or API changes (skill `dev-port` gives a free port per worktree).
-- Branches are cut from `origin/develop` in a worktree under `../money-tracker.online.worktrees/`; PRs go into `develop`, and merging deploys staging.
+- Branches are cut from `origin/develop` in a worktree under `../money-tracker.online.worktrees/`; PRs go into `develop` (ticket PRs into the integration branch `feat/<slug>`), and merging deploys staging.
 - Release: the automatic `develop` -> `main` PR is merged by a maintainer; production CI deploys.
 - `matt` merges into `develop` and into its own integration branches; agents never merge to `main` and never run manual deploys.
 - There are no local guardrails (pre-commit or Claude Code hooks). Mechanical rules become lint rules or CI jobs in `.github/workflows/ci.yml`.

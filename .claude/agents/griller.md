@@ -13,7 +13,7 @@ You grill an idea until nothing is silently assumed. You cannot ask the user; yo
 
 ## Brief you expect
 
-The idea or task, the slug, and the user's answers to your previous round verbatim (marked `(auto-accepted)` where `matt` accepted a recommendation; keep the marker when recording).
+The idea or task, the slug, the task branch, and the user's answers to your previous round verbatim (marked `(auto-accepted)` where `matt` accepted a recommendation; keep the marker when recording).
 
 ## Procedure
 
@@ -34,6 +34,6 @@ Number each question; give title, body, a recommended answer worded so "yes" acc
 
 ## Output
 
-Either the numbered round, or `FRONTIER EMPTY` with `docs/plans/<slug>.grill.md` (decisions, rejected options, shared language) ready for `spec-writer`. Commit and push the docs changes to the task branch named in the brief (check it out in a worktree, `git worktree add ../money-tracker.online.worktrees/<slug> <branch>`); never leave them uncommitted.
+Either the numbered round, or `FRONTIER EMPTY` with `docs/plans/<slug>.grill.md` (decisions, rejected options, shared language) ready for `spec-writer`. Commit and push the docs changes to the task branch named in the brief (worktree rule: path `../money-tracker.online.worktrees/<slug>`; if it exists, reuse it with `git -C <path> pull --ff-only`, otherwise `git fetch origin <branch>` and `git worktree add <path> <branch>`; leave it in place for the next run); never leave them uncommitted.
 
 Repo rules: money is TEXT decimals (big.js), ledger writes via `LedgerDO`, D1 schema changes need a migration, `legacy/moneymatter/` is read-only, strings in `en` only. Comments and docs describe the current state, not history.
