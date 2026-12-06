@@ -49,6 +49,7 @@ import {
 } from './lib/base-currency';
 import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
+import { DEMO_KEY, DEMO_REMOVAL_RETRY_MS, logDemo, nextAlarmTime, type DemoRecord } from './lib/demo';
 import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
 import { recordOccurrences } from './lib/recurring';
 import { accountCurrency, computeRefAmount, refConverter, refConverterInBase } from './lib/ref-amount';
@@ -202,7 +203,7 @@ export class LedgerDO extends DurableObject<Bindings> {
       );
       const previousAlarm = await this.ctx.storage.getAlarm();
       await this.ctx.storage.put(CHANGE_KEY, started);
-      if (started.state === 'running') await this.ctx.storage.setAlarm(Date.now());
+      if (started.state === 'running') await this.#arm(Date.now());
 
       const save = db
         .insert(schema.userSettings)
@@ -220,11 +221,11 @@ export class LedgerDO extends DurableObject<Bindings> {
       } catch (error) {
         if (record) {
           await this.ctx.storage.put(CHANGE_KEY, record);
-          if (record.state === 'running') await this.ctx.storage.setAlarm(previousAlarm ?? Date.now());
-          else await this.ctx.storage.deleteAlarm();
+          if (record.state === 'running') await this.#arm(previousAlarm ?? Date.now());
+          else await this.#arm(null);
         } else {
           await this.ctx.storage.delete(CHANGE_KEY);
-          await this.ctx.storage.deleteAlarm();
+          await this.#arm(null);
         }
         throw error;
       }
@@ -248,15 +249,76 @@ export class LedgerDO extends DurableObject<Bindings> {
    */
   async alarm(): Promise<void> {
     try {
-      const record = await this.ctx.storage.get<ChangeRecord>(CHANGE_KEY);
-      if (record?.state !== 'running') return;
+      if (await this.#removeExpiredDemo()) return;
+      // Read and re-arm in one task: a change started in between is not left without its alarm, or with a deleted one.
+      const record = await this.#serial(async () => {
+        const current = await this.ctx.storage.get<ChangeRecord>(CHANGE_KEY);
+        if (current?.state === 'running') return current;
+        // This run consumed the alarm; a demo that has not expired yet still needs its own.
+        await this.#arm(null);
+        return null;
+      });
+      if (!record) return;
       const id = idOf(record);
       for (let run = 0; run < ACCOUNTS_PER_RUN; run++) {
         if ((await this.#serial(() => this.#step(id))) !== 'continue') return;
+        // An expiry that falls due between two accounts is not made to wait for the rest of the run.
+        if (await this.#removeExpiredDemo()) return;
       }
     } catch (error) {
       console.error('base currency alarm failed', error);
     }
+  }
+
+  /**
+   * Sets the single alarm to the earlier of `revalueAt` (the next revalue run, null when none is due) and the demo's
+   * expiry, and deletes it when neither is set. Every alarm write goes through here, so a revalue never pushes a
+   * demo's expiry later (ADR-0007). Callers run inside the queue.
+   */
+  async #arm(revalueAt: number | null): Promise<void> {
+    const demo = await this.ctx.storage.get<DemoRecord>(DEMO_KEY);
+    const at = nextAlarmTime(revalueAt, demo?.expiresAt ?? null);
+    if (at === null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(at);
+  }
+
+  /**
+   * Starts this user's demo: stores the expiry and sets the alarm to it (or keeps an earlier one), then fills the empty
+   * ledger with the sample data, all in one task. The expiry goes first, so a reset after it still removes a demo
+   * whose seeding never finished. The caller removes the account through `deleteAccount` when the result is not ok.
+   */
+  startDemo(input: { expiresAt: number; today: string; seed: number }): Promise<SeedSampleDataResult> {
+    return this.#serial(async () => {
+      await this.ctx.storage.put<DemoRecord>(DEMO_KEY, { expiresAt: input.expiresAt });
+      await this.#arm(await this.ctx.storage.getAlarm());
+      return this.#seed(input);
+    });
+  }
+
+  /**
+   * Removes the demo account, in the queue, when its expiry has passed, through the same path as `deleteAccount`; a
+   * running base currency change is dropped with the rest of the object's storage. Answers whether it did.
+   */
+  #removeExpiredDemo(): Promise<boolean> {
+    return this.#serial(async () => {
+      const demo = await this.ctx.storage.get<DemoRecord>(DEMO_KEY);
+      if (!demo || demo.expiresAt > Date.now()) return false;
+      const userId = this.#userId();
+      try {
+        const [row] = await getDb(this.env.DB)
+          .select({ email: schema.user.email })
+          .from(schema.user)
+          .where(eq(schema.user.id, userId));
+        await this.#deleteEverything(row?.email ?? '');
+      } catch (error) {
+        // The account still counts toward the cap of live demos, so the removal is tried again, not dropped.
+        console.error('demo removal failed', error);
+        await this.ctx.storage.setAlarm(Date.now() + DEMO_REMOVAL_RETRY_MS);
+        return true;
+      }
+      logDemo('removed', userId);
+      return true;
+    });
   }
 
   /**
@@ -287,12 +349,12 @@ export class LedgerDO extends DurableObject<Bindings> {
       const wait = backoffFor(attempts);
       if (wait !== null) {
         await this.ctx.storage.put(CHANGE_KEY, { ...record, attempts });
-        await this.ctx.storage.setAlarm(Date.now() + wait);
+        await this.#arm(Date.now() + wait);
         logChange('account_failed', userId, record, error);
       } else {
         const failed: ChangeRecord = { ...record, attempts, state: 'failed', error: 'revalue_failed' };
         await this.ctx.storage.put(CHANGE_KEY, failed);
-        await this.ctx.storage.deleteAlarm();
+        await this.#arm(null);
         logChange('failed', userId, failed, error);
       }
       return 'stopped';
@@ -300,7 +362,7 @@ export class LedgerDO extends DurableObject<Bindings> {
 
     if (outcome.status === 'dropped') {
       await this.ctx.storage.delete(CHANGE_KEY);
-      await this.ctx.storage.deleteAlarm();
+      await this.#arm(null);
       logChange('dropped', userId, record);
       return 'stopped';
     }
@@ -316,10 +378,10 @@ export class LedgerDO extends DurableObject<Bindings> {
     };
     await this.ctx.storage.put(CHANGE_KEY, next);
     if (!finished) {
-      await this.ctx.storage.setAlarm(Date.now());
+      await this.#arm(Date.now());
       return 'continue';
     }
-    await this.ctx.storage.deleteAlarm();
+    await this.#arm(null);
     logChange('done', userId, next);
     return 'stopped';
   }
@@ -498,11 +560,14 @@ export class LedgerDO extends DurableObject<Bindings> {
 
   /** Permanently deletes the user and all their data; serialized with every other ledger write. */
   deleteAccount(email: string): Promise<void> {
-    return this.#serial(async () => {
-      await deleteUserData(getDb(this.env.DB), this.#userId(), email);
-      await this.ctx.storage.deleteAlarm();
-      await this.ctx.storage.deleteAll();
-    });
+    return this.#serial(() => this.#deleteEverything(email));
+  }
+
+  /** The user's rows in D1, then the object's alarm and storage (a running revalue and a demo's expiry with them). */
+  async #deleteEverything(email: string): Promise<void> {
+    await deleteUserData(getDb(this.env.DB), this.#userId(), email);
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
   }
 
   /**
@@ -570,29 +635,32 @@ export class LedgerDO extends DurableObject<Bindings> {
    * `seededIds`); a second ledger with the same salt in one database is refused as a `restore_conflict`.
    */
   seedSampleData(input: { today: string; seed: number; idSalt?: string }): Promise<SeedSampleDataResult> {
-    return this.#serial(async () => {
-      const converter = await refConverterInBase(getDb(this.env.DB), { baseCode: SAMPLE_BASE_CURRENCY, decimals: 2 }, [
-        'USD',
-        'EUR',
-        'PLN',
-      ]);
-      let backup: ParsedBackup;
-      try {
-        backup = await buildSampleBackup({
-          today: input.today,
-          seed: input.seed,
-          newId:
-            input.idSalt === undefined
-              ? () => crypto.randomUUID().replaceAll('-', '')
-              : seededIds(input.seed, input.idSalt),
-          convert: (p) => converter.convert(p),
-        });
-      } catch (error) {
-        if (error instanceof MissingRateError) return { ok: false, error: 'missing_rates' };
-        throw error;
-      }
-      return this.#restore(backup);
-    });
+    return this.#serial(() => this.#seed(input));
+  }
+
+  async #seed(input: { today: string; seed: number; idSalt?: string }): Promise<SeedSampleDataResult> {
+    const converter = await refConverterInBase(
+      getDb(this.env.DB),
+      { baseCode: SAMPLE_BASE_CURRENCY, decimals: 2 },
+      ['USD', 'EUR', 'PLN'],
+      { includeSample: true },
+    );
+    let backup: ParsedBackup;
+    try {
+      backup = await buildSampleBackup({
+        today: input.today,
+        seed: input.seed,
+        newId:
+          input.idSalt === undefined
+            ? () => crypto.randomUUID().replaceAll('-', '')
+            : seededIds(input.seed, input.idSalt),
+        convert: (p) => converter.convert(p),
+      });
+    } catch (error) {
+      if (error instanceof MissingRateError) return { ok: false, error: 'missing_rates' };
+      throw error;
+    }
+    return this.#restore(backup);
   }
 
   async #restore(backup: ParsedBackup): Promise<RestoreResult> {

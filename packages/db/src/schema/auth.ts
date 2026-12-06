@@ -8,15 +8,24 @@ import { timestamp } from './common';
  * `user.id` is the `userId` stored by the ledger tables.
  */
 
-export const user = sqliteTable('user', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  email: text('email').notNull().unique(),
-  emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
-  image: text('image'),
-  createdAt: timestamp('created_at').notNull(),
-  updatedAt: timestamp('updated_at').notNull(),
-});
+export const user = sqliteTable(
+  'user',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+    emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
+    image: text('image'),
+    /**
+     * Set only on a demo account: when its `LedgerDO` removes it. Nothing a visitor sends can set it (it is a Better Auth
+     * additional field with `input: false`); the demo plugin writes it.
+     */
+    demoExpiresAt: timestamp('demo_expires_at'),
+    createdAt: timestamp('created_at').notNull(),
+    updatedAt: timestamp('updated_at').notNull(),
+  },
+  (t) => [index('user_demo_expires_idx').on(t.demoExpiresAt)],
+);
 
 export const session = sqliteTable(
   'session',

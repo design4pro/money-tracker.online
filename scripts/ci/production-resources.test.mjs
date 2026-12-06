@@ -48,7 +48,7 @@ test('production site and workflow pin only the approved SESSION namespace', () 
 });
 
 test('production public origins, custom domains and internal API target agree', () => {
-  assert.deepEqual(api.vars, { BASE_URL: approved.origin, TRUSTED_ORIGINS: approved.origin });
+  assert.deepEqual(api.vars, { BASE_URL: approved.origin, TRUSTED_ORIGINS: approved.origin, DEMO_ENABLED: 'false' });
   assert.equal(api.name, 'money-tracker-api');
   assert.equal(web.name, 'money-tracker-web');
   assert.equal(site.name, 'money-tracker-site');
@@ -67,6 +67,7 @@ test('staging remains isolated with its existing names, resources, origins and r
     vars: {
       BASE_URL: 'https://staging.money-tracker.online',
       TRUSTED_ORIGINS: 'https://staging.money-tracker.online',
+      DEMO_ENABLED: 'true',
     },
     d1_databases: [
       {
@@ -76,6 +77,7 @@ test('staging remains isolated with its existing names, resources, origins and r
         migrations_dir: '../../packages/db/migrations',
       },
     ],
+    ratelimits: [{ name: 'DEMO_LIMITER', namespace_id: '1002', simple: { limit: 3, period: 60 } }],
     durable_objects: { bindings: [{ name: 'LEDGER', class_name: 'LedgerDO' }] },
     migrations: [{ tag: 'v1', new_sqlite_classes: ['LedgerDO'] }],
   });

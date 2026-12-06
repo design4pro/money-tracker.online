@@ -1,9 +1,12 @@
+import { eq, min } from 'drizzle-orm';
+
+import { schema } from '@mt/db';
+
 import type { Db } from './db';
-import { storeRates, type RateInput } from './rates';
+import { DEV_SAMPLE_RATE_PROVIDER, SAMPLE_RATE_PROVIDER, storeRates, type RateInput } from './rates';
 import { addMonths, SAMPLE_MONTHS } from './sample-data';
 
-/** Provider name the fixture quotes are stored under, so they are told apart from real ones. */
-export const SAMPLE_RATE_PROVIDER = 'sample';
+export { SAMPLE_RATE_PROVIDER };
 
 /** Offsets in ten-thousandths, repeated by month: a plausible wobble around a fixed level, with no floats involved. */
 const WOBBLE = [0, 120, 240, 300, 260, 140, -20, -150, -260, -300, -200, -80];
@@ -30,9 +33,29 @@ export function sampleRates(today: string): RateInput[] {
 }
 
 /**
- * Stores the fixture rates in the database the Worker is bound to, which must be a local one: the callers are the
- * local seeding route and the tests. Idempotent, so a second run replaces the quotes it stored before.
+ * Stores the fixture rates of the local seeding route under the provider `dev-sample`, which lookups do not leave out.
+ * The database must be a local one. A second run replaces only the quotes `dev-sample` stored before: a real quote or
+ * a demo fixture quote of the same pair and day stays.
  */
 export function storeSampleRates(db: Db, today: string): Promise<void> {
-  return storeRates(db, SAMPLE_RATE_PROVIDER, sampleRates(today));
+  return storeRates(db, DEV_SAMPLE_RATE_PROVIDER, sampleRates(today), {
+    replaceOnlyProvider: DEV_SAMPLE_RATE_PROVIDER,
+  });
+}
+
+/**
+ * Gives a database with real rates the history the sample ledger needs, without touching a real quote: a pair gets
+ * fixture quotes only for the days before its oldest stored quote, and none replaces a quote already stored. Newer
+ * days are priced by the real quotes, which the lookup takes as the newest on or before the day.
+ */
+export async function ensureSampleRates(db: Db, today: string): Promise<void> {
+  const r = schema.exchangeRates;
+  const oldest = await db
+    .select({ quoteCode: r.quoteCode, date: min(r.date) })
+    .from(r)
+    .where(eq(r.baseCode, 'EUR'))
+    .groupBy(r.quoteCode);
+  const oldestOf = new Map(oldest.map((row) => [row.quoteCode, row.date ?? '']));
+  const missing = sampleRates(today).filter((q) => q.date < (oldestOf.get(q.quoteCode) ?? '9999-12-31'));
+  if (missing.length > 0) await storeRates(db, SAMPLE_RATE_PROVIDER, missing, { keepExisting: true });
 }

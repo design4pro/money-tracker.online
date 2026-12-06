@@ -8,6 +8,7 @@ import type { GoalDto } from '@mt/shared';
 
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
+import { isDemoUserId } from '../lib/demo';
 import { allocateBalances, type GoalLink } from '../lib/goal-allocation';
 import { findRate } from '../lib/rates';
 import { moneyString, validate } from '../lib/validation';
@@ -105,10 +106,11 @@ async function listGoals(db: Db, userId: string, now: Date): Promise<GoalDto[]> 
       await db.select({ code: schema.currencies.code, decimals: schema.currencies.decimals }).from(schema.currencies)
     ).map((c) => [c.code, c.decimals]),
   );
+  const includeSample = await isDemoUserId(db, userId);
   const rates = new Map<string, Promise<Awaited<ReturnType<typeof findRate>>>>();
   const rateFor = (from: string, to: string) => {
     const key = `${from}|${to}`;
-    if (!rates.has(key)) rates.set(key, findRate(db, from, to, today));
+    if (!rates.has(key)) rates.set(key, findRate(db, from, to, today, { includeSample }));
     return rates.get(key)!;
   };
 

@@ -6,13 +6,16 @@ import { checkInvariant } from '@mt/ledger';
 
 import worker from '../src/index';
 import { getDb } from '../src/lib/db';
+import { storeRates } from '../src/lib/rates';
 import { storeSampleRates } from '../src/lib/sample-rates';
-import { ORIGIN, resetDatabase, signUp } from './helpers';
+import { ORIGIN, resetDatabase, signUp as signUpUser } from './helpers';
 
 /** The routes read the real clock, so the sample ledger is seeded relative to it. */
 const TODAY = new Date().toISOString().slice(0, 10);
 
 beforeEach(resetDatabase);
+
+const signUp = signUpUser;
 
 const LEDGER_TABLES = ['accounts', 'transactions', 'payees', 'tags', 'budget_lines', 'goals', 'recurring_payments'];
 
@@ -111,13 +114,40 @@ describe('LedgerDO.seedSampleData', () => {
     expect(budget.lines.length).toBeGreaterThanOrEqual(4);
     expect(budget.lines.every((l) => new Big(l.assigned).gt(0) && new Big(l.spent).gt(0))).toBe(true);
 
-    const goals = await get<{ backed: string; percent: number }[]>('/api/goals');
+    const goals = await get<{ backed: string; percent: number; rateMissing?: boolean }[]>('/api/goals');
     expect(goals.length).toBeGreaterThanOrEqual(3);
+    expect(goals.some((g) => g.rateMissing)).toBe(false);
     expect(goals.every((g) => new Big(g.backed).gt(0) && g.percent > 0 && g.percent < 100)).toBe(true);
 
     const fire = await get<{ saved: string; eta: unknown }>('/api/analytics/fire');
     expect(new Big(fire.saved).gt(0)).toBe(true);
     expect(fire.eta).not.toBeNull();
+  });
+
+  it('prices a normal user with the seeded rates, so a backdated write in another currency works', async () => {
+    await storeSampleRates(getDb(env.DB), TODAY);
+    const alice = await signUp('alice@example.com');
+    await env.LEDGER.getByName(alice.userId).seedSampleData({ today: TODAY, seed: 1 });
+    const travel = (await alice.json<AccountDto[]>('/api/accounts')).body.find((a) => a.currencyCode === 'EUR')!;
+    const date = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10);
+
+    const written = await alice.json('/api/transactions', {
+      body: { accountId: travel.id, type: 'expense', amount: '12.50', time: `${date}T12:00:00.000Z` },
+    });
+    expect(written.status).toBe(201);
+  });
+
+  it('never replaces a real quote or a fixture quote of the demo path', async () => {
+    const day = `${TODAY.slice(0, 8)}01`;
+    await storeRates(getDb(env.DB), 'frankfurter', [{ baseCode: 'EUR', quoteCode: 'USD', date: day, rate: '9.0000' }]);
+    await storeRates(getDb(env.DB), 'sample', [{ baseCode: 'EUR', quoteCode: 'PLN', date: day, rate: '9.0000' }]);
+    await storeSampleRates(getDb(env.DB), TODAY);
+    const row = (quote: string) =>
+      env.DB.prepare('SELECT provider, rate FROM exchange_rates WHERE base_code = ? AND quote_code = ? AND date = ?')
+        .bind('EUR', quote, day)
+        .first<{ provider: string; rate: string }>();
+    expect(await row('USD')).toMatchObject({ provider: 'frankfurter', rate: '9' });
+    expect(await row('PLN')).toMatchObject({ provider: 'sample', rate: '9' });
   });
 
   it('refuses a second seed on a non-empty ledger and writes nothing', async () => {

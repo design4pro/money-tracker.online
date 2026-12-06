@@ -9,6 +9,7 @@ import { getDb } from '../lib/db';
 import { InvalidBackupError, parseBackup } from '../lib/restore';
 import { exportUserData } from '../lib/user-data';
 import { validate } from '../lib/validation';
+import { refuseDemo } from '../middleware/auth';
 
 const deleteBody = z.object({ confirmEmail: z.string().min(1) });
 
@@ -25,7 +26,7 @@ export const accountDataRoute = new Hono<AppEnv>()
    * Permanently deletes the user and all their data. The request must repeat the account's email, so a stray
    * request cannot do it; the session ends with the user.
    */
-  .post('/account/delete', validate('json', deleteBody), async (c) => {
+  .post('/account/delete', refuseDemo, validate('json', deleteBody), async (c) => {
     const userId = c.get('userId');
     const [row] = await getDb(c.env.DB)
       .select({ email: schema.user.email })
@@ -43,7 +44,7 @@ export const accountDataRoute = new Hono<AppEnv>()
    * for example after signing up again. It runs inside the user's `LedgerDO` and is all or nothing; ids from the file are kept, so a backup whose rows
    * still exist elsewhere is refused.
    */
-  .post('/import/backup', async (c) => {
+  .post('/import/backup', refuseDemo, async (c) => {
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
     const [accounts, transactions] = await Promise.all([

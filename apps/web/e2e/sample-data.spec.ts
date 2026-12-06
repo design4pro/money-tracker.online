@@ -27,7 +27,10 @@ test('a user seeded with the sample data sees every dashboard widget filled', as
   for (const name of WIDGETS) {
     const widget = page.getByRole('region', { name, exact: true });
     await expect(widget, name).toBeVisible();
-    await expect(widget.getByText(/could not be loaded|^No |^Nothing |^Add an account/), name).toHaveCount(0);
+    await expect(
+      widget.getByText(/could not be loaded|^No |^Nothing |^Add an account|has no exchange rate yet/),
+      name,
+    ).toHaveCount(0);
   }
 
   await expect(page.getByRole('region', { name: 'Credit utilization', exact: true })).toContainText('Travel card');
