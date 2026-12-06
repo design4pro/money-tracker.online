@@ -158,6 +158,52 @@ describe('LedgerDO', () => {
     expect(edited.results.map((row) => row.r)).toEqual(['72', '72']);
   });
 
+  describe('account delete and metadata', () => {
+    const row = (id: string) =>
+      db.prepare('SELECT name, status FROM accounts WHERE id = ?').bind(id).first<{ name: string; status: string }>();
+
+    it('deletes an account only after a revaluation queued before it has run', async () => {
+      await seedAccount('a', 'alice', '0');
+      await db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'PLN')").run();
+      const ledger = env.LEDGER.getByName('alice');
+      const [revalued, removed] = await Promise.all([ledger.revalue(), ledger.removeAccount('a')]);
+      expect(revalued.accounts).toBe(1);
+      expect(removed).toEqual({ ok: true });
+      expect(await row('a')).toBeNull();
+    });
+
+    it('refuses an account with transactions, trashed ones included, and reports the count', async () => {
+      await seedAccount('a', 'alice', '0');
+      const ledger = env.LEDGER.getByName('alice');
+      const id = await ledger.createTransaction({
+        accountId: 'a',
+        type: 'income',
+        amount: '1',
+        refAmount: '1',
+        time: day,
+      });
+      await ledger.trashTransaction(id);
+      expect(await ledger.removeAccount('a')).toEqual({ ok: false, error: 'account_has_transactions', count: 1 });
+      expect(await row('a')).not.toBeNull();
+    });
+
+    it("does not delete another user's account", async () => {
+      await seedAccount('bobs', 'bob', '0');
+      expect(await env.LEDGER.getByName('alice').removeAccount('bobs')).toEqual({ ok: false, error: 'not_found' });
+      expect(await row('bobs')).not.toBeNull();
+    });
+
+    it('updates metadata in the queue and reports a missing or foreign account', async () => {
+      await seedAccount('a', 'alice', '0');
+      await seedAccount('bobs', 'bob', '0');
+      const ledger = env.LEDGER.getByName('alice');
+      expect(await ledger.updateAccountFields('a', { name: 'Renamed', status: 'archived' })).toBe(true);
+      expect(await row('a')).toEqual({ name: 'Renamed', status: 'archived' });
+      expect(await ledger.updateAccountFields('bobs', { name: 'x' })).toBe(false);
+      expect(await row('bobs')).toMatchObject({ name: 'acc' });
+    });
+  });
+
   describe('credit limit', () => {
     const limits = (id: string) =>
       db

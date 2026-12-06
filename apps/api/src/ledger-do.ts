@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import {
@@ -53,6 +53,12 @@ export type ImportRowInput = Omit<ImportTransactionRow, 'refAmount'> & { row: nu
 export type ImportResult =
   | { ok: true; batchId: string; imported: number }
   | { ok: false; error: 'invalid_csv'; problems: { row: number; message: string }[] };
+
+/** Why an account could not be deleted. */
+export type RemoveAccountResult =
+  | { ok: true }
+  | { ok: false; error: 'not_found' }
+  | { ok: false; error: 'account_has_transactions'; count: number };
 
 /** Why a restore did not happen; every one of them leaves the account as it was. */
 export type RestoreResult =
@@ -362,6 +368,43 @@ export class LedgerDO extends DurableObject<Bindings> {
       }
       const accounts = backup.tables.find((table) => table.key === 'accounts')?.rows ?? [];
       for (const { id } of accounts) await rebuildBalances(this.env.DB, { accountId: id as string, userId });
+      return { ok: true };
+    });
+  }
+
+  /** Updates an account's metadata (never balances or the credit limit); false when the account is not the user's. */
+  updateAccountFields(accountId: string, fields: AccountFields): Promise<boolean> {
+    return this.#serial(async () => {
+      const a = schema.accounts;
+      const updated = await getDb(this.env.DB)
+        .update(a)
+        .set({ ...fields, updatedAt: new Date() })
+        .where(and(eq(a.id, accountId), eq(a.userId, this.#userId())))
+        .returning({ id: a.id });
+      return updated.length > 0;
+    });
+  }
+
+  /** Deletes an account that has no transaction, trashed ones included; others are archived instead. */
+  removeAccount(accountId: string): Promise<RemoveAccountResult> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const db = getDb(this.env.DB);
+      const a = schema.accounts;
+      const t = schema.transactions;
+      const [account] = await db
+        .select({ id: a.id })
+        .from(a)
+        .where(and(eq(a.id, accountId), eq(a.userId, userId)));
+      if (!account) return { ok: false, error: 'not_found' };
+
+      const [{ total } = { total: 0 }] = await db
+        .select({ total: count() })
+        .from(t)
+        .where(and(eq(t.accountId, accountId), eq(t.userId, userId)));
+      if (total > 0) return { ok: false, error: 'account_has_transactions', count: total };
+
+      await db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId)));
       return { ok: true };
     });
   }
