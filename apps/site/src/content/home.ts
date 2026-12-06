@@ -7,6 +7,9 @@ export const links = {
   github: 'https://github.com/design4pro/money-tracker.online',
   deploy: 'https://deploy.workers.cloudflare.com/?url=https://github.com/design4pro/money-tracker.online',
   docs: 'https://github.com/design4pro/money-tracker.online#readme',
+  /** The app's sign-in route opened on its sign-up form. */
+  signUp: 'https://app.money-tracker.online/login?mode=sign-up',
+  license: 'https://github.com/design4pro/money-tracker.online/blob/main/LICENSE',
 } as const;
 
 export const hero = {
@@ -84,5 +87,36 @@ export const faq: { question: string; answer: string }[] = [
   {
     question: 'Does it work with Claude or ChatGPT through MCP?',
     answer: 'Not yet. An MCP server is planned, but it is not built, so no assistant can connect to your data today.',
+  },
+];
+
+export const finalCta = {
+  title: 'Start tracking today.',
+  text: 'Create a free account in a minute, or read the code and host your own copy.',
+};
+
+export const footerColumns: { title: string; links: { label: string; href: string }[] }[] = [
+  {
+    title: 'Product',
+    links: [
+      { label: 'Features', href: '#features' },
+      { label: 'FAQ', href: '#faq' },
+      { label: 'Open the app', href: links.app },
+    ],
+  },
+  {
+    title: 'Resources',
+    links: [
+      { label: 'Docs', href: links.docs },
+      { label: 'GitHub', href: links.github },
+      { label: 'Deploy to Cloudflare', href: links.deploy },
+    ],
+  },
+  {
+    title: 'Source',
+    links: [
+      { label: 'Source code', href: links.github },
+      { label: 'License AGPL-3.0', href: links.license },
+    ],
   },
 ];

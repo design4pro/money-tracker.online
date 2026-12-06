@@ -19,6 +19,54 @@ test('home page has the key content and links', async ({ page }) => {
   await expect(page.getByText(/invest|venture/i)).toHaveCount(0);
 });
 
+test('hero offers Try free as the orange primary and no MCP claim', async ({ page, request }) => {
+  await page.goto('/');
+  const hero = page.getByRole('region', { name: /know where your money goes/i });
+  await expect(hero.getByRole('link', { name: 'Try free' })).toHaveAttribute(
+    'href',
+    'https://app.money-tracker.online/login?mode=sign-up',
+  );
+  await expect(hero.getByRole('link', { name: 'Open the app' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Open the app' })).toBeVisible();
+  await expect(hero.getByRole('link', { name: 'Deploy to Cloudflare' })).toHaveCount(0);
+  await expect(hero.getByText(/MCP/)).toHaveCount(0);
+  const html = await (await request.get('/')).text();
+  expect(html).toMatch(/<meta name="description" content="(?![^"]*MCP)[^"]+"/);
+});
+
+test('final call to action repeats Try free and links to GitHub', async ({ page }) => {
+  await page.goto('/');
+  const cta = page.getByRole('region', { name: 'Start tracking today.' });
+  await expect(cta.getByRole('link', { name: 'Try free' })).toHaveAttribute(
+    'href',
+    'https://app.money-tracker.online/login?mode=sign-up',
+  );
+  await expect(cta.getByRole('link', { name: 'View on GitHub' })).toBeVisible();
+});
+
+test('footer groups links into Product, Resources and Source', async ({ page }) => {
+  await page.goto('/');
+  const footer = page.getByRole('contentinfo');
+  for (const name of ['Product', 'Resources', 'Source']) {
+    await expect(footer.getByRole('heading', { name, exact: true })).toBeVisible();
+  }
+  for (const name of ['Features', 'FAQ', 'Open the app', 'Docs', 'GitHub', 'Deploy to Cloudflare', 'Source code']) {
+    await expect(footer.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+  await expect(footer.getByRole('link', { name: /AGPL-3\.0/ })).toBeVisible();
+  await expect(footer.getByRole('link', { name: /privacy|terms/i })).toHaveCount(0);
+});
+
+test('only one orange primary button per section', async ({ page }) => {
+  await page.goto('/');
+  const counts = await page
+    .locator('main > section')
+    .evaluateAll((sections) =>
+      sections.map((section) => section.querySelectorAll('a.bg-primary, button.bg-primary').length),
+    );
+  for (const count of counts) expect(count).toBeLessThanOrEqual(1);
+});
+
 test('skip link moves focus to the main content', async ({ page }) => {
   await page.goto('/');
   await page.keyboard.press('Tab');

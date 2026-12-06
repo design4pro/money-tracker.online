@@ -8,7 +8,7 @@ import { FeatureCard } from '~/components/FeatureCard';
 import { HeroPreview } from '~/components/HeroPreview';
 import SiteFooter from '~/components/SiteFooter.astro';
 import SiteHeader from '~/components/SiteHeader.astro';
-import { faq, features, hero, links, mcp, openSource } from '~/content/home';
+import { faq, features, finalCta, hero, links, mcp, openSource } from '~/content/home';
 import Base from '~/layouts/Base.astro';
 import { getRepoFiguresOnce } from '~/lib/repo-figures-build';
 
@@ -54,14 +54,14 @@ const faqJsonLd = {
         </h1>
         <p class="max-w-[65ch] text-pretty text-lg text-muted-foreground">{hero.lead}</p>
         <div class="flex flex-wrap gap-3">
-          <a href={links.deploy} class={buttonVariants({ size: 'lg' })}>Deploy to Cloudflare</a>
+          <a href={links.signUp} class={buttonVariants({ size: 'lg' })}>Try free</a>
           <a href={links.app} class={buttonVariants({ variant: 'outline', size: 'lg' })}>Open the app</a>
         </div>
       </div>
       <HeroPreview />
     </section>
 
-    <section aria-labelledby="features-title" class="bg-recessed">
+    <section id="features" aria-labelledby="features-title" class="bg-recessed">
       <div class="mx-auto max-w-6xl px-6 py-16 md:py-24">
         <h2 id="features-title" class="mb-10 text-balance text-3xl font-bold">Everything you need to stay on top.</h2>
         <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -136,7 +136,7 @@ const faqJsonLd = {
       </div>
     </section>
 
-    <section aria-labelledby="faq-title" class="mx-auto max-w-3xl px-6 py-16 md:py-24">
+    <section id="faq" aria-labelledby="faq-title" class="mx-auto max-w-3xl px-6 py-16 md:py-24">
       <h2 id="faq-title" class="mb-8 text-balance text-3xl font-bold">Questions, answered.</h2>
       <div class="border-t">
         {
@@ -156,6 +156,17 @@ const faqJsonLd = {
       </div>
     </section>
     <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
+
+    <section aria-labelledby="cta-title">
+      <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
+        <h2 id="cta-title" class="text-balance text-3xl font-bold">{finalCta.title}</h2>
+        <p class="max-w-[65ch] text-pretty text-muted-foreground">{finalCta.text}</p>
+        <div class="flex flex-wrap gap-3">
+          <a href={links.signUp} class={buttonVariants({ size: 'lg' })}>Try free</a>
+          <a href={links.github} class={buttonVariants({ variant: 'outline', size: 'lg' })}>View on GitHub</a>
+        </div>
+      </div>
+    </section>
   </main>
   <SiteFooter />
 </Base>

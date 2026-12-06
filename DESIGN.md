@@ -479,7 +479,7 @@ State changes (colour, background, shadow) take 100ms (`--default-transition-dur
 ### Buttons
 
 - **Shape:** gently rounded (0.5rem), 36px tall (small 32px, large 40px), 44px on touch screens.
-- **Primary (orange):** one per screen. In the app shell that is the header's "New transaction". On the marketing site it is the hero's "Deploy to Cloudflare"; the header's "Open the app" is outline. Dialogs have their own primary: the submit button, and only that one. Other actions in a dialog are outline, such as "Save split" inside the Edit transaction dialog. Hover uses `brand-hover`.
+- **Primary (orange):** one per screen. In the app shell that is the header's "New transaction". On the marketing site the primary is "Try free" (it opens the app's sign-up form), in the hero and again in the final call to action; "Deploy to Cloudflare" is the orange primary of the open source section. A long page may show one orange button per section in view, never two side by side. The header's "Open the app" is outline. Dialogs have their own primary: the submit button, and only that one. Other actions in a dialog are outline, such as "Save split" inside the Edit transaction dialog. Hover uses `brand-hover`.
 - **Outline:** a page's own "Add …" button and other main toolbar actions. A `control` background with a `border-input` border; hover is `tint`.
 - **Forms on a page** (Settings, Import and export, and the add forms still above lists) submit with an outline button. Only a dialog's submit button is orange.
 - **Secondary / Ghost:** less important actions and links styled as buttons ("Show trash", "Clear all"). Secondary is `fill`; ghost has no background until hover (`tint`).

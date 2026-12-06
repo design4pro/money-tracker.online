@@ -53,6 +53,25 @@ pnpm -F @mt/web db:migrate   # local D1, same state directory `vite dev` uses
 pnpm -F @mt/web dev          # http://localhost:5173, starts the API Worker alongside
 ```
 
+### Sample data
+
+A deterministic sample ledger (base USD; a current account, savings, a PLN cash wallet and a EUR credit card; 36 months
+of transactions with transfers, splits, planned and excluded rows; budget, goals, recurring payments, watchlist and FIRE
+preferences) fills every dashboard widget. `LedgerDO.seedSampleData({ today, seed })` builds it
+(`apps/api/src/lib/sample-data.ts`) and applies it through the atomic restore, so a user who already has an account or
+a transaction is refused and nothing is written. Amounts are priced with the stored exchange rates; locally the fixture
+rates for EUR and PLN are stored first (`sample-rates.ts`). Remote databases are never touched: the route below answers
+404 unless `ENABLE_DEV_SEED=true` is in `apps/api/.dev.vars` (the example has it) and `BASE_URL` is a local host.
+
+```sh
+pnpm -F @mt/web dev --port <port> --strictPort   # the app, with the API Worker alongside
+pnpm -F @mt/api seed:sample --url http://localhost:<port> --email demo@example.com
+```
+
+The command signs the user up (or in) and calls `POST /api/dev/sample-data`; its origin must be in `TRUSTED_ORIGINS`.
+Sign in afterwards with the email and the `--password` (default `correct horse battery`). In e2e specs call
+`seedSampleData(page)` from `apps/web/e2e/api.ts` after `signUpByApi(page)`.
+
 ### End-to-end tests
 
 `E2E_PORT=<port> pnpm -F @mt/web e2e e2e/<name>.spec.ts` runs Playwright against its own `vite dev` on `<port>` (it

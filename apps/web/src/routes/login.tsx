@@ -5,7 +5,7 @@ import { useMarkHydrated } from '~/hooks/use-mark-hydrated';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 import { getAuthFeaturesFn, getSessionFn } from '~/server/api';
 
-type LoginSearch = { redirect?: string; verified?: boolean; reset?: boolean; error?: string };
+type LoginSearch = { redirect?: string; verified?: boolean; reset?: boolean; error?: string; mode?: 'sign-up' };
 
 const isFlag = (value: unknown) => value === 1 || value === '1' || value === true;
 
@@ -15,6 +15,7 @@ export const Route = createFileRoute('/login')({
     verified: isFlag(search.verified) ? true : undefined,
     reset: isFlag(search.reset) ? true : undefined,
     error: typeof search.error === 'string' ? search.error : undefined,
+    mode: search.mode === 'sign-up' ? 'sign-up' : undefined,
   }),
   beforeLoad: async ({ search }) => {
     if (await getSessionFn()) throw redirect({ to: safeRedirectPath(search.redirect) });
@@ -27,7 +28,7 @@ export const Route = createFileRoute('/login')({
 function LoginPage() {
   useMarkHydrated();
   const router = useRouter();
-  const { redirect: target, verified, reset, error } = Route.useSearch();
+  const { redirect: target, verified, reset, error, mode } = Route.useSearch();
   // `reset` is set by the reset form after the new password is saved.
   const outcome = reset
     ? { notice: 'Your password was changed. Sign in with the new one.', error: null }
@@ -41,6 +42,7 @@ function LoginPage() {
         callbackURL={safeRedirectPath(target)}
         initialNotice={outcome.notice}
         initialError={outcome.error}
+        initialMode={mode}
         onSuccess={async () => {
           await router.invalidate();
           await router.navigate({ to: safeRedirectPath(target) });
