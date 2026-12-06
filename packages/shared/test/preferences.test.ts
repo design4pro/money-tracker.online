@@ -86,6 +86,43 @@ describe('preferencesPatch dashboardLayout', () => {
   });
 });
 
+describe('preferencesPatch fire', () => {
+  const parse = (value: unknown) => preferencesPatch.safeParse({ fire: value });
+
+  it('accepts every field at both bounds, a partial object, an empty object and null', () => {
+    expect(
+      parse({ withdrawalRatePct: 1, expectedReturnPct: -10, inflationPct: 0, targetType: 'lean', birthYear: 1900 })
+        .success,
+    ).toBe(true);
+    expect(
+      parse({ withdrawalRatePct: 10, expectedReturnPct: 30, inflationPct: 30, targetType: 'fat', birthYear: 2100 })
+        .success,
+    ).toBe(true);
+    expect(parse({ withdrawalRatePct: 3.5 }).data).toEqual({ fire: { withdrawalRatePct: 3.5 } });
+    expect(parse({}).success).toBe(true);
+    expect(parse(null).success).toBe(true);
+  });
+
+  it.each([
+    ['a withdrawal rate under 1', { withdrawalRatePct: 0.9 }],
+    ['a withdrawal rate over 10', { withdrawalRatePct: 10.1 }],
+    ['a return under -10', { expectedReturnPct: -10.1 }],
+    ['a return over 30', { expectedReturnPct: 30.1 }],
+    ['an inflation under 0', { inflationPct: -0.1 }],
+    ['an inflation over 30', { inflationPct: 30.1 }],
+    ['an unknown target type', { targetType: 'barista' }],
+    ['a birth year before 1900', { birthYear: 1899 }],
+    ['a birth year after 2100', { birthYear: 2101 }],
+    ['a fractional birth year', { birthYear: 1990.5 }],
+    ['a numeric string', { withdrawalRatePct: '4' }],
+    ['not a number', { withdrawalRatePct: Number.NaN }],
+    ['an unknown field', { withdrawalRatePct: 4, spendingOverride: 1000 }],
+    ['an array', [4]],
+  ])('refuses %s', (_name, value) => {
+    expect(parse(value).success).toBe(false);
+  });
+});
+
 describe('readPreferences', () => {
   it.each([null, undefined, '', 'not json', '[]', '"text"', '12', 'null'])('gives the defaults for %j', (stored) => {
     expect(readPreferences(stored)).toEqual(PREFERENCE_DEFAULTS);
@@ -110,7 +147,21 @@ describe('readPreferences', () => {
 
   it('reads a corrupt dashboardLayout as null and keeps the watchlist', () => {
     const stored = JSON.stringify({ watchedCategoryIds: ['a'], dashboardLayout: { order: ['A'], hidden: [] } });
-    expect(readPreferences(stored)).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: null });
+    expect(readPreferences(stored)).toEqual({ watchedCategoryIds: ['a'], dashboardLayout: null, fire: null });
+  });
+
+  it('defaults fire to null, the default assumptions', () => {
+    expect(PREFERENCE_DEFAULTS.fire).toBeNull();
+  });
+
+  it('reads a bad stored fire as null and keeps the other keys', () => {
+    const stored = JSON.stringify({ watchedCategoryIds: ['a'], fire: { withdrawalRatePct: 50 } });
+    expect(readPreferences(stored)).toEqual({ ...PREFERENCE_DEFAULTS, watchedCategoryIds: ['a'], fire: null });
+  });
+
+  it('keeps a valid stored fire', () => {
+    const fire = { withdrawalRatePct: 3.5, targetType: 'lean' };
+    expect(readPreferences(JSON.stringify({ fire }))).toEqual({ ...PREFERENCE_DEFAULTS, fire });
   });
 
   it('keeps a valid dashboardLayout', () => {
@@ -152,6 +203,13 @@ describe('the stored document size', () => {
     dashboardLayout: {
       order: Array.from({ length: MAX_DASHBOARD_WIDGETS }, (_, i) => `${String(i).padStart(2, '0')}${'a'.repeat(38)}`),
       hidden: Array.from({ length: MAX_DASHBOARD_WIDGETS }, (_, i) => `${String(i).padStart(2, '0')}${'b'.repeat(38)}`),
+    },
+    fire: {
+      withdrawalRatePct: 10,
+      expectedReturnPct: -9.12345678901234,
+      inflationPct: 30,
+      targetType: 'regular',
+      birthYear: 2100,
     },
   };
 

@@ -11,6 +11,9 @@ import {
   LineChart,
   Pie,
   PieChart,
+  PolarAngleAxis,
+  RadialBar,
+  RadialBarChart,
   XAxis,
   YAxis,
 } from 'recharts';
@@ -111,6 +114,62 @@ export function SpendingRing({
   return (
     <div className={cn('relative aspect-square size-40 shrink-0', className)}>
       {ring}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The FIRE progress ring, a Recharts radial bar from 0 to 100 on the `fill` track, in the brand colour like the Goals
+ * bar: the percentage is printed in its centre, so the colour carries nothing alone (DESIGN.md, Chart Text Rule). A
+ * progress past 100 fills the ring. While `hidden` the ring is an empty track. It takes no keyboard focus. `children`
+ * sit over the centre in an HTML layer that ignores the pointer and that screen readers skip: the ring's `label`
+ * carries the same figure.
+ */
+export function FireRing({
+  pct,
+  hidden,
+  label,
+  className,
+  children,
+}: {
+  /** The progress in percent, 0 or more. */
+  pct: number;
+  hidden: boolean;
+  /** What the ring's image says, such as "FIRE progress: 12.3% of the FIRE number". */
+  label: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const config = { progress: { label: 'FIRE progress', color: 'var(--primary)' } } satisfies ChartConfig;
+  const value = hidden ? 0 : Math.min(Math.max(pct, 0), 100);
+  return (
+    <div className={cn('relative aspect-square size-40 shrink-0', className)}>
+      <ChartContainer config={config} className="size-full" role="img" aria-label={label}>
+        <RadialBarChart
+          data={[{ name: 'progress', value }]}
+          accessibilityLayer={false}
+          startAngle={90}
+          endAngle={-270}
+          innerRadius="74%"
+          outerRadius="96%"
+          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+        >
+          <PolarAngleAxis type="number" domain={[0, 100]} tick={false} axisLine={false} />
+          <RadialBar
+            dataKey="value"
+            fill="var(--primary)"
+            background={{ fill: 'var(--color-fill)' }}
+            cornerRadius={value > 0 && value < 100 ? 8 : 0}
+            isAnimationActive={false}
+          />
+        </RadialBarChart>
+      </ChartContainer>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"

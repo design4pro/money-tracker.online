@@ -9,6 +9,7 @@
     "./transfers": "./src/transfers.ts",
     "./category-spending": "./src/category-spending.ts",
     "./preferences": "./src/preferences.ts",
+    "./fire": "./src/fire.ts",
     "./balance-history": "./src/balance-history.ts",
     "./e2e-port": "./node/e2e-port.ts"
   },

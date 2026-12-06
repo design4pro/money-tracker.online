@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { fireAssumptions } from './fire';
+
 /** The most categories the dashboard watchlist may follow. */
 export const MAX_WATCHED_CATEGORIES = 20;
 
@@ -46,6 +48,8 @@ export const PREFERENCE_KEYS = {
     order: dashboardWidgetIds,
     hidden: dashboardWidgetIds,
   }),
+  /** The FIRE widget's assumptions; absent means every default (`resolveFireAssumptions`). */
+  fire: fireAssumptions,
 } satisfies Record<string, z.ZodType>;
 
 export type PreferenceKey = keyof typeof PREFERENCE_KEYS;
@@ -60,9 +64,10 @@ export type PreferencesPatch = z.infer<typeof preferencesPatch>;
 
 /**
  * What a key reads as when nothing is stored for it. `null` for the watchlist means the server's top categories;
- * `null` for the dashboard layout means every widget, in the default order.
+ * `null` for the dashboard layout means every widget, in the default order; `null` for `fire` means the default
+ * assumptions.
  */
-export const PREFERENCE_DEFAULTS = { watchedCategoryIds: null, dashboardLayout: null } as const satisfies {
+export const PREFERENCE_DEFAULTS = { watchedCategoryIds: null, dashboardLayout: null, fire: null } as const satisfies {
   [K in PreferenceKey]: z.infer<(typeof PREFERENCE_KEYS)[K]> | null;
 };
 

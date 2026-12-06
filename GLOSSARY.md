@@ -138,6 +138,23 @@ any more, the server picks the five root categories with the most net spending o
 Which widgets the dashboard shows and in what order, and one of the user's preferences. Until the user chooses their own it is every widget, in the default order. A widget the app does not know, or does not find in the user's list, never breaks it: unknown ones are ignored and new ones show at the end.
 _Avoid_: Dashboard settings
 
+**FIRE number**:
+The net worth at which the user is financially independent: a year's spending divided by the withdrawal rate, times 0.7
+for the lean type, 1 for the regular and 1.5 for the fat. The year's spending is the average monthly expense of the
+last complete months, times 12.
+_Avoid_: FI number, target (alone)
+
+**Saved (FIRE)**:
+The user's net worth today: the figure the FIRE progress measures against the FIRE number. It is the same figure as the
+Net worth widget on the same day, not a sum of investments.
+_Avoid_: Portfolio, invested
+
+**FIRE progress**:
+Saved as a share of the FIRE number, never below 0 and, until the number is reached, never above 99.9 %. The FIRE
+assumptions (withdrawal rate, expected return, inflation, type, birth year) are one of the user's preferences and change
+only this projection, never a balance or a statistic.
+_Avoid_: Retirement progress
+
 ## Settings and preferences
 
 **Settings**:

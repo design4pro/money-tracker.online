@@ -37,7 +37,7 @@ describe('DashboardCustomize', () => {
     expect(within(sheet).getByText('Choose which widgets show and in what order.')).toBeInTheDocument();
     const list = within(sheet).getByRole('list', { name: 'Widgets' });
     const switches = within(list).getAllByRole('switch');
-    expect(switches).toHaveLength(10);
+    expect(switches).toHaveLength(11);
     for (const toggle of switches) expect(toggle).toBeChecked();
     expect(
       within(list)
@@ -53,6 +53,7 @@ describe('DashboardCustomize', () => {
       'Budget',
       'Goals',
       'Credit utilization',
+      'FIRE progress',
       'Balance trend',
     ]);
     expect(within(list).getByRole('switch', { name: 'Net worth' })).toBeInTheDocument();
@@ -94,7 +95,7 @@ describe('DashboardCustomize', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Move Cash flow up' }));
     const status = within(sheet).getByRole('status');
     expect(status).toHaveAttribute('aria-live', 'polite');
-    expect(status).toHaveTextContent('Cash flow moved to position 2 of 10.');
+    expect(status).toHaveTextContent('Cash flow moved to position 2 of 11.');
   });
 
   it('toggles a switch with Space and does not show the word Hidden in its name', async () => {

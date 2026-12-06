@@ -1,6 +1,7 @@
+import Big from 'big.js';
 import { describe, expect, it } from 'vitest';
 
-import { dailyNetWorth, netWorthAt } from '../src/lib/net-worth';
+import { accountsWorthOn, dailyNetWorth, netWorthAt } from '../src/lib/net-worth';
 
 const account = (id: string, initial: string, created: string) => ({
   id,
@@ -113,4 +114,52 @@ describe('dailyNetWorth', () => {
       ),
     );
   });
+});
+
+describe('accountsWorthOn', () => {
+  const card = { ...account('card', '1200', '2026-01-01'), refCreditLimit: '1000' };
+  const accounts = [account('a', '100', '2026-01-01'), account('b', '50', '2026-02-10'), card];
+  const balances = [
+    { accountId: 'a', date: '2026-01-20', amount: '80' },
+    { accountId: 'a', date: '2026-03-05', amount: '130.5' },
+    { accountId: 'card', date: '2026-02-01', amount: '900.5' },
+  ];
+
+  it('gives each account that exists on the day its balance at the end of it, the initial balance before any row', () => {
+    expect(accountsWorthOn(accounts, balances, '2026-01-10')).toEqual([
+      { id: 'a', worth: '100' },
+      { id: 'card', worth: '1200' },
+    ]);
+    expect(accountsWorthOn(accounts, balances, '2026-03-31')).toEqual([
+      { id: 'a', worth: '130.5' },
+      { id: 'b', worth: '50' },
+      { id: 'card', worth: '900.5' },
+    ]);
+  });
+
+  it('takes the credit limit off a limited account when asked, which can make it negative', () => {
+    expect(accountsWorthOn(accounts, balances, '2026-03-31', true)).toEqual([
+      { id: 'a', worth: '130.5' },
+      { id: 'b', worth: '50' },
+      { id: 'card', worth: '-99.5' },
+    ]);
+  });
+
+  it('leaves out an account that did not exist yet', () => {
+    expect(accountsWorthOn(accounts, [], '2026-02-09').map((entry) => entry.id)).toEqual(['a', 'card']);
+  });
+
+  it.each([false, true])(
+    'sums to dailyNetWorth on every day of a fixture (credit limits subtracted: %s)',
+    (subtract) => {
+      const { days } = dailyNetWorth(accounts, balances, '2026-01-01', '2026-03-31', subtract);
+      for (const day of days) {
+        const sum = accountsWorthOn(accounts, balances, day.date, subtract).reduce(
+          (total, entry) => total.plus(entry.worth),
+          new Big(0),
+        );
+        expect(sum.toFixed(), day.date).toBe(day.balance);
+      }
+    },
+  );
 });
