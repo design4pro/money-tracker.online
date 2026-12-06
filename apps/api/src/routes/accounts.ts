@@ -1,5 +1,5 @@
 import Big from 'big.js';
-import { and, asc, count, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
@@ -78,21 +78,19 @@ export const accountsRoute = new Hono<AppEnv>()
   })
   .patch('/accounts/:id', validate('json', patchBody), async (c) => {
     const { creditLimit, ...fields } = c.req.valid('json');
-    const db = getDb(c.env.DB);
     const userId = c.get('userId');
     const accountId = c.req.param('id');
-    const owned = and(eq(schema.accounts.id, accountId), eq(schema.accounts.userId, userId));
+    const ledger = c.env.LEDGER.getByName(userId);
     // Every field is written by one UPDATE, so a request that fails changes nothing.
     if (creditLimit === undefined) {
-      const [updated] = await db
-        .update(schema.accounts)
-        .set({ ...fields, updatedAt: new Date() })
-        .where(owned)
-        .returning();
-      return updated ? c.json(updated) : c.json({ error: 'NotFoundError' }, 404);
+      if (!(await ledger.updateAccountFields(accountId, fields))) return c.json({ error: 'NotFoundError' }, 404);
+    } else {
+      await ledger.setCreditLimit({ accountId, creditLimit, fields });
     }
-    await c.env.LEDGER.getByName(userId).setCreditLimit({ accountId, creditLimit, fields });
-    const [updated] = await db.select().from(schema.accounts).where(owned);
+    const [updated] = await getDb(c.env.DB)
+      .select()
+      .from(schema.accounts)
+      .where(and(eq(schema.accounts.id, accountId), eq(schema.accounts.userId, userId)));
     return updated ? c.json(updated) : c.json({ error: 'NotFoundError' }, 404);
   })
   /** Records the difference to the wanted balance as an income or expense transaction. */
@@ -122,21 +120,8 @@ export const accountsRoute = new Hono<AppEnv>()
   })
   /** Only an account without any transaction (trashed ones included) can go; others are archived instead. */
   .delete('/accounts/:id', async (c) => {
-    const db = getDb(c.env.DB);
-    const userId = c.get('userId');
-    const id = c.req.param('id');
-    const [account] = await db
-      .select({ id: schema.accounts.id })
-      .from(schema.accounts)
-      .where(and(eq(schema.accounts.id, id), eq(schema.accounts.userId, userId)));
-    if (!account) return c.json({ error: 'NotFoundError' }, 404);
-
-    const [{ total } = { total: 0 }] = await db
-      .select({ total: count() })
-      .from(schema.transactions)
-      .where(and(eq(schema.transactions.accountId, id), eq(schema.transactions.userId, userId)));
-    if (total > 0) return c.json({ error: 'account_has_transactions', count: total }, 409);
-
-    await db.delete(schema.accounts).where(and(eq(schema.accounts.id, id), eq(schema.accounts.userId, userId)));
-    return c.body(null, 204);
+    const result = await c.env.LEDGER.getByName(c.get('userId')).removeAccount(c.req.param('id'));
+    if (result.ok) return c.body(null, 204);
+    if (result.error === 'not_found') return c.json({ error: 'NotFoundError' }, 404);
+    return c.json({ error: result.error, count: result.count }, 409);
   });

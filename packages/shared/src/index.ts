@@ -41,6 +41,8 @@ export interface TransactionDto {
   time: string;
   note: string | null;
   isPlanned: boolean;
+  /** The row moves the balance but is left out of statistics. */
+  excludeFromStats: boolean;
   /** Both legs of a transfer share it; such rows are changed through `/transfers/:transferId`. */
   transferId: string | null;
   /** On a transfer leg, the currency of the other leg; null on other transactions. Sent by the transaction list. */
@@ -238,6 +240,8 @@ export interface SettingsDto {
   baseCurrencyCode: string | null;
   /** Currencies the user works with; empty means every currency is offered. */
   currencyCodes: string[];
+  /** Whether balances, net worth and credit utilization subtract each account's credit limit (own funds). */
+  includeCreditLimitInStats: boolean;
 }
 
 export * from './category-tree';
@@ -246,5 +250,6 @@ export * from './accounts';
 export * from './budgets';
 export * from './recurrence';
 export * from './csv';
+export * from './list-summary';
 // Types only: the zod schema lives behind `@mt/shared/transfers`, so the web bundle does not pull in zod.
 export type { TransferDto, UpdateTransferBody } from './transfers';

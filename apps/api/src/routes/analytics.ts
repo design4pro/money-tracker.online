@@ -8,7 +8,7 @@ import { MONTH_PATTERN, monthBounds, type MonthFlowDto, type OverviewDto } from 
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
-import { netWorthAt } from '../lib/net-worth';
+import { netWorthAt, ownFundsBalance } from '../lib/net-worth';
 import { countedTransactions } from '../lib/stats';
 import { validate } from '../lib/validation';
 
@@ -44,7 +44,10 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
 
   const [settings, accounts, rows, history] = await Promise.all([
     db
-      .select({ code: schema.userSettings.baseCurrencyCode })
+      .select({
+        code: schema.userSettings.baseCurrencyCode,
+        subtractCreditLimits: schema.userSettings.includeCreditLimitInStats,
+      })
       .from(schema.userSettings)
       .where(eq(schema.userSettings.userId, userId)),
     db
@@ -52,6 +55,7 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
         id: schema.accounts.id,
         balance: schema.accounts.refCurrentBalance,
         refInitialBalance: schema.accounts.refInitialBalance,
+        refCreditLimit: schema.accounts.refCreditLimit,
         createdAt: schema.accounts.createdAt,
       })
       .from(schema.accounts)
@@ -65,7 +69,8 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
   ]);
   // The last day of each trend month, to read the balance history at.
   const monthEnds = trendMonths.map((m) => new Date(monthBounds(m).end.getTime() - 1).toISOString().slice(0, 10));
-  const worth = netWorthAt(accounts, history, monthEnds);
+  const subtractCreditLimits = settings[0]?.subtractCreditLimits ?? false;
+  const worth = netWorthAt(accounts, history, monthEnds, subtractCreditLimits);
 
   const flow = new Map<string, { income: Big; expense: Big }>(
     trendMonths.map((m) => [m, { income: new Big(0), expense: new Big(0) }]),
@@ -91,7 +96,9 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
   const body: OverviewDto = {
     month,
     currencyCode: settings[0]?.code ?? null,
-    netWorth: accounts.reduce((sum, a) => sum.plus(a.balance), new Big(0)).toFixed(),
+    netWorth: accounts
+      .reduce((sum, a) => sum.plus(ownFundsBalance(a.balance, a.refCreditLimit, subtractCreditLimits)), new Big(0))
+      .toFixed(),
     totals: toDto(month),
     byCategory: [...byCategory]
       .filter(([, amount]) => amount.gt(0))

@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import {
@@ -19,6 +19,7 @@ import {
   setTransferTrashed,
   trashTransaction,
   trashTransactions,
+  PlannedFlipError,
   updateTransaction,
   updateTransfer,
   type AdjustBalanceInput,
@@ -31,6 +32,7 @@ import {
 
 import type { Bindings } from './env';
 import { createAccount, type CreateAccountInput } from './lib/accounts';
+import { changeBaseCurrency, type ChangeBaseCurrencyInput, type ChangeBaseCurrencyResult } from './lib/base-currency';
 import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
 import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
@@ -44,7 +46,9 @@ import { deleteUserData } from './lib/user-data';
 type WithoutUser<T> = Omit<T, 'userId'>;
 
 /** A write that can be refused for a reason the endpoint reports in its own body. */
-export type UpdateTransactionResult = { ok: true } | { ok: false; error: 'transaction_has_splits' };
+export type UpdateTransactionResult =
+  | { ok: true }
+  | { ok: false; error: 'transaction_has_splits' | 'planned_flip_not_allowed' };
 
 /** A row of an import before it is priced; `row` is its spreadsheet row number, for the problems reported. */
 export type ImportRowInput = Omit<ImportTransactionRow, 'refAmount'> & { row: number };
@@ -53,6 +57,12 @@ export type ImportRowInput = Omit<ImportTransactionRow, 'refAmount'> & { row: nu
 export type ImportResult =
   | { ok: true; batchId: string; imported: number }
   | { ok: false; error: 'invalid_csv'; problems: { row: number; message: string }[] };
+
+/** Why an account could not be deleted. */
+export type RemoveAccountResult =
+  | { ok: true }
+  | { ok: false; error: 'not_found' }
+  | { ok: false; error: 'account_has_transactions'; count: number };
 
 /** Why a restore did not happen; every one of them leaves the account as it was. */
 export type RestoreResult =
@@ -124,6 +134,17 @@ export class LedgerDO extends DurableObject<Bindings> {
   }
 
   /**
+   * Saves the base currency and revalues every account as one task (see `changeBaseCurrency`); every other write
+   * queues behind it. The same promise goes to `ctx.waitUntil`, so with `durable_object_io_tasks_prevent_eviction`
+   * the object stays in memory until the task settles, whether or not the caller is still connected.
+   */
+  changeBaseCurrency(input: ChangeBaseCurrencyInput): Promise<ChangeBaseCurrencyResult> {
+    const task = this.#serial(() => changeBaseCurrency(getDb(this.env.DB), this.env.DB, this.#userId(), input));
+    this.ctx.waitUntil(task);
+    return task;
+  }
+
+  /**
    * Sets an account's credit limit, priced in the base currency that is current when the write runs, and any other
    * `fields` in the same update.
    */
@@ -151,7 +172,7 @@ export class LedgerDO extends DurableObject<Bindings> {
   /**
    * Edits a transaction, its payee and its tags in one atomic batch. Ownership is checked and a new amount, day or
    * currency is priced here, inside the queue, unless `refAmount` is sent. A new amount is refused while the
-   * transaction has splits, which add up to the old one.
+   * transaction has splits, which add up to the old one. `isPlanned: true` on a real transaction is refused.
    */
   updateTransaction(input: WithoutUser<Omit<UpdateTransactionInput, 'price'>>): Promise<UpdateTransactionResult> {
     return this.#serial(async () => {
@@ -162,11 +183,16 @@ export class LedgerDO extends DurableObject<Bindings> {
       await assertOwnTags(db, userId, input.tagIds);
       if (input.amount !== undefined && (await hasSplits(db, userId, input.id)))
         return { ok: false, error: 'transaction_has_splits' };
-      await updateTransaction(this.env.DB, {
-        ...input,
-        userId,
-        price: (p) => computeRefAmount(db, { userId, ...p }),
-      });
+      try {
+        await updateTransaction(this.env.DB, {
+          ...input,
+          userId,
+          price: (p) => computeRefAmount(db, { userId, ...p }),
+        });
+      } catch (err) {
+        if (err instanceof PlannedFlipError) return { ok: false, error: 'planned_flip_not_allowed' };
+        throw err;
+      }
       return { ok: true };
     });
   }
@@ -362,6 +388,43 @@ export class LedgerDO extends DurableObject<Bindings> {
       }
       const accounts = backup.tables.find((table) => table.key === 'accounts')?.rows ?? [];
       for (const { id } of accounts) await rebuildBalances(this.env.DB, { accountId: id as string, userId });
+      return { ok: true };
+    });
+  }
+
+  /** Updates an account's metadata (never balances or the credit limit); false when the account is not the user's. */
+  updateAccountFields(accountId: string, fields: AccountFields): Promise<boolean> {
+    return this.#serial(async () => {
+      const a = schema.accounts;
+      const updated = await getDb(this.env.DB)
+        .update(a)
+        .set({ ...fields, updatedAt: new Date() })
+        .where(and(eq(a.id, accountId), eq(a.userId, this.#userId())))
+        .returning({ id: a.id });
+      return updated.length > 0;
+    });
+  }
+
+  /** Deletes an account that has no transaction, trashed ones included; others are archived instead. */
+  removeAccount(accountId: string): Promise<RemoveAccountResult> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const db = getDb(this.env.DB);
+      const a = schema.accounts;
+      const t = schema.transactions;
+      const [account] = await db
+        .select({ id: a.id })
+        .from(a)
+        .where(and(eq(a.id, accountId), eq(a.userId, userId)));
+      if (!account) return { ok: false, error: 'not_found' };
+
+      const [{ total } = { total: 0 }] = await db
+        .select({ total: count() })
+        .from(t)
+        .where(and(eq(t.accountId, accountId), eq(t.userId, userId)));
+      if (total > 0) return { ok: false, error: 'account_has_transactions', count: total };
+
+      await db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId)));
       return { ok: true };
     });
   }

@@ -1,8 +1,9 @@
-import { Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Clock, EyeOff, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { AMOUNT_COLUMN, Money } from '~/components/money';
 import { RowActions, type RowAction } from '~/components/row-actions';
+import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
@@ -82,6 +83,8 @@ interface Props {
   };
   /** Fetches the next page; injectable so the component can be tested without a server. */
   loadPage?: (input: TransactionFilters & { cursor: string }) => Promise<TransactionPageDto>;
+  /** Called with every row loaded so far, again after each "Load more", so the page can total the ticked rows. */
+  onItemsChange?: (items: TransactionDto[]) => void;
 }
 
 export function TransactionsTable({
@@ -98,6 +101,7 @@ export function TransactionsTable({
   emptyText = 'No transactions yet.',
   selection,
   loadPage = (data) => listTransactionsFn({ data }),
+  onItemsChange,
 }: Props) {
   const amountsHidden = useAmountsHidden();
   const [items, setItems] = useState(initialPage.items);
@@ -108,6 +112,7 @@ export function TransactionsTable({
   const payeeNames = new Map(payees.map((payee) => [payee.id, payee.name]));
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const selectable = items.filter((t) => !t.transferId);
+  useEffect(() => onItemsChange?.(items), [items, onItemsChange]);
   const hasActions = Boolean(onEdit || onTrash || onRestore || onDeleteTransfer);
   const at = selection ? 1 : 0;
 
@@ -234,11 +239,33 @@ export function TransactionsTable({
                   <span className="hidden @max-3xl:inline"> · {account}</span>
                 </TableCell>
                 <TableCell
-                  className={cn(LIST_CELL, 'truncate @max-3xl:min-h-5', LIST_PLACE.description[at])}
+                  className={cn(LIST_CELL, 'min-w-0 @max-3xl:min-h-5', LIST_PLACE.description[at])}
                   title={[title, detail].filter(Boolean).join(' · ') || undefined}
                 >
-                  {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
-                  <span className="font-medium">{title}</span>
+                  {/* In the narrow list column the markers wrap under the title instead of being clipped. */}
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                    <span className="max-w-full min-w-0 truncate">
+                      {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
+                      <span className="font-medium">{title}</span>
+                    </span>
+                    {/* Markers carry text, never colour alone: the badge shows it, the icon has it for assistive technology. */}
+                    {(transaction.isPlanned || transaction.excludeFromStats) && (
+                      <span className="flex max-w-full shrink-0 flex-wrap items-center gap-x-2">
+                        {transaction.isPlanned && (
+                          <Badge variant="outline">
+                            <Clock aria-hidden />
+                            Planned
+                          </Badge>
+                        )}
+                        {transaction.excludeFromStats && (
+                          <span className="inline-flex text-muted-foreground" title="Excluded from statistics">
+                            <EyeOff aria-hidden className="size-4" />
+                            <span className="sr-only">Excluded from statistics</span>
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </div>
                   {detail && <span className="block truncate text-caption text-muted-foreground">{detail}</span>}
                 </TableCell>
                 <TableCell className={cn('truncate', LIST_HIDDEN)} title={account}>

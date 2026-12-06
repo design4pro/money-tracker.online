@@ -1,12 +1,13 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeftRight, Plus, SlidersHorizontal } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActiveFilters, describeFilters } from '~/components/active-filters';
 import { BulkActions } from '~/components/bulk-actions';
 import { useEditTransfer } from '~/components/edit-transfer-dialog';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
 import { useAmountsHidden } from '~/components/hide-amounts';
+import { ListSummaryLine, summaryOfSelected } from '~/components/list-summary';
 import { useNewTransaction } from '~/components/new-transaction-dialog';
 import { ConfirmDialog } from '~/components/row-actions';
 import { SplitsEditor } from '~/components/splits-editor';
@@ -18,7 +19,15 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { apiSend } from '~/lib/api-client';
 import { deleteTransferTitle, listedAsCrossCurrency } from '~/lib/transfers';
-import { listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn, listTransactionsFn } from '~/server/api';
+import {
+  getSettingsFn,
+  getTransactionSummaryFn,
+  listAccountsFn,
+  listCategoriesFn,
+  listPayeesFn,
+  listTagsFn,
+  listTransactionsFn,
+} from '~/server/api';
 
 import type { TransactionDto, TransactionFilters } from '@mt/shared';
 
@@ -56,22 +65,29 @@ export const Route = createFileRoute('/_app/transactions')({
   validateSearch: (search: Record<string, unknown>): TransactionFilters => parseFilters(search),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [accounts, categories, tags, payees, page] = await Promise.all([
+    const [accounts, categories, tags, payees, page, summary, baseCurrencyCode] = await Promise.all([
       listAccountsFn(),
       listCategoriesFn(),
       listTagsFn(),
       listPayeesFn(),
       listTransactionsFn({ data: deps }),
+      // The trash has no totals.
+      deps.trashed ? null : getTransactionSummaryFn({ data: deps }),
+      // Without a base currency there is nothing to total in.
+      getSettingsFn().then(
+        (settings) => settings.baseCurrencyCode,
+        () => null,
+      ),
     ]);
     // `loadedAt` resets the table's "load more" state whenever the data is reloaded.
-    return { accounts, categories, tags, payees, page, loadedAt: Date.now() };
+    return { accounts, categories, tags, payees, page, summary, baseCurrencyCode, loadedAt: Date.now() };
   },
   head: () => ({ meta: [{ title: 'Transactions - money-tracker.online' }] }),
   component: TransactionsPage,
 });
 
 function TransactionsPage() {
-  const { accounts, categories, tags, payees, page, loadedAt } = Route.useLoaderData();
+  const { accounts, categories, tags, payees, page, summary, baseCurrencyCode, loadedAt } = Route.useLoaderData();
   const filters = Route.useSearch();
   const { trashed } = filters;
   const navigate = Route.useNavigate();
@@ -86,11 +102,18 @@ function TransactionsPage() {
   const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // Every row the table has loaded, so the totals of the ticked rows can be computed here.
+  const [loadedItems, setLoadedItems] = useState(page.items);
   const addTransaction = useNewTransaction();
   const noAccounts = !trashed && accounts.length === 0;
 
   // Ticked rows belong to the data they were ticked in: a reload or another view clears them.
   useEffect(() => setSelected(new Set()), [loadedAt]);
+
+  const selectionSummary = useMemo(
+    () => (selected.size > 0 ? summaryOfSelected(loadedItems, selected, filters, categories) : null),
+    [loadedItems, selected, filters, categories],
+  );
 
   const chips = describeFilters(filters, { accounts, categories, tags, payees });
 
@@ -199,6 +222,13 @@ function TransactionsPage() {
             categories={categories}
             onDone={refresh}
           />
+          {!trashed && baseCurrencyCode && (selectionSummary ?? summary) && (
+            <ListSummaryLine
+              summary={(selectionSummary ?? summary)!}
+              currency={baseCurrencyCode}
+              selected={selectionSummary !== null}
+            />
+          )}
           {/* Keyed by the view and the load time so "load more" state resets when either changes. */}
           <TransactionsTable
             key={`${JSON.stringify(filters)}-${loadedAt}`}
@@ -207,6 +237,7 @@ function TransactionsPage() {
             tags={tags}
             payees={payees}
             initialPage={page}
+            onItemsChange={setLoadedItems}
             filters={filters}
             onEdit={trashed ? undefined : edit}
             onTrash={trashed ? undefined : (t) => move(t, 'trash')}

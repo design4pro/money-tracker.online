@@ -95,11 +95,103 @@ describe('currencies and settings', () => {
   });
 
   it('stores the base currency per user', async () => {
-    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: null, currencyCodes: [] });
+    expect((await alice.json('/api/settings')).body).toEqual({
+      baseCurrencyCode: null,
+      currencyCodes: [],
+      includeCreditLimitInStats: false,
+    });
     expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } })).status).toBe(200);
-    expect((await alice.json('/api/settings')).body).toEqual({ baseCurrencyCode: 'PLN', currencyCodes: [] });
-    expect((await bob.json('/api/settings')).body).toEqual({ baseCurrencyCode: null, currencyCodes: [] });
+    expect((await alice.json('/api/settings')).body).toEqual({
+      baseCurrencyCode: 'PLN',
+      currencyCodes: [],
+      includeCreditLimitInStats: false,
+    });
+    expect((await bob.json('/api/settings')).body).toEqual({
+      baseCurrencyCode: null,
+      currencyCodes: [],
+      includeCreditLimitInStats: false,
+    });
     expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'ZZZ' } })).status).toBe(422);
+  });
+
+  it('answers a base currency change with the revalue counts and keeps the setting when it fails', async () => {
+    const put = (body: Record<string, unknown>) => alice.json('/api/settings', { method: 'PUT', body });
+    expect((await put({ baseCurrencyCode: 'PLN' })).body).toEqual({ baseCurrencyCode: 'PLN', accounts: 0, skipped: 0 });
+    await env.DB.prepare(
+      "CREATE TRIGGER fail_revalue BEFORE UPDATE ON accounts BEGIN SELECT RAISE(ABORT, 'forced'); END",
+    ).run();
+    await env.DB.prepare(
+      "INSERT INTO accounts (id, user_id, name, currency_code) VALUES ('fa', (SELECT id FROM user WHERE email = ?), 'x', 'USD')",
+    )
+      .bind('alice@example.com')
+      .run();
+    try {
+      const failed = await put({ baseCurrencyCode: 'USD' });
+      expect(failed.status).toBe(500);
+      expect(failed.body).toEqual({ error: 'revalue_failed' });
+    } finally {
+      await env.DB.prepare('DROP TRIGGER fail_revalue').run();
+    }
+    expect((await alice.json('/api/settings')).body).toMatchObject({ baseCurrencyCode: 'USD' });
+    expect((await put({ baseCurrencyCode: 'USD' })).status).toBe(200);
+  });
+
+  it('refuses a base currency change while a budget amount exists unless asked to clear it', async () => {
+    const put = (body: Record<string, unknown>) => alice.json('/api/settings', { method: 'PUT', body });
+    await put({ baseCurrencyCode: 'USD' });
+    const line = await alice.json<{ id: string }>('/api/budget/lines', {
+      method: 'POST',
+      body: { name: 'Food', categoryIds: [] },
+    });
+    const { body: budget } = await alice.json<{ month: string }>('/api/budget');
+    await alice.json(`/api/budget/lines/${line.body.id}/assignments/${budget.month}`, {
+      method: 'PUT',
+      body: { amount: '40' },
+    });
+
+    const locked = await put({ baseCurrencyCode: 'PLN' });
+    expect(locked.status).toBe(409);
+    expect(locked.body).toEqual({ error: 'base_currency_locked_by_budget', count: 1 });
+    expect((await alice.json('/api/settings')).body).toMatchObject({ baseCurrencyCode: 'USD' });
+    // Saving the same currency is never refused.
+    expect((await put({ baseCurrencyCode: 'USD' })).status).toBe(200);
+
+    const cleared = await put({ baseCurrencyCode: 'PLN', clearBudgetAmounts: true });
+    expect(cleared.status).toBe(200);
+    const assignments = await env.DB.prepare('SELECT COUNT(*) n FROM budget_assignments').first<{ n: number }>();
+    expect(assignments!.n).toBe(0);
+    const lines = await env.DB.prepare('SELECT COUNT(*) n FROM budget_lines').first<{ n: number }>();
+    expect(lines!.n).toBe(1);
+  });
+
+  it('stores whether credit limits are subtracted per user without touching the base currency', async () => {
+    const patch = (client: Client, body: Record<string, unknown>) =>
+      client.json('/api/settings', { method: 'PATCH', body });
+    // A first save creates the row, with no base currency chosen yet.
+    expect((await patch(alice, { includeCreditLimitInStats: true })).status).toBe(200);
+    expect((await alice.json('/api/settings')).body).toEqual({
+      baseCurrencyCode: null,
+      currencyCodes: [],
+      includeCreditLimitInStats: true,
+    });
+    await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } });
+    expect((await alice.json('/api/settings')).body).toMatchObject({
+      baseCurrencyCode: 'PLN',
+      includeCreditLimitInStats: true,
+    });
+    // The flag changes alone: the base currency stays, and an empty body changes nothing.
+    await patch(alice, { includeCreditLimitInStats: false });
+    expect((await alice.json('/api/settings')).body).toMatchObject({
+      baseCurrencyCode: 'PLN',
+      includeCreditLimitInStats: false,
+    });
+    await patch(alice, { includeCreditLimitInStats: true });
+    expect((await patch(alice, {})).status).toBe(200);
+    expect((await alice.json('/api/settings')).body).toMatchObject({ includeCreditLimitInStats: true });
+    expect((await bob.json('/api/settings')).body).toMatchObject({ includeCreditLimitInStats: false });
+    expect((await patch(alice, { includeCreditLimitInStats: 'yes' })).status).toBe(422);
+    expect((await patch(alice, { baseCurrencyCode: 'EUR' })).status).toBe(200);
+    expect((await alice.json('/api/settings')).body).toMatchObject({ baseCurrencyCode: 'PLN' });
   });
 });
 
@@ -478,6 +570,57 @@ describe('transactions', () => {
     }
     expect((await alice.json(`/api/accounts/${mine.id}`)).body.currentBalance).toBe('100');
     expect((await bob.json(`/api/accounts/${theirs.id}`)).body.currentBalance).toBe('100');
+  });
+
+  it('stores excludeFromStats without moving the balance and flips it both ways', async () => {
+    const account = await createAccount(alice);
+    const tx = (
+      await alice.json('/api/transactions', { body: { ...expense(account.id, '30'), excludeFromStats: true } })
+    ).body;
+    expect(tx.excludeFromStats).toBe(true);
+    const listed = (await alice.json<{ items: { id: string; excludeFromStats: boolean }[] }>('/api/transactions')).body
+      .items;
+    expect(listed.find((t) => t.id === tx.id)?.excludeFromStats).toBe(true);
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('70');
+
+    const off = await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { excludeFromStats: false } });
+    expect(off.body.excludeFromStats).toBe(false);
+    const on = await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { excludeFromStats: true } });
+    expect(on.body.excludeFromStats).toBe(true);
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('70');
+    expect((await alice.json('/api/transactions', { body: expense(account.id, '1') })).body.excludeFromStats).toBe(
+      false,
+    );
+  });
+
+  it('confirms a planned transaction with a future date: it moves the balance once confirmed', async () => {
+    const account = await createAccount(alice);
+    const planned = (await alice.json('/api/transactions', { body: { ...expense(account.id, '40'), isPlanned: true } }))
+      .body;
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('100');
+    const now = new Date().toISOString();
+    const res = await alice.json(`/api/transactions/${planned.id}`, {
+      method: 'PATCH',
+      body: { isPlanned: false, time: now },
+    });
+    expect(res.body).toMatchObject({ isPlanned: false, time: now });
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('60');
+  });
+
+  it('refuses to make a real transaction planned again: 422, balance and row unchanged', async () => {
+    const account = await createAccount(alice);
+    const tx = (await alice.json('/api/transactions', { body: expense(account.id, '40') })).body;
+    const res = await alice.json(`/api/transactions/${tx.id}`, {
+      method: 'PATCH',
+      body: { isPlanned: true, note: 'changed' },
+    });
+    expect(res).toMatchObject({ status: 422, body: { error: 'planned_flip_not_allowed' } });
+    expect((await alice.json(`/api/accounts/${account.id}`)).body.currentBalance).toBe('60');
+    expect((await alice.json('/api/transactions')).body.items).toMatchObject([
+      { id: tx.id, isPlanned: false, note: tx.note, updatedAt: tx.updatedAt },
+    ]);
+    const same = await alice.json(`/api/transactions/${tx.id}`, { method: 'PATCH', body: { isPlanned: false } });
+    expect(same.status).toBe(200);
   });
 
   it('trashes and restores, with the trash listed separately', async () => {
@@ -1037,6 +1180,129 @@ describe('transaction filters', () => {
     );
     expect(second.body.items).toHaveLength(1);
     expect(second.body.nextCursor).toBeNull();
+  });
+});
+
+describe('transaction list summary', () => {
+  type Summary = { count: number; income: string; expense: string; net: string; transfers: string };
+  const summary = async (query = '') => (await alice.json<Summary>(`/api/transactions/summary${query}`)).body;
+
+  it('sums every row the list matches, over all pages, with planned and excluded rows counted', async () => {
+    const account = await createAccount(alice);
+    const add = (amount: string, extra: Record<string, unknown> = {}, time = '2026-01-10T12:00:00.000Z') =>
+      alice.json('/api/transactions', { body: { ...expense(account.id, amount, time), ...extra } });
+    await add('0.1');
+    await add('0.2', {}, '2026-01-11T12:00:00.000Z');
+    await add('1000', { type: 'income' }, '2026-01-12T12:00:00.000Z');
+    await add('300', { isPlanned: true }, '2026-03-01T12:00:00.000Z');
+    await add('5', { excludeFromStats: true }, '2026-01-13T12:00:00.000Z');
+
+    const all = await summary();
+    expect(all).toEqual({ count: 5, income: '1000', expense: '305.3', net: '694.7', transfers: '0' });
+
+    // The same rows, read page by page.
+    const first = (await alice.json<{ items: unknown[]; nextCursor: string }>('/api/transactions?limit=2')).body;
+    const second = (
+      await alice.json<{ items: unknown[]; nextCursor: string | null }>(
+        `/api/transactions?limit=10&cursor=${encodeURIComponent(first.nextCursor)}`,
+      )
+    ).body;
+    expect(first.items.length + second.items.length).toBe(all.count);
+  });
+
+  it('counts rows of an account excluded from statistics', async () => {
+    const hidden = await createAccount(alice, { name: 'Hidden', excludeFromStats: true });
+    await alice.json('/api/transactions', { body: expense(hidden.id, '7') });
+    expect(await summary()).toMatchObject({ count: 1, expense: '7' });
+  });
+
+  it('applies the list filters', async () => {
+    const account = await createAccount(alice);
+    const other = await createAccount(alice, { name: 'Other' });
+    const add = (accountId: string, amount: string, time: string, extra: Record<string, unknown> = {}) =>
+      alice.json('/api/transactions', { body: { ...expense(accountId, amount, time), ...extra } });
+    await add(account.id, '5', '2026-01-05T10:00:00.000Z', { note: 'bread' });
+    await add(account.id, '12.50', '2026-01-10T10:00:00.000Z', { note: 'lunch' });
+    await add(other.id, '3', '2026-02-01T10:00:00.000Z', { note: 'bus' });
+    await add(account.id, '1000', '2026-02-02T10:00:00.000Z', { type: 'income', note: 'salary' });
+
+    expect(await summary(`?accountId=${other.id}`)).toMatchObject({ count: 1, expense: '3', income: '0' });
+    expect(await summary('?type=income')).toMatchObject({ count: 1, income: '1000', expense: '0' });
+    expect(await summary('?from=2026-01-10T00:00:00.000Z&to=2026-02-01T23:59:59.999Z')).toMatchObject({
+      count: 2,
+      expense: '15.5',
+    });
+    expect(await summary('?q=LUNCH')).toMatchObject({ count: 1, expense: '12.5' });
+    expect(await summary('?minAmount=5&maxAmount=12.5&type=expense')).toMatchObject({ count: 2, expense: '17.5' });
+  });
+
+  it('ignores a cursor and a limit', async () => {
+    const account = await createAccount(alice);
+    for (const amount of ['1', '2', '3']) await alice.json('/api/transactions', { body: expense(account.id, amount) });
+    expect(await summary('?limit=1&cursor=0:zzz')).toMatchObject({ count: 3, expense: '6' });
+  });
+
+  it('counts a transfer once, as a transfer, never as income or expense', async () => {
+    const from = await createAccount(alice);
+    const to = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: from.id,
+        toAccountId: to.id,
+        fromAmount: '25',
+        toAmount: '25',
+        refAmount: '25',
+        time: '2026-01-10T12:00:00.000Z',
+      },
+    });
+    await alice.json('/api/transactions', { body: expense(from.id, '4') });
+
+    expect(await summary()).toEqual({ count: 2, income: '0', expense: '4', net: '-4', transfers: '25' });
+    // One account sees one leg of it.
+    expect(await summary(`?accountId=${to.id}`)).toEqual({
+      count: 1,
+      income: '0',
+      expense: '0',
+      net: '0',
+      transfers: '25',
+    });
+  });
+
+  it('counts only the share of a split transaction that is in the filtered category', async () => {
+    const account = await createAccount(alice);
+    const food = (await alice.json('/api/categories', { body: { name: 'Food', color: '#ff0000' } })).body;
+    const home = (await alice.json('/api/categories', { body: { name: 'Home', color: '#00ff00' } })).body;
+    const tx = (
+      await alice.json('/api/transactions', {
+        body: { ...expense(account.id, '100'), refAmount: '50' },
+      })
+    ).body;
+    await alice.json(`/api/transactions/${tx.id}/splits`, {
+      method: 'PUT',
+      body: {
+        splits: [
+          { categoryId: food.id, amount: '60' },
+          { categoryId: home.id, amount: '40' },
+        ],
+      },
+    });
+
+    expect(await summary()).toMatchObject({ count: 1, expense: '50' });
+    expect(await summary(`?categoryId=${food.id}`)).toMatchObject({ count: 1, expense: '30', net: '-30' });
+    expect(await summary(`?categoryId=${home.id}`)).toMatchObject({ count: 1, expense: '20' });
+  });
+
+  it('has no totals for the trash', async () => {
+    const account = await createAccount(alice);
+    await alice.json('/api/transactions', { body: expense(account.id, '1') });
+    expect((await alice.json('/api/transactions/summary?trashed=true')).status).toBe(422);
+  });
+
+  it("sums only the signed-in user's rows and rejects malformed filters", async () => {
+    const theirs = await createAccount(bob);
+    await bob.json('/api/transactions', { body: expense(theirs.id, '9') });
+    expect(await summary()).toEqual({ count: 0, income: '0', expense: '0', net: '0', transfers: '0' });
+    expect((await alice.json('/api/transactions/summary?from=yesterday')).status).toBe(422);
   });
 });
 
@@ -2450,6 +2716,36 @@ describe('analytics', () => {
     expect(result.totals).toMatchObject({ income: '0', expense: '16' });
     // The hidden account's 100 less 32 is not part of the net worth either.
     expect(result.netWorth).toBe(String(100 - 4 - 8 - 16 + 8));
+  });
+
+  it('subtracts credit limits from the net worth and its trend when the setting is on', async () => {
+    const card = await createAccount(alice, {
+      name: 'Card',
+      category: 'credit-card',
+      initialBalance: '1200',
+      creditLimit: '1000',
+    });
+    // No limit, so it keeps its balance.
+    const wallet = await createAccount(alice, { name: 'Wallet', initialBalance: '100' });
+    await post(alice, income(wallet.id, '50', '2026-02-10T12:00:00.000Z'));
+    await post(alice, expense(card.id, '100', '2026-03-05T12:00:00.000Z'));
+    const trend = async () => (await overview(alice, '?month=2026-03&months=3')).netWorthTrend;
+
+    const off = await overview(alice, '?month=2026-03&months=3');
+    expect(off.netWorth).toBe('1250');
+
+    await alice.json('/api/settings', { method: 'PATCH', body: { includeCreditLimitInStats: true } });
+    const on = await overview(alice, '?month=2026-03&months=3');
+    // 1100 on the card less its 1000 limit, plus 150 in the wallet.
+    expect(on.netWorth).toBe('250');
+    // The current limit comes off on every day an account counts; the card has no history before March.
+    expect(await trend()).toEqual([
+      { month: '2026-01', netWorth: '0' },
+      { month: '2026-02', netWorth: '150' },
+      { month: '2026-03', netWorth: '250' },
+    ]);
+    // Income and expense do not move.
+    expect(on.totals).toEqual(off.totals);
   });
 
   it('keeps every user to their own data and validates the query', async () => {

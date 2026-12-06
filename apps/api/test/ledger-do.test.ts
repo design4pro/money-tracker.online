@@ -158,6 +158,52 @@ describe('LedgerDO', () => {
     expect(edited.results.map((row) => row.r)).toEqual(['72', '72']);
   });
 
+  describe('account delete and metadata', () => {
+    const row = (id: string) =>
+      db.prepare('SELECT name, status FROM accounts WHERE id = ?').bind(id).first<{ name: string; status: string }>();
+
+    it('deletes an account only after a revaluation queued before it has run', async () => {
+      await seedAccount('a', 'alice', '0');
+      await db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'PLN')").run();
+      const ledger = env.LEDGER.getByName('alice');
+      const [revalued, removed] = await Promise.all([ledger.revalue(), ledger.removeAccount('a')]);
+      expect(revalued.accounts).toBe(1);
+      expect(removed).toEqual({ ok: true });
+      expect(await row('a')).toBeNull();
+    });
+
+    it('refuses an account with transactions, trashed ones included, and reports the count', async () => {
+      await seedAccount('a', 'alice', '0');
+      const ledger = env.LEDGER.getByName('alice');
+      const id = await ledger.createTransaction({
+        accountId: 'a',
+        type: 'income',
+        amount: '1',
+        refAmount: '1',
+        time: day,
+      });
+      await ledger.trashTransaction(id);
+      expect(await ledger.removeAccount('a')).toEqual({ ok: false, error: 'account_has_transactions', count: 1 });
+      expect(await row('a')).not.toBeNull();
+    });
+
+    it("does not delete another user's account", async () => {
+      await seedAccount('bobs', 'bob', '0');
+      expect(await env.LEDGER.getByName('alice').removeAccount('bobs')).toEqual({ ok: false, error: 'not_found' });
+      expect(await row('bobs')).not.toBeNull();
+    });
+
+    it('updates metadata in the queue and reports a missing or foreign account', async () => {
+      await seedAccount('a', 'alice', '0');
+      await seedAccount('bobs', 'bob', '0');
+      const ledger = env.LEDGER.getByName('alice');
+      expect(await ledger.updateAccountFields('a', { name: 'Renamed', status: 'archived' })).toBe(true);
+      expect(await row('a')).toEqual({ name: 'Renamed', status: 'archived' });
+      expect(await ledger.updateAccountFields('bobs', { name: 'x' })).toBe(false);
+      expect(await row('bobs')).toMatchObject({ name: 'acc' });
+    });
+  });
+
   describe('credit limit', () => {
     const limits = (id: string) =>
       db
@@ -621,6 +667,133 @@ describe('LedgerDO', () => {
       const ledger = env.LEDGER.getByName('alice');
       expect(await ledger.restoreBackup(backup())).toEqual({ ok: false, error: 'restore_conflict' });
       expect(await names()).toEqual(['x']);
+    });
+  });
+  describe('changing the base currency', () => {
+    const setting = () =>
+      db.prepare("SELECT base_currency_code c FROM user_settings WHERE user_id = 'alice'").first<{ c: string }>();
+    const refOf = async (id: string) =>
+      (await db.prepare('SELECT ref_amount r FROM transactions WHERE id = ?').bind(id).first<{ r: string }>())!.r;
+    const rates = () =>
+      db
+        .prepare(
+          `INSERT INTO exchange_rates (base_code, quote_code, date, rate)
+         VALUES ('EUR', 'USD', '2026-01-10', '1.25'), ('EUR', 'PLN', '2026-01-10', '4.5')`,
+        )
+        .run();
+    const seedBudget = () =>
+      db.batch([
+        db.prepare("INSERT INTO budget_lines (id, user_id, name, carry) VALUES ('l1', 'alice', 'Food', 'none')"),
+        db.prepare("INSERT INTO budget_lines (id, user_id, name, carry) VALUES ('l2', 'bob', 'Theirs', 'none')"),
+        db.prepare(
+          "INSERT INTO budget_assignments (line_id, month, amount) VALUES ('l1', '2026-01', '50'), ('l1', '2026-02', '60'), ('l2', '2026-01', '5')",
+        ),
+      ]);
+    const assignments = async (userId: string) =>
+      (await db
+        .prepare(
+          'SELECT COUNT(*) n FROM budget_assignments a JOIN budget_lines l ON l.id = a.line_id WHERE l.user_id = ?',
+        )
+        .bind(userId)
+        .first<{ n: number }>())!.n;
+
+    beforeEach(async () => {
+      await db.batch([
+        db.prepare('DELETE FROM budget_assignments'),
+        db.prepare('DELETE FROM budget_lines'),
+        db.prepare('DROP TRIGGER IF EXISTS fail_revalue'),
+      ]);
+    });
+
+    it('saves the currency, revalues every account and reports the counts', async () => {
+      await rates();
+      await seedAccount('a', 'alice', '100');
+      const result = await env.LEDGER.getByName('alice').changeBaseCurrency({ baseCurrencyCode: 'PLN' });
+      expect(result).toEqual({ ok: true, baseCurrencyCode: 'PLN', accounts: 1, skipped: 0 });
+      expect(await setting()).toEqual({ c: 'PLN' });
+    });
+
+    it('prices a write sent during the change in the new base currency', async () => {
+      await rates();
+      await seedAccount('a', 'alice', '100');
+      const ledger = env.LEDGER.getByName('alice');
+      await ledger.changeBaseCurrency({ baseCurrencyCode: 'USD' });
+      const [, id] = await Promise.all([
+        ledger.changeBaseCurrency({ baseCurrencyCode: 'PLN' }),
+        ledger.createTransaction({ accountId: 'a', type: 'expense', amount: '10', time: day }),
+      ]);
+      expect(await refOf(id)).toBe('36');
+    });
+
+    it('counts a value without a rate as skipped and keeps its old value', async () => {
+      await db.prepare("INSERT INTO currencies (code, name, decimals) VALUES ('JPY', 'Yen', 0)").run();
+      await seedAccount('a', 'alice', '100');
+      const result = await env.LEDGER.getByName('alice').changeBaseCurrency({ baseCurrencyCode: 'JPY' });
+      expect(result).toMatchObject({ ok: true, baseCurrencyCode: 'JPY' });
+      expect((result as { skipped: number }).skipped).toBeGreaterThan(0);
+    });
+
+    it('refuses a different currency while a budget amount exists, and saves nothing', async () => {
+      await seedAccount('a', 'alice', '0');
+      await seedBudget();
+      await db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'USD')").run();
+      const result = await env.LEDGER.getByName('alice').changeBaseCurrency({ baseCurrencyCode: 'PLN' });
+      expect(result).toEqual({ ok: false, error: 'base_currency_locked_by_budget', count: 2 });
+      expect(await setting()).toEqual({ c: 'USD' });
+      expect(await assignments('alice')).toBe(2);
+    });
+
+    it('never refuses the stored currency, so a retry works while budgets exist', async () => {
+      await seedAccount('a', 'alice', '0');
+      await seedBudget();
+      await db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'USD')").run();
+      const result = await env.LEDGER.getByName('alice').changeBaseCurrency({ baseCurrencyCode: 'USD' });
+      expect(result).toMatchObject({ ok: true });
+      expect(await assignments('alice')).toBe(2);
+    });
+
+    it('clears the own budget amounts when asked and keeps lines and categories', async () => {
+      await seedAccount('a', 'alice', '0');
+      await seedBudget();
+      await db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'USD')").run();
+      const result = await env.LEDGER.getByName('alice').changeBaseCurrency({
+        baseCurrencyCode: 'PLN',
+        clearBudgetAmounts: true,
+      });
+      expect(result).toMatchObject({ ok: true, baseCurrencyCode: 'PLN' });
+      expect(await assignments('alice')).toBe(0);
+      expect(await assignments('bob')).toBe(1);
+      const lines = await db
+        .prepare("SELECT COUNT(*) n FROM budget_lines WHERE user_id = 'alice'")
+        .first<{ n: number }>();
+      expect(lines!.n).toBe(1);
+    });
+
+    it('keeps the setting when the revalue fails and finishes it when saved again', async () => {
+      await rates();
+      await seedAccount('a', 'alice', '100');
+      await db.prepare("INSERT INTO user_settings (user_id, base_currency_code) VALUES ('alice', 'USD')").run();
+      await db
+        .prepare("CREATE TRIGGER fail_revalue BEFORE UPDATE ON accounts BEGIN SELECT RAISE(ABORT, 'forced'); END")
+        .run();
+      const ledger = env.LEDGER.getByName('alice');
+      expect(await ledger.changeBaseCurrency({ baseCurrencyCode: 'PLN' })).toEqual({
+        ok: false,
+        error: 'revalue_failed',
+      });
+      expect(await setting()).toEqual({ c: 'PLN' });
+
+      await db.prepare('DROP TRIGGER fail_revalue').run();
+      expect(await ledger.changeBaseCurrency({ baseCurrencyCode: 'PLN' })).toEqual({
+        ok: true,
+        baseCurrencyCode: 'PLN',
+        accounts: 1,
+        skipped: 0,
+      });
+      const account = await db
+        .prepare("SELECT ref_current_balance r FROM accounts WHERE id = 'a'")
+        .first<{ r: string }>();
+      expect(account!.r).toBe('360');
     });
   });
 });

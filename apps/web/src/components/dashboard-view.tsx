@@ -37,6 +37,7 @@ export function DashboardView({
   rules,
   loadedOn,
   months,
+  includeCreditLimit = false,
 }: {
   overview: OverviewDto;
   categories: CategoryDto[];
@@ -52,6 +53,8 @@ export function DashboardView({
   loadedOn: string;
   /** How many months the Cash flow chart covers: 12, or 6 when absent. */
   months?: 12;
+  /** The credit limits are subtracted from balances: credit utilization reads a balance as the credit left. */
+  includeCreditLimit?: boolean;
 }) {
   if (accounts.length === 0) {
     return (
@@ -82,7 +85,9 @@ export function DashboardView({
         recurring: <RecurringWidget rules={rules} accounts={accounts} loadedOn={loadedOn} currency={currency} />,
         budget: <BudgetWidget budget={budget} month={overview.month} />,
         goals: <GoalsWidget goals={goals} />,
-        'credit-utilization': <CreditUtilizationWidget accounts={accounts} currency={currency} />,
+        'credit-utilization': (
+          <CreditUtilizationWidget accounts={accounts} currency={currency} includeCreditLimit={includeCreditLimit} />
+        ),
       }}
     </DashboardGrid>
   );

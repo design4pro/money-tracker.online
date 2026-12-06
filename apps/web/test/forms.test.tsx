@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccountDto, CategoryDto, TransactionDto, TransferDto } from '@mt/shared';
 
@@ -22,6 +22,13 @@ vi.mock('~/lib/api-client', () => ({
     }
   },
 }));
+
+// The runtime zone cannot be switched reliably inside a worker, so tests run in UTC and pick another zone through this seam.
+const zone = vi.hoisted(() => ({ current: 'UTC' }));
+vi.mock('~/lib/local-date', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/lib/local-date')>();
+  return { ...actual, localToday: (timeZone?: string) => actual.localToday(timeZone ?? zone.current) };
+});
 
 import { AccountForm } from '~/components/account-form';
 import { DeleteAccountPanel, EditAccountPanel } from '~/components/account-panels';
@@ -466,6 +473,109 @@ describe('TransactionForm', () => {
   });
 });
 
+describe('TransactionForm planned and excluded toggles', () => {
+  const real = { ...transaction, isPlanned: false, excludeFromStats: false } as TransactionDto;
+  const planned = { ...real, isPlanned: true, time: '2026-06-20T12:00:00.000Z' } as TransactionDto;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
+    apiSend.mockResolvedValue({});
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('offers both toggles off on a new transaction and sends them only when turned on', async () => {
+    render(<TransactionForm accounts={[account]} categories={categories} onDone={vi.fn()} />);
+    expect(screen.getByRole('switch', { name: 'Planned' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Exclude from statistics' })).not.toBeChecked();
+    await userEvent.type(screen.getByLabelText('Amount'), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+    expect(apiSend.mock.calls[0]?.[2]).not.toHaveProperty('isPlanned');
+    expect(apiSend.mock.calls[0]?.[2]).not.toHaveProperty('excludeFromStats');
+
+    await userEvent.clear(screen.getByLabelText('Amount'));
+    await userEvent.type(screen.getByLabelText('Amount'), '7');
+    await userEvent.click(screen.getByRole('switch', { name: 'Planned' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Exclude from statistics' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+    expect(apiSend).toHaveBeenLastCalledWith(
+      'POST',
+      '/api/transactions',
+      expect.objectContaining({ amount: '7', isPlanned: true, excludeFromStats: true }),
+    );
+    // After saving form starts again with both off.
+    expect(screen.getByRole('switch', { name: 'Planned' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Exclude from statistics' })).not.toBeChecked();
+  });
+
+  it('shows neither toggle on a transfer', () => {
+    render(
+      <TransferForm
+        accounts={[account, { ...account, id: 'a2', name: 'Other' }]}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('switch', { name: 'Planned' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Exclude from statistics' })).not.toBeInTheDocument();
+  });
+
+  it('never offers the planned switch on a real transaction and round-trips the exclusion', async () => {
+    render(<TransactionForm accounts={[account]} categories={categories} transaction={real} onDone={vi.fn()} />);
+    expect(screen.queryByRole('switch', { name: 'Planned' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Exclude from statistics' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', { excludeFromStats: true });
+  });
+
+  it('shows an excluded transaction checked and clears the flag', async () => {
+    const excluded = { ...real, excludeFromStats: true } as TransactionDto;
+    render(<TransactionForm accounts={[account]} categories={categories} transaction={excluded} onDone={vi.fn()} />);
+    expect(screen.getByRole('checkbox', { name: 'Exclude from statistics' })).toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Exclude from statistics' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', { excludeFromStats: false });
+  });
+
+  it('confirms a planned transaction with a future date at the current time', async () => {
+    render(<TransactionForm accounts={[account]} categories={categories} transaction={planned} onDone={vi.fn()} />);
+    expect(screen.getByRole('switch', { name: 'Planned' })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('switch', { name: 'Planned' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', {
+      isPlanned: false,
+      time: '2026-06-15T12:00:00.000Z',
+    });
+  });
+
+  it('confirms on the local calendar day, stored as noon UTC, near local midnight outside UTC', async () => {
+    zone.current = 'Europe/Warsaw';
+    try {
+      // 00:30 on 15 June in Warsaw is still 14 June in UTC.
+      vi.setSystemTime(new Date('2026-06-14T22:30:00.000Z'));
+      render(<TransactionForm accounts={[account]} categories={categories} transaction={planned} onDone={vi.fn()} />);
+      await userEvent.click(screen.getByRole('switch', { name: 'Planned' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', {
+        isPlanned: false,
+        time: '2026-06-15T12:00:00.000Z',
+      });
+    } finally {
+      zone.current = 'UTC';
+    }
+  });
+
+  it('keeps the date of a planned transaction in the past when confirming it', async () => {
+    const overdue = { ...planned, time: '2026-06-10T12:00:00.000Z' } as TransactionDto;
+    render(<TransactionForm accounts={[account]} categories={categories} transaction={overdue} onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('switch', { name: 'Planned' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', { isPlanned: false });
+  });
+});
+
 describe('TransactionForm moving to another account', () => {
   const other = { id: 'a2', name: 'Euro', currencyCode: 'EUR' } as AccountDto;
   const wallet = { ...account, currencyCode: 'USD' } as AccountDto;
@@ -525,6 +635,77 @@ describe('BaseCurrencyForm', () => {
     expect(apiSend).toHaveBeenCalledWith('PUT', '/api/settings', { baseCurrencyCode: 'EUR' });
     expect(onSaved).toHaveBeenCalled();
     expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
+  });
+
+  it('stays pending until the change has finished', async () => {
+    let finish: (value: unknown) => void = () => {};
+    apiSend.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={vi.fn()} />);
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    finish({ baseCurrencyCode: 'EUR', accounts: 1, skipped: 0 });
+    await screen.findByRole('status');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('warns when values had no exchange rate', async () => {
+    apiSend.mockResolvedValue({ baseCurrencyCode: 'EUR', accounts: 2, skipped: 3 });
+    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={vi.fn()} />);
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(
+        '3 values had no exchange rate for their day and keep their previous base-currency value.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('asks before clearing budget amounts and resends with the confirmation', async () => {
+    apiSend
+      .mockRejectedValueOnce(new ApiError('conflict', 409, 'base_currency_locked_by_budget', { count: 4 }))
+      .mockResolvedValueOnce({ baseCurrencyCode: 'EUR', accounts: 1, skipped: 0 });
+    const onSaved = vi.fn();
+    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={onSaved} />);
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'Changing the base currency clears all 4 budget amounts. Budget lines and their categories are kept.',
+    );
+    expect(onSaved).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change base currency' }));
+    expect(apiSend).toHaveBeenLastCalledWith('PUT', '/api/settings', {
+      baseCurrencyCode: 'EUR',
+      clearBudgetAmounts: true,
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
+    expect(onSaved).toHaveBeenCalled();
+  });
+
+  it('sends nothing more when the confirmation is cancelled', async () => {
+    apiSend.mockRejectedValueOnce(new ApiError('conflict', 409, 'base_currency_locked_by_budget', { count: 1 }));
+    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={vi.fn()} />);
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(apiSend).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says the currency was saved when the revalue failed, and refreshes the page data', async () => {
+    apiSend.mockRejectedValueOnce(new ApiError('Request failed (500)', 500, 'revalue_failed'));
+    const onSaved = vi.fn();
+    render(<BaseCurrencyForm currencies={currencies} baseCurrencyCode="USD" onSaved={onSaved} />);
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'EUR');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(
+        'Your base currency was saved, but some values were not converted. Save again to finish.',
+      ),
+    ).toBeInTheDocument();
+    expect(onSaved).toHaveBeenCalled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
 
@@ -634,6 +815,46 @@ describe('BulkActions', () => {
     });
     expect(onDone).toHaveBeenCalled();
     expect(await screen.findByRole('status')).toHaveTextContent('2 changed, 1 skipped.');
+  });
+
+  it('sets the typed note on the selected rows', async () => {
+    apiSend.mockResolvedValue({ processed: 2, skipped: [] });
+    render(<BulkActions ids={['a', 'b']} categories={[]} onDone={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Set note' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Note'), 'Holiday');
+    await userEvent.click(screen.getByRole('button', { name: 'Set note' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/transactions/bulk-update', { ids: ['a', 'b'], note: 'Holiday' });
+  });
+
+  it('clears the note with null, whatever is typed', async () => {
+    apiSend.mockResolvedValue({ processed: 1, skipped: [] });
+    render(<BulkActions ids={['a']} categories={[]} onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear note' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/transactions/bulk-update', { ids: ['a'], note: null });
+  });
+
+  it('excludes the selected rows from statistics and includes them again', async () => {
+    apiSend.mockResolvedValue({ processed: 1, skipped: [] });
+    render(<BulkActions ids={['a']} categories={[]} onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Exclude from statistics' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/transactions/bulk-update', {
+      ids: ['a'],
+      excludeFromStats: true,
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Include in statistics' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/transactions/bulk-update', {
+      ids: ['a'],
+      excludeFromStats: false,
+    });
+  });
+
+  it('says why rows were skipped', async () => {
+    apiSend.mockResolvedValue({ processed: 1, skipped: ['x'] });
+    render(<BulkActions ids={['a', 'x']} categories={[]} onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear note' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '1 changed, 1 skipped. Transfers are changed from the transfer itself.',
+    );
   });
 
   it('trashes the selection', async () => {
