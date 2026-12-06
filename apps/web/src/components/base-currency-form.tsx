@@ -2,10 +2,12 @@ import { useId, useState, type FormEvent } from 'react';
 import type { CurrencyOption } from '~/components/account-form';
 import { FormError } from '~/components/form-error';
 import { ConfirmDialog } from '~/components/row-actions';
+import { useBaseCurrencyChange } from '~/components/prototype/base-currency-change';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldLabel } from '~/components/ui/field';
+import { Progress } from '~/components/ui/progress';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { ApiError, apiSend } from '~/lib/api-client';
 
@@ -31,6 +33,8 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
   const [saved, setSaved] = useState(false);
   const [skipped, setSkipped] = useState(0);
   const [pending, setPending] = useState(false);
+  // PROTOTYPE: the fake status, shared with the app-wide alert.
+  const change$ = useBaseCurrencyChange();
   const [clearing, setClearing] = useState<{ code: string; count: number } | null>(null);
 
   async function change(code: string, clearBudgetAmounts: boolean) {
@@ -39,14 +43,9 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
     setSkipped(0);
     setPending(true);
     try {
-      const result = await apiSend<ChangeResult>('PUT', '/api/settings', {
-        baseCurrencyCode: code,
-        ...(clearBudgetAmounts && { clearBudgetAmounts: true }),
-      });
+      // PROTOTYPE: PUT /settings answers 202 with the status; nothing is awaited.
+      change$.start(code);
       setClearing(null);
-      await onSaved();
-      setSkipped(result.skipped ?? 0);
-      setSaved(true);
     } catch (e) {
       const count = lockedBudgetCount(e);
       if (count !== null) {
@@ -65,6 +64,10 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
     }
   }
 
+  const status = change$.status;
+  const running = status?.state === 'running';
+  const failed = status?.state === 'failed';
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void change(String(new FormData(event.currentTarget).get('baseCurrencyCode')), false);
@@ -78,7 +81,7 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
         </CardTitle>
         <CardDescription className="max-w-prose">
           Amounts are mirrored in this currency at the exchange rate of the transaction day. After a change, existing
-          accounts and transactions are re-expressed in the new currency before Save finishes; their own currency
+          accounts and transactions are re-expressed in the new currency in the background, one account at a time; their own currency
           amounts never change.
         </CardDescription>
       </CardHeader>
@@ -86,7 +89,7 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
         <form aria-labelledby={`${id}-title`} onSubmit={handleSubmit} className="grid max-w-md gap-4">
           <Field>
             <FieldLabel htmlFor={`${id}-base`}>Currency</FieldLabel>
-            <NativeSelect id={`${id}-base`} name="baseCurrencyCode" defaultValue={baseCurrencyCode ?? ''} required>
+            <NativeSelect id={`${id}-base`} name="baseCurrencyCode" defaultValue={change$.status?.baseCurrencyCode ?? baseCurrencyCode ?? ''} required>
               <NativeSelectOption value="" disabled>
                 Choose a currency
               </NativeSelectOption>
@@ -97,17 +100,51 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
               ))}
             </NativeSelect>
           </Field>
+          {status && (running || failed) && (
+            <div className="grid gap-2">
+              {running ? (
+                <>
+                  <p className="text-sm">
+                    Converting accounts to {status.baseCurrencyCode}: {status.accountsDone} of {status.accountsTotal}
+                  </p>
+                  <Progress
+                    value={(status.accountsDone / status.accountsTotal) * 100}
+                    aria-label={`Converting accounts to ${status.baseCurrencyCode}`}
+                    aria-valuetext={`${status.accountsDone} of ${status.accountsTotal}`}
+                  />
+                </>
+              ) : (
+                <Alert variant="destructive">
+                  <AlertDescription>
+                    Converting accounts to {status.baseCurrencyCode} stopped at {status.accountsDone} of{' '}
+                    {status.accountsTotal}. {status.error}
+                  </AlertDescription>
+                </Alert>
+              )}
+              <p className="text-sm text-muted-foreground">Totals may be off until every account is converted.</p>
+              {failed && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="justify-self-start"
+                  onClick={() => change$.start(status.baseCurrencyCode)}
+                >
+                  Try again
+                </Button>
+              )}
+            </div>
+          )}
           <FormError message={error} />
           {/* role=status announces the confirmation politely. */}
-          {saved && (
+          {change$.finished && !running && !failed && (
             <p role="status" className="text-sm text-muted-foreground">
               Saved.
             </p>
           )}
-          {skipped > 0 && (
+          {change$.finished && change$.finished.skipped > 0 && !running && !failed && (
             <Alert variant="warning">
               <AlertDescription>
-                {skipped} {skipped === 1 ? 'value' : 'values'} had no exchange rate for their day and keep their
+                {change$.finished?.skipped} {change$.finished?.skipped === 1 ? 'value' : 'values'} had no exchange rate for their day and keep their
                 previous base-currency value.
               </AlertDescription>
             </Alert>

@@ -1,6 +1,11 @@
 import { createFileRoute, Outlet, redirect, type ErrorComponentProps } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  BaseCurrencyChangeAlert,
+  BaseCurrencyChangeProvider,
+  PrototypePanel,
+} from '~/components/prototype/base-currency-change';
 import { AppSidebar } from '~/components/app-sidebar';
 import { BottomNav } from '~/components/bottom-nav';
 import { CommandPalette } from '~/components/command-palette';
@@ -166,18 +171,27 @@ function Shell({
           </div>
         </header>
         <main id="main" tabIndex={-1} className="w-full min-w-0 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
+          <BaseCurrencyChangeAlert />
           <InShell.Provider value={true}>{children}</InShell.Provider>
         </main>
         <BottomNav />
       </SidebarInset>
     </SidebarProvider>
   );
-  if (!data) return <HideAmountsProvider initialHidden={sidebarState.amountsHidden}>{shell}</HideAmountsProvider>;
+  if (!data)
+    return (
+      <HideAmountsProvider initialHidden={sidebarState.amountsHidden}>
+        <BaseCurrencyChangeProvider>{shell}</BaseCurrencyChangeProvider>
+      </HideAmountsProvider>
+    );
   const { accounts, categories, tags, payees } = data;
   return (
     <HideAmountsProvider initialHidden={sidebarState.amountsHidden}>
       <NewTransactionProvider accounts={accounts} categories={categories} tags={tags} payees={payees}>
-        {shell}
+        <BaseCurrencyChangeProvider>
+          {shell}
+          <PrototypePanel />
+        </BaseCurrencyChangeProvider>
       </NewTransactionProvider>
     </HideAmountsProvider>
   );
