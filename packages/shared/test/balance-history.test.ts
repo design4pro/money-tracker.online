@@ -5,7 +5,9 @@ import { balanceHistoryQuery, resolveBalanceHistoryRange } from '../src/balance-
 describe('balanceHistoryQuery', () => {
   it('accepts no params, a range and an account', () => {
     expect(balanceHistoryQuery.safeParse({}).success).toBe(true);
-    expect(balanceHistoryQuery.safeParse({ from: '2026-02-01', to: '2026-02-28', accountId: 'abc' }).success).toBe(true);
+    expect(balanceHistoryQuery.safeParse({ from: '2026-02-01', to: '2026-02-28', accountId: 'abc' }).success).toBe(
+      true,
+    );
     expect(balanceHistoryQuery.safeParse({ from: '2026-01-01', to: '2026-12-31' }).success).toBe(true);
   });
 
