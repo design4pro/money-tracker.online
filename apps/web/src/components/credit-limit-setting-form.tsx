@@ -38,12 +38,12 @@ export function CreditLimitSettingForm({ includeCreditLimit, onSaved }: Props) {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle role="heading" aria-level={2} className="text-lg">
+        <CardTitle id={`${id}-title`} role="heading" aria-level={2} className="text-lg">
           Credit limits
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="grid gap-4">
+        <form aria-labelledby={`${id}-title`} onSubmit={handleSubmit} className="grid gap-4">
           <Field orientation="horizontal" className="max-w-prose">
             <FieldContent>
               <FieldLabel htmlFor={`${id}-subtract`}>Subtract credit limits from balances</FieldLabel>

@@ -27,13 +27,13 @@ test('subtracting credit limits shows own funds in the sidebar and on Accounts, 
   await expect(sidebarCard).toContainText('1,200.00');
 
   await gotoHydrated(page, '/settings');
-  const toggle = page.getByRole('switch', { name: 'Subtract credit limits from balances' });
+  const form = page.getByRole('form', { name: 'Credit limits' });
+  const toggle = form.getByRole('switch', { name: 'Subtract credit limits from balances' });
   await expect(toggle).not.toBeChecked();
   await expect(
-    page.getByText("Turn this on if you enter a credit card's balance as the credit you still have."),
+    form.getByText("Turn this on if you enter a credit card's balance as the credit you still have."),
   ).toBeVisible();
   await toggle.click();
-  const form = page.locator('form').filter({ has: toggle });
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form.getByRole('status')).toHaveText('Saved.');
   expect((await client.get<{ includeCreditLimitInStats: boolean }>('/api/settings')).includeCreditLimitInStats).toBe(

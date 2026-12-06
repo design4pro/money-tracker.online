@@ -39,7 +39,7 @@ export function UserCurrenciesForm({ currencies, selected, onSaved }: Props) {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle role="heading" aria-level={2} className="text-lg">
+        <CardTitle id={`${id}-title`} role="heading" aria-level={2} className="text-lg">
           My currencies
         </CardTitle>
         <CardDescription className="max-w-prose">
@@ -48,7 +48,7 @@ export function UserCurrenciesForm({ currencies, selected, onSaved }: Props) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="grid gap-4">
+        <form aria-labelledby={`${id}-title`} onSubmit={handleSubmit} className="grid gap-4">
           <fieldset className="grid max-w-5xl grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
             <legend className="sr-only">Currencies I use</legend>
             {currencies.map((currency) => (
