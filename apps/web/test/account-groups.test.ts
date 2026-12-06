@@ -192,3 +192,66 @@ describe('shownAccountIds', () => {
     expect(shownAccountIds([], [])).toEqual([]);
   });
 });
+
+describe('groupAccounts with credit limits subtracted', () => {
+  const card = (over: Partial<AccountDto> = {}) =>
+    account({
+      name: 'Card',
+      category: 'credit-card',
+      currentBalance: '1200',
+      refCurrentBalance: '1200',
+      creditLimit: '1000',
+      refCreditLimit: '1000',
+      ...over,
+    });
+
+  it('shows own funds in the rows and the group total', () => {
+    const accounts = [card(), card({ name: 'Visa', currentBalance: '-300', refCurrentBalance: '-300' })];
+    const input = { accounts, baseCurrencyCode: 'PLN', hideZero: false };
+    expect(groupAccounts(input).groups[0]!.total!.amount).toBe('900');
+    const { groups } = groupAccounts({ ...input, includeCreditLimit: true });
+    expect(groups[0]!.accounts.map((a) => [a.name, a.currentBalance])).toEqual([
+      ['Card', '200'],
+      ['Visa', '-1300'],
+    ]);
+    expect(groups[0]!.total).toEqual({ amount: '-1100', currency: 'PLN', approx: false });
+  });
+
+  it('subtracts the base-currency limit from a converted balance, and the limit alone from a single currency', () => {
+    const eur = card({
+      currencyCode: 'EUR',
+      currentBalance: '300',
+      refCurrentBalance: '1290',
+      creditLimit: '250',
+      refCreditLimit: '1075',
+    });
+    const group = (baseCurrencyCode: string | null) =>
+      groupAccounts({ accounts: [eur], baseCurrencyCode, hideZero: false, includeCreditLimit: true }).groups[0]!;
+    expect(group('PLN').total).toEqual({ amount: '215', currency: 'PLN', approx: true });
+    expect(group(null).total).toEqual({ amount: '50', currency: 'EUR', approx: false });
+  });
+
+  it('hides a card whose own funds are zero, and keeps one whose real balance is zero', () => {
+    const accounts = [
+      card({ currentBalance: '1000', refCurrentBalance: '1000' }),
+      card({ name: 'Empty', currentBalance: '0', refCurrentBalance: '0' }),
+    ];
+    const names = (hideZero: boolean, includeCreditLimit: boolean) =>
+      groupAccounts({ accounts, baseCurrencyCode: 'PLN', hideZero, includeCreditLimit }).groups.flatMap((g) =>
+        g.accounts.map((a) => a.name),
+      );
+    expect(names(true, false)).toEqual(['Card']);
+    expect(names(true, true)).toEqual(['Empty']);
+  });
+
+  it('leaves accounts without a limit alone', () => {
+    const wallet = account({ name: 'Wallet', currentBalance: '70', refCurrentBalance: '70' });
+    const { groups } = groupAccounts({
+      accounts: [wallet],
+      baseCurrencyCode: 'PLN',
+      hideZero: false,
+      includeCreditLimit: true,
+    });
+    expect(groups[0]!.accounts[0]!.currentBalance).toBe('70');
+  });
+});

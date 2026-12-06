@@ -462,6 +462,14 @@ describe('CreditUtilizationWidget', () => {
     usd,
   ];
 
+  it('reads balances as the credit still available when credit limits are subtracted', async () => {
+    const own = [card('Card', { currentBalance: '400', refCurrentBalance: '400' }), usd];
+    await page(<CreditUtilizationWidget accounts={own} currency="USD" includeCreditLimit />);
+    const region = screen.getByRole('region', { name: 'Credit utilization' });
+    // 600 of 1,000 in use: the limit less the 400 still available.
+    expect(region).toHaveTextContent('In use now60%');
+  });
+
   it('heads with the share of all limits in use, then the totals and a row per account, most used first', async () => {
     await page(<CreditUtilizationWidget accounts={accounts} currency="USD" />);
     const region = screen.getByRole('region', { name: 'Credit utilization' });

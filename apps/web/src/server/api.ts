@@ -103,7 +103,7 @@ export const listImportBatchesFn = createServerFn({ method: 'GET' }).handler(asy
 
 export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<SettingsDto> => {
   const { data } = await apiGet<SettingsDto>('/api/settings');
-  return data ?? { baseCurrencyCode: null, currencyCodes: [] };
+  return data ?? { baseCurrencyCode: null, currencyCodes: [], includeCreditLimitInStats: false };
 });
 
 export const listTransactionsFn = createServerFn({ method: 'GET' })

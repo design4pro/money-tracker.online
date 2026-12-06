@@ -1,0 +1,1 @@
+ALTER TABLE `user_settings` ADD `include_credit_limit_in_stats` integer DEFAULT false NOT NULL;

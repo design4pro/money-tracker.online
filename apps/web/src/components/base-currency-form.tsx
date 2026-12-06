@@ -39,7 +39,7 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle role="heading" aria-level={2} className="text-lg">
+        <CardTitle id={`${id}-title`} role="heading" aria-level={2} className="text-lg">
           Base currency
         </CardTitle>
         <CardDescription className="max-w-prose">
@@ -49,7 +49,7 @@ export function BaseCurrencyForm({ currencies, baseCurrencyCode, onSaved }: Prop
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="grid max-w-md gap-4">
+        <form aria-labelledby={`${id}-title`} onSubmit={handleSubmit} className="grid max-w-md gap-4">
           <Field>
             <FieldLabel htmlFor={`${id}-base`}>Currency</FieldLabel>
             <NativeSelect id={`${id}-base`} name="baseCurrencyCode" defaultValue={baseCurrencyCode ?? ''} required>
