@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccountDto, CategoryDto, TransactionDto, TransferDto } from '@mt/shared';
 
@@ -463,6 +463,92 @@ describe('TransactionForm', () => {
     expect(onDone).toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalled();
+  });
+});
+
+describe('TransactionForm planned and excluded toggles', () => {
+  const real = { ...transaction, isPlanned: false, excludeFromStats: false } as TransactionDto;
+  const planned = { ...real, isPlanned: true, time: '2026-06-20T12:00:00.000Z' } as TransactionDto;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
+    apiSend.mockResolvedValue({});
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('offers both toggles off on a new transaction and sends them only when turned on', async () => {
+    render(<TransactionForm accounts={[account]} categories={categories} onDone={vi.fn()} />);
+    expect(screen.getByRole('switch', { name: 'Planned' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Exclude from statistics' })).not.toBeChecked();
+    await userEvent.type(screen.getByLabelText('Amount'), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+    expect(apiSend.mock.calls[0]?.[2]).not.toHaveProperty('isPlanned');
+    expect(apiSend.mock.calls[0]?.[2]).not.toHaveProperty('excludeFromStats');
+
+    await userEvent.clear(screen.getByLabelText('Amount'));
+    await userEvent.type(screen.getByLabelText('Amount'), '7');
+    await userEvent.click(screen.getByRole('switch', { name: 'Planned' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Exclude from statistics' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+    expect(apiSend).toHaveBeenLastCalledWith(
+      'POST',
+      '/api/transactions',
+      expect.objectContaining({ amount: '7', isPlanned: true, excludeFromStats: true }),
+    );
+    // After saving form starts again with both off.
+    expect(screen.getByRole('switch', { name: 'Planned' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Exclude from statistics' })).not.toBeChecked();
+  });
+
+  it('shows neither toggle on a transfer', () => {
+    render(
+      <TransferForm
+        accounts={[account, { ...account, id: 'a2', name: 'Other' }]}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('switch', { name: 'Planned' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Exclude from statistics' })).not.toBeInTheDocument();
+  });
+
+  it('never offers the planned switch on a real transaction and round-trips the exclusion', async () => {
+    render(<TransactionForm accounts={[account]} categories={categories} transaction={real} onDone={vi.fn()} />);
+    expect(screen.queryByRole('switch', { name: 'Planned' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Exclude from statistics' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', { excludeFromStats: true });
+  });
+
+  it('shows an excluded transaction checked and clears the flag', async () => {
+    const excluded = { ...real, excludeFromStats: true } as TransactionDto;
+    render(<TransactionForm accounts={[account]} categories={categories} transaction={excluded} onDone={vi.fn()} />);
+    expect(screen.getByRole('checkbox', { name: 'Exclude from statistics' })).toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Exclude from statistics' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', { excludeFromStats: false });
+  });
+
+  it('confirms a planned transaction with a future date at the current time', async () => {
+    render(<TransactionForm accounts={[account]} categories={categories} transaction={planned} onDone={vi.fn()} />);
+    expect(screen.getByRole('switch', { name: 'Planned' })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('switch', { name: 'Planned' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', {
+      isPlanned: false,
+      time: '2026-06-15T12:00:00.000Z',
+    });
+  });
+
+  it('keeps the date of a planned transaction in the past when confirming it', async () => {
+    const overdue = { ...planned, time: '2026-06-10T12:00:00.000Z' } as TransactionDto;
+    render(<TransactionForm accounts={[account]} categories={categories} transaction={overdue} onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('switch', { name: 'Planned' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', { isPlanned: false });
   });
 });
 

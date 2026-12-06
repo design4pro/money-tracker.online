@@ -1,8 +1,9 @@
-import { Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { Clock, EyeOff, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { AMOUNT_COLUMN, Money } from '~/components/money';
 import { RowActions, type RowAction } from '~/components/row-actions';
+import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
@@ -239,6 +240,22 @@ export function TransactionsTable({
                 >
                   {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
                   <span className="font-medium">{title}</span>
+                  {/* Markers carry text, never colour alone: the badge shows it, the icon has it for assistive technology. */}
+                  {transaction.isPlanned && (
+                    <Badge variant="outline" className="ml-2 align-middle">
+                      <Clock aria-hidden />
+                      Planned
+                    </Badge>
+                  )}
+                  {transaction.excludeFromStats && (
+                    <span
+                      className="ml-2 inline-flex align-middle text-muted-foreground"
+                      title="Excluded from statistics"
+                    >
+                      <EyeOff aria-hidden className="size-4" />
+                      <span className="sr-only">Excluded from statistics</span>
+                    </span>
+                  )}
                   {detail && <span className="block truncate text-caption text-muted-foreground">{detail}</span>}
                 </TableCell>
                 <TableCell className={cn('truncate', LIST_HIDDEN)} title={account}>

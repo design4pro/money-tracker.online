@@ -41,6 +41,8 @@ export interface TransactionDto {
   time: string;
   note: string | null;
   isPlanned: boolean;
+  /** The row moves the balance but is left out of statistics. */
+  excludeFromStats: boolean;
   /** Both legs of a transfer share it; such rows are changed through `/transfers/:transferId`. */
   transferId: string | null;
   /** On a transfer leg, the currency of the other leg; null on other transactions. Sent by the transaction list. */

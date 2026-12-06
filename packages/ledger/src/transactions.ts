@@ -21,6 +21,8 @@ export interface CreateTransactionInput {
   tagIds?: readonly string[];
   note?: string | null;
   isPlanned?: boolean;
+  /** Leaves the row out of statistics; it still moves the balance. */
+  excludeFromStats?: boolean;
   /** Marks the row as one occurrence of a recurring payment; recording the same occurrence twice fails on a unique index. */
   recurringId?: string;
   occurrenceDate?: string;
@@ -42,6 +44,8 @@ export interface UpdateTransactionInput {
   tagIds?: readonly string[];
   note?: string | null;
   isPlanned?: boolean;
+  /** Leaves the row out of statistics or brings it back; it never changes a balance. */
+  excludeFromStats?: boolean;
   /**
    * Prices a new amount, day or currency in the base currency when `refAmount` is absent. Called once, before the
    * write, so the caller can price inside its own write queue.
@@ -55,6 +59,7 @@ interface TransactionRow {
   amount: string;
   ref_amount: string;
   is_planned: number;
+  exclude_from_stats: number;
   deleted_at: number | null;
   transfer_id: string | null;
   category_id: string | null;
@@ -86,8 +91,8 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
           .prepare(
             `INSERT INTO transactions
                (id, user_id, account_id, category_id, payee_id, currency_code, amount, ref_amount, type, time, note,
-                is_planned, recurring_id, occurrence_date)
-             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
+                is_planned, exclude_from_stats, recurring_id, occurrence_date)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
           )
           .bind(
             id,
@@ -102,6 +107,7 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
             input.time.getTime(),
             input.note ?? null,
             planned,
+            input.excludeFromStats ? 1 : 0,
             input.recurringId ?? null,
             input.occurrenceDate ?? null,
           ),
@@ -123,7 +129,7 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
 async function readTransaction(db: D1Database, id: string, userId: string): Promise<TransactionRow> {
   const row = await db
     .prepare(
-      `SELECT account_id, type, amount, ref_amount, is_planned, deleted_at, transfer_id, category_id, payee_id, currency_code, time,
+      `SELECT account_id, type, amount, ref_amount, is_planned, exclude_from_stats, deleted_at, transfer_id, category_id, payee_id, currency_code, time,
               note
        FROM transactions WHERE id = ? AND user_id = ?`,
     )
@@ -213,6 +219,7 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
     refAmount = positiveAmount(priced, 'refAmount');
   }
   const planned = input.isPlanned === undefined ? old.is_planned : input.isPlanned ? 1 : 0;
+  const excluded = input.excludeFromStats === undefined ? old.exclude_from_stats : input.excludeFromStats ? 1 : 0;
   const trashed = old.deleted_at !== null;
 
   const contributes = (isPlanned: number) => !trashed && isPlanned === 0;
@@ -229,7 +236,7 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
       .prepare(
         `UPDATE transactions
          SET account_id = ?, currency_code = COALESCE(?, currency_code), type = ?, amount = ?, ref_amount = ?,
-             time = ?, category_id = ?, payee_id = ?, note = ?, is_planned = ?,
+             time = ?, category_id = ?, payee_id = ?, note = ?, is_planned = ?, exclude_from_stats = ?,
              updated_at = unixepoch('subsec') * 1000
          WHERE id = ? AND user_id = ? AND is_planned = ? AND (deleted_at IS NOT NULL) = ? AND changes() = 1`,
       )
@@ -244,6 +251,7 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
         input.payeeId === undefined ? old.payee_id : input.payeeId,
         input.note === undefined ? old.note : input.note,
         planned,
+        excluded,
         input.id,
         input.userId,
         old.is_planned,

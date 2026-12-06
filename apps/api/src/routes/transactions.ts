@@ -34,6 +34,7 @@ const createBody = z.object({
   /** The tags of the transaction as a whole; on edit `[]` clears them. */
   tagIds: z.array(z.string().min(1)).max(MAX_TAGS_PER_TRANSACTION).optional(),
   isPlanned: z.boolean().optional(),
+  excludeFromStats: z.boolean().optional(),
 });
 
 /** Every field is optional; a different `accountId` moves the transaction to that account. */
