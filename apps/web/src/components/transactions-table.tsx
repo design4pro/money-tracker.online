@@ -1,5 +1,5 @@
 import { Clock, EyeOff, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { AMOUNT_COLUMN, Money } from '~/components/money';
 import { RowActions, type RowAction } from '~/components/row-actions';
@@ -83,6 +83,8 @@ interface Props {
   };
   /** Fetches the next page; injectable so the component can be tested without a server. */
   loadPage?: (input: TransactionFilters & { cursor: string }) => Promise<TransactionPageDto>;
+  /** Called with every row loaded so far, again after each "Load more", so the page can total the ticked rows. */
+  onItemsChange?: (items: TransactionDto[]) => void;
 }
 
 export function TransactionsTable({
@@ -99,6 +101,7 @@ export function TransactionsTable({
   emptyText = 'No transactions yet.',
   selection,
   loadPage = (data) => listTransactionsFn({ data }),
+  onItemsChange,
 }: Props) {
   const amountsHidden = useAmountsHidden();
   const [items, setItems] = useState(initialPage.items);
@@ -109,6 +112,7 @@ export function TransactionsTable({
   const payeeNames = new Map(payees.map((payee) => [payee.id, payee.name]));
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const selectable = items.filter((t) => !t.transferId);
+  useEffect(() => onItemsChange?.(items), [items, onItemsChange]);
   const hasActions = Boolean(onEdit || onTrash || onRestore || onDeleteTransfer);
   const at = selection ? 1 : 0;
 

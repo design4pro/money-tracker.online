@@ -1133,6 +1133,129 @@ describe('transaction filters', () => {
   });
 });
 
+describe('transaction list summary', () => {
+  type Summary = { count: number; income: string; expense: string; net: string; transfers: string };
+  const summary = async (query = '') => (await alice.json<Summary>(`/api/transactions/summary${query}`)).body;
+
+  it('sums every row the list matches, over all pages, with planned and excluded rows counted', async () => {
+    const account = await createAccount(alice);
+    const add = (amount: string, extra: Record<string, unknown> = {}, time = '2026-01-10T12:00:00.000Z') =>
+      alice.json('/api/transactions', { body: { ...expense(account.id, amount, time), ...extra } });
+    await add('0.1');
+    await add('0.2', {}, '2026-01-11T12:00:00.000Z');
+    await add('1000', { type: 'income' }, '2026-01-12T12:00:00.000Z');
+    await add('300', { isPlanned: true }, '2026-03-01T12:00:00.000Z');
+    await add('5', { excludeFromStats: true }, '2026-01-13T12:00:00.000Z');
+
+    const all = await summary();
+    expect(all).toEqual({ count: 5, income: '1000', expense: '305.3', net: '694.7', transfers: '0' });
+
+    // The same rows, read page by page.
+    const first = (await alice.json<{ items: unknown[]; nextCursor: string }>('/api/transactions?limit=2')).body;
+    const second = (
+      await alice.json<{ items: unknown[]; nextCursor: string | null }>(
+        `/api/transactions?limit=10&cursor=${encodeURIComponent(first.nextCursor)}`,
+      )
+    ).body;
+    expect(first.items.length + second.items.length).toBe(all.count);
+  });
+
+  it('counts rows of an account excluded from statistics', async () => {
+    const hidden = await createAccount(alice, { name: 'Hidden', excludeFromStats: true });
+    await alice.json('/api/transactions', { body: expense(hidden.id, '7') });
+    expect(await summary()).toMatchObject({ count: 1, expense: '7' });
+  });
+
+  it('applies the list filters', async () => {
+    const account = await createAccount(alice);
+    const other = await createAccount(alice, { name: 'Other' });
+    const add = (accountId: string, amount: string, time: string, extra: Record<string, unknown> = {}) =>
+      alice.json('/api/transactions', { body: { ...expense(accountId, amount, time), ...extra } });
+    await add(account.id, '5', '2026-01-05T10:00:00.000Z', { note: 'bread' });
+    await add(account.id, '12.50', '2026-01-10T10:00:00.000Z', { note: 'lunch' });
+    await add(other.id, '3', '2026-02-01T10:00:00.000Z', { note: 'bus' });
+    await add(account.id, '1000', '2026-02-02T10:00:00.000Z', { type: 'income', note: 'salary' });
+
+    expect(await summary(`?accountId=${other.id}`)).toMatchObject({ count: 1, expense: '3', income: '0' });
+    expect(await summary('?type=income')).toMatchObject({ count: 1, income: '1000', expense: '0' });
+    expect(await summary('?from=2026-01-10T00:00:00.000Z&to=2026-02-01T23:59:59.999Z')).toMatchObject({
+      count: 2,
+      expense: '15.5',
+    });
+    expect(await summary('?q=LUNCH')).toMatchObject({ count: 1, expense: '12.5' });
+    expect(await summary('?minAmount=5&maxAmount=12.5&type=expense')).toMatchObject({ count: 2, expense: '17.5' });
+  });
+
+  it('ignores a cursor and a limit', async () => {
+    const account = await createAccount(alice);
+    for (const amount of ['1', '2', '3']) await alice.json('/api/transactions', { body: expense(account.id, amount) });
+    expect(await summary('?limit=1&cursor=0:zzz')).toMatchObject({ count: 3, expense: '6' });
+  });
+
+  it('counts a transfer once, as a transfer, never as income or expense', async () => {
+    const from = await createAccount(alice);
+    const to = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: from.id,
+        toAccountId: to.id,
+        fromAmount: '25',
+        toAmount: '25',
+        refAmount: '25',
+        time: '2026-01-10T12:00:00.000Z',
+      },
+    });
+    await alice.json('/api/transactions', { body: expense(from.id, '4') });
+
+    expect(await summary()).toEqual({ count: 2, income: '0', expense: '4', net: '-4', transfers: '25' });
+    // One account sees one leg of it.
+    expect(await summary(`?accountId=${to.id}`)).toEqual({
+      count: 1,
+      income: '0',
+      expense: '0',
+      net: '0',
+      transfers: '25',
+    });
+  });
+
+  it('counts only the share of a split transaction that is in the filtered category', async () => {
+    const account = await createAccount(alice);
+    const food = (await alice.json('/api/categories', { body: { name: 'Food', color: '#ff0000' } })).body;
+    const home = (await alice.json('/api/categories', { body: { name: 'Home', color: '#00ff00' } })).body;
+    const tx = (
+      await alice.json('/api/transactions', {
+        body: { ...expense(account.id, '100'), refAmount: '50' },
+      })
+    ).body;
+    await alice.json(`/api/transactions/${tx.id}/splits`, {
+      method: 'PUT',
+      body: {
+        splits: [
+          { categoryId: food.id, amount: '60' },
+          { categoryId: home.id, amount: '40' },
+        ],
+      },
+    });
+
+    expect(await summary()).toMatchObject({ count: 1, expense: '50' });
+    expect(await summary(`?categoryId=${food.id}`)).toMatchObject({ count: 1, expense: '30', net: '-30' });
+    expect(await summary(`?categoryId=${home.id}`)).toMatchObject({ count: 1, expense: '20' });
+  });
+
+  it('has no totals for the trash', async () => {
+    const account = await createAccount(alice);
+    await alice.json('/api/transactions', { body: expense(account.id, '1') });
+    expect((await alice.json('/api/transactions/summary?trashed=true')).status).toBe(422);
+  });
+
+  it("sums only the signed-in user's rows and rejects malformed filters", async () => {
+    const theirs = await createAccount(bob);
+    await bob.json('/api/transactions', { body: expense(theirs.id, '9') });
+    expect(await summary()).toEqual({ count: 0, income: '0', expense: '0', net: '0', transfers: '0' });
+    expect((await alice.json('/api/transactions/summary?from=yesterday')).status).toBe(422);
+  });
+});
+
 describe('account balance adjustment and deletion', () => {
   const balance = async (id: string) => (await alice.json(`/api/accounts/${id}`)).body.currentBalance;
 

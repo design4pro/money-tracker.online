@@ -43,3 +43,10 @@ export function transactionQuery(filters: TransactionFilters, extra: { cursor?: 
   if (filters.isPlanned !== undefined) query.set('isPlanned', String(filters.isPlanned));
   return query;
 }
+
+/** Query string of `GET /api/transactions/summary`: the list's filters without the paging. */
+export function transactionSummaryQuery(filters: TransactionFilters) {
+  const query = transactionQuery(filters);
+  query.delete('limit');
+  return query;
+}
