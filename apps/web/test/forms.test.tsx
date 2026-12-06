@@ -741,6 +741,46 @@ describe('BulkActions', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('2 changed, 1 skipped.');
   });
 
+  it('sets the typed note on the selected rows', async () => {
+    apiSend.mockResolvedValue({ processed: 2, skipped: [] });
+    render(<BulkActions ids={['a', 'b']} categories={[]} onDone={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Set note' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Note'), 'Holiday');
+    await userEvent.click(screen.getByRole('button', { name: 'Set note' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/transactions/bulk-update', { ids: ['a', 'b'], note: 'Holiday' });
+  });
+
+  it('clears the note with null, whatever is typed', async () => {
+    apiSend.mockResolvedValue({ processed: 1, skipped: [] });
+    render(<BulkActions ids={['a']} categories={[]} onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear note' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/transactions/bulk-update', { ids: ['a'], note: null });
+  });
+
+  it('excludes the selected rows from statistics and includes them again', async () => {
+    apiSend.mockResolvedValue({ processed: 1, skipped: [] });
+    render(<BulkActions ids={['a']} categories={[]} onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Exclude from statistics' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/transactions/bulk-update', {
+      ids: ['a'],
+      excludeFromStats: true,
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Include in statistics' }));
+    expect(apiSend).toHaveBeenLastCalledWith('POST', '/api/transactions/bulk-update', {
+      ids: ['a'],
+      excludeFromStats: false,
+    });
+  });
+
+  it('says why rows were skipped', async () => {
+    apiSend.mockResolvedValue({ processed: 1, skipped: ['x'] });
+    render(<BulkActions ids={['a', 'x']} categories={[]} onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear note' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '1 changed, 1 skipped. Transfers are changed from the transfer itself.',
+    );
+  });
+
   it('trashes the selection', async () => {
     apiSend.mockResolvedValue({ processed: 1, skipped: [] });
     render(<BulkActions ids={['a']} categories={[]} onDone={vi.fn()} />);

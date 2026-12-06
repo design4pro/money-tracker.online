@@ -595,6 +595,53 @@ describe('bulk and trash operations', () => {
     expect((await history('eur')).at(-1)?.amount).toBe('520');
     expect((await checkInvariant(db, { accountId: 'eur' })).ok).toBe(true);
   });
+
+  it('updates every listed row when the values span several chunks', async () => {
+    await seedAccount('eur', { currency: 'PLN', initial: '100', refInitial: '100' });
+    const ids: string[] = [];
+    for (let i = 0; i < 7; i++) ids.push(await buy('eur', '10', day(`2026-01-${10 + i}`)));
+    const refAmounts = Object.fromEntries(ids.map((id, i) => [id, String(40 + i)]));
+
+    // Records the JSON payload of every bound statement so the chunk sizes can be checked.
+    const payloadKeys: number[] = [];
+    const spy = new Proxy(db, {
+      get(target, prop) {
+        const value = (target as any)[prop];
+        if (prop !== 'prepare') return typeof value === 'function' ? value.bind(target) : value;
+        return (sql: string) => {
+          const statement = target.prepare(sql);
+          return new Proxy(statement, {
+            get(st, p2) {
+              if (p2 !== 'bind')
+                return typeof (st as any)[p2] === 'function' ? (st as any)[p2].bind(st) : (st as any)[p2];
+              return (...args: unknown[]) => {
+                const json = args.find((a) => typeof a === 'string' && a.startsWith('{"'));
+                if (typeof json === 'string') payloadKeys.push(Object.keys(JSON.parse(json)).length);
+                return st.bind(...args);
+              };
+            },
+          });
+        };
+      },
+    });
+
+    await applyRevalue(spy, {
+      userId: USER,
+      accountId: 'eur',
+      refInitialBalance: '400',
+      refCreditLimit: '0',
+      refAmounts,
+      chunkSize: 3,
+    });
+    expect(payloadKeys).toEqual([3, 3, 1]);
+
+    const refs = await db
+      .prepare('SELECT ref_amount FROM transactions WHERE account_id = ? ORDER BY time')
+      .bind('eur')
+      .all<{ ref_amount: string }>();
+    expect(refs.results.map((r) => r.ref_amount)).toEqual(['40', '41', '42', '43', '44', '45', '46']);
+    expect((await account('eur'))?.r).toBe('99'); // 400 - (40 + ... + 46)
+  });
 });
 
 describe('resolveTransferAmounts', () => {
