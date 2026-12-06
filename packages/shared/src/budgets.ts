@@ -9,6 +9,15 @@ export function monthBounds(month: string): { start: Date; end: Date } {
   return { start: new Date(Date.UTC(year, mon - 1, 1)), end: new Date(Date.UTC(year, mon, 1)) };
 }
 
+/** The `count` months ending at `month`, oldest first. */
+export function monthsEndingAt(month: string, count: number): string[] {
+  const [year, mon] = month.split('-').map(Number) as [number, number];
+  return Array.from({ length: count }, (_, i) => {
+    const index = year * 12 + (mon - 1) - (count - 1 - i);
+    return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+  });
+}
+
 /**
  * The line that counts a category's spending: the nearest line on the way up the tree, starting at the category
  * itself. A line claiming a subcategory therefore takes it away from the line of its parent.

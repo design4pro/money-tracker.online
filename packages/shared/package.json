@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./transfers": "./src/transfers.ts",
+    "./category-spending": "./src/category-spending.ts",
     "./e2e-port": "./node/e2e-port.ts"
   },
   "scripts": {

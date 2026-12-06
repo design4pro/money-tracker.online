@@ -268,3 +268,4 @@ export * from './csv';
 export * from './list-summary';
 // Types only: the zod schema lives behind `@mt/shared/transfers`, so the web bundle does not pull in zod.
 export type { TransferDto, UpdateTransferBody } from './transfers';
+export type { CategoryMonthlyDto, CategorySpendingDto, SpendingByCategoryDto } from './category-spending';
