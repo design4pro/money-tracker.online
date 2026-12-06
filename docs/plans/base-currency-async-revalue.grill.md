@@ -90,17 +90,49 @@ Round 2 (recorded in ADR-0004 and GLOSSARY.md):
 - Q7 nothing blocks implementation; one staging run is recorded in the PR; the rest becomes one `ready-for-human`
   follow-up issue. (auto-accepted)
 - Q8 `deleteAccount` also deletes the `LedgerDO` alarm and storage: accepted.
-- Q9 saving the current currency with no change running, or the last one done, answers 200 with the status and
-  starts nothing: accepted (round 3 Q1 asks about the case with no record at all).
+- Q9 saving the current currency after the last change is done answers 200 with the status and starts nothing:
+  accepted; round 3 Q1 settles the case with no record at all.
 - Q10 a progress bar in the settings card plus a non-blocking app-wide Alert under `_app`, with Try again on failure:
-  accepted, pending the review of the `prototype/base-currency-progress` prototype.
+  accepted, confirmed by the prototype review (round 4).
 - Q11 poll `GET /settings` every 2 s only while running, paused while the page is hidden; `router.invalidate()` once
-  on done; the summary only for the change just watched: accepted, pending the prototype.
-- Q12 totals as they are, plus "Totals may be off until every account is converted.": accepted, pending the
-  prototype.
+  on done; the summary only for the change just watched: accepted, confirmed by the prototype review (round 4).
+- Q12 totals as they are, plus "Totals may be off until every account is converted.": accepted, confirmed by the
+  prototype review (round 4).
 - Q13 the 7 API tests with `runDurableObjectAlarm`, the resume-first unit test, the e2e update: accepted.
 - Q14 remove `LedgerDO.revalue()`, `revalueUser` and the old `changeBaseCurrency` result in the same PR; web
   `ChangeResult` moves to the status shape. (auto-accepted)
+
+Round 3 (recorded in ADR-0004 and GLOSSARY.md):
+
+- Q1 with no record in `LedgerDO`, saving the stored currency starts a full change and answers 202; with a recorded
+  `done` change, the same currency answers 200 and starts nothing: accepted ("No record -> start").
+- Q2 `PUT /settings` answers 202 whenever the returned state is `running`; 200 when nothing starts; 409
+  `base_currency_locked_by_budget` and 422 for an unknown currency as today; a failed D1 batch throws to the global
+  500 `internal_error`. (auto-accepted)
+- Q3 with no accounts the change finishes as `done` within the same task: 200, `accountsDone` 0, `accountsTotal` 0,
+  no alarm. (auto-accepted)
+- Q4 one JSON log line per event, `msg: 'base_currency_change'`, `event` one of `started`, `account_failed`,
+  `failed`, `done`, `dropped`, with the user id and never the email; the cause only on failures: accepted ("Include
+  user id").
+- Q5 a light `LedgerDO` status RPC on every `GET /settings`. (auto-accepted)
+- Q6 `startedAt` (ISO) in `baseCurrencyChange` and in the 202 body; a stale step stops if the record names a different
+  change. (auto-accepted)
+
+Round 4, prototype review of round 2 Q10 to Q12 (prototype on `prototype/base-currency-progress`, screenshots in
+`docs/prototype/base-currency-progress/`, code in `apps/web/src/components/prototype/base-currency-change.tsx`):
+
+- The app-wide alert is hidden on the Settings page; the settings card is the only progress display there: accepted
+  ("Hide on Settings").
+- The failed settings card offers "Try again" as its only action; "Save" comes back once the user selects a different
+  currency: accepted ("Try again only").
+- Other tabs and devices learn of a change through the `_app` loader's `GET /settings` on navigation, and the 2 s
+  polling starts from there; no idle polling: accepted ("Read on navigation").
+- Totals keep the single sentence "Totals may be off until every account is converted.", with no extra marker in the
+  sidebar: accepted ("Notice only").
+- The running count is not an `aria-live` region; the Progress bar carries `aria-valuetext`, and only start, done and
+  failed are announced. (auto-accepted)
+- The settings card description reads "in the background, one account at a time". (auto-accepted)
+- The status `error` code maps to plain-words copy, per DESIGN.md "API errors in plain words". (auto-accepted)
 
 Constraints that follow from these (not asked):
 
@@ -109,7 +141,15 @@ Constraints that follow from these (not asked):
 - `skipped` and `accountsDone` are saved in the same storage write after an account, so a repeated account step
   counts its skipped values once.
 - A restore during a running change replaces the saved currency; the alarm then finds D1 and the record differ and
-  drops the record.
+  drops the record, logging `dropped`.
+- "Same change" means the same currency and the same `startedAt`; a restart for the same currency after a failure gets
+  a new `startedAt`.
+- A fresh user with no accounts gets 200 and `done` from `PUT /settings`, so the e2e helpers that set the base
+  currency and go straight on to create accounts keep working.
+- A poll that fails (network or 5xx) changes nothing on screen; the next 2 s tick asks again while the last known state
+  is `running`.
+- "Try again" in the alert or the card sends `PUT /settings` with the change's currency, which restarts a failed
+  change (round 1 Q6).
 
 ## Rejected options
 
@@ -121,16 +161,25 @@ Constraints that follow from these (not asked):
 - D1 save before the storage record (a reset between leaves a saved currency nobody revalues).
 - The whole revalue in one alarm run (undocumented D1 query limit; a run that dies repeats every account).
 - Accounts created during a change joining it (they are priced in the new currency already).
+- Saving the stored currency with no record answering 200 (would strand users whose ADR-0003 revalue failed).
+- Polling while idle to spot changes started on another device (the `_app` loader reads the status on navigation).
+- A sidebar marker on totals while a change runs (the notice sentence is enough).
+- An `aria-live` running count (announces every account).
+
+## Shared language
+
+`GLOSSARY.md`: Base currency, Ref amount, Revalue, Base currency change (running, failed, done; a newer change
+replaces a running one; saving the same currency retries a failed change or starts one when none is on record).
+In the code and API: the change record, an account step, an alarm run, `baseCurrencyChange`.
 
 ## Open frontier
 
-Round 3 (asked): Q1 saving the stored currency with no record, Q2 status codes of `PUT /settings`, Q3 a change with
-no accounts, Q4 log lines, Q5 `GET /settings` asking `LedgerDO` on every load, Q6 telling changes apart in the status.
+Empty after round 4. Ready for `spec-writer`.
 
-Waiting outside the grill: the review of `prototype/base-currency-progress` (round 2 Q10 to Q12).
-
-Inconsistency found in round 2: Q9 starts nothing when the stored currency is saved with no change running, but users
-whose revalue failed or was cut under ADR-0003 have no record, and saving again was their only retry (round 3 Q1).
+Size: one session, short-mode plan (`docs/plans/base-currency-async-revalue.md`), one PR. The 202 contract and the
+web form that reads it must ship together, since merging to `develop` deploys staging; the work stays inside
+`LedgerDO`, the settings route, the settings form and `_app`, with a prototype to copy the UI from. If the session
+runs short, the seam is: API with the settings card first, then the app-wide alert and navigation pickup.
 
 ## Rounds
 
@@ -149,3 +198,11 @@ Answers: see Decisions, round 2.
 ### Round 3
 
 Asked: Q1 to Q6 above.
+
+Answers: see Decisions, round 3.
+
+### Round 4
+
+Prototype review of round 2 Q10 to Q12, plus UI details from the prototype.
+
+Answers: see Decisions, round 4. Frontier empty.
