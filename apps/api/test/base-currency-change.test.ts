@@ -507,6 +507,7 @@ describe('the alarm', () => {
       // No alarm is allowed to fire, so the EUR change can only have moved if the PLN steps went on into it.
       const { result: started } = await withoutAlarms(state, async () => {
         const run = instance.alarm();
+        await new Promise((resolve) => setTimeout(resolve, 0));
         const start = instance.changeBaseCurrency({ baseCurrencyCode: 'EUR' });
         return (await Promise.all([run, start]))[1];
       });

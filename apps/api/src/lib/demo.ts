@@ -14,6 +14,9 @@ export interface DemoRecord {
   expiresAt: number;
 }
 
+/** How long the alarm waits before it tries to remove an expired demo again after a failed removal. */
+export const DEMO_REMOVAL_RETRY_MS = 30_000;
+
 /** Demo accounts that may exist at once, expired ones the sweep has not removed yet included. */
 export const DEFAULT_MAX_LIVE_DEMOS = 500;
 

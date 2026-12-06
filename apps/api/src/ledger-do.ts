@@ -49,7 +49,7 @@ import {
 } from './lib/base-currency';
 import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
-import { DEMO_KEY, logDemo, nextAlarmTime, type DemoRecord } from './lib/demo';
+import { DEMO_KEY, DEMO_REMOVAL_RETRY_MS, logDemo, nextAlarmTime, type DemoRecord } from './lib/demo';
 import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
 import { recordOccurrences } from './lib/recurring';
 import { accountCurrency, computeRefAmount, refConverter, refConverterInBase } from './lib/ref-amount';
@@ -250,12 +250,15 @@ export class LedgerDO extends DurableObject<Bindings> {
   async alarm(): Promise<void> {
     try {
       if (await this.#removeExpiredDemo()) return;
-      const record = await this.ctx.storage.get<ChangeRecord>(CHANGE_KEY);
-      if (record?.state !== 'running') {
+      // Read and re-arm in one task: a change started in between is not left without its alarm, or with a deleted one.
+      const record = await this.#serial(async () => {
+        const current = await this.ctx.storage.get<ChangeRecord>(CHANGE_KEY);
+        if (current?.state === 'running') return current;
         // This run consumed the alarm; a demo that has not expired yet still needs its own.
         await this.#arm(null);
-        return;
-      }
+        return null;
+      });
+      if (!record) return;
       const id = idOf(record);
       for (let run = 0; run < ACCOUNTS_PER_RUN; run++) {
         if ((await this.#serial(() => this.#step(id))) !== 'continue') return;
@@ -301,11 +304,18 @@ export class LedgerDO extends DurableObject<Bindings> {
       const demo = await this.ctx.storage.get<DemoRecord>(DEMO_KEY);
       if (!demo || demo.expiresAt > Date.now()) return false;
       const userId = this.#userId();
-      const [row] = await getDb(this.env.DB)
-        .select({ email: schema.user.email })
-        .from(schema.user)
-        .where(eq(schema.user.id, userId));
-      await this.#deleteEverything(row?.email ?? '');
+      try {
+        const [row] = await getDb(this.env.DB)
+          .select({ email: schema.user.email })
+          .from(schema.user)
+          .where(eq(schema.user.id, userId));
+        await this.#deleteEverything(row?.email ?? '');
+      } catch (error) {
+        // The account still counts toward the cap of live demos, so the removal is tried again, not dropped.
+        console.error('demo removal failed', error);
+        await this.ctx.storage.setAlarm(Date.now() + DEMO_REMOVAL_RETRY_MS);
+        return true;
+      }
       logDemo('removed', userId);
       return true;
     });
