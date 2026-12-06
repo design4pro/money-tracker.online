@@ -1,4 +1,4 @@
-export { applyRevalue, type ApplyRevalueInput } from './revalue';
+export { applyRevalue, REVALUE_CHUNK_SIZE, type ApplyRevalueInput } from './revalue';
 export { adjustBalance, type AdjustBalanceInput } from './adjust';
 export {
   deleteTrashedTransactions,
