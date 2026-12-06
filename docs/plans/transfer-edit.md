@@ -2,7 +2,7 @@
 
 Branch: `feat/transfer-edit`, cut from `origin/staging`, PR into `staging`.
 Roadmap: `docs/plans/moneymatter-gap-roadmap.md`, Phase 4, P0 "transfer editing (opus, LedgerDO)".
-PARITY: `docs/cloudflare-port/PARITY.md` section 5, row "Edycja, kosz i usuniecie calego przelewu (obie nogi)".
+PARITY: `docs/cloudflare-port/PARITY.md` section 5, row "Edit, trash and delete a whole transfer (both legs)".
 Implementer: **`model: opus`**. The work touches the ledger, the Durable Object and money.
 Size: M (one PR, six commits).
 
@@ -26,7 +26,7 @@ Out of scope:
 1. **`rebuildBalances` already rebuilds an account's whole history** (`packages/ledger/src/balances.ts:16`). So a date change needs no special "old date" handling. Rebuilding every affected account after the write is enough.
 2. **The ledger never rounds amounts to currency decimals today.** `positiveAmount` only normalizes. `currencies.decimals` exists (`packages/db/src/schema/currencies.ts:10`, JPY = 0 in `0002_seed_currencies.sql`). This plan rounds only where upstream's acceptance test needs it: a kept amount that moves to another currency.
 3. **`computeRefAmount` rounds half-up** (`apps/api/src/lib/ref-amount.ts:47`, big.js default). Upstream rounds converted values half-even. This is an existing gap for every ref amount, not new here. It stays out of scope and is listed as an open question.
-4. **The ref amount is computed in the route, outside the DO** (`apps/api/src/routes/transactions.ts:277`). `PUT /settings` writes the new base currency and then queues `revalue()` in the DO (`routes/currencies.ts:58-73`). A transfer request that read the old base before that write, but reaches the DO after the revaluation, stores a ref in the old base. If the ref is computed **inside** the DO's queue, this cannot happen. Either the write runs before the revaluation is queued, and the revaluation fixes it later, or it runs after and reads the new base. This plan does that for transfer create and edit. Plain transactions keep the gap. It belongs to the PARITY section 2 row "Blokada zmian podczas przeliczania".
+4. **The ref amount is computed in the route, outside the DO** (`apps/api/src/routes/transactions.ts:277`). `PUT /settings` writes the new base currency and then queues `revalue()` in the DO (`routes/currencies.ts:58-73`). A transfer request that read the old base before that write, but reaches the DO after the revaluation, stores a ref in the old base. If the ref is computed **inside** the DO's queue, this cannot happen. Either the write runs before the revaluation is queued, and the revaluation fixes it later, or it runs after and reads the new base. This plan does that for transfer create and edit. Plain transactions keep the gap. It belongs to the PARITY section 2 row "Lock on changes during revaluing (`checkBaseCurrencyLock`)".
 5. **A leg's rows change only together with its account's `version`.** That holds for `setTransferTrashed`, for the new `updateTransfer`, and for the DO serialising every write. `bulk-update` changes category, note and exclude flags only, and it already skips nothing for legs, but it never changes amounts or accounts. The leg guard below protects even against writers that bypass the DO.
 6. **`@mt/shared` has no zod today.** Route schemas live in the route files. Roadmap item 2.6 already plans "a zod schema in `@mt/shared`", so adding zod there follows the roadmap. Its money check cannot use `normalizeMoney` (that is in `@mt/db`, server-only), so it uses the same pattern as a regex.
 7. **The web client can fetch directly:** `apiGet` in `apps/web/src/lib/api-client.ts`. A confirm dialog already exists: `ConfirmDialog` in `apps/web/src/components/row-actions.tsx`.
@@ -270,7 +270,7 @@ Tests come first in each commit. Run `pnpm -F <pkg> test` after each step.
 6. Web:
    - Update `apps/web/e2e/transfers.spec.ts` and add the unit tests. They fail.
    - Change `transfer-form.tsx`, `transactions-table.tsx` and `routes/_app/transactions.tsx`.
-7. Docs: PARITY.md and the roadmap edits below. Re-check the whole of both files (LEARNINGS: legend statuses only, summary = highest open row, the two docs agree, ASCII only).
+7. Docs: PARITY.md and the roadmap edits below. Re-check the whole of both files (LEARNINGS: legend statuses only, summary = highest open row, the two docs agree).
 8. Gate: `pnpm format:check && pnpm typecheck && pnpm test`, then `E2E_PORT=<port> pnpm -F @mt/web e2e` on your own port, with the origin in `TRUSTED_ORIGINS`. Run `pnpm format` after typecheck and do not commit `.astro` churn.
 
 Commits, in order:
@@ -391,7 +391,7 @@ Also:
 | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The CAS chain moves balances but a leg update does not apply (a corrupt ledger)                   | The leg guard is in CAS 1, so the whole batch is conditional on the legs being as read. `checkInvariant` runs in every ledger test. The guard test (b) covers it.                                          |
 | Deltas wrong in the swap or shared-account cases                                                  | Deltas are added up per id. The swap and 4-account tests check the invariants.                                                                                                                             |
-| The ref computed in the old base during a base-currency change                                    | Computed inside the DO (fact 4). A DO test prices inside the queue. Plain transactions still compute in the route; that is PARITY section 2 "Blokada", P0.                                                 |
+| The ref computed in the old base during a base-currency change                                    | Computed inside the DO (fact 4). A DO test prices inside the queue. Plain transactions still compute in the route; that is PARITY section 2 "Lock on changes during revaluing", P0.                        |
 | Moving `refAmount` computation into the DO changes `POST /transfers` error timing                 | Same errors (404 account, 422 missing rate), now thrown from the DO with the same names. The existing transfer API tests must stay green.                                                                  |
 | D1 limits                                                                                         | At most 24 bound parameters in a statement and 6 statements in the batch. The 4-account test exercises the maximum.                                                                                        |
 | A cross-currency pair silently keeps a number in a new currency (an account move with no amounts) | That is upstream behaviour. The UI always sends both amounts. Open question 3.                                                                                                                             |
@@ -401,15 +401,15 @@ Also:
 
 ## PARITY.md and roadmap edits
 
-PARITY.md is in Polish without diacritics. Keep ASCII only.
+PARITY.md is in English. Write the new text in English.
 
-1. Header: `Stan na <date> (po PR #<this PR>)`.
-2. Section 5, row "Edycja, kosz i usuniecie calego przelewu (obie nogi)" becomes:
-   `| Edycja, kosz i usuniecie calego przelewu (obie nogi) | Zrobione | - | `PATCH /transfers/:transferId`zmienia obie nogi i do 4 kont atomowo w`LedgerDO`; `DELETE /transfers/:transferId`tylko dla przelewu w koszu; edycja i trwale usuniecie w UI.`refAmount`: jedna wartosc z kwoty nogi zrodlowej po kursie z dnia, taka sama na obu nogach (upstream liczy osobno dla kazdej nogi, test 192) |`
+1. Header: `As of <date> (after PR #<this PR>)`.
+2. Section 5, row "Edit, trash and delete a whole transfer (both legs)" becomes:
+   `| Edit, trash and delete a whole transfer (both legs) | Done | - | `PATCH /transfers/:transferId`changes both legs and up to 4 accounts atomically in`LedgerDO`; `DELETE /transfers/:transferId`only for a transfer in the trash; editing and permanent deletion in the UI.`refAmount`: one value from the source leg's amount at the day's rate, the same on both legs (upstream computes each leg separately, test 192) |`
 3. Section 5, new row:
-   `| Polaczenie dwoch transakcji w przelew i rozlaczenie (link/unlink) | Brak | P1 / M | Upstream `PUT /transactions/link`i`PUT /transactions/unlink`; nowy kod przez `LedgerDO` |`
-4. Summary: `| Przelewy | W toku | P1 |`. The highest open row in section 5 is now link/unlink, P1.
-5. "Plan kolejnosci", line "Pozostale P0": remove "edycja przelewow (obie nogi w `LedgerDO`), ".
+   `| Link and unlink two transactions as a transfer | Missing | P1 / M | Upstream `PUT /transactions/link`and`PUT /transactions/unlink`; new code through `LedgerDO` |`
+4. Summary: `| Transfers | In progress | P1 |`. The highest open row in section 5 is now link/unlink, P1.
+5. "Order of work", line "Remaining P0": remove "transfer editing (both legs in `LedgerDO`), ".
 6. Roadmap `docs/plans/moneymatter-gap-roadmap.md`:
    - In "Findings", "Done on staging": add "transfer editing and permanent delete of a trashed transfer".
    - In "Left to port", P0: remove "transfer editing (both legs in LedgerDO)". In P1: add "linking and unlinking transactions as a transfer".
@@ -430,7 +430,7 @@ PARITY.md is the source for statuses and priorities. The roadmap repeats only th
 - [ ] Ledger, API, DO, web unit and e2e tests from "Tests" exist and pass, including the concurrent-edit CAS tests (a), (b) and (c).
 - [ ] UI: legs have Edit; the trash has "Delete permanently" with a confirmation; shadcn components and semantic tokens only; no new raw colours or `dark:` (verifier grep).
 - [ ] Money: big.js only, no floats, TEXT decimals in and out.
-- [ ] PARITY.md and the roadmap are edited as above and agree: legend statuses only, section 5 summary `W toku | P1`, ASCII only. The ledger README is no longer stale.
+- [ ] PARITY.md and the roadmap are edited as above and agree: legend statuses only, section 5 summary `In progress | P1`. The ledger README is no longer stale.
 - [ ] `pnpm format:check && pnpm typecheck && pnpm test` and `pnpm -F @mt/web e2e` are green.
 
 ## Open questions, answered by the owner

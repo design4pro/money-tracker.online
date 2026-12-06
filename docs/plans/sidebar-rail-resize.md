@@ -447,10 +447,10 @@ The owner decided the minimum width (256px) and the rail width (64px).
 
 ## PARITY.md row (step 10)
 
-In section 11 of `docs/cloudflare-port/PARITY.md`, below Part A's rows. Polish, ASCII only. Run `pnpm format` afterwards to realign the table.
+In section 11 of `docs/cloudflare-port/PARITY.md`, below Part A's rows. Write it in English. Run `pnpm format` afterwards to realign the table.
 
 ```
-| Sidebar: zmiana szerokosci przeciaganiem krawedzi (256-420 px, domyslnie 320, zapis w ciasteczku), pasek ikon (Ctrl/Cmd+B) z grupami kont w okienkach z saldami | Zrobione | - | `components/sidebar-resize-handle.tsx`, `hooks/use-sidebar-resize.ts`, `lib/sidebar-width.ts`; ponad upstream: klawiatura (separator wg APG) i wybor szerokosci w menu uzytkownika (WCAG 2.5.7); na telefonie bez zmian |
+| Sidebar: resizing by dragging the edge (256-420 px, default 320, saved in a cookie), icon rail (Ctrl/Cmd+B) with account groups in popovers with balances | Done | - | `components/sidebar-resize-handle.tsx`, `hooks/use-sidebar-resize.ts`, `lib/sidebar-width.ts`; beyond upstream: keyboard (separator per APG) and a width choice in the user menu (WCAG 2.5.7); unchanged on phones |
 ```
 
 ## Note in the old plan (step 10)

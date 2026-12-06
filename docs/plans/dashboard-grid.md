@@ -284,9 +284,9 @@ Pure functions, using big.js, with no React.
   - Layout, "Grids": replace the widget grid sentence with the container rule, the places table above and the flexible last row.
   - Cards: dashboard widgets are `WidgetCard`s. The KPI strip sentence goes.
   - Chart: a donut's centre text is an HTML layer through `Money`, and is `aria-hidden` when a headline says the same figure.
-- **`docs/cloudflare-port/PARITY.md`, section 11** (rows in Polish, no diacritics, as the file uses):
-  - Row "Dashboard: wartosc netto, miesiac, struktura wydatkow, trend miesieczny": rename it to "Dashboard: siatka widzetow (wartosc netto, cash flow, struktura wydatkow, ostatnie transakcje), miesiac i 6/12 miesiecy historii", status Zrobione, file `components/dashboard/*`.
-  - Row "Widzety dashboardu: …": note "Siatka i 4 widzety sa (`feat/dashboard-grid`); brakuje: trend salda, watchlist, wykorzystanie kredytu, cykliczne 30 dni, FIRE, wlasny uklad". Status stays W toku.
+- **`docs/cloudflare-port/PARITY.md`, section 11** (rows in English, as the file is):
+  - Row "Dashboard: net worth, month, spending breakdown, monthly trend": rename it to "Dashboard: widget grid (net worth, cash flow, spending breakdown, latest transactions), month and 6/12 months of history", status Done, file `components/dashboard/*`.
+  - Row "Widzety dashboardu: …": note "The grid and 4 widgets exist (`feat/dashboard-grid`); missing: balance trend, watchlist, credit utilization, recurring 30 days, FIRE, custom layout". Status stays In progress.
 
 ### Carry over from `fix/ui-followups`
 

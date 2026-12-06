@@ -109,7 +109,7 @@ Line numbers are at `origin/staging` `1593326`.
 - Sentry has nothing to read:
   - The deployer checks it after each deploy (`deployer.md:36,57`), and the lead lists it in Release (`lead.md:37`).
   - No app reports to Sentry: there is no SDK in `apps/*` (`grep -ril sentry apps/*/src` is empty), and PARITY lists
-    Observability as `Brak` (`docs/cloudflare-port/PARITY.md:63,290`).
+    Observability as `Missing` (`docs/cloudflare-port/PARITY.md:63,292`).
   - Workers Logs are on (`apps/api/wrangler.jsonc:6`, `apps/web/wrangler.jsonc:7`, `apps/site/wrangler.jsonc:8`).
 - Hypotheses: per-role tiers are confirmed and widened (the missing `Skill` tool, the headed browser servers). The
   Sentry-to-backlog step is rejected for now (see Rejected).
@@ -419,8 +419,8 @@ New files are marked (new). Every other file is an edit. Word targets are in Acc
 
 ## Rejected or deferred
 
-- **Sentry-to-backlog step (deferred).** No app reports to Sentry (`PARITY.md:63,290`; no SDK in `apps/*`), so there
-  are no staging issues to turn into findings. Trigger: when the Observability row reaches Zrobione, add a researcher
+- **Sentry-to-backlog step (deferred).** No app reports to Sentry (`PARITY.md:63,292`; no SDK in `apps/*`), so there
+  are no staging issues to turn into findings. Trigger: when the Observability row reaches Done, add a researcher
   "incident" mode (trace, suspect commit, draft scope for the planner). Until then the deployer says `not wired`
   instead of implying a check.
 - **A hook for MCP tiers.** Hooks stay guards, and a matcher on `mcp__*` means a hook and `settings.json` change. The

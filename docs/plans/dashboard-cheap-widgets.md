@@ -85,7 +85,7 @@ Every brief for this branch repeats these rules:
    - `POST /api/accounts` accepts `creditLimit`, but sets `refCreditLimit` to the same number with no conversion (`apps/api/src/routes/accounts.ts:95`). That is wrong for an account in a currency other than the base.
    - `PATCH /api/accounts/:id` cannot change the limit.
    - When the base currency changes, `revalueUser` (inside `LedgerDO`, through `applyRevalue` in `packages/ledger/src/revalue.ts`) leaves `ref_credit_limit` alone.
-   - No web code reads the limit. PARITY.md row 107: "limit kredytowy tylko w API (przy tworzeniu), brak w `AccountDto` i UI".
+   - No web code reads the limit. PARITY.md row 107: "credit limit only in the API (on create), missing from `AccountDto` and the UI".
 7. **Upstream behaviour (spec only):**
    - **Recurring strip:**
      - 30 day buckets from today. Each occurrence is converted to the base currency, and one that cannot be converted is skipped.
@@ -514,9 +514,9 @@ Pure, using big.js, no React.
   - Layout, Grids: the eight-widget table (Decision 10) replaces the four-widget one. Remove "the free cell is the next slot".
   - Done in the shape round (step 7), on this branch: Grids (eight widgets, row rules), Tables (Latest transactions, Progress rows, Recurring widget list, Net worth list), Two-line statement, Money ("At the floor", Hide amounts), Chart (the Recurring strip, the capped-table exception), Cards (widget empty state, footer, percent headline), Badges ("overdue", "due soon"), Dates (day and month ticks), and the `meter` component. Step 19 updates them only where the build differs.
   - Inputs, the Credit limit field: in `feat/account-credit-limit`.
-- **`docs/cloudflare-port/PARITY.md`** (Polish without diacritics, as the file uses):
+- **`docs/cloudflare-port/PARITY.md`** (in English, as the file is):
   - Row 107: updated by `feat/account-credit-limit`, not here.
-  - Row 230: remove "wykorzystanie kredytu, cykliczne 30 dni" from the missing list, and add "budzet, cele" to the done list.
+  - Row 233: remove "credit utilization, recurring payments for 30 days" from the missing list, and add "budget, goals" to the done list.
   - Section 9: note `refAmount` on `GET /recurring`.
 
 ## Steps
@@ -558,7 +558,7 @@ Write the tests in each step first. Each step is one or more commits that pass t
 16. **Net worth at 320** (UI): test first, then the widget.
 17. **Sidebar handle ring** (UI, timeboxed): reproduce, fix, and tighten `sidebar-resize.spec.ts`, or record it as out of scope in the PR. Outcome: not reproduced. The focused edge's 3px line shows in the `sidebar-ring` colour at 768, 1280 and 2560px in both schemes and is on top along its whole height, so no class changed; `sidebar-resize.spec.ts` now checks the width, the colour (polled past the transition) and the hit test at the top, middle and bottom, in light and dark.
 18. **e2e** (tester): update and add the specs under Tests. Time each test, and split any that takes 10s or more.
-19. **Docs**: DESIGN.md where the build differs from the shape round, and PARITY.md (row 230, section 9).
+19. **Docs**: DESIGN.md where the build differs from the shape round, and PARITY.md (row 233, section 9).
 20. **Designer polish, then review.** Take after screenshots at step 0's widths and modes with both seeds. Then the verifier and ui-critic run (the colour grep, no `components/ui` edits, no new dependency, money through big.js), then the full checks, then the PR into `staging`. The PR body asks the user to merge it because of the seed change.
 
 ## Tests
@@ -776,7 +776,7 @@ Then add these tests:
 - [ ] Only `components/ui` components are used, no file in it changed, and `package.json` has no new dependency.
 - [ ] No palette, hex or `dark:` colour classes. `formatMoney` is used only in `money.tsx`. All money arithmetic uses big.js.
 - [ ] Every new or changed e2e test runs in under 10 seconds.
-- [ ] DESIGN.md matches the build (the shape round wrote Grids, Tables, Money, Chart, Cards, Badges, Dates and the `meter` component) and PARITY.md (row 230, section 9) is updated.
+- [ ] DESIGN.md matches the build (the shape round wrote Grids, Tables, Money, Chart, Cards, Badges, Dates and the `meter` component) and PARITY.md (row 233, section 9) is updated.
 - [ ] `pnpm format:check && pnpm typecheck && pnpm test && pnpm -F @mt/web e2e` pass.
 
 ## Open questions for the user
