@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { DashboardView } from '~/components/dashboard-view';
+import { DashboardCustomize } from '~/components/dashboard/dashboard-customize';
 import { LATEST_COUNT } from '~/components/dashboard/latest-transactions-widget';
 import { MonthNav } from '~/components/month-nav';
 import { PageDataError } from '~/components/route-status';
@@ -123,6 +124,7 @@ function DashboardPage() {
     balanceHistory,
   } = Route.useLoaderData();
   const { months, account } = Route.useSearch();
+  const layout = resolveLayout(preferences.dashboardLayout);
 
   if (!overview) return <PageDataError what="The dashboard" />;
   if (!overview.currencyCode) {
@@ -142,14 +144,22 @@ function DashboardPage() {
   return (
     <>
       {/*
-        Below 640px the month switcher has a line of its own under the title, so the title's web font, which comes in
-        after the first paint and is wider than the fallback, never pushes it onto the next line (no layout shift).
+        Below 640px the month switcher has a line of its own under the title and Customize shares the title's line, so
+        the title's web font, which comes in after the first paint and is wider than the fallback, never pushes the
+        switcher onto the next line (no layout shift). From 640px the switcher and then Customize follow the title.
       */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-2xl">Dashboard</h1>
-        <div className="max-sm:basis-full">
+        <div className="max-sm:order-last max-sm:basis-full sm:ml-auto">
           <MonthNav to="/dashboard" month={overview.month} />
         </div>
+        {accounts.length > 0 && (
+          <DashboardCustomize
+            layout={layout}
+            stored={preferences.dashboardLayout !== null}
+            className="max-sm:ml-auto"
+          />
+        )}
       </div>
       <DashboardView
         overview={overview}
@@ -161,7 +171,7 @@ function DashboardPage() {
         budget={budget}
         comparison={comparison}
         watchlist={watchlist}
-        layout={resolveLayout(preferences.dashboardLayout)}
+        layout={layout}
         goals={goals}
         rules={rules}
         loadedOn={loadedOn}
