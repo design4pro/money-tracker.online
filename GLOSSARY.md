@@ -116,7 +116,8 @@ _Avoid_: Period, instalment, due date (for the occurrence itself)
 **Payment (of an occurrence)**:
 The one transaction that pays an occurrence, either recorded from it or matched to it. A transaction pays at most one
 occurrence, and an occurrence has at most one payment. A transaction in the trash pays nothing; restored, it pays its
-occurrence again unless another transaction has taken its place. A payment's type cannot change while it pays.
+occurrence again unless another transaction has taken its place, or the recurring payment's end date has since been
+moved before that occurrence. A payment's type cannot change while it pays.
 _Avoid_: Period transaction
 
 **Record (an occurrence)**:

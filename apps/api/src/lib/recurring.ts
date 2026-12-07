@@ -1,11 +1,11 @@
-import { and, count, eq, gt, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, count, eq, gt, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import { ConcurrencyError, ConflictError, createTransaction, NotFoundError, ValidationError } from '@mt/ledger';
 import { nextOccurrenceAfter } from '@mt/shared';
 
 import type { Bindings } from '../env';
-import { getDb } from './db';
+import { getDb, type Db } from './db';
 import { assertOwnCategory } from './ownership';
 import { accountCurrency, computeRefAmount } from './ref-amount';
 
@@ -98,6 +98,10 @@ export async function skipOccurrence(env: Bindings, userId: string, ruleId: stri
   return { ok: true, rule: row };
 }
 
+/** Takes the occurrence marks off the matching transactions, which then pay nothing; nothing else on them changes. */
+const clearMarks = (db: Db, where: SQL | undefined) =>
+  db.update(schema.transactions).set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() }).where(where);
+
 /** The fields of a rule that can be edited; only the given ones change. */
 export type RulePatch = Partial<
   Pick<Rule, 'name' | 'categoryId' | 'amount' | 'note' | 'endDate' | 'autoRecord' | 'status'>
@@ -121,14 +125,14 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
     throw new ValidationError('endDate must not be before startDate');
   }
   // The rule's transactions whose occurrence falls after the new end date, if one is sent.
-  const beyond = patch.endDate
+  const afterEndDate = patch.endDate
     ? and(eq(t.recurringId, ruleId), eq(t.userId, userId), gt(t.occurrenceDate, patch.endDate))
     : undefined;
-  if (beyond) {
+  if (afterEndDate) {
     const [{ total } = { total: 0 }] = await db
       .select({ total: count() })
       .from(t)
-      .where(and(beyond, isNull(t.deletedAt)));
+      .where(and(afterEndDate, isNull(t.deletedAt)));
     if (total > 0) {
       throw new ConflictError(
         total === 1
@@ -139,18 +143,15 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
   }
   // A new end date can end the rule early; it never revives a rule that already ended.
   const ends = Boolean(patch.endDate && rule.nextDate && rule.nextDate > patch.endDate);
-  const update = db
+  const ruleUpdate = db
     .update(r)
     .set({ ...patch, ...(ends && { nextDate: null }) })
     .where(eq(r.id, rule.id))
     .returning();
-  if (!beyond) return (await update)[0]!;
+  if (!afterEndDate) return (await ruleUpdate)[0]!;
   // Only trashed transactions are left after the end date: they lose their marks, so restoring one cannot bring back a
   // payment outside the schedule.
-  const [, rows] = await db.batch([
-    db.update(t).set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() }).where(beyond),
-    update,
-  ]);
+  const [, rows] = await db.batch([clearMarks(db, afterEndDate), ruleUpdate]);
   return rows[0]!;
 }
 
@@ -163,10 +164,7 @@ export async function deleteRule(env: Bindings, userId: string, ruleId: string):
   const t = schema.transactions;
   const r = schema.recurringPayments;
   const [, deleted] = await db.batch([
-    db
-      .update(t)
-      .set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() })
-      .where(and(eq(t.recurringId, ruleId), eq(t.userId, userId))),
+    clearMarks(db, and(eq(t.recurringId, ruleId), eq(t.userId, userId))),
     db
       .delete(r)
       .where(and(eq(r.id, ruleId), eq(r.userId, userId)))
