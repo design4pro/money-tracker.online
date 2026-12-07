@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "money-tracker-site",
-  "main": "@astrojs/cloudflare/entrypoints/server",
+  "main": "./src/worker.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "binding": "ASSETS", "directory": "./dist" },
@@ -9,12 +9,28 @@
   // Production: https://money-tracker.online (the app lives on app.money-tracker.online).
   "routes": [{ "pattern": "money-tracker.online", "custom_domain": true }],
   "kv_namespaces": [{ "binding": "SESSION", "id": "79ec6b991f3845a7b4743a4adc763dfd" }],
+  // EmDash's database and media bucket belong to the site alone: never bind the app's.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "money-tracker-site", "database_id": "8bcddc78-8a7c-4c6a-8592-7f79f0d7c0e6" },
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "money-tracker-site-media" }],
+  // EmDash's scheduled publishing and maintenance (src/worker.ts).
+  "triggers": { "crons": ["* * * * *"] },
   "env": {
     "staging": {
       "name": "money-tracker-site-staging",
       "routes": [{ "pattern": "site-staging.money-tracker.online", "custom_domain": true }],
       // Each environment pins its own namespace for the adapter's SESSION binding.
       "kv_namespaces": [{ "binding": "SESSION", "id": "f5c974eb252e4dfaae4552503e079da0" }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "money-tracker-site-staging",
+          "database_id": "e14f9b50-8728-4f52-a7c0-0bcd9a01d26c",
+        },
+      ],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "money-tracker-site-staging-media" }],
+      "triggers": { "crons": ["* * * * *"] },
     },
   },
 }

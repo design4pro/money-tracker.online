@@ -5,15 +5,26 @@ import { isCI, resolveE2EPort, reuseE2EServer } from '@mt/shared/e2e-port';
 // Local runs need their own E2E_PORT; CI defaults to 4321.
 const PORT = resolveE2EPort({ pkg: '@mt/site', ciPort: 4321 });
 const CI = isCI();
+// `e2e/global-setup.ts` reports how long the cold start took.
+process.env.E2E_STARTED_AT ??= String(Date.now());
 
 export default defineConfig({
   testDir: './e2e',
-  // The other specs describe the site without the demo; `scripts/e2e.mjs` runs both builds.
-  testMatch: process.env.PUBLIC_DEMO_ENABLED === 'true' ? 'demo.spec.ts' : '**/*.spec.ts',
+  globalSetup: './e2e/global-setup.ts',
   fullyParallel: true,
   forbidOnly: CI,
   retries: CI ? 1 : 0,
   reporter: CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  projects: [
+    {
+      name: 'site',
+      // `scripts/e2e.mjs` runs both builds. `home.spec.ts` describes the home page without the demo.
+      testMatch:
+        process.env.PUBLIC_DEMO_ENABLED === 'true' ? ['cms.spec.ts', 'demo.spec.ts', 'legal.spec.ts'] : '**/*.spec.ts',
+      testIgnore: 'unpublished.spec.ts',
+    },
+    { name: 'unpublished', testMatch: 'unpublished.spec.ts', dependencies: ['site'] },
+  ],
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
@@ -21,7 +32,8 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined },
   },
   webServer: {
-    command: `pnpm exec astro dev --port ${PORT} --ignore-lock`,
+    // Every run starts from an empty local database; the global setup seeds it.
+    command: `node scripts/wipe-local-state.mjs && pnpm exec astro dev --port ${PORT} --ignore-lock`,
     url: `http://localhost:${PORT}/`,
     // Fails on a busy port unless E2E_REUSE_SERVER=1 (local only) allows a server the caller started itself.
     reuseExistingServer: reuseE2EServer(),

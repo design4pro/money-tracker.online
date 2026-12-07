@@ -1,0 +1,25 @@
+---
+import '../styles/global.css';
+
+/**
+ * The whole error page. It is the answer when the content cannot be read, so it reads nothing from EmDash. A page
+ * renders it after calling `markUnavailable`.
+ */
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Temporarily unavailable | money-tracker.online</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl px-6 py-16">
+      <h1 class="mb-4 text-balance text-3xl font-bold">This page is temporarily unavailable</h1>
+      <p class="text-pretty">Something went wrong on our side. Please try again in a few minutes.</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,2605 @@
+{
+  "$schema": "https://emdashcms.com/seed.schema.json",
+  "version": "1",
+  "meta": {
+    "name": "money-tracker.online",
+    "description": "Starting content of the site."
+  },
+  "settings": {
+    "staging": true
+  },
+  "collections": [
+    {
+      "slug": "legal",
+      "label": "Legal pages",
+      "labelSingular": "Legal page",
+      "description": "The Privacy Policy and the Terms of Service. The site shows only the entries `privacy` and `terms`.",
+      "supports": ["drafts", "revisions", "preview", "scheduling"],
+      "urlPattern": "/{slug}",
+      "fields": [
+        {
+          "slug": "title",
+          "label": "Title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "slug": "description",
+          "label": "Search description",
+          "type": "text"
+        },
+        {
+          "slug": "body",
+          "label": "Body",
+          "type": "portableText"
+        }
+      ]
+    }
+  ],
+  "content": {
+    "legal": [
+      {
+        "id": "legal-privacy",
+        "slug": "privacy",
+        "status": "published",
+        "data": {
+          "title": "Privacy Policy",
+          "description": "What personal data money-tracker.online processes, why, how long it is kept and your rights.",
+          "body": [
+            {
+              "_type": "block",
+              "_key": "k0",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k1",
+                  "text": "Last updated: [EFFECTIVE DATE]",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k2",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k3",
+                  "text": "This policy explains what personal data we process when you visit money-tracker.online or use the hosted app at app.money-tracker.online (together, the service), why we process it, and what you can do about it.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k4",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k5",
+                  "text": "The software is open source. If someone else hosts a copy of it, that operator is responsible for the data in that copy, and this policy does not apply to it.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k6",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k7",
+                  "text": "Who is responsible",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k8",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k9",
+                  "text": "The controller of your personal data is DESIGN4PRO:",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k10",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k11",
+                  "text": "Registered name: [REGISTERED COMPANY NAME]",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k12",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k13",
+                  "text": "Registered address: [REGISTERED ADDRESS]",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k14",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k15",
+                  "text": "Registry and tax numbers: [REGISTRY AND TAX NUMBERS]",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k16",
+              "style": "normal",
+              "markDefs": [
+                {
+                  "_type": "link",
+                  "_key": "k17",
+                  "href": "mailto:privacy@money-tracker.online"
+                }
+              ],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k18",
+                  "text": "For anything about your personal data, write to ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k19",
+                  "text": "privacy@money-tracker.online",
+                  "marks": ["k17"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k20",
+                  "text": ".",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k21",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k22",
+                  "text": "What we process",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k23",
+              "style": "h3",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k24",
+                  "text": "Account and sign-in data",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k25",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k26",
+                  "text": "Your name, your email address and whether that address is verified.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k27",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k28",
+                  "text": "The address of your profile picture, if you signed up with Google or GitHub.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k29",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k30",
+                  "text": "If you sign up with a password, a salted hash of the password. We do not store the password itself.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k31",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k32",
+                  "text": "When the account was created and last changed.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k33",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k34",
+                  "text": "One-time records used to reset your password or complete a social sign-in. The links we email you to verify your address or reset your password stay valid for 1 hour.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k35",
+              "style": "h3",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k36",
+                  "text": "Sign-in with Google or GitHub",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k37",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k38",
+                  "text": "You can use these instead of a password, where the sign-in screen offers them.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k39",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k40",
+                  "text": "From Google we request the ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k41",
+                  "text": "openid",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k42",
+                  "text": ", ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k43",
+                  "text": "email",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k44",
+                  "text": " and ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k45",
+                  "text": "profile",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k46",
+                  "text": " scopes: your Google account identifier, name, email address, whether it is verified, and the address of your profile picture.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k47",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k48",
+                  "text": "From GitHub we request the ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k49",
+                  "text": "read:user",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k50",
+                  "text": " and ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k51",
+                  "text": "user:email",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k52",
+                  "text": " scopes: your GitHub account identifier, name or user name, the email addresses on your account (we keep one of them, normally the primary one) and the address of your profile picture.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k53",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k54",
+                  "text": "We also store the tokens the provider returns to us at sign-in and the scopes they cover. We use this data only to create your account and sign you in. We do not read your mail, files, contacts, calendar or repositories, we do not sell this data, and we do not use it for advertising. We never receive your Google or GitHub password.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k55",
+              "style": "h3",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k56",
+                  "text": "Session data",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k57",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k58",
+                  "text": "For each signed-in session we store a session token, when it was created and when it expires, and the IP address and browser description (user agent) of the sign-in, where they are available.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k59",
+              "style": "h3",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k60",
+                  "text": "Your financial data",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k61",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k62",
+                  "text": "What you enter or import: accounts and balances; transactions with their amounts, currencies, dates and notes; transfers and splits; categories, payees and tags; budgets, goals and recurring payments; the history of your imports; and your settings, such as your base currency, dashboard layout and the assumptions you enter for the financial independence figures.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k63",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k64",
+                  "text": "The service does not connect to your bank. When you import a CSV file or restore a backup, its contents become part of your data. Notes and names are free text, so please do not put sensitive information about yourself or other people in them.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k65",
+              "style": "h3",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k66",
+                  "text": "Technical logs",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k67",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k68",
+                  "text": "Our servers run on Cloudflare, which records requests to the website and the app. A record can include the time, the address requested (which can contain search or filter values), the response status, your IP address, an approximate location derived from it and your browser description. The app also writes error and maintenance messages, which can include internal identifiers such as your user ID.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k69",
+              "style": "h3",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k70",
+                  "text": "Messages you send us",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k71",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k72",
+                  "text": "If you write to us, we process your email address and what you send.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k73",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k74",
+                  "text": "Why we process it, and on what legal basis",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "table",
+              "_key": "k75",
+              "hasHeaderRow": true,
+              "rows": [
+                {
+                  "_type": "tableRow",
+                  "_key": "k76",
+                  "cells": [
+                    {
+                      "_type": "tableCell",
+                      "_key": "k77",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k78",
+                          "text": "Purpose",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": true
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k79",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k80",
+                          "text": "Data",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": true
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k81",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k82",
+                          "text": "Legal basis (GDPR Article 6(1))",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": true
+                    }
+                  ]
+                },
+                {
+                  "_type": "tableRow",
+                  "_key": "k83",
+                  "cells": [
+                    {
+                      "_type": "tableCell",
+                      "_key": "k84",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k85",
+                          "text": "Creating your account and providing the service",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k86",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k87",
+                          "text": "Account, sign-in, session and financial data",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k88",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k89",
+                          "text": "Performance of our contract with you, point (b)",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    }
+                  ]
+                },
+                {
+                  "_type": "tableRow",
+                  "_key": "k90",
+                  "cells": [
+                    {
+                      "_type": "tableCell",
+                      "_key": "k91",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k92",
+                          "text": "Sending verification and password reset emails",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k93",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k94",
+                          "text": "Name and email address",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k95",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k96",
+                          "text": "Performance of our contract with you, point (b)",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    }
+                  ]
+                },
+                {
+                  "_type": "tableRow",
+                  "_key": "k97",
+                  "cells": [
+                    {
+                      "_type": "tableCell",
+                      "_key": "k98",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k99",
+                          "text": "Keeping the service secure, preventing abuse and fixing faults",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k100",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k101",
+                          "text": "Session data, IP address, technical logs",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k102",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k103",
+                          "text": "Our legitimate interest in a working and secure service, point (f)",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    }
+                  ]
+                },
+                {
+                  "_type": "tableRow",
+                  "_key": "k104",
+                  "cells": [
+                    {
+                      "_type": "tableCell",
+                      "_key": "k105",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k106",
+                          "text": "Answering your messages and requests",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k107",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k108",
+                          "text": "Your messages and the data they concern",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k109",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k110",
+                          "text": "Legal obligation, point (c), or our legitimate interest in replying, point (f)",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    }
+                  ]
+                },
+                {
+                  "_type": "tableRow",
+                  "_key": "k111",
+                  "cells": [
+                    {
+                      "_type": "tableCell",
+                      "_key": "k112",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k113",
+                          "text": "Establishing or defending legal claims",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k114",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k115",
+                          "text": "The data relevant to the claim",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    },
+                    {
+                      "_type": "tableCell",
+                      "_key": "k116",
+                      "content": [
+                        {
+                          "_type": "span",
+                          "_key": "k117",
+                          "text": "Our legitimate interest, point (f)",
+                          "marks": []
+                        }
+                      ],
+                      "markDefs": [],
+                      "isHeader": false
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k118",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k119",
+                  "text": "You do not have to give us any data, but we cannot create an account without a name and an email address, together with a password or a Google or GitHub sign-in.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k120",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k121",
+                  "text": "We do not make decisions about you by automated means that have legal or similarly significant effects, and we do not profile you.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k122",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k123",
+                  "text": "No advertising, analytics or tracking",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k124",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k125",
+                  "text": "The code of the website and the app includes no advertising, analytics or error tracking service. We do not sell your personal data.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k126",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k127",
+                  "text": "Who else receives data",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k128",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k129",
+                  "text": "Cloudflare",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k130",
+                  "text": " hosts the service: it runs the website and the app, stores the database (Cloudflare D1 and Durable Objects) and keeps the technical logs.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k131",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k132",
+                  "text": "Resend",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k133",
+                  "text": " delivers our verification and password reset emails. It receives your email address and the content of the message, which includes your name and the link.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k134",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k135",
+                  "text": "Google",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k136",
+                  "text": " or ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k137",
+                  "text": "GitHub",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k138",
+                  "text": ", if you choose to sign in with them, learn that you are signing in to this service. They process your data under their own privacy policies.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k139",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k140",
+                  "text": "Public authorities",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k141",
+                  "text": ", where the law requires us to disclose data.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k142",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k143",
+                  "text": "Exchange rates are European Central Bank reference rates, which our server downloads from the Frankfurter service. That request carries no data about you.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k144",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k145",
+                  "text": "Transfers outside the European Economic Area",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k146",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k147",
+                  "text": "Cloudflare, Resend, Google and GitHub operate internationally, so your data may be processed outside the European Economic Area. Safeguards for these transfers: [INTERNATIONAL TRANSFER SAFEGUARDS]. You can ask us for details at the address above.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k148",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k149",
+                  "text": "How long we keep it",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k150",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k151",
+                  "text": "Account and financial data:",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k152",
+                  "text": " until you delete your account. We do not delete inactive accounts automatically.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k153",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k154",
+                  "text": "Transactions you move to the trash:",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k155",
+                  "text": " you can restore them for 30 days. A daily job then deletes them permanently.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k156",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k157",
+                  "text": "Sessions:",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k158",
+                  "text": " a session lasts 7 days and is extended while you use the app. Signing out deletes its record. The record of a session you never sign out of can remain after it expires, until you delete your account.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k159",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k160",
+                  "text": "Demo accounts:",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k161",
+                  "text": " see below.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k162",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k163",
+                  "text": "Database recovery history:",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k164",
+                  "text": " Cloudflare keeps a history of the database so it can be restored after a fault. Deleted data can remain in that history for up to 30 days.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k165",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k166",
+                  "text": "Technical logs:",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k167",
+                  "text": " for the period Cloudflare’s logging service keeps them under our plan.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k168",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k169",
+                  "text": "Messages you send us:",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k170",
+                  "text": " as long as needed to deal with them and with any claim that may follow.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k171",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k172",
+                  "text": "Copies held by providers:",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k173",
+                  "text": " emails delivered through Resend, and log entries that contain your user ID, are not removed when you delete your account. They are kept for the providers’ retention periods.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k174",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k175",
+                  "text": "Demo accounts",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k176",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k177",
+                  "text": "When the live demo is offered, one click creates a temporary account filled with sample data. We do not ask for your name or email address. The session records your IP address and browser description, where available, like any other, and your IP address is used to limit how often demos can be started. The demo account and everything in it is removed after 4 hours, or as soon as you sign out. If that removal fails, a daily job removes the account.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k178",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k179",
+                  "text": "Cookies and browser storage",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k180",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k181",
+                  "text": "Our code for the website at money-tracker.online sets no cookies for visitors and stores nothing in your browser. The app uses only what it needs to sign you in and to remember how you arranged the screen. Over HTTPS the names of the sign-in cookies start with ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k182",
+                  "text": "__Secure-",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k183",
+                  "text": ".",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k184",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k185",
+                  "text": "better-auth.session_token",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k186",
+                  "text": " (cookie): keeps you signed in. Lasts 7 days, extended while you use the app, or 4 hours for a demo.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k187",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k188",
+                  "text": "better-auth.state",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k189",
+                  "text": " (cookie): protects a Google or GitHub sign-in while it is in progress. Lasts 5 minutes.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k190",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k191",
+                  "text": "mt_sidebar",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k192",
+                  "text": " (cookie): remembers the sidebar, meaning whether it is open, its width, the open groups, and whether amounts and zero balances are hidden. Lasts 1 year.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k193",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k194",
+                  "text": "sidebar_state",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k195",
+                  "text": " (cookie): remembers whether the sidebar is open. Lasts 7 days.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k196",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k197",
+                  "text": "tsr-scroll-restoration-v1_3",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k198",
+                  "text": " (session storage): returns you to your scroll position. Lasts until you close the tab.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k199",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k200",
+                  "text": "These are needed for what you ask the app to do, so we do not show a consent banner. You can delete or block them in your browser, but you cannot stay signed in without the sign-in cookie.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k201",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k202",
+                  "text": "Your rights",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k203",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k204",
+                  "text": "Under the GDPR you can ask us to:",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k205",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k206",
+                  "text": "give you access to your personal data and a copy of it;",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k207",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k208",
+                  "text": "correct data that is wrong or incomplete;",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k209",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k210",
+                  "text": "delete your data;",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k211",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k212",
+                  "text": "restrict how we use it;",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k213",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k214",
+                  "text": "give you the data you provided in a portable format.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k215",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k216",
+                  "text": "You can also ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k217",
+                  "text": "object",
+                  "marks": ["strong"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k218",
+                  "text": " to processing based on our legitimate interests, for reasons connected with your particular situation.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k219",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k220",
+                  "text": "You can do much of this yourself. In the app, open Settings, then Import and export, to download your transactions as CSV or a full JSON backup of your financial data, and to delete your account. Deleting your account removes your profile, sign-in methods, sessions and financial data from the live database at once, and cannot be undone. A one-time record, such as an unused password reset link that holds your internal user ID, can remain until it is cleared after it expires. The backup does not contain your profile or session data: ask us for those.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k221",
+              "style": "normal",
+              "markDefs": [
+                {
+                  "_type": "link",
+                  "_key": "k222",
+                  "href": "mailto:privacy@money-tracker.online"
+                }
+              ],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k223",
+                  "text": "To use any other right, write to ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k224",
+                  "text": "privacy@money-tracker.online",
+                  "marks": ["k222"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k225",
+                  "text": ". We answer within one month; the GDPR lets us extend this for complex or numerous requests, and we will tell you if we do.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k226",
+              "style": "normal",
+              "markDefs": [
+                {
+                  "_type": "link",
+                  "_key": "k227",
+                  "href": "https://uodo.gov.pl"
+                }
+              ],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k228",
+                  "text": "You can complain to a data protection authority. In Poland this is the President of the Personal Data Protection Office (Prezes Urzędu Ochrony Danych Osobowych), ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k229",
+                  "text": "uodo.gov.pl",
+                  "marks": ["k227"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k230",
+                  "text": ". You can also complain to the authority of the EU country where you live or work.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k231",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k232",
+                  "text": "Security",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k233",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k234",
+                  "text": "Access to financial data requires a signed-in session, and each request is limited to the data of that account. Sign-in cookies are not readable by scripts in the page. No system is completely secure; please use a password you do not use elsewhere.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k235",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k236",
+                  "text": "Children",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k237",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k238",
+                  "text": "The service is not meant for people under 16.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k239",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k240",
+                  "text": "Changes",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k241",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k242",
+                  "text": "We will update this page when what we do changes, and change the date at the top. If a change affects you significantly, we will tell you by email or in the app before it applies.",
+                  "marks": []
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "legal-terms",
+        "slug": "terms",
+        "status": "published",
+        "data": {
+          "title": "Terms of Service",
+          "description": "The terms for using the hosted money-tracker.online service.",
+          "body": [
+            {
+              "_type": "block",
+              "_key": "k0",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k1",
+                  "text": "Last updated: [EFFECTIVE DATE]",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k2",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k3",
+                  "text": "These terms apply to the website money-tracker.online and the hosted app at app.money-tracker.online (together, the service). By creating an account or using the demo you agree to them. If you do not agree, do not use the service.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k4",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k5",
+                  "text": "Who provides the service",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k6",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k7",
+                  "text": "The service is provided by DESIGN4PRO:",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k8",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k9",
+                  "text": "Registered name: [REGISTERED COMPANY NAME]",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k10",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k11",
+                  "text": "Registered address: [REGISTERED ADDRESS]",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k12",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k13",
+                  "text": "Registry and tax numbers: [REGISTRY AND TAX NUMBERS]",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k14",
+              "style": "normal",
+              "markDefs": [
+                {
+                  "_type": "link",
+                  "_key": "k15",
+                  "href": "mailto:privacy@money-tracker.online"
+                },
+                {
+                  "_type": "link",
+                  "_key": "k16",
+                  "href": "/privacy"
+                }
+              ],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k17",
+                  "text": "You can reach us at ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k18",
+                  "text": "privacy@money-tracker.online",
+                  "marks": ["k15"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k19",
+                  "text": ". How we handle personal data is described in our ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k20",
+                  "text": "Privacy Policy",
+                  "marks": ["k16"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k21",
+                  "text": ".",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k22",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k23",
+                  "text": "The service",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k24",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k25",
+                  "text": "money-tracker.online is a personal finance tracker: you record accounts, transactions, budgets, goals and recurring payments, and see reports based on them. The service does not hold money, make payments or connect to your bank.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k26",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k27",
+                  "text": "The hosted service has no paid plans at present. We may add, change or remove features.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k28",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k29",
+                  "text": "What you need",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k30",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k31",
+                  "text": "A device with an internet connection and a current web browser with JavaScript and cookies enabled. To create an account you need an email address, or a Google or GitHub account where the sign-in screen offers it.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k32",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k33",
+                  "text": "Your account",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k34",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k35",
+                  "text": "You must be at least 16 years old.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k36",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k37",
+                  "text": "Give accurate information and keep your sign-in details secret.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k38",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k39",
+                  "text": "You are responsible for what is done with your account. Tell us promptly if you think someone else has access to it.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k40",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k41",
+                  "text": "The agreement for your account starts when the account is created and lasts until the account is deleted.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k42",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k43",
+                  "text": "The demo",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k44",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k45",
+                  "text": "When the live demo is offered, it gives you a temporary account filled with sample data. It is for trying the app: do not enter real personal or financial information. The demo account and its contents are removed after 4 hours or when you sign out, and cannot be recovered. We may limit or switch off the demo at any time.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k46",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k47",
+                  "text": "Your data",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k48",
+              "style": "normal",
+              "markDefs": [
+                {
+                  "_type": "link",
+                  "_key": "k49",
+                  "href": "/privacy"
+                }
+              ],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k50",
+                  "text": "The data you enter stays yours. You allow us to store and process it only as far as needed to provide the service and as described in the ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k51",
+                  "text": "Privacy Policy",
+                  "marks": ["k49"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k52",
+                  "text": ". You are responsible for having the right to enter it, including information about other people.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k53",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k54",
+                  "text": "You can export your transactions as CSV, download a full JSON backup of your financial data, and delete your account in the app. Transactions in the trash are deleted permanently after 30 days.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k55",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k56",
+                  "text": "Acceptable use",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k57",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k58",
+                  "text": "Do not:",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k59",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k60",
+                  "text": "use the service to break the law, or store unlawful content in it;",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k61",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k62",
+                  "text": "access, or try to access, another person’s account or data;",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k63",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k64",
+                  "text": "probe, attack or overload the service, or get around its limits and security measures;",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k65",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k66",
+                  "text": "create accounts or demos in bulk by automated means.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k67",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k68",
+                  "text": "If you find a security problem, please report it to us at the address above and do not exploit it.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k69",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k70",
+                  "text": "Not financial advice",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k71",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k72",
+                  "text": "The service shows figures calculated from what you enter. It does not give financial, investment, tax, accounting or legal advice, and projections such as financial independence figures are estimates based on your assumptions. Exchange rates are European Central Bank reference rates: they can be a day or more old and differ from the rate your bank applies. Check important figures against your own records before relying on them.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k73",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k74",
+                  "text": "Availability and backups",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k75",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k76",
+                  "text": "We try to keep the service working and its figures correct, but we do not promise that it will always be available or free of errors. We may interrupt it for maintenance or security reasons. Keep your own export of data you cannot afford to lose.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k77",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k78",
+                  "text": "Open source",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k79",
+              "style": "normal",
+              "markDefs": [
+                {
+                  "_type": "link",
+                  "_key": "k80",
+                  "href": "https://github.com/design4pro/money-tracker.online"
+                }
+              ],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k81",
+                  "text": "The software behind the service is licensed under the GNU Affero General Public License version 3.0 (AGPL-3.0), and its ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k82",
+                  "text": "source code is public",
+                  "marks": ["k80"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k83",
+                  "text": ". These terms govern the hosted service and do not limit the rights that licence gives you over the code. If you host your own copy, these terms do not apply to it.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k84",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k85",
+                  "text": "Ending the agreement",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k86",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k87",
+                  "text": "You can stop using the service and delete your account at any time, at no cost.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k88",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k89",
+                  "text": "We may suspend or close an account that seriously or repeatedly breaks these terms, or where the law requires it. Unless that is not possible or would create a risk, we will tell you why and give you a chance to export your data.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k90",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k91",
+                  "text": "If we stop providing the hosted service, we will give at least 30 days’ notice so you can export your data.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k92",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k93",
+                  "text": "Liability",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k94",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k95",
+                  "text": "To the extent the law allows, the service is provided as it is, without any guarantee that it fits a particular purpose, and we are not liable for lost profits or for decisions you take on the basis of figures shown by the service.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k96",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k97",
+                  "text": "Nothing in these terms excludes or limits liability that cannot be excluded or limited by law, including liability for damage caused intentionally or for injury to a person.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k98",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k99",
+                  "text": "If you are a consumer, these terms do not take away or reduce your statutory rights, including your rights concerning digital services that do not conform to the contract.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k100",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k101",
+                  "text": "Complaints",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k102",
+              "style": "normal",
+              "markDefs": [
+                {
+                  "_type": "link",
+                  "_key": "k103",
+                  "href": "mailto:privacy@money-tracker.online"
+                }
+              ],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k104",
+                  "text": "Send complaints about the service to ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k105",
+                  "text": "privacy@money-tracker.online",
+                  "marks": ["k103"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k106",
+                  "text": ". Say which account it concerns, what happened and what you expect. We will reply by email within 14 days of receiving it.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k107",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k108",
+                  "text": "Changes to these terms",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k109",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k110",
+                  "text": "We may change these terms when the service or the law changes, or for security reasons. We will publish the new text here with a new date. If a change affects you significantly, we will tell you by email or in the app at least 14 days before it applies, and you can delete your account if you do not accept it.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k111",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k112",
+                  "text": "Law and disputes",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k113",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k114",
+                  "text": "These terms are governed by the law of Poland. Disputes are decided by the Polish courts.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k115",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k116",
+                  "text": "If you are a consumer, this choice does not take away the protection of the mandatory rules of the country where you live, and it does not stop you from bringing a case before any court that is competent under those rules. You can also use out-of-court dispute resolution, for example through a municipal or district consumer ombudsman in Poland.",
+                  "marks": []
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
