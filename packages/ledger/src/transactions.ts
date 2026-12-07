@@ -67,11 +67,16 @@ interface TransactionRow {
   currency_code: string;
   time: number;
   note: string | null;
+  recurring_id: string | null;
 }
 
 /**
  * Creates a transaction. A real row moves the account balances in the same atomic batch as the insert;
  * a planned row only inserts. Returns the new transaction id.
+ *
+ * For an occurrence of a recurring payment, a row in the trash that holds the same occurrence gives up its mark in
+ * that batch, so restoring it brings back an ordinary transaction. A row that is not in the trash keeps it and the
+ * insert fails.
  */
 export async function createTransaction(db: D1Database, input: CreateTransactionInput): Promise<string> {
   const amount = positiveAmount(input.amount, 'amount');
@@ -83,6 +88,7 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
     accountId: input.accountId,
     userId: input.userId,
     plan: (account) => ({
+      before: releaseTrashedOccurrence(db, input, account.version),
       delta: planned ? new Big(0) : signedAmount(input.type, amount),
       refDelta: planned ? new Big(0) : signedAmount(input.type, refAmount),
       // The id is fresh, so the row exists only if this batch's insert ran, which is when the CAS won.
@@ -126,11 +132,30 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
   return id;
 }
 
+/** Clears the occurrence mark that a trashed row holds on the occurrence `input` is about to take, if any. */
+function releaseTrashedOccurrence(
+  db: D1Database,
+  input: CreateTransactionInput,
+  expectedVersion: number,
+): D1PreparedStatement[] {
+  const { userId, accountId, recurringId, occurrenceDate } = input;
+  if (!recurringId || !occurrenceDate) return [];
+  const holds = whenCasHolds({ accountId, userId, expectedVersion });
+  return [
+    db
+      .prepare(
+        `UPDATE transactions SET recurring_id = NULL, occurrence_date = NULL, updated_at = unixepoch('subsec') * 1000
+         WHERE user_id = ? AND recurring_id = ? AND occurrence_date = ? AND deleted_at IS NOT NULL AND ${holds.sql}`,
+      )
+      .bind(userId, recurringId, occurrenceDate, ...holds.params),
+  ];
+}
+
 async function readTransaction(db: D1Database, id: string, userId: string): Promise<TransactionRow> {
   const row = await db
     .prepare(
       `SELECT account_id, type, amount, ref_amount, is_planned, exclude_from_stats, deleted_at, transfer_id, category_id, payee_id, currency_code, time,
-              note
+              note, recurring_id
        FROM transactions WHERE id = ? AND user_id = ?`,
     )
     .bind(id, userId)
@@ -191,7 +216,7 @@ export async function restoreTransaction(db: D1Database, p: { userId: string; id
 }
 
 /**
- * Edits a transaction. The balance moves by the difference between what the row contributed before and what it
+ * Edits a transaction. The type of one that pays a recurring payment's occurrence is fixed. The balance moves by the difference between what the row contributed before and what it
  * contributes after: a trashed or planned row contributes nothing, so editing it only rewrites the row.
  * With a different `accountId` the old contribution leaves one account and the new one lands on the other, in one
  * atomic batch.
@@ -205,6 +230,10 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
     throw new ValidationError('amount is required when the account has a different currency');
   }
   const type = input.type ?? old.type;
+  // A rule is paid by transactions of its own type; a trashed one counts too, as restoring it makes it pay again.
+  if (type !== old.type && old.recurring_id !== null) {
+    throw new ValidationError('unmatch it from its recurring payment first');
+  }
   const amount = input.amount === undefined ? old.amount : positiveAmount(input.amount, 'amount');
   let refAmount = old.ref_amount;
   if (input.refAmount !== undefined) {

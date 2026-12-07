@@ -21,6 +21,7 @@ export function TransferForm({
   transfer,
   onDone,
   onCancel,
+  onUnlink,
   bare = false,
 }: {
   accounts: AccountDto[];
@@ -28,6 +29,8 @@ export function TransferForm({
   transfer?: TransferDto;
   onDone: () => void | Promise<void>;
   onCancel: () => void;
+  /** Adds "Unlink" beside the buttons of a transfer being edited. */
+  onUnlink?: () => void;
   /** Renders only the form, for a host (such as a dialog) that supplies the frame and the title. */
   bare?: boolean;
 }) {
@@ -52,25 +55,27 @@ export function TransferForm({
     const data = new FormData(form);
     const fromAmount = String(data.get('fromAmount')).trim();
     const date = String(data.get('date'));
+    const noteInput = String(data.get('note'));
+    const note = noteInput.trim() || null;
     const fields = {
       fromAccountId: fromId,
       toAccountId: toId,
       fromAmount,
       toAmount: crossCurrency ? String(data.get('toAmount')).trim() : fromAmount,
-      note: String(data.get('note')).trim() || null,
     };
     const time = `${date}T12:00:00.000Z`;
     setError(null);
     setPending(true);
     try {
       if (transfer) {
-        // An untouched date keeps the transfer's exact time.
+        // An untouched date or note is left out, so each leg keeps its own: a linked transfer's legs may differ.
         await apiSend('PATCH', `/api/transfers/${transfer.transferId}`, {
           ...fields,
           ...(date !== initialDate && { time }),
+          ...(noteInput !== (transfer.note ?? '') && { note }),
         });
       } else {
-        await apiSend('POST', '/api/transfers', { ...fields, time });
+        await apiSend('POST', '/api/transfers', { ...fields, note, time });
         form.reset();
       }
       await onDone();
@@ -143,13 +148,18 @@ export function TransferForm({
       </Field>
       <div className="grid gap-4 sm:col-span-3">
         <FormError message={error} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={pending} className="justify-self-start">
             {transfer ? 'Save transfer' : 'Transfer'}
           </Button>
           <Button type="button" variant="outline" onClick={onCancel} className="justify-self-start">
             Cancel
           </Button>
+          {onUnlink && (
+            <Button type="button" variant="outline" onClick={onUnlink} className="ml-auto">
+              Unlink
+            </Button>
+          )}
         </div>
       </div>
     </form>
@@ -190,9 +200,10 @@ export function TransferFormSkeleton({ fields = 5 }: { fields?: 5 | 6 }) {
           <Skeleton className="h-9 w-full pointer-coarse:h-11" />
         </div>
       ))}
-      <div aria-hidden="true" className="flex gap-2 sm:col-span-3">
+      <div aria-hidden="true" className="flex flex-wrap gap-2 sm:col-span-3">
         <Skeleton className="h-9 w-28 pointer-coarse:h-11" />
         <Skeleton className="h-9 w-20 pointer-coarse:h-11" />
+        <Skeleton className="ml-auto h-9 w-18 pointer-coarse:h-11" />
       </div>
     </div>
   );

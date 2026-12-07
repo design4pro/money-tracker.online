@@ -49,6 +49,10 @@ export interface TransactionDto {
   transferCurrencyCode: string | null;
   tagIds: string[];
   payeeId: string | null;
+  /** Set together with `occurrenceDate` on the transaction that pays a recurring payment's occurrence. */
+  recurringId: string | null;
+  /** The day of that occurrence, `YYYY-MM-DD`. */
+  occurrenceDate: string | null;
   /** Empty unless the transaction is divided between categories. */
   splits: SplitDto[];
 }
@@ -146,6 +150,8 @@ export interface RecurringPaymentDto {
   nextDate: string | null;
   autoRecord: boolean;
   status: 'active' | 'paused';
+  /** Transactions not in the trash that were recorded from this rule or matched to it. */
+  paymentCount: number;
 }
 
 export interface MonthFlowDto {
@@ -275,3 +281,4 @@ export * from './list-summary';
 export type { TransferDto, UpdateTransferBody } from './transfers';
 export type { CategoryMonthlyDto, CategorySpendingDto, SpendingByCategoryDto } from './category-spending';
 export type { BalanceHistoryDto } from './balance-history';
+export type { OccurrenceActionDto, OccurrenceDto, OccurrencePageDto } from './occurrences';

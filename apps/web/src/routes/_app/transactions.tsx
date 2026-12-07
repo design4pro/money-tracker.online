@@ -17,6 +17,7 @@ import { TransactionsTable } from '~/components/transactions-table';
 import { TransferForm } from '~/components/transfer-form';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
+import { useUnlinkTransfer } from '~/components/unlink-transfer-dialog';
 import { apiSend } from '~/lib/api-client';
 import { deleteTransferTitle, listedAsCrossCurrency } from '~/lib/transfers';
 import {
@@ -25,6 +26,7 @@ import {
   listAccountsFn,
   listCategoriesFn,
   listPayeesFn,
+  listRecurringFn,
   listTagsFn,
   listTransactionsFn,
 } from '~/server/api';
@@ -65,11 +67,12 @@ export const Route = createFileRoute('/_app/transactions')({
   validateSearch: (search: Record<string, unknown>): TransactionFilters => parseFilters(search),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [accounts, categories, tags, payees, page, summary, baseCurrencyCode] = await Promise.all([
+    const [accounts, categories, tags, payees, recurringPayments, page, summary, baseCurrencyCode] = await Promise.all([
       listAccountsFn(),
       listCategoriesFn(),
       listTagsFn(),
       listPayeesFn(),
+      listRecurringFn(),
       listTransactionsFn({ data: deps }),
       // The trash has no totals.
       deps.trashed ? null : getTransactionSummaryFn({ data: deps }),
@@ -80,14 +83,25 @@ export const Route = createFileRoute('/_app/transactions')({
       ),
     ]);
     // `loadedAt` resets the table's "load more" state whenever the data is reloaded.
-    return { accounts, categories, tags, payees, page, summary, baseCurrencyCode, loadedAt: Date.now() };
+    return {
+      accounts,
+      categories,
+      tags,
+      payees,
+      recurringPayments,
+      page,
+      summary,
+      baseCurrencyCode,
+      loadedAt: Date.now(),
+    };
   },
   head: () => ({ meta: [{ title: 'Transactions - money-tracker.online' }] }),
   component: TransactionsPage,
 });
 
 function TransactionsPage() {
-  const { accounts, categories, tags, payees, page, summary, baseCurrencyCode, loadedAt } = Route.useLoaderData();
+  const { accounts, categories, tags, payees, recurringPayments, page, summary, baseCurrencyCode, loadedAt } =
+    Route.useLoaderData();
   const filters = Route.useSearch();
   const { trashed } = filters;
   const navigate = Route.useNavigate();
@@ -119,14 +133,22 @@ function TransactionsPage() {
 
   const applyFilters = (next: TransactionFilters) => navigate({ search: next });
 
-  const editTransfer = useEditTransfer({ accounts, onDone: () => refresh(), onError: setError });
+  const unlinkTransfer = useUnlinkTransfer({ onDone: () => refresh() });
+  const editTransfer = useEditTransfer({
+    accounts,
+    onDone: () => refresh(),
+    onError: setError,
+    onUnlink: unlinkTransfer.open,
+  });
 
   const refresh = async () => {
     setEditing(null);
     editTransfer.close();
     setDeletingTransfer(null);
     setTransferring(false);
-    await router.invalidate();
+    // `sync` resolves once the loaders have finished. Without it the reload runs in the background, a bulk result
+    // is announced over the old rows, and the late reload clears the rows ticked since (the `loadedAt` effect).
+    await router.invalidate({ sync: true });
   };
 
   /** A transfer leg opens the whole transfer, so both legs are edited together (`useEditTransfer`). */
@@ -218,6 +240,7 @@ function TransactionsPage() {
           <BulkActions
             key={String(trashed)}
             ids={[...selected]}
+            rows={loadedItems.filter((item) => selected.has(item.id))}
             trashed={trashed}
             categories={categories}
             onDone={refresh}
@@ -236,11 +259,13 @@ function TransactionsPage() {
             categories={categories}
             tags={tags}
             payees={payees}
+            recurringPayments={recurringPayments}
             initialPage={page}
             onItemsChange={setLoadedItems}
             filters={filters}
             onEdit={trashed ? undefined : edit}
             onTrash={trashed ? undefined : (t) => move(t, 'trash')}
+            onUnlink={trashed ? undefined : (t) => t.transferId && unlinkTransfer.open(t.transferId)}
             onRestore={trashed ? (t) => move(t, 'restore') : undefined}
             onDeleteTransfer={
               trashed
@@ -298,6 +323,7 @@ function TransactionsPage() {
         <TransferForm bare accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
       </FormDialog>
       {editTransfer.dialog}
+      {unlinkTransfer.dialog}
       <ConfirmDialog
         open={deletingTransfer !== null}
         title={deletingTransfer?.title ?? ''}
