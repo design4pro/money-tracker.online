@@ -278,8 +278,8 @@ for (const viewport of viewports) {
         });
         await rowAction(page, `occurrence ${await table.locator('tbody time').nth(1).innerText()}`, 'Match');
         const picker = page.getByRole('dialog', { name: 'Match a transaction' });
-        await picker.getByLabel('From').fill('2000-01-01');
-        await picker.getByLabel('To').fill('2100-01-01');
+        await picker.getByLabel('From', { exact: true }).fill('2000-01-01');
+        await picker.getByLabel('To', { exact: true }).fill('2100-01-01');
         await expect(picker.getByRole('button', { name: /Pays Rent/ })).toBeVisible();
         await expect(picker.getByRole('button', { name: /No note/ })).toBeVisible();
         await expectNoViolations(page, 'match picker');

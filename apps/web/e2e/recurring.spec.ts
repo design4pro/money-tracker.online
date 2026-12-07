@@ -324,15 +324,15 @@ test('a transaction entered by hand is matched to an occurrence from the picker'
   const choices = picker.getByRole('list', { name: 'Transactions to match' }).getByRole('button');
   // 14 days either side of the occurrence, on the rule's account.
   await expect(picker.getByLabel('Account')).toHaveValue(accountId);
-  await expect(picker.getByLabel('From')).toHaveValue('2026-02-14');
-  await expect(picker.getByLabel('To')).toHaveValue('2026-03-14');
+  await expect(picker.getByLabel('From', { exact: true })).toHaveValue('2026-02-14');
+  await expect(picker.getByLabel('To', { exact: true })).toHaveValue('2026-03-14');
   await expect(choices).toHaveCount(1);
   await expect(choices).toContainText('Paid by hand');
 
   await picker.getByLabel('Account').selectOption({ label: 'All accounts' });
   await expect(choices).toHaveCount(2);
   await expect(choices.first()).toContainText('From savings');
-  await picker.getByLabel('From').fill('2026-01-01');
+  await picker.getByLabel('From', { exact: true }).fill('2026-01-01');
   await expect(choices).toHaveCount(4);
   const paying = choices.filter({ hasText: 'Pays Rent, 31 Jan 2026' });
   await expect(paying).toBeDisabled();
@@ -416,7 +416,7 @@ test('the picker fits a phone with long names and loads 50 transactions at a tim
   await rowAction(page, `recurring payment ${name}`, 'Occurrences');
   await rowAction(page, 'occurrence 28 Feb 2026', 'Match');
   const picker = page.getByRole('dialog', { name: 'Match a transaction' });
-  await picker.getByLabel('From').fill('2026-01-01');
+  await picker.getByLabel('From', { exact: true }).fill('2026-01-01');
   const choices = picker.getByRole('list', { name: 'Transactions to match' }).getByRole('button');
   await expect(choices).toHaveCount(50);
   await expect(picker.getByRole('status')).toHaveText('50 transactions, more to load');
