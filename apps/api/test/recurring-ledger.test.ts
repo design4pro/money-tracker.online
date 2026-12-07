@@ -54,6 +54,19 @@ const trash = async (client: Client, id: string) => {
   expect((await client.request(`/api/transactions/${id}/trash`, { method: 'POST' })).status).toBe(204);
 };
 
+/** The occurrence marks and money fields of every transaction, trashed ones included, oldest first. */
+const rows = async () =>
+  (
+    await env.DB.prepare(
+      'SELECT id, amount, ref_amount, recurring_id, occurrence_date, deleted_at IS NOT NULL AS trashed FROM transactions ORDER BY time',
+    ).all()
+  ).results;
+/** `list` as `rows` reads it once the marks of `ruleId` are cleared and nothing else changed. */
+const withoutMarks = (list: Record<string, unknown>[], ruleId: string) =>
+  list.map((row) => (row.recurring_id === ruleId ? { ...row, recurring_id: null, occurrence_date: null } : row));
+const balances = async (accountId: string) =>
+  (await alice.json(`/api/accounts/${accountId}`)).body as { currentBalance: string; refCurrentBalance: string };
+
 describe('paymentCount', () => {
   it('counts the transactions of each rule that are not in the trash, wherever a rule is answered', async () => {
     const accountId = await createAccount(alice);
@@ -82,16 +95,6 @@ describe('paymentCount', () => {
 });
 
 describe('deleting a recurring payment', () => {
-  /** The occurrence marks and money fields of every transaction, trashed ones included, oldest first. */
-  const rows = async () =>
-    (
-      await env.DB.prepare(
-        'SELECT id, amount, ref_amount, recurring_id, occurrence_date, deleted_at IS NOT NULL AS trashed FROM transactions ORDER BY time',
-      ).all()
-    ).results;
-  const balances = async (accountId: string) =>
-    (await alice.json(`/api/accounts/${accountId}`)).body as { currentBalance: string; refCurrentBalance: string };
-
   it('keeps its transactions, trashed ones included, and only clears their occurrence marks', async () => {
     const accountId = await createAccount(alice);
     const rent = await createRule(alice, accountId);
@@ -107,9 +110,7 @@ describe('deleting a recurring payment', () => {
 
     expect((await alice.request(`/api/recurring/${rent.id}`, { method: 'DELETE' })).status).toBe(204);
 
-    expect(await rows()).toEqual(
-      before.map((row) => (row.recurring_id === rent.id ? { ...row, recurring_id: null, occurrence_date: null } : row)),
-    );
+    expect(await rows()).toEqual(withoutMarks(before, rent.id));
     expect(await balances(accountId)).toEqual(balanceBefore);
     expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
     expect((await listRules(alice)).map((r) => [r.name, r.paymentCount])).toEqual([['Gym', 1]]);
@@ -132,6 +133,67 @@ describe('deleting a recurring payment', () => {
 
     expect(await rows()).toEqual(before);
     expect(await listRules(alice)).toHaveLength(1);
+  });
+});
+
+describe('deleting an account that owns a recurring payment', () => {
+  it('clears the marks of the payments moved to other accounts, trashed ones included', async () => {
+    const accountId = await createAccount(alice);
+    const otherId = await createAccount(alice);
+    const rent = await createRule(alice, accountId);
+    const gym = await createRule(alice, otherId, { name: 'Gym', amount: '5' });
+    await record(alice, rent.id);
+    await record(alice, rent.id);
+    await record(alice, gym.id);
+    for (const row of await rows()) {
+      if (row.recurring_id !== rent.id) continue;
+      const moved = await alice.request(`/api/transactions/${row.id}`, {
+        method: 'PATCH',
+        body: { accountId: otherId },
+      });
+      expect(moved.status).toBe(200);
+    }
+    const second = (await rows()).find((row) => row.occurrence_date === '2026-02-28')!;
+    await trash(alice, second.id as string);
+
+    const before = await rows();
+    const balanceBefore = await balances(otherId);
+
+    expect((await alice.request(`/api/accounts/${accountId}`, { method: 'DELETE' })).status).toBe(204);
+
+    expect(await rows()).toEqual(withoutMarks(before, rent.id));
+    expect(await balances(otherId)).toEqual(balanceBefore);
+    expect(await checkInvariant(env.DB, { accountId: otherId })).toMatchObject({ ok: true });
+    expect((await listRules(alice)).map((r) => [r.name, r.paymentCount])).toEqual([['Gym', 1]]);
+  });
+});
+
+describe('restoring a backup', () => {
+  it('clears the marks that point at a recurring payment the file does not have, and keeps the others', async () => {
+    const accountId = await createAccount(alice);
+    const rent = await createRule(alice, accountId);
+    const gym = await createRule(alice, accountId, { name: 'Gym', amount: '5' });
+    await record(alice, rent.id);
+    await record(alice, rent.id);
+    await record(alice, gym.id);
+    const second = (await rows()).find((row) => row.occurrence_date === '2026-02-28')!;
+    await trash(alice, second.id as string);
+
+    const before = await rows();
+    const balanceBefore = await balances(accountId);
+    const backup = (await alice.json('/api/export/backup.json')).body;
+    backup.data.recurringPayments = backup.data.recurringPayments.filter((r: { id: string }) => r.id !== rent.id);
+    await alice.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
+    alice = await signUp('alice@example.com');
+
+    expect((await alice.json('/api/import/backup', { body: backup })).status).toBe(201);
+
+    expect(await rows()).toEqual(withoutMarks(before, rent.id));
+    // The restored account belongs to the new user, so only its balances compare.
+    const { currentBalance, refCurrentBalance } = balanceBefore;
+    expect(await balances(accountId)).toMatchObject({ currentBalance, refCurrentBalance });
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+    expect((await listRules(alice)).map((r) => [r.name, r.paymentCount])).toEqual([['Gym', 1]]);
   });
 });
 

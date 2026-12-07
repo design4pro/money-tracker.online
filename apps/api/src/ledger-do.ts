@@ -53,6 +53,7 @@ import { getDb } from './lib/db';
 import { DEMO_KEY, DEMO_REMOVAL_RETRY_MS, logDemo, nextAlarmTime, type DemoRecord } from './lib/demo';
 import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
 import {
+  deleteAccountAndRules,
   deleteRule,
   recordOccurrences,
   skipOccurrence,
@@ -746,7 +747,7 @@ export class LedgerDO extends DurableObject<Bindings> {
         .where(and(eq(t.accountId, accountId), eq(t.userId, userId)));
       if (total > 0) return { ok: false, error: 'account_has_transactions', count: total };
 
-      await db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId)));
+      await deleteAccountAndRules(this.env, userId, accountId);
       return { ok: true };
     });
   }

@@ -1,4 +1,4 @@
-import { and, count, eq, gt, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import { ConcurrencyError, ConflictError, createTransaction, NotFoundError, ValidationError } from '@mt/ledger';
@@ -98,9 +98,14 @@ export async function skipOccurrence(env: Bindings, userId: string, ruleId: stri
   return { ok: true, rule: row };
 }
 
-/** Takes the occurrence marks off the matching transactions, which then pay nothing; nothing else on them changes. */
-const clearMarks = (db: Db, where: SQL | undefined) =>
-  db.update(schema.transactions).set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() }).where(where);
+/** The statement that clears the occurrence marks of the user's transactions matching `which`, trashed ones included. */
+function clearMarks(db: Db, userId: string, which: SQL) {
+  const t = schema.transactions;
+  return db
+    .update(t)
+    .set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() })
+    .where(and(which, eq(t.userId, userId)));
+}
 
 /** The fields of a rule that can be edited; only the given ones change. */
 export type RulePatch = Partial<
@@ -125,14 +130,12 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
     throw new ValidationError('endDate must not be before startDate');
   }
   // The rule's transactions whose occurrence falls after the new end date, if one is sent.
-  const afterEndDate = patch.endDate
-    ? and(eq(t.recurringId, ruleId), eq(t.userId, userId), gt(t.occurrenceDate, patch.endDate))
-    : undefined;
+  const afterEndDate = patch.endDate ? and(eq(t.recurringId, ruleId), gt(t.occurrenceDate, patch.endDate)) : undefined;
   if (afterEndDate) {
     const [{ total } = { total: 0 }] = await db
       .select({ total: count() })
       .from(t)
-      .where(and(afterEndDate, isNull(t.deletedAt)));
+      .where(and(afterEndDate, eq(t.userId, userId), isNull(t.deletedAt)));
     if (total > 0) {
       throw new ConflictError(
         total === 1
@@ -151,7 +154,7 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
   if (!afterEndDate) return (await ruleUpdate)[0]!;
   // Only trashed transactions are left after the end date: they lose their marks, so restoring one cannot bring back a
   // payment outside the schedule.
-  const [, rows] = await db.batch([clearMarks(db, afterEndDate), ruleUpdate]);
+  const [, rows] = await db.batch([clearMarks(db, userId, afterEndDate), ruleUpdate]);
   return rows[0]!;
 }
 
@@ -161,16 +164,33 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
  */
 export async function deleteRule(env: Bindings, userId: string, ruleId: string): Promise<void> {
   const db = getDb(env.DB);
-  const t = schema.transactions;
   const r = schema.recurringPayments;
   const [, deleted] = await db.batch([
-    clearMarks(db, and(eq(t.recurringId, ruleId), eq(t.userId, userId))),
+    clearMarks(db, userId, eq(schema.transactions.recurringId, ruleId)),
     db
       .delete(r)
       .where(and(eq(r.id, ruleId), eq(r.userId, userId)))
       .returning({ id: r.id }),
   ]);
   if (deleted.length === 0) throw new NotFoundError(`recurring payment ${ruleId}`);
+}
+
+/**
+ * Deletes an account; its rules go with it (cascade), so the same batch first clears the marks of their payments,
+ * which may sit on other accounts. Must run inside the user's ledger writer.
+ */
+export async function deleteAccountAndRules(env: Bindings, userId: string, accountId: string): Promise<void> {
+  const db = getDb(env.DB);
+  const a = schema.accounts;
+  const r = schema.recurringPayments;
+  const rulesOfAccount = db
+    .select({ id: r.id })
+    .from(r)
+    .where(and(eq(r.accountId, accountId), eq(r.userId, userId)));
+  await db.batch([
+    clearMarks(db, userId, inArray(schema.transactions.recurringId, rulesOfAccount)),
+    db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId))),
+  ]);
 }
 
 /** Cron entry point: asks each user's ledger writer to record what its auto-record rules owe up to `today`. */
