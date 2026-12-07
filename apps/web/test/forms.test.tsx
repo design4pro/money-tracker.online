@@ -1580,6 +1580,7 @@ describe('RecurringPanel', () => {
     nextDate: '2026-02-01',
     autoRecord: false,
     status: 'active' as const,
+    paymentCount: 0,
   };
   beforeEach(() => vi.clearAllMocks());
 

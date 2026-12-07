@@ -36,6 +36,13 @@ interface Props {
 
 const HORIZONS = [30, 90, 365] as const;
 
+/** What deleting a rule does to the transactions that pay it. */
+function keptText(count: number): string {
+  return count === 1
+    ? 'Its 1 recorded or matched transaction is kept.'
+    : `Its ${count} recorded or matched transactions are kept.`;
+}
+
 /** Adds, edits, records, skips, pauses and deletes recurring payments, and lists their occurrences. */
 export function RecurringPanel({ rules, accounts, categories, onChanged, loadedOn }: Props) {
   const id = useId();
@@ -309,7 +316,9 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
             () => setConfirming(null),
           );
         }}
-      />
+      >
+        {confirmingRule && confirmingRule.paymentCount > 0 ? <p>{keptText(confirmingRule.paymentCount)}</p> : null}
+      </ConfirmDialog>
 
       {rules.length === 0 ? (
         <p className="py-6 text-muted-foreground">No recurring payments yet.</p>
