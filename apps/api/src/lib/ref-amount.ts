@@ -91,17 +91,20 @@ export async function refConverterInBase(
 
 /**
  * The value of `amount` (in `currencyCode`) in the user's base currency on the day of `time`. Used when the
- * client does not send a `refAmount`; a missing exchange rate is a validation error.
+ * client does not send a `refAmount`; a missing exchange rate is a validation error, which asks for one unless the
+ * caller's request has no such field (`acceptsRefAmount: false`).
  */
 export async function computeRefAmount(
   db: Db,
   p: { userId: string; currencyCode: string; amount: string; time: Date },
+  { acceptsRefAmount = true }: { acceptsRefAmount?: boolean } = {},
 ): Promise<string> {
   const { baseCode, convert } = await refConverter(db, p.userId);
   const ref = await convert(p);
   if (ref === null) {
     const day = p.time.toISOString().slice(0, 10);
-    throw new ValidationError(`no exchange rate ${p.currencyCode}/${baseCode} on or before ${day}; send refAmount`);
+    const hint = acceptsRefAmount ? '; send refAmount' : '';
+    throw new ValidationError(`no exchange rate ${p.currencyCode}/${baseCode} on or before ${day}${hint}`);
   }
   return ref;
 }

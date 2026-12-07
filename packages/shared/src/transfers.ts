@@ -16,7 +16,10 @@ export const updateTransferBody = z
     toAccountId: z.string().min(1).optional(),
     fromAmount: unsignedMoney.optional(),
     toAmount: unsignedMoney.optional(),
-    /** Base-currency value. Computed from the source leg when omitted and its amount, currency or day changes. */
+    /**
+     * Base-currency value for both legs. When omitted and the source amount, its currency or a leg's day changes,
+     * each leg is priced from the source amount at its own day.
+     */
     refAmount: unsignedMoney.optional(),
     time: z.iso.datetime().optional(),
     note: z.string().max(2048).nullable().optional(),

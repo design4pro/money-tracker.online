@@ -281,4 +281,4 @@ export * from './list-summary';
 export type { TransferDto, UpdateTransferBody } from './transfers';
 export type { CategoryMonthlyDto, CategorySpendingDto, SpendingByCategoryDto } from './category-spending';
 export type { BalanceHistoryDto } from './balance-history';
-export type { OccurrenceDto, OccurrencePageDto } from './occurrences';
+export type { OccurrenceActionDto, OccurrenceDto, OccurrencePageDto } from './occurrences';

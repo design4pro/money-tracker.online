@@ -1,3 +1,5 @@
+import type { RecurringPaymentDto } from './index';
+
 /** One day of a recurring payment's schedule, with the transaction that pays it. */
 export interface OccurrenceDto {
   /** `YYYY-MM-DD`. */
@@ -9,6 +11,12 @@ export interface OccurrenceDto {
   status: 'paid' | 'not_paid' | 'next';
   /** The paying transaction; null unless `status` is `paid`. */
   payment: { transactionId: string; accountId: string; currencyCode: string; amount: string; time: string } | null;
+}
+
+/** The answer to recording or unmatching one occurrence; the rule's next occurrence may have moved. */
+export interface OccurrenceActionDto {
+  occurrence: OccurrenceDto;
+  recurringPayment: RecurringPaymentDto;
 }
 
 /** A page of occurrences, newest first. */

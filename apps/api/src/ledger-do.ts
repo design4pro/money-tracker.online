@@ -55,8 +55,10 @@ import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownershi
 import {
   deleteAccountAndRules,
   deleteRule,
+  recordOccurrence,
   recordOccurrences,
   skipOccurrence,
+  unmatchOccurrence,
   updateRule,
   type RulePatch,
   type SkipRecurringResult,
@@ -168,6 +170,16 @@ export class LedgerDO extends DurableObject<Bindings> {
   /** Records a recurring payment's next occurrences (see `recordOccurrences`). */
   recordRecurring(ruleId: string, opts: { limit: number; through?: string }): Promise<number> {
     return this.#serial(() => recordOccurrences(this.env, this.#userId(), ruleId, opts));
+  }
+
+  /** Records one occurrence of a recurring payment (see `recordOccurrence`). */
+  recordOccurrence(ruleId: string, day: string) {
+    return this.#serial(() => recordOccurrence(this.env, this.#userId(), ruleId, day));
+  }
+
+  /** Unmatches the payment of one occurrence (see `unmatchOccurrence`). */
+  unmatchOccurrence(ruleId: string, day: string) {
+    return this.#serial(() => unmatchOccurrence(this.env, this.#userId(), ruleId, day));
   }
 
   /** Skips a recurring payment's next occurrence (see `skipOccurrence`). */
