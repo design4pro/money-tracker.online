@@ -8,6 +8,8 @@ const CI = isCI();
 
 export default defineConfig({
   testDir: './e2e',
+  // The other specs describe the site without the demo; `scripts/e2e.mjs` runs both builds.
+  testMatch: process.env.PUBLIC_DEMO_ENABLED === 'true' ? 'demo.spec.ts' : '**/*.spec.ts',
   fullyParallel: true,
   forbidOnly: CI,
   retries: CI ? 1 : 0,
