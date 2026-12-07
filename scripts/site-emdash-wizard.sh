@@ -263,6 +263,7 @@ verify_access() {
   pause "Press Enter to check $1 from this machine."
   until check_access "$1"; do
     note "A new application can take a minute to apply. Fix it in the dashboard if needed."
+    note "If you are sure the check is wrong, answer N and resume at stage $((_STAGE_INDEX + 1))."
     done_or_stop "Check again?"
   done
 }
@@ -324,7 +325,8 @@ stage_1() {
   note "If that link does not land on the plan, look under Manage account > Billing >"
   note "Subscriptions. This path is not verified against the docs."
   open_url "https://dash.cloudflare.com/?to=/:account/r2/overview"
-  step "R2 overview: confirm R2 is enabled and lists money-tracker-site-staging-media."
+  step "R2 overview: confirm R2 is enabled and lists money-tracker-site-staging-media and"
+  say "    money-tracker-site-media."
   done_or_stop "Is the account on Workers Paid with R2?"
 }
 
@@ -339,10 +341,11 @@ stage_2() {
   say "    Account Settings Read. Zone money-tracker.online: Workers Routes Edit, DNS Edit."
   step "Save. Do not 'Roll': that replaces the token's value."
   printf '\n'
-  note "Cannot tell which token it is? Create one with the permissions above, then run"
-  note "these yourself in another terminal; gh asks for the value with hidden input:"
-  note "  gh secret set CLOUDFLARE_API_TOKEN --env staging"
-  note "  gh secret set CLOUDFLARE_API_TOKEN --env production"
+  note "Cannot tell which token it is? Create one per environment with the permissions"
+  note "above (never one shared token; scope the production one to production resources)."
+  note "Store each yourself in another terminal; gh asks for the value with hidden input:"
+  note "  gh secret set CLOUDFLARE_API_TOKEN --repo design4pro/money-tracker.online --env staging"
+  note "  gh secret set CLOUDFLARE_API_TOKEN --repo design4pro/money-tracker.online --env production"
   note "Do the same if the dashboard shows you a new value after saving."
   done_or_stop "Do both environments' tokens now have Workers R2 Storage Edit?"
 }
@@ -432,7 +435,7 @@ stage_10() {
   step "Make any edit listed under 'Site content to update after this release'."
   warn "'Go live' belongs to Launch. Do not select it now."
   note "The admin's labels for the collection are set by the content model."
-  done_or_stop "Are both pages published without placeholders? (Then close #235.)"
+  done_or_stop "Are both pages published without placeholders? (Then comment on #235 and close it.)"
 }
 
 _clear
