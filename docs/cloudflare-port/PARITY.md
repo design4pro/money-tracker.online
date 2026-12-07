@@ -62,9 +62,11 @@ Amounts: TEXT decimal + big.js.
 | Billing (Polar)                                   | Missing     | P2       |
 | Observability (PostHog, Sentry, CF Observability) | Missing     | P2       |
 | i18n                                              | Missing     | P3       |
-| Marketing site (Astro + emDash, separate track)   | Missing     | P2       |
+| Marketing site (Astro + emDash, separate track)   | In progress | P2       |
 | Mobile apps (Expo)                                | Missing     | P3       |
 | Bank integrations, Stripe, Loki, Docker, Redis    | Cut         | -        |
+
+Marketing site: the landing page is in `apps/site`; pricing and testimonials are out of scope.
 
 ## 1. Sign-in and account
 
@@ -78,7 +80,7 @@ Upstream: Better Auth, email, Google, GitHub, passkeys, email verification, pass
 | Google and GitHub OAuth                                                    | In progress | P1 / S            | Code in `packages/auth/src/auth.ts`; needs OAuth app keys from the owner                                                                                                                     |
 | Passkeys                                                                   | Missing     | P2 / S            | Better Auth plugin                                                                                                                                                                           |
 | Account deletion after export (`POST /account/delete`, email confirmation) | Done        | -                 | One D1 batch in LedgerDO; no password re-entry and no grace period                                                                                                                           |
-| Demo mode (sample data, expires after 4 h)                                 | Missing     | P3 / M            | Needs sample data seeding                                                                                                                                                                    |
+| Demo mode (sample data, expires after 4 h)                                 | Done        | -                 | `POST /api/demo`, switched by `DEMO_ENABLED`; removal by the `LedgerDO` alarm (ADR-0007). MCP, sharing and billing are refused for demo accounts once they exist                             |
 | User preferences (dashboard layout, watched categories, FIRE)              | Done        | P1 / S            | `user_settings.preferences` JSON, `GET/PATCH /settings/preferences` (ADR-0005); watched categories, dashboard layout (preference `dashboardLayout`) and FIRE assumptions (preference `fire`) |
 
 ## 2. Currencies and exchange rates

@@ -46,6 +46,8 @@ export const demoRoute = new Hono<AppEnv>().post('/demo', async (c) => {
     const result = await ledger.startDemo({ expiresAt: Date.parse(response.expiresAt), today, seed: SAMPLE_SEED });
     if (!result.ok) throw new Error(`demo seeding failed: ${result.error}`);
   } catch (error) {
+    // Logged first: a removal that fails too would be thrown in place of this error.
+    console.error('demo seeding failed', response.userId, error);
     await ledger.deleteAccount(response.email);
     throw error;
   }

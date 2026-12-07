@@ -247,6 +247,26 @@ describe('POST /api/demo', () => {
     expect(await count('SELECT COUNT(*) AS n FROM categories')).toBe(0);
   });
 
+  it('logs the seeding error even when removing the account fails too', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failing = {
+      getByName: () => ({
+        startDemo: async () => ({ ok: false, error: 'missing_rates' }),
+        deleteAccount: async () => {
+          throw new Error('removal failed');
+        },
+      }),
+    };
+
+    expect((await startDemo({ LEDGER: failing })).status).toBe(500);
+    expect(error).toHaveBeenCalledWith(
+      'demo seeding failed',
+      expect.any(String),
+      expect.objectContaining({ message: 'demo seeding failed: missing_rates' }),
+    );
+    error.mockRestore();
+  });
+
   it('logs a started event with the user id and neither the email nor the address', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {

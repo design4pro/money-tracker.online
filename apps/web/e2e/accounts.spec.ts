@@ -55,7 +55,7 @@ test('a limit the type does not use reads as an amount, and a missing exchange r
   await signUpByApi(page);
   const client = api(page);
   await setBaseCurrency(client, 'USD');
-  await client.send('PUT', '/api/settings/currencies', { codes: ['USD', 'EUR'] });
+  await client.send('PUT', '/api/settings/currencies', { codes: ['USD', 'CHF'] });
   await client.send('POST', '/api/accounts', {
     name: 'Store card',
     category: 'general',
@@ -63,11 +63,12 @@ test('a limit the type does not use reads as an amount, and a missing exchange r
     initialBalance: '0',
     creditLimit: '5000',
   });
-  // Local D1 stores no exchange rates, so the EUR card is created with its base-currency values.
+  // The sample rates, which other specs store in local D1, cover EUR and PLN only: CHF has no rate, so the card is
+  // created with its base-currency values.
   await client.send('POST', '/api/accounts', {
-    name: 'Visa EUR',
+    name: 'Visa CHF',
     category: 'credit-card',
-    currencyCode: 'EUR',
+    currencyCode: 'CHF',
     initialBalance: '0',
     refInitialBalance: '0',
     creditLimit: '2000',
@@ -84,36 +85,36 @@ test('a limit the type does not use reads as an amount, and a missing exchange r
   await store.getByRole('button', { name: 'Cancel' }).click();
   await expect(store).toBeHidden();
 
-  await rowAction(page, 'account Visa EUR', 'Edit');
-  const visa = page.getByRole('dialog', { name: 'Edit account Visa EUR' });
-  await visa.getByLabel('Credit limit (EUR)').fill('2500');
+  await rowAction(page, 'account Visa CHF', 'Edit');
+  const visa = page.getByRole('dialog', { name: 'Edit account Visa CHF' });
+  await visa.getByLabel('Credit limit (CHF)').fill('2500');
   await visa.getByRole('button', { name: 'Save changes' }).click();
   await expect(visa.getByRole('alert')).toHaveText(
-    /^There is no EUR to USD exchange rate yet, so the credit limit cannot be saved\. Try again tomorrow\.$/,
+    /^There is no CHF to USD exchange rate yet, so the credit limit cannot be saved\. Try again tomorrow\.$/,
   );
   await visa.getByRole('button', { name: 'Cancel' }).click();
   await expect(visa).toBeHidden();
 
   const add = await openDialog(page, page.getByRole('button', { name: 'Add account' }), 'Add account');
-  await add.getByLabel('Name', { exact: true }).fill('Euro card');
+  await add.getByLabel('Name', { exact: true }).fill('Franc card');
   await add.getByLabel('Account type').selectOption('Credit card');
-  await add.getByLabel('Currency').selectOption('EUR');
-  await add.getByLabel('Credit limit (EUR)').fill('1000');
+  await add.getByLabel('Currency').selectOption('CHF');
+  await add.getByLabel('Credit limit (CHF)').fill('1000');
   await add.getByRole('button', { name: 'Add account' }).click();
   await expect(add.getByRole('alert')).toHaveText(
-    /^There is no EUR to USD exchange rate yet, so the credit limit cannot be saved\. Try again tomorrow\.$/,
+    /^There is no CHF to USD exchange rate yet, so the credit limit cannot be saved\. Try again tomorrow\.$/,
   );
   await add.getByLabel('Opening balance').fill('-120');
   await add.getByRole('button', { name: 'Add account' }).click();
   await expect(add.getByRole('alert')).toHaveText(
-    /^There is no EUR to USD exchange rate yet, so the opening balance cannot be saved\. Try again tomorrow\.$/,
+    /^There is no CHF to USD exchange rate yet, so the opening balance cannot be saved\. Try again tomorrow\.$/,
   );
   // An empty balance and no limit are 0 in any currency, so the card is added without a rate.
   await add.getByLabel('Opening balance').fill('');
-  await add.getByLabel('Credit limit (EUR)').fill('');
+  await add.getByLabel('Credit limit (CHF)').fill('');
   await add.getByRole('button', { name: 'Add account' }).click();
   await expect(add).toBeHidden();
-  await expect(page.getByRole('row', { name: /Euro card/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Franc card/ })).toBeVisible();
 });
 
 test('on a phone, the Account type field stays put when the type brings in the credit limit', async ({ page }) => {

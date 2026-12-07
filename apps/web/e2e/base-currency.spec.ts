@@ -12,7 +12,7 @@ test('changing the base currency revalues in the background and asks before clea
   const client = api(page);
   await setBaseCurrency(client, 'USD');
   await client.send('PUT', '/api/settings/currencies', { codes: ['USD', 'EUR'] });
-  // Local D1 stores no exchange rates, so the EUR account is created with its base-currency value.
+  // The base-currency value is passed in, so it does not depend on which exchange rates local D1 holds.
   const accountId = (
     await client.send('POST', '/api/accounts', {
       name: 'Euro wallet',
