@@ -238,7 +238,7 @@ function Choices({ day, rule, accounts, recurringPayments, onMatch }: Props & { 
                     paid && 'text-muted-foreground',
                   )}
                 >
-                  <span className="truncate font-medium" title={transaction.note ?? undefined}>
+                  <span className="font-medium wrap-anywhere" title={transaction.note ?? undefined}>
                     {transaction.transferId && <span className="text-muted-foreground">Transfer </span>}
                     {transaction.note ? shortenNote(transaction.note) : 'No note'}
                   </span>
@@ -252,8 +252,11 @@ function Choices({ day, rule, accounts, recurringPayments, onMatch }: Props & { 
                       className="font-medium"
                     />
                   </span>
-                  <span className="truncate text-caption text-muted-foreground">
-                    <time dateTime={transaction.time}>{formatDate(transaction.time)}</time> · {account}
+                  <span className="text-caption text-muted-foreground wrap-anywhere">
+                    <time dateTime={transaction.time} className="whitespace-nowrap">
+                      {formatDate(transaction.time)}
+                    </time>{' '}
+                    · {account}
                   </span>
                   {paid && <span className="col-span-2 text-caption text-foreground wrap-anywhere">{paid}</span>}
                 </Button>

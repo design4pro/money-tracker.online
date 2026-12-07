@@ -436,5 +436,24 @@ test('the picker fits a phone with long names and loads 50 transactions at a tim
       };
     });
     expect(overflow, `nothing past the picker's edge at ${width}px`).toEqual({ sideways: 0, outside: 0 });
+
+    // The account is what tells two same-amount rows apart, so it and the note wrap; the date stays whole.
+    const caption = choices.first().locator('time').locator('..');
+    await expect(caption).toHaveText(`20 Feb 2026 · ${account}`);
+    const text = await choices.first().evaluate((row) => {
+      const cut = (element: Element) =>
+        element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight;
+      const time = row.querySelector('time')!;
+      return {
+        noteCut: cut(row.firstElementChild!),
+        captionCut: cut(time.parentElement!),
+        dateLines: time.getClientRects().length,
+      };
+    });
+    expect(text, `note and account readable at ${width}px`).toEqual({
+      noteCut: false,
+      captionCut: false,
+      dateLines: 1,
+    });
   }
 });
