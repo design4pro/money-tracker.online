@@ -102,7 +102,8 @@ A free label; a transaction carries any number of tags, independent of its categ
 **Recurring payment**:
 A rule that says a transaction of a set amount, type, account and category is due every N days, weeks, months or
 years from a start date, until an optional end date. Its schedule and account never change; a different schedule is a
-new recurring payment.
+new recurring payment. Its end date cannot fall before an occurrence that has a payment. Pausing it stops only
+automatic recording; its occurrences can still be recorded, matched, unmatched and skipped by hand.
 _Avoid_: Subscription (as the general term), recurring rule (in user-facing text)
 
 **Occurrence**:
@@ -115,7 +116,7 @@ _Avoid_: Period, instalment, due date (for the occurrence itself)
 **Payment (of an occurrence)**:
 The one transaction that pays an occurrence, either recorded from it or matched to it. A transaction pays at most one
 occurrence, and an occurrence has at most one payment. A transaction in the trash pays nothing; restored, it pays its
-occurrence again unless another transaction has taken its place.
+occurrence again unless another transaction has taken its place. A payment's type cannot change while it pays.
 _Avoid_: Period transaction
 
 **Record (an occurrence)**:
