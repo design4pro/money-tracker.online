@@ -204,6 +204,7 @@ describe('POST /transfers/link', () => {
       byCategory: [{ categoryId: food.id, amount: '4' }],
     });
     expect(await summary()).toEqual({ count: 2, income: '0', expense: '4', net: '-4', transfers: '25' });
+    await expectInvariant(wallet.id, savings.id);
   });
 
   it('keeps a recorded payment the payment of its occurrence', async () => {
@@ -273,9 +274,23 @@ describe('a linked pair in two currencies', () => {
         tagIds: [tag.id],
       },
     });
+    const sideline = (await alice.json<{ id: string }>('/api/categories', { body: { name: 'Side', color: '#00ff00' } }))
+      .body;
+    const bank = (await alice.json<{ id: string }>('/api/payees', { body: { name: 'Bank' } })).body;
+    const cash = (await alice.json<{ id: string }>('/api/tags', { body: { name: 'cash' } })).body;
     const received = await alice.json<Row>('/api/transactions', {
-      body: { accountId: zloty.id, type: 'income', amount: '400', time: receivedOn, note: 'bought zloty' },
+      body: {
+        accountId: zloty.id,
+        type: 'income',
+        amount: '400',
+        time: receivedOn,
+        note: 'bought zloty',
+        categoryId: sideline.id,
+        payeeId: bank.id,
+        tagIds: [cash.id],
+      },
     });
+    expect(received.body).toMatchObject({ categoryId: sideline.id, payeeId: bank.id, tagIds: [cash.id] });
     // 100 USD at 1.25 and 400 PLN at 4.5, in euro.
     expect([sent.body.refAmount, received.body.refAmount]).toEqual(['80', '88.89']);
 

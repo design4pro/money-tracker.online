@@ -1322,6 +1322,26 @@ describe('linkTransfer', () => {
     expect(await ref(incomeId)).toEqual({ r: '30', t: null });
     expect(await account('b')).toMatchObject({ c: '30', r: '30', v: 1 });
   });
+
+  it('re-checks the rows when one was split in between, and writes nothing', async () => {
+    const { expenseId, incomeId } = await pair();
+    const price = async (p: { amount: string }) => {
+      await db
+        .prepare(
+          "INSERT INTO transaction_splits (id, user_id, transaction_id, amount, position) VALUES ('s1', ?, ?, '30', 0)",
+        )
+        .bind(USER, incomeId)
+        .run();
+      return p.amount;
+    };
+
+    await expect(linkTransfer(db, { userId: USER, expenseId, incomeId, price })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+
+    expect(ledgerStats.writes).toBe(0);
+    expect(await ref(incomeId)).toEqual({ r: '30', t: null });
+  });
 });
 
 describe('deleteTrashedTransfer', () => {

@@ -457,7 +457,8 @@ export interface LinkTransferInput {
   price: (p: { currencyCode: string; amount: string; time: Date }) => Promise<string | null>;
 }
 
-interface LinkedRow {
+/** A transaction asked to become a leg, with what the link checks. */
+interface LinkCandidate {
   id: string;
   account_id: string;
   currency_code: string;
@@ -475,7 +476,7 @@ interface LinkedRow {
 async function readLinkRows(
   db: D1Database,
   input: LinkTransferInput,
-): Promise<{ expense: LinkedRow; income: LinkedRow }> {
+): Promise<{ expense: LinkCandidate; income: LinkCandidate }> {
   const { results } = await db
     .prepare(
       `SELECT id, account_id, currency_code, type, amount, ref_amount, time, is_planned, deleted_at, transfer_id,
@@ -484,7 +485,7 @@ async function readLinkRows(
        WHERE id IN (?, ?) AND user_id = ?`,
     )
     .bind(input.expenseId, input.incomeId, input.userId)
-    .all<LinkedRow>();
+    .all<LinkCandidate>();
   const expense = results.find((row) => row.id === input.expenseId);
   const income = results.find((row) => row.id === input.incomeId);
   if (!expense) throw new NotFoundError(`transaction ${input.expenseId}`);
@@ -515,11 +516,11 @@ async function readLinkRows(
  */
 export async function linkTransfer(db: D1Database, input: LinkTransferInput): Promise<{ transferId: string }> {
   const transferId = crypto.randomUUID().replaceAll('-', '');
-  const read = await readLinkRows(db, input);
+  const incomeAccountId = (await readLinkRows(db, input)).income.account_id;
 
   await withCasSet(db, {
     userId: input.userId,
-    accountIds: [read.income.account_id],
+    accountIds: [incomeAccountId],
     plan: async (states) => {
       const { expense, income } = await readLinkRows(db, input);
       if (!states.has(income.account_id)) {
@@ -533,7 +534,7 @@ export async function linkTransfer(db: D1Database, input: LinkTransferInput): Pr
       // Stored as priced, as a base currency change stores it, so the next change keeps the value.
       const refAmount = priced === null ? income.ref_amount : normalizeMoney(priced);
       /** Makes the row a leg; a `null` ref keeps the stored one. */
-      const stamp = (id: string, ref: string | null) =>
+      const markAsLeg = (id: string, ref: string | null) =>
         db
           .prepare(
             `UPDATE transactions
@@ -542,24 +543,25 @@ export async function linkTransfer(db: D1Database, input: LinkTransferInput): Pr
              WHERE id = ? AND user_id = ? AND changes() = 1`,
           )
           .bind(transferId, ref, id, input.userId);
-      const asRead = (row: LinkedRow) => [row.id, row.account_id, row.type, row.amount, row.ref_amount];
+      const asRead = (row: LinkCandidate) => [row.id, row.account_id, row.type, row.amount, row.ref_amount];
       return {
         deltas: new Map([
           [income.account_id, { delta: new Big(0), refDelta: new Big(refAmount).minus(income.ref_amount) }],
         ]),
-        // Both rows are still exactly as read, live, real and not a leg, so the delta is taken from what is stored.
+        // Both rows are still exactly as read, live, real, unsplit and not a leg, so the delta is taken from what is stored.
         guard: {
           sql: `(SELECT COUNT(*) FROM transactions
                  WHERE user_id = ? AND deleted_at IS NULL AND is_planned = 0 AND transfer_id IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = transactions.id)
                    AND ((id = ? AND account_id = ? AND type = ? AND amount = ? AND ref_amount = ?)
                      OR (id = ? AND account_id = ? AND type = ? AND amount = ? AND ref_amount = ?))) = 2`,
           params: [input.userId, ...asRead(expense), ...asRead(income)],
         },
-        followUps: [stamp(expense.id, null), stamp(income.id, refAmount)],
+        followUps: [markAsLeg(expense.id, null), markAsLeg(income.id, refAmount)],
       };
     },
   });
-  await rebuildBalances(db, { accountId: read.income.account_id, userId: input.userId });
+  await rebuildBalances(db, { accountId: incomeAccountId, userId: input.userId });
   return { transferId };
 }
 
