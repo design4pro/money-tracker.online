@@ -80,12 +80,16 @@ export async function recordOccurrence(env: Bindings, userId: string, ruleId: st
   await createOccurrenceTransaction(env, rule, day, { acceptsRefAmount: false });
   if (day !== rule.nextDate) return rule;
   const t = schema.recurringPayments;
-  const [row] = await db
+  // Guarded by the day that was read, so a next occurrence changed meanwhile (an end date saved outside the ledger
+  // writer) is not overwritten. The payment is recorded either way, so the rule is then answered as it stands.
+  const [moved] = await db
     .update(t)
     .set({ nextDate: advance(rule, day) })
-    .where(eq(t.id, rule.id))
+    .where(and(eq(t.id, rule.id), eq(t.nextDate, day)))
     .returning();
-  return row!;
+  if (moved) return moved;
+  const [current] = await db.select().from(t).where(eq(t.id, rule.id));
+  return current!;
 }
 
 /**
