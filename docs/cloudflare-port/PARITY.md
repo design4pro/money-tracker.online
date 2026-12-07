@@ -1,6 +1,6 @@
 # Feature parity matrix: moneymatter -> money-tracker.online
 
-As of 2026-12-07 (origin/develop with the P0 parity batch, plus transfer link and unlink from `feat/p1-parity-batch`). Source of truth for upstream: `legacy/moneymatter` (README, `packages/backend/src/{routes,models,services,crons}`, `packages/frontend/src/pages`).
+As of 2026-12-07 (origin/develop with the P0 parity batch, plus recurring occurrences and matching, and transfer link and unlink, from `feat/p1-parity-batch`). Source of truth for upstream: `legacy/moneymatter` (README, `packages/backend/src/{routes,models,services,crons}`, `packages/frontend/src/pages`).
 Copy in the repo: `docs/cloudflare-port/PARITY.md`. Goal: port most features, without bank integrations, Stripe and Loki.
 
 ## Legend

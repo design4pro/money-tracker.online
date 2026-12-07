@@ -248,8 +248,8 @@ export type RulePatch = Partial<
 >;
 
 /**
- * Edits a rule and returns it. An end date that would leave paid occurrences after it is refused; one that is accepted
- * ends the rule when the next occurrence falls after it. Must run inside the user's ledger writer.
+ * Edits a rule and returns it. Moving the end date before a paid occurrence is refused; an accepted end date ends the
+ * rule when the next occurrence falls after it. Must run inside the user's ledger writer.
  */
 export async function updateRule(env: Bindings, userId: string, ruleId: string, patch: RulePatch): Promise<Rule> {
   const db = getDb(env.DB);
@@ -264,13 +264,18 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
   if (patch.endDate && patch.endDate < rule.startDate) {
     throw new ValidationError('endDate must not be before startDate');
   }
-  // The rule's transactions whose occurrence falls after the new end date, if one is sent.
-  const afterEndDate = patch.endDate ? and(eq(t.recurringId, ruleId), gt(t.occurrenceDate, patch.endDate)) : undefined;
+  // The rule's transactions whose occurrence falls after the end date, if the patch moves it to another day.
+  const afterEndDate =
+    patch.endDate && patch.endDate !== rule.endDate
+      ? and(eq(t.recurringId, ruleId), gt(t.occurrenceDate, patch.endDate))
+      : undefined;
   if (afterEndDate) {
+    // Only an occurrence within the current end date can be unmatched, so only its payment can stand in the way.
+    const unmatchable = rule.endDate ? lte(t.occurrenceDate, rule.endDate) : undefined;
     const [{ total } = { total: 0 }] = await db
       .select({ total: count() })
       .from(t)
-      .where(and(afterEndDate, eq(t.userId, userId), isNull(t.deletedAt)));
+      .where(and(afterEndDate, unmatchable, eq(t.userId, userId), isNull(t.deletedAt)));
     if (total > 0) {
       throw new ConflictError(
         total === 1
@@ -287,9 +292,10 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
     .where(eq(r.id, rule.id))
     .returning();
   if (!afterEndDate) return (await ruleUpdate)[0]!;
-  // Only trashed transactions are left after the end date: they lose their marks, so restoring one cannot bring back a
-  // payment outside the schedule.
-  const [, rows] = await db.batch([clearMarks(db, userId, afterEndDate), ruleUpdate]);
+  // Trashed transactions after the end date lose their marks, so restoring one cannot bring back a payment outside the
+  // schedule. A live one there was outside it before this edit and keeps its mark.
+  const trashed = and(afterEndDate, isNotNull(t.deletedAt));
+  const [, rows] = await db.batch([clearMarks(db, userId, trashed!), ruleUpdate]);
   return rows[0]!;
 }
 
