@@ -286,6 +286,9 @@ jobs:
           no_bundle: none,
           upload_source_maps: none,
           observability: (v) => fields('observability', v, ['enabled', 'head_sampling_rate']),
+          limits: (v) => {
+            if (fields('limits', v, ['cpu_ms']) && typeof v.cpu_ms !== 'number') errors.push('limits.cpu_ms is not a number');
+          },
           triggers: (v) => {
             const crons = v?.crons ?? [];
             if (fields('triggers', v, ['crons']) && !(Array.isArray(crons) && crons.every((c) => typeof c === 'string'))) {
