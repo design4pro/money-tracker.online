@@ -61,6 +61,9 @@ const rows = async () =>
       'SELECT id, amount, ref_amount, recurring_id, occurrence_date, deleted_at IS NOT NULL AS trashed FROM transactions ORDER BY time',
     ).all()
   ).results;
+/** `list` as `rows` reads it once the marks of `ruleId` are cleared and nothing else changed. */
+const withoutMarks = (list: Record<string, unknown>[], ruleId: string) =>
+  list.map((row) => (row.recurring_id === ruleId ? { ...row, recurring_id: null, occurrence_date: null } : row));
 const balances = async (accountId: string) =>
   (await alice.json(`/api/accounts/${accountId}`)).body as { currentBalance: string; refCurrentBalance: string };
 
@@ -107,9 +110,7 @@ describe('deleting a recurring payment', () => {
 
     expect((await alice.request(`/api/recurring/${rent.id}`, { method: 'DELETE' })).status).toBe(204);
 
-    expect(await rows()).toEqual(
-      before.map((row) => (row.recurring_id === rent.id ? { ...row, recurring_id: null, occurrence_date: null } : row)),
-    );
+    expect(await rows()).toEqual(withoutMarks(before, rent.id));
     expect(await balances(accountId)).toEqual(balanceBefore);
     expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
     expect((await listRules(alice)).map((r) => [r.name, r.paymentCount])).toEqual([['Gym', 1]]);
@@ -160,9 +161,7 @@ describe('deleting an account that owns a recurring payment', () => {
 
     expect((await alice.request(`/api/accounts/${accountId}`, { method: 'DELETE' })).status).toBe(204);
 
-    expect(await rows()).toEqual(
-      before.map((row) => (row.recurring_id === rent.id ? { ...row, recurring_id: null, occurrence_date: null } : row)),
-    );
+    expect(await rows()).toEqual(withoutMarks(before, rent.id));
     expect(await balances(otherId)).toEqual(balanceBefore);
     expect(await checkInvariant(env.DB, { accountId: otherId })).toMatchObject({ ok: true });
     expect((await listRules(alice)).map((r) => [r.name, r.paymentCount])).toEqual([['Gym', 1]]);
@@ -189,9 +188,7 @@ describe('restoring a backup', () => {
 
     expect((await alice.json('/api/import/backup', { body: backup })).status).toBe(201);
 
-    expect(await rows()).toEqual(
-      before.map((row) => (row.recurring_id === rent.id ? { ...row, recurring_id: null, occurrence_date: null } : row)),
-    );
+    expect(await rows()).toEqual(withoutMarks(before, rent.id));
     // The restored account belongs to the new user, so only its balances compare.
     const { currentBalance, refCurrentBalance } = balanceBefore;
     expect(await balances(accountId)).toMatchObject({ currentBalance, refCurrentBalance });
