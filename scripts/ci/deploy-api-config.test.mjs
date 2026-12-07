@@ -154,13 +154,14 @@ for (const target of ['staging', 'production']) {
     assert.equal(result.status, 0, result.stdout + result.stderr);
   });
 
-  test(`${target} site check rejects the app databases, by id and by name`, () => {
+  test(`${target} site check rejects every database but its own, by id and by name`, () => {
     const own = databases.site[target];
-    for (const app of Object.values(databases.app)) {
+    const other = databases.site[target === 'staging' ? 'production' : 'staging'];
+    for (const foreign of [...Object.values(databases.app), other]) {
       for (const [db, message] of [
-        [app, /database_id .* is not/],
-        [{ ...own, database_id: app.database_id }, /database_id .* is not/],
-        [{ ...own, database_name: app.database_name }, /database_name .* is not/],
+        [foreign, /database_id .* is not/],
+        [{ ...own, database_id: foreign.database_id }, /database_id .* is not/],
+        [{ ...own, database_name: foreign.database_name }, /database_name .* is not/],
       ]) {
         const result = checkSiteConfig(target, (config) => (config.d1_databases = [{ binding: 'DB', ...db }]));
         rejects(result, message, JSON.stringify(db));
@@ -185,6 +186,28 @@ for (const target of ['staging', 'production']) {
         const result = checkApiConfig(target, (text) => text.replaceAll(from, to));
         rejects(result, message, to);
       }
+    }
+  });
+
+  test(`${target} web check accepts no D1 database`, () => {
+    for (const db of [databases.app[target], databases.site[target]]) {
+      const result = checkConfig(target, 'web', ({ write, workspace }) => {
+        mkdirSync(join(workspace, 'apps/web'), { recursive: true });
+        write('workspace/apps/web/wrangler.jsonc', read('apps/web/wrangler.jsonc'));
+        write('build/web/dist/server/index.js', '');
+        write(
+          'build/web/dist/server/wrangler.json',
+          JSON.stringify({
+            name: target === 'staging' ? 'money-tracker-web-staging' : 'money-tracker-web',
+            ...(target === 'staging' ? { targetEnvironment: 'staging' } : {}),
+            compatibility_date: '2026-08-01',
+            main: 'index.js',
+            no_bundle: true,
+            d1_databases: [{ binding: 'DB', ...db }],
+          }),
+        );
+      });
+      rejects(result, /database_id .* is not/, db.database_name);
     }
   });
 

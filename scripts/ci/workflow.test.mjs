@@ -156,11 +156,16 @@ test('both deploy workflows check every config before the first step that gets t
   for (const target of ['staging', 'production']) {
     const text = readFileSync(new URL(`../../.github/workflows/deploy-${target}.yml`, import.meta.url), 'utf8');
     const steps = text.split('\n    steps:').at(-1).split('\n      - ');
-    const firstWrite = steps.findIndex((step) => /wrangler" (deploy|d1)\b/.test(step));
-    assert.ok(firstWrite > 0, `deploy-${target}.yml has no wrangler step`);
+    // The steps given the token, apart from the one that only tests that it is set.
+    const firstWrite = steps.findIndex(
+      (step) => step.includes('secrets.CLOUDFLARE_API_TOKEN') && !step.startsWith('name: Check Cloudflare credentials'),
+    );
+    assert.ok(firstWrite > 0, `deploy-${target}.yml has no step with the token`);
     for (const app of ['API', 'web', 'site']) {
       const check = steps.findIndex((step) => step.startsWith(`name: Check ${app} config (${target})\n`));
       assert.ok(check > 0 && check < firstWrite, `deploy-${target}.yml checks the ${app} config after it deploys`);
+      // A skipped or tolerated check would not stop the deploy.
+      assert.doesNotMatch(steps[check], /^ +(if|continue-on-error):/m);
     }
   }
 });
