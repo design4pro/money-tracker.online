@@ -116,8 +116,11 @@ jobs:
       WRANGLER_VERSION: 4.170.0
       # Production-only allowlists. Resource IDs must be reviewed and pinned before the first release.
       PRODUCTION_WORKERS: money-tracker-api money-tracker-web money-tracker-site
-      PRODUCTION_D1_NAMES: money-tracker
-      PRODUCTION_D1_IDS: 85abc119-3413-48ba-99b7-3b30ef984cbd
+      PRODUCTION_API_D1_NAMES: money-tracker
+      PRODUCTION_API_D1_IDS: 85abc119-3413-48ba-99b7-3b30ef984cbd
+      PRODUCTION_SITE_D1_NAMES: money-tracker-site
+      PRODUCTION_SITE_D1_IDS: 8bcddc78-8a7c-4c6a-8592-7f79f0d7c0e6
+      PRODUCTION_R2_BUCKETS: money-tracker-site-media
       PRODUCTION_KV_IDS: 79ec6b991f3845a7b4743a4adc763dfd
       PRODUCTION_ROUTE_HOSTS: money-tracker.online app.money-tracker.online
       # Run with `node -e` from the directory the wrangler steps run in. It reads DEPLOY_CONFIG with the pinned wrangler
@@ -136,9 +139,11 @@ jobs:
       #   finds there is DEPLOY_CONFIG itself;
       # - with a generated config, the build targeted the top-level production Worker and no_bundle is true;
       # - the Worker name is EXPECTED_WORKER and in PRODUCTION_WORKERS;
-      # - every D1 binding's database_id is in PRODUCTION_D1_IDS and its database_name in PRODUCTION_D1_NAMES; with
-      #   D1_MIGRATIONS_TARGET set, the first D1 binding whose database_name or binding equals it (the one
-      #   `wrangler d1 migrations apply <target>` picks) has a database_id in PRODUCTION_D1_IDS;
+      # - every D1 binding's database_id and database_name are in the lists of EXPECTED_WORKER: PRODUCTION_API_D1_* for
+      #   the API, PRODUCTION_SITE_D1_* for the site, none for the web, so no Worker can be bound to another's database;
+      #   with D1_MIGRATIONS_TARGET set, the first D1 binding whose database_name or binding equals it (the one
+      #   `wrangler d1 migrations apply <target>` picks) has a database_id in the same list;
+      # - every R2 bucket_name is in PRODUCTION_R2_BUCKETS;
       # - every KV namespace id is in PRODUCTION_KV_IDS;
       # - every service binding, Durable Object script_name, tail consumer and Durable Object class transfer
       #   (migrations[].transferred_classes[].from_script) names a Worker in PRODUCTION_WORKERS;
@@ -155,8 +160,12 @@ jobs:
         const wrangler = require(path.join(process.env.RUNNER_TEMP, 'wrangler/node_modules/wrangler'));
         const list = (name) => (process.env[name] ?? '').split(/\s+/).filter(Boolean);
         const workers = list('PRODUCTION_WORKERS');
-        const d1Names = list('PRODUCTION_D1_NAMES');
-        const d1Ids = list('PRODUCTION_D1_IDS');
+        const d1Owner = { 'money-tracker-api': 'PRODUCTION_API', 'money-tracker-site': 'PRODUCTION_SITE' }[
+          process.env.EXPECTED_WORKER
+        ];
+        const d1Names = d1Owner ? list(`${d1Owner}_D1_NAMES`) : [];
+        const d1Ids = d1Owner ? list(`${d1Owner}_D1_IDS`) : [];
+        const r2Buckets = list('PRODUCTION_R2_BUCKETS');
         const kvIds = list('PRODUCTION_KV_IDS');
         const hosts = list('PRODUCTION_ROUTE_HOSTS');
         const appDir = process.env.APP_DIR;
@@ -310,8 +319,12 @@ jobs:
             }),
           d1_databases: (v) =>
             entries('d1_databases', v, ['binding', 'database_name', 'database_id', 'migrations_dir'], (db) => {
-              if (!d1Ids.includes(db.database_id)) errors.push(`D1 binding ${db.binding}: database_id "${db.database_id}" is not a pinned production database; replace local with the reviewed production D1 id in apps/api/wrangler.jsonc and PRODUCTION_D1_IDS`);
+              if (!d1Ids.includes(db.database_id)) errors.push(`D1 binding ${db.binding}: database_id "${db.database_id}" is not a pinned production database of ${process.env.EXPECTED_WORKER}; replace local with the reviewed production D1 id in its wrangler.jsonc and ${d1Owner ?? 'no list: this Worker binds no D1'}${d1Owner ? '_D1_IDS' : ''}`);
               if (!d1Names.includes(db.database_name)) errors.push(`D1 binding ${db.binding}: database_name "${db.database_name}" is not a production database`);
+            }),
+          r2_buckets: (v) =>
+            entries('r2_buckets', v, ['binding', 'bucket_name'], (r2) => {
+              if (!r2Buckets.includes(r2.bucket_name)) errors.push(`R2 binding ${r2.binding}: bucket_name "${r2.bucket_name}" is not a production bucket`);
             }),
           kv_namespaces: (v) =>
             entries('kv_namespaces', v, ['binding', 'id'], (kv) => {
@@ -321,7 +334,8 @@ jobs:
           tail_consumers: (v) => entries('tail_consumers', v, ['service'], (t) => worker('tail consumer', t.service)),
           streaming_tail_consumers: (v) =>
             entries('streaming_tail_consumers', v, ['service'], (t) => worker('streaming tail consumer', t.service)),
-          // Read only by `wrangler preview`, which this workflow does not run; the site's adapter generates it.
+          // Read only by `wrangler preview`, which this workflow does not run. The site's adapter generates it with its
+          // own KV session binding and no ids; it adds no D1 or R2 entries, so those are refused whatever they name.
           previews: (v) => {
             if (!fields('previews', v, ['kv_namespaces'])) return;
             entries('previews.kv_namespaces', v.kv_namespaces ?? [], ['binding', 'id'], (kv) => {

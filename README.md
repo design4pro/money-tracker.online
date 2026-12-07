@@ -280,7 +280,7 @@ It applies D1 migrations, then API, web and site, through GitHub environment `pr
 - A maintainer enables Actions PR creation as above and adds `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` as secrets of
   environment `production`, scoped to production resources, with the permissions listed under
   [Automatic deploys](#automatic-deploys). Missing names produce actionable `::error::` messages.
-- Pin the real production D1 id in `apps/api/wrangler.jsonc` and `PRODUCTION_D1_IDS` in the production workflow.
+- Pin the real production D1 id in `apps/api/wrangler.jsonc` and `PRODUCTION_API_D1_IDS` in the production workflow.
   The production config pins `money-tracker` (`85abc119-3413-48ba-99b7-3b30ef984cbd`); no database is guessed or created.
 - Set the production API's top-level `BASE_URL` and `TRUSTED_ORIGINS` to `https://app.money-tracker.online`;
   localhost values are deliberately rejected.

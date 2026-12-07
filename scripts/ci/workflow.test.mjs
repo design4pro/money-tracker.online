@@ -25,6 +25,7 @@ function check({
   kv = '',
   linkedBuild = false,
   linkedRoot = false,
+  worker = 'money-tracker-api',
 } = {}) {
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'production-guard-')));
   const root = linkedRoot ? join(tmp, 'link') : tmp;
@@ -42,7 +43,7 @@ function check({
   const file = join(app, 'wrangler.jsonc');
   writeFileSync(file, '{}');
   writeFileSync(join(artifact, 'index.js'), '');
-  const resolved = { name: 'money-tracker-api', main: join(artifact, 'index.js'), no_bundle: true, ...config };
+  const resolved = { name: worker, main: join(artifact, 'index.js'), no_bundle: true, ...config };
   writeFileSync(
     join(module, 'index.js'),
     `
@@ -60,10 +61,13 @@ exports.unstable_readConfig = ({ config }) => config === ${JSON.stringify(file)}
       DEPLOY_CONFIG: file,
       ARTIFACT_DIR: artifact,
       DEPLOYS_USER_CONFIG: user ? 'true' : 'false',
-      EXPECTED_WORKER: 'money-tracker-api',
+      EXPECTED_WORKER: worker,
       PRODUCTION_WORKERS: 'money-tracker-api money-tracker-web money-tracker-site',
-      PRODUCTION_D1_NAMES: 'money-tracker',
-      PRODUCTION_D1_IDS: d1,
+      PRODUCTION_API_D1_NAMES: 'money-tracker',
+      PRODUCTION_API_D1_IDS: d1,
+      PRODUCTION_SITE_D1_NAMES: 'money-tracker-site',
+      PRODUCTION_SITE_D1_IDS: 'site-id',
+      PRODUCTION_R2_BUCKETS: 'money-tracker-site-media',
       PRODUCTION_KV_IDS: kv,
       PRODUCTION_ROUTE_HOSTS: 'money-tracker.online app.money-tracker.online',
     },
@@ -90,7 +94,7 @@ test('production rejects local D1, localhost API and unpinned KV with actionable
     config: { d1_databases: [{ binding: 'DB', database_name: 'money-tracker', database_id: 'local' }] },
   });
   assert.notEqual(local.status, 0);
-  assert.match(local.stdout, /replace local.*PRODUCTION_D1_IDS/);
+  assert.match(local.stdout, /replace local.*PRODUCTION_API_D1_IDS/);
   const localhost = check({ user: true, config: { vars: { BASE_URL: 'http://localhost:8787' } } });
   assert.notEqual(localhost.status, 0);
   assert.match(localhost.stdout, /localhost is not deployable/);
@@ -108,6 +112,17 @@ test('production rejects local D1, localhost API and unpinned KV with actionable
     },
   });
   assert.equal(valid.status, 0, valid.stdout + valid.stderr);
+});
+test('a Worker accepts only its own D1 database, and the web none', () => {
+  const app = { binding: 'DB', database_name: 'money-tracker', database_id: 'reviewed-id' };
+  const site = { binding: 'DB', database_name: 'money-tracker-site', database_id: 'site-id' };
+  const status = (worker, db) => check({ worker, d1: 'reviewed-id', config: { d1_databases: [db] } }).status;
+  assert.equal(status('money-tracker-api', app), 0);
+  assert.equal(status('money-tracker-site', site), 0);
+  assert.equal(status('money-tracker-api', site), 1);
+  assert.equal(status('money-tracker-site', app), 1);
+  assert.equal(status('money-tracker-web', app), 1);
+  assert.equal(status('money-tracker-web', site), 1);
 });
 test('production rejects a build output reached through a symbolic link', () => {
   const linked = check({ linkedBuild: true });
@@ -135,4 +150,17 @@ test('workflow keeps token isolation, main-only production, preflights and requi
   assert.match(source, /branches: \[develop\]/);
   assert.match(source, /^  source-branch:/m);
   assert.match(source, /"\$HEAD_REF" != "develop"/);
+});
+
+test('both deploy workflows check every config before the first step that gets the token', () => {
+  for (const target of ['staging', 'production']) {
+    const text = readFileSync(new URL(`../../.github/workflows/deploy-${target}.yml`, import.meta.url), 'utf8');
+    const steps = text.split('\n    steps:').at(-1).split('\n      - ');
+    const firstWrite = steps.findIndex((step) => /wrangler" (deploy|d1)\b/.test(step));
+    assert.ok(firstWrite > 0, `deploy-${target}.yml has no wrangler step`);
+    for (const app of ['API', 'web', 'site']) {
+      const check = steps.findIndex((step) => step.startsWith(`name: Check ${app} config (${target})\n`));
+      assert.ok(check > 0 && check < firstWrite, `deploy-${target}.yml checks the ${app} config after it deploys`);
+    }
+  }
 });
