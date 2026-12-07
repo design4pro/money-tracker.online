@@ -376,8 +376,11 @@ test('a delete dialog titled by a long note without spaces stays inside the dial
   }
 });
 
-/** Signs up with Wallet (100) and Savings (0), records the given transactions and opens Transactions. */
-async function setUpPair(page: Page, second: { account: 'Wallet' | 'Savings'; type: 'income' | 'expense' }) {
+/**
+ * Signs up with Wallet (100) and Savings (0), records the expense "Sent" from Wallet and the `second` transaction
+ * "Arrived", then ticks both on Transactions.
+ */
+async function tickPair(page: Page, second: { account: 'Wallet' | 'Savings'; type: 'income' | 'expense' }) {
   await signUpByApi(page);
   const client = api(page);
   const ids = {
@@ -400,7 +403,7 @@ async function expectUnlinked(page: Page) {
 }
 
 test('a ticked expense and income on two accounts are linked as a transfer', async ({ page }) => {
-  await setUpPair(page, { account: 'Savings', type: 'income' });
+  await tickPair(page, { account: 'Savings', type: 'income' });
   const bar = page.getByRole('group', { name: 'Actions for selected transactions' });
 
   // The keyboard reaches the action.
@@ -418,7 +421,7 @@ test('a ticked expense and income on two accounts are linked as a transfer', asy
 });
 
 test('two ticked expenses cannot be linked, and the bar says why', async ({ page }) => {
-  await setUpPair(page, { account: 'Savings', type: 'expense' });
+  await tickPair(page, { account: 'Savings', type: 'expense' });
   const link = page.getByRole('button', { name: 'Link as transfer' });
   await expect(link).toBeDisabled();
   await expect(link).toHaveAccessibleDescription('Pick one expense and one income');
