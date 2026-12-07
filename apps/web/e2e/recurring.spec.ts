@@ -219,7 +219,7 @@ test('an occurrence is skipped, recorded and unmatched from the Occurrences dial
   await expect(rows.nth(0)).toContainText('28 Feb 2026');
   await expect(rows.nth(1)).toContainText('Not paid');
 
-  await dialog.getByRole('button', { name: 'Record occurrence 31 Jan 2026' }).click();
+  await rowAction(page, 'occurrence 31 Jan 2026', 'Record');
   await expect(rows.nth(1)).toContainText('Paid');
   await expect(rows.nth(1)).toContainText('−USD 120.00');
   await expect(rows.nth(1)).toBeFocused();
@@ -301,5 +301,139 @@ test('a long account name is cut short in the occurrences list on a phone', asyn
       .locator('tbody td:nth-child(2) > *')
       .evaluateAll((badges) => badges.map((badge) => Math.round(badge.getBoundingClientRect().right)));
     expect(new Set(badgeEnds).size, `status badges end together at ${width}px`).toBe(1);
+  }
+});
+
+test('a transaction entered by hand is matched to an occurrence from the picker', async ({ page }) => {
+  const { client, ruleId } = await seed(page, true);
+  const accountId = (await client.get<{ id: string }[]>('/api/accounts'))[0]!.id;
+  const savings = await createAccount(client, 'Savings', '500');
+  await client.send('POST', `/api/recurring/${ruleId}/record`);
+  const add = (note: string, time: string, account = accountId) =>
+    client.send('POST', '/api/transactions', { accountId: account, type: 'expense', amount: '125', time, note });
+  await add('Paid by hand', '2026-03-02T10:00:00.000Z');
+  await add('From savings', '2026-03-03T10:00:00.000Z', savings);
+  await add('Long before', '2026-01-05T10:00:00.000Z');
+  await openRecurring(page);
+  await rowAction(page, 'recurring payment Rent', 'Occurrences');
+  const occurrences = page.getByRole('dialog', { name: 'Occurrences of Rent' });
+  const rows = occurrences.getByRole('table', { name: 'Occurrences of Rent' }).locator('tbody').getByRole('row');
+
+  await rowAction(page, 'occurrence 28 Feb 2026', 'Match');
+  const picker = page.getByRole('dialog', { name: 'Match a transaction' });
+  const choices = picker.getByRole('list', { name: 'Transactions to match' }).getByRole('button');
+  // 14 days either side of the occurrence, on the rule's account.
+  await expect(picker.getByLabel('Account')).toHaveValue(accountId);
+  await expect(picker.getByLabel('From')).toHaveValue('2026-02-14');
+  await expect(picker.getByLabel('To')).toHaveValue('2026-03-14');
+  await expect(choices).toHaveCount(1);
+  await expect(choices).toContainText('Paid by hand');
+
+  await picker.getByLabel('Account').selectOption({ label: 'All accounts' });
+  await expect(choices).toHaveCount(2);
+  await expect(choices.first()).toContainText('From savings');
+  await picker.getByLabel('From').fill('2026-01-01');
+  await expect(choices).toHaveCount(4);
+  const paying = choices.filter({ hasText: 'Pays Rent, 31 Jan 2026' });
+  await expect(paying).toBeDisabled();
+  await picker.getByLabel('Search notes').fill('hand');
+  await expect(choices).toHaveCount(1);
+
+  // By keyboard.
+  await choices.focus();
+  await page.keyboard.press('Enter');
+  await expect(picker).toBeHidden();
+  await expect(rows.nth(1)).toContainText('28 Feb 2026');
+  await expect(rows.nth(1)).toContainText('Paid');
+  await expect(rows.nth(1)).toContainText('−USD 125.00');
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(rows.nth(0)).toContainText('31 Mar 2026');
+  await page.keyboard.press('Escape');
+  await expect(rentRow(page)).toContainText('31 Mar 2026');
+
+  await navigateTo(page, 'Transactions');
+  await expect(
+    page
+      .getByRole('row', { name: /Paid by hand/ })
+      .getByText('Recurring: Rent, 28 Feb 2026')
+      .filter({ visible: true }),
+  ).toBeVisible();
+});
+
+test('the picker shows why a match was refused and gives focus back when closed', async ({ page }) => {
+  const { client, ruleId } = await seed(page, true);
+  const accountId = (await client.get<{ id: string }[]>('/api/accounts'))[0]!.id;
+  await client.send('POST', '/api/transactions', {
+    accountId,
+    type: 'expense',
+    amount: '120',
+    time: '2026-01-30T10:00:00.000Z',
+    note: 'Paid by hand',
+  });
+  await openRecurring(page);
+  await rowAction(page, 'recurring payment Rent', 'Occurrences');
+  await rowAction(page, 'occurrence 31 Jan 2026', 'Match');
+  const picker = page.getByRole('dialog', { name: 'Match a transaction' });
+  const choice = picker.getByRole('button', { name: /Paid by hand/ });
+  await expect(choice).toBeVisible();
+  // Recorded elsewhere while the picker is open.
+  await client.send('POST', `/api/recurring/${ruleId}/record`);
+
+  await choice.click();
+  await expect(picker.getByRole('alert')).toContainText('already has a payment');
+
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Occurrences of Rent' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More actions for occurrence 31 Jan 2026' })).toBeFocused();
+});
+
+test('the picker fits a phone with long names and loads 50 transactions at a time', async ({ page }) => {
+  const { client } = await seed(page, false);
+  const account = 'Joint household savings for rent and utilities';
+  const accountId = await createAccount(client, account, '500');
+  const name = 'Rent of the apartment on Marszalkowskastreetwithoutanybreak';
+  const { id } = await client.send('POST', '/api/recurring', {
+    name,
+    accountId,
+    type: 'expense',
+    amount: '120',
+    unit: 'month',
+    startDate: '2026-01-31',
+  });
+  await client.send('POST', `/api/recurring/${id}/record`);
+  for (let i = 0; i < 50; i++) {
+    await client.send('POST', '/api/transactions', {
+      accountId,
+      type: 'expense',
+      amount: '98765432109.87',
+      time: '2026-02-20T10:00:00.000Z',
+      note: `Bankreferencewithoutanybreak${'0123456789'.repeat(6)}`,
+    });
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openRecurring(page);
+  await rowAction(page, `recurring payment ${name}`, 'Occurrences');
+  await rowAction(page, 'occurrence 28 Feb 2026', 'Match');
+  const picker = page.getByRole('dialog', { name: 'Match a transaction' });
+  await picker.getByLabel('From').fill('2026-01-01');
+  const choices = picker.getByRole('list', { name: 'Transactions to match' }).getByRole('button');
+  await expect(choices).toHaveCount(50);
+  await picker.getByRole('button', { name: 'Show more' }).click();
+  await expect(choices).toHaveCount(51);
+  await expect(choices.last()).toContainText(`Pays ${name}, 31 Jan 2026`);
+
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 812 });
+    const overflow = await picker.evaluate((dialog) => {
+      const edge = dialog.getBoundingClientRect().right;
+      return {
+        sideways: dialog.scrollWidth - dialog.clientWidth,
+        outside: [...dialog.querySelectorAll('input, select, li button, li [data-slot="money"]')].filter(
+          (element) => element.getBoundingClientRect().right > edge,
+        ).length,
+      };
+    });
+    expect(overflow, `nothing past the picker's edge at ${width}px`).toEqual({ sideways: 0, outside: 0 });
   }
 });

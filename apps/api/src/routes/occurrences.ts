@@ -13,6 +13,8 @@ import { validate } from '../lib/validation';
 
 type Rule = typeof schema.recurringPayments.$inferSelect;
 
+const matchBody = z.object({ transactionId: z.string().min(1) });
+
 /** What an action on one occurrence answers: that occurrence and the rule, whose cursor the action may have moved. */
 async function actionAnswer(c: Context<AppEnv>, rule: Rule, day: string): Promise<OccurrenceActionDto> {
   const db = getDb(c.env.DB);
@@ -50,6 +52,12 @@ export const occurrencesRoute = new Hono<AppEnv>()
   .post('/recurring/:id/occurrences/:day/record', async (c) => {
     const { id, day } = c.req.param();
     const rule = await c.env.LEDGER.getByName(c.get('userId')).recordOccurrence(id, day);
+    return c.json(await actionAnswer(c, rule, day));
+  })
+  .post('/recurring/:id/occurrences/:day/match', validate('json', matchBody), async (c) => {
+    const { id, day } = c.req.param();
+    const { transactionId } = c.req.valid('json');
+    const rule = await c.env.LEDGER.getByName(c.get('userId')).matchOccurrence(id, day, transactionId);
     return c.json(await actionAnswer(c, rule, day));
   })
   .post('/recurring/:id/occurrences/:day/unmatch', async (c) => {

@@ -266,6 +266,23 @@ for (const viewport of viewports) {
         // The table is a named region that Tab reaches, so a keyboard can scroll it.
         await page.keyboard.press('Tab');
         await expect(dialog.getByRole('region', { name: 'Occurrences of Rent' })).toBeFocused();
+
+        // The match picker over it, with a transaction to pick and one that already pays an occurrence.
+        const [account] = await api(page).get<{ id: string }[]>('/api/accounts');
+        const time = new Date().toISOString();
+        await api(page).send('POST', '/api/transactions', {
+          accountId: account!.id,
+          type: 'expense',
+          amount: '120',
+          time,
+        });
+        await rowAction(page, `occurrence ${await table.locator('tbody time').nth(1).innerText()}`, 'Match');
+        const picker = page.getByRole('dialog', { name: 'Match a transaction' });
+        await picker.getByLabel('From').fill('2000-01-01');
+        await picker.getByLabel('To').fill('2100-01-01');
+        await expect(picker.getByRole('button', { name: /Pays Rent/ })).toBeVisible();
+        await expect(picker.getByRole('button', { name: /No note/ })).toBeVisible();
+        await expectNoViolations(page, 'match picker');
       });
 
       test(`the user menu has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
