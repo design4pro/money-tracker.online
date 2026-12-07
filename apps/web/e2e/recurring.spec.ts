@@ -419,6 +419,7 @@ test('the picker fits a phone with long names and loads 50 transactions at a tim
   await picker.getByLabel('From').fill('2026-01-01');
   const choices = picker.getByRole('list', { name: 'Transactions to match' }).getByRole('button');
   await expect(choices).toHaveCount(50);
+  await expect(picker.getByRole('status')).toHaveText('50 transactions, more to load');
   await picker.getByRole('button', { name: 'Show more' }).click();
   await expect(choices).toHaveCount(51);
   await expect(choices.last()).toContainText(`Pays ${name}, 31 Jan 2026`);

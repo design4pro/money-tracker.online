@@ -14,7 +14,13 @@ import { addDays } from '~/lib/upcoming';
 import { cn } from '~/lib/utils';
 
 import { transactionQuery } from '@mt/shared';
-import type { AccountDto, RecurringPaymentDto, TransactionDto, TransactionPageDto } from '@mt/shared';
+import type {
+  AccountDto,
+  RecurringPaymentDto,
+  TransactionDto,
+  TransactionFilters,
+  TransactionPageDto,
+} from '@mt/shared';
 
 /** How far either side of the occurrence's day the picker looks to begin with, in days. */
 const WINDOW_DAYS = 14;
@@ -29,6 +35,12 @@ interface Props {
   recurringPayments: RecurringPaymentDto[];
   /** Makes the transaction the occurrence's payment and closes the picker; throws when it is refused. */
   onMatch: (day: string, transactionId: string) => Promise<void>;
+}
+
+/** How many transactions are listed, and whether there are more to load. */
+function countText({ items, nextCursor }: TransactionPageDto): string {
+  const count = items.length === 1 ? '1 transaction' : `${items.length} transactions`;
+  return nextCursor ? `${count}, more to load` : count;
 }
 
 /**
@@ -69,14 +81,18 @@ function Choices({ day, rule, accounts, recurringPayments, onMatch }: Props & { 
   const [to, setTo] = useState(() => addDays(day, WINDOW_DAYS));
   const [search, setSearch] = useState('');
   const q = search.trim();
-  const query = transactionQuery({
+  const filters: TransactionFilters = {
     accountId: accountId || undefined,
     type: rule.type,
     isPlanned: false,
     from: from || undefined,
     to: to || undefined,
     q: q || undefined,
-  }).toString();
+  };
+  const query = transactionQuery(filters).toString();
+  /** The query on screen now, so an answer that arrives for an earlier one is dropped. */
+  const latestQuery = useRef(query);
+  latestQuery.current = query;
   /** The rows on screen and the query they answer; while another one loads they stay. */
   const [result, setResult] = useState<(TransactionPageDto & { query: string }) | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -116,15 +132,18 @@ function Choices({ day, rule, accounts, recurringPayments, onMatch }: Props & { 
     setLoadingMore(true);
     setLoadError(null);
     try {
-      const page = await apiGet<TransactionPageDto>(`/api/transactions?${query}&cursor=${encodeURIComponent(cursor)}`);
-      if (!page.nextCursor) focusIndex.current = shownCount;
+      const page = await apiGet<TransactionPageDto>(`/api/transactions?${transactionQuery(filters, { cursor })}`);
+      if (latestQuery.current !== query) return;
+      if (!page.nextCursor && page.items.length > 0) focusIndex.current = shownCount;
       setResult((current) =>
         current?.query === query
           ? { query, items: [...current.items, ...page.items], nextCursor: page.nextCursor }
           : current,
       );
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'The transactions could not be loaded.');
+      if (latestQuery.current === query) {
+        setLoadError(e instanceof Error ? e.message : 'The transactions could not be loaded.');
+      }
     } finally {
       setLoadingMore(false);
     }
@@ -178,8 +197,8 @@ function Choices({ day, rule, accounts, recurringPayments, onMatch }: Props & { 
       </div>
 
       <FormError message={matchError} />
-      <p role="status" className="sr-only">
-        {loading ? 'Loading transactions…' : result && `${result.items.length} transactions listed`}
+      <p role="status" className="text-sm font-medium tabular-nums">
+        {loading ? 'Loading transactions…' : result && countText(result)}
       </p>
       {!result ? (
         loading && (
@@ -191,12 +210,16 @@ function Choices({ day, rule, accounts, recurringPayments, onMatch }: Props & { 
       ) : result.items.length === 0 ? (
         <p className="text-muted-foreground">No transactions match these filters.</p>
       ) : (
-        <ul aria-label="Transactions to match" aria-busy={loading} className="grid min-w-0 divide-y rounded-lg border">
+        // The list scrolls inside itself, so the filters stay in view (DESIGN.md, Checklists in a dialog).
+        <ul
+          aria-label="Transactions to match"
+          aria-busy={loading}
+          className="grid max-h-[min(24rem,50dvh)] min-w-0 divide-y overflow-y-auto overscroll-contain rounded-lg border"
+        >
           {result.items.map((transaction, index) => {
-            const paid =
-              transaction.recurringId && transaction.occurrenceDate
-                ? `Pays ${recurringNames.get(transaction.recurringId) ?? 'a recurring payment'}, ${formatDate(transaction.occurrenceDate)}`
-                : null;
+            const paid = transaction.recurringId
+              ? `Pays ${recurringNames.get(transaction.recurringId) ?? 'a recurring payment'}, ${formatDate(transaction.occurrenceDate!)}`
+              : null;
             const account = accountNames.get(transaction.accountId);
             return (
               <li key={transaction.id} className="min-w-0">

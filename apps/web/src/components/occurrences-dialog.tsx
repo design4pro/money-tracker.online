@@ -1,4 +1,4 @@
-import { CircleCheck, Link2, SkipForward, Undo2 } from 'lucide-react';
+import { CircleCheck, ReceiptText, SkipForward, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FormError } from '~/components/form-error';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
@@ -187,7 +187,12 @@ function OccurrenceList({
     setActionError(null);
     matched.current = day;
     setMatching(null);
-    await onChanged();
+    // The picker is closing, so what goes wrong from here on is shown in the list.
+    try {
+      await onChanged();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    }
   }
 
   /** Skips the next occurrence and reloads the rows on screen, plus the one that is next now. */
@@ -308,7 +313,7 @@ function OccurrenceList({
                         : [
                             {
                               label: 'Match',
-                              icon: Link2,
+                              icon: ReceiptText,
                               onSelect: () => {
                                 matched.current = null;
                                 setMatching(day);
