@@ -701,6 +701,8 @@ describe('LatestTransactionsWidget', () => {
     tagIds: [],
     splits: [],
     payeeId: null,
+    recurringId: null,
+    occurrenceDate: null,
     ...over,
   });
 

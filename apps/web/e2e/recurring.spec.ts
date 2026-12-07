@@ -73,6 +73,16 @@ test('a recurring payment is recorded as a transaction and moves to the next dat
   await expect(page.getByRole('row', { name: /Rent/ })).toContainText('31 Jan 2026');
 });
 
+test('the transactions list marks the transaction that pays an occurrence', async ({ page }) => {
+  await seed(page, true);
+  await openRecurring(page);
+  await page.getByRole('button', { name: 'Record recurring payment Rent' }).click();
+  await expect(rentRow(page)).toContainText('28 Feb 2026');
+
+  await navigateTo(page, 'Transactions');
+  await expect(page.getByRole('row', { name: /Rent/ })).toContainText('Recurring: Rent, 31 Jan 2026');
+});
+
 test('a paused recurring payment offers Resume and has nothing upcoming', async ({ page }) => {
   await seed(page, true);
   await openRecurring(page);

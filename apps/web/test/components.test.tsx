@@ -71,6 +71,8 @@ const tx = (over: Partial<TransactionDto>): TransactionDto => ({
   tagIds: [],
   splits: [],
   payeeId: null,
+  recurringId: null,
+  occurrenceDate: null,
   ...over,
 });
 
@@ -282,6 +284,31 @@ describe('TransactionsTable markers', () => {
     expect(within(row(/Gift/)).queryByText('Planned')).not.toBeInTheDocument();
     expect(within(row(/Coffee/)).queryByText('Planned')).not.toBeInTheDocument();
     expect(within(row(/Coffee/)).queryByText('Excluded from statistics')).not.toBeInTheDocument();
+  });
+});
+
+describe('TransactionsTable recurring marker', () => {
+  const rent = { id: 'r1', name: 'Rent' } as RecurringPaymentDto;
+  const paying = (id: string, note: string, recurringId: string) =>
+    tx({ id, note, recurringId, occurrenceDate: '2026-01-31' });
+
+  it('names the recurring payment and the occurrence day on a row that pays one', () => {
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        categories={[]}
+        recurringPayments={[rent]}
+        initialPage={{
+          items: [paying('p', 'Landlord', 'r1'), paying('g', 'Gym', 'gone'), tx({ id: 'n', note: 'Coffee' })],
+          nextCursor: null,
+        }}
+      />,
+    );
+    const row = (name: RegExp) => screen.getByRole('row', { name });
+    expect(row(/Landlord/)).toHaveTextContent('Recurring: Rent, 31 Jan 2026');
+    // A recurring payment the page could not name still shows that the row pays one.
+    expect(row(/Gym/)).toHaveTextContent('Recurring: Recurring payment, 31 Jan 2026');
+    expect(row(/Coffee/)).not.toHaveTextContent('Recurring');
   });
 });
 

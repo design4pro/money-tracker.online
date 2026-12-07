@@ -29,6 +29,8 @@ describe('deleteTransferTitle', () => {
     transferCurrencyCode: 'EUR',
     tagIds: [],
     payeeId: null,
+    recurringId: null,
+    occurrenceDate: null,
     splits: [],
     ...over,
   });
@@ -106,6 +108,8 @@ describe('transferName', () => {
     transferCurrencyCode: 'USD',
     tagIds: [],
     payeeId: null,
+    recurringId: null,
+    occurrenceDate: null,
     splits: [],
     ...over,
   });

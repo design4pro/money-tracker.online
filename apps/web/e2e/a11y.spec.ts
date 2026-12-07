@@ -125,7 +125,14 @@ async function seed(page: Page): Promise<void> {
 }
 
 /** The app pages checked with data in place, each with the checks it needs beyond axe. */
-const pages: { path: string; heading: string; label: string; extra?: (page: Page) => Promise<void> }[] = [
+const pages: {
+  path: string;
+  heading: string;
+  label: string;
+  /** Adds data only this page's check needs, before the page opens. */
+  prepare?: (page: Page) => Promise<void>;
+  extra?: (page: Page) => Promise<void>;
+}[] = [
   {
     path: '/dashboard',
     heading: 'Dashboard',
@@ -136,7 +143,17 @@ const pages: { path: string; heading: string; label: string; extra?: (page: Page
       await expectChartsOutOfTabOrder(page, 5);
     },
   },
-  { path: '/transactions', heading: 'Transactions', label: 'transactions' },
+  {
+    path: '/transactions',
+    heading: 'Transactions',
+    label: 'transactions',
+    // One recorded occurrence, so a row carries the Recurring marker.
+    prepare: async (page) => {
+      const rules = (await (await page.request.get('/api/recurring')).json()) as { id: string }[];
+      const response = await page.request.post(`/api/recurring/${rules[0]!.id}/record`);
+      expect(response.ok(), 'record an occurrence').toBe(true);
+    },
+  },
   { path: '/accounts', heading: 'Accounts', label: 'accounts' },
   { path: '/settings/categories', heading: 'Categories', label: 'settings categories' },
   { path: '/goals', heading: 'Goals', label: 'goals with the Planning navigation' },
@@ -188,11 +205,12 @@ for (const viewport of viewports) {
         await expectNoViolations(page, 'empty dashboard');
       });
 
-      for (const { path, heading, label, extra } of pages) {
+      for (const { path, heading, label, prepare, extra } of pages) {
         test(`${label} has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
           await page.emulateMedia({ colorScheme: scheme });
           await signUp(page);
           await seed(page);
+          await prepare?.(page);
           await open(page, path, heading);
           await expectNoViolations(page, label);
           await extra?.(page);
