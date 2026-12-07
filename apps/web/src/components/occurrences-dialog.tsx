@@ -76,10 +76,10 @@ const MAX_PAGE_SIZE = 100;
 
 /**
  * List pattern (DESIGN.md, Tables): below a 34rem table each row is a two-line grid, the day, status and actions above
- * the payment and its amount.
+ * the payment and its amount. The actions column is as wide as its one button, so the badges end together.
  */
 const LIST_ROW =
-  '@max-[34rem]:grid @max-[34rem]:grid-cols-[auto_minmax(0,1fr)_auto] @max-[34rem]:items-center @max-[34rem]:gap-x-2 @max-[34rem]:gap-y-1 @max-[34rem]:px-3 @max-[34rem]:py-2';
+  '@max-[34rem]:grid @max-[34rem]:grid-cols-[minmax(0,1fr)_auto_2rem] @max-[34rem]:pointer-coarse:grid-cols-[minmax(0,1fr)_auto_2.75rem] @max-[34rem]:items-center @max-[34rem]:gap-x-2 @max-[34rem]:gap-y-1 @max-[34rem]:px-3 @max-[34rem]:py-2';
 const LIST_CELL = '@max-[34rem]:p-0';
 
 function OccurrenceList({
@@ -226,7 +226,9 @@ function OccurrenceList({
                 <TableCell className={`tabular-nums @max-[34rem]:col-start-1 @max-[34rem]:row-start-1 ${LIST_CELL}`}>
                   <time dateTime={day}>{formatDate(day)}</time>
                 </TableCell>
-                <TableCell className={`@max-[34rem]:col-start-2 @max-[34rem]:row-start-1 ${LIST_CELL}`}>
+                <TableCell
+                  className={`@max-[34rem]:col-start-2 @max-[34rem]:row-start-1 @max-[34rem]:justify-self-end ${LIST_CELL}`}
+                >
                   <Badge variant={status.variant}>{status.label}</Badge>
                 </TableCell>
                 {/* An unpaid row has nothing for its second line, so the list leaves the empty cells out. */}

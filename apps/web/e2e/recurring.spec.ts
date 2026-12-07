@@ -240,3 +240,47 @@ test('a paused recurring payment’s next occurrence is due, never overdue', asy
   await expect(rows).toContainText('Due');
   await expect(rows).not.toContainText('Overdue');
 });
+
+test('a long account name is cut short in the occurrences list on a phone', async ({ page }) => {
+  const { client } = await seed(page, false);
+  const name = 'Joint household savings for rent and utilities';
+  const accountId = await createAccount(client, name, '500');
+  const { id } = await client.send('POST', '/api/recurring', {
+    name: 'Rent',
+    accountId,
+    type: 'expense',
+    amount: '120',
+    unit: 'month',
+    startDate: '2026-01-31',
+  });
+  await client.send('POST', `/api/recurring/${id}/record`);
+  await openRecurring(page);
+  await rowAction(page, 'recurring payment Rent', 'Occurrences');
+  const paid = page.getByRole('dialog').locator('tbody').getByRole('row').filter({ hasText: 'Paid' });
+  await expect(paid).toContainText(name);
+
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 812 });
+    // The cells are the day, status, payment, amount and actions; the edges are rounded to whole pixels.
+    const layout = await paid.evaluate((row) => {
+      const right = (element: Element) => Math.round(element.getBoundingClientRect().right);
+      const [, status, , amount, actions] = row.children;
+      const account = row.querySelector('[title]')!;
+      return {
+        rowRight: right(row),
+        amountRight: right(amount!.firstElementChild!),
+        statusRight: right(status!.firstElementChild!),
+        actionsLeft: Math.round(actions!.firstElementChild!.getBoundingClientRect().left),
+        accountCut: account.scrollWidth > account.clientWidth,
+      };
+    });
+    expect(layout.amountRight, `amount inside the row at ${width}px`).toBeLessThanOrEqual(layout.rowRight);
+    expect(layout.statusRight, `status clear of the actions at ${width}px`).toBeLessThanOrEqual(layout.actionsLeft);
+    expect(layout.accountCut, `account name cut at ${width}px`).toBe(true);
+    const badgeEnds = await page
+      .getByRole('dialog')
+      .locator('tbody td:nth-child(2) > *')
+      .evaluateAll((badges) => badges.map((badge) => Math.round(badge.getBoundingClientRect().right)));
+    expect(new Set(badgeEnds).size, `status badges end together at ${width}px`).toBe(1);
+  }
+});
