@@ -298,7 +298,9 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
         accounts={accounts}
         recurringPayments={rules}
         onClose={() => setListingId(null)}
-        onChanged={onChanged}
+        // The dialog's rows come from each action's answer, so it does not wait for the page behind to reload: its
+        // row actions ignore clicks while one is pending.
+        onChanged={() => void onChanged()}
       />
 
       <ConfirmDialog

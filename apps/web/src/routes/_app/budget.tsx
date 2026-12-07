@@ -48,7 +48,7 @@ function BudgetPage() {
         <h1 className="text-2xl">Budget</h1>
         <MonthNav to="/budget" month={budget.month} />
       </div>
-      <BudgetView budget={budget} categories={categories} onChanged={() => router.invalidate()} />
+      <BudgetView budget={budget} categories={categories} onChanged={() => router.invalidate({ sync: true })} />
     </>
   );
 }

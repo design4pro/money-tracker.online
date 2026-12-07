@@ -14,7 +14,7 @@ function TagsPage() {
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold">Tags</h1>
-      <TagsPanel tags={tags} onChanged={() => router.invalidate()} />
+      <TagsPanel tags={tags} onChanged={() => router.invalidate({ sync: true })} />
     </>
   );
 }

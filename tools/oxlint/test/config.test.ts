@@ -53,6 +53,7 @@ describe('root config, fixtures that must fire', () => {
       'apps/api/test/health.test.ts': "import { x } from '../../../legacy/moneymatter/x';\nexport { x };\n",
       'apps/api/test/sub/health.test.ts': "import { SELF } from 'cloudflare:test';\nexport const s = SELF;\n",
       'apps/api/test/helpers.ts': "import { SELF as s } from 'cloudflare:test';\nexport { s };\n",
+      'apps/web/src/lib/k.ts': 'export const f = (router: { invalidate: () => void }) => router.invalidate();\n',
     });
   }, 30_000);
 
@@ -67,6 +68,9 @@ describe('root config, fixtures that must fire', () => {
   });
   it('bans error text parsing in apps/web/src', () => {
     expect(result.byFile.get('apps/web/src/lib/b.ts')).toEqual(['mt(no-error-text-parsing)']);
+  });
+  it('asks for `sync` on router.invalidate() in apps/web/src', () => {
+    expect(result.byFile.get('apps/web/src/lib/k.ts')).toEqual(['mt(router-invalidate-sync)']);
   });
   it('bans importing legacy/ from packages/', () => {
     expect(result.byFile.get('packages/x/src/c.ts')).toEqual(['eslint(no-restricted-imports)']);
@@ -96,6 +100,8 @@ describe('root config, fixtures that must stay clean', () => {
       'apps/web/src/lib/h.ts': 'export {};\n',
       'apps/web/src/lib/i.test.ts': "export const f = (e: Error) => e.message.includes('rate');\n",
       'apps/web/src/lib/j.spec.ts': "export const f = (e: Error) => e.message.includes('rate');\n",
+      'apps/web/src/lib/l.test.ts': 'export const f = (router: { invalidate: () => void }) => router.invalidate();\n',
+      'apps/web/test/m.ts': 'export const f = (router: { invalidate: () => void }) => router.invalidate();\n',
     });
   }, 30_000);
 

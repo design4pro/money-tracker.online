@@ -22,13 +22,16 @@ function DataPage() {
       {/* One card a row; two from a 64rem content width (Export and Import, then Restore and Delete). */}
       <div className="@container">
         <div className="grid items-start gap-6 @5xl:grid-cols-2">
-          <ImportExportPanel batches={batches} onChanged={() => router.invalidate()} />
-          <RestoreBackupForm onRestored={() => router.invalidate()} refusal={demo ? DEMO_REFUSAL.restore : undefined} />
+          <ImportExportPanel batches={batches} onChanged={() => router.invalidate({ sync: true })} />
+          <RestoreBackupForm
+            onRestored={() => router.invalidate({ sync: false })}
+            refusal={demo ? DEMO_REFUSAL.restore : undefined}
+          />
           <DeleteUserForm
             email={user.email}
             refusal={demo ? DEMO_REFUSAL.deleteAccount : undefined}
             onDeleted={async () => {
-              await router.invalidate();
+              await router.invalidate({ sync: false });
               await router.navigate({ to: '/login' });
             }}
           />
