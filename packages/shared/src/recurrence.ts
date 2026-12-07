@@ -39,22 +39,48 @@ export function occurrenceAt(rule: Recurrence, index: number): string {
   return format(Date.UTC(targetYear, targetMonth, Math.min(day, daysInMonth(targetYear, targetMonth))));
 }
 
+/** The index of the last occurrence on or before `day`, which must not be before the start date. */
+function lastIndexOnOrBefore(rule: Recurrence, day: string): number {
+  const [year, month, date] = parse(rule.startDate);
+  const [toYear, toMonth, toDate] = parse(day);
+  if (rule.unit === 'day' || rule.unit === 'week') {
+    const gap = Math.round((Date.UTC(toYear, toMonth - 1, toDate) - Date.UTC(year, month - 1, date)) / 86_400_000);
+    return Math.floor(gap / ((rule.unit === 'week' ? 7 : 1) * rule.interval));
+  }
+  const months = (toYear - year) * 12 + (toMonth - month);
+  const index = Math.floor(months / (rule.interval * (rule.unit === 'year' ? 12 : 1)));
+  // The occurrence in `day`'s own month may fall later in that month than `day`.
+  return occurrenceAt(rule, index) > day ? index - 1 : index;
+}
+
 /** The first occurrence strictly after `day`, or null when it falls after `endDate`. */
 export function nextOccurrenceAfter(rule: Recurrence, day: string, endDate: string | null): string | null {
-  // Day and week steps jump straight to the neighbourhood; month and year steps are few enough to walk.
-  const [y, m, d] = parse(rule.startDate);
-  const [ty, tm, td] = parse(day);
-  let index = 0;
-  if (day >= rule.startDate && (rule.unit === 'day' || rule.unit === 'week')) {
-    const gap = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(y, m - 1, d)) / 86_400_000);
-    index = Math.max(0, Math.floor(gap / ((rule.unit === 'week' ? 7 : 1) * rule.interval)));
-  } else if (day >= rule.startDate) {
-    const months = (ty - y) * 12 + (tm - m);
-    index = Math.max(0, Math.floor(months / (rule.interval * (rule.unit === 'year' ? 12 : 1))));
+  const occurrence = occurrenceAt(rule, day < rule.startDate ? 0 : lastIndexOnOrBefore(rule, day) + 1);
+  return endDate && occurrence > endDate ? null : occurrence;
+}
+
+/** True when `day` is on the rule's schedule, from its start date up to `endDate` (inclusive). */
+export function isOccurrence(rule: Recurrence, day: string, endDate: string | null): boolean {
+  if (!isValidDay(day) || day < rule.startDate || (endDate && day > endDate)) return false;
+  return occurrenceAt(rule, lastIndexOnOrBefore(rule, day)) === day;
+}
+
+/**
+ * Up to `limit` of the rule's occurrence days, newest first, strictly before `before` when it is given. The newest day
+ * the walk can return is the next occurrence (`nextDate`), or for an ended rule the last one on or before its end date;
+ * an ended rule whose end date was removed afterwards has neither, so it stops at `today`.
+ */
+export function occurrencesBefore(
+  rule: Recurrence & { nextDate: string | null; endDate: string | null },
+  { before, limit, today }: { before?: string; limit: number; today: string },
+): string[] {
+  const last = rule.nextDate ?? rule.endDate ?? today;
+  const from = before !== undefined && before < last ? before : last;
+  const days: string[] = [];
+  if (from < rule.startDate) return days;
+  for (let index = lastIndexOnOrBefore(rule, from); index >= 0 && days.length < limit; index -= 1) {
+    const day = occurrenceAt(rule, index);
+    if (before === undefined || day < before) days.push(day);
   }
-  for (; ; index += 1) {
-    const occurrence = occurrenceAt(rule, index);
-    if (endDate && occurrence > endDate) return null;
-    if (occurrence > day) return occurrence;
-  }
+  return days;
 }

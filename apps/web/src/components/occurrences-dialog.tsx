@@ -1,0 +1,202 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { FormError } from '~/components/form-error';
+import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog';
+import { Skeleton } from '~/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { useLocalToday } from '~/hooks/use-local-today';
+import { useReturnFocus } from '~/hooks/use-return-focus';
+import { apiGet } from '~/lib/api-client';
+import { formatDate } from '~/lib/format';
+import { scheduleText } from '~/lib/recurrence-text';
+
+import type { AccountDto, OccurrenceDto, OccurrencePageDto, RecurringPaymentDto } from '@mt/shared';
+
+/** A recurring payment's occurrences, newest first. It is open while `rule` is set. */
+export function OccurrencesDialog({
+  rule,
+  accounts,
+  onClose,
+}: {
+  rule: RecurringPaymentDto | null;
+  accounts: AccountDto[];
+  onClose: () => void;
+}) {
+  const onCloseAutoFocus = useReturnFocus(rule !== null);
+  // The last rule stays on screen while the dialog fades out.
+  const [shown, setShown] = useState(rule);
+  if (rule && rule !== shown) setShown(rule);
+  return (
+    <Dialog open={rule !== null} onOpenChange={(open) => !open && onClose()}>
+      {/* It hangs from the top, so it grows downwards as pages arrive. */}
+      <DialogContent
+        className="top-[min(10dvh,6rem)] max-h-[calc(100dvh-min(10dvh,6rem)-1rem)] translate-y-0 grid-cols-[minmax(0,1fr)] sm:max-w-3xl"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <DialogTitle className="pr-10 font-heading text-lg font-semibold wrap-anywhere">
+          Occurrences of {shown?.name}
+        </DialogTitle>
+        <DialogDescription>{shown && scheduleText(shown)}</DialogDescription>
+        {shown && <OccurrenceList key={shown.id} rule={shown} accounts={accounts} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The next occurrence is due from its day's start in the reader's own time zone, and overdue once the day has passed. */
+function statusOf({ status, day }: OccurrenceDto, today: string | null) {
+  if (status === 'paid') return { label: 'Paid', variant: 'success' } as const;
+  if (status === 'not_paid') return { label: 'Not paid', variant: 'outline' } as const;
+  return today !== null && day < today
+    ? ({ label: 'Overdue', variant: 'danger' } as const)
+    : ({ label: 'Due', variant: 'info' } as const);
+}
+
+/**
+ * List pattern (DESIGN.md, Tables): below a 34rem table each row is a two-line grid, the day and status above the
+ * payment and its amount.
+ */
+const LIST_ROW =
+  '@max-[34rem]:grid @max-[34rem]:grid-cols-[minmax(0,1fr)_7.5rem] @max-[34rem]:items-center @max-[34rem]:gap-x-3 @max-[34rem]:gap-y-1 @max-[34rem]:px-3 @max-[34rem]:py-2';
+const LIST_CELL = '@max-[34rem]:p-0';
+
+function OccurrenceList({ rule, accounts }: { rule: RecurringPaymentDto; accounts: AccountDto[] }) {
+  const today = useLocalToday();
+  const [page, setPage] = useState<OccurrencePageDto | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** The day of the row that takes focus once rendered, when "Show more" goes away under the user. */
+  const focusDay = useRef<string | null>(null);
+  const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
+
+  const load = useCallback(
+    async (before: string | null) => {
+      setPending(true);
+      setError(null);
+      try {
+        const query = before ? `?before=${before}` : '';
+        const next = await apiGet<OccurrencePageDto>(`/api/recurring/${rule.id}/occurrences${query}`);
+        if (before && !next.nextBefore) focusDay.current = next.items[0]?.day ?? null;
+        setPage((current) =>
+          before && current ? { items: [...current.items, ...next.items], nextBefore: next.nextBefore } : next,
+        );
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'The occurrences could not be loaded.');
+      } finally {
+        setPending(false);
+      }
+    },
+    [rule.id],
+  );
+
+  useEffect(() => {
+    void load(null);
+  }, [load]);
+
+  if (!page) {
+    return error ? (
+      <div className="grid justify-items-start gap-3">
+        <FormError message={error} />
+        <Button variant="outline" onClick={() => void load(null)}>
+          Try again
+        </Button>
+      </div>
+    ) : (
+      <div role="status" aria-busy="true" className="grid gap-2">
+        <span className="sr-only">Loading occurrences…</span>
+        <Skeleton className="h-9" />
+        <Skeleton className="h-9" />
+        <Skeleton className="h-9" />
+      </div>
+    );
+  }
+  if (page.items.length === 0) return <p className="text-muted-foreground">No occurrences yet.</p>;
+
+  const { items, nextBefore } = page;
+  return (
+    <div className="@container grid min-w-0 justify-items-start gap-3">
+      <Table aria-label={`Occurrences of ${rule.name}`} className="table-fixed @max-[34rem]:block">
+        <TableHeader className="@max-[34rem]:sr-only">
+          <TableRow className="hover:bg-transparent">
+            <TableHead scope="col" className="w-30">
+              Day
+            </TableHead>
+            <TableHead scope="col" className="w-28">
+              Status
+            </TableHead>
+            <TableHead scope="col">Payment</TableHead>
+            <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
+              Amount
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className="@max-[34rem]:block">
+          {items.map((occurrence) => {
+            const { day, payment } = occurrence;
+            const status = statusOf(occurrence, today);
+            const account = payment && accountNames.get(payment.accountId);
+            return (
+              <TableRow
+                key={day}
+                tabIndex={-1}
+                ref={(row) => {
+                  if (!row || focusDay.current !== day) return;
+                  focusDay.current = null;
+                  row.focus();
+                }}
+                className={LIST_ROW}
+              >
+                <TableCell className={`tabular-nums @max-[34rem]:col-start-1 @max-[34rem]:row-start-1 ${LIST_CELL}`}>
+                  <time dateTime={day}>{formatDate(day)}</time>
+                </TableCell>
+                <TableCell
+                  className={`@max-[34rem]:col-start-2 @max-[34rem]:row-start-1 @max-[34rem]:justify-self-end ${LIST_CELL}`}
+                >
+                  <Badge variant={status.variant}>{status.label}</Badge>
+                </TableCell>
+                {/* An unpaid row has nothing for its second line, so the list leaves the empty cells out. */}
+                <TableCell
+                  className={`min-w-0 @max-[34rem]:col-start-1 @max-[34rem]:row-start-2 ${LIST_CELL} ${payment ? '' : '@max-[34rem]:hidden'}`}
+                >
+                  {payment && (
+                    <>
+                      <time dateTime={payment.time} className="block tabular-nums">
+                        {formatDate(payment.time)}
+                      </time>
+                      <span className="block truncate text-caption text-muted-foreground" title={account ?? undefined}>
+                        {account}
+                      </span>
+                    </>
+                  )}
+                </TableCell>
+                <TableCell
+                  className={`text-right @max-[34rem]:col-start-2 @max-[34rem]:row-start-2 @max-[34rem]:[--amount-box:7.5rem] ${LIST_CELL} ${payment ? '' : '@max-[34rem]:hidden'}`}
+                >
+                  {payment && (
+                    <Money
+                      amount={payment.amount}
+                      currency={payment.currencyCode}
+                      flow={rule.type === 'income' ? 'in' : 'out'}
+                      fit={`var(--amount-box, ${AMOUNT_BOX})`}
+                      wrap
+                      className="@min-[34rem]:whitespace-nowrap"
+                    />
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      <FormError message={error} />
+      {nextBefore && (
+        // `aria-disabled`, not `disabled`, so the button keeps focus while the next page loads.
+        <Button variant="outline" aria-disabled={pending} onClick={() => !pending && void load(nextBefore)}>
+          Show more
+        </Button>
+      )}
+    </div>
+  );
+}
