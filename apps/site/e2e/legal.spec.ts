@@ -76,7 +76,7 @@ test('the terms name Polish law and keep consumer protections', async ({ page })
   await expect(main).toContainText('AGPL-3.0');
 });
 
-// The privacy policy says this website sets no cookies and stores nothing in the browser.
+// The privacy policy says the website's code sets no cookies and stores nothing in the browser.
 test('the website sets no cookies and writes no browser storage', async ({ page, context }) => {
   for (const path of ['/', '/privacy', '/terms']) await page.goto(path);
   expect(await context.cookies()).toEqual([]);

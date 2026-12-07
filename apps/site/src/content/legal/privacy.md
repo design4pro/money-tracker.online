@@ -21,16 +21,17 @@ For anything about your personal data, write to [privacy@money-tracker.online](m
 ### Account and sign-in data
 
 - Your name, your email address and whether that address is verified.
+- The address of your profile picture, if you signed up with Google or GitHub.
 - If you sign up with a password, a salted hash of the password. We do not store the password itself.
 - When the account was created and last changed.
-- One-time records used to verify your address, reset your password or complete a social sign-in. Email links stay valid for 1 hour.
+- One-time records used to reset your password or complete a social sign-in. The links we email you to verify your address or reset your password stay valid for 1 hour.
 
 ### Sign-in with Google or GitHub
 
 You can use these instead of a password, where the sign-in screen offers them.
 
 - From Google we request the `openid`, `email` and `profile` scopes: your Google account identifier, name, email address, whether it is verified, and the address of your profile picture.
-- From GitHub we request the `read:user` and `user:email` scopes: your GitHub account identifier, name or user name, email address and the address of your profile picture.
+- From GitHub we request the `read:user` and `user:email` scopes: your GitHub account identifier, name or user name, the email addresses on your account (we keep one of them, normally the primary one) and the address of your profile picture.
 
 We also store the tokens the provider returns to us at sign-in and the scopes they cover. We use this data only to create your account and sign you in. We do not read your mail, files, contacts, calendar or repositories, we do not sell this data, and we do not use it for advertising. We never receive your Google or GitHub password.
 
@@ -46,7 +47,7 @@ The service does not connect to your bank. When you import a CSV file or restore
 
 ### Technical logs
 
-Our servers run on Cloudflare, which records requests to the website and the app. A record can include the time, the address requested (which can contain search or filter values), the response status, your IP address and your browser description. The app also writes error and maintenance messages, which can include internal identifiers such as your user ID.
+Our servers run on Cloudflare, which records requests to the website and the app. A record can include the time, the address requested (which can contain search or filter values), the response status, your IP address, an approximate location derived from it and your browser description. The app also writes error and maintenance messages, which can include internal identifiers such as your user ID.
 
 ### Messages you send us
 
@@ -92,14 +93,15 @@ Cloudflare, Resend, Google and GitHub operate internationally, so your data may 
 - **Database recovery history:** Cloudflare keeps a history of the database so it can be restored after a fault. Deleted data can remain in that history for up to 30 days.
 - **Technical logs:** for the period Cloudflare's logging service keeps them under our plan.
 - **Messages you send us:** as long as needed to deal with them and with any claim that may follow.
+- **Copies held by providers:** emails delivered through Resend, and log entries that contain your user ID, are not removed when you delete your account. They are kept for the providers' retention periods.
 
 ## Demo accounts
 
-When the live demo is offered, one click creates a temporary account filled with sample data. We do not ask for your name or email address. The session records your IP address and browser description like any other, and your IP address is used to limit how often demos can be started. The demo account and everything in it is removed after 4 hours, or as soon as you sign out. If that removal fails, a daily job removes the account.
+When the live demo is offered, one click creates a temporary account filled with sample data. We do not ask for your name or email address. The session records your IP address and browser description, where available, like any other, and your IP address is used to limit how often demos can be started. The demo account and everything in it is removed after 4 hours, or as soon as you sign out. If that removal fails, a daily job removes the account.
 
 ## Cookies and browser storage
 
-The website at money-tracker.online sets no cookies and stores nothing in your browser. The app uses only what it needs to sign you in and to remember how you arranged the screen. Over HTTPS the names of the sign-in cookies start with `__Secure-`.
+Our code for the website at money-tracker.online sets no cookies and stores nothing in your browser. The app uses only what it needs to sign you in and to remember how you arranged the screen. Over HTTPS the names of the sign-in cookies start with `__Secure-`.
 
 - `better-auth.session_token` (cookie): keeps you signed in. Lasts 7 days, extended while you use the app, or 4 hours for a demo.
 - `better-auth.state` (cookie): protects a Google or GitHub sign-in while it is in progress. Lasts 5 minutes.
