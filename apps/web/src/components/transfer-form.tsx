@@ -21,6 +21,7 @@ export function TransferForm({
   transfer,
   onDone,
   onCancel,
+  onUnlink,
   bare = false,
 }: {
   accounts: AccountDto[];
@@ -28,6 +29,8 @@ export function TransferForm({
   transfer?: TransferDto;
   onDone: () => void | Promise<void>;
   onCancel: () => void;
+  /** Adds "Unlink" beside the buttons of a transfer being edited. */
+  onUnlink?: () => void;
   /** Renders only the form, for a host (such as a dialog) that supplies the frame and the title. */
   bare?: boolean;
 }) {
@@ -145,13 +148,18 @@ export function TransferForm({
       </Field>
       <div className="grid gap-4 sm:col-span-3">
         <FormError message={error} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={pending} className="justify-self-start">
             {transfer ? 'Save transfer' : 'Transfer'}
           </Button>
           <Button type="button" variant="outline" onClick={onCancel} className="justify-self-start">
             Cancel
           </Button>
+          {onUnlink && (
+            <Button type="button" variant="outline" onClick={onUnlink} className="ml-auto">
+              Unlink
+            </Button>
+          )}
         </div>
       </div>
     </form>
@@ -192,9 +200,10 @@ export function TransferFormSkeleton({ fields = 5 }: { fields?: 5 | 6 }) {
           <Skeleton className="h-9 w-full pointer-coarse:h-11" />
         </div>
       ))}
-      <div aria-hidden="true" className="flex gap-2 sm:col-span-3">
+      <div aria-hidden="true" className="flex flex-wrap gap-2 sm:col-span-3">
         <Skeleton className="h-9 w-28 pointer-coarse:h-11" />
         <Skeleton className="h-9 w-20 pointer-coarse:h-11" />
+        <Skeleton className="ml-auto h-9 w-18 pointer-coarse:h-11" />
       </div>
     </div>
   );

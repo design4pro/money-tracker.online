@@ -1,4 +1,4 @@
-import { Clock, EyeOff, Pencil, Repeat, RotateCcw, Trash2 } from 'lucide-react';
+import { Clock, EyeOff, Pencil, Repeat, RotateCcw, Trash2, Unlink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { AMOUNT_COLUMN, Money } from '~/components/money';
@@ -99,6 +99,8 @@ interface Props {
    */
   onEdit?: (transaction: TransactionDto, legs: TransactionDto[]) => void;
   onTrash?: (transaction: TransactionDto) => void;
+  /** Adds "Unlink" to the rows that are transfer legs. */
+  onUnlink?: (transaction: TransactionDto) => void;
   onRestore?: (transaction: TransactionDto) => void;
   /**
    * Adds "Delete permanently" to the rows that are transfer legs. `legs` holds every leg of that transfer that is
@@ -128,6 +130,7 @@ export function TransactionsTable({
   filters = {},
   onEdit,
   onTrash,
+  onUnlink,
   onRestore,
   onDeleteTransfer,
   emptyText = 'No transactions yet.',
@@ -146,7 +149,7 @@ export function TransactionsTable({
   const recurringNames = new Map(recurringPayments.map((payment) => [payment.id, payment.name]));
   const selectable = items.filter((t) => !t.transferId);
   useEffect(() => onItemsChange?.(items), [items, onItemsChange]);
-  const hasActions = Boolean(onEdit || onTrash || onRestore || onDeleteTransfer);
+  const hasActions = Boolean(onEdit || onTrash || onUnlink || onRestore || onDeleteTransfer);
   const at = selection ? 1 : 0;
 
   async function loadMore() {
@@ -235,6 +238,8 @@ export function TransactionsTable({
                   }
                 : null;
             const actions: RowAction[] = [];
+            if (onUnlink && transaction.transferId)
+              actions.push({ label: 'Unlink', icon: Unlink, onSelect: () => onUnlink(transaction) });
             if (onTrash)
               actions.push({
                 label: 'Move to trash',

@@ -15,10 +15,13 @@ export function useEditTransfer({
   accounts,
   onDone,
   onError,
+  onUnlink,
 }: {
   accounts: AccountDto[];
   onDone: () => void | Promise<void>;
   onError: (message: string) => void;
+  /** The form's "Unlink" button; the page asks for confirmation on top of this dialog. */
+  onUnlink?: (transferId: string) => void;
 }): {
   /** `crossCurrency` says whether the form will ask for the amount received, so the placeholder has that field too. */
   open: (transferId: string, crossCurrency: boolean) => Promise<void>;
@@ -64,6 +67,7 @@ export function useEditTransfer({
           transfer={editing.transfer}
           onDone={onDone}
           onCancel={close}
+          onUnlink={onUnlink && (() => onUnlink(editing.transferId))}
         />
       ) : (
         <TransferFormSkeleton fields={editing?.crossCurrency ? 6 : 5} />

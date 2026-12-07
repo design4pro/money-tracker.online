@@ -4,9 +4,10 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
+import { linkRefusal } from '~/lib/transfers';
 
 import { categoryPath, orderTree } from '@mt/shared';
-import type { CategoryDto } from '@mt/shared';
+import type { CategoryDto, TransactionDto } from '@mt/shared';
 
 interface BulkResult {
   processed: number;
@@ -15,6 +16,8 @@ interface BulkResult {
 
 interface Props {
   ids: string[];
+  /** The ticked rows, which say whether two of them can be linked as a transfer. */
+  rows?: TransactionDto[];
   /** The trash offers Restore and Delete permanently; the list offers Trash and Set category. */
   trashed?: boolean;
   categories: CategoryDto[];
@@ -22,7 +25,7 @@ interface Props {
 }
 
 /** Actions for the rows ticked in the table. Permanent deletion needs a second, explicit confirmation. */
-export function BulkActions({ ids, trashed, categories, onDone }: Props) {
+export function BulkActions({ ids, rows = [], trashed, categories, onDone }: Props) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -54,10 +57,28 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
     }
   }
 
+  async function link([first, second]: [TransactionDto, TransactionDto]) {
+    const [expense, income] = first.type === 'expense' ? [first, second] : [second, first];
+    setError(null);
+    setMessage(null);
+    setPending(true);
+    try {
+      await apiSend('POST', '/api/transfers/link', { expenseId: expense.id, incomeId: income.id });
+      await onDone();
+      setMessage('Linked as a transfer.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
   // After an action the rows are deselected, but its result stays visible until the next action.
   if (ids.length === 0 && !message && !error) return null;
 
   const options = orderTree(categories.filter((c) => c.type === 'custom' && !c.archived));
+  const pair = ids.length === 2 && rows.length === 2 ? (rows as [TransactionDto, TransactionDto]) : null;
+  const refusal = pair && linkRefusal(pair);
 
   return (
     <div
@@ -167,6 +188,25 @@ export function BulkActions({ ids, trashed, categories, onDone }: Props) {
             <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-trash', {})}>
               Trash selected
             </Button>
+            {/* Last, so ticking a second row moves none of the other actions. */}
+            {pair && (
+              <div className="flex max-w-full flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={pending || refusal !== null}
+                  aria-describedby={refusal ? `${id}-link-refusal` : undefined}
+                  onClick={() => link(pair)}
+                >
+                  Link as transfer
+                </Button>
+                {refusal && (
+                  <span id={`${id}-link-refusal`} className="text-sm text-muted-foreground">
+                    {refusal}
+                  </span>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>
