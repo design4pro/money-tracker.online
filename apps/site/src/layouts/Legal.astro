@@ -1,0 +1,35 @@
+---
+import SiteFooter from '~/components/SiteFooter.astro';
+import SiteHeader from '~/components/SiteHeader.astro';
+import Base from '~/layouts/Base.astro';
+
+/** A page of running legal text: the slot is rendered Markdown, styled here with the shared tokens. */
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+---
+
+<Base title={`${title} | money-tracker.online`} description={description}>
+  <SiteHeader />
+  <main id="main" class="mx-auto max-w-3xl px-6 py-12 md:py-16">
+    <article
+      class:list={[
+        'break-words text-pretty',
+        '[&_h1]:mb-4 [&_h1]:text-balance [&_h1]:text-3xl [&_h1]:font-bold',
+        '[&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-balance [&_h2]:text-xl [&_h2]:font-semibold',
+        '[&_h3]:mb-2 [&_h3]:mt-6 [&_h3]:font-heading [&_h3]:font-semibold',
+        '[&_p]:my-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_li]:my-1',
+        '[&_a]:text-link [&_a]:underline [&_a]:underline-offset-4',
+        '[&_code]:font-mono [&_code]:text-[0.8125rem] [&_code]:[overflow-wrap:anywhere]',
+        '[&_table]:my-4 [&_table]:w-full [&_table]:text-sm [&_tr]:border-b',
+        '[&_th]:py-2 [&_th]:pr-3 [&_th]:text-left [&_th]:align-bottom [&_th]:font-medium',
+        '[&_td]:py-2 [&_td]:pr-3 [&_td]:align-top',
+      ]}
+    >
+      <slot />
+    </article>
+  </main>
+  <SiteFooter />
+</Base>

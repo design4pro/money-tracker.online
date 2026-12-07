@@ -1,0 +1,10 @@
+---
+export const prerender = true;
+
+import { Content } from '~/content/legal/terms.md';
+import Legal from '~/layouts/Legal.astro';
+---
+
+<Legal title="Terms of Service" description="The terms for using the hosted money-tracker.online service.">
+  <Content />
+</Legal>

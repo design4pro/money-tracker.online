@@ -1,5 +1,5 @@
 /**
- * Copy and links for the home page, kept apart from the markup. Blocks use a small fixed set of shapes, so the same
+ * Copy and links for the home page and the shared footer, kept apart from the markup. Blocks use a small fixed set of shapes, so the same
  * data can later come from EmDash collections without touching the components (see README).
  */
 export const links = {
@@ -133,8 +133,8 @@ export const footerColumns = (demoEnabled: boolean): { title: string; links: { l
   {
     title: 'Product',
     links: [
-      { label: 'Features', href: '#features' },
-      { label: 'FAQ', href: '#faq' },
+      { label: 'Features', href: '/#features' },
+      { label: 'FAQ', href: '/#faq' },
       { label: 'Open the app', href: links.app },
       ...(demoEnabled ? [{ label: 'Live demo', href: links.demo }] : []),
     ],
@@ -152,6 +152,13 @@ export const footerColumns = (demoEnabled: boolean): { title: string; links: { l
     links: [
       { label: 'Source code', href: links.github },
       { label: 'License AGPL-3.0', href: links.license },
+    ],
+  },
+  {
+    title: 'Legal',
+    links: [
+      { label: 'Privacy Policy', href: '/privacy' },
+      { label: 'Terms of Service', href: '/terms' },
     ],
   },
 ];
