@@ -37,9 +37,11 @@ export {
   linkTransfer,
   resolveTransferAmounts,
   setTransferTrashed,
+  unlinkTransfer,
   updateTransfer,
   type CreateTransferInput,
   type LinkTransferInput,
   type TransferLegAmount,
+  type UnlinkTransferInput,
   type UpdateTransferInput,
 } from './transfers';

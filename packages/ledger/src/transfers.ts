@@ -292,11 +292,12 @@ interface EditedLeg {
   note: string | null;
 }
 
-/** Both legs of a transfer that is not in the trash. */
+/** Both legs of a transfer that is not in the trash; `action` names what the trash refuses ("edited"). */
 async function readLiveLegs(
   db: D1Database,
   userId: string,
   transferId: string,
+  action: 'edited' | 'unlinked' = 'edited',
 ): Promise<{ expense: StoredLeg; income: StoredLeg }> {
   const { results } = await db
     .prepare(
@@ -309,7 +310,7 @@ async function readLiveLegs(
   const income = results.find((leg) => leg.type === 'income');
   if (!expense || !income) throw new NotFoundError(`transfer ${transferId}`);
   if (expense.deleted_at !== null || income.deleted_at !== null) {
-    throw new ValidationError('a transfer in the trash cannot be edited; restore it first');
+    throw new ValidationError(`a transfer in the trash cannot be ${action}; restore it first`);
   }
   return { expense, income };
 }
@@ -602,6 +603,75 @@ export async function linkTransfer(db: D1Database, input: LinkTransferInput): Pr
   });
   await rebuildBalances(db, { accountId: incomeAccountId, userId: input.userId });
   return { transferId };
+}
+
+export interface UnlinkTransferInput {
+  userId: string;
+  transferId: string;
+  /** The value of `amount` in the base currency on the day of `time`, or `null` when there is no rate for it. */
+  price: (p: { currencyCode: string; amount: string; time: Date }) => Promise<string | null>;
+}
+
+/**
+ * Turns a transfer that is not in the trash, created or linked, back into an ordinary expense and income. Both rows
+ * keep everything they carry except the transfer fields. The expense keeps its ref amount; the income's becomes its
+ * own amount priced at its own day, and the income account's base-currency balance moves by the difference. Without
+ * a rate for that day the income keeps its ref amount. Answers both ids.
+ */
+export async function unlinkTransfer(
+  db: D1Database,
+  input: UnlinkTransferInput,
+): Promise<{ expenseId: string; incomeId: string }> {
+  const read = await readLiveLegs(db, input.userId, input.transferId, 'unlinked');
+  const incomeAccountId = read.income.account_id;
+
+  await withCasSet(db, {
+    userId: input.userId,
+    accountIds: [incomeAccountId],
+    plan: async (states) => {
+      const { expense, income } = await readLiveLegs(db, input.userId, input.transferId, 'unlinked');
+      if (!states.has(income.account_id)) {
+        throw new ConcurrencyError(`transfer ${input.transferId}: its income leg moved to another account`);
+      }
+      const priced = await input.price({
+        currencyCode: income.currency_code,
+        amount: income.amount,
+        time: new Date(income.time),
+      });
+      // Stored as priced, as a base currency change stores it, so the next change keeps the value.
+      const refAmount = priced === null ? income.ref_amount : normalizeMoney(priced);
+      /** Makes the row an ordinary transaction; a `null` ref keeps the stored one. */
+      const unmark = (leg: StoredLeg, ref: string | null) =>
+        db
+          .prepare(
+            `UPDATE transactions
+             SET transfer_id = NULL, transfer_nature = 'not_transfer', ref_amount = COALESCE(?, ref_amount),
+                 updated_at = unixepoch('subsec') * 1000
+             WHERE id = ? AND user_id = ? AND transfer_id = ? AND changes() = 1`,
+          )
+          .bind(ref, leg.id, input.userId, input.transferId);
+      return {
+        deltas: new Map([
+          [income.account_id, { delta: new Big(0), refDelta: new Big(refAmount).minus(income.ref_amount) }],
+        ]),
+        // Both legs are still exactly as read and live, so the delta is taken from what is stored.
+        guard: {
+          sql: `(SELECT COUNT(*) FROM transactions
+                 WHERE transfer_id = ? AND user_id = ? AND deleted_at IS NULL
+                   AND ((id = ? AND account_id = ? AND amount = ? AND ref_amount = ?)
+                     OR (id = ? AND account_id = ? AND amount = ? AND ref_amount = ?))) = 2`,
+          params: [
+            input.transferId,
+            input.userId,
+            ...[expense, income].flatMap((leg) => [leg.id, leg.account_id, leg.amount, leg.ref_amount]),
+          ],
+        },
+        followUps: [unmark(expense, null), unmark(income, refAmount)],
+      };
+    },
+  });
+  await rebuildBalances(db, { accountId: incomeAccountId, userId: input.userId });
+  return { expenseId: read.expense.id, incomeId: read.income.id };
 }
 
 /**

@@ -20,6 +20,7 @@ import {
   setTransferTrashed,
   trashTransaction,
   trashTransactions,
+  unlinkTransfer,
   PlannedFlipError,
   updateTransaction,
   updateTransfer,
@@ -598,6 +599,18 @@ export class LedgerDO extends DurableObject<Bindings> {
       const userId = this.#userId();
       const { convert } = await refConverter(getDb(this.env.DB), userId);
       return linkTransfer(this.env.DB, { ...input, userId, price: convert });
+    });
+  }
+
+  /**
+   * Turns a transfer back into an ordinary expense and income (see `unlinkTransfer`). The income is priced here,
+   * inside the queue, in the base currency that is current when the write runs.
+   */
+  unlinkTransfer(transferId: string): Promise<{ expenseId: string; incomeId: string }> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const { convert } = await refConverter(getDb(this.env.DB), userId);
+      return unlinkTransfer(this.env.DB, { userId, transferId, price: convert });
     });
   }
 
