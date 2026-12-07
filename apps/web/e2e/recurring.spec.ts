@@ -103,3 +103,70 @@ test('a deleted recurring payment leaves its recorded transactions', async ({ pa
   await navigateTo(page, 'Transactions');
   await expect(page.getByRole('row', { name: /Rent/ })).toBeVisible();
 });
+
+test('Occurrences lists a rule’s history with the payment of a recorded one, 24 at a time', async ({ page }) => {
+  const { client } = await seed(page, false);
+  const accountId = await createAccount(client, 'Savings', '500');
+  const { id } = await client.send('POST', '/api/recurring', {
+    name: 'Rent',
+    accountId,
+    type: 'expense',
+    amount: '120',
+    unit: 'month',
+    startDate: '2022-01-31',
+  });
+  // 25 skipped months, then February 2024 recorded: the next one is 31 Mar 2024.
+  for (let month = 0; month < 25; month++) await client.send('POST', `/api/recurring/${id}/skip`);
+  await client.send('POST', `/api/recurring/${id}/record`);
+  await openRecurring(page);
+
+  // By keyboard: the row's menu, then the item.
+  const more = page.getByRole('button', { name: 'More actions for recurring payment Rent' });
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Occurrences' }).focus();
+  await page.keyboard.press('Enter');
+
+  const dialog = page.getByRole('dialog', { name: 'Occurrences of Rent' });
+  const table = dialog.getByRole('table', { name: 'Occurrences of Rent' });
+  const rows = table.locator('tbody').getByRole('row');
+  await expect(rows).toHaveCount(24);
+  await expect(rows.nth(0)).toContainText('31 Mar 2024');
+  await expect(rows.nth(0)).toContainText('Overdue');
+  await expect(rows.nth(1)).toContainText('29 Feb 2024');
+  await expect(rows.nth(1)).toContainText('Paid');
+  await expect(rows.nth(1)).toContainText('Savings');
+  await expect(rows.nth(1)).toContainText('−USD 120.00');
+  await expect(rows.nth(2)).toContainText('Not paid');
+
+  await dialog.getByRole('button', { name: 'Show more' }).click();
+  await expect(rows).toHaveCount(27);
+  await expect(rows.nth(26)).toContainText('31 Jan 2022');
+  // The button is gone with the last page, so focus moves to the first row it brought.
+  await expect(dialog.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+  await expect(rows.nth(24)).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(more).toBeFocused();
+});
+
+test('the next occurrence of a rule that has not started yet is due', async ({ page }) => {
+  const { client } = await seed(page, false);
+  const accountId = await createAccount(client, 'Savings', '500');
+  await client.send('POST', '/api/recurring', {
+    name: 'Rent',
+    accountId,
+    type: 'expense',
+    amount: '120',
+    unit: 'month',
+    startDate: '2099-01-01',
+  });
+  await openRecurring(page);
+
+  await rowAction(page, 'recurring payment Rent', 'Occurrences');
+  const rows = page.getByRole('table', { name: 'Occurrences of Rent' }).locator('tbody').getByRole('row');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('1 Jan 2099');
+  await expect(rows).toContainText('Due');
+});

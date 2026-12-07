@@ -1,7 +1,8 @@
-import { CircleCheck, Pause, Pencil, Play, SkipForward, Trash2 } from 'lucide-react';
+import { CircleCheck, ListChecks, Pause, Pencil, Play, SkipForward, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
+import { OccurrencesDialog } from '~/components/occurrences-dialog';
 import { ConfirmDialog, RowActions, type RowAction } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
@@ -35,13 +36,14 @@ interface Props {
 
 const HORIZONS = [30, 90, 365] as const;
 
-/** Adds, edits, records, skips, pauses and deletes recurring payments. */
+/** Adds, edits, records, skips, pauses and deletes recurring payments, and lists their occurrences. */
 export function RecurringPanel({ rules, accounts, categories, onChanged, loadedOn }: Props) {
   const id = useId();
   const today = useLocalToday();
   const nameField = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<RecurringPaymentDto | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [listing, setListing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [horizon, setHorizon] = useState<(typeof HORIZONS)[number]>(30);
@@ -284,6 +286,12 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
         </section>
       )}
 
+      <OccurrencesDialog
+        rule={rules.find((rule) => rule.id === listing) ?? null}
+        accounts={accounts}
+        onClose={() => setListing(null)}
+      />
+
       <ConfirmDialog
         open={confirmingRule !== undefined}
         title={`Delete recurring payment ${confirmingRule?.name ?? ''}?`}
@@ -336,6 +344,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
                 const overdue = isOverdue(rule, overdueFrom);
                 const next = rule.nextDate ? formatDate(rule.nextDate) : 'Ended';
                 const items: RowAction[] = [
+                  { label: 'Occurrences', icon: ListChecks, onSelect: () => setListing(rule.id) },
                   ...(rule.nextDate
                     ? [
                         {
