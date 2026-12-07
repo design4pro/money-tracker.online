@@ -40,4 +40,7 @@ occurrence paid with no transaction, and automatic matching.
   migration and a backfill from the pairs on transactions and the cursor; the pairs stay the source of payments.
 - Listing a rule's occurrences means computing days from the schedule and joining the transactions that carry the
   rule's id.
-- `recurring_id` has no foreign key, so a deleted rule leaves the pair on its transactions unless the delete clears it.
+- `recurring_id` has no foreign key, so deleting a recurring payment clears the pair on its transactions in the same
+  `LedgerDO` write and keeps the transactions.
+- A trashed transaction keeps its pair, and the unique index counts it. A trashed payment does not pay its occurrence;
+  recording or matching that occurrence clears the trashed transaction's pair first.

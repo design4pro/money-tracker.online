@@ -107,25 +107,34 @@ _Avoid_: Subscription (as the general term), recurring rule (in user-facing text
 
 **Occurrence**:
 One day on which a recurring payment is due, as its schedule says. The next occurrence is the earliest one the user has
-not yet recorded, matched or skipped. An occurrence is paid while a transaction pays it; an earlier one that no
-transaction pays counts as skipped.
+not yet recorded, matched or skipped; it is due, or overdue once its day has passed. An occurrence is paid while a
+transaction pays it. An earlier occurrence that no transaction pays is not paid, whether the user skipped it or its
+payment was unmatched, put in the trash or deleted.
 _Avoid_: Period, instalment, due date (for the occurrence itself)
 
 **Payment (of an occurrence)**:
 The one transaction that pays an occurrence, either recorded from it or matched to it. A transaction pays at most one
-occurrence, and an occurrence has at most one payment.
+occurrence, and an occurrence has at most one payment. A transaction in the trash pays nothing; restored, it pays its
+occurrence again unless another transaction has taken its place.
 _Avoid_: Period transaction
 
 **Record (an occurrence)**:
-To create the transaction an occurrence asks for, by hand or automatically once it is due.
+To create the transaction an occurrence asks for, on the occurrence's day and at the recurring payment's amount: the
+next occurrence, by hand or automatically once it is due, or an earlier one that is not paid, by hand.
 
 **Match (a transaction to an occurrence)**:
-To make an existing real transaction of the recurring payment's type the payment of an occurrence. Its account, amount
-and date may differ from the recurring payment's, and matching changes nothing else on it.
+To make an existing real transaction of the recurring payment's type the payment of the next occurrence or of an
+earlier one that is not paid. Its account, amount and date may differ from the recurring payment's, and matching changes
+nothing else on it.
 _Avoid_: Link (that word belongs to transfers)
 
+**Unmatch (a payment)**:
+To stop a transaction paying its occurrence, whether it was recorded from it or matched to it. The transaction is kept
+unchanged and the occurrence is left not paid.
+_Avoid_: Unlink (that word belongs to transfers), revert
+
 **Skip (an occurrence)**:
-To pass over the next occurrence without a payment for it.
+To pass over the next occurrence without a payment for it; it is then not paid.
 
 ## Currencies
 

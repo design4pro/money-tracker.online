@@ -60,6 +60,15 @@ transfer recommendations, candidate detection, reminders, variable amounts).
   it record the occurrence after. `TransactionDto` does not carry `recurringId` or `occurrenceDate`. The recurring
   page has row actions per rule (record, skip, edit, pause, delete) and an "Upcoming" table from the cursor forward.
 
+- Found for round 3: ADR-0008 says skip runs inside `LedgerDO`, but `POST /recurring/:id/skip` is a plain D1 update
+  guarded by the cursor it read. `PATCH /transactions/:id` accepts `type`, so a payment's type can be flipped. `PATCH
+  /recurring/:id` accepts an `endDate` before occurrences that already have payments. `GET /transactions` already
+  filters by `accountId`, `type`, `isPlanned`, `from`/`to` and `q` (note substring), newest first, 50 a page with a
+  cursor. Errors map by name: `NotFoundError` 404, `ValidationError` 422, `ConflictError` and `ConcurrencyError` 409;
+  editing a trashed transfer is a `ValidationError`. Recording with no stored rate on or before the day throws a
+  `ValidationError` whose message ends "send refAmount". `RECURRING_STATUSES` is `active | paused`; `record` by hand
+  does not check the status.
+
 ## Decisions
 
 Round 1 answers: the user answered "accept all" for Q1-Q5, Q8 and Q9; Q6, Q7, Q10 and Q11 were auto-accepted.
@@ -95,6 +104,33 @@ Round 1 answers: the user answered "accept all" for Q1-Q5, Q8 and Q9; Q6, Q7, Q1
     on an occurrence, and an "undo payment" that deletes a recorded transaction (trashing it does that). Only manual
     matching ships.
 
+Round 2 answers: the user answered "accept all" for Q1-Q6 and Q8; Q7 was auto-accepted.
+
+12. **Which occurrences can be matched (Q1).** Any earlier occurrence with no payment, and the next one; matching the
+    next one moves the cursor to the one after, as recording does. An occurrence after the next one cannot be matched.
+13. **Recording an earlier occurrence (Q2).** "Record" works on any earlier occurrence with no payment: the transaction
+    is dated on the occurrence's day, carries the recurring payment's amount and is valued at that day's rate, as
+    automatic recording does. The cursor does not move.
+14. **Unmatching (Q3).** Unmatching keeps the transaction and clears only its mark as the occurrence's payment, whether
+    the app recorded it or the user matched it. The cursor does not move back. Matching onto an occurrence that already
+    has a payment is refused until that payment is unmatched.
+15. **A payment in the trash (Q4).** A trashed payment does not count: its occurrence has no payment. Restoring the
+    transaction makes it the payment again, unless another transaction took its place: recording or matching that
+    occurrence clears the trashed transaction's mark, so it comes back as an ordinary transaction. A permanently
+    deleted payment leaves its occurrence with no payment.
+16. **Label (Q5).** Every earlier occurrence with no payment is shown as "Not paid", never "Skipped"; the action keeps
+    the name "Skip". Glossary: Occurrence, Skip.
+17. **Deleting a recurring payment (Q6).** Its transactions are kept and their marks cleared in the same `LedgerDO`
+    write; the confirmation says "Its N recorded or matched transactions are kept."
+18. **Occurrences dialog (Q7, auto-accepted).** An "Occurrences" row action per recurring payment opens a dialog listing
+    occurrences newest first, from the next one back to the start date, 24 at a time with "Show more". Each row shows
+    the day, the status ("Paid", "Not paid", "Due" or "Overdue") and, for a paid one, the payment's date, account and
+    amount. Served by `GET /recurring/:id/occurrences?before=<day>&limit=24`, which computes the days from the schedule
+    and attaches the payments.
+19. **A transaction shows the occurrence it pays (Q8).** `TransactionDto` gains `recurringId` and `occurrenceDate`; the
+    transactions list shows a labelled "Recurring" marker with the recurring payment's name and the occurrence's day
+    (icon and text, not colour alone). Matching starts only from the occurrence side in this batch.
+
 ## Rejected options
 
 - Upstream's batch link and unlink endpoints (`PUT /transactions/link`, `PUT /transactions/unlink`) (Q5).
@@ -105,6 +141,11 @@ Round 1 answers: the user answered "accept all" for Q1-Q5, Q8 and Q9; Q6, Q7, Q1
 - "Period" as the term (Q7).
 - Copying the recurring payment's payee and tags onto a matched transaction, as upstream does (Q10).
 - A suggestion picker for links (Q6; P2).
+- Matching an occurrence after the next one (round 2 Q1; "Record" by hand would then step over it).
+- Moving the cursor back on unmatch (round 2 Q3).
+- Storing skips so the list can say "Skipped" (round 2 Q5; "Not paid" is true in every case).
+- Deleting a recurring payment's transactions with it, or leaving their marks pointing at a deleted rule (round 2 Q6).
+- A "match to a recurring payment" action on a transaction row (round 2 Q8; later batch).
 
 ## Rounds asked
 
@@ -133,5 +174,17 @@ Round 1 answers: the user answered "accept all" for Q1-Q5, Q8 and Q9; Q6, Q7, Q1
 7. Where a recurring payment's occurrences are listed, and how far back.
 8. Showing on a transaction which occurrence it pays.
 
-Held for round 3 (depends on round 2): the endpoints and error codes for match, unmatch and recording an earlier
-occurrence; the actions on each row of the occurrence list; the transaction picker's ordering, date window and search.
+### Round 3 (2026-12-07)
+
+1. Endpoints for recording, matching and unmatching a given occurrence.
+2. Error statuses for occurrence actions.
+3. Error statuses for link and unlink.
+4. Skip runs inside `LedgerDO`.
+5. Occurrence actions on a paused or ended recurring payment.
+6. Actions on each row of the occurrences dialog.
+7. The transaction picker's source, filters and order.
+8. The picker's default date window.
+9. Transactions in the picker that already pay an occurrence.
+10. Changing the type of a transaction that pays an occurrence.
+11. Moving a recurring payment's end date before a paid occurrence.
+12. Where the delete confirmation's count comes from.
