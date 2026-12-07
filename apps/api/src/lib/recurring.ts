@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, lte } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
-import { createTransaction } from '@mt/ledger';
+import { ConcurrencyError, createTransaction, NotFoundError } from '@mt/ledger';
 import { nextOccurrenceAfter } from '@mt/shared';
 
 import type { Bindings } from '../env';
@@ -72,6 +72,50 @@ export async function recordOccurrences(
       .where(eq(schema.recurringPayments.id, rule.id));
   }
   return recorded;
+}
+
+/** The rule after the skip; an ended rule has nothing left to skip. */
+export type SkipRecurringResult = { ok: true; rule: Rule } | { ok: false; error: 'nothing_to_record' };
+
+/** Moves the rule past its next occurrence without recording it. Must run inside the user's ledger writer. */
+export async function skipOccurrence(env: Bindings, userId: string, ruleId: string): Promise<SkipRecurringResult> {
+  const db = getDb(env.DB);
+  const t = schema.recurringPayments;
+  const [rule] = await db
+    .select()
+    .from(t)
+    .where(and(eq(t.id, ruleId), eq(t.userId, userId)));
+  if (!rule) throw new NotFoundError(`recurring payment ${ruleId}`);
+  if (!rule.nextDate) return { ok: false, error: 'nothing_to_record' };
+  // Guarded by the date that was read, so a writer that bypasses the ledger writer is not skipped over.
+  const [row] = await db
+    .update(t)
+    .set({ nextDate: advance(rule, rule.nextDate) })
+    .where(and(eq(t.id, rule.id), eq(t.nextDate, rule.nextDate)))
+    .returning();
+  if (!row) throw new ConcurrencyError(`recurring payment ${ruleId} moved while being skipped`);
+  return { ok: true, rule: row };
+}
+
+/**
+ * Deletes a rule and keeps its transactions: one batch clears the occurrence marks on all of them, trashed ones
+ * included, and removes the rule. Amounts and balances stay as they are. Must run inside the user's ledger writer.
+ */
+export async function deleteRule(env: Bindings, userId: string, ruleId: string): Promise<void> {
+  const db = getDb(env.DB);
+  const t = schema.transactions;
+  const r = schema.recurringPayments;
+  const [, deleted] = await db.batch([
+    db
+      .update(t)
+      .set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() })
+      .where(and(eq(t.recurringId, ruleId), eq(t.userId, userId))),
+    db
+      .delete(r)
+      .where(and(eq(r.id, ruleId), eq(r.userId, userId)))
+      .returning({ id: r.id }),
+  ]);
+  if (deleted.length === 0) throw new NotFoundError(`recurring payment ${ruleId}`);
 }
 
 /** Cron entry point: asks each user's ledger writer to record what its auto-record rules owe up to `today`. */
