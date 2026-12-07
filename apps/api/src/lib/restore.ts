@@ -92,6 +92,19 @@ function reviveSettings(settings: unknown): Row | null {
   return row;
 }
 
+/**
+ * Clears the occurrence marks that point at a recurring payment the backup does not have: such a transaction is kept
+ * as an ordinary one, as when its recurring payment is deleted.
+ */
+function clearUnknownMarks(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
+  const rules = new Set(rowsOf('recurringPayments').map((row) => row.id));
+  const transactions = rowsOf('transactions').map((row) =>
+    row.recurringId == null || rules.has(row.recurringId) ? row : { ...row, recurringId: null, occurrenceDate: null },
+  );
+  return tables.map((table) => (table.key === 'transactions' ? { ...table, rows: transactions } : table));
+}
+
 /** Checks the shape of a backup file and revives its rows. Pure: it reads nothing and writes nothing. */
 export function parseBackup(backup: unknown): ParsedBackup {
   const file = backup as { format?: unknown; version?: unknown; data?: Record<string, unknown> };
@@ -115,10 +128,12 @@ export function parseBackup(backup: unknown): ParsedBackup {
   }
   return {
     settings: reviveSettings(data.settings),
-    tables: lists.map(({ key, table, rows }) => ({
-      key,
-      rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
-    })),
+    tables: clearUnknownMarks(
+      lists.map(({ key, table, rows }) => ({
+        key,
+        rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
+      })),
+    ),
   };
 }
 
