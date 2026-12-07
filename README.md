@@ -198,7 +198,8 @@ other branch can read its secrets.
 The GitHub environment `staging` needs two secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token
 needs these permissions:
 
-- Account: Workers Scripts Edit, D1 Edit, Workers KV Storage Edit, Account Settings Read.
+- Account: Workers Scripts Edit, D1 Edit, Workers KV Storage Edit, Workers R2 Storage Edit (for the site's media
+  bucket; without it the upload of a Worker with an R2 binding is refused), Account Settings Read.
 - Zone `money-tracker.online`: Workers Routes Edit, DNS Edit (for the Custom Domains).
 
 The workflow keeps the repository's code away from the token. The `build` job has no environment and no secrets: it
@@ -277,7 +278,8 @@ It applies D1 migrations, then API, web and site, through GitHub environment `pr
 **Owner prerequisites before the first release (intentionally fail-closed until done):**
 
 - A maintainer enables Actions PR creation as above and adds `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` as secrets of
-  environment `production`, scoped to production resources. Missing names produce actionable `::error::` messages.
+  environment `production`, scoped to production resources, with the permissions listed under
+  [Automatic deploys](#automatic-deploys). Missing names produce actionable `::error::` messages.
 - Pin the real production D1 id in `apps/api/wrangler.jsonc` and `PRODUCTION_D1_IDS` in the production workflow.
   The production config pins `money-tracker` (`85abc119-3413-48ba-99b7-3b30ef984cbd`); no database is guessed or created.
 - Set the production API's top-level `BASE_URL` and `TRUSTED_ORIGINS` to `https://app.money-tracker.online`;
@@ -304,8 +306,39 @@ The demo section, the "View live demo" buttons and the footer's "Live demo" link
 
 Staging reuses its existing KV namespace for the adapter's `SESSION` binding (pinned by id in `apps/site/wrangler.jsonc`); production must pin its own id before CI deployment; unpinned automatic provisioning is rejected. The app stays on `app.money-tracker.online`.
 
-### EmDash (not wired yet)
+### Site CMS (EmDash)
 
-EmDash is an Astro integration (`emdash/astro` with `d1()` from `emdash/db`) that needs a D1 database, an R2 bucket for media and a KV namespace, plus a first admin passkey created on the deployed host. Once those exist: add the `emdash` package and integration, create the resources, add the bindings to `wrangler.jsonc`, and replace `src/content/home.ts` with collection queries (same block shapes). Confirm the EmDash licence first (plan, risk list).
+The site content of the home page, the Privacy Policy and the Terms of Service is edited in EmDash at `/_emdash/admin`
+on each host ([ADR 0009](docs/adr/0009-site-content-lives-in-emdash.md)). Production holds the real content; nothing
+copies it between environments.
+
+|                            | Production                 | Staging                             |
+| -------------------------- | -------------------------- | ----------------------------------- |
+| Host                       | `money-tracker.online`     | `site-staging.money-tracker.online` |
+| Worker                     | `money-tracker-site`       | `money-tracker-site-staging`        |
+| D1 (binding `DB`)          | `money-tracker-site`       | `money-tracker-site-staging`        |
+| R2 media (binding `MEDIA`) | `money-tracker-site-media` | `money-tracker-site-staging-media`  |
+
+The site never binds the app's databases. Editors sign in through Cloudflare Access, with two self-hosted
+applications per host:
+
+- `/_emdash/*`: an Allow policy for exactly one email address. Keep the address out of the repository.
+- `/_emdash/api/media/file` (no `*`, so it covers the files below it): a Bypass policy for Everyone, so visitors can
+  load uploaded media.
+
+Each Worker needs the secret `CF_ACCESS_AUDIENCE`, the AUD tag of its `/_emdash/*` application
+(`pnpm -F @mt/site exec wrangler secret put CF_ACCESS_AUDIENCE --name <Worker>`). The deploy tokens need the permissions
+under [Automatic deploys](#automatic-deploys), Workers R2 Storage Edit included.
+
+A wizard walks the owner through these steps and the first sign-in. It saves no value:
+
+```sh
+bash scripts/site-emdash-wizard.sh      # stages 1-7: plan, token, Access, secret (before the first deploy)
+bash scripts/site-emdash-wizard.sh 8    # stages 8-10: first sign-in and legal text (after the deploys)
+```
+
+Create the `/_emdash/*` application before the first deploy: on a fresh database, whoever reaches EmDash's setup can
+complete it. A PR that needs production text or the content model edited carries the `site-content` label, and the
+release PR lists it under "Site content to update after this release".
 
 Agent roles and workflow: [docs/agents/README.md](docs/agents/README.md).
