@@ -1,0 +1,13 @@
+---
+export const prerender = true;
+
+import { Content } from '~/content/legal/privacy.md';
+import Legal from '~/layouts/Legal.astro';
+---
+
+<Legal
+  title="Privacy Policy"
+  description="What personal data money-tracker.online processes, why, how long it is kept and your rights."
+>
+  <Content />
+</Legal>

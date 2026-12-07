@@ -5,7 +5,7 @@ import { demoEnabled } from '~/lib/demo';
 
 <footer class="border-t border-border">
   <div class="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-10 text-sm">
-    <div class="grid gap-8 sm:grid-cols-3">
+    <div class="grid gap-8 sm:grid-cols-2 md:grid-cols-4">
       {
         footerColumns(demoEnabled).map((column) => (
           <nav aria-label={column.title}>
