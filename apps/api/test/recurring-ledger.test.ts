@@ -170,3 +170,162 @@ describe('skipping an occurrence', () => {
     expect((await listRules(alice))[0]!.nextDate).toBe('2026-03-31');
   });
 });
+
+describe('moving the end date', () => {
+  const patch = (client: Client, ruleId: string, body: Record<string, unknown>) =>
+    client.json<RecurringPaymentDto>(`/api/recurring/${ruleId}`, { method: 'PATCH', body });
+
+  /** A rule with 31 January and 28 February recorded; the next occurrence is 31 March. */
+  const paidRule = async () => {
+    const accountId = await createAccount(alice);
+    const rent = await createRule(alice, accountId);
+    await record(alice, rent.id);
+    await record(alice, rent.id);
+    return { accountId, rent };
+  };
+
+  it('refuses a day that leaves paid occurrences after it, says how many and writes nothing', async () => {
+    const { accountId, rent } = await paidRule();
+    const before = await listRules(alice);
+
+    expect(await patch(alice, rent.id, { endDate: '2026-01-31', name: 'Flat' })).toEqual({
+      status: 409,
+      body: { error: 'ConflictError', message: '1 occurrence after this date has a payment; unmatch it first' },
+    });
+    expect(await patch(alice, rent.id, { endDate: '2026-01-31' })).toMatchObject({ status: 409 });
+
+    expect(await listRules(alice)).toEqual(before);
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+
+  /** The occurrence marks of every transaction, trashed ones included, oldest first. */
+  const marks = async () =>
+    (
+      await env.DB.prepare('SELECT id, recurring_id, occurrence_date FROM transactions ORDER BY time').all<{
+        id: string;
+        recurring_id: string | null;
+        occurrence_date: string | null;
+      }>()
+    ).results;
+
+  it('takes the marks off trashed payments after it, so restoring one brings back an ordinary transaction', async () => {
+    const { accountId, rent } = await paidRule();
+    const [january, february] = await marks();
+    await trash(alice, january!.id);
+    await trash(alice, february!.id);
+
+    const res = await patch(alice, rent.id, { endDate: '2026-01-31' });
+
+    expect(res).toMatchObject({ status: 200, body: { endDate: '2026-01-31', nextDate: null, paymentCount: 0 } });
+    expect(await marks()).toEqual([january, { id: february!.id, recurring_id: null, occurrence_date: null }]);
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+
+    for (const { id } of [january!, february!]) {
+      expect((await alice.request(`/api/transactions/${id}/restore`, { method: 'POST' })).status).toBe(204);
+    }
+    // January is on the end date and pays its occurrence again; February no longer belongs to the rule.
+    expect((await listRules(alice))[0]!.paymentCount).toBe(1);
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+
+  it('accepts a day with only unpaid occurrences after it, ending the rule when the next one falls after it', async () => {
+    const { accountId, rent } = await paidRule();
+    const paid = await marks();
+
+    // 31 March, the next occurrence, is still within the end date.
+    expect(await patch(alice, rent.id, { endDate: '2026-03-31' })).toMatchObject({
+      status: 200,
+      body: { endDate: '2026-03-31', nextDate: '2026-03-31', paymentCount: 2 },
+    });
+    // The last paid day itself leaves nothing paid after it.
+    expect(await patch(alice, rent.id, { endDate: '2026-02-28' })).toMatchObject({
+      status: 200,
+      body: { endDate: '2026-02-28', nextDate: null, paymentCount: 2 },
+    });
+    // Clearing the end date does not revive an ended rule.
+    expect((await patch(alice, rent.id, { endDate: null })).body).toMatchObject({ endDate: null, nextDate: null });
+    expect(await marks()).toEqual(paid);
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+
+  it('counts every paid occurrence after the day, and only those of this rule', async () => {
+    const { accountId, rent } = await paidRule();
+    await record(alice, rent.id);
+    const gym = await createRule(alice, accountId, { name: 'Gym' });
+    await record(alice, gym.id);
+    await record(alice, gym.id);
+
+    expect(await patch(alice, rent.id, { endDate: '2026-01-31' })).toMatchObject({
+      status: 409,
+      body: { message: '2 occurrences after this date have payments; unmatch them first' },
+    });
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+
+  it("answers 404 for another user's rule and 422 for a day before the start date", async () => {
+    const { rent } = await paidRule();
+    const bob = await signUp('bob@example.com');
+    const before = await marks();
+
+    expect(await patch(bob, rent.id, { endDate: '2026-01-31' })).toMatchObject({
+      status: 404,
+      body: { error: 'NotFoundError' },
+    });
+    expect(await patch(alice, rent.id, { endDate: '2026-01-30' })).toMatchObject({
+      status: 422,
+      body: { error: 'ValidationError', message: 'endDate must not be before startDate' },
+    });
+    expect(await marks()).toEqual(before);
+  });
+});
+
+describe('changing the type of a transaction that pays an occurrence', () => {
+  const patch = (id: string, body: Record<string, unknown>) =>
+    alice.json(`/api/transactions/${id}`, { method: 'PATCH', body });
+  const balanceOf = async (accountId: string) => (await alice.json(`/api/accounts/${accountId}`)).body.currentBalance;
+
+  const payment = async () => {
+    const accountId = await createAccount(alice);
+    const rent = await createRule(alice, accountId);
+    await record(alice, rent.id);
+    const [id] = await transactionIds(alice);
+    return { accountId, rent, id: id! };
+  };
+  const refusal = {
+    status: 422,
+    body: { error: 'ValidationError', message: 'unmatch it from its recurring payment first' },
+  };
+
+  it('is refused, also in the trash, and writes nothing', async () => {
+    const { accountId, id } = await payment();
+
+    expect(await patch(id, { type: 'income', amount: '7' })).toEqual(refusal);
+    expect(await balanceOf(accountId)).toBe('60');
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+
+    await trash(alice, id);
+    expect(await patch(id, { type: 'income' })).toEqual(refusal);
+    expect(await balanceOf(accountId)).toBe('100');
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+
+  it('leaves every other field editable, also with the same type sent along', async () => {
+    const { accountId, rent, id } = await payment();
+
+    for (const body of [{ type: 'expense', amount: '45' }, { note: 'January' }, { time: '2026-02-02T12:00:00.000Z' }]) {
+      expect(await patch(id, body)).toMatchObject({ status: 200 });
+      expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+    }
+    expect(await balanceOf(accountId)).toBe('55');
+    expect((await listRules(alice)).find((r) => r.id === rent.id)!.paymentCount).toBe(1);
+  });
+
+  it('is allowed once the recurring payment is deleted', async () => {
+    const { accountId, rent, id } = await payment();
+    await alice.request(`/api/recurring/${rent.id}`, { method: 'DELETE' });
+
+    expect(await patch(id, { type: 'income' })).toMatchObject({ status: 200, body: { type: 'income' } });
+    expect(await balanceOf(accountId)).toBe('140');
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+});

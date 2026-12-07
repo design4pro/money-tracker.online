@@ -67,6 +67,7 @@ interface TransactionRow {
   currency_code: string;
   time: number;
   note: string | null;
+  recurring_id: string | null;
 }
 
 /**
@@ -130,7 +131,7 @@ async function readTransaction(db: D1Database, id: string, userId: string): Prom
   const row = await db
     .prepare(
       `SELECT account_id, type, amount, ref_amount, is_planned, exclude_from_stats, deleted_at, transfer_id, category_id, payee_id, currency_code, time,
-              note
+              note, recurring_id
        FROM transactions WHERE id = ? AND user_id = ?`,
     )
     .bind(id, userId)
@@ -191,7 +192,7 @@ export async function restoreTransaction(db: D1Database, p: { userId: string; id
 }
 
 /**
- * Edits a transaction. The balance moves by the difference between what the row contributed before and what it
+ * Edits a transaction. The type of one that pays a recurring payment's occurrence is fixed. The balance moves by the difference between what the row contributed before and what it
  * contributes after: a trashed or planned row contributes nothing, so editing it only rewrites the row.
  * With a different `accountId` the old contribution leaves one account and the new one lands on the other, in one
  * atomic batch.
@@ -205,6 +206,10 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
     throw new ValidationError('amount is required when the account has a different currency');
   }
   const type = input.type ?? old.type;
+  // A rule is paid by transactions of its own type; a trashed one counts too, as restoring it makes it pay again.
+  if (type !== old.type && old.recurring_id !== null) {
+    throw new ValidationError('unmatch it from its recurring payment first');
+  }
   const amount = input.amount === undefined ? old.amount : positiveAmount(input.amount, 'amount');
   let refAmount = old.ref_amount;
   if (input.refAmount !== undefined) {

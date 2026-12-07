@@ -51,7 +51,14 @@ import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
 import { DEMO_KEY, DEMO_REMOVAL_RETRY_MS, logDemo, nextAlarmTime, type DemoRecord } from './lib/demo';
 import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
-import { deleteRule, recordOccurrences, skipOccurrence, type SkipRecurringResult } from './lib/recurring';
+import {
+  deleteRule,
+  recordOccurrences,
+  skipOccurrence,
+  updateRule,
+  type RulePatch,
+  type SkipRecurringResult,
+} from './lib/recurring';
 import { accountCurrency, computeRefAmount, refConverter, refConverterInBase } from './lib/ref-amount';
 import { restoreStatements, type ParsedBackup } from './lib/restore';
 import { revalueAccount } from './lib/revalue';
@@ -164,6 +171,11 @@ export class LedgerDO extends DurableObject<Bindings> {
   /** Skips a recurring payment's next occurrence (see `skipOccurrence`). */
   skipRecurring(ruleId: string): Promise<SkipRecurringResult> {
     return this.#serial(() => skipOccurrence(this.env, this.#userId(), ruleId));
+  }
+
+  /** Edits a recurring payment (see `updateRule`). */
+  updateRecurring(ruleId: string, patch: RulePatch) {
+    return this.#serial(() => updateRule(this.env, this.#userId(), ruleId, patch));
   }
 
   /** Deletes a recurring payment and keeps its transactions (see `deleteRule`). */

@@ -102,3 +102,22 @@ test('a deleted recurring payment leaves its recorded transactions', async ({ pa
   await navigateTo(page, 'Transactions');
   await expect(page.getByRole('row', { name: /Rent/ })).toBeVisible();
 });
+
+test('a paid occurrence blocks an earlier end date and a type change, and both forms say why', async ({ page }) => {
+  const { client, ruleId } = await seed(page, true);
+  await client.send('POST', `/api/recurring/${ruleId}/record`);
+  await client.send('POST', `/api/recurring/${ruleId}/record`);
+  await openRecurring(page);
+
+  await rowAction(page, 'recurring payment Rent', 'Edit');
+  await page.getByLabel('Last payment date').fill('2026-02-01');
+  await page.getByRole('button', { name: 'Save payment' }).click();
+  await expect(page.getByRole('alert')).toContainText('1 occurrence after this date has a payment; unmatch it first');
+
+  await navigateTo(page, 'Transactions');
+  await page.getByRole('button', { name: 'Edit transaction Rent' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Edit transaction' });
+  await dialog.getByLabel('Type').selectOption('income');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('unmatch it from its recurring payment first');
+});
