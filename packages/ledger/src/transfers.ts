@@ -283,7 +283,7 @@ async function readLiveLegs(
   db: D1Database,
   userId: string,
   transferId: string,
-  action = 'edited',
+  action: 'edited' | 'unlinked' = 'edited',
 ): Promise<{ expense: StoredLeg; income: StoredLeg }> {
   const { results } = await db
     .prepare(
