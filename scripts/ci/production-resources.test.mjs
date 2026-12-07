@@ -47,6 +47,14 @@ test('production site and workflow pin only the approved SESSION namespace', () 
   assert.deepEqual(allowlist('PRODUCTION_KV_IDS'), [approved.session]);
 });
 
+test('the site pins its own content database, media bucket and publishing cron', () => {
+  assert.deepEqual(site.d1_databases, [
+    { binding: 'DB', database_name: 'money-tracker-site', database_id: '8bcddc78-8a7c-4c6a-8592-7f79f0d7c0e6' },
+  ]);
+  assert.deepEqual(site.r2_buckets, [{ binding: 'MEDIA', bucket_name: 'money-tracker-site-media' }]);
+  assert.deepEqual(site.triggers, { crons: ['* * * * *'] });
+});
+
 test('production public origins, custom domains and internal API target agree', () => {
   assert.deepEqual(api.vars, { BASE_URL: approved.origin, TRUSTED_ORIGINS: approved.origin, DEMO_ENABLED: 'false' });
   assert.equal(api.name, 'money-tracker-api');
@@ -89,9 +97,19 @@ test('staging remains isolated with its existing names, resources, origins and r
     name: 'money-tracker-site-staging',
     routes: [{ pattern: 'site-staging.money-tracker.online', custom_domain: true }],
     kv_namespaces: [{ binding: 'SESSION', id: 'f5c974eb252e4dfaae4552503e079da0' }],
+    d1_databases: [
+      {
+        binding: 'DB',
+        database_name: 'money-tracker-site-staging',
+        database_id: 'e14f9b50-8728-4f52-a7c0-0bcd9a01d26c',
+      },
+    ],
+    r2_buckets: [{ binding: 'MEDIA', bucket_name: 'money-tracker-site-staging-media' }],
+    triggers: { crons: ['* * * * *'] },
   });
   assert.notEqual(api.env.staging.d1_databases[0].database_id, approved.d1);
   assert.notEqual(site.env.staging.kv_namespaces[0].id, approved.session);
+  assert.notEqual(site.env.staging.d1_databases[0].database_id, site.d1_databases[0].database_id);
 });
 
 test('package test databases stay local and production uses the top-level configs', () => {

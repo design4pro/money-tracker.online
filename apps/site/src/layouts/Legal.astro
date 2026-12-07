@@ -1,17 +1,23 @@
 ---
+import { PortableText } from 'emdash/ui';
+import LegalTable from '~/components/LegalTable.astro';
 import SiteFooter from '~/components/SiteFooter.astro';
 import SiteHeader from '~/components/SiteHeader.astro';
 import Base from '~/layouts/Base.astro';
+import type { LegalPage } from '~/lib/site-content';
 
-/** A page of running legal text: the slot is rendered Markdown, styled here with the shared tokens. */
+/** A page of running legal text: the Portable Text body, styled here with the shared tokens. */
 interface Props {
-  title: string;
-  description: string;
+  page: LegalPage;
 }
-const { title, description } = Astro.props;
+const { title, description, body } = Astro.props.page;
 ---
 
-<Base title={`${title} | money-tracker.online`} description={description}>
+<Base
+  title={title ? `${title} | money-tracker.online` : 'money-tracker.online'}
+  description={description}
+  emdash
+>
   <SiteHeader />
   <main id="main" class="mx-auto max-w-3xl px-6 py-12 md:py-16">
     <article
@@ -28,7 +34,8 @@ const { title, description } = Astro.props;
         '[&_td]:py-2 [&_td]:pr-3 [&_td]:align-top',
       ]}
     >
-      <slot />
+      {title && <h1>{title}</h1>}
+      {body && <PortableText value={body} components={{ type: { table: LegalTable } }} />}
     </article>
   </main>
   <SiteFooter />
