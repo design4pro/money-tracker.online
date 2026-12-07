@@ -248,8 +248,30 @@ export type RulePatch = Partial<
 >;
 
 /**
+ * The next occurrence an ended rule gets when its end date moves later, to `endDate`: the first one from today (UTC)
+ * that is after the old end date and that no transaction pays, or null if that is after `endDate`. Days up to the old
+ * end date were already recorded, matched or skipped, including any still ahead of today.
+ */
+async function restartDate(db: Db, rule: Rule, endDate: string | null): Promise<string | null> {
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const passed = rule.endDate && rule.endDate > yesterday ? rule.endDate : yesterday;
+  const t = schema.transactions;
+  const payments = await db
+    .select({ day: t.occurrenceDate })
+    .from(t)
+    .where(
+      and(eq(t.recurringId, rule.id), eq(t.userId, rule.userId), gt(t.occurrenceDate, passed), isNull(t.deletedAt)),
+    );
+  const paid = new Set(payments.map((payment) => payment.day));
+  let day = nextOccurrenceAfter(rule, passed, endDate);
+  while (day && paid.has(day)) day = nextOccurrenceAfter(rule, day, endDate);
+  return day;
+}
+
+/**
  * Edits a rule and returns it. Moving the end date before a paid occurrence is refused; an accepted end date ends the
- * rule when the next occurrence falls after it. Must run inside the user's ledger writer.
+ * rule when the next occurrence falls after it. Moving an ended rule's end date later, or clearing it, gives it a next
+ * occurrence again (see `restartDate`) and records nothing. Must run inside the user's ledger writer.
  */
 export async function updateRule(env: Bindings, userId: string, ruleId: string, patch: RulePatch): Promise<Rule> {
   const db = getDb(env.DB);
@@ -284,11 +306,14 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
       );
     }
   }
-  // A new end date can end the rule early; it never revives a rule that already ended.
+  // A new end date can end the rule early, or restart an ended one.
   const ends = Boolean(patch.endDate && rule.nextDate && rule.nextDate > patch.endDate);
+  const movesLater =
+    rule.endDate !== null && patch.endDate !== undefined && (patch.endDate === null || patch.endDate > rule.endDate);
+  const restart = !rule.nextDate && movesLater ? await restartDate(db, rule, patch.endDate ?? null) : null;
   const ruleUpdate = db
     .update(r)
-    .set({ ...patch, ...(ends && { nextDate: null }) })
+    .set({ ...patch, ...(ends && { nextDate: null }), ...(restart && { nextDate: restart }) })
     .where(eq(r.id, rule.id))
     .returning();
   if (!afterEndDate) return (await ruleUpdate)[0]!;

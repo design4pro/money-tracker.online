@@ -104,6 +104,9 @@ A rule that says a transaction of a set amount, type, account and category is du
 years from a start date, until an optional end date. Its schedule and account never change; a different schedule is a
 new recurring payment. Its end date cannot fall before an occurrence that has a payment. Pausing it stops only
 automatic recording; its occurrences can still be recorded, matched, unmatched and skipped by hand.
+It has ended once it has no next occurrence within its end date. Moving the end date of an ended one later, or clearing
+it, restarts it: its next occurrence is the first one from today (UTC) after the old end date that is not paid. Nothing
+is recorded for the days in between.
 _Avoid_: Subscription (as the general term), recurring rule (in user-facing text)
 
 **Occurrence**:

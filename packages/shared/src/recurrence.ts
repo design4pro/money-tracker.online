@@ -67,7 +67,7 @@ export function isOccurrence(rule: Recurrence, day: string, endDate: string | nu
 
 /**
  * The day no listed or acted-on occurrence of a rule is after: its next occurrence (`nextDate`), or for an ended rule
- * its end date; an ended rule whose end date was removed afterwards has neither, so `today`.
+ * its end date; an ended rule without an end date has neither, so `today`.
  */
 export function newestOccurrenceDay(rule: { nextDate: string | null; endDate: string | null }, today: string): string {
   return rule.nextDate ?? rule.endDate ?? today;

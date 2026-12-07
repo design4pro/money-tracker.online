@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:workers';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { checkInvariant } from '@mt/ledger';
 import type { RecurringPaymentDto } from '@mt/shared';
 
+import { recordDueRecurring } from '../src/lib/recurring';
 import { resetDatabase, signUp, type Client } from './helpers';
 
 let alice: Client;
@@ -304,8 +305,6 @@ describe('moving the end date', () => {
       status: 200,
       body: { endDate: '2026-02-28', nextDate: null, paymentCount: 2 },
     });
-    // Clearing the end date does not revive an ended rule.
-    expect((await patch(alice, rent.id, { endDate: null })).body).toMatchObject({ endDate: null, nextDate: null });
     expect(await marks()).toEqual(paid);
     expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
   });
@@ -387,6 +386,115 @@ describe('moving the end date', () => {
       body: { error: 'ValidationError', message: 'endDate must not be before startDate' },
     });
     expect(await marks()).toEqual(before);
+  });
+});
+
+describe('extending an ended recurring payment', () => {
+  const patch = async (ruleId: string, body: Record<string, unknown>) => {
+    const res = await alice.json<RecurringPaymentDto>(`/api/recurring/${ruleId}`, { method: 'PATCH', body });
+    expect(res.status).toBe(200);
+    return res.body;
+  };
+  const setToday = (day: string) => vi.setSystemTime(new Date(`${day}T12:00:00.000Z`));
+
+  // Signed up on the real clock; from here on "today" is 15 June 2026.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    setToday('2026-06-15');
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A rule ending 28 February with both its occurrences recorded, so it has ended. */
+  const endedRule = async (body: Record<string, unknown> = {}) => {
+    const accountId = await createAccount(alice);
+    const rent = await createRule(alice, accountId, { endDate: '2026-02-28', ...body });
+    await record(alice, rent.id);
+    await record(alice, rent.id);
+    expect((await listRules(alice))[0]!.nextDate).toBeNull();
+    return { accountId, rent };
+  };
+
+  it('restarts it at the first occurrence from today when the end date is cleared', async () => {
+    const { rent } = await endedRule();
+
+    // 30 June: June has no 31st, and the schedule is still the one of the start date.
+    expect(await patch(rent.id, { endDate: null })).toMatchObject({ endDate: null, nextDate: '2026-06-30' });
+    await record(alice, rent.id);
+    expect((await listRules(alice))[0]!.nextDate).toBe('2026-07-31');
+  });
+
+  it('restarts it when the end date moves later, today included', async () => {
+    const { rent } = await endedRule();
+    setToday('2026-06-30');
+
+    expect(await patch(rent.id, { endDate: '2026-12-31' })).toMatchObject({ nextDate: '2026-06-30' });
+  });
+
+  it('leaves it ended when the new end date is before the first occurrence from today, until it is moved again', async () => {
+    const { rent } = await endedRule();
+
+    expect(await patch(rent.id, { endDate: '2026-06-29' })).toMatchObject({ endDate: '2026-06-29', nextDate: null });
+    expect(await patch(rent.id, { endDate: '2026-06-30' })).toMatchObject({ nextDate: '2026-06-30' });
+  });
+
+  it('records nothing for the days of the gap, also with auto-record', async () => {
+    const { accountId, rent } = await endedRule({ autoRecord: true });
+    await patch(rent.id, { endDate: null });
+
+    expect(await recordDueRecurring(env, '2026-06-15')).toBe(0);
+    expect(await recordDueRecurring(env, '2026-06-30')).toBe(1);
+    expect((await rows()).map((row) => row.occurrence_date)).toEqual(['2026-01-31', '2026-02-28', '2026-06-30']);
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+
+  it('gives a paused one its next date and keeps it paused', async () => {
+    const { rent } = await endedRule({ autoRecord: true });
+    await patch(rent.id, { status: 'paused' });
+
+    expect(await patch(rent.id, { endDate: null })).toMatchObject({ status: 'paused', nextDate: '2026-06-30' });
+    expect(await recordDueRecurring(env, '2026-06-30')).toBe(0);
+  });
+
+  it('changes nothing when the end date stays or moves earlier', async () => {
+    const { rent } = await endedRule();
+
+    expect(await patch(rent.id, { name: 'Flat' })).toMatchObject({ nextDate: null });
+    expect(await patch(rent.id, { endDate: '2026-02-28' })).toMatchObject({ nextDate: null });
+    expect(await patch(rent.id, { endDate: '2026-02-28', amount: '41' })).toMatchObject({ nextDate: null });
+  });
+
+  it('keeps the next date of a rule that has not ended, overdue as it may be', async () => {
+    const accountId = await createAccount(alice);
+    const rent = await createRule(alice, accountId, { endDate: '2026-02-28' });
+
+    expect(await patch(rent.id, { endDate: '2026-12-31' })).toMatchObject({ nextDate: '2026-01-31' });
+    expect(await patch(rent.id, { endDate: null })).toMatchObject({ nextDate: '2026-01-31' });
+  });
+
+  it('does not offer again a day skipped before the rule ended', async () => {
+    const accountId = await createAccount(alice);
+    const rent = await createRule(alice, accountId, { startDate: '2026-05-31', endDate: '2026-06-30' });
+    await record(alice, rent.id);
+    // 30 June is still ahead of today when it is skipped, which ends the rule.
+    expect((await alice.request(`/api/recurring/${rent.id}/skip`, { method: 'POST' })).status).toBe(200);
+
+    expect(await patch(rent.id, { endDate: '2026-12-31' })).toMatchObject({ nextDate: '2026-07-31' });
+  });
+
+  /** No request leaves a payment after the end date, but older data and old backups can have one. */
+  it('does not offer a day that a transaction already pays', async () => {
+    setToday('2026-02-15');
+    const accountId = await createAccount(alice);
+    const rent = await createRule(alice, accountId);
+    await record(alice, rent.id);
+    await record(alice, rent.id);
+    await env.DB.prepare("UPDATE recurring_payments SET end_date = '2026-01-31', next_date = NULL WHERE id = ?")
+      .bind(rent.id)
+      .run();
+
+    expect(await patch(rent.id, { endDate: null })).toMatchObject({ nextDate: '2026-03-31' });
   });
 });
 
