@@ -1,12 +1,13 @@
-import { and, eq, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
-import { ConcurrencyError, ConflictError, createTransaction, NotFoundError } from '@mt/ledger';
+import { ConcurrencyError, ConflictError, createTransaction, NotFoundError, ValidationError } from '@mt/ledger';
 import { isOccurrence, newestOccurrenceDay, nextOccurrenceAfter } from '@mt/shared';
 
 import type { Bindings } from '../env';
 import { getDb, type Db } from './db';
 import { toOccurrenceDtos } from './occurrences';
+import { assertOwnCategory } from './ownership';
 import { accountCurrency, computeRefAmount } from './ref-amount';
 
 /** One run catches up at most this many missed occurrences of a rule; the next run continues. */
@@ -80,8 +81,8 @@ export async function recordOccurrence(env: Bindings, userId: string, ruleId: st
   await createOccurrenceTransaction(env, rule, day, { acceptsRefAmount: false });
   if (day !== rule.nextDate) return rule;
   const t = schema.recurringPayments;
-  // Guarded by the day that was read, so a next occurrence changed meanwhile (an end date saved outside the ledger
-  // writer) is not overwritten. The payment is recorded either way, so the rule is then answered as it stands.
+  // Guarded by the day that was read, so a writer that bypasses the ledger writer is not overwritten. The payment is
+  // recorded either way, so the rule is then answered as it stands.
   const [moved] = await db
     .update(t)
     .set({ nextDate: advance(rule, day) })
@@ -182,6 +183,57 @@ function clearMarks(db: Db, userId: string, which: SQL) {
     .update(t)
     .set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() })
     .where(and(which, eq(t.userId, userId)));
+}
+
+/** The fields of a rule that can be edited; only the given ones change. */
+export type RulePatch = Partial<
+  Pick<Rule, 'name' | 'categoryId' | 'amount' | 'note' | 'endDate' | 'autoRecord' | 'status'>
+>;
+
+/**
+ * Edits a rule and returns it. An end date that would leave paid occurrences after it is refused; one that is accepted
+ * ends the rule when the next occurrence falls after it. Must run inside the user's ledger writer.
+ */
+export async function updateRule(env: Bindings, userId: string, ruleId: string, patch: RulePatch): Promise<Rule> {
+  const db = getDb(env.DB);
+  const t = schema.transactions;
+  const r = schema.recurringPayments;
+  const [rule] = await db
+    .select()
+    .from(r)
+    .where(and(eq(r.id, ruleId), eq(r.userId, userId)));
+  if (!rule) throw new NotFoundError(`recurring payment ${ruleId}`);
+  await assertOwnCategory(db, userId, patch.categoryId);
+  if (patch.endDate && patch.endDate < rule.startDate) {
+    throw new ValidationError('endDate must not be before startDate');
+  }
+  // The rule's transactions whose occurrence falls after the new end date, if one is sent.
+  const afterEndDate = patch.endDate ? and(eq(t.recurringId, ruleId), gt(t.occurrenceDate, patch.endDate)) : undefined;
+  if (afterEndDate) {
+    const [{ total } = { total: 0 }] = await db
+      .select({ total: count() })
+      .from(t)
+      .where(and(afterEndDate, eq(t.userId, userId), isNull(t.deletedAt)));
+    if (total > 0) {
+      throw new ConflictError(
+        total === 1
+          ? '1 occurrence after this date has a payment; unmatch it first'
+          : `${total} occurrences after this date have payments; unmatch them first`,
+      );
+    }
+  }
+  // A new end date can end the rule early; it never revives a rule that already ended.
+  const ends = Boolean(patch.endDate && rule.nextDate && rule.nextDate > patch.endDate);
+  const ruleUpdate = db
+    .update(r)
+    .set({ ...patch, ...(ends && { nextDate: null }) })
+    .where(eq(r.id, rule.id))
+    .returning();
+  if (!afterEndDate) return (await ruleUpdate)[0]!;
+  // Only trashed transactions are left after the end date: they lose their marks, so restoring one cannot bring back a
+  // payment outside the schedule.
+  const [, rows] = await db.batch([clearMarks(db, userId, afterEndDate), ruleUpdate]);
+  return rows[0]!;
 }
 
 /**

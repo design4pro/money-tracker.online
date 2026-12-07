@@ -187,6 +187,25 @@ test('the next occurrence of a rule that has not started yet is due', async ({ p
   await expect(rows).toContainText('Due');
 });
 
+test('a paid occurrence blocks an earlier end date and a type change, and both forms say why', async ({ page }) => {
+  const { client, ruleId } = await seed(page, true);
+  await client.send('POST', `/api/recurring/${ruleId}/record`);
+  await client.send('POST', `/api/recurring/${ruleId}/record`);
+  await openRecurring(page);
+
+  await rowAction(page, 'recurring payment Rent', 'Edit');
+  await page.getByLabel('Last payment date').fill('2026-02-01');
+  await page.getByRole('button', { name: 'Save payment' }).click();
+  await expect(page.getByRole('alert')).toContainText('1 occurrence after this date has a payment; unmatch it first');
+
+  await navigateTo(page, 'Transactions');
+  await page.getByRole('button', { name: 'Edit transaction Rent' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Edit transaction' });
+  await dialog.getByLabel('Type').selectOption('income');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('unmatch it from its recurring payment first');
+});
+
 test('an occurrence is skipped, recorded and unmatched from the Occurrences dialog', async ({ page }) => {
   await seed(page, true);
   await openRecurring(page);

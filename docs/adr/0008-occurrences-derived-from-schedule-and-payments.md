@@ -44,3 +44,5 @@ occurrence paid with no transaction, and automatic matching.
   `LedgerDO` write and keeps the transactions.
 - A trashed transaction keeps its pair, and the unique index counts it. A trashed payment does not pay its occurrence;
   recording or matching that occurrence clears the trashed transaction's pair first.
+- Moving the end date before a paid occurrence is refused. Trashed transactions whose occurrence falls after a new end
+  date lose their pair in the same `LedgerDO` write, so restoring one cannot bring back a payment outside the schedule.

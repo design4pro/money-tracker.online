@@ -81,28 +81,9 @@ export const recurringRoute = new Hono<AppEnv>()
     return c.json(dto!, 201);
   })
   .patch('/recurring/:id', validate('json', patchBody), async (c) => {
-    const db = getDb(c.env.DB);
     const userId = c.get('userId');
-    const t = schema.recurringPayments;
-    const body = c.req.valid('json');
-    const [current] = await db
-      .select()
-      .from(t)
-      .where(and(eq(t.id, c.req.param('id')), eq(t.userId, userId)));
-    if (!current) return c.json(notFound, 404);
-    if (body.categoryId) await assertOwnCategory(db, userId, body.categoryId);
-    if (body.endDate && body.endDate < current.startDate) {
-      return c.json({ error: 'ValidationError', message: 'endDate must not be before startDate' }, 422);
-    }
-    // A new end date can end the rule early; it never revives a rule that already ended.
-    const endDate = body.endDate === undefined ? current.endDate : body.endDate;
-    const nextDate = current.nextDate && endDate && current.nextDate > endDate ? null : current.nextDate;
-    const [row] = await db
-      .update(t)
-      .set({ ...body, nextDate })
-      .where(eq(t.id, current.id))
-      .returning();
-    const [dto] = await toRecurringDtos(db, userId, c.get('isDemo'), [row!]);
+    const row = await c.env.LEDGER.getByName(userId).updateRecurring(c.req.param('id'), c.req.valid('json'));
+    const [dto] = await toRecurringDtos(getDb(c.env.DB), userId, c.get('isDemo'), [row]);
     return c.json(dto!);
   })
   /** Deletes the rule; its transactions stay, no longer marked as paying it. */
