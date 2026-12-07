@@ -20,6 +20,7 @@ const rule = (over: Partial<RecurringPaymentDto> = {}): RecurringPaymentDto => (
   nextDate: '2026-01-11',
   autoRecord: false,
   status: 'active',
+  paymentCount: 0,
   ...over,
 });
 

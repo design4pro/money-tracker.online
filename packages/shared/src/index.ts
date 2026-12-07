@@ -150,6 +150,8 @@ export interface RecurringPaymentDto {
   nextDate: string | null;
   autoRecord: boolean;
   status: 'active' | 'paused';
+  /** Transactions not in the trash that were recorded from this rule or matched to it. */
+  paymentCount: number;
 }
 
 export interface MonthFlowDto {
