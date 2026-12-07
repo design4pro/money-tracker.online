@@ -47,7 +47,10 @@ const LIST_PLACE = {
     '@max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:self-stretch',
   ],
   /** A third line, under the description and as wide as the rest of the row. */
-  recurring: ['@max-3xl:col-start-1', '@max-3xl:col-start-2'],
+  recurring: [
+    '@max-3xl:col-start-1 @max-3xl:col-end-[-1] @max-3xl:row-start-3',
+    '@max-3xl:col-start-2 @max-3xl:col-end-[-1] @max-3xl:row-start-3',
+  ],
   actions: [
     '@max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1',
     '@max-3xl:col-start-4 @max-3xl:row-span-2 @max-3xl:row-start-1',
@@ -69,7 +72,10 @@ function RecurringMarker({ name, day, className }: { name: string; day: string; 
     >
       <Repeat aria-hidden className="mt-0.5 size-3 shrink-0" />
       <span className="min-w-0 wrap-anywhere">
-        Recurring: {name}, <span className="whitespace-nowrap">{formatDate(day)}</span>
+        Recurring: {name},{' '}
+        <time dateTime={day} className="whitespace-nowrap">
+          {formatDate(day)}
+        </time>
       </span>
     </span>
   );
@@ -347,13 +353,7 @@ export function TransactionsTable({
                 )}
                 {/* The list layout's marker; the table shows it in the description cell. */}
                 {recurring && (
-                  <TableCell
-                    className={cn(
-                      LIST_CELL,
-                      'hidden @max-3xl:col-end-[-1] @max-3xl:row-start-3 @max-3xl:block',
-                      LIST_PLACE.recurring[at],
-                    )}
-                  >
+                  <TableCell className={cn(LIST_CELL, 'hidden @max-3xl:block', LIST_PLACE.recurring[at])}>
                     <RecurringMarker {...recurring} />
                   </TableCell>
                 )}

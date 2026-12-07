@@ -80,7 +80,14 @@ test('the transactions list marks the transaction that pays an occurrence', asyn
   await expect(rentRow(page)).toContainText('28 Feb 2026');
 
   await navigateTo(page, 'Transactions');
-  await expect(page.getByRole('row', { name: /Rent/ })).toContainText('Recurring: Rent, 31 Jan 2026');
+  // The row holds the marker once per layout, so the copy on screen is the one to check.
+  const marker = page
+    .getByRole('row', { name: /Rent/ })
+    .getByText('Recurring: Rent, 31 Jan 2026')
+    .filter({ visible: true });
+  await expect(marker).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(marker).toBeVisible();
 });
 
 test('a paused recurring payment offers Resume and has nothing upcoming', async ({ page }) => {
