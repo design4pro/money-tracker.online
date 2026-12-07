@@ -58,7 +58,7 @@ export function BaseCurrencyChangeProvider({
     const before = previous.current;
     previous.current = status;
     if (before?.state !== 'running' || (status && status.state !== 'done')) return;
-    void router.invalidate();
+    void router.invalidate({ sync: false });
     if (status && watched.current === status.startedAt) setFinished({ skipped: status.skipped });
   }, [status, router]);
 
@@ -110,7 +110,7 @@ export function BaseCurrencyChangeProvider({
       setFinished(next.state === 'done' ? { skipped: next.skipped } : null);
       setStatus(next);
       // Nothing runs in the background for a 200, so the page data is stale now.
-      if (next.state === 'done') void router.invalidate();
+      if (next.state === 'done') void router.invalidate({ sync: false });
     },
     [router],
   );

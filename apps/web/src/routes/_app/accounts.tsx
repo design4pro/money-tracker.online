@@ -50,7 +50,7 @@ function AccountsPage() {
 
   const done = async () => {
     setPanel(null);
-    await router.invalidate();
+    await router.invalidate({ sync: true });
   };
 
   async function handleAction(action: AccountAction, account: AccountDto) {
@@ -90,7 +90,7 @@ function AccountsPage() {
           currencies={currencies}
           onCreated={async () => {
             setAdding(false);
-            await router.invalidate();
+            await router.invalidate({ sync: true });
           }}
           onCancel={() => setAdding(false)}
         />

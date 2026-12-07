@@ -22,12 +22,12 @@ function SettingsPage() {
       <BaseCurrencyForm currencies={currencies} baseCurrencyCode={settings.baseCurrencyCode} />
       <CreditLimitSettingForm
         includeCreditLimit={settings.includeCreditLimitInStats}
-        onSaved={() => router.invalidate()}
+        onSaved={() => router.invalidate({ sync: true })}
       />
       <UserCurrenciesForm
         currencies={currencies}
         selected={settings.currencyCodes}
-        onSaved={() => router.invalidate()}
+        onSaved={() => router.invalidate({ sync: true })}
       />
     </>
   );

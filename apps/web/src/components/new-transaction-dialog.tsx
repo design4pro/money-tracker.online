@@ -70,7 +70,7 @@ export function NewTransactionProvider({
             defaultAccountId={viewedAccountId}
             onDone={async () => {
               close();
-              await router.invalidate();
+              await router.invalidate({ sync: true });
             }}
             onCancel={close}
           />

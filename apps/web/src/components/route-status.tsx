@@ -73,7 +73,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
         message={describe(error)}
         onRetry={async () => {
           reset();
-          await router.invalidate();
+          await router.invalidate({ sync: true });
         }}
       />
     </PageArea>
@@ -87,7 +87,10 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
 export function PageDataError({ what }: { what: string }) {
   const router = useRouter();
   return (
-    <LoadFailed message={`${what} could not be loaded. Try again in a moment.`} onRetry={() => router.invalidate()} />
+    <LoadFailed
+      message={`${what} could not be loaded. Try again in a moment.`}
+      onRetry={() => router.invalidate({ sync: true })}
+    />
   );
 }
 

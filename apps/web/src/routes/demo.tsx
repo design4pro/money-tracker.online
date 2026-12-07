@@ -37,7 +37,7 @@ function DemoPage() {
     void (async () => {
       try {
         await apiSend('POST', '/api/demo');
-        await router.invalidate();
+        await router.invalidate({ sync: false });
         await router.navigate({ to: '/dashboard' });
       } catch (error) {
         setFailure(demoStartFailure(error instanceof ApiError ? error.status : undefined));

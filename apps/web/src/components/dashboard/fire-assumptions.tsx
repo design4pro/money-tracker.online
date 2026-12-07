@@ -100,7 +100,7 @@ export function FireAssumptionsSheet({
     try {
       await apiSend('PATCH', '/api/settings/preferences', { fire });
       setOpen(false);
-      await router.invalidate();
+      await router.invalidate({ sync: true });
     } catch {
       toast.error('Could not save the FIRE assumptions. Try again.');
     } finally {

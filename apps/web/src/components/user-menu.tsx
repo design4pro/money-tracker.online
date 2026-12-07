@@ -49,7 +49,7 @@ export function UserMenu({
   const inRail = useInRail();
   const signOut = async () => {
     await authClient.signOut();
-    await router.invalidate();
+    await router.invalidate({ sync: false });
     await router.navigate({ to: '/login' });
   };
 

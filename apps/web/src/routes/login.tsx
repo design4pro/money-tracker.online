@@ -58,7 +58,7 @@ function LoginPage() {
         initialError={outcome.error}
         initialMode={mode}
         onSuccess={async () => {
-          await router.invalidate();
+          await router.invalidate({ sync: false });
           await router.navigate({ to: safeRedirectPath(target) });
         }}
       />

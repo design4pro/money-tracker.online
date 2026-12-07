@@ -14,7 +14,7 @@ function CategoriesPage() {
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold">Categories</h1>
-      <CategoriesPanel categories={categories} onChanged={() => router.invalidate()} />
+      <CategoriesPanel categories={categories} onChanged={() => router.invalidate({ sync: true })} />
     </>
   );
 }
