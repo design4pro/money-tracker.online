@@ -80,7 +80,9 @@ for (const target of ['staging', 'production']) {
   test(`${target} deploy check allows only a numeric cpu_ms under limits`, () => {
     for (const [limits, message] of [
       ['{ "cpu_ms": 300000, "subrequests": 50000 }', /limits: "subrequests" is set; this check does not know it/],
-      ['{ "cpu_ms": "300000" }', /::error::.*cpu_ms/],
+      ['{}', /limits\.cpu_ms is not a number/],
+      // Wrangler itself refuses a value of another type, before the check reaches its keys.
+      ['{ "cpu_ms": "300000" }', /wrangler rejects .*limits\.cpu_ms/],
     ]) {
       const result = checkApiConfig(target, (text) => text.replaceAll('{ "cpu_ms": 300000 }', limits));
       assert.equal(result.status, 1, limits);
