@@ -171,6 +171,30 @@ _Avoid_: Settings (for these), options
 Choices that belong to one browser, such as hiding amounts or keeping the sidebar collapsed, are neither: they stay on
 that device and do not follow the user.
 
+## Website
+
+**Site**:
+The public marketing website at money-tracker.online: the home page and the legal pages. It is separate from the app,
+where users sign in and keep their ledger.
+_Avoid_: Landing page (for the whole site), website (alone, when the app could be meant)
+
+**App**:
+The product users sign in to at app.money-tracker.online.
+
+**Legal pages**:
+The site's Privacy Policy and Terms of Service: the commitments the operator makes to users.
+
+**Site content**:
+The words, links and pictures the site shows. The site's layout and behaviour are not site content.
+
+**Launch**:
+The moment the site opens to the public. Until then only the operator's team can reach the production site.
+_Avoid_: Go live (EmDash's name for its own search-engine switch)
+
+**Staging**:
+The rehearsal copy of the site and the app, where changes land before a release reaches production.
+_Avoid_: Staging (for EmDash's status of a site hidden from search engines)
+
 ## Demo
 
 **Demo account**:
