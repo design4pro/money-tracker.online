@@ -185,7 +185,18 @@ The product users sign in to at app.money-tracker.online.
 The site's Privacy Policy and Terms of Service: the commitments the operator makes to users.
 
 **Site content**:
-The words, links and pictures the site shows. The site's layout and behaviour are not site content.
+The words, links and pictures the site shows: the home page and the legal pages. The site's layout and behaviour are
+not site content. The real site content is what production shows; an editor changes it there, without a release. The
+site content on staging is for trying changes and is never copied to production.
+
+**Editor**:
+A person allowed to change site content. Today there is one: the project owner.
+_Avoid_: Admin, author (role names inside the content management system)
+
+**Starting content**:
+The site content a new, empty copy of the site begins with, before an editor changes anything. Local copies, tests and
+a freshly created staging or production site start from it.
+_Avoid_: Seed (for the content itself; the seed is the file that carries it)
 
 **Launch**:
 The moment the site opens to the public. Until then only the operator's team can reach the production site.
