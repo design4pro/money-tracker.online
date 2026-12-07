@@ -6,11 +6,11 @@ import { demoEnabled } from '~/lib/demo';
 import { loadHeaderFooter, loadLegalPage } from '~/lib/site-content';
 import { markUnavailable } from '~/lib/unavailable';
 
-const [page, chrome] = await Promise.all([
+const [page, headerFooter] = await Promise.all([
   loadLegalPage(getEmDashEntry, 'terms'),
   loadHeaderFooter(getEmDashEntry, { demoEnabled }),
 ]);
-if (!page.ok || !chrome.ok) markUnavailable(Astro.response);
+if (!page.ok || !headerFooter.ok) markUnavailable(Astro.response);
 ---
 
-{page.ok && chrome.ok ? <Legal page={page.view} chrome={chrome.view} /> : <Unavailable />}
+{page.ok && headerFooter.ok ? <Legal page={page.view} headerFooter={headerFooter.view} /> : <Unavailable />}

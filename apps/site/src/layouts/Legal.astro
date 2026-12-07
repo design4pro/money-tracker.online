@@ -9,10 +9,10 @@ import type { HeaderFooter, LegalPage } from '~/lib/site-content';
 /** A page of running legal text: the Portable Text body, styled here with the shared tokens. */
 interface Props {
   page: LegalPage;
-  chrome: HeaderFooter;
+  headerFooter: HeaderFooter;
 }
 const { title, description, body } = Astro.props.page;
-const { header, footer } = Astro.props.chrome;
+const { header, footer } = Astro.props.headerFooter;
 ---
 
 <Base

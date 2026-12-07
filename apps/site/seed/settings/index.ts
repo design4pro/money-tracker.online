@@ -24,7 +24,7 @@ const labels = [
   ['footer_terms', 'Footer: terms link', 'Terms of Service'],
 ] as const;
 
-/** The destinations an editor can change. Each one is used wherever that destination appears. */
+/** The destinations an editor can change. One field serves both the header's and the footer's link to it. */
 const urls = [
   ['app_url', 'URL of the app', 'https://app.money-tracker.online'],
   ['docs_url', 'URL of the documentation', 'https://github.com/design4pro/money-tracker.online#readme'],

@@ -67,9 +67,9 @@ export function loadHeaderFooter(
   { demoEnabled }: { demoEnabled: boolean },
 ): Promise<Loaded<HeaderFooter>> {
   return load(getEntry, settingsEntry.collection, settingsEntry.slug, (data) => {
-    const link = (label: string, href = '') => {
-      const words = text(data[label]);
-      return words && href ? { label: words, href } : undefined;
+    const link = (field: string, href = '') => {
+      const label = text(data[field]);
+      return label && href ? { label, href } : undefined;
     };
     const present = (links: (SiteLink | undefined)[]) => links.filter((item) => item !== undefined);
     const column = (title: string, links: (SiteLink | undefined)[]): FooterColumn => ({

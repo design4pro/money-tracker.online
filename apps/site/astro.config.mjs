@@ -8,8 +8,7 @@ import emdash from 'emdash/astro';
 import { openSource } from './src/content/home.ts';
 import { repoFiguresPlugin } from './src/lib/repo-figures-vite.ts';
 
-// Pages render per request from EmDash's database; a page that holds no site content opts into prerendering
-// (`export const prerender = true`).
+// Pages render per request from EmDash's database: each one reads at least the header and footer from it.
 export default defineConfig({
   site: 'https://money-tracker.online',
   output: 'server',

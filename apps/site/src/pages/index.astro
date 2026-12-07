@@ -16,8 +16,8 @@ import { loadHeaderFooter } from '~/lib/site-content';
 import { markUnavailable } from '~/lib/unavailable';
 import { figures } from 'virtual:repo-figures';
 
-const chrome = await loadHeaderFooter(getEmDashEntry, { demoEnabled });
-if (!chrome.ok) markUnavailable(Astro.response);
+const headerFooter = await loadHeaderFooter(getEmDashEntry, { demoEnabled });
+if (!headerFooter.ok) markUnavailable(Astro.response);
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 const numberFormat = new Intl.NumberFormat('en');
 const faqJsonLd = {
@@ -32,12 +32,12 @@ const faqJsonLd = {
 ---
 
 {
-  chrome.ok ? (
+  headerFooter.ok ? (
     <Base
       title="money-tracker.online: open-source budget tracker"
       description="Track accounts in any currency, plan budgets, and reach your goals. Open source and self-hosted."
     >
-      <SiteHeader {...chrome.view.header} />
+      <SiteHeader {...headerFooter.view.header} />
       <main id="main">
         <section
           aria-labelledby="hero-title"
@@ -213,7 +213,7 @@ const faqJsonLd = {
           </div>
         </section>
       </main>
-      <SiteFooter columns={chrome.view.footer} />
+      <SiteFooter columns={headerFooter.view.footer} />
     </Base>
   ) : (
     <Unavailable />
