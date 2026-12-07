@@ -255,6 +255,11 @@ of the site, not site content: an editor changes a section's words and lists, ne
 stand.
 _Avoid_: Block (EmDash's name for a freely placed piece of a page)
 
+**Content model**:
+The fields and lists an editor can fill on each page, such as a section's title or the FAQ's questions. It belongs to
+the site, not to site content: it changes only with a code change.
+_Avoid_: Schema (for the editor-facing idea)
+
 **Editor**:
 A person allowed to change site content. Today there is one: the project owner.
 _Avoid_: Admin, author (role names inside the content management system)

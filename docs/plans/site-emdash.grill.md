@@ -47,6 +47,28 @@ Slug: `site-emdash`. Branch: `feat/site-emdash`. Research: `docs/research/emdash
 - **Staging never selects "Go live"; production selects it at Launch.** (auto-accepted, round 2 Q8)
 - **Each environment's admin Access rule allows exactly one email address**, the one on the old staging CMS rule, not
   the `design4.pro` domain. (round 2 Q9, accepted by the owner)
+- **Editable home page fields.** (round 3 Q1, accepted by the owner)
+  - Every section's titles, texts and button labels are fields: hero (badges, title, lead, the "Try free" label and the
+    second button's label for each case, demo on or off), feature cards heading, demo section (title, text, button
+    label), MCP section (status badge, title, text), open source section (title, text, "Deploy to Cloudflare" and "View
+    on GitHub" labels), FAQ heading, closing call to action (title, text, button labels).
+  - Lists an editor fills: showcase items (title, text, the screenshot picked by name from those in code, its
+    description for screen readers), feature cards (icon picked from those in code, title, text), FAQ (question, answer).
+  - Badges are editable text. FAQ answers are plain text with no links (they also feed the FAQPage structured data).
+  - In code: the hero's sample-transactions preview card, the repository figures and their labels, the clone command,
+    the license name.
+- **Header and footer: fixed link slots with editable words.** Every link label and every footer column title can be
+  renamed. Where "Open the app", "Docs" and "Deploy to Cloudflare" point can be changed. Links cannot be added or
+  removed, so the AGPL source link always stays. (round 3 Q2, accepted by the owner)
+- **Legal page fields: title, description and a rich-text body.** The effective date and the company details are
+  written in the body, not separate fields. (round 3 Q3, accepted by the owner)
+- **The starting content is written as readable files in `apps/site/seed/`** and the seed file is generated from them;
+  a test fails when the two differ. (auto-accepted, round 3 Q4)
+- **A unit test ties the starting text to code values.** The starting privacy policy and demo section must state the
+  values in code (`DEMO_LIFETIME_MS`, `TRASH_RETENTION_DAYS`, the cookie names). The fixed-string checks in
+  `legal.spec.ts` and `demo.spec.ts` are removed. (auto-accepted, round 3 Q5)
+- **A PR that needs a production text edit gets the `site-content` label.** The release PR lists those PRs under "Site
+  content to update after this release". (round 3 Q6, accepted by the owner)
 
 ## Notes for the setup work
 
@@ -170,6 +192,26 @@ auto-accepted.
 5. A unit test ties the starting text to code constants; the e2e literals go.
 6. A `site-content` label carries the production reminder into the release PR.
 
+Owner's answer to the four put to them (1, 2, 3, 6), verbatim: "accept all". Q4 and Q5 were auto-accepted.
+
+## Facts settled after round 3
+
+- **Release PR #208 was merged** (2026-12-07 14:22 UTC), so production serves the placeholder legal pages, behind
+  Access.
+- **The `site-content` label does not exist yet**; the spec creates it.
+- **The PR template** (`.github/pull_request_template.md`) has What, Why and How tested; nothing about site content.
+- **Text outside the agreed fields:** the home page's browser title and search description (`index.astro`), the footer
+  line "Licensed under AGPL-3.0. Built on Cloudflare." (`SiteFooter.astro`), and accessibility labels ("Skip to
+  content", "Highlights", "money-tracker.online, home", "Repository figures").
+- **No social sharing image** (`og:image`) exists; out of scope.
+
+## Round 4 (asked 2026-12-07)
+
+1. Home page title and description are fields; the footer line and accessibility labels stay in code.
+2. Exactly two legal pages; a new page needs a code change.
+3. A later content model change: the code shows a section without a missing field; the owner adds it in each admin.
+4. The `site-content` label is a reminder in the PR template and the test message, not a CI check.
+
 Answers: pending.
 
 ## Spec defaults added after round 2
@@ -178,6 +220,13 @@ Answers: pending.
   Section ids come from the position, not from content.
 - The page title suffix " | money-tracker.online" on the legal pages stays in code.
 - The FAQPage JSON-LD is built from the FAQ fields.
+
+## Spec defaults added after round 3
+
+- Header and footer words live in one settings entry with a fixed field per link slot, not in EmDash menus (menus let
+  an editor add and remove links).
+- The error page shown on a database failure has its text in code: the database is what failed.
+- The `site-content` label is created with a description that names the release PR section.
 
 ## Rejected options
 
@@ -192,3 +241,6 @@ Answers: pending.
 - A post-deploy check of the live text (round 2 Q5).
 - A scheduled backup job beyond D1's 30-day restore (round 2 Q6).
 - Allowing the whole `design4.pro` domain into the admin (round 2 Q9).
+- Links inside FAQ answers (round 3 Q1).
+- Adding or removing header and footer links in the admin (round 3 Q2).
+- Separate fields for the legal pages' effective date and company details (round 3 Q3).

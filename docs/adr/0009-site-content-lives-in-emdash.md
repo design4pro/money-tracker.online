@@ -17,8 +17,11 @@ and edited in its admin at `/_emdash/admin`, not kept in `apps/site/src/content/
 - Pages render per request with no route cache, so a publish shows on the next visit. A database error or a missing
   published entry gives an uncached error response.
 - Only the scheduled-publishing cron is enabled. The MCP endpoint, plugins and co-editing are off.
-- The **starting content** comes from a seed file in the repo. Local development and e2e apply it to a fresh database;
-  a new staging or production site applies it in EmDash's setup.
+- The **starting content** is written as readable files in `apps/site/seed/`, from which the seed file is generated.
+  Local development and e2e apply it to a fresh database; a new staging or production site applies it in EmDash's
+  setup.
+- The header and footer have fixed link slots: an editor renames links and column titles but cannot add or remove a
+  link, so the AGPL source link always stays.
 
 ## Why
 
