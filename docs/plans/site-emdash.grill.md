@@ -69,6 +69,18 @@ Slug: `site-emdash`. Branch: `feat/site-emdash`. Research: `docs/research/emdash
   `legal.spec.ts` and `demo.spec.ts` are removed. (auto-accepted, round 3 Q5)
 - **A PR that needs a production text edit gets the `site-content` label.** The release PR lists those PRs under "Site
   content to update after this release". (round 3 Q6, accepted by the owner)
+- **The home page's browser title and search description are fields.** The footer line "Licensed under AGPL-3.0. Built
+  on Cloudflare." and the accessibility labels ("Skip to content", "Highlights", "money-tracker.online, home",
+  "Repository figures") stay in code. (auto-accepted, round 4 Q1)
+- **Exactly two legal pages, `/privacy` and `/terms`.** An editor cannot create pages; a new page needs a code change.
+  (auto-accepted, round 4 Q2)
+- **A later content model change is added by hand in each site's admin.** After the code change deploys, the owner adds
+  the new field in the staging admin and, after the release, in the production admin. The page leaves out any field
+  that is empty or missing, so the code and the admin can change in either order. That PR gets the `site-content`
+  label. (round 4 Q3, accepted by the owner)
+- **The `site-content` label is a reminder, not a CI check.** One line in the PR template asks whether production text
+  or the content model needs an edit; the unit test that ties the starting text to code values names the label in its
+  failure message. (auto-accepted, round 4 Q4)
 
 ## Notes for the setup work
 
@@ -212,7 +224,11 @@ Owner's answer to the four put to them (1, 2, 3, 6), verbatim: "accept all". Q4 
 3. A later content model change: the code shows a section without a missing field; the owner adds it in each admin.
 4. The `site-content` label is a reminder in the PR template and the test message, not a CI check.
 
-Answers: pending.
+Owner's answer to the one put to them (3), verbatim: "accept". Q1, Q2 and Q4 were auto-accepted.
+
+## Frontier
+
+Empty after round 4 (2026-12-07). Ready for `spec-writer`.
 
 ## Spec defaults added after round 2
 
@@ -227,6 +243,19 @@ Answers: pending.
   an editor add and remove links).
 - The error page shown on a database failure has its text in code: the database is what failed.
 - The `site-content` label is created with a description that names the release PR section.
+
+## Spec defaults added after round 4
+
+- An empty or missing home page title or description falls back to the text "money-tracker.online" in code, so the page
+  never has an empty `<title>`; every other empty or missing field leaves its element out.
+- A field the code stops reading stays in each admin until the editor deletes it; it is not shown. Renaming a field is
+  adding the new one and dropping the old one.
+- The PR template line is an unticked checkbox at the end of the template that names the `site-content` label.
+
+## Shared language
+
+The terms used here are defined in `GLOSSARY.md` under "Website": site, app, legal pages, site content, section,
+content model, editor, starting content, Launch, staging.
 
 ## Rejected options
 
@@ -244,3 +273,8 @@ Answers: pending.
 - Links inside FAQ answers (round 3 Q1).
 - Adding or removing header and footer links in the admin (round 3 Q2).
 - Separate fields for the legal pages' effective date and company details (round 3 Q3).
+- Editing the footer licence line and the accessibility labels in the admin (round 4 Q1).
+- Letting an editor create pages beyond `/privacy` and `/terms` (round 4 Q2).
+- Applying content model changes with EmDash's CLI (`emdash schema`): unproven through Cloudflare Access and not safe
+  to run twice (round 4 Q3).
+- A CI check that a PR touching the content model or the code values carries the `site-content` label (round 4 Q4).

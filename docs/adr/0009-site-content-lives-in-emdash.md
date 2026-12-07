@@ -56,6 +56,8 @@ setup at all.
 - The site becomes a Worker with a database on every request, and a failed database means an error page.
 - A fresh production database shows the error page until setup applies the starting content. Production stays behind
   Access until Launch, so only the operator's team can see that window.
-- Content and schema do not move between environments by deploy. A change to the content model is made in the admin or
-  with `emdash schema` on each site.
+- Content and schema do not move between environments by deploy. When a code change adds a field to the content model,
+  the editor adds it by hand in each site's admin after that change deploys. The page leaves out a field that is empty
+  or missing, so the code and the admin can change in either order. Such PRs carry the `site-content` label, and the
+  release PR lists them.
 - EmDash upgrades migrate the database on the first request after deploy (`migrations: auto`).

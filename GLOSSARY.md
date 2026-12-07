@@ -241,7 +241,8 @@ _Avoid_: Landing page (for the whole site), website (alone, when the app could b
 The product users sign in to at app.money-tracker.online.
 
 **Legal pages**:
-The site's Privacy Policy and Terms of Service: the commitments the operator makes to users.
+The site's Privacy Policy and Terms of Service: the commitments the operator makes to users. There are exactly these
+two; an editor cannot add another.
 
 **Site content**:
 The words, links and choice of pictures the site shows: the home page and the legal pages. The site's layout and
@@ -257,7 +258,8 @@ _Avoid_: Block (EmDash's name for a freely placed piece of a page)
 
 **Content model**:
 The fields and lists an editor can fill on each page, such as a section's title or the FAQ's questions. It belongs to
-the site, not to site content: it changes only with a code change.
+the site, not to site content: it changes only with a code change. Staging and production each keep their own copy of
+it, which the editor brings in line by hand after such a change reaches them.
 _Avoid_: Schema (for the editor-facing idea)
 
 **Editor**:
