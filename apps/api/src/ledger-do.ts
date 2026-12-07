@@ -11,6 +11,7 @@ import {
   importTransactions,
   isBatchAbort,
   ledgerStats,
+  linkTransfer,
   rebuildBalances,
   purgeTrash,
   restoreTransaction,
@@ -19,6 +20,7 @@ import {
   setTransferTrashed,
   trashTransaction,
   trashTransactions,
+  unlinkTransfer,
   PlannedFlipError,
   updateTransaction,
   updateTransfer,
@@ -51,7 +53,18 @@ import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
 import { DEMO_KEY, DEMO_REMOVAL_RETRY_MS, logDemo, nextAlarmTime, type DemoRecord } from './lib/demo';
 import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
-import { recordOccurrences } from './lib/recurring';
+import {
+  deleteAccountAndRules,
+  deleteRule,
+  matchOccurrence,
+  recordOccurrence,
+  recordOccurrences,
+  skipOccurrence,
+  unmatchOccurrence,
+  updateRule,
+  type RulePatch,
+  type SkipRecurringResult,
+} from './lib/recurring';
 import { accountCurrency, computeRefAmount, refConverter, refConverterInBase } from './lib/ref-amount';
 import { restoreStatements, type ParsedBackup } from './lib/restore';
 import { revalueAccount } from './lib/revalue';
@@ -159,6 +172,36 @@ export class LedgerDO extends DurableObject<Bindings> {
   /** Records a recurring payment's next occurrences (see `recordOccurrences`). */
   recordRecurring(ruleId: string, opts: { limit: number; through?: string }): Promise<number> {
     return this.#serial(() => recordOccurrences(this.env, this.#userId(), ruleId, opts));
+  }
+
+  /** Records one occurrence of a recurring payment (see `recordOccurrence`). */
+  recordOccurrence(ruleId: string, day: string) {
+    return this.#serial(() => recordOccurrence(this.env, this.#userId(), ruleId, day));
+  }
+
+  /** Matches an existing transaction to one occurrence (see `matchOccurrence`). */
+  matchOccurrence(ruleId: string, day: string, transactionId: string) {
+    return this.#serial(() => matchOccurrence(this.env, this.#userId(), ruleId, day, transactionId));
+  }
+
+  /** Unmatches the payment of one occurrence (see `unmatchOccurrence`). */
+  unmatchOccurrence(ruleId: string, day: string) {
+    return this.#serial(() => unmatchOccurrence(this.env, this.#userId(), ruleId, day));
+  }
+
+  /** Skips a recurring payment's next occurrence (see `skipOccurrence`). */
+  skipRecurring(ruleId: string): Promise<SkipRecurringResult> {
+    return this.#serial(() => skipOccurrence(this.env, this.#userId(), ruleId));
+  }
+
+  /** Edits a recurring payment (see `updateRule`). */
+  updateRecurring(ruleId: string, patch: RulePatch) {
+    return this.#serial(() => updateRule(this.env, this.#userId(), ruleId, patch));
+  }
+
+  /** Deletes a recurring payment and keeps its transactions (see `deleteRule`). */
+  deleteRecurring(ruleId: string): Promise<void> {
+    return this.#serial(() => deleteRule(this.env, this.#userId(), ruleId));
   }
 
   /**
@@ -553,6 +596,30 @@ export class LedgerDO extends DurableObject<Bindings> {
     });
   }
 
+  /**
+   * Links an existing expense and income as the legs of one transfer (see `linkTransfer`). The income leg is priced
+   * here, inside the queue, in the base currency that is current when the write runs.
+   */
+  linkTransfer(input: { expenseId: string; incomeId: string }): Promise<{ transferId: string }> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const { convert } = await refConverter(getDb(this.env.DB), userId);
+      return linkTransfer(this.env.DB, { ...input, userId, price: convert });
+    });
+  }
+
+  /**
+   * Turns a transfer back into an ordinary expense and income (see `unlinkTransfer`). The income is priced here,
+   * inside the queue, in the base currency that is current when the write runs.
+   */
+  unlinkTransfer(transferId: string): Promise<{ expenseId: string; incomeId: string }> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const { convert } = await refConverter(getDb(this.env.DB), userId);
+      return unlinkTransfer(this.env.DB, { userId, transferId, price: convert });
+    });
+  }
+
   /** Deletes a trashed transfer for good, both legs together. */
   deleteTransfer(transferId: string): Promise<void> {
     return this.#serial(() => deleteTrashedTransfer(this.env.DB, { userId: this.#userId(), transferId }));
@@ -711,7 +778,7 @@ export class LedgerDO extends DurableObject<Bindings> {
         .where(and(eq(t.accountId, accountId), eq(t.userId, userId)));
       if (total > 0) return { ok: false, error: 'account_has_transactions', count: total };
 
-      await db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId)));
+      await deleteAccountAndRules(this.env, userId, accountId);
       return { ok: true };
     });
   }

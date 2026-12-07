@@ -48,7 +48,7 @@ export function CategoriesWatchlistPicker({
     try {
       await apiSend('PATCH', '/api/settings/preferences', { watchedCategoryIds });
       setOpen(false);
-      await router.invalidate();
+      await router.invalidate({ sync: true });
     } catch {
       toast.error('Could not save the watched categories. Try again.');
     } finally {

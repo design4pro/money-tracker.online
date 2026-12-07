@@ -28,7 +28,7 @@ function RecurringPage() {
         accounts={accounts}
         categories={categories}
         loadedOn={loadedOn}
-        onChanged={() => router.invalidate()}
+        onChanged={() => router.invalidate({ sync: true })}
       />
     </>
   );

@@ -73,7 +73,7 @@ export function DashboardCustomize({
     try {
       await apiSend('PATCH', '/api/settings/preferences', { dashboardLayout });
       setOpen(false);
-      await router.invalidate();
+      await router.invalidate({ sync: true });
     } catch {
       toast.error('Could not save the dashboard layout. Try again.');
     } finally {

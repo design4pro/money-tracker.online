@@ -20,7 +20,7 @@ function GoalsPage() {
     <>
       <SectionNav label="Planning" links={PLANNING_LINKS} />
       <h1 className="mb-6 text-2xl font-semibold">Goals</h1>
-      <GoalsPanel goals={goals} accounts={accounts} onChanged={() => router.invalidate()} />
+      <GoalsPanel goals={goals} accounts={accounts} onChanged={() => router.invalidate({ sync: true })} />
     </>
   );
 }
