@@ -363,6 +363,7 @@ describe('upcomingOccurrences', () => {
     nextDate: '2026-01-31',
     autoRecord: false,
     status: 'active',
+    paymentCount: 0,
     ...over,
   });
 
@@ -430,6 +431,7 @@ describe('isOverdue', () => {
     nextDate: '2026-06-14',
     autoRecord: false,
     status: 'active',
+    paymentCount: 0,
     ...over,
   });
 

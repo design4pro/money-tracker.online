@@ -93,10 +93,9 @@ test('a deleted recurring payment leaves its recorded transactions', async ({ pa
   await openRecurring(page);
 
   await rowAction(page, 'recurring payment Rent', 'Delete');
-  await page
-    .getByRole('dialog', { name: 'Delete recurring payment Rent?' })
-    .getByRole('button', { name: 'Delete recurring payment' })
-    .click();
+  const dialog = page.getByRole('dialog', { name: 'Delete recurring payment Rent?' });
+  await expect(dialog).toContainText('Its 1 recorded or matched transaction is kept.');
+  await dialog.getByRole('button', { name: 'Delete recurring payment' }).click();
   await expect(page.getByText('No recurring payments yet.')).toBeVisible();
 
   // The recorded transaction stays.
