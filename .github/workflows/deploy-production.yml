@@ -319,7 +319,7 @@ jobs:
             }),
           d1_databases: (v) =>
             entries('d1_databases', v, ['binding', 'database_name', 'database_id', 'migrations_dir'], (db) => {
-              if (!d1Ids.includes(db.database_id)) errors.push(`D1 binding ${db.binding}: database_id "${db.database_id}" is not a pinned production database of ${process.env.EXPECTED_WORKER}; replace local with the reviewed production D1 id in its wrangler.jsonc and ${d1Owner ?? 'no list: this Worker binds no D1'}${d1Owner ? '_D1_IDS' : ''}`);
+              if (!d1Ids.includes(db.database_id)) errors.push(`D1 binding ${db.binding}: database_id "${db.database_id}" is not a pinned production database of ${process.env.EXPECTED_WORKER}; replace local with the reviewed production D1 id in its wrangler.jsonc and ${d1Owner ? `${d1Owner}_D1_IDS` : 'no list (this Worker binds no D1)'}`);
               if (!d1Names.includes(db.database_name)) errors.push(`D1 binding ${db.binding}: database_name "${db.database_name}" is not a production database`);
             }),
           r2_buckets: (v) =>
