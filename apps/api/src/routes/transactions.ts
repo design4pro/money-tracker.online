@@ -64,6 +64,11 @@ const transferBody = z.object({
   note: z.string().max(2048).nullish(),
 });
 
+const linkTransferBody = z.object({
+  expenseId: z.string().min(1),
+  incomeId: z.string().min(1),
+});
+
 const listQuery = z.object({
   accountId: z.string().optional(),
   /** Only the trash when `true`; trashed rows are hidden otherwise. */
@@ -320,6 +325,12 @@ export const transactionsRoute = new Hono<AppEnv>()
   .post('/transfers', validate('json', transferBody), async (c) => {
     const result = await c.env.LEDGER.getByName(c.get('userId')).createTransfer(c.req.valid('json'));
     return c.json(result, 201);
+  })
+  /** Makes an existing expense and income on two accounts the legs of one transfer; answers the transfer. */
+  .post('/transfers/link', validate('json', linkTransferBody), async (c) => {
+    const userId = c.get('userId');
+    const { transferId } = await c.env.LEDGER.getByName(userId).linkTransfer(c.req.valid('json'));
+    return c.json(await readTransferDto(getDb(c.env.DB), userId, transferId));
   })
   .get('/transfers/:transferId', async (c) => {
     return c.json(await readTransferDto(getDb(c.env.DB), c.get('userId'), c.req.param('transferId')));

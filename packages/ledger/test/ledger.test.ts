@@ -18,6 +18,7 @@ import {
   deleteTrashedTransactions,
   deleteTrashedTransfer,
   ledgerStats,
+  linkTransfer,
   NotFoundError,
   purgeTrash,
   resolveTransferAmounts,
@@ -1255,6 +1256,91 @@ describe('updateTransfer', () => {
     expect(await history('b')).toEqual([]);
     expect(await history('c')).toEqual([{ date: '2026-02-10', amount: '40' }]);
     await invariantsOk('a', 'b', 'c');
+  });
+});
+
+describe('linkTransfer', () => {
+  const ref = async (id: string) =>
+    (await db.prepare('SELECT ref_amount r, transfer_id t FROM transactions WHERE id = ?').bind(id).first<{
+      r: string;
+      t: string | null;
+    }>())!;
+  const invariantsOk = async (...ids: string[]) => {
+    for (const accountId of ids) expect((await checkInvariant(db, { accountId })).ok, accountId).toBe(true);
+  };
+  /** An expense of 30 on `a` and an income of 30 (ref 30) on `b`. */
+  const pair = async () => {
+    await seedAccount('a', { initial: '100' });
+    await seedAccount('b', { initial: '0' });
+    const expenseId = await buy('a', '30');
+    const incomeId = await createTransaction(db, {
+      userId: USER,
+      accountId: 'b',
+      type: 'income',
+      amount: '30',
+      refAmount: '30',
+      time: day('2026-01-12'),
+    });
+    ledgerStats.attempts = 0;
+    ledgerStats.writes = 0;
+    return { expenseId, incomeId };
+  };
+
+  it('does not commit when the income changed behind the version, and retries with the new row', async () => {
+    const { expenseId, incomeId } = await pair();
+    let calls = 0;
+    const price = async (p: { amount: string }) => {
+      calls++;
+      // A writer outside the ledger changes the income's ref amount and its balance without bumping the version.
+      if (calls === 1) {
+        await db.batch([
+          db.prepare("UPDATE transactions SET ref_amount = '35' WHERE id = ?").bind(incomeId),
+          db.prepare("UPDATE accounts SET ref_current_balance = '35' WHERE id = 'b'"),
+        ]);
+      }
+      return new Big(p.amount).times(2).toFixed();
+    };
+
+    await linkTransfer(db, { userId: USER, expenseId, incomeId, price });
+
+    expect(ledgerStats).toEqual({ attempts: 2, writes: 1 });
+    expect(await ref(incomeId)).toMatchObject({ r: '60' });
+    expect(await account('b')).toMatchObject({ c: '30', r: '60' });
+    await invariantsOk('a', 'b');
+  });
+
+  it('re-checks the rows when one became a leg in between, and writes nothing', async () => {
+    const { expenseId, incomeId } = await pair();
+    const price = async (p: { amount: string }) => {
+      await db.prepare("UPDATE transactions SET transfer_id = 'other' WHERE id = ?").bind(expenseId).run();
+      return p.amount;
+    };
+
+    await expect(linkTransfer(db, { userId: USER, expenseId, incomeId, price })).rejects.toBeInstanceOf(ConflictError);
+
+    expect(ledgerStats.writes).toBe(0);
+    expect(await ref(incomeId)).toEqual({ r: '30', t: null });
+    expect(await account('b')).toMatchObject({ c: '30', r: '30', v: 1 });
+  });
+
+  it('re-checks the rows when one was split in between, and writes nothing', async () => {
+    const { expenseId, incomeId } = await pair();
+    const price = async (p: { amount: string }) => {
+      await db
+        .prepare(
+          "INSERT INTO transaction_splits (id, user_id, transaction_id, amount, position) VALUES ('s1', ?, ?, '30', 0)",
+        )
+        .bind(USER, incomeId)
+        .run();
+      return p.amount;
+    };
+
+    await expect(linkTransfer(db, { userId: USER, expenseId, incomeId, price })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+
+    expect(ledgerStats.writes).toBe(0);
+    expect(await ref(incomeId)).toEqual({ r: '30', t: null });
   });
 });
 

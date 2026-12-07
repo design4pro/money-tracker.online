@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Cookie, type Page } from '@playwright/test';
 
-import { gotoHydrated, openNewTransaction, signUp, uniqueEmail } from './helpers';
+import { api, createAccount } from './api';
+import { gotoHydrated, openNewTransaction, rowAction, signUp, uniqueEmail } from './helpers';
 
 /** Runs axe against WCAG 2.2 AA (contrast included) and expects no violations. */
 async function expectNoViolations(page: Page, label: string): Promise<void> {
@@ -124,8 +125,33 @@ async function seed(page: Page): Promise<void> {
   }
 }
 
+/** A monthly rule from three months ago with its first occurrence recorded, the second skipped and the third overdue. */
+async function seedOccurrences(page: Page): Promise<void> {
+  const client = api(page);
+  const accountId = await createAccount(client, 'Wallet', '1000');
+  const now = new Date();
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 3, 1));
+  const { id } = await client.send('POST', '/api/recurring', {
+    name: 'Rent',
+    accountId,
+    type: 'expense',
+    amount: '120',
+    unit: 'month',
+    startDate: start.toISOString().slice(0, 10),
+  });
+  await client.send('POST', `/api/recurring/${id}/record`);
+  await client.send('POST', `/api/recurring/${id}/skip`);
+}
+
 /** The app pages checked with data in place, each with the checks it needs beyond axe. */
-const pages: { path: string; heading: string; label: string; extra?: (page: Page) => Promise<void> }[] = [
+const pages: {
+  path: string;
+  heading: string;
+  label: string;
+  /** Adds data only this page's check needs, before the page opens. */
+  prepare?: (page: Page) => Promise<void>;
+  extra?: (page: Page) => Promise<void>;
+}[] = [
   {
     path: '/dashboard',
     heading: 'Dashboard',
@@ -136,7 +162,17 @@ const pages: { path: string; heading: string; label: string; extra?: (page: Page
       await expectChartsOutOfTabOrder(page, 5);
     },
   },
-  { path: '/transactions', heading: 'Transactions', label: 'transactions' },
+  {
+    path: '/transactions',
+    heading: 'Transactions',
+    label: 'transactions',
+    // One recorded occurrence, so a row carries the Recurring marker.
+    prepare: async (page) => {
+      const rules = (await (await page.request.get('/api/recurring')).json()) as { id: string }[];
+      const response = await page.request.post(`/api/recurring/${rules[0]!.id}/record`);
+      expect(response.ok(), 'record an occurrence').toBe(true);
+    },
+  },
   { path: '/accounts', heading: 'Accounts', label: 'accounts' },
   { path: '/settings/categories', heading: 'Categories', label: 'settings categories' },
   { path: '/goals', heading: 'Goals', label: 'goals with the Planning navigation' },
@@ -188,11 +224,12 @@ for (const viewport of viewports) {
         await expectNoViolations(page, 'empty dashboard');
       });
 
-      for (const { path, heading, label, extra } of pages) {
+      for (const { path, heading, label, prepare, extra } of pages) {
         test(`${label} has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
           await page.emulateMedia({ colorScheme: scheme });
           await signUp(page);
           await seed(page);
+          await prepare?.(page);
           await open(page, path, heading);
           await expectNoViolations(page, label);
           await extra?.(page);
@@ -212,6 +249,24 @@ for (const viewport of viewports) {
           await expect(page.getByRole('navigation', { name: 'Accounts' })).toBeHidden();
         });
       }
+
+      test(`the Occurrences dialog has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await signUp(page);
+        await seedOccurrences(page);
+        await open(page, '/recurring', 'Recurring');
+        await rowAction(page, 'recurring payment Rent', 'Occurrences');
+        const dialog = page.getByRole('dialog', { name: 'Occurrences of Rent' });
+        const table = dialog.getByRole('table', { name: 'Occurrences of Rent' });
+        // Every badge but "Due" is on screen: overdue, not paid and paid.
+        for (const status of ['Overdue', 'Not paid', 'Paid']) {
+          await expect(table.getByText(status, { exact: true })).toBeVisible();
+        }
+        await expectNoViolations(page, 'Occurrences dialog');
+        // The table is a named region that Tab reaches, so a keyboard can scroll it.
+        await page.keyboard.press('Tab');
+        await expect(dialog.getByRole('region', { name: 'Occurrences of Rent' })).toBeFocused();
+      });
 
       test(`the user menu has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });

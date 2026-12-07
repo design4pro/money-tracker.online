@@ -39,7 +39,7 @@ export interface TransferDto {
   toCurrencyCode: string;
   fromAmount: string;
   toAmount: string;
-  /** Same value on both legs: the source amount in the base currency. */
+  /** The source leg's amount in the base currency. */
   refAmount: string;
   time: string;
   note: string | null;
