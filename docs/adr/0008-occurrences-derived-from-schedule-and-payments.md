@@ -46,3 +46,8 @@ occurrence paid with no transaction, and automatic matching.
   recording or matching that occurrence clears the trashed transaction's pair first.
 - Moving the end date before a paid occurrence is refused. Trashed transactions whose occurrence falls after a new end
   date lose their pair in the same `LedgerDO` write, so restoring one cannot bring back a payment outside the schedule.
+- Moving an ended rule's end date later, or clearing it, sets the cursor to the first occurrence from today (UTC) that is
+  after the old end date and has no payment, or leaves it unset if that falls after the new end date. The cursor has
+  passed every occurrence up to the old end date, so none of those is offered again, not even a skipped one still ahead.
+  The days between the old end date and the new cursor are not recorded; they read as not paid and can be recorded or
+  matched by hand.
