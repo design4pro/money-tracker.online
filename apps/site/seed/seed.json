@@ -34,6 +34,121 @@
           "type": "portableText"
         }
       ]
+    },
+    {
+      "slug": "settings",
+      "label": "Header and footer",
+      "labelSingular": "Header and footer",
+      "description": "The words of the header and footer on every page. The site reads only the entry `site`.",
+      "supports": ["drafts", "revisions", "preview", "scheduling"],
+      "urlPattern": "/",
+      "fields": [
+        {
+          "slug": "header_github",
+          "label": "Header: GitHub link",
+          "type": "string"
+        },
+        {
+          "slug": "header_docs",
+          "label": "Header: documentation link",
+          "type": "string"
+        },
+        {
+          "slug": "header_app",
+          "label": "Header: app button",
+          "type": "string"
+        },
+        {
+          "slug": "footer_product_title",
+          "label": "Footer: first column title",
+          "type": "string"
+        },
+        {
+          "slug": "footer_features",
+          "label": "Footer: features link",
+          "type": "string"
+        },
+        {
+          "slug": "footer_faq",
+          "label": "Footer: FAQ link",
+          "type": "string"
+        },
+        {
+          "slug": "footer_app",
+          "label": "Footer: app link",
+          "type": "string"
+        },
+        {
+          "slug": "footer_demo",
+          "label": "Footer: demo link (shown only where the demo is on)",
+          "type": "string"
+        },
+        {
+          "slug": "footer_resources_title",
+          "label": "Footer: second column title",
+          "type": "string"
+        },
+        {
+          "slug": "footer_docs",
+          "label": "Footer: documentation link",
+          "type": "string"
+        },
+        {
+          "slug": "footer_github",
+          "label": "Footer: GitHub link",
+          "type": "string"
+        },
+        {
+          "slug": "footer_deploy",
+          "label": "Footer: deploy link",
+          "type": "string"
+        },
+        {
+          "slug": "footer_source_title",
+          "label": "Footer: third column title",
+          "type": "string"
+        },
+        {
+          "slug": "footer_source_code",
+          "label": "Footer: source code link (never hidden)",
+          "type": "string"
+        },
+        {
+          "slug": "footer_license",
+          "label": "Footer: license link (never hidden)",
+          "type": "string"
+        },
+        {
+          "slug": "footer_legal_title",
+          "label": "Footer: fourth column title",
+          "type": "string"
+        },
+        {
+          "slug": "footer_privacy",
+          "label": "Footer: privacy policy link",
+          "type": "string"
+        },
+        {
+          "slug": "footer_terms",
+          "label": "Footer: terms link",
+          "type": "string"
+        },
+        {
+          "slug": "app_url",
+          "label": "URL of the app",
+          "type": "url"
+        },
+        {
+          "slug": "docs_url",
+          "label": "URL of the documentation",
+          "type": "url"
+        },
+        {
+          "slug": "deploy_url",
+          "label": "URL of Deploy to Cloudflare",
+          "type": "url"
+        }
+      ]
     }
   ],
   "content": {
@@ -2598,6 +2713,36 @@
               ]
             }
           ]
+        }
+      }
+    ],
+    "settings": [
+      {
+        "id": "settings-site",
+        "slug": "site",
+        "status": "published",
+        "data": {
+          "header_github": "GitHub",
+          "header_docs": "Docs",
+          "header_app": "Open the app",
+          "footer_product_title": "Product",
+          "footer_features": "Features",
+          "footer_faq": "FAQ",
+          "footer_app": "Open the app",
+          "footer_demo": "Live demo",
+          "footer_resources_title": "Resources",
+          "footer_docs": "Docs",
+          "footer_github": "GitHub",
+          "footer_deploy": "Deploy to Cloudflare",
+          "footer_source_title": "Source",
+          "footer_source_code": "Source code",
+          "footer_license": "License AGPL-3.0",
+          "footer_legal_title": "Legal",
+          "footer_privacy": "Privacy Policy",
+          "footer_terms": "Terms of Service",
+          "app_url": "https://app.money-tracker.online",
+          "docs_url": "https://github.com/design4pro/money-tracker.online#readme",
+          "deploy_url": "https://deploy.workers.cloudflare.com/?url=https://github.com/design4pro/money-tracker.online"
         }
       }
     ]

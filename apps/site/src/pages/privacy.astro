@@ -2,11 +2,15 @@
 import { getEmDashEntry } from 'emdash';
 import Unavailable from '~/components/Unavailable.astro';
 import Legal from '~/layouts/Legal.astro';
-import { loadLegalPage } from '~/lib/site-content';
+import { demoEnabled } from '~/lib/demo';
+import { loadHeaderFooter, loadLegalPage } from '~/lib/site-content';
 import { markUnavailable } from '~/lib/unavailable';
 
-const page = await loadLegalPage(getEmDashEntry, 'privacy');
-if (!page.ok) markUnavailable(Astro.response);
+const [page, chrome] = await Promise.all([
+  loadLegalPage(getEmDashEntry, 'privacy'),
+  loadHeaderFooter(getEmDashEntry, { demoEnabled }),
+]);
+if (!page.ok || !chrome.ok) markUnavailable(Astro.response);
 ---
 
-{page.ok ? <Legal page={page.view} /> : <Unavailable />}
+{page.ok && chrome.ok ? <Legal page={page.view} chrome={chrome.view} /> : <Unavailable />}

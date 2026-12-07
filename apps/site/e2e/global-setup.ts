@@ -9,7 +9,7 @@ export default async function globalSetup(config: FullConfig) {
   const seconds = () => ((Date.now() - Number(process.env.E2E_STARTED_AT)) / 1000).toFixed(1);
 
   console.log(`astro dev answered after ${seconds()} s (webServer timeout: ${config.webServer?.timeout ?? 0} ms)`);
-  // Playwright passes this on to the workers; `unpublished.spec.ts` edits content with it.
+  // Playwright passes this on to the workers; `editing.spec.ts` edits content with it.
   process.env.E2E_EMDASH_TOKEN = await seedLocalSite(origin);
   for (const path of ['/', '/privacy', '/terms']) await fetch(new URL(path, origin));
   console.log(`starting content applied and pages compiled after ${seconds()} s`);

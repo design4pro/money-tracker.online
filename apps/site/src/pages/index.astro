@@ -1,6 +1,5 @@
 ---
-export const prerender = true;
-
+import { getEmDashEntry } from 'emdash';
 import { ChevronDown } from 'lucide-react';
 import { Badge } from '~/components/ui/badge';
 import { buttonVariants } from '~/components/ui/button';
@@ -9,12 +8,16 @@ import { HeroPreview } from '~/components/HeroPreview';
 import SiteFooter from '~/components/SiteFooter.astro';
 import SiteHeader from '~/components/SiteHeader.astro';
 import Screenshot from '~/components/Screenshot.astro';
+import Unavailable from '~/components/Unavailable.astro';
 import { demo, faq, features, finalCta, hero, links, mcp, openSource, showcase } from '~/content/home';
 import Base from '~/layouts/Base.astro';
 import { demoEnabled } from '~/lib/demo';
-import { getRepoFiguresOnce } from '~/lib/repo-figures-build';
+import { loadHeaderFooter } from '~/lib/site-content';
+import { markUnavailable } from '~/lib/unavailable';
+import { figures } from 'virtual:repo-figures';
 
-const figures = await getRepoFiguresOnce(openSource.repo);
+const chrome = await loadHeaderFooter(getEmDashEntry, { demoEnabled });
+if (!chrome.ok) markUnavailable(Astro.response);
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 const numberFormat = new Intl.NumberFormat('en');
 const faqJsonLd = {
@@ -28,185 +31,191 @@ const faqJsonLd = {
 };
 ---
 
-<Base
-  title="money-tracker.online: open-source budget tracker"
-  description="Track accounts in any currency, plan budgets, and reach your goals. Open source and self-hosted."
->
-  <SiteHeader />
-  <main id="main">
-    <section
-      aria-labelledby="hero-title"
-      class="mx-auto grid max-w-6xl gap-12 px-6 py-16 md:grid-cols-2 md:items-center md:py-24"
+{
+  chrome.ok ? (
+    <Base
+      title="money-tracker.online: open-source budget tracker"
+      description="Track accounts in any currency, plan budgets, and reach your goals. Open source and self-hosted."
     >
-      <div class="flex flex-col items-start gap-6">
-        <ul class="flex flex-wrap gap-2" aria-label="Highlights">
-          {
-            hero.badges.map((badge) => (
-              <li>
-                <Badge>{badge}</Badge>
-              </li>
-            ))
-          }
-        </ul>
-        <h1
-          id="hero-title"
-          class="font-heading text-balance text-[clamp(2.25rem,6vw,3.5rem)] font-bold leading-[1.05]"
-        >
-          {hero.title}
-        </h1>
-        <p class="max-w-[65ch] text-pretty text-lg text-muted-foreground">{hero.lead}</p>
-        <div class="flex flex-wrap gap-3">
-          <a href={links.signUp} class={buttonVariants({ size: 'lg' })}>Try free</a>
-          <a href={demoEnabled ? links.demo : links.app} class={buttonVariants({ variant: 'outline', size: 'lg' })}>
-            {demoEnabled ? demo.action : 'Open the app'}
-          </a>
-        </div>
-      </div>
-      <HeroPreview />
-    </section>
-
-    {
-      showcase.map((item, index) => (
+      <SiteHeader {...chrome.view.header} />
+      <main id="main">
         <section
-          id={index === 0 ? 'features' : item.id}
-          aria-labelledby={`${item.id}-title`}
-          class={index % 2 === 0 ? 'bg-recessed' : undefined}
+          aria-labelledby="hero-title"
+          class="mx-auto grid max-w-6xl gap-12 px-6 py-16 md:grid-cols-2 md:items-center md:py-24"
         >
-          <div class="mx-auto grid max-w-6xl items-center gap-10 px-6 py-16 md:grid-cols-2 md:gap-14 md:py-24">
-            <div class:list={['flex flex-col items-start gap-4', index % 2 === 1 && 'md:order-2']}>
-              <h2 id={`${item.id}-title`} class="text-balance text-3xl font-bold">
-                {item.title}
-              </h2>
-              <p class="max-w-[65ch] text-pretty text-muted-foreground">{item.text}</p>
+          <div class="flex flex-col items-start gap-6">
+            <ul class="flex flex-wrap gap-2" aria-label="Highlights">
+              {
+                hero.badges.map((badge) => (
+                  <li>
+                    <Badge>{badge}</Badge>
+                  </li>
+                ))
+              }
+            </ul>
+            <h1
+              id="hero-title"
+              class="font-heading text-balance text-[clamp(2.25rem,6vw,3.5rem)] font-bold leading-[1.05]"
+            >
+              {hero.title}
+            </h1>
+            <p class="max-w-[65ch] text-pretty text-lg text-muted-foreground">{hero.lead}</p>
+            <div class="flex flex-wrap gap-3">
+              <a href={links.signUp} class={buttonVariants({ size: 'lg' })}>Try free</a>
+              <a href={demoEnabled ? links.demo : links.app} class={buttonVariants({ variant: 'outline', size: 'lg' })}>
+                {demoEnabled ? demo.action : 'Open the app'}
+              </a>
             </div>
-            <Screenshot name={item.image} alt={item.alt} />
           </div>
+          <HeroPreview />
         </section>
-      ))
-    }
 
-    <section aria-labelledby="features-title" class="bg-recessed">
-      <div class="mx-auto max-w-6xl px-6 py-16 md:py-24">
-        <h2 id="features-title" class="mb-10 text-balance text-3xl font-bold">Everything you need to stay on top.</h2>
-        <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {
-            features.map((feature) => (
-              <li class="flex">
-                <FeatureCard {...feature} />
-              </li>
-            ))
-          }
-        </ul>
-      </div>
-    </section>
-
-    {
-      demoEnabled && (
-        <section aria-labelledby="demo-title">
-          <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
-            <h2 id="demo-title" class="text-balance text-3xl font-bold">
-              {demo.title}
-            </h2>
-            <p class="max-w-[65ch] text-pretty text-muted-foreground">{demo.text}</p>
-            <a href={links.demo} class={buttonVariants({ size: 'lg' })}>
-              {demo.action}
-            </a>
-          </div>
-        </section>
-      )
-    }
-
-    <section aria-labelledby="mcp-title" class="mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-16 md:py-24">
-      <Badge variant="warning">{mcp.status}</Badge>
-      <h2 id="mcp-title" class="text-balance text-3xl font-bold">{mcp.title}</h2>
-      <p class="max-w-[65ch] text-pretty text-muted-foreground">{mcp.text}</p>
-    </section>
-
-    <section aria-labelledby="oss-title" class="bg-recessed">
-      <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
-        <h2 id="oss-title" class="text-balance text-3xl font-bold">{openSource.title}</h2>
-        <p class="max-w-[65ch] text-pretty text-muted-foreground">{openSource.text}</p>
-        <dl class="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3 lg:grid-cols-6" aria-label="Repository figures">
-          <div>
-            <dt class="text-sm text-muted-foreground">License</dt>
-            <dd class="font-medium">{openSource.license}</dd>
-          </div>
-          {
-            figures && (
-              <>
-                <div>
-                  <dt class="text-sm text-muted-foreground">Last commit</dt>
-                  <dd class="font-medium">
-                    <time datetime={figures.lastCommitDate}>{dateFormat.format(new Date(figures.lastCommitDate))}</time>
-                  </dd>
-                </div>
-                <div>
-                  <dt class="text-sm text-muted-foreground">Commits</dt>
-                  <dd class="font-medium">{numberFormat.format(figures.commitCount)}</dd>
-                </div>
-                {figures.community && (
-                  <>
-                    <div>
-                      <dt class="text-sm text-muted-foreground">Stars</dt>
-                      <dd class="font-medium">{numberFormat.format(figures.community.stars)}</dd>
-                    </div>
-                    <div>
-                      <dt class="text-sm text-muted-foreground">Forks</dt>
-                      <dd class="font-medium">{numberFormat.format(figures.community.forks)}</dd>
-                    </div>
-                    {figures.community.contributors !== undefined && (
-                      <div>
-                        <dt class="text-sm text-muted-foreground">Contributors</dt>
-                        <dd class="font-medium">{numberFormat.format(figures.community.contributors)}</dd>
-                      </div>
-                    )}
-                  </>
-                )}
-              </>
-            )
-          }
-        </dl>
-        <code class="max-w-full overflow-x-auto rounded-md bg-card px-4 py-3 font-mono text-sm ring ring-border">
-          {openSource.command}
-        </code>
-        <div class="flex flex-wrap gap-3">
-          <a href={links.deploy} class={buttonVariants({ size: 'lg' })}>Deploy to Cloudflare</a>
-          <a href={links.github} class={buttonVariants({ variant: 'outline', size: 'lg' })}>View on GitHub</a>
-        </div>
-      </div>
-    </section>
-
-    <section id="faq" aria-labelledby="faq-title" class="mx-auto max-w-3xl px-6 py-16 md:py-24">
-      <h2 id="faq-title" class="mb-8 text-balance text-3xl font-bold">Questions, answered.</h2>
-      <div class="border-t">
         {
-          faq.map(({ question, answer }) => (
-            <details class="group border-b">
-              <summary class="flex min-h-11 cursor-pointer list-none items-start justify-between gap-4 rounded-md py-3 text-left text-base font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
-                {question}
-                <ChevronDown
-                  className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-              <p class="max-w-[65ch] pb-4 text-pretty text-muted-foreground">{answer}</p>
-            </details>
+          showcase.map((item, index) => (
+            <section
+              id={index === 0 ? 'features' : item.id}
+              aria-labelledby={`${item.id}-title`}
+              class={index % 2 === 0 ? 'bg-recessed' : undefined}
+            >
+              <div class="mx-auto grid max-w-6xl items-center gap-10 px-6 py-16 md:grid-cols-2 md:gap-14 md:py-24">
+                <div class:list={['flex flex-col items-start gap-4', index % 2 === 1 && 'md:order-2']}>
+                  <h2 id={`${item.id}-title`} class="text-balance text-3xl font-bold">
+                    {item.title}
+                  </h2>
+                  <p class="max-w-[65ch] text-pretty text-muted-foreground">{item.text}</p>
+                </div>
+                <Screenshot name={item.image} alt={item.alt} />
+              </div>
+            </section>
           ))
         }
-      </div>
-    </section>
-    <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
 
-    <section aria-labelledby="cta-title">
-      <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
-        <h2 id="cta-title" class="text-balance text-3xl font-bold">{finalCta.title}</h2>
-        <p class="max-w-[65ch] text-pretty text-muted-foreground">{finalCta.text}</p>
-        <div class="flex flex-wrap gap-3">
-          <a href={links.signUp} class={buttonVariants({ size: 'lg' })}>Try free</a>
-          <a href={links.github} class={buttonVariants({ variant: 'outline', size: 'lg' })}>View on GitHub</a>
-        </div>
-      </div>
-    </section>
-  </main>
-  <SiteFooter />
-</Base>
+        <section aria-labelledby="features-title" class="bg-recessed">
+          <div class="mx-auto max-w-6xl px-6 py-16 md:py-24">
+            <h2 id="features-title" class="mb-10 text-balance text-3xl font-bold">Everything you need to stay on top.</h2>
+            <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {
+                features.map((feature) => (
+                  <li class="flex">
+                    <FeatureCard {...feature} />
+                  </li>
+                ))
+              }
+            </ul>
+          </div>
+        </section>
+
+        {
+          demoEnabled && (
+            <section aria-labelledby="demo-title">
+              <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
+                <h2 id="demo-title" class="text-balance text-3xl font-bold">
+                  {demo.title}
+                </h2>
+                <p class="max-w-[65ch] text-pretty text-muted-foreground">{demo.text}</p>
+                <a href={links.demo} class={buttonVariants({ size: 'lg' })}>
+                  {demo.action}
+                </a>
+              </div>
+            </section>
+          )
+        }
+
+        <section aria-labelledby="mcp-title" class="mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-16 md:py-24">
+          <Badge variant="warning">{mcp.status}</Badge>
+          <h2 id="mcp-title" class="text-balance text-3xl font-bold">{mcp.title}</h2>
+          <p class="max-w-[65ch] text-pretty text-muted-foreground">{mcp.text}</p>
+        </section>
+
+        <section aria-labelledby="oss-title" class="bg-recessed">
+          <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
+            <h2 id="oss-title" class="text-balance text-3xl font-bold">{openSource.title}</h2>
+            <p class="max-w-[65ch] text-pretty text-muted-foreground">{openSource.text}</p>
+            <dl class="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3 lg:grid-cols-6" aria-label="Repository figures">
+              <div>
+                <dt class="text-sm text-muted-foreground">License</dt>
+                <dd class="font-medium">{openSource.license}</dd>
+              </div>
+              {
+                figures && (
+                  <>
+                    <div>
+                      <dt class="text-sm text-muted-foreground">Last commit</dt>
+                      <dd class="font-medium">
+                        <time datetime={figures.lastCommitDate}>{dateFormat.format(new Date(figures.lastCommitDate))}</time>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-sm text-muted-foreground">Commits</dt>
+                      <dd class="font-medium">{numberFormat.format(figures.commitCount)}</dd>
+                    </div>
+                    {figures.community && (
+                      <>
+                        <div>
+                          <dt class="text-sm text-muted-foreground">Stars</dt>
+                          <dd class="font-medium">{numberFormat.format(figures.community.stars)}</dd>
+                        </div>
+                        <div>
+                          <dt class="text-sm text-muted-foreground">Forks</dt>
+                          <dd class="font-medium">{numberFormat.format(figures.community.forks)}</dd>
+                        </div>
+                        {figures.community.contributors !== undefined && (
+                          <div>
+                            <dt class="text-sm text-muted-foreground">Contributors</dt>
+                            <dd class="font-medium">{numberFormat.format(figures.community.contributors)}</dd>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </>
+                )
+              }
+            </dl>
+            <code class="max-w-full overflow-x-auto rounded-md bg-card px-4 py-3 font-mono text-sm ring ring-border">
+              {openSource.command}
+            </code>
+            <div class="flex flex-wrap gap-3">
+              <a href={links.deploy} class={buttonVariants({ size: 'lg' })}>Deploy to Cloudflare</a>
+              <a href={links.github} class={buttonVariants({ variant: 'outline', size: 'lg' })}>View on GitHub</a>
+            </div>
+          </div>
+        </section>
+
+        <section id="faq" aria-labelledby="faq-title" class="mx-auto max-w-3xl px-6 py-16 md:py-24">
+          <h2 id="faq-title" class="mb-8 text-balance text-3xl font-bold">Questions, answered.</h2>
+          <div class="border-t">
+            {
+              faq.map(({ question, answer }) => (
+                <details class="group border-b">
+                  <summary class="flex min-h-11 cursor-pointer list-none items-start justify-between gap-4 rounded-md py-3 text-left text-base font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                    {question}
+                    <ChevronDown
+                      className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <p class="max-w-[65ch] pb-4 text-pretty text-muted-foreground">{answer}</p>
+                </details>
+              ))
+            }
+          </div>
+        </section>
+        <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
+
+        <section aria-labelledby="cta-title">
+          <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
+            <h2 id="cta-title" class="text-balance text-3xl font-bold">{finalCta.title}</h2>
+            <p class="max-w-[65ch] text-pretty text-muted-foreground">{finalCta.text}</p>
+            <div class="flex flex-wrap gap-3">
+              <a href={links.signUp} class={buttonVariants({ size: 'lg' })}>Try free</a>
+              <a href={links.github} class={buttonVariants({ variant: 'outline', size: 'lg' })}>View on GitHub</a>
+            </div>
+          </div>
+        </section>
+      </main>
+      <SiteFooter columns={chrome.view.footer} />
+    </Base>
+  ) : (
+    <Unavailable />
+  )
+}

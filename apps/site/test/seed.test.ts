@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { buildSeed } from '../seed/build';
+import { loadHeaderFooter } from '../src/lib/site-content';
 
 const committed = JSON.parse(readFileSync(new URL('../seed/seed.json', import.meta.url), 'utf8'));
 
@@ -45,6 +46,73 @@ describe('starting content', () => {
       ['terms', 'published'],
     ]);
     expect(seed.settings).toEqual({ staging: true });
+  });
+
+  it('declares the settings with drafts, revisions, preview and scheduling, and without search', () => {
+    const settings = buildSeed().collections?.find(({ slug }) => slug === 'settings');
+    expect(settings?.supports).toEqual(['drafts', 'revisions', 'preview', 'scheduling']);
+    expect(settings?.urlPattern).toBe('/');
+    expect(settings?.fields.some(({ searchable, required }) => searchable || required)).toBe(false);
+    expect(settings?.fields.filter(({ type }) => type === 'url').map(({ slug }) => slug)).toEqual([
+      'app_url',
+      'docs_url',
+      'deploy_url',
+    ]);
+  });
+
+  it('words the header and footer in one published entry, with a value for every field', async () => {
+    const seed = buildSeed();
+    const [entry, ...others] = seed.content?.settings ?? [];
+    expect(others).toEqual([]);
+    expect([entry?.slug, entry?.status]).toEqual(['site', 'published']);
+    const fields = seed.collections?.find(({ slug }) => slug === 'settings')?.fields ?? [];
+    expect(Object.keys(entry?.data ?? {})).toEqual(fields.map(({ slug }) => slug));
+
+    const loaded = await loadHeaderFooter(async () => ({ entry: { data: entry?.data } }), { demoEnabled: true });
+    const view = loaded.ok ? loaded.view : undefined;
+    const app = 'https://app.money-tracker.online';
+    const repository = 'https://github.com/design4pro/money-tracker.online';
+    const docs = `${repository}#readme`;
+    const deploy = `https://deploy.workers.cloudflare.com/?url=${repository}`;
+    const pairs = (links: { label: string; href: string }[]) => links.map(({ label, href }) => [label, href]);
+    expect(pairs(view?.header.links ?? [])).toEqual([
+      ['GitHub', repository],
+      ['Docs', docs],
+    ]);
+    expect(view?.header.app).toEqual({ label: 'Open the app', href: app });
+    expect(view?.footer.map(({ title, links }) => [title, pairs(links)])).toEqual([
+      [
+        'Product',
+        [
+          ['Features', '/#features'],
+          ['FAQ', '/#faq'],
+          ['Open the app', app],
+          ['Live demo', `${app}/demo`],
+        ],
+      ],
+      [
+        'Resources',
+        [
+          ['Docs', docs],
+          ['GitHub', repository],
+          ['Deploy to Cloudflare', deploy],
+        ],
+      ],
+      [
+        'Source',
+        [
+          ['Source code', repository],
+          ['License AGPL-3.0', `${repository}/blob/main/LICENSE`],
+        ],
+      ],
+      [
+        'Legal',
+        [
+          ['Privacy Policy', '/privacy'],
+          ['Terms of Service', '/terms'],
+        ],
+      ],
+    ]);
   });
 
   it('keeps the placeholders as written, with no escapes', () => {

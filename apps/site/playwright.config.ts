@@ -20,10 +20,12 @@ export default defineConfig({
       name: 'site',
       // `scripts/e2e.mjs` runs both builds. `home.spec.ts` describes the home page without the demo.
       testMatch:
-        process.env.PUBLIC_DEMO_ENABLED === 'true' ? ['cms.spec.ts', 'demo.spec.ts', 'legal.spec.ts'] : '**/*.spec.ts',
-      testIgnore: 'unpublished.spec.ts',
+        process.env.PUBLIC_DEMO_ENABLED === 'true'
+          ? ['cms.spec.ts', 'demo.spec.ts', 'header-footer.spec.ts', 'legal.spec.ts']
+          : '**/*.spec.ts',
+      testIgnore: 'editing.spec.ts',
     },
-    { name: 'unpublished', testMatch: 'unpublished.spec.ts', dependencies: ['site'] },
+    { name: 'editing', testMatch: 'editing.spec.ts', dependencies: ['site'] },
   ],
   use: {
     baseURL: `http://localhost:${PORT}`,
@@ -35,7 +37,8 @@ export default defineConfig({
     // Every run starts from an empty local database; the global setup seeds it. The wipe is here because Playwright
     // starts the server before the global setup. A reused server keeps its database.
     command: `node scripts/wipe-local-state.mjs && pnpm exec astro dev --port ${PORT} --ignore-lock`,
-    url: `http://localhost:${PORT}/`,
+    // A static file: the pages answer 503 until the global setup has seeded the database.
+    url: `http://localhost:${PORT}/favicon.svg`,
     // Fails on a busy port unless E2E_REUSE_SERVER=1 (local only) allows a server the caller started itself.
     reuseExistingServer: reuseE2EServer(),
     timeout: 120_000,

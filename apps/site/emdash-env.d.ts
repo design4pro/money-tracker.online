@@ -20,8 +20,42 @@ export interface Legal {
   terms?: Record<string, TaxonomyTerm[]>;
 }
 
+export interface Setting {
+  id: string;
+  slug: string | null;
+  status: string;
+  header_github?: string;
+  header_docs?: string;
+  header_app?: string;
+  footer_product_title?: string;
+  footer_features?: string;
+  footer_faq?: string;
+  footer_app?: string;
+  footer_demo?: string;
+  footer_resources_title?: string;
+  footer_docs?: string;
+  footer_github?: string;
+  footer_deploy?: string;
+  footer_source_title?: string;
+  footer_source_code?: string;
+  footer_license?: string;
+  footer_legal_title?: string;
+  footer_privacy?: string;
+  footer_terms?: string;
+  app_url?: string;
+  docs_url?: string;
+  deploy_url?: string;
+  createdAt: Date;
+  updatedAt: Date;
+  publishedAt: Date | null;
+  byline?: BylineSummary | null;
+  bylines?: ContentBylineCredit[];
+  terms?: Record<string, TaxonomyTerm[]>;
+}
+
 declare module "emdash" {
   interface EmDashCollections {
     legal: Legal;
+    settings: Setting;
   }
 }
