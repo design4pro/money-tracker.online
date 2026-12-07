@@ -244,9 +244,16 @@ The product users sign in to at app.money-tracker.online.
 The site's Privacy Policy and Terms of Service: the commitments the operator makes to users.
 
 **Site content**:
-The words, links and pictures the site shows: the home page and the legal pages. The site's layout and behaviour are
-not site content. The real site content is what production shows; an editor changes it there, without a release. The
-site content on staging is for trying changes and is never copied to production.
+The words, links and choice of pictures the site shows: the home page and the legal pages. The site's layout and
+behaviour, its sections, the screenshots themselves and the links the code depends on (sign-up, demo, repository,
+licence) are not site content. The real site content is what production shows; an editor changes it there, without a
+release. The site content on staging is for trying changes and is never copied to production.
+
+**Section**:
+One fixed part of the home page, such as the hero, the feature cards or the FAQ. The sections and their order are part
+of the site, not site content: an editor changes a section's words and lists, never which sections exist or where they
+stand.
+_Avoid_: Block (EmDash's name for a freely placed piece of a page)
 
 **Editor**:
 A person allowed to change site content. Today there is one: the project owner.
@@ -255,10 +262,12 @@ _Avoid_: Admin, author (role names inside the content management system)
 **Starting content**:
 The site content a new, empty copy of the site begins with, before an editor changes anything. Local copies, tests and
 a freshly created staging or production site start from it.
+It does not follow edits made in production.
 _Avoid_: Seed (for the content itself; the seed is the file that carries it)
 
 **Launch**:
-The moment the site opens to the public. Until then only the operator's team can reach the production site.
+The moment the site opens to the public and to search engines. Until then only the operator's team can reach the
+production site. Staging never opens to search engines.
 _Avoid_: Go live (EmDash's name for its own search-engine switch)
 
 **Staging**:

@@ -9,7 +9,7 @@ Slug: `site-emdash`. Branch: `feat/site-emdash`. Research: `docs/research/emdash
 
 ## Decisions
 
-- **EmDash manages site content.** From the owner's words above, not a recommendation. ADR-0008.
+- **EmDash manages site content.** From the owner's words above, not a recommendation. ADR-0009.
 - **Scope: the home page, the Privacy Policy and the Terms of Service all move to EmDash.** (auto-accepted, round 1 Q1)
 - **Release PR #208 may go out as it is.** The legal placeholders are filled before the production Access application
   on the whole site is removed (Launch). (auto-accepted, round 1 Q2)
@@ -31,6 +31,27 @@ Slug: `site-emdash`. Branch: `feat/site-emdash`. Research: `docs/research/emdash
   `migrations: auto`, GitHub figures fetched at build time, an uncached error page on a database failure, separate
   deploy allowlists per Worker, e2e seeding the starting content into a fresh database. (auto-accepted, shown to the
   owner as pending in round 1)
+- **The home page is a fixed set of sections in a fixed order.** Sections live in code; an editor changes their text
+  and their lists (features, FAQ, showcase) but cannot add, remove or reorder sections. Hard to reverse. (round 2 Q1,
+  accepted by the owner)
+- **Screenshots stay generated in the repo; the CMS only picks one by name.** (auto-accepted, round 2 Q2)
+- **The sign-up, demo, repository and license links stay in code.** Their labels, and every other link, are site
+  content. (auto-accepted, round 2 Q3)
+- **The starting content does not follow production edits.** (auto-accepted, round 2 Q4)
+- **No automated check of the live text.** Tests check only the starting content. When a code change makes the privacy
+  policy wrong, the PR says so and the owner updates production. (round 2 Q5, accepted by the owner)
+- **Page revisions are on, and Cloudflare's 30-day D1 restore is the only backup.** The legal text has no git history.
+  (round 2 Q6, accepted by the owner)
+- **The privacy policy says the site sets no cookies "for visitors".** No section on editor accounts. (auto-accepted,
+  round 2 Q7)
+- **Staging never selects "Go live"; production selects it at Launch.** (auto-accepted, round 2 Q8)
+- **Each environment's admin Access rule allows exactly one email address**, the one on the old staging CMS rule, not
+  the `design4.pro` domain. (round 2 Q9, accepted by the owner)
+
+## Notes for the setup work
+
+- Read the allowed email address from the Access application "Money Tracker Staging CMS"
+  (`staging.money-tracker.online/_emdash`) **before** that application is deleted; both new admin rules use it.
 
 ## Facts settled from the repo and the account (no question needed)
 
@@ -119,12 +140,44 @@ Owner's answer to the five put to them (3, 4, 5, 6, 9), verbatim: "accept all".
 8. Search engines: staging never goes live in EmDash; production goes live at Launch.
 9. The Access rules allow one email address.
 
+Owner's answer to the four put to them (1, 5, 6, 9), verbatim: "accept all". Q2, Q3, Q4, Q7 and Q8 were
+auto-accepted.
+
+## Facts settled after round 2
+
+- **Code constants behind the legal text exist.** `DEMO_LIFETIME_MS` (`packages/auth/src/demo.ts`, 4 hours),
+  `TRASH_RETENTION_DAYS` (`apps/api/src/lib/purge-trash.ts`, 30), `SIDEBAR_COOKIE` = `mt_sidebar`
+  (`apps/web/src/lib/sidebar-state.ts`), `sidebar_state` (`apps/web/src/components/ui/sidebar.tsx`, not exported). The
+  e2e checks in `legal.spec.ts` and `demo.spec.ts` ("resets after 4 hours") repeat these as literals, so today they
+  catch edits to the text, not code changes.
+- **The release PR body lists commits only** (`.github/scripts/release-pr.mjs`); nothing carries a note from a merged
+  PR to the release.
+- **Text hard-coded outside `home.ts` today:** section headings ("Everything you need to stay on top.", "Questions,
+  answered."), button labels ("Try free", "Open the app", "Deploy to Cloudflare", "View on GitHub"), header links,
+  repository-figure labels, the footer line "Licensed under AGPL-3.0. Built on Cloudflare.", page titles and
+  descriptions (`index.astro`, `privacy.astro`, `terms.astro`), and the hero preview's sample transactions
+  (`HeroPreview.tsx`).
+- **The footer's Source column is the AGPL section 13 link to the source** (comment in `SiteFooter.astro`).
+- **Screenshot names the code knows:** `overview`, `spending`. **Feature icons:** `globe`, `wallet`, `target`, `repeat`.
+- **FAQ answers feed the FAQPage JSON-LD as plain text.** EmDash repeaters cannot hold rich text (research, section 5).
+
+## Round 3 (asked 2026-12-07)
+
+1. Home page fields, per section.
+2. Header and footer: fixed link slots, editable labels.
+3. Legal page fields.
+4. Where the starting content is written: readable files converted into the seed file.
+5. A unit test ties the starting text to code constants; the e2e literals go.
+6. A `site-content` label carries the production reminder into the release PR.
+
 Answers: pending.
 
-## Open frontier after round 2
+## Spec defaults added after round 2
 
-Depends on round 2: the exact field list per home section (follows Q1 to Q3), and whether the legal-text assertions
-leave `legal.spec.ts` (follows Q5).
+- The `#features` anchor stays on the first showcase section; with no showcase item it moves to the feature cards.
+  Section ids come from the position, not from content.
+- The page title suffix " | money-tracker.online" on the legal pages stays in code.
+- The FAQPage JSON-LD is built from the FAQ fields.
 
 ## Rejected options
 
@@ -134,3 +187,8 @@ leave `legal.spec.ts` (follows Q5).
 - Workers Cache with tag purges (round 1 Q7).
 - MCP endpoint, plugins, co-editing (round 1 Q8).
 - Two PRs (round 1 Q9).
+- Free page composition from blocks, where an editor adds and reorders sections (round 2 Q1).
+- Uploading screenshots as media (round 2 Q2).
+- A post-deploy check of the live text (round 2 Q5).
+- A scheduled backup job beyond D1's 30-day restore (round 2 Q6).
+- Allowing the whole `design4.pro` domain into the admin (round 2 Q9).
