@@ -54,9 +54,9 @@ function converterWith(baseCode: string | null, decimals: number, find: FindQuot
  * currency's decimals. Quotes are looked up once per currency and day, so converting a long history stays cheap.
  * Without a base currency the amount is returned as it is; without a stored quote the result is `null`.
  */
-export async function refConverter(db: Db, userId: string) {
+export async function refConverter(db: Db, userId: string, isDemo?: boolean) {
   const { baseCode, decimals } = await baseCurrency(db, userId);
-  const scope = await rateScope(db, userId);
+  const scope = await rateScope(db, userId, isDemo);
   return converterWith(baseCode, decimals, (base, quote, day) => findRate(db, base, quote, day, scope));
 }
 
@@ -64,15 +64,18 @@ export async function refConverter(db: Db, userId: string) {
  * Like `refConverter`, for converting many amounts in `currencyCodes`: every needed quote is loaded up front, one
  * query per currency, so the number of D1 calls does not depend on how many days are converted.
  */
-export async function refConverterFor(db: Db, userId: string, currencyCodes: Iterable<string>) {
+export async function refConverterFor(db: Db, userId: string, currencyCodes: Iterable<string>, isDemo?: boolean) {
   const { baseCode, decimals } = await baseCurrency(db, userId);
   if (!baseCode) return converterWith(null, decimals, async () => null);
-  return refConverterInBase(db, { baseCode, decimals }, currencyCodes, await rateScope(db, userId));
+  return refConverterInBase(db, { baseCode, decimals }, currencyCodes, await rateScope(db, userId, isDemo));
 }
 
-/** Fixture quotes are visible to demo accounts only. */
-async function rateScope(db: Db, userId: string): Promise<RateScope> {
-  return { includeSample: await isDemoUserId(db, userId) };
+/**
+ * Fixture quotes are visible to demo accounts only. A caller that has the session passes `isDemo`; without it the
+ * account is looked up.
+ */
+async function rateScope(db: Db, userId: string, isDemo?: boolean): Promise<RateScope> {
+  return { includeSample: isDemo ?? (await isDemoUserId(db, userId)) };
 }
 
 /** Like `refConverterFor` for a base currency that is given instead of read from the user's settings. */

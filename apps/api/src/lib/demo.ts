@@ -61,7 +61,8 @@ export async function sweepExpiredDemos(env: Bindings, now = new Date()): Promis
   const expired = await getDb(env.DB)
     .select({ id: u.id, email: u.email })
     .from(u)
-    .where(lt(u.demoExpiresAt, new Date(now.getTime() - SWEEP_GRACE_MS)));
+    .where(lt(u.demoExpiresAt, new Date(now.getTime() - SWEEP_GRACE_MS)))
+    .orderBy(u.demoExpiresAt);
   let removed = 0;
   for (const { id, email } of expired) {
     try {
