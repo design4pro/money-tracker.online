@@ -67,8 +67,15 @@ export async function categoryIds(client: Api): Promise<Record<string, string>> 
   return Object.fromEntries(categories.map((category) => [category.name, category.id]));
 }
 
+/** Saves the base currency and waits until the background revalue has ended. */
 export async function setBaseCurrency(client: Api, code = 'USD'): Promise<void> {
   await client.send('PUT', '/api/settings', { baseCurrencyCode: code });
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const { baseCurrencyChange } = await client.get<{ baseCurrencyChange: { state: string } | null }>('/api/settings');
+    if (baseCurrencyChange?.state !== 'running') return;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`The base currency change to ${code} did not finish`);
 }
 
 /** Adds a USD account of the "general" type unless `extra` says otherwise, and returns its id. */
@@ -116,4 +123,13 @@ export async function seedAssignedFood(
   const { id } = await client.send('POST', '/api/budget/lines', { name: 'Food', categoryIds: [] });
   const { month } = await client.get<{ month: string }>('/api/budget');
   await client.send('PUT', `/api/budget/lines/${id}/assignments/${month}`, { amount });
+}
+
+/**
+ * Fills the signed-in user's empty ledger with the sample data: 4 accounts, 36 months of transactions, a budget,
+ * goals and recurring payments, so every dashboard widget shows something. Goes through `/api/dev/sample-data`, which
+ * needs `ENABLE_DEV_SEED=true` in `apps/api/.dev.vars` (the example file has it) and answers 404 off localhost.
+ */
+export async function seedSampleData(owner: Page | BrowserContext, seed = 1): Promise<void> {
+  await api(owner).send('POST', '/api/dev/sample-data', { seed });
 }

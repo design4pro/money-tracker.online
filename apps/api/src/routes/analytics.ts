@@ -4,11 +4,12 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
-import { MONTH_PATTERN, monthBounds, type MonthFlowDto, type OverviewDto } from '@mt/shared';
+import { MONTH_PATTERN, monthBounds, monthsEndingAt, type MonthFlowDto, type OverviewDto } from '@mt/shared';
 
 import type { AppEnv } from '../env';
+import { netByCategory } from '../lib/category-spending';
 import { getDb } from '../lib/db';
-import { netWorthAt } from '../lib/net-worth';
+import { dailyNetWorth, netWorthAt } from '../lib/net-worth';
 import { countedTransactions } from '../lib/stats';
 import { validate } from '../lib/validation';
 
@@ -25,15 +26,6 @@ const query = z.object({
 /** `YYYY-MM` of the time, in UTC like the month boundaries. */
 const monthOf = (time: Date) => time.toISOString().slice(0, 7);
 
-/** The `count` months ending at `month`, oldest first. */
-function monthsEndingAt(month: string, count: number): string[] {
-  const [year, mon] = month.split('-').map(Number) as [number, number];
-  return Array.from({ length: count }, (_, i) => {
-    const index = year * 12 + (mon - 1) - (count - 1 - i);
-    return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
-  });
-}
-
 export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', validate('query', query), async (c) => {
   const db = getDb(c.env.DB);
   const userId = c.get('userId');
@@ -44,14 +36,17 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
 
   const [settings, accounts, rows, history] = await Promise.all([
     db
-      .select({ code: schema.userSettings.baseCurrencyCode })
+      .select({
+        code: schema.userSettings.baseCurrencyCode,
+        subtractCreditLimits: schema.userSettings.includeCreditLimitInStats,
+      })
       .from(schema.userSettings)
       .where(eq(schema.userSettings.userId, userId)),
     db
       .select({
         id: schema.accounts.id,
-        balance: schema.accounts.refCurrentBalance,
         refInitialBalance: schema.accounts.refInitialBalance,
+        refCreditLimit: schema.accounts.refCreditLimit,
         createdAt: schema.accounts.createdAt,
       })
       .from(schema.accounts)
@@ -63,26 +58,25 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
       .innerJoin(schema.accounts, eq(schema.accounts.id, schema.balances.accountId))
       .where(and(eq(schema.accounts.userId, userId), eq(schema.accounts.excludeFromStats, false))),
   ]);
-  // The last day of each trend month, to read the balance history at.
-  const monthEnds = trendMonths.map((m) => new Date(monthBounds(m).end.getTime() - 1).toISOString().slice(0, 10));
-  const worth = netWorthAt(accounts, history, monthEnds);
+  // The last day of each trend month, to read the balance history at; a month still running ends today.
+  const today = new Date().toISOString().slice(0, 10);
+  const monthEnds = trendMonths.map((m) => {
+    const lastDay = new Date(monthBounds(m).end.getTime() - 1).toISOString().slice(0, 10);
+    return lastDay < today ? lastDay : today;
+  });
+  const subtractCreditLimits = settings[0]?.subtractCreditLimits ?? false;
+  const worth = netWorthAt(accounts, history, monthEnds, subtractCreditLimits);
 
   const flow = new Map<string, { income: Big; expense: Big }>(
     trendMonths.map((m) => [m, { income: new Big(0), expense: new Big(0) }]),
   );
-  const byCategory = new Map<string | null, Big>();
   for (const row of rows) {
     const bucket = flow.get(monthOf(row.time))!;
     const amount = new Big(row.refAmount);
     if (row.type === 'income') bucket.income = bucket.income.plus(amount);
     else bucket.expense = bucket.expense.plus(amount);
-    // Income only offsets spending as a refund in a category; income without a category (a salary) is not one.
-    const refundWithoutCategory = row.type === 'income' && row.categoryId === null;
-    if (monthOf(row.time) === month && !refundWithoutCategory) {
-      const signed = row.type === 'expense' ? amount : amount.times(-1);
-      byCategory.set(row.categoryId, (byCategory.get(row.categoryId) ?? new Big(0)).plus(signed));
-    }
   }
+  const byCategory = netByCategory(rows.filter((row) => monthOf(row.time) === month));
 
   const toDto = (m: string): MonthFlowDto => {
     const { income, expense } = flow.get(m)!;
@@ -91,7 +85,7 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
   const body: OverviewDto = {
     month,
     currencyCode: settings[0]?.code ?? null,
-    netWorth: accounts.reduce((sum, a) => sum.plus(a.balance), new Big(0)).toFixed(),
+    netWorth: dailyNetWorth(accounts, history, today, today, subtractCreditLimits).days[0]!.balance,
     totals: toDto(month),
     byCategory: [...byCategory]
       .filter(([, amount]) => amount.gt(0))

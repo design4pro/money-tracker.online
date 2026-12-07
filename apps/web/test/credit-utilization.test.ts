@@ -101,3 +101,43 @@ describe('creditTotal', () => {
     expect(creditTotal([])).toEqual({ used: '0', limit: '0', available: '0', share: null, over: false });
   });
 });
+
+describe('credit utilization with credit limits subtracted', () => {
+  it('reads a positive balance as the credit still available, so used is the limit less the balance', () => {
+    expect(creditUsed('400', '1000')).toBe('600');
+    expect(creditUsed('1000', '1000')).toBe('0');
+    expect(creditUsed('-200', '1000')).toBe('1200');
+    expect(creditUsed('0.1', '0.3')).toBe('0.2');
+    // More available than the limit is not a negative use.
+    expect(creditUsed('1500', '1000')).toBe('0');
+  });
+
+  it('builds rows from the limit less the balance, and totals in the base currency', () => {
+    const rows = creditRows(
+      [
+        account('Card', { currentBalance: '400', refCurrentBalance: '400', creditLimit: '1000' }),
+        account('Euro card', {
+          currencyCode: 'EUR',
+          currentBalance: '50',
+          refCurrentBalance: '215',
+          creditLimit: '200',
+          refCreditLimit: '860',
+        }),
+        account('Over', { currentBalance: '-120', refCurrentBalance: '-120', creditLimit: '1000' }),
+      ],
+      true,
+    );
+    expect(rows.map((r) => [r.account.name, r.used, r.available, r.share, r.over])).toEqual([
+      ['Over', '1120', '-120', 112, true],
+      ['Euro card', '150', '50', 75, false],
+      ['Card', '600', '400', 60, false],
+    ]);
+    expect(creditTotal(rows, true)).toEqual({
+      used: '2365',
+      limit: '2860',
+      available: '495',
+      share: 82.7,
+      over: false,
+    });
+  });
+});

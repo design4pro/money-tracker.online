@@ -122,7 +122,7 @@ shadcn components to add (web): `select`, `switch`, `tabs`, `collapsible` (accou
 
 4. `feat/analytics-balance-history`: endpoint on top of the `balances` table (D1) → Balance trend widget.
 5. `feat/analytics-category-monthly`: by category with the previous period + monthly series → donut comparison and Watchlist.
-6. `feat/user-preferences`: D1 migration (JSON in `user_settings`) + `GET/PUT /settings/preferences` with a zod schema in `@mt/shared`.
+6. `feat/user-preferences`: D1 migration (JSON in `user_settings`) + `GET/PATCH /settings/preferences` with a zod schema in `@mt/shared`.
 7. `feat/dashboard-customize`: Sheet with the widget list, on/off, order; saved in preferences.
 8. `feat/fire-widget` (FIRE formulas as a spec from `frontend/src/composable/fire/*`, new code, AGPL notice). Tax rate only on the owner's request.
 

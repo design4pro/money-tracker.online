@@ -41,6 +41,8 @@ export interface TransactionDto {
   time: string;
   note: string | null;
   isPlanned: boolean;
+  /** The row moves the balance but is left out of statistics. */
+  excludeFromStats: boolean;
   /** Both legs of a transfer share it; such rows are changed through `/transfers/:transferId`. */
   transferId: string | null;
   /** On a transfer leg, the currency of the other leg; null on other transactions. Sent by the transaction list. */
@@ -157,7 +159,10 @@ export interface MonthFlowDto {
 export interface OverviewDto {
   month: string;
   currencyCode: string | null;
-  /** Sum of the base-currency balances of accounts that are not excluded from statistics. */
+  /**
+   * Net worth today: the base-currency balance history at the end of today (UTC), summed over the accounts counted
+   * in statistics. A real transaction dated later counts from its day.
+   */
   netWorth: string;
   totals: MonthFlowDto;
   /** Net spending (expenses minus refunds) per category in the month, largest first; positive amounts only. */
@@ -215,6 +220,8 @@ export interface SessionUserDto {
   id: string;
   name: string;
   email: string;
+  /** ISO timestamp at which a demo account is removed; absent or null for a real account. */
+  demoExpiresAt?: string | null;
 }
 
 export interface CategoryDto {
@@ -234,10 +241,27 @@ export interface AuthFeaturesDto {
   github: boolean;
 }
 
+/** Progress of a base currency change; `done` stays until the next change. Revalued one account at a time. */
+export interface BaseCurrencyChangeDto {
+  state: 'running' | 'failed' | 'done';
+  baseCurrencyCode: string;
+  /** ISO timestamp; the code and this identify the change. */
+  startedAt: string;
+  accountsDone: number;
+  accountsTotal: number;
+  /** Values without an exchange rate, which keep their old base-currency value. */
+  skipped: number;
+  error?: 'revalue_failed';
+}
+
 export interface SettingsDto {
   baseCurrencyCode: string | null;
+  /** The newest base currency change, or null when the user has never had one. */
+  baseCurrencyChange: BaseCurrencyChangeDto | null;
   /** Currencies the user works with; empty means every currency is offered. */
   currencyCodes: string[];
+  /** Whether balances, net worth and credit utilization subtract each account's credit limit (own funds). */
+  includeCreditLimitInStats: boolean;
 }
 
 export * from './category-tree';
@@ -246,5 +270,8 @@ export * from './accounts';
 export * from './budgets';
 export * from './recurrence';
 export * from './csv';
+export * from './list-summary';
 // Types only: the zod schema lives behind `@mt/shared/transfers`, so the web bundle does not pull in zod.
 export type { TransferDto, UpdateTransferBody } from './transfers';
+export type { CategoryMonthlyDto, CategorySpendingDto, SpendingByCategoryDto } from './category-spending';
+export type { BalanceHistoryDto } from './balance-history';

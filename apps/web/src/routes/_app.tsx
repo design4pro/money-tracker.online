@@ -2,8 +2,10 @@ import { createFileRoute, Outlet, redirect, type ErrorComponentProps } from '@ta
 import { Plus } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { AppSidebar } from '~/components/app-sidebar';
+import { BaseCurrencyChangeAlert, BaseCurrencyChangeProvider } from '~/components/base-currency-change';
 import { BottomNav } from '~/components/bottom-nav';
 import { CommandPalette } from '~/components/command-palette';
+import { DemoBanner } from '~/components/demo-banner';
 import { HideAmountsProvider } from '~/components/hide-amounts';
 import {
   NewTransactionProvider,
@@ -20,9 +22,15 @@ import { DEFAULT_SIDEBAR_STATE, updateSidebarCookie, type SidebarState } from '~
 import { sidebarWidthCss } from '~/lib/sidebar-width';
 import { getSessionFn, getSettingsFn, listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn } from '~/server/api';
 
+import type { BaseCurrencyChangeDto } from '@mt/shared';
+
 /** The shell's data: what "New transaction" offers, the base currency for the sidebar totals, the sidebar state. */
 interface ShellData extends NewTransactionData {
   baseCurrencyCode: string | null;
+  /** The newest base currency change, for the alert; null when there is none. */
+  baseCurrencyChange: BaseCurrencyChangeDto | null;
+  /** The sidebar's balances are the accounts' own funds: less their credit limits. */
+  includeCreditLimit: boolean;
   sidebarState: SidebarState;
 }
 
@@ -52,18 +60,22 @@ export const Route = createFileRoute('/_app')({
     return { user };
   },
   loader: async (): Promise<ShellData> => {
-    const [accounts, categories, tags, payees, baseCurrencyCode] = await Promise.all([
+    const [accounts, categories, tags, payees, settings] = await Promise.all([
       listAccountsFn(),
       listCategoriesFn(),
       listTagsFn(),
       listPayeesFn(),
-      // Without it, mixed-currency groups show no total rather than a wrong one.
+      // Without it, mixed-currency groups show no total rather than a wrong one, and balances show as they are.
       getSettingsFn().then(
-        (settings) => settings.baseCurrencyCode,
-        () => null,
+        ({ baseCurrencyCode, includeCreditLimitInStats, baseCurrencyChange }) => ({
+          baseCurrencyCode,
+          baseCurrencyChange,
+          includeCreditLimit: includeCreditLimitInStats,
+        }),
+        () => ({ baseCurrencyCode: null, baseCurrencyChange: null, includeCreditLimit: false }),
       ),
     ]);
-    return { accounts, categories, tags, payees, baseCurrencyCode, sidebarState: readSidebarState() };
+    return { accounts, categories, tags, payees, ...settings, sidebarState: readSidebarState() };
   },
   component: AppLayout,
   errorComponent: AppError,
@@ -76,7 +88,7 @@ function AppLayout() {
   const { user } = Route.useRouteContext();
   const data = Route.useLoaderData();
   return (
-    <Shell email={user.email} data={data} sidebarState={data.sidebarState}>
+    <Shell email={user.email} demoExpiresAt={user.demoExpiresAt} data={data} sidebarState={data.sidebarState}>
       <Outlet />
     </Shell>
   );
@@ -108,11 +120,14 @@ function errorSidebarState(): SidebarState {
 
 function Shell({
   email,
+  demoExpiresAt,
   data,
   sidebarState,
   children,
 }: {
   email?: string;
+  /** Set for a demo account: the banner counts down to it. */
+  demoExpiresAt?: string | null;
   data?: ShellData;
   sidebarState: SidebarState;
   children: ReactNode;
@@ -131,40 +146,45 @@ function Shell({
     updateSidebarCookie({ width: px });
   };
   const shell = (
-    <SidebarProvider open={open} onOpenChange={changeOpen} style={sidebarStyle(width)} className={SIDEBAR_MOTION}>
-      <RouteProgress />
-      <AppSidebar
-        email={email}
-        accounts={data?.accounts}
-        baseCurrencyCode={data?.baseCurrencyCode}
-        sidebarState={sidebarState}
-        width={width}
-        onWidthChange={changeWidth}
-      />
-      {/*
+    <BaseCurrencyChangeProvider initial={data?.baseCurrencyChange ?? null}>
+      <SidebarProvider open={open} onOpenChange={changeOpen} style={sidebarStyle(width)} className={SIDEBAR_MOTION}>
+        <RouteProgress />
+        <AppSidebar
+          email={email}
+          accounts={data?.accounts}
+          baseCurrencyCode={data?.baseCurrencyCode}
+          includeCreditLimit={data?.includeCreditLimit}
+          sidebarState={sidebarState}
+          width={width}
+          onWidthChange={changeWidth}
+        />
+        {/*
         The page panel stays `canvas`, so cards and tables (`base`) keep standing out from it. Next to the icon rail
         its left margin is 2px instead of shadcn's 8px, because the rail's container is 2px wider than its gap; that
         keeps the same 8px frame as next to the expanded sidebar.
       */}
-      <SidebarInset className="min-w-0 md:peer-data-[variant=inset]:bg-background md:peer-data-[variant=inset]:peer-data-[state=collapsed]:peer-data-[collapsible=icon]:ml-0.5">
-        {/*
+        <SidebarInset className="min-w-0 md:peer-data-[variant=inset]:bg-background md:peer-data-[variant=inset]:peer-data-[state=collapsed]:peer-data-[collapsible=icon]:ml-0.5">
+          {/*
           From 768px the page scrolls under a fixed frame: the header sticks 8px down, and its two shadows draw the
           panel's 1px edge and fill the frame band above it (and its rounded corners) with the sidebar colour, so
           scrolled content never shows above the panel.
         */}
-        <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:top-2 md:rounded-t-xl md:border-b-0 md:px-8 md:shadow-[0_0_0_1px_var(--color-border),0_-8px_0_8px_var(--color-sidebar)]">
-          <ShellSidebarTrigger />
-          <div className="ml-auto flex items-center gap-2">
-            <CommandPalette accounts={data?.accounts ?? []} />
-            {data && <NewTransactionButton />}
-          </div>
-        </header>
-        <main id="main" tabIndex={-1} className="w-full min-w-0 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
-          <InShell.Provider value={true}>{children}</InShell.Provider>
-        </main>
-        <BottomNav />
-      </SidebarInset>
-    </SidebarProvider>
+          <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur md:top-2 md:rounded-t-xl md:border-b-0 md:px-8 md:shadow-[0_0_0_1px_var(--color-border),0_-8px_0_8px_var(--color-sidebar)]">
+            <ShellSidebarTrigger />
+            <div className="ml-auto flex items-center gap-2">
+              <CommandPalette accounts={data?.accounts ?? []} />
+              {data && <NewTransactionButton />}
+            </div>
+          </header>
+          <main id="main" tabIndex={-1} className="w-full min-w-0 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
+            {demoExpiresAt && <DemoBanner expiresAt={demoExpiresAt} />}
+            <BaseCurrencyChangeAlert />
+            <InShell.Provider value={true}>{children}</InShell.Provider>
+          </main>
+          <BottomNav />
+        </SidebarInset>
+      </SidebarProvider>
+    </BaseCurrencyChangeProvider>
   );
   if (!data) return <HideAmountsProvider initialHidden={sidebarState.amountsHidden}>{shell}</HideAmountsProvider>;
   const { accounts, categories, tags, payees } = data;

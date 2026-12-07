@@ -19,7 +19,11 @@ export const Route = createFileRoute('/_app/accounts')({
     search.add === true || search.add === 'true' ? { add: true } : {},
   loader: async () => {
     const [accounts, currencies, settings] = await Promise.all([listAccountsFn(), listCurrenciesFn(), getSettingsFn()]);
-    return { accounts, currencies: offeredCurrencies(currencies, settings, accounts) };
+    return {
+      accounts,
+      currencies: offeredCurrencies(currencies, settings, accounts),
+      includeCreditLimit: settings.includeCreditLimitInStats,
+    };
   },
   head: () => ({ meta: [{ title: 'Accounts - money-tracker.online' }] }),
   component: AccountsPage,
@@ -28,7 +32,7 @@ export const Route = createFileRoute('/_app/accounts')({
 type Panel = { kind: 'edit' | 'adjust' | 'delete'; account: AccountDto };
 
 function AccountsPage() {
-  const { accounts, currencies } = Route.useLoaderData();
+  const { accounts, currencies, includeCreditLimit } = Route.useLoaderData();
   const router = useRouter();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +104,7 @@ function AccountsPage() {
         />
       )}
       <FormError message={error} />
-      <AccountsTable accounts={accounts} onAction={handleAction} />
+      <AccountsTable accounts={accounts} onAction={handleAction} includeCreditLimit={includeCreditLimit} />
     </>
   );
 }

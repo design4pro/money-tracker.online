@@ -322,7 +322,7 @@ test.describe('on a touch screen', () => {
 });
 
 test.describe('Recurring with long account names', () => {
-  /** A rule on each account, so both captions show; the EUR one has no exchange rate in local D1. */
+  /** A rule on each account, so both captions show; the sample rates do not cover the CHF one. */
   const CAPTIONS = [
     'Joint household account with Marek for bills, repairs, school trips and holidays 2027-2028',
     'Holiday savings for the Lisbon trip with the whole family · no exchange rate',
@@ -333,7 +333,7 @@ test.describe('Recurring with long account names', () => {
       await setBaseCurrency(client);
       const joint = await createAccount(client, CAPTIONS[0]!, '1000');
       const lisbon = await createAccount(client, 'Holiday savings for the Lisbon trip with the whole family', '0', {
-        currencyCode: 'EUR',
+        currencyCode: 'CHF',
       });
       for (const [name, accountId, days] of [
         ['Shared bills', joint, 2],

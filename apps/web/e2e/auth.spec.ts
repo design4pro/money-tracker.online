@@ -39,6 +39,12 @@ test('sign in rejects a wrong password with an announced error and accepts the r
   await expect(page).toHaveURL(/\/accounts$/);
 });
 
+test('the login page opens in sign-up mode with mode=sign-up', async ({ page }) => {
+  await gotoHydrated(page, '/login?mode=sign-up');
+  await expect(page.getByLabel('Name')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible();
+});
+
 test('a second account cannot reuse an email', async ({ page, context }) => {
   const email = uniqueEmail();
   await signUp(page, email);

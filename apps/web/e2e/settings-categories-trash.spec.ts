@@ -20,12 +20,13 @@ test('the base currency is saved and survives a reload', async ({ page }) => {
   await signUpByApi(page);
   await gotoHydrated(page, '/settings');
   await expect(page.getByRole('heading', { name: 'Base currency' })).toBeVisible();
-  await page.getByLabel('Currency').selectOption({ label: 'PLN - Polish Zloty' });
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Saved.');
+  const form = page.getByRole('form', { name: 'Base currency' });
+  await form.getByLabel('Currency').selectOption({ label: 'PLN - Polish Zloty' });
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form.getByRole('status')).toHaveText('Saved.');
 
   await page.reload();
-  await expect(page.getByLabel('Currency')).toHaveValue('PLN');
+  await expect(page.getByRole('form', { name: 'Base currency' }).getByLabel('Currency')).toHaveValue('PLN');
 });
 
 test('a new user has the starter categories, and categories are added and nested', async ({ page }) => {

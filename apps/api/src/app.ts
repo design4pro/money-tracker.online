@@ -9,14 +9,20 @@ import { authFeaturesFor, authFor, requireSession, trustedOrigins } from './midd
 import { accountDataRoute } from './routes/account-data';
 import { accountsRoute } from './routes/accounts';
 import { analyticsRoute } from './routes/analytics';
+import { balanceHistoryRoute } from './routes/balance-history';
 import { budgetRoute } from './routes/budget';
 import { categoriesRoute } from './routes/categories';
 import { currenciesRoute } from './routes/currencies';
+import { demoRoute } from './routes/demo';
+import { devSeedRoute } from './routes/dev-seed';
+import { fireRoute } from './routes/fire';
 import { goalsRoute } from './routes/goals';
 import { importExportRoute } from './routes/import-export';
 import { payeesRoute } from './routes/payees';
+import { preferencesRoute } from './routes/preferences';
 import { ratesRoute } from './routes/rates';
 import { recurringRoute } from './routes/recurring';
+import { spendingByCategoryRoute } from './routes/spending-by-category';
 import { splitsRoute } from './routes/splits';
 import { tagsRoute } from './routes/tags';
 import { transactionsRoute } from './routes/transactions';
@@ -41,10 +47,13 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
 );
 // Public: the sign-in screen needs it before there is a session.
 app.get('/api/auth-features', (c) => c.json(authFeaturesFor(c.env)));
+// Public: one click starts a demo account, so there is no session to require.
+app.route('/api', demoRoute);
 
 const api = new Hono<AppEnv>();
 api.use('*', requireSession);
 api.route('/', currenciesRoute);
+api.route('/', preferencesRoute);
 api.route('/', accountsRoute);
 api.route('/', categoriesRoute);
 api.route('/', transactionsRoute);
@@ -56,6 +65,10 @@ api.route('/', budgetRoute);
 api.route('/', goalsRoute);
 api.route('/', recurringRoute);
 api.route('/', analyticsRoute);
+api.route('/', spendingByCategoryRoute);
+api.route('/', balanceHistoryRoute);
+api.route('/', fireRoute);
 api.route('/', importExportRoute);
 api.route('/', accountDataRoute);
+api.route('/', devSeedRoute);
 app.route('/api', api);

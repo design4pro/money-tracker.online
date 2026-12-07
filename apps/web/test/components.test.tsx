@@ -35,6 +35,9 @@ import { ConfirmDialog } from '~/components/row-actions';
 import { TransactionsTable } from '~/components/transactions-table';
 import { Badge } from '~/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { resolveLayout } from '~/lib/dashboard-layout';
+
+import { FIRE_DEFAULTS, type FireDto } from '@mt/shared/fire';
 
 import { renderPage } from './render-page';
 
@@ -62,6 +65,7 @@ const tx = (over: Partial<TransactionDto>): TransactionDto => ({
   time: '2026-01-02T00:00:00.000Z',
   note: 'Coffee',
   isPlanned: false,
+  excludeFromStats: false,
   transferId: null,
   transferCurrencyCode: null,
   tagIds: [],
@@ -97,6 +101,12 @@ describe('LoginForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('opens in sign-up mode when asked to', () => {
+    render(<LoginForm onSuccess={vi.fn()} initialMode="sign-up" />);
+    expect(screen.getByLabelText('Name')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeVisible();
   });
 
   it('switches to sign-up and sends the name', async () => {
@@ -246,6 +256,32 @@ describe('TransactionsTable', () => {
     expect(loadPage).toHaveBeenCalledWith({ accountId: 'a1', cursor: '1:t1' });
     expect(await screen.findByRole('cell', { name: 'Rent' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+});
+
+describe('TransactionsTable markers', () => {
+  it('marks a planned row and an excluded row with text, and leaves other rows unmarked', () => {
+    render(
+      <TransactionsTable
+        accounts={[account]}
+        categories={[]}
+        initialPage={{
+          items: [
+            tx({ id: 'p', note: 'Rent', isPlanned: true }),
+            tx({ id: 'x', note: 'Gift', excludeFromStats: true }),
+            tx({ id: 'n', note: 'Coffee' }),
+          ],
+          nextCursor: null,
+        }}
+      />,
+    );
+    const row = (name: RegExp) => screen.getByRole('row', { name });
+    expect(within(row(/Rent/)).getByText('Planned')).toBeVisible();
+    expect(within(row(/Rent/)).queryByText('Excluded from statistics')).not.toBeInTheDocument();
+    expect(within(row(/Gift/)).getByText('Excluded from statistics')).toBeInTheDocument();
+    expect(within(row(/Gift/)).queryByText('Planned')).not.toBeInTheDocument();
+    expect(within(row(/Coffee/)).queryByText('Planned')).not.toBeInTheDocument();
+    expect(within(row(/Coffee/)).queryByText('Excluded from statistics')).not.toBeInTheDocument();
   });
 });
 
@@ -521,6 +557,23 @@ describe('DashboardView', () => {
     refCreditLimit: '1000',
   };
 
+  const fire: FireDto = {
+    status: 'ready',
+    assumptions: FIRE_DEFAULTS,
+    saved: '1484.5',
+    target: '1000000',
+    annualSpending: '40000',
+    monthlyContribution: '914.5',
+    monthsUsed: 3,
+    progressPct: 0.1,
+    eta: { months: 400, years: 33, remainingMonths: 4, date: '2059-07', age: null },
+    milestones: [],
+    nextMilestone: { pct: 25, amount: '250000', hitMonth: 200, date: '2043-11', reached: false },
+    reached: null,
+    unreachable: null,
+    warnings: [],
+  };
+
   function View({ accounts = [account, card] }: { accounts?: AccountDto[] }) {
     return (
       <div data-testid="page">
@@ -532,9 +585,13 @@ describe('DashboardView', () => {
           tags={[]}
           payees={[]}
           budget={budget}
+          comparison={null}
+          watchlist={null}
+          layout={resolveLayout(null)}
           goals={goals}
           rules={rules}
           loadedOn="2026-03-10"
+          fire={fire}
         />
       </div>
     );
@@ -553,13 +610,16 @@ describe('DashboardView', () => {
     'Latest transactions',
     'Cash flow',
     'Expenses structure',
+    'Categories watchlist',
     'Recurring',
     'Budget',
     'Goals',
     'Credit utilization',
+    'FIRE progress',
+    'Balance trend',
   ];
 
-  it('shows the eight widgets as regions, in order, with no summary strip', async () => {
+  it('shows the eleven widgets as regions, in order, with no summary strip', async () => {
     await renderPage(<View />);
     expect(widgets()).toEqual(NAMES);
     for (const name of NAMES) expect(screen.getByRole('region', { name })).toHaveAttribute('data-variant', 'layer');
@@ -587,6 +647,8 @@ describe('DashboardView', () => {
     expect(screen.getByRole('region', { name: 'Credit utilization' })).toHaveTextContent('••••share hidden');
     const centre = screen.getByRole('img', { name: 'Spending structure chart' }).nextElementSibling!;
     expect(centre).toHaveTextContent('Total••••');
+    expect(screen.getByRole('region', { name: 'FIRE progress' })).toHaveTextContent('••••of FIRE number');
+    expect(screen.getByRole('img', { name: 'FIRE progress hidden' })).toBeInTheDocument();
     expect(page).toHaveTextContent('+160.4%');
     expect(page).toHaveTextContent('90.5%');
     expect(page).toHaveTextContent('77.1%');

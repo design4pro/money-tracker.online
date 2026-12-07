@@ -53,6 +53,34 @@ pnpm -F @mt/web db:migrate   # local D1, same state directory `vite dev` uses
 pnpm -F @mt/web dev          # http://localhost:5173, starts the API Worker alongside
 ```
 
+### Sample data
+
+A deterministic sample ledger (base USD; a current account, savings, a PLN cash wallet and a EUR credit card; 36 months
+of transactions with transfers, splits, planned and excluded rows; budget, goals, recurring payments, watchlist and FIRE
+preferences) fills every dashboard widget. `LedgerDO.seedSampleData({ today, seed })` builds it
+(`apps/api/src/lib/sample-data.ts`) and applies it through the atomic restore, so a user who already has an account or
+a transaction is refused and nothing is written. Amounts are priced with the stored exchange rates; locally the fixture
+rates for EUR and PLN are stored first (`sample-rates.ts`). Remote databases are never touched: the route below answers
+404 unless `ENABLE_DEV_SEED=true` is in `apps/api/.dev.vars` (the example has it) and `BASE_URL` is a local host.
+
+```sh
+pnpm -F @mt/web dev --port <port> --strictPort   # the app, with the API Worker alongside
+pnpm -F @mt/api seed:sample --url http://localhost:<port> --email demo@example.com
+```
+
+The command signs the user up (or in) and calls `POST /api/dev/sample-data`; its origin must be in `TRUSTED_ORIGINS`.
+Sign in afterwards with the email and the `--password` (default `correct horse battery`). In e2e specs call
+`seedSampleData(page)` from `apps/web/e2e/api.ts` after `signUpByApi(page)`.
+
+`seed:sample` also takes `--today YYYY-MM-DD` (the route's `today` field) to count the history back from a fixed day.
+
+### Site screenshots
+
+The home page's screenshots are WebP files in `apps/site/src/assets/screenshots/`, committed. Regenerate them with
+`pnpm -F @mt/site screenshots` after `pnpm exec playwright install chromium` (or with `PLAYWRIGHT_CHROMIUM_PATH` set):
+the script starts the app on `SCREENSHOT_PORT` (default 5173, which must be in `TRUSTED_ORIGINS`), seeds a throwaway
+user at a fixed day and captures the dashboard at 1280 px and 375 px, light and dark. See DESIGN.md, "Screenshots".
+
 ### End-to-end tests
 
 `E2E_PORT=<port> pnpm -F @mt/web e2e e2e/<name>.spec.ts` runs Playwright against its own `vite dev` on `<port>` (it
@@ -219,7 +247,7 @@ No manual deployment fallback: deploys run only from CI.
 ### Branches and releases
 
 `develop` is the integration and default branch: cut from `origin/develop`, open feature PRs against `develop`.
-Merging deploys environment `staging`. Never push directly to `main`, `develop` or frozen `staging`.
+Merging deploys environment `staging`. Never push directly to `main` or `develop`.
 Worktrees live outside the checkout: `../money-tracker.online.worktrees/<branch-slug>`.
 
 After a successful push-triggered "Deploy staging" run on `develop`, `release-pr.yml` creates or updates one
@@ -232,7 +260,8 @@ Only a maintainer merges the release, with a merge commit (no squash/rebase); th
 
 ### Retired branch and environment policy
 
-The `staging` branch is frozen and is not a CI or deployment source. Keep it and existing user worktrees untouched.
+The former `staging` branch is retired and archived as the tag `archive/staging`; it is not a CI or deployment source.
+Never delete existing user worktrees.
 The GitHub environment `staging` remains named `staging`; its deployment-branch policy should allow only `develop`.
 If the retired branch is still listed there, a maintainer removes that policy entry in Settings -> Environments.
 The production environment remains limited to `main`. No workflow changes repository settings automatically.
@@ -270,6 +299,8 @@ Astro 7 with the Cloudflare adapter and React components copied from shadcn/ui (
 pnpm -F @mt/site dev
 E2E_PORT=<port> pnpm -F @mt/site e2e e2e/<name>.spec.ts   # Playwright with axe (WCAG 2.2 AA, light and dark)
 ```
+
+The demo section, the "View live demo" buttons and the footer's "Live demo" link are built only with `PUBLIC_DEMO_ENABLED=true` (off by default). The link goes to the production app's `/demo`, so turn it on only after the production API has `DEMO_ENABLED` on: set the repository variable `SITE_DEMO_ENABLED` to `true` and run the production deploy again. Staging stays off, because the staging site links to the production app. `pnpm -F @mt/site e2e` tests both builds.
 
 Staging reuses its existing KV namespace for the adapter's `SESSION` binding (pinned by id in `apps/site/wrangler.jsonc`); production must pin its own id before CI deployment; unpinned automatic provisioning is rejected. The app stays on `app.money-tracker.online`.
 

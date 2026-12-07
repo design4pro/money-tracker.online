@@ -1,16 +1,32 @@
 ---
-import { links } from '~/content/home';
+import { footerColumns } from '~/content/home';
+import { demoEnabled } from '~/lib/demo';
 ---
 
 <footer class="border-t border-border">
-  <div
-    class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-muted-foreground"
-  >
-    <p>Licensed under AGPL-3.0. Built on Cloudflare.</p>
-    <!-- AGPL section 13: users of the hosted service get a link to the corresponding source. 44px tall on touch. -->
-    <a
-      class="inline-flex items-center text-link underline underline-offset-4 pointer-coarse:min-h-11"
-      href={links.github}>Source code</a
-    >
+  <div class="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-10 text-sm">
+    <div class="grid gap-8 sm:grid-cols-3">
+      {
+        footerColumns(demoEnabled).map((column) => (
+          <nav aria-label={column.title}>
+            <h2 class="mb-3 font-heading text-sm font-semibold">{column.title}</h2>
+            <ul class="flex flex-col">
+              {/* AGPL section 13: the Source column links to the corresponding source. 44px tall on touch. */}
+              {column.links.map((link) => (
+                <li>
+                  <a
+                    class="inline-flex items-center py-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline pointer-coarse:min-h-11"
+                    href={link.href}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))
+      }
+    </div>
+    <p class="text-muted-foreground">Licensed under AGPL-3.0. Built on Cloudflare.</p>
   </div>
 </footer>

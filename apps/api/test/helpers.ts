@@ -1,4 +1,9 @@
-import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
+import {
+  createExecutionContext,
+  runDurableObjectAlarm,
+  runInDurableObject,
+  waitOnExecutionContext,
+} from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 
 import worker from '../src/index';
@@ -54,6 +59,8 @@ export async function resetDatabase() {
 
 export interface Client {
   userId: string;
+  /** The session cookie header, for requests that need other bindings than `fetchWorker` passes. */
+  cookie: string;
   request: (path: string, init?: { method?: string; body?: unknown }) => Promise<Response>;
   json: <T = any>(path: string, init?: { method?: string; body?: unknown }) => Promise<{ status: number; body: T }>;
 }
@@ -83,5 +90,73 @@ export async function signUp(email: string): Promise<Client> {
     const text = await response.text();
     return { status: response.status, body: text ? JSON.parse(text) : null };
   };
-  return { userId: user.id, request, json };
+  return { userId: user.id, cookie, request, json };
+}
+
+/**
+ * Runs the object's alarm until its change is no longer running, whether it is done, failed or gone. A test-run alarm
+ * also fires on its own, so a step may already be under way when this looks; it waits for those too.
+ */
+export async function finishChange(name: string, limit = 400): Promise<void> {
+  const stub = env.LEDGER.getByName(name);
+  for (let run = 0; run < limit; run++) {
+    const ran = await runDurableObjectAlarm(stub);
+    const status = await stub.baseCurrencyChange();
+    if (status?.state !== 'running') return;
+    if (!ran) await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(`the change of ${name} is still running`);
+}
+
+/** Deletes the object's storage and alarm, so a test starts with no change record. */
+export async function resetLedger(...names: string[]) {
+  for (const name of names) {
+    await runInDurableObject(env.LEDGER.getByName(name), async (_instance, state) => {
+      await state.storage.deleteAlarm();
+      await state.storage.deleteAll();
+    });
+  }
+}
+
+/** A D1 binding that counts every call that reaches the database: `all`, `first`, `run`, `raw`, `exec` and `batch`. */
+export function countingD1(real: D1Database) {
+  const counter = { calls: 0 };
+  const originals = new WeakMap<object, D1PreparedStatement>();
+  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
+    const proxy: D1PreparedStatement = new Proxy(statement, {
+      get(target, prop) {
+        if (prop === 'all' || prop === 'first' || prop === 'run' || prop === 'raw') {
+          return (...args: unknown[]) => {
+            counter.calls++;
+            return (target as any)[prop](...args);
+          };
+        }
+        if (prop === 'bind') return (...args: unknown[]) => wrap(target.bind(...args));
+        const value = (target as any)[prop];
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    originals.set(proxy, statement);
+    return proxy;
+  };
+  const d1 = new Proxy(real, {
+    get(target, prop) {
+      if (prop === 'prepare') return (sql: string) => wrap(target.prepare(sql));
+      if (prop === 'batch') {
+        return (statements: D1PreparedStatement[]) => {
+          counter.calls++;
+          return target.batch(statements.map((s) => originals.get(s) ?? s));
+        };
+      }
+      if (prop === 'exec') {
+        return (sql: string) => {
+          counter.calls++;
+          return target.exec(sql);
+        };
+      }
+      const value = (target as any)[prop];
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  return { d1, counter };
 }

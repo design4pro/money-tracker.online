@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
+import { CategoriesWatchlistWidget } from '~/components/dashboard/categories-watchlist-widget';
+import { DASHBOARD_LAYOUT, DashboardGrid } from '~/components/dashboard/dashboard-grid';
 import { ExpensesStructureWidget } from '~/components/dashboard/expenses-structure-widget';
 import { LatestTransactionsWidget } from '~/components/dashboard/latest-transactions-widget';
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
@@ -10,8 +12,18 @@ import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { HideAmountsProvider } from '~/components/hide-amounts';
 import { moneyWidthEm } from '~/components/money';
 import { MonthNav } from '~/components/month-nav';
+import { DASHBOARD_WIDGETS, move, resolveLayout, setVisible, type DashboardWidgetId } from '~/lib/dashboard-layout';
 
-import type { AccountDto, CategoryDto, OverviewDto, PayeeDto, TagDto, TransactionDto } from '@mt/shared';
+import type {
+  AccountDto,
+  CategoryDto,
+  CategoryMonthlyDto,
+  OverviewDto,
+  PayeeDto,
+  SpendingByCategoryDto,
+  TagDto,
+  TransactionDto,
+} from '@mt/shared';
 
 import { renderPage } from './render-page';
 
@@ -416,7 +428,7 @@ describe('ExpensesStructureWidget', () => {
   it("shows the month's total spending, a ring with the total in its centre and a table of categories", async () => {
     await renderPage(
       <div data-testid="page">
-        <ExpensesStructureWidget overview={overview} categories={categories} />
+        <ExpensesStructureWidget overview={overview} categories={categories} comparison={null} />
       </div>,
     );
     const region = screen.getByRole('region', { name: 'Expenses structure' });
@@ -437,6 +449,88 @@ describe('ExpensesStructureWidget', () => {
     );
   });
 
+  describe('with last month for comparison', () => {
+    const comparison: SpendingByCategoryDto = {
+      month: '2026-03',
+      previousMonth: '2026-02',
+      currencyCode: 'USD',
+      total: '65.5',
+      previousTotal: '100',
+      categories: [
+        { categoryId: 'c1', amount: '50.5', previousAmount: '40' },
+        { categoryId: null, amount: '15', previousAmount: '0' },
+        { categoryId: 'c2', amount: '0', previousAmount: '60' },
+      ],
+    };
+    const badge = (element: HTMLElement) => element.querySelector<HTMLElement>('[data-slot="badge"]')!;
+
+    it('adds a "vs last month" column: a rise is danger, New is outline, and the headline compares the totals', async () => {
+      await renderPage(
+        <div data-testid="page">
+          <ExpensesStructureWidget overview={overview} categories={categories} comparison={comparison} />
+        </div>,
+      );
+      const region = screen.getByRole('region', { name: 'Expenses structure' });
+      const table = within(region).getByRole('table', { name: 'Spending by category' });
+      expect(within(table).getByRole('columnheader', { name: 'vs last month' })).toBeInTheDocument();
+      const [food, none] = within(table).getAllByRole('row').slice(1);
+      expect(food!.textContent).toBe('Food77.1%+26.3%USD 50.50');
+      expect(badge(food!).className).toContain('text-danger');
+      expect(none!.textContent).toBe('No category22.9%NewUSD 15.00');
+      expect(badge(none!).className).toContain('border-border');
+
+      // 65.50 against 100.00 is a fall of 34.5%, which is good news for spending.
+      const headline = within(region).getByRole('group', { name: 'Total against the previous month' });
+      expect(headline).toHaveTextContent('−34.5%vs previous month');
+      expect(badge(headline).className).toContain('text-success');
+    });
+
+    it('sums the previous amounts of the categories inside "Other"', async () => {
+      const byCategory = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id, i) => ({
+        categoryId: id,
+        amount: String(80 - i * 10),
+      }));
+      const rows = byCategory.map((row) => ({ ...row, previousAmount: '10' }));
+      await renderPage(
+        <div data-testid="page">
+          <ExpensesStructureWidget
+            overview={{ ...overview, byCategory }}
+            categories={categories}
+            comparison={{ ...comparison, previousTotal: '80', categories: rows }}
+          />
+        </div>,
+      );
+      const table = screen.getByRole('table', { name: 'Spending by category' });
+      // g and h (20 + 10 now) against 10 + 10 before: +50%.
+      expect(within(table).getByRole('row', { name: /Other/ })).toHaveTextContent('+50%');
+    });
+
+    it('keeps the badges while amounts are hidden', async () => {
+      await renderPage(
+        <HideAmountsProvider initialHidden={true}>
+          <div data-testid="page">
+            <ExpensesStructureWidget overview={overview} categories={categories} comparison={comparison} />
+          </div>
+        </HideAmountsProvider>,
+      );
+      const table = screen.getByRole('table', { name: 'Spending by category' });
+      const food = within(table).getAllByRole('row')[1]!;
+      expect(food).toHaveTextContent('+26.3%');
+      expect(food).not.toHaveTextContent('50.50');
+    });
+
+    it('shows no column and no badge without a comparison', async () => {
+      await renderPage(
+        <div data-testid="page">
+          <ExpensesStructureWidget overview={overview} categories={categories} comparison={null} />
+        </div>,
+      );
+      const region = screen.getByRole('region', { name: 'Expenses structure' });
+      expect(within(region).queryByRole('columnheader', { name: 'vs last month' })).not.toBeInTheDocument();
+      expect(region.querySelector('[data-slot="badge"]')).toBeNull();
+    });
+  });
+
   it('shows a tiny but real share as "<0.1%"', async () => {
     const byCategory = [
       { categoryId: null, amount: '100000' },
@@ -444,7 +538,7 @@ describe('ExpensesStructureWidget', () => {
     ];
     await renderPage(
       <div data-testid="page">
-        <ExpensesStructureWidget overview={{ ...overview, byCategory }} categories={categories} />
+        <ExpensesStructureWidget overview={{ ...overview, byCategory }} categories={categories} comparison={null} />
       </div>,
     );
     const table = screen.getByRole('table', { name: 'Spending by category' });
@@ -454,13 +548,121 @@ describe('ExpensesStructureWidget', () => {
   it('says so when nothing was spent', async () => {
     await renderPage(
       <div data-testid="page">
-        <ExpensesStructureWidget overview={{ ...overview, byCategory: [] }} categories={categories} />
+        <ExpensesStructureWidget overview={{ ...overview, byCategory: [] }} categories={categories} comparison={null} />
       </div>,
     );
     const region = screen.getByRole('region', { name: 'Expenses structure' });
     expect(region).toHaveTextContent('No spending this month.');
     expect(within(region).queryByRole('table')).not.toBeInTheDocument();
     expect(within(region).queryByRole('img')).not.toBeInTheDocument();
+  });
+});
+
+describe('CategoriesWatchlistWidget', () => {
+  const months = ['2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03'];
+  const series = (amounts: string[]) => months.map((month, i) => ({ month, amount: amounts[i]! }));
+  const monthly: CategoryMonthlyDto = {
+    months,
+    currencyCode: 'USD',
+    selection: 'top',
+    categories: [
+      { categoryId: 'c1', series: series(['0', '10', '20', '30', '40', '50.5']) },
+      { categoryId: 'c2', series: series(['5', '5', '5', '5', '5', '0']) },
+      { categoryId: 'c3', series: series(['0', '0', '0', '0', '0', '7']) },
+    ],
+  };
+  const watchlistCategories = [
+    ...categories,
+    { id: 'c2', name: 'Fun', parentId: null, type: 'custom', archived: false },
+    { id: 'c3', name: 'Gifts', parentId: null, type: 'custom', archived: false },
+  ] as CategoryDto[];
+  const renderWidget = (value: CategoryMonthlyDto | null, hidden = false) =>
+    renderPage(
+      <HideAmountsProvider initialHidden={hidden}>
+        <div data-testid="page">
+          <CategoriesWatchlistWidget monthly={value} categories={watchlistCategories} />
+        </div>
+      </HideAmountsProvider>,
+    );
+
+  it('lists each category with a sparkline, this month and the change, and names the selection', async () => {
+    await renderWidget(monthly);
+    const region = screen.getByRole('region', { name: 'Categories watchlist' });
+    expect(region).toHaveTextContent('Top categories, last 6 months');
+    const table = within(region).getByRole('table', { name: 'Watched categories by month' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['Food', 'Fun', 'Gifts']);
+    const cells = (row: HTMLElement) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent);
+    // The trend cell holds only the sparkline's screen-reader list, which the figures below it repeat.
+    expect(cells(rows[0]!).at(-2)).toBe('USD 50.50');
+    expect(cells(rows[0]!).at(-1)).toBe('+26.3%');
+    expect(cells(rows[1]!).at(-1)).toBe('−100%');
+    expect(cells(rows[2]!).at(-1)).toBe('New');
+    const badge = (row: HTMLElement) => row.querySelector<HTMLElement>('[data-slot="badge"]')!;
+    expect(badge(rows[0]!).className).toContain('text-danger');
+    expect(badge(rows[1]!).className).toContain('text-success');
+    expect(within(region).getByRole('link', { name: 'Open analytics' })).toHaveAttribute(
+      'href',
+      '/analytics?month=2026-03',
+    );
+  });
+
+  it('draws each sparkline as a named image with its months for screen readers, and no Tab stop', async () => {
+    await renderWidget(monthly);
+    const region = screen.getByRole('region', { name: 'Categories watchlist' });
+    const food = within(region).getByRole('img', { name: 'Food, last 6 months' });
+    expect(food.querySelector('[tabindex="0"]')).toBeNull();
+    expect(food.getAttribute('tabindex')).not.toBe('0');
+    const list = within(region).getByRole('list', { name: 'Food by month' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'October 2025: USD 0.00',
+      'November 2025: USD 10.00',
+      'December 2025: USD 20.00',
+      'January 2026: USD 30.00',
+      'February 2026: USD 40.00',
+      'March 2026: USD 50.50',
+    ]);
+  });
+
+  it('says "Watched" for a chosen list', async () => {
+    await renderWidget({ ...monthly, selection: 'chosen' });
+    expect(screen.getByRole('region', { name: 'Categories watchlist' })).toHaveTextContent(
+      'Watched categories, last 6 months',
+    );
+  });
+
+  it('keeps the sparklines and the change while amounts are hidden, and masks the amounts', async () => {
+    await renderWidget(monthly, true);
+    const region = screen.getByRole('region', { name: 'Categories watchlist' });
+    expect(within(region).getByRole('img', { name: 'Food, last 6 months' })).toBeInTheDocument();
+    expect(region).toHaveTextContent('+26.3%');
+    expect(region.textContent).not.toMatch(/[A-Z]{3}\s\d/);
+    expect(region.textContent).not.toContain('50.50');
+  });
+
+  it('says so when nothing was spent in the window, with a link to add spending', async () => {
+    await renderWidget({ ...monthly, categories: [] });
+    const region = screen.getByRole('region', { name: 'Categories watchlist' });
+    expect(region).toHaveTextContent('No spending in the last 6 months.');
+    expect(within(region).getByRole('link', { name: 'Add one on Transactions' })).toHaveAttribute(
+      'href',
+      '/transactions',
+    );
+    expect(within(region).queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('says so when the watchlist could not be loaded', async () => {
+    await renderWidget(null);
+    expect(screen.getByRole('region', { name: 'Categories watchlist' })).toHaveTextContent(
+      'The watchlist could not be loaded.',
+    );
   });
 });
 
@@ -493,6 +695,7 @@ describe('LatestTransactionsWidget', () => {
     time: '2026-03-02T12:00:00.000Z',
     note: null,
     isPlanned: false,
+    excludeFromStats: false,
     transferId: null,
     transferCurrencyCode: null,
     tagIds: [],
@@ -650,5 +853,70 @@ describe('LatestTransactionsWidget', () => {
     expect(rows.slice(0, 5).every((row) => !row.className.includes('@6xl/dashboard'))).toBe(true);
     expect(rows[5]!.className).toMatch(/(^| )hidden( |$)/);
     expect(rows[5]!.className).toContain('@6xl/dashboard:table-row');
+  });
+});
+
+describe('DashboardGrid', () => {
+  const children = Object.fromEntries(
+    DASHBOARD_WIDGETS.map(({ id }) => [
+      id,
+      <p key={id} data-testid={`widget-${id}`}>
+        {id}
+      </p>,
+    ]),
+  ) as Record<DashboardWidgetId, ReactNode>;
+  const renderGrid = async (layout = resolveLayout(null)) => {
+    const view = await renderPage(
+      <div data-testid="page">
+        <DashboardGrid layout={layout}>{children}</DashboardGrid>
+      </div>,
+    );
+    const shown = [...view.container.querySelectorAll('[data-testid^="widget-"]')];
+    return {
+      shown: shown.map((el) => el.getAttribute('data-testid')!.replace('widget-', '')),
+      slot: (id: string) => screen.getByTestId(`widget-${id}`).parentElement!,
+      grid: view.container.querySelector('.grid')!,
+    };
+  };
+
+  it('renders every widget in the default order for the default layout, each in its tuned place', async () => {
+    const { shown, slot, grid } = await renderGrid();
+    expect(shown).toEqual(DASHBOARD_WIDGETS.map(({ id }) => id));
+    for (const { id, place } of DASHBOARD_LAYOUT) expect(slot(id).className).toBe(`min-w-0 ${place}`.trimEnd());
+    expect(grid.className).toContain('grid-rows-[');
+  });
+
+  it('renders only the visible widgets, in the layout order', async () => {
+    const layout = setVisible(move(move(resolveLayout(null), 'cash-flow', -1), 'cash-flow', -1), 'budget', false);
+    const { shown } = await renderGrid(layout);
+    expect(shown.slice(0, 3)).toEqual(['cash-flow', 'net-worth', 'latest-transactions']);
+    expect(shown).not.toContain('budget');
+    expect(shown).toHaveLength(DASHBOARD_WIDGETS.length - 1);
+  });
+
+  it('flows a custom layout: no fixed start or row span, no row template, every card at its own height', async () => {
+    const { slot, grid } = await renderGrid(move(resolveLayout(null), 'goals', -1));
+    for (const { id } of DASHBOARD_WIDGETS) {
+      const classes = slot(id).className;
+      expect(classes, id).not.toMatch(/col-start|row-start|row-span/);
+      expect(classes.split(' '), id).toContain('self-start');
+    }
+    expect(grid.className).not.toContain('grid-rows-[');
+    expect(grid.className).not.toContain('grid-flow-dense');
+  });
+
+  it('keeps the column spans of the default layout in the flow classes', async () => {
+    const { slot } = await renderGrid(setVisible(resolveLayout(null), 'budget', false));
+    expect(slot('net-worth').className).toContain('@3xl/dashboard:col-span-2');
+    expect(slot('balance-trend').className).toContain('@min-[120rem]/dashboard:col-span-4');
+  });
+
+  it('gives each widget a literal flow class made of col-span classes and self-start only', () => {
+    for (const { id, flow } of DASHBOARD_LAYOUT) {
+      expect(
+        flow.split(' ').every((token) => token === 'self-start' || /^@[\w[\]-]+\/dashboard:col-span-\d$/.test(token)),
+        id,
+      ).toBe(true);
+    }
   });
 });

@@ -7,6 +7,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./transfers": "./src/transfers.ts",
+    "./category-spending": "./src/category-spending.ts",
+    "./preferences": "./src/preferences.ts",
+    "./fire": "./src/fire.ts",
+    "./balance-history": "./src/balance-history.ts",
     "./e2e-port": "./node/e2e-port.ts"
   },
   "scripts": {
@@ -14,9 +18,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "big.js": "^7.0.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@types/big.js": "^6.2.2",
     "@types/node": "^22.0.0",
     "typescript": "^5.6.0",
     "vitest": "^4.1.0"

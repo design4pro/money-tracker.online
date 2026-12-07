@@ -23,7 +23,13 @@ export const currenciesRoute = new Hono<AppEnv>()
       .from(schema.userCurrencies)
       .where(eq(schema.userCurrencies.userId, c.get('userId')))
       .orderBy(asc(schema.userCurrencies.currencyCode));
-    return c.json({ baseCurrencyCode: row?.baseCurrencyCode ?? null, currencyCodes: chosen.map((r) => r.code) });
+    const baseCurrencyChange = await c.env.LEDGER.getByName(c.get('userId')).baseCurrencyChange();
+    return c.json({
+      baseCurrencyCode: row?.baseCurrencyCode ?? null,
+      baseCurrencyChange,
+      currencyCodes: chosen.map((r) => r.code),
+      includeCreditLimitInStats: row?.includeCreditLimitInStats ?? false,
+    });
   })
   /** Replaces the list of currencies the user works with. An empty list means every currency is offered. */
   .put(
@@ -47,27 +53,42 @@ export const currenciesRoute = new Hono<AppEnv>()
       return c.json({ currencyCodes: codes.sort() });
     },
   )
-  .put('/settings', validate('json', z.object({ baseCurrencyCode: z.string().min(1).max(10) })), async (c) => {
-    const { baseCurrencyCode } = c.req.valid('json');
-    const db = getDb(c.env.DB);
+  /**
+   * Saves the base currency and answers the change's status: 202 while it runs (started, restarted or already
+   * running), 200 when nothing starts. The accounts are revalued one at a time by the user's `LedgerDO` (ADR-0004).
+   */
+  .put(
+    '/settings',
+    validate(
+      'json',
+      z.object({ baseCurrencyCode: z.string().min(1).max(10), clearBudgetAmounts: z.boolean().optional() }),
+    ),
+    async (c) => {
+      const { baseCurrencyCode, clearBudgetAmounts } = c.req.valid('json');
+      const [currency] = await getDb(c.env.DB)
+        .select()
+        .from(schema.currencies)
+        .where(eq(schema.currencies.code, baseCurrencyCode));
+      if (!currency) return c.json({ error: 'validation_error', message: 'unknown currency' }, 422);
+      const result = await c.env.LEDGER.getByName(c.get('userId')).changeBaseCurrency({
+        baseCurrencyCode,
+        clearBudgetAmounts,
+      });
+      if (!result.ok) return c.json({ error: result.error, count: result.count }, 409);
+      return c.json(result.status, result.status.state === 'running' ? 202 : 200);
+    },
+  )
+  /** Saves the settings other than the base currency; only the fields sent change. */
+  .patch('/settings', validate('json', z.object({ includeCreditLimitInStats: z.boolean().optional() })), async (c) => {
+    const { includeCreditLimitInStats } = c.req.valid('json');
     const userId = c.get('userId');
-    const [currency] = await db.select().from(schema.currencies).where(eq(schema.currencies.code, baseCurrencyCode));
-    if (!currency) return c.json({ error: 'validation_error', message: 'unknown currency' }, 422);
-    const [previous] = await db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, userId));
-    await db
-      .insert(schema.userSettings)
-      .values({ userId, baseCurrencyCode })
-      .onConflictDoUpdate({ target: schema.userSettings.userId, set: { baseCurrencyCode } });
-    // History keeps its own currency amounts; only the base-currency mirror is recomputed, after the response.
-    if (previous?.baseCurrencyCode !== baseCurrencyCode) {
-      c.executionCtx.waitUntil(
-        c.env.LEDGER.getByName(userId)
-          .revalue()
-          .then(
-            (result) => console.log(`revalued ${result.accounts} accounts, ${result.skipped} values without a rate`),
-            (error) => console.error('revaluation failed', error),
-          ),
-      );
+    const db = getDb(c.env.DB);
+    if (includeCreditLimitInStats !== undefined) {
+      await db
+        .insert(schema.userSettings)
+        .values({ userId, includeCreditLimitInStats })
+        .onConflictDoUpdate({ target: schema.userSettings.userId, set: { includeCreditLimitInStats } });
     }
-    return c.json({ baseCurrencyCode });
+    const [row] = await db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, userId));
+    return c.json({ includeCreditLimitInStats: row?.includeCreditLimitInStats ?? false });
   });

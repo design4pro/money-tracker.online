@@ -1,17 +1,26 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { DashboardView } from '~/components/dashboard-view';
+import { DashboardCustomize } from '~/components/dashboard/dashboard-customize';
 import { LATEST_COUNT } from '~/components/dashboard/latest-transactions-widget';
 import { MonthNav } from '~/components/month-nav';
 import { PageDataError } from '~/components/route-status';
+import { monthRange } from '~/lib/balance-trend';
+import { resolveLayout } from '~/lib/dashboard-layout';
 import {
+  getBalanceHistoryFn,
   getBudgetFn,
+  getCategoryMonthlyFn,
+  getFireFn,
   getOverviewFn,
+  getPreferencesFn,
+  getSpendingByCategoryFn,
   listAccountsFn,
   listCategoriesFn,
   listGoalsFn,
   listPayeesFn,
   listRecurringFn,
   listTagsFn,
+  getSettingsFn,
   listTransactionsFn,
 } from '~/server/api';
 
@@ -19,16 +28,37 @@ import { MONTH_PATTERN } from '@mt/shared';
 
 /**
  * `month` picks the month shown, the server's current month when absent. `months` is how many months the Cash flow
- * chart covers: 12, or 6 when absent.
+ * chart covers: 12, or 6 when absent. `account` is the one account Balance trend shows, all accounts when absent.
  */
 export const Route = createFileRoute('/_app/dashboard')({
-  validateSearch: (search: Record<string, unknown>): { month?: string; months?: 12 } => ({
+  validateSearch: (search: Record<string, unknown>): { month?: string; months?: 12; account?: string } => ({
     month: typeof search.month === 'string' && MONTH_PATTERN.test(search.month) ? search.month : undefined,
     months: search.months === 12 || search.months === '12' ? 12 : undefined,
+    account: typeof search.account === 'string' && search.account !== '' ? search.account : undefined,
   }),
-  loaderDeps: ({ search }) => ({ month: search.month, months: search.months }),
+  loaderDeps: ({ search }) => ({ month: search.month, months: search.months, account: search.account }),
   loader: async ({ deps }) => {
-    const [overview, categories, page, accounts, tags, payees, budget, goals, rules] = await Promise.all([
+    // Started first so it runs beside the other requests; a failed call leaves Balance trend with its error state.
+    const balanceHistory = getBalanceHistoryFn({
+      data: { ...monthRange(deps.month ?? new Date().toISOString().slice(0, 7)), accountId: deps.account },
+    }).catch(() => null);
+    // The FIRE figures are as of today whatever month shows; a failed call leaves its widget with an error state.
+    const fire = getFireFn().catch(() => null);
+    const [
+      overview,
+      categories,
+      page,
+      accounts,
+      tags,
+      payees,
+      budget,
+      goals,
+      rules,
+      includeCreditLimit,
+      comparison,
+      watchlist,
+      preferences,
+    ] = await Promise.all([
       getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
       listCategoriesFn(),
       listTransactionsFn({ data: {} }),
@@ -38,6 +68,17 @@ export const Route = createFileRoute('/_app/dashboard')({
       getBudgetFn({ data: { month: deps.month } }),
       listGoalsFn(),
       listRecurringFn(),
+      // Without it the widget reads balances as they are.
+      getSettingsFn().then(
+        (settings) => settings.includeCreditLimitInStats,
+        () => false,
+      ),
+      getSpendingByCategoryFn({ data: { month: deps.month } }),
+      // The server follows the user's watched categories (preference `watchedCategoryIds`), or picks the top
+      // categories of the last 6 months when there are none.
+      getCategoryMonthlyFn({ data: { month: deps.month, months: 6 } }),
+      // The dashboard layout; a failed call shows the default one.
+      getPreferencesFn(),
     ]);
     // A transfer's two legs make one line, so twice as many transactions always fill the list.
     const recent = page.items.slice(0, LATEST_COUNT * 2);
@@ -45,16 +86,50 @@ export const Route = createFileRoute('/_app/dashboard')({
     // decides the overdue badges for dates before the day before it. It must stay the UTC date at load time: the
     // guarantee that those badges hold in every time zone depends on it.
     const loadedOn = new Date().toISOString().slice(0, 10);
-    return { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn };
+    return {
+      overview,
+      categories,
+      recent,
+      accounts,
+      tags,
+      payees,
+      budget,
+      goals,
+      rules,
+      loadedOn,
+      includeCreditLimit,
+      comparison,
+      watchlist,
+      preferences,
+      balanceHistory: await balanceHistory,
+      fire: await fire,
+    };
   },
   head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
   component: DashboardPage,
 });
 
 function DashboardPage() {
-  const { overview, categories, recent, accounts, tags, payees, budget, goals, rules, loadedOn } =
-    Route.useLoaderData();
-  const { months } = Route.useSearch();
+  const {
+    overview,
+    categories,
+    recent,
+    accounts,
+    tags,
+    payees,
+    budget,
+    goals,
+    rules,
+    loadedOn,
+    includeCreditLimit,
+    comparison,
+    watchlist,
+    preferences,
+    balanceHistory,
+    fire,
+  } = Route.useLoaderData();
+  const { months, account } = Route.useSearch();
+  const layout = resolveLayout(preferences.dashboardLayout);
 
   if (!overview) return <PageDataError what="The dashboard" />;
   if (!overview.currencyCode) {
@@ -74,14 +149,22 @@ function DashboardPage() {
   return (
     <>
       {/*
-        Below 640px the month switcher has a line of its own under the title, so the title's web font, which comes in
-        after the first paint and is wider than the fallback, never pushes it onto the next line (no layout shift).
+        Below 640px the month switcher has a line of its own under the title and Customize shares the title's line, so
+        the title's web font, which comes in after the first paint and is wider than the fallback, never pushes the
+        switcher onto the next line (no layout shift). From 640px the switcher and then Customize follow the title.
       */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-2xl">Dashboard</h1>
-        <div className="max-sm:basis-full">
+        <div className="max-sm:order-last max-sm:basis-full sm:ml-auto">
           <MonthNav to="/dashboard" month={overview.month} />
         </div>
+        {accounts.length > 0 && (
+          <DashboardCustomize
+            layout={layout}
+            stored={preferences.dashboardLayout !== null}
+            className="max-sm:ml-auto"
+          />
+        )}
       </div>
       <DashboardView
         overview={overview}
@@ -91,10 +174,17 @@ function DashboardPage() {
         tags={tags}
         payees={payees}
         budget={budget}
+        comparison={comparison}
+        watchlist={watchlist}
+        layout={layout}
         goals={goals}
         rules={rules}
         loadedOn={loadedOn}
         months={months}
+        includeCreditLimit={includeCreditLimit}
+        balanceHistory={balanceHistory}
+        fire={fire}
+        account={account}
       />
     </>
   );

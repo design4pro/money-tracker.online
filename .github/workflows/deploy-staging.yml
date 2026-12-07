@@ -286,6 +286,9 @@ jobs:
           no_bundle: none,
           upload_source_maps: none,
           observability: (v) => fields('observability', v, ['enabled', 'head_sampling_rate']),
+          limits: (v) => {
+            if (fields('limits', v, ['cpu_ms']) && typeof v.cpu_ms !== 'number') errors.push('limits.cpu_ms is not a number');
+          },
           triggers: (v) => {
             const crons = v?.crons ?? [];
             if (fields('triggers', v, ['crons']) && !(Array.isArray(crons) && crons.every((c) => typeof c === 'string'))) {
@@ -301,6 +304,10 @@ jobs:
           routes: (v) => (Array.isArray(v) ? v.forEach((r, i) => route(r, `routes[${i}]`)) : errors.push('routes is not a list')),
           route: (v) => route(v, 'route'),
           assets: (v) => fields('assets', v, ['directory', 'binding', 'html_handling', 'not_found_handling', 'run_worker_first']),
+          ratelimits: (v) =>
+            entries('ratelimits', v, ['name', 'namespace_id', 'simple'], (r, what) =>
+              fields(`${what}.simple`, r.simple, ['limit', 'period']),
+            ),
           durable_objects: (v) => {
             if (!fields('durable_objects', v, ['bindings'])) return;
             // Durable Object bindings without a script_name use this Worker's own classes.

@@ -2,23 +2,29 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 
-import { transactionQuery } from '@mt/shared';
+import { transactionQuery, transactionSummaryQuery } from '@mt/shared';
 import type {
   AccountDto,
   AuthFeaturesDto,
   CategoryDto,
+  CategoryMonthlyDto,
   SessionUserDto,
   SettingsDto,
   BudgetDto,
   GoalDto,
   ImportBatchDto,
+  BalanceHistoryDto,
   OverviewDto,
   PayeeDto,
   RecurringPaymentDto,
+  SpendingByCategoryDto,
   TagDto,
+  ListSummary,
   TransactionFilters,
   TransactionPageDto,
 } from '@mt/shared';
+import type { FireDto } from '@mt/shared/fire';
+import { PREFERENCE_DEFAULTS, type PreferencesDto } from '@mt/shared/preferences';
 
 /** The host is irrelevant for a service binding; it only has to be a valid URL. */
 const API_ORIGIN = 'https://api.internal';
@@ -96,6 +102,46 @@ export const getOverviewFn = createServerFn({ method: 'GET' })
     return data;
   });
 
+/** The month's spending per category beside the month before's; null when it could not be loaded. */
+export const getSpendingByCategoryFn = createServerFn({ method: 'GET' })
+  .validator((input: { month?: string }) => input)
+  .handler(async ({ data: input }): Promise<SpendingByCategoryDto | null> => {
+    const { data } = await apiGet<SpendingByCategoryDto>(
+      `/api/analytics/spending-by-category${input.month ? `?month=${input.month}` : ''}`,
+    );
+    return data;
+  });
+
+/** The watchlist's monthly series, ending at `month`; null when it could not be loaded. */
+export const getCategoryMonthlyFn = createServerFn({ method: 'GET' })
+  .validator((input: { month?: string; months?: number }) => input)
+  .handler(async ({ data: input }): Promise<CategoryMonthlyDto | null> => {
+    const query = new URLSearchParams();
+    if (input.month) query.set('month', input.month);
+    if (input.months) query.set('months', String(input.months));
+    const search = query.toString();
+    const { data } = await apiGet<CategoryMonthlyDto>(
+      `/api/analytics/spending-by-category/monthly${search ? `?${search}` : ''}`,
+    );
+    return data;
+  });
+
+/** The balance per day over a range, one account or all; null when it could not be loaded. */
+export const getBalanceHistoryFn = createServerFn({ method: 'GET' })
+  .validator((input: { from: string; to: string; accountId?: string }) => input)
+  .handler(async ({ data: input }): Promise<BalanceHistoryDto | null> => {
+    const query = new URLSearchParams({ from: input.from, to: input.to });
+    if (input.accountId) query.set('accountId', input.accountId);
+    const { data } = await apiGet<BalanceHistoryDto>(`/api/analytics/balance-history?${query}`);
+    return data;
+  });
+
+/** The FIRE plan (net worth against the FIRE number); null when it could not be loaded. */
+export const getFireFn = createServerFn({ method: 'GET' }).handler(async (): Promise<FireDto | null> => {
+  const { data } = await apiGet<FireDto>('/api/analytics/fire');
+  return data;
+});
+
 export const listImportBatchesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<ImportBatchDto[]> => {
   const { data } = await apiGet<ImportBatchDto[]>('/api/import/batches');
   return data ?? [];
@@ -103,7 +149,15 @@ export const listImportBatchesFn = createServerFn({ method: 'GET' }).handler(asy
 
 export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<SettingsDto> => {
   const { data } = await apiGet<SettingsDto>('/api/settings');
-  return data ?? { baseCurrencyCode: null, currencyCodes: [] };
+  return (
+    data ?? { baseCurrencyCode: null, baseCurrencyChange: null, currencyCodes: [], includeCreditLimitInStats: false }
+  );
+});
+
+/** The user's preferences; the defaults when the call fails, so a page still shows. */
+export const getPreferencesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<PreferencesDto> => {
+  const { data } = await apiGet<PreferencesDto>('/api/settings/preferences');
+  return data ?? PREFERENCE_DEFAULTS;
 });
 
 export const listTransactionsFn = createServerFn({ method: 'GET' })
@@ -112,4 +166,12 @@ export const listTransactionsFn = createServerFn({ method: 'GET' })
     const { cursor, ...filters } = input;
     const { data } = await apiGet<TransactionPageDto>(`/api/transactions?${transactionQuery(filters, { cursor })}`);
     return data ?? { items: [], nextCursor: null };
+  });
+
+/** The totals of every transaction the list matches, in the base currency; null when they cannot be read. */
+export const getTransactionSummaryFn = createServerFn({ method: 'GET' })
+  .validator((input: TransactionFilters) => input)
+  .handler(async ({ data: filters }): Promise<ListSummary | null> => {
+    const { data } = await apiGet<ListSummary>(`/api/transactions/summary?${transactionSummaryQuery(filters)}`);
+    return data ?? null;
   });

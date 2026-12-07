@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { api, createAccount, createTransaction, signUpByApi } from './api';
+import { api, at, createAccount, createTransaction, signUpByApi } from './api';
 import { gotoHydrated, navigateTo, openFilters } from './helpers';
 
 /** Signs up, adds Wallet (100) with two expenses through the API and returns their ids by note. */
@@ -37,6 +37,67 @@ test('selected transactions are categorised together', async ({ page }) => {
   await expect(actions.getByRole('status')).toHaveText('2 changed.');
   await expect(page.getByRole('row', { name: /Alpha.*Other/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Beta.*Other/ })).toBeVisible();
+});
+
+test('selected transactions get a note, lose it and are excluded from statistics and included again', async ({
+  page,
+}) => {
+  const ids = await seed(page, [
+    ['10', 'Alpha'],
+    ['20', 'Beta'],
+  ]);
+  const client = api(page);
+  const accounts = await client.get<{ id: string }[]>('/api/accounts');
+  const toAccountId = await createAccount(client, 'Savings', '0');
+  await client.send('POST', '/api/transfers', {
+    fromAccountId: accounts[0]!.id,
+    toAccountId,
+    fromAmount: '30',
+    toAmount: '30',
+    time: at(),
+    note: 'Rainy day',
+  });
+  type Row = { id: string; note: string | null; excludeFromStats: boolean };
+  const rows = async () => (await client.get<{ items: Row[] }>('/api/transactions')).items;
+  const byId = async (id: string) => (await rows()).find((t) => t.id === id)!;
+
+  await openTransactions(page);
+  await expect(page.getByRole('row', { name: /Alpha/ })).toBeVisible();
+  // A transfer leg offers no checkbox, so bulk actions never reach it.
+  await expect(page.getByRole('row', { name: /Rainy day/ })).toHaveCount(2);
+  await expect(page.getByRole('checkbox', { name: /Select transaction Rainy day/ })).toHaveCount(0);
+
+  const actions = page.getByRole('group', { name: 'Actions for selected transactions' });
+  const selectAll = page.getByRole('checkbox', { name: 'Select all transactions on this page' });
+
+  await page.getByRole('checkbox', { name: 'Select transaction Alpha' }).check();
+  await page.getByRole('checkbox', { name: 'Select transaction Beta' }).check();
+  await actions.getByLabel('Note', { exact: true }).fill('Holiday');
+  await actions.getByRole('button', { name: 'Set note' }).click();
+  await expect(actions.getByRole('status')).toHaveText('2 changed.');
+  await expect(page.getByRole('row', { name: /Holiday/ })).toHaveCount(2);
+
+  await selectAll.check();
+  await actions.getByRole('button', { name: 'Clear note' }).click();
+  await expect(actions.getByRole('status')).toHaveText('2 changed.');
+  await expect(page.getByRole('row', { name: /Holiday/ })).toHaveCount(0);
+  expect((await byId(ids.Alpha!)).note).toBeNull();
+
+  await selectAll.check();
+  await actions.getByRole('button', { name: 'Exclude from statistics' }).click();
+  await expect(actions.getByRole('status')).toHaveText('2 changed.');
+  await expect.poll(async () => (await byId(ids.Alpha!)).excludeFromStats).toBe(true);
+  expect((await byId(ids.Beta!)).excludeFromStats).toBe(true);
+
+  await selectAll.check();
+  await actions.getByRole('button', { name: 'Include in statistics' }).click();
+  await expect(actions.getByRole('status')).toHaveText('2 changed.');
+  await expect.poll(async () => (await byId(ids.Alpha!)).excludeFromStats).toBe(false);
+
+  // The transfer legs were never touched.
+  const legs = (await rows()).filter((t) => t.note === 'Rainy day');
+  expect(legs).toHaveLength(2);
+  expect(legs.every((t) => !t.excludeFromStats)).toBe(true);
 });
 
 test('selected transactions are moved to the trash together', async ({ page }) => {

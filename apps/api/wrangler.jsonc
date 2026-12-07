@@ -2,11 +2,19 @@
   "name": "money-tracker-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
-  "compatibility_flags": ["nodejs_compat"],
+  // The base currency change is converted one account per LedgerDO task, driven by an alarm (ADR-0004): the flag keeps
+  // the object in memory while a step waits on D1 and the CPU limit leaves room for a large account.
+  "compatibility_flags": ["nodejs_compat", "durable_object_io_tasks_prevent_eviction"],
+  "limits": { "cpu_ms": 300000 },
   "observability": { "enabled": true },
   // ECB publishes around 16:00 CET on working days; the run just after covers it.
   "triggers": { "crons": ["30 16 * * *"] },
-  "vars": { "BASE_URL": "https://app.money-tracker.online", "TRUSTED_ORIGINS": "https://app.money-tracker.online" },
+  // DEMO_ENABLED is the kill switch of POST /api/demo (ADR-0007): it stays off in production until the owner turns it on.
+  "vars": {
+    "BASE_URL": "https://app.money-tracker.online",
+    "TRUSTED_ORIGINS": "https://app.money-tracker.online",
+    "DEMO_ENABLED": "false",
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -15,6 +23,8 @@
       "migrations_dir": "../../packages/db/migrations",
     },
   ],
+  // Three demo starts per address per 60 s. The namespace id is unique per account, and each environment has its own.
+  "ratelimits": [{ "name": "DEMO_LIMITER", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } }],
   "durable_objects": {
     "bindings": [{ "name": "LEDGER", "class_name": "LedgerDO" }],
   },
@@ -23,10 +33,13 @@
   // inherited by an environment, so they are repeated. The browser reaches it through the staging web Worker.
   "env": {
     "staging": {
+      "compatibility_flags": ["nodejs_compat", "durable_object_io_tasks_prevent_eviction"],
+      "limits": { "cpu_ms": 300000 },
       "triggers": { "crons": [] },
       "vars": {
         "BASE_URL": "https://staging.money-tracker.online",
         "TRUSTED_ORIGINS": "https://staging.money-tracker.online",
+        "DEMO_ENABLED": "true",
       },
       "d1_databases": [
         {
@@ -36,6 +49,7 @@
           "migrations_dir": "../../packages/db/migrations",
         },
       ],
+      "ratelimits": [{ "name": "DEMO_LIMITER", "namespace_id": "1002", "simple": { "limit": 3, "period": 60 } }],
       "durable_objects": {
         "bindings": [{ "name": "LEDGER", "class_name": "LedgerDO" }],
       },

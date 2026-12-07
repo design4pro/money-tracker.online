@@ -315,6 +315,7 @@ describe('"Left to assign" in the splits editor', () => {
       time: '2026-12-02T12:00:00.000Z',
       note: null,
       isPlanned: false,
+      excludeFromStats: false,
       transferId: null,
       transferCurrencyCode: null,
       tagIds: [],
