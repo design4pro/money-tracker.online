@@ -479,7 +479,7 @@ State changes (colour, background, shadow) take 100ms (`--default-transition-dur
 ### Buttons
 
 - **Shape:** gently rounded (0.5rem), 36px tall (small 32px, large 40px), 44px on touch screens.
-- **Primary (orange):** one per screen. In the app shell that is the header's "New transaction". On the marketing site it is the hero's "Deploy to Cloudflare"; the header's "Open the app" is outline. Dialogs have their own primary: the submit button, and only that one. Other actions in a dialog are outline, such as "Save split" inside the Edit transaction dialog. Hover uses `brand-hover`.
+- **Primary (orange):** one per screen. In the app shell that is the header's "New transaction". On the marketing site the primary is "Try free" (it opens the app's sign-up form), in the hero and again in the final call to action; "Deploy to Cloudflare" is the orange primary of the open source section, and "View live demo" of the demo section (in the hero it is outline). A long page may show one orange button per section in view, never two side by side. The header's "Open the app" is outline. Dialogs have their own primary: the submit button, and only that one. Other actions in a dialog are outline, such as "Save split" inside the Edit transaction dialog. Hover uses `brand-hover`.
 - **Outline:** a page's own "Add …" button and other main toolbar actions. A `control` background with a `border-input` border; hover is `tint`.
 - **Forms on a page** (Settings, Import and export, and the add forms still above lists) submit with an outline button. Only a dialog's submit button is orange.
 - **Secondary / Ghost:** less important actions and links styled as buttons ("Show trash", "Clear all"). Secondary is `fill`; ghost has no background until hover (`tint`).
@@ -710,6 +710,15 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 - Buttons on error and not-found pages are outline, so the header's "New transaction" stays the only primary.
 - **Empty:** a page shows one empty message, never two. Transactions without any account shows only "Add an account first…", not the empty list as well.
 - One sentence says what is missing and, when there is one, links to the next step ("Add an account first").
+
+### Screenshots (marketing site)
+
+- **Real and scripted.** Screenshots on the home page show the app itself, filled with the sample data at a fixed day, never mock-ups. `pnpm -F @mt/site screenshots` regenerates all of them: it starts the local app, seeds a throwaway user (`seed:sample --today 2026-12-31`), fixes the browser clock and captures with Playwright. The WebP files are committed in `apps/site/src/assets/screenshots/`; the site build never runs the app. Re-run it after a change to a dashboard widget that a screenshot shows.
+- **Light and dark.** Every image exists in both schemes, as `<name>-<light|dark>-<desktop|mobile>.webp`. The `<picture>` serves the dark one through a `prefers-color-scheme: dark` source.
+- **Sizes.** Desktop is captured at 1280px, mobile at 375px (shown below 640px) at 2x density, so the file is 750px wide; each is saved at its captured size, because the site uses the passthrough image service and does not resize. The `img` and every `source` carry the file's own `width` and `height`, so the page reserves the space and does not shift.
+- **Loading.** `loading="lazy"` and `decoding="async"`; the home page's screenshots sit below the hero, so none is the largest paint.
+- **Alt text** says what the screenshot shows: which widgets, the period and the headline figure in the app's money format ("USD 65,579.45", "−EUR 719.82"). It does not say "screenshot of". Copy next to an image uses the same figures as the image.
+- **Frame.** A hairline ring (`ring-border`) and the medium radius; no shadow, no device frame.
 
 ## Do's and Don'ts
 

@@ -59,6 +59,8 @@ export async function resetDatabase() {
 
 export interface Client {
   userId: string;
+  /** The session cookie header, for requests that need other bindings than `fetchWorker` passes. */
+  cookie: string;
   request: (path: string, init?: { method?: string; body?: unknown }) => Promise<Response>;
   json: <T = any>(path: string, init?: { method?: string; body?: unknown }) => Promise<{ status: number; body: T }>;
 }
@@ -88,7 +90,7 @@ export async function signUp(email: string): Promise<Client> {
     const text = await response.text();
     return { status: response.status, body: text ? JSON.parse(text) : null };
   };
-  return { userId: user.id, request, json };
+  return { userId: user.id, cookie, request, json };
 }
 
 /**

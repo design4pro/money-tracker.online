@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
+import { Refusal } from '~/components/refusal';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldLabel } from '~/components/ui/field';
@@ -22,7 +23,14 @@ const readText = (file: File) =>
   });
 
 /** Restores a backup file into an empty account, for example after signing up again. */
-export function RestoreBackupForm({ onRestored }: { onRestored: () => void | Promise<void> }) {
+export function RestoreBackupForm({
+  onRestored,
+  refusal,
+}: {
+  onRestored: () => void | Promise<void>;
+  /** Why restoring is refused for this account (a demo); the form then shows disabled with the reason. */
+  refusal?: string;
+}) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -73,8 +81,16 @@ export function RestoreBackupForm({ onRestored }: { onRestored: () => void | Pro
           </p>
           <Field className="max-w-md">
             <FieldLabel htmlFor={`${id}-file`}>Backup file</FieldLabel>
-            <Input id={`${id}-file`} ref={input} type="file" accept="application/json,.json" />
+            <Input
+              id={`${id}-file`}
+              ref={input}
+              type="file"
+              accept="application/json,.json"
+              disabled={Boolean(refusal)}
+              aria-describedby={refusal ? `${id}-refusal` : undefined}
+            />
           </Field>
+          {refusal && <Refusal id={`${id}-refusal`}>{refusal}</Refusal>}
           <FormError message={error} />
           {done && (
             <p role="status" className="text-sm">
@@ -82,7 +98,12 @@ export function RestoreBackupForm({ onRestored }: { onRestored: () => void | Pro
             </p>
           )}
           <div>
-            <Button type="submit" variant="outline" disabled={pending}>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={pending || Boolean(refusal)}
+              aria-describedby={refusal ? `${id}-refusal` : undefined}
+            >
               Restore backup
             </Button>
           </div>

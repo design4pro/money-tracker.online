@@ -74,11 +74,11 @@ const toDto = (row: Row, refAmount: string | null): RecurringPaymentDto => ({
  * The rules as DTOs, each with its amount in the base currency at the newest rate stored on or before now. One
  * converter serves the whole list, so each currency's rate is looked up once.
  */
-async function toDtos(db: Db, userId: string, rows: Row[]): Promise<RecurringPaymentDto[]> {
+async function toDtos(db: Db, userId: string, isDemo: boolean, rows: Row[]): Promise<RecurringPaymentDto[]> {
   if (rows.length === 0) return [];
   const a = schema.accounts;
   const [converter, accounts] = await Promise.all([
-    refConverter(db, userId),
+    refConverter(db, userId, isDemo),
     db.select({ id: a.id, currencyCode: a.currencyCode }).from(a).where(eq(a.userId, userId)),
   ]);
   const currencyOf = new Map(accounts.map((account) => [account.id, account.currencyCode]));
@@ -103,7 +103,7 @@ export const recurringRoute = new Hono<AppEnv>()
       .from(t)
       .where(eq(t.userId, c.get('userId')))
       .orderBy(sql`${t.nextDate} IS NULL`, asc(t.nextDate), asc(t.name), asc(t.id));
-    return c.json(await toDtos(db, c.get('userId'), rows));
+    return c.json(await toDtos(db, c.get('userId'), c.get('isDemo'), rows));
   })
   .post('/recurring', validate('json', createBody), async (c) => {
     const db = getDb(c.env.DB);
@@ -120,7 +120,7 @@ export const recurringRoute = new Hono<AppEnv>()
       .insert(schema.recurringPayments)
       .values({ ...body, userId, nextDate: body.startDate })
       .returning();
-    const [dto] = await toDtos(db, userId, [row!]);
+    const [dto] = await toDtos(db, userId, c.get('isDemo'), [row!]);
     return c.json(dto!, 201);
   })
   .patch('/recurring/:id', validate('json', patchBody), async (c) => {
@@ -145,7 +145,7 @@ export const recurringRoute = new Hono<AppEnv>()
       .set({ ...body, nextDate })
       .where(eq(t.id, current.id))
       .returning();
-    const [dto] = await toDtos(db, userId, [row!]);
+    const [dto] = await toDtos(db, userId, c.get('isDemo'), [row!]);
     return c.json(dto!);
   })
   .delete('/recurring/:id', async (c) => {
@@ -186,6 +186,6 @@ export const recurringRoute = new Hono<AppEnv>()
       .where(and(eq(t.id, rule.id), eq(t.nextDate, rule.nextDate)))
       .returning();
     if (!row) return c.json({ error: 'ConcurrencyError' }, 409);
-    const [dto] = await toDtos(db, c.get('userId'), [row]);
+    const [dto] = await toDtos(db, c.get('userId'), c.get('isDemo'), [row]);
     return c.json(dto!);
   });

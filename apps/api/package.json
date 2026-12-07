@@ -8,6 +8,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "deploy:staging": "wrangler deploy --env staging",
+    "seed:sample": "node scripts/seed-sample-data.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

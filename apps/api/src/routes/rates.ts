@@ -15,6 +15,8 @@ const query = z.object({
 
 export const ratesRoute = new Hono<AppEnv>().get('/rates', validate('query', query), async (c) => {
   const { base, quote, date } = c.req.valid('query');
-  const rate = await findRate(getDb(c.env.DB), base, quote, date ?? new Date().toISOString().slice(0, 10));
+  const db = getDb(c.env.DB);
+  const includeSample = c.get('isDemo');
+  const rate = await findRate(db, base, quote, date ?? new Date().toISOString().slice(0, 10), { includeSample });
   return rate ? c.json(rate) : c.json({ error: 'not_found', message: `no rate for ${base}/${quote}` }, 404);
 });

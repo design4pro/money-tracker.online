@@ -5,6 +5,7 @@ import { AppSidebar } from '~/components/app-sidebar';
 import { BaseCurrencyChangeAlert, BaseCurrencyChangeProvider } from '~/components/base-currency-change';
 import { BottomNav } from '~/components/bottom-nav';
 import { CommandPalette } from '~/components/command-palette';
+import { DemoBanner } from '~/components/demo-banner';
 import { HideAmountsProvider } from '~/components/hide-amounts';
 import {
   NewTransactionProvider,
@@ -87,7 +88,7 @@ function AppLayout() {
   const { user } = Route.useRouteContext();
   const data = Route.useLoaderData();
   return (
-    <Shell email={user.email} data={data} sidebarState={data.sidebarState}>
+    <Shell email={user.email} demoExpiresAt={user.demoExpiresAt} data={data} sidebarState={data.sidebarState}>
       <Outlet />
     </Shell>
   );
@@ -119,11 +120,14 @@ function errorSidebarState(): SidebarState {
 
 function Shell({
   email,
+  demoExpiresAt,
   data,
   sidebarState,
   children,
 }: {
   email?: string;
+  /** Set for a demo account: the banner counts down to it. */
+  demoExpiresAt?: string | null;
   data?: ShellData;
   sidebarState: SidebarState;
   children: ReactNode;
@@ -173,6 +177,7 @@ function Shell({
             </div>
           </header>
           <main id="main" tabIndex={-1} className="w-full min-w-0 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
+            {demoExpiresAt && <DemoBanner expiresAt={demoExpiresAt} />}
             <BaseCurrencyChangeAlert />
             <InShell.Provider value={true}>{children}</InShell.Provider>
           </main>

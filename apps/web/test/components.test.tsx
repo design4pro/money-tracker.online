@@ -103,6 +103,12 @@ describe('LoginForm', () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
+  it('opens in sign-up mode when asked to', () => {
+    render(<LoginForm onSuccess={vi.fn()} initialMode="sign-up" />);
+    expect(screen.getByLabelText('Name')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeVisible();
+  });
+
   it('switches to sign-up and sends the name', async () => {
     signUp.mockResolvedValue({ error: null });
     render(<LoginForm onSuccess={vi.fn()} />);
