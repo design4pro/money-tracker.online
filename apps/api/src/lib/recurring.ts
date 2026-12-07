@@ -79,10 +79,17 @@ export async function recordOccurrence(env: Bindings, userId: string, ruleId: st
   const { rule, payment } = await findOccurrence(db, userId, ruleId, day);
   if (payment) throw new ConflictError('this occurrence already has a payment; unmatch it first');
   await createOccurrenceTransaction(env, rule, day, { acceptsRefAmount: false });
+  return moveCursorPast(db, rule, day);
+}
+
+/**
+ * The rule after its occurrence on `day` got a payment: moved on if that was the next one, otherwise as it was. The
+ * move is guarded by the day that was read, so a writer that bypasses the ledger writer is not overwritten; the payment
+ * stands either way, so the rule is then answered as it stands.
+ */
+async function moveCursorPast(db: Db, rule: Rule, day: string): Promise<Rule> {
   if (day !== rule.nextDate) return rule;
   const t = schema.recurringPayments;
-  // Guarded by the day that was read, so a writer that bypasses the ledger writer is not overwritten. The payment is
-  // recorded either way, so the rule is then answered as it stands.
   const [moved] = await db
     .update(t)
     .set({ nextDate: advance(rule, day) })
@@ -91,6 +98,56 @@ export async function recordOccurrence(env: Bindings, userId: string, ruleId: st
   if (moved) return moved;
   const [current] = await db.select().from(t).where(eq(t.id, rule.id));
   return current!;
+}
+
+/**
+ * Makes an existing transaction the payment of the occurrence on `day`: the next one, which moves the rule on, or an
+ * earlier one that is not paid, which does not. The transaction gets the occurrence's mark and is otherwise unchanged,
+ * so no balance moves. A trashed transaction that holds the mark gives it up in the same batch. Answers the rule. Must
+ * run inside the user's ledger writer.
+ */
+export async function matchOccurrence(
+  env: Bindings,
+  userId: string,
+  ruleId: string,
+  day: string,
+  transactionId: string,
+): Promise<Rule> {
+  const db = getDb(env.DB);
+  const { rule, payment } = await findOccurrence(db, userId, ruleId, day);
+  const t = schema.transactions;
+  const [row] = await db
+    .select()
+    .from(t)
+    .where(and(eq(t.id, transactionId), eq(t.userId, userId)));
+  if (!row) throw new NotFoundError(`transaction ${transactionId}`);
+  if (row.deletedAt) throw new ValidationError('a transaction in the trash cannot be matched; restore it first');
+  if (row.isPlanned) throw new ValidationError('a planned transaction cannot be matched');
+  if (row.type !== rule.type) throw new ValidationError(`only an ${rule.type} can pay this recurring payment`);
+  if (payment) throw new ConflictError('this occurrence already has a payment; unmatch it first');
+  if (row.recurringId) throw new ConflictError('this transaction already pays an occurrence; unmatch it first');
+
+  // The occurrence has no payment, so only a trashed transaction can still hold its mark.
+  const heldInTrash = and(eq(t.recurringId, rule.id), eq(t.occurrenceDate, day), isNotNull(t.deletedAt));
+  // Guarded by what was checked, so a writer that bypasses the ledger writer is not overwritten.
+  const asRead = and(
+    eq(t.id, row.id),
+    eq(t.userId, userId),
+    eq(t.type, rule.type),
+    eq(t.isPlanned, false),
+    isNull(t.recurringId),
+    isNull(t.deletedAt),
+  );
+  const [, marked] = await db.batch([
+    clearMarks(db, userId, heldInTrash!),
+    db
+      .update(t)
+      .set({ recurringId: rule.id, occurrenceDate: day, updatedAt: new Date() })
+      .where(asRead)
+      .returning({ id: t.id }),
+  ]);
+  if (marked.length === 0) throw new ConcurrencyError(`transaction ${row.id} changed while being matched`);
+  return moveCursorPast(db, rule, day);
 }
 
 /**

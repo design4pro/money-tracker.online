@@ -6,6 +6,7 @@ import type { OccurrenceDto, OccurrencePageDto, RecurringPaymentDto } from '@mt/
 
 import { getDb } from '../src/lib/db';
 import { storeRates } from '../src/lib/rates';
+import { recordDueRecurring } from '../src/lib/recurring';
 import { finishChange, resetDatabase, signUp, type Client } from './helpers';
 
 let alice: Client;
@@ -343,5 +344,191 @@ describe('a payment in the trash', () => {
     await move(id, 'restore');
 
     expect((await list(ruleId)).items[1]).toMatchObject({ status: 'paid', payment: { transactionId: id } });
+  });
+});
+
+/** An ordinary transaction entered by hand: 12 USD of Wallet on 3 Feb 2026 unless `body` says otherwise. */
+async function addTransaction(body: Record<string, unknown> = {}, client: Client = alice): Promise<string> {
+  const res = await client.json('/api/transactions', {
+    body: { accountId, type: 'expense', amount: '12', time: '2026-02-03T09:00:00.000Z', ...body },
+  });
+  expect(res.status).toBe(201);
+  return res.body.id;
+}
+
+const match = (ruleId: string, day: string, transactionId: string, client: Client = alice) =>
+  client.json<ActionBody>(`/api/recurring/${ruleId}/occurrences/${day}/match`, { body: { transactionId } });
+
+/** Matches a transaction to an occurrence and holds the ledger to its invariant afterwards. */
+async function matchDay(ruleId: string, day: string, transactionId: string): Promise<ActionBody> {
+  const res = await match(ruleId, day, transactionId);
+  expect(res.status).toBe(200);
+  expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  return res.body;
+}
+
+describe('POST /recurring/:id/occurrences/:day/match', () => {
+  it('sets only the mark on the transaction and moves the cursor past the next occurrence', async () => {
+    const ruleId = await createRule();
+    const category = await alice.json('/api/categories', { body: { name: 'Home' } });
+    const payee = await alice.json('/api/payees', { body: { name: 'Landlord' } });
+    const tag = await alice.json('/api/tags', { body: { name: 'flat', color: '#112233' } });
+    const id = await addTransaction({
+      categoryId: category.body.id,
+      payeeId: payee.body.id,
+      tagIds: [tag.body.id],
+      note: 'February, in cash',
+    });
+    const before = (await transaction(id))!;
+
+    const { occurrence, recurringPayment } = await matchDay(ruleId, '2026-01-31', id);
+
+    expect(occurrence).toEqual({
+      day: '2026-01-31',
+      status: 'paid',
+      payment: {
+        transactionId: id,
+        accountId,
+        currencyCode: 'USD',
+        amount: '12',
+        time: '2026-02-03T09:00:00.000Z',
+      },
+    });
+    expect(recurringPayment).toMatchObject({ id: ruleId, nextDate: '2026-02-28', paymentCount: 1 });
+    expect(await transaction(id)).toEqual({
+      ...before,
+      recurringId: ruleId,
+      occurrenceDate: '2026-01-31',
+      updatedAt: expect.any(String),
+    });
+    expect(await balance()).toBe('988');
+  });
+
+  it('leaves the cursor where it was for an earlier occurrence', async () => {
+    const ruleId = await createRule();
+    await skip(ruleId);
+    await skip(ruleId);
+
+    const { occurrence, recurringPayment } = await matchDay(ruleId, '2026-01-31', await addTransaction());
+
+    expect(occurrence.status).toBe('paid');
+    expect(recurringPayment.nextDate).toBe('2026-03-31');
+    expect(await nextDate(ruleId)).toBe('2026-03-31');
+  });
+});
+
+describe('matching is refused', () => {
+  const refusal = async (ruleId: string, day: string, transactionId: string, client?: Client) => {
+    const res = await match(ruleId, day, transactionId, client);
+    return [res.status, (res.body as unknown as { error: string }).error];
+  };
+  const notFound = [404, 'NotFoundError'];
+  const conflict = [409, 'ConflictError'];
+  const invalid = [422, 'ValidationError'];
+
+  it('404 for an unknown or foreign rule or transaction and a day that is no occurrence, 409 after the next one', async () => {
+    const ruleId = await createRule({ endDate: '2026-04-15' });
+    const id = await addTransaction();
+    const bobAccount = await bob.json('/api/accounts', {
+      body: { name: 'Bob', currencyCode: 'USD', initialBalance: '0' },
+    });
+    const foreign = await addTransaction({ accountId: bobAccount.body.id }, bob);
+
+    expect(await refusal('missing', '2026-01-31', id)).toEqual(notFound);
+    expect(await refusal(ruleId, '2026-01-31', foreign, bob)).toEqual(notFound);
+    expect(await refusal(ruleId, '2026-01-31', 'missing')).toEqual(notFound);
+    expect(await refusal(ruleId, '2026-01-31', foreign)).toEqual(notFound);
+    // Off the schedule, before the start, after the end, not a real day, not a day.
+    for (const day of ['2026-02-27', '2025-12-31', '2026-04-30', '2026-02-31', 'today']) {
+      expect(await refusal(ruleId, day, id), day).toEqual(notFound);
+    }
+    expect(await refusal(ruleId, '2026-02-28', id)).toEqual(conflict);
+    expect(await transaction(id)).toMatchObject({ recurringId: null, occurrenceDate: null });
+    expect(await nextDate(ruleId)).toBe('2026-01-31');
+  });
+
+  it('422 for a planned, trashed or other-type transaction, and for no transaction at all', async () => {
+    const ruleId = await createRule();
+    const planned = await addTransaction({ isPlanned: true });
+    const trashed = await addTransaction();
+    expect((await alice.request(`/api/transactions/${trashed}/trash`, { method: 'POST' })).status).toBe(204);
+    const income = await addTransaction({ type: 'income' });
+
+    for (const id of [planned, trashed, income]) expect(await refusal(ruleId, '2026-01-31', id)).toEqual(invalid);
+    expect((await alice.json(`/api/recurring/${ruleId}/occurrences/2026-01-31/match`, { body: {} })).status).toBe(422);
+    expect((await list(ruleId)).items[0]).toMatchObject({ status: 'next', payment: null });
+    expect(await nextDate(ruleId)).toBe('2026-01-31');
+  });
+
+  it('409 onto a paid occurrence until it is unmatched, and for a transaction that already pays one', async () => {
+    const ruleId = await createRule();
+    const other = await createRule({ name: 'Gym' });
+    const recorded = (await recordDay(ruleId, '2026-01-31')).occurrence.payment!.transactionId;
+    const id = await addTransaction();
+
+    expect(await refusal(ruleId, '2026-01-31', id)).toEqual(conflict);
+    expect(await refusal(ruleId, '2026-01-31', recorded)).toEqual(conflict);
+    expect(await refusal(other, '2026-01-31', recorded)).toEqual(conflict);
+    expect(await refusal(ruleId, '2026-02-28', recorded)).toEqual(conflict);
+    expect(await nextDate(ruleId)).toBe('2026-02-28');
+
+    expect((await act('unmatch', ruleId, '2026-01-31')).status).toBe(200);
+    expect((await matchDay(ruleId, '2026-01-31', id)).occurrence.payment!.transactionId).toBe(id);
+  });
+});
+
+describe('what a match accepts', () => {
+  it('takes the mark away from a trashed payment, which comes back as an ordinary transaction', async () => {
+    const ruleId = await createRule();
+    const first = (await recordDay(ruleId, '2026-01-31')).occurrence.payment!.transactionId;
+    expect((await alice.request(`/api/transactions/${first}/trash`, { method: 'POST' })).status).toBe(204);
+    const id = await addTransaction();
+
+    await matchDay(ruleId, '2026-01-31', id);
+    expect((await alice.request(`/api/transactions/${first}/restore`, { method: 'POST' })).status).toBe(204);
+
+    expect(await transaction(first)).toMatchObject({ recurringId: null, occurrenceDate: null });
+    expect((await list(ruleId)).items[1]!.payment!.transactionId).toBe(id);
+    expect(await balance()).toBe('948');
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+
+  it('takes a transfer leg on another account', async () => {
+    const ruleId = await createRule();
+    const from = await alice.json('/api/accounts', {
+      body: { name: 'Card', currencyCode: 'USD', initialBalance: '100' },
+    });
+    const transfer = await alice.json('/api/transfers', {
+      body: {
+        fromAccountId: from.body.id,
+        toAccountId: accountId,
+        fromAmount: '70',
+        toAmount: '70',
+        time: '2026-02-10T09:00:00.000Z',
+      },
+    });
+    expect(transfer.status).toBe(201);
+    const leg = (await transactions()).find((item) => item.accountId === from.body.id)!;
+
+    const { occurrence } = await matchDay(ruleId, '2026-01-31', leg.id as string);
+
+    expect(occurrence.payment).toMatchObject({ accountId: from.body.id, amount: '70' });
+    expect(await transaction(leg.id as string)).toEqual({
+      ...leg,
+      recurringId: ruleId,
+      occurrenceDate: '2026-01-31',
+      updatedAt: expect.any(String),
+    });
+    expect(await checkInvariant(env.DB, { accountId: from.body.id })).toMatchObject({ ok: true });
+  });
+
+  it('keeps the automatic run from recording a matched next occurrence again', async () => {
+    const ruleId = await createRule({ autoRecord: true });
+    await matchDay(ruleId, '2026-01-31', await addTransaction());
+
+    await recordDueRecurring(env, '2026-01-31');
+
+    expect(await transactions()).toHaveLength(1);
+    expect(await nextDate(ruleId)).toBe('2026-02-28');
   });
 });

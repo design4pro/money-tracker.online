@@ -296,6 +296,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
       <OccurrencesDialog
         rule={rules.find((rule) => rule.id === listingId) ?? null}
         accounts={accounts}
+        recurringPayments={rules}
         onClose={() => setListingId(null)}
         onChanged={onChanged}
       />

@@ -1,7 +1,8 @@
-import { CircleCheck, SkipForward, Undo2 } from 'lucide-react';
+import { CircleCheck, ReceiptText, SkipForward, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FormError } from '~/components/form-error';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
+import { OccurrenceMatchPicker } from '~/components/occurrence-match-picker';
 import { RowActions } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
@@ -29,11 +30,14 @@ import type {
 export function OccurrencesDialog({
   rule,
   accounts,
+  recurringPayments,
   onClose,
   onChanged,
 }: {
   rule: RecurringPaymentDto | null;
   accounts: AccountDto[];
+  /** Names the recurring payments in the match picker. */
+  recurringPayments: RecurringPaymentDto[];
   onClose: () => void;
   onChanged: () => void | Promise<void>;
 }) {
@@ -52,7 +56,15 @@ export function OccurrencesDialog({
           Occurrences of {shown?.name}
         </DialogTitle>
         <DialogDescription>{shown && scheduleText(shown)}</DialogDescription>
-        {shown && <OccurrenceList key={shown.id} rule={shown} accounts={accounts} onChanged={onChanged} />}
+        {shown && (
+          <OccurrenceList
+            key={shown.id}
+            rule={shown}
+            accounts={accounts}
+            recurringPayments={recurringPayments}
+            onChanged={onChanged}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -85,10 +97,12 @@ const LIST_CELL = '@max-[34rem]:p-0';
 function OccurrenceList({
   rule,
   accounts,
+  recurringPayments,
   onChanged,
 }: {
   rule: RecurringPaymentDto;
   accounts: AccountDto[];
+  recurringPayments: RecurringPaymentDto[];
   onChanged: () => void | Promise<void>;
 }) {
   const today = useLocalToday();
@@ -98,6 +112,12 @@ function OccurrenceList({
   const [actionError, setActionError] = useState<string | null>(null);
   /** The day of the row that takes focus once rendered, when the control the user was on goes away. */
   const focusDay = useRef<string | null>(null);
+  /** The day the match picker is open for. */
+  const [matching, setMatching] = useState<string | null>(null);
+  /** The day that was matched, whose row takes focus as the picker closes. */
+  const matched = useRef<string | null>(null);
+  const rows = useRef<HTMLTableSectionElement>(null);
+  const returnFocus = useReturnFocus(matching !== null);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
 
   const load = useCallback(
@@ -140,24 +160,40 @@ function OccurrenceList({
     }
   }
 
-  /** Records or unmatches one occurrence and shows what the answer says about it and the next occurrence. */
+  /** Shows what an action's answer says about its occurrence and the next one. */
+  function show({ occurrence, recurringPayment }: OccurrenceActionDto) {
+    setPage((current) => {
+      if (!current) return current;
+      const items = current.items.map((item) => (item.day === occurrence.day ? occurrence : item));
+      const { nextDate } = recurringPayment;
+      // Recording or matching the next occurrence moves the rule on, so the one after joins the top of the list.
+      if (nextDate && items[0] && nextDate > items[0].day) {
+        items.unshift({ day: nextDate, status: 'next', payment: null });
+      }
+      return { ...current, items };
+    });
+  }
+
+  /** Records or unmatches one occurrence. */
   const change = (day: string, action: 'record' | 'unmatch') =>
     act(day, async () => {
-      const { occurrence, recurringPayment } = await apiSend<OccurrenceActionDto>(
-        'POST',
-        `/api/recurring/${rule.id}/occurrences/${day}/${action}`,
-      );
-      setPage((current) => {
-        if (!current) return current;
-        const items = current.items.map((item) => (item.day === occurrence.day ? occurrence : item));
-        const { nextDate } = recurringPayment;
-        // Recording the next occurrence moves the rule on, so the one after joins the top of the list.
-        if (nextDate && items[0] && nextDate > items[0].day) {
-          items.unshift({ day: nextDate, status: 'next', payment: null });
-        }
-        return { ...current, items };
-      });
+      show(await apiSend<OccurrenceActionDto>('POST', `/api/recurring/${rule.id}/occurrences/${day}/${action}`));
     });
+
+  /** Makes a transaction the payment of one occurrence; a refusal is thrown to the picker. */
+  async function match(day: string, transactionId: string) {
+    const path = `/api/recurring/${rule.id}/occurrences/${day}/match`;
+    show(await apiSend<OccurrenceActionDto>('POST', path, { transactionId }));
+    setActionError(null);
+    matched.current = day;
+    setMatching(null);
+    // The picker is closing, so what goes wrong from here on is shown in the list.
+    try {
+      await onChanged();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    }
+  }
 
   /** Skips the next occurrence and reloads the rows on screen, plus the one that is next now. */
   const skip = (day: string, shownCount: number) =>
@@ -207,7 +243,7 @@ function OccurrenceList({
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody className="@max-[34rem]:block">
+        <TableBody ref={rows} className="@max-[34rem]:block">
           {items.map((occurrence) => {
             const { day, payment } = occurrence;
             const status = statusOf(occurrence, today, rule.status === 'paused');
@@ -215,6 +251,7 @@ function OccurrenceList({
             return (
               <TableRow
                 key={day}
+                data-day={day}
                 tabIndex={-1}
                 ref={(row) => {
                   if (!row || focusDay.current !== day) return;
@@ -271,9 +308,21 @@ function OccurrenceList({
                         : { label: 'Record', icon: CircleCheck, onSelect: () => void change(day, 'record') }
                     }
                     items={
-                      occurrence.status === 'next'
-                        ? [{ label: 'Skip', icon: SkipForward, onSelect: () => void skip(day, items.length) }]
-                        : []
+                      payment
+                        ? []
+                        : [
+                            {
+                              label: 'Match',
+                              icon: ReceiptText,
+                              onSelect: () => {
+                                matched.current = null;
+                                setMatching(day);
+                              },
+                            },
+                            ...(occurrence.status === 'next'
+                              ? [{ label: 'Skip', icon: SkipForward, onSelect: () => void skip(day, items.length) }]
+                              : []),
+                          ]
                     }
                     collapse
                   />
@@ -290,6 +339,19 @@ function OccurrenceList({
           Show more
         </Button>
       )}
+      <OccurrenceMatchPicker
+        day={matching}
+        rule={rule}
+        accounts={accounts}
+        recurringPayments={recurringPayments}
+        onMatch={match}
+        onClose={() => setMatching(null)}
+        onCloseAutoFocus={(event) => {
+          if (!matched.current) return returnFocus(event);
+          event.preventDefault();
+          rows.current?.querySelector<HTMLElement>(`[data-day="${matched.current}"]`)?.focus();
+        }}
+      />
     </div>
   );
 }
