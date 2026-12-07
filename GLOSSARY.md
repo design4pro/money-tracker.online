@@ -82,6 +82,26 @@ _Avoid_: Merchant, counterparty
 **Tag**:
 A free label; a transaction carries any number of tags, independent of its category.
 
+## Recurring payments
+
+**Recurring payment**:
+A rule that says a transaction of a set amount, type, account and category is due every N days, weeks, months or
+years from a start date, until an optional end date. Its schedule and account never change; a different schedule is a
+new recurring payment.
+_Avoid_: Subscription (as the general term), recurring rule (in user-facing text)
+
+**Occurrence**:
+One day on which a recurring payment is due. The next occurrence is the earliest one the user has not yet recorded or
+skipped.
+_Avoid_: Period, instalment, due date (for the occurrence itself)
+
+**Record (an occurrence)**:
+To create the transaction an occurrence asks for, by hand or automatically once it is due; an occurrence is recorded
+at most once.
+
+**Skip (an occurrence)**:
+To pass over the next occurrence without recording a transaction for it.
+
 ## Currencies
 
 **Base currency**:
