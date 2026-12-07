@@ -44,17 +44,18 @@ test('final call to action repeats Try free and links to GitHub', async ({ page 
   await expect(cta.getByRole('link', { name: 'View on GitHub' })).toBeVisible();
 });
 
-test('footer groups links into Product, Resources and Source', async ({ page }) => {
+test('footer groups links into Product, Resources, Source and Legal', async ({ page }) => {
   await page.goto('/');
   const footer = page.getByRole('contentinfo');
-  for (const name of ['Product', 'Resources', 'Source']) {
+  for (const name of ['Product', 'Resources', 'Source', 'Legal']) {
     await expect(footer.getByRole('heading', { name, exact: true })).toBeVisible();
   }
   for (const name of ['Features', 'FAQ', 'Open the app', 'Docs', 'GitHub', 'Deploy to Cloudflare', 'Source code']) {
     await expect(footer.getByRole('link', { name, exact: true })).toBeVisible();
   }
   await expect(footer.getByRole('link', { name: /AGPL-3\.0/ })).toBeVisible();
-  await expect(footer.getByRole('link', { name: /privacy|terms/i })).toHaveCount(0);
+  await expect(footer.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
+  await expect(footer.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
 });
 
 test('only one orange primary button per section', async ({ page }) => {

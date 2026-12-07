@@ -1,5 +1,5 @@
 /**
- * Copy and links for the home page, kept apart from the markup. Blocks use a small fixed set of shapes, so the same
+ * Copy and links for the home page and the shared footer, kept apart from the markup. Blocks use a small fixed set of shapes, so the same
  * data can later come from EmDash collections without touching the components (see README).
  */
 export const links = {
@@ -90,7 +90,7 @@ export const faq: { question: string; answer: string }[] = [
   {
     question: 'Where does my data live?',
     answer:
-      'Each person has a private ledger stored on Cloudflare, in a Durable Object with its own SQLite database. Sign-in data sits in a separate Cloudflare D1 database. When you self-host, both live in your Cloudflare account.',
+      'Your financial records and sign-in data are stored in one Cloudflare D1 database, shared by everyone who uses the same installation. A Durable Object for each user applies changes to transactions and balances one at a time. When you self-host, both run in your Cloudflare account.',
   },
   {
     question: 'Can I host it myself?',
@@ -110,7 +110,7 @@ export const faq: { question: string; answer: string }[] = [
   {
     question: 'How do I delete my account?',
     answer:
-      'Export your data first, then request deletion in the app. You confirm it by email, and your ledger and account are removed.',
+      'Download a backup first. Then open Settings, then Import and export, find Delete account and type your email address to confirm. Your account and financial data are removed from the live database at once, and this cannot be undone.',
   },
   {
     question: 'Does it work with Claude or ChatGPT through MCP?',
@@ -133,8 +133,8 @@ export const footerColumns = (demoEnabled: boolean): { title: string; links: { l
   {
     title: 'Product',
     links: [
-      { label: 'Features', href: '#features' },
-      { label: 'FAQ', href: '#faq' },
+      { label: 'Features', href: '/#features' },
+      { label: 'FAQ', href: '/#faq' },
       { label: 'Open the app', href: links.app },
       ...(demoEnabled ? [{ label: 'Live demo', href: links.demo }] : []),
     ],
@@ -152,6 +152,13 @@ export const footerColumns = (demoEnabled: boolean): { title: string; links: { l
     links: [
       { label: 'Source code', href: links.github },
       { label: 'License AGPL-3.0', href: links.license },
+    ],
+  },
+  {
+    title: 'Legal',
+    links: [
+      { label: 'Privacy Policy', href: '/privacy' },
+      { label: 'Terms of Service', href: '/terms' },
     ],
   },
 ];
