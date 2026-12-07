@@ -186,3 +186,101 @@ test('the next occurrence of a rule that has not started yet is due', async ({ p
   await expect(rows).toContainText('1 Jan 2099');
   await expect(rows).toContainText('Due');
 });
+
+test('an occurrence is skipped, recorded and unmatched from the Occurrences dialog', async ({ page }) => {
+  await seed(page, true);
+  await openRecurring(page);
+  await rowAction(page, 'recurring payment Rent', 'Occurrences');
+  const dialog = page.getByRole('dialog', { name: 'Occurrences of Rent' });
+  const rows = dialog.getByRole('table', { name: 'Occurrences of Rent' }).locator('tbody').getByRole('row');
+  await expect(rows).toHaveCount(1);
+
+  await rowAction(page, 'occurrence 31 Jan 2026', 'Skip');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('28 Feb 2026');
+  await expect(rows.nth(1)).toContainText('Not paid');
+
+  await dialog.getByRole('button', { name: 'Record occurrence 31 Jan 2026' }).click();
+  await expect(rows.nth(1)).toContainText('Paid');
+  await expect(rows.nth(1)).toContainText('−USD 120.00');
+  await expect(rows.nth(1)).toBeFocused();
+
+  await dialog.getByRole('button', { name: 'Unmatch occurrence 31 Jan 2026' }).click();
+  await expect(rows.nth(1)).toContainText('Not paid');
+
+  // Recording the next one moves the rule on: the one after joins the list and the page behind follows.
+  await rowAction(page, 'occurrence 28 Feb 2026', 'Record');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('31 Mar 2026');
+  await page.keyboard.press('Escape');
+  await expect(rentRow(page)).toContainText('31 Mar 2026');
+});
+
+test('an error of an occurrence action shows in the dialog', async ({ page }) => {
+  const { client, ruleId } = await seed(page, true);
+  await openRecurring(page);
+  await rowAction(page, 'recurring payment Rent', 'Occurrences');
+  const dialog = page.getByRole('dialog', { name: 'Occurrences of Rent' });
+  await expect(dialog.getByRole('table', { name: 'Occurrences of Rent' })).toBeVisible();
+  // Recorded elsewhere while the dialog is open.
+  await client.send('POST', `/api/recurring/${ruleId}/record`);
+
+  await rowAction(page, 'occurrence 31 Jan 2026', 'Record');
+
+  await expect(dialog.getByRole('alert')).toContainText('already has a payment');
+});
+
+test('a paused recurring payment’s next occurrence is due, never overdue', async ({ page }) => {
+  const { client, ruleId } = await seed(page, true);
+  await client.send('PATCH', `/api/recurring/${ruleId}`, { status: 'paused' });
+  await openRecurring(page);
+
+  await rowAction(page, 'recurring payment Rent', 'Occurrences');
+  const rows = page.getByRole('table', { name: 'Occurrences of Rent' }).locator('tbody').getByRole('row');
+  await expect(rows).toContainText('Due');
+  await expect(rows).not.toContainText('Overdue');
+});
+
+test('a long account name is cut short in the occurrences list on a phone', async ({ page }) => {
+  const { client } = await seed(page, false);
+  const name = 'Joint household savings for rent and utilities';
+  const accountId = await createAccount(client, name, '500');
+  const { id } = await client.send('POST', '/api/recurring', {
+    name: 'Rent',
+    accountId,
+    type: 'expense',
+    amount: '120',
+    unit: 'month',
+    startDate: '2026-01-31',
+  });
+  await client.send('POST', `/api/recurring/${id}/record`);
+  await openRecurring(page);
+  await rowAction(page, 'recurring payment Rent', 'Occurrences');
+  const paid = page.getByRole('dialog').locator('tbody').getByRole('row').filter({ hasText: 'Paid' });
+  await expect(paid).toContainText(name);
+
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 812 });
+    // The cells are the day, status, payment, amount and actions; the edges are rounded to whole pixels.
+    const layout = await paid.evaluate((row) => {
+      const right = (element: Element) => Math.round(element.getBoundingClientRect().right);
+      const [, status, , amount, actions] = row.children;
+      const account = row.querySelector('[title]')!;
+      return {
+        rowRight: right(row),
+        amountRight: right(amount!.firstElementChild!),
+        statusRight: right(status!.firstElementChild!),
+        actionsLeft: Math.round(actions!.firstElementChild!.getBoundingClientRect().left),
+        accountCut: account.scrollWidth > account.clientWidth,
+      };
+    });
+    expect(layout.amountRight, `amount inside the row at ${width}px`).toBeLessThanOrEqual(layout.rowRight);
+    expect(layout.statusRight, `status clear of the actions at ${width}px`).toBeLessThanOrEqual(layout.actionsLeft);
+    expect(layout.accountCut, `account name cut at ${width}px`).toBe(true);
+    const badgeEnds = await page
+      .getByRole('dialog')
+      .locator('tbody td:nth-child(2) > *')
+      .evaluateAll((badges) => badges.map((badge) => Math.round(badge.getBoundingClientRect().right)));
+    expect(new Set(badgeEnds).size, `status badges end together at ${width}px`).toBe(1);
+  }
+});
