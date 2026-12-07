@@ -324,6 +324,55 @@ describe('moving the end date', () => {
     expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
   });
 
+  /**
+   * `paidRule` ending 31 January with 28 February still paid, as older data and old backups can be. No request makes
+   * such a rule, so the end date is written to the database.
+   */
+  const ruleWithPaymentAfterItsEnd = async () => {
+    const paid = await paidRule();
+    await env.DB.prepare("UPDATE recurring_payments SET end_date = '2026-01-31', next_date = NULL WHERE id = ?")
+      .bind(paid.rent.id)
+      .run();
+    return paid;
+  };
+
+  it('saves other fields when the end date sent is the one the rule has, whatever is paid after it', async () => {
+    const { accountId, rent } = await ruleWithPaymentAfterItsEnd();
+    const paid = await marks();
+
+    expect(await patch(alice, rent.id, { endDate: '2026-01-31', name: 'Flat' })).toMatchObject({
+      status: 200,
+      body: { name: 'Flat', endDate: '2026-01-31', paymentCount: 2 },
+    });
+    expect(await marks()).toEqual(paid);
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+
+  it('counts only the payments the user can still unmatch, and leaves the mark of one already after the end', async () => {
+    const { accountId, rent } = await paidRule();
+    await record(alice, rent.id);
+    await env.DB.prepare("UPDATE recurring_payments SET end_date = '2026-02-28', next_date = NULL WHERE id = ?")
+      .bind(rent.id)
+      .run();
+    const [january, february, march] = await marks();
+
+    expect(await patch(alice, rent.id, { endDate: '2026-01-31' })).toMatchObject({
+      status: 409,
+      body: { message: '1 occurrence after this date has a payment; unmatch it first' },
+    });
+    const unmatched = await alice.request(`/api/recurring/${rent.id}/occurrences/2026-02-28/unmatch`, {
+      method: 'POST',
+    });
+    expect(unmatched.status).toBe(200);
+
+    expect(await patch(alice, rent.id, { endDate: '2026-01-31' })).toMatchObject({
+      status: 200,
+      body: { endDate: '2026-01-31', paymentCount: 2 },
+    });
+    expect(await marks()).toEqual([january, { ...february, recurring_id: null, occurrence_date: null }, march]);
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+
   it("answers 404 for another user's rule and 422 for a day before the start date", async () => {
     const { rent } = await paidRule();
     const bob = await signUp('bob@example.com');
