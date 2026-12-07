@@ -34,10 +34,12 @@ export {
 export {
   createTransfer,
   deleteTrashedTransfer,
+  linkTransfer,
   resolveTransferAmounts,
   setTransferTrashed,
   updateTransfer,
   type CreateTransferInput,
+  type LinkTransferInput,
   type TransferLegAmount,
   type UpdateTransferInput,
 } from './transfers';

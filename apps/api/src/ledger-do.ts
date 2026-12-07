@@ -11,6 +11,7 @@ import {
   importTransactions,
   isBatchAbort,
   ledgerStats,
+  linkTransfer,
   rebuildBalances,
   purgeTrash,
   restoreTransaction,
@@ -560,6 +561,18 @@ export class LedgerDO extends DurableObject<Bindings> {
         transferId,
         price: (p) => computeRefAmount(db, { userId, ...p }),
       });
+    });
+  }
+
+  /**
+   * Links an existing expense and income as the legs of one transfer (see `linkTransfer`). The income leg is priced
+   * here, inside the queue, in the base currency that is current when the write runs.
+   */
+  linkTransfer(input: { expenseId: string; incomeId: string }): Promise<{ transferId: string }> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const { convert } = await refConverter(getDb(this.env.DB), userId);
+      return linkTransfer(this.env.DB, { ...input, userId, price: convert });
     });
   }
 
