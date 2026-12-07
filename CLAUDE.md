@@ -23,7 +23,7 @@ Cloudflare-native port of MoneyMatter (AGPL-3.0). Monorepo: pnpm + Turborepo, Ty
 
 <important if="you are committing, creating a branch or worktree, pushing, or opening or merging a PR">
 
-- Cut branches from `origin/develop` (worktrees in `../money-tracker.online.worktrees/<slug>`) and open PRs against `develop`; merging deploys staging. `main` only receives the automatic release PR, merged by a maintainer. Do not push to `main`, `develop` or the frozen `staging` branch.
+- Cut branches from `origin/develop` (worktrees in `../money-tracker.online.worktrees/<slug>`) and open PRs against `develop`; merging deploys staging. `main` only receives the automatic release PR, merged by a maintainer. Do not push to `main` or `develop`; the retired `staging` branch is archived as the tag `archive/staging`.
 
 </important>
 
