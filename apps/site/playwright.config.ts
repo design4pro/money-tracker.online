@@ -32,7 +32,8 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined },
   },
   webServer: {
-    // Every run starts from an empty local database; the global setup seeds it.
+    // Every run starts from an empty local database; the global setup seeds it. The wipe is here because Playwright
+    // starts the server before the global setup. A reused server keeps its database.
     command: `node scripts/wipe-local-state.mjs && pnpm exec astro dev --port ${PORT} --ignore-lock`,
     url: `http://localhost:${PORT}/`,
     // Fails on a busy port unless E2E_REUSE_SERVER=1 (local only) allows a server the caller started itself.

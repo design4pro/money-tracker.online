@@ -1,9 +1,7 @@
 import type { SeedCollection, SeedContentEntry } from 'emdash/seed';
 
+import { legalSlugs } from '../../src/lib/site-content.ts';
 import { readPage } from '../markdown.ts';
-
-/** The slugs are the routes the site reads (`/privacy`, `/terms`); an entry with another slug is never shown. */
-const slugs = ['privacy', 'terms'] as const;
 
 export const collection: SeedCollection = {
   slug: 'legal',
@@ -21,7 +19,7 @@ export const collection: SeedCollection = {
 };
 
 export function entries(): SeedContentEntry[] {
-  return slugs.map((slug) => {
+  return legalSlugs.map((slug) => {
     const { fields, body } = readPage(new URL(`./${slug}.md`, import.meta.url));
     return {
       id: `legal-${slug}`,

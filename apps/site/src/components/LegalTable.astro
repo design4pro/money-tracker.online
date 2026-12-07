@@ -1,6 +1,6 @@
 ---
 import { PortableText } from 'emdash/ui';
-import CellText from './CellText.astro';
+import UnwrappedBlock from './UnwrappedBlock.astro';
 
 /**
  * A plain table, styled by the legal layout. EmDash's own table brings its own colours (light only) and a minimum
@@ -23,7 +23,7 @@ const body = rows.slice(head.length);
 const asBlock = ({ _key, content, markDefs = [] }: Cell) => [
   { _type: 'block', _key, style: 'normal', children: content, markDefs },
 ];
-const components = { block: { normal: CellText } };
+const components = { block: { normal: UnwrappedBlock } };
 ---
 
 <table>
@@ -49,7 +49,7 @@ const components = { block: { normal: CellText } };
           {row.cells.map((cell) => {
             const Tag = cell.isHeader ? 'th' : 'td';
             return (
-              <Tag colspan={cell.colspan} rowspan={cell.rowspan}>
+              <Tag scope={cell.isHeader ? 'row' : undefined} colspan={cell.colspan} rowspan={cell.rowspan}>
                 <PortableText value={asBlock(cell)} components={components} />
               </Tag>
             );
