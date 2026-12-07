@@ -268,6 +268,29 @@ for (const viewport of viewports) {
         await expect(dialog.getByRole('region', { name: 'Occurrences of Rent' })).toBeFocused();
       });
 
+      test(`the unlink confirmation has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await signUp(page);
+        const client = api(page);
+        const fromAccountId = await createAccount(client, 'Wallet', '100');
+        const toAccountId = await createAccount(client, 'Savings', '0');
+        await client.send('POST', '/api/transfers', {
+          fromAccountId,
+          toAccountId,
+          fromAmount: '30',
+          toAmount: '30',
+          time: new Date().toISOString(),
+          note: 'Rainy day',
+        });
+        await open(page, '/transactions', 'Transactions');
+        await rowAction(page, 'transfer Rainy day', 'Unlink');
+        const confirm = page.getByRole('dialog', { name: 'Unlink this transfer?' });
+        await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
+        await expectNoViolations(page, 'unlink confirmation');
+        await page.keyboard.press('Tab');
+        await expect(confirm.getByRole('button', { name: 'Unlink transfer' })).toBeFocused();
+      });
+
       test(`the user menu has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         const email = await signUp(page);

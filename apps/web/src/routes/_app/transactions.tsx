@@ -17,6 +17,7 @@ import { TransactionsTable } from '~/components/transactions-table';
 import { TransferForm } from '~/components/transfer-form';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
+import { useUnlinkTransfer } from '~/components/unlink-transfer-dialog';
 import { apiSend } from '~/lib/api-client';
 import { deleteTransferTitle, listedAsCrossCurrency } from '~/lib/transfers';
 import {
@@ -132,7 +133,13 @@ function TransactionsPage() {
 
   const applyFilters = (next: TransactionFilters) => navigate({ search: next });
 
-  const editTransfer = useEditTransfer({ accounts, onDone: () => refresh(), onError: setError });
+  const unlinkTransfer = useUnlinkTransfer({ onDone: () => refresh() });
+  const editTransfer = useEditTransfer({
+    accounts,
+    onDone: () => refresh(),
+    onError: setError,
+    onUnlink: unlinkTransfer.open,
+  });
 
   const refresh = async () => {
     setEditing(null);
@@ -233,6 +240,7 @@ function TransactionsPage() {
           <BulkActions
             key={String(trashed)}
             ids={[...selected]}
+            rows={loadedItems.filter((item) => selected.has(item.id))}
             trashed={trashed}
             categories={categories}
             onDone={refresh}
@@ -257,6 +265,7 @@ function TransactionsPage() {
             filters={filters}
             onEdit={trashed ? undefined : edit}
             onTrash={trashed ? undefined : (t) => move(t, 'trash')}
+            onUnlink={trashed ? undefined : (t) => t.transferId && unlinkTransfer.open(t.transferId)}
             onRestore={trashed ? (t) => move(t, 'restore') : undefined}
             onDeleteTransfer={
               trashed
@@ -314,6 +323,7 @@ function TransactionsPage() {
         <TransferForm bare accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
       </FormDialog>
       {editTransfer.dialog}
+      {unlinkTransfer.dialog}
       <ConfirmDialog
         open={deletingTransfer !== null}
         title={deletingTransfer?.title ?? ''}
