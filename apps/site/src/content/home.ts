@@ -9,6 +9,8 @@ export const links = {
   docs: 'https://github.com/design4pro/money-tracker.online#readme',
   /** The app's sign-in route opened on its sign-up form. */
   signUp: 'https://app.money-tracker.online/login?mode=sign-up',
+  /** The app's route that starts a demo account. Linked only when `demoEnabled` (`~/lib/demo`). */
+  demo: 'https://app.money-tracker.online/demo',
   license: 'https://github.com/design4pro/money-tracker.online/blob/main/LICENSE',
 } as const;
 
@@ -116,18 +118,25 @@ export const faq: { question: string; answer: string }[] = [
   },
 ];
 
+export const demo = {
+  title: 'Click around a real account',
+  text: 'Open a temporary account filled with sample data. No signup needed, and the data resets after 4 hours.',
+  action: 'View live demo',
+};
+
 export const finalCta = {
   title: 'Start tracking today.',
   text: 'Create a free account in a minute, or read the code and host your own copy.',
 };
 
-export const footerColumns: { title: string; links: { label: string; href: string }[] }[] = [
+export const footerColumns = (demoEnabled: boolean): { title: string; links: { label: string; href: string }[] }[] => [
   {
     title: 'Product',
     links: [
       { label: 'Features', href: '#features' },
       { label: 'FAQ', href: '#faq' },
       { label: 'Open the app', href: links.app },
+      ...(demoEnabled ? [{ label: 'Live demo', href: links.demo }] : []),
     ],
   },
   {

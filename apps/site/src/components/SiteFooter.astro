@@ -1,12 +1,13 @@
 ---
 import { footerColumns } from '~/content/home';
+import { demoEnabled } from '~/lib/demo';
 ---
 
 <footer class="border-t border-border">
   <div class="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-10 text-sm">
     <div class="grid gap-8 sm:grid-cols-3">
       {
-        footerColumns.map((column) => (
+        footerColumns(demoEnabled).map((column) => (
           <nav aria-label={column.title}>
             <h2 class="mb-3 font-heading text-sm font-semibold">{column.title}</h2>
             <ul class="flex flex-col">
