@@ -370,3 +370,119 @@ describe('a linked pair in two currencies', () => {
     await expectInvariant(wallet.id, zloty.id);
   });
 });
+
+describe('PATCH /transfers/:transferId on a linked transfer', () => {
+  const sentOn = '2026-01-10T12:00:00.000Z';
+  const receivedOn = '2026-01-14T09:30:00.000Z';
+
+  beforeEach(async () => {
+    const res = await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'EUR' } });
+    if (res.status !== 200) throw new Error(`setting the base currency failed: ${res.status}`);
+    // 1 EUR buys 1.25 USD when the money leaves and 1.6 USD from the day it arrives.
+    await storeRates(getDb(env.DB), 'test', [
+      { baseCode: 'EUR', quoteCode: 'USD', date: '2026-01-10', rate: '1.25' },
+      { baseCode: 'EUR', quoteCode: 'USD', date: '2026-01-14', rate: '1.6' },
+    ]);
+  });
+
+  /** Links 100 USD sent from Wallet on one day and received in Savings four days later, each with its own note. */
+  const linkedPair = async () => {
+    const wallet = await createAccount(alice);
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const sent = await record(alice, {
+      accountId: wallet.id,
+      amount: '100',
+      refAmount: '80',
+      time: sentOn,
+      note: 'sent from wallet',
+    });
+    const received = await record(alice, {
+      accountId: savings.id,
+      type: 'income',
+      amount: '100',
+      refAmount: '62.5',
+      time: receivedOn,
+      note: 'arrived in savings',
+    });
+    const linked = await link(alice, sent.id, received.id);
+    expect(linked.status).toBe(200);
+    const edit = (body: Record<string, unknown>) =>
+      alice.json<TransferDto>(`/api/transfers/${linked.body.transferId}`, { method: 'PATCH', body });
+    return { wallet, savings, sent, received, edit };
+  };
+
+  it('writes a sent note to both legs and keeps each leg its own date', async () => {
+    const { wallet, savings, sent, received, edit } = await linkedPair();
+
+    const res = await edit({ note: 'moved to savings' });
+
+    expect(res.status).toBe(200);
+    expect(await row(alice, sent.id)).toMatchObject({ time: sentOn, note: 'moved to savings', refAmount: '80' });
+    expect(await row(alice, received.id)).toMatchObject({
+      time: receivedOn,
+      note: 'moved to savings',
+      refAmount: '62.5',
+    });
+    await expectInvariant(wallet.id, savings.id);
+  });
+
+  it('keeps both dates and both notes on an amount-only save and prices each leg at its own day', async () => {
+    const { wallet, savings, sent, received, edit } = await linkedPair();
+
+    const res = await edit({ fromAmount: '50', toAmount: '50' });
+
+    expect(res.status).toBe(200);
+    // 50 USD at 1.25 on the day it left and at 1.6 on the day it arrived.
+    expect(await row(alice, sent.id)).toMatchObject({
+      amount: '50',
+      refAmount: '40',
+      time: sentOn,
+      note: 'sent from wallet',
+    });
+    expect(await row(alice, received.id)).toMatchObject({
+      amount: '50',
+      refAmount: '31.25',
+      time: receivedOn,
+      note: 'arrived in savings',
+    });
+    await expectInvariant(wallet.id, savings.id);
+  });
+
+  it('writes a sent date to both legs, keeps their notes and prices both at that day', async () => {
+    const { wallet, savings, sent, received, edit } = await linkedPair();
+    const movedOn = '2026-01-20T12:00:00.000Z';
+
+    const res = await edit({ time: movedOn });
+
+    expect(res.status).toBe(200);
+    // The latest rate on or before 20 January is 1.6.
+    expect(await row(alice, sent.id)).toMatchObject({ time: movedOn, note: 'sent from wallet', refAmount: '62.5' });
+    expect(await row(alice, received.id)).toMatchObject({
+      time: movedOn,
+      note: 'arrived in savings',
+      refAmount: '62.5',
+    });
+    await expectInvariant(wallet.id, savings.id);
+  });
+
+  it('writes a sent ref amount to both legs', async () => {
+    const { wallet, savings, sent, received, edit } = await linkedPair();
+
+    expect((await edit({ refAmount: '70' })).status).toBe(200);
+
+    expect(await row(alice, sent.id)).toMatchObject({ refAmount: '70', time: sentOn });
+    expect(await row(alice, received.id)).toMatchObject({ refAmount: '70', time: receivedOn });
+    await expectInvariant(wallet.id, savings.id);
+  });
+
+  it('changes nothing when the edit form saves the transfer as it is', async () => {
+    const { wallet, savings, sent, received, edit } = await linkedPair();
+    const before = [await row(alice, sent.id), await row(alice, received.id)];
+
+    const res = await edit({ fromAccountId: wallet.id, toAccountId: savings.id, fromAmount: '100', toAmount: '100' });
+
+    expect(res.status).toBe(200);
+    expect([await row(alice, sent.id), await row(alice, received.id)]).toEqual(before);
+    await expectInvariant(wallet.id, savings.id);
+  });
+});

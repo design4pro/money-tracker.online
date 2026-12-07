@@ -52,25 +52,27 @@ export function TransferForm({
     const data = new FormData(form);
     const fromAmount = String(data.get('fromAmount')).trim();
     const date = String(data.get('date'));
+    const noteInput = String(data.get('note'));
+    const note = noteInput.trim() || null;
     const fields = {
       fromAccountId: fromId,
       toAccountId: toId,
       fromAmount,
       toAmount: crossCurrency ? String(data.get('toAmount')).trim() : fromAmount,
-      note: String(data.get('note')).trim() || null,
     };
     const time = `${date}T12:00:00.000Z`;
     setError(null);
     setPending(true);
     try {
       if (transfer) {
-        // An untouched date keeps the transfer's exact time.
+        // An untouched date or note is left out, so each leg keeps its own: a linked transfer's legs may differ.
         await apiSend('PATCH', `/api/transfers/${transfer.transferId}`, {
           ...fields,
           ...(date !== initialDate && { time }),
+          ...(noteInput !== (transfer.note ?? '') && { note }),
         });
       } else {
-        await apiSend('POST', '/api/transfers', { ...fields, time });
+        await apiSend('POST', '/api/transfers', { ...fields, note, time });
         form.reset();
       }
       await onDone();

@@ -257,12 +257,16 @@ export interface UpdateTransferInput {
   toAccountId?: string;
   fromAmount?: string;
   toAmount?: string;
-  /** The source amount in the base currency, the same on both legs. */
+  /** The source amount in the base currency, written to both legs. */
   refAmount?: string;
+  /** Written to both legs; left out, each leg keeps its own (a linked transfer's legs may differ). */
   time?: Date;
-  /** Written to both legs. A linked transfer's legs may carry different notes until then. */
+  /** Written to both legs; left out, each leg keeps its own (a linked transfer's legs may differ). */
   note?: string | null;
-  /** Prices the source amount in the base currency; called only when the ref must change and none was sent. */
+  /**
+   * Prices the source amount in the base currency at a leg's day; called only when the refs must change and none
+   * was sent.
+   */
   price: (p: { currencyCode: string; amount: string; time: Date }) => Promise<string>;
 }
 
@@ -276,6 +280,16 @@ interface StoredLeg {
   time: number;
   note: string | null;
   deleted_at: number | null;
+}
+
+/** What one leg holds after an edit. */
+interface EditedLeg {
+  accountId: string;
+  currencyCode: string;
+  amount: string;
+  refAmount: string;
+  time: number;
+  note: string | null;
 }
 
 /** Both legs of a transfer that is not in the trash. */
@@ -326,8 +340,9 @@ const sameMoney = (a: string, b: string) => new Big(a).eq(b);
 /**
  * Edits a whole transfer: both accounts, both amounts, the date and the note. Both legs and up to four account
  * balances change in one atomic batch. The batch also checks that the legs are still exactly as they were read,
- * so a leg changed by another writer makes it write nothing and retry. The ref amount is recomputed through
- * `price` when the source amount, its currency or its UTC day changes, unless `refAmount` is sent.
+ * so a leg changed by another writer makes it write nothing and retry. A date or note left out stays as each leg
+ * has it. Unless `refAmount` is sent, each leg's ref amount is recomputed through `price` as the source amount at
+ * that leg's own UTC day when the source amount, its currency or either leg's day changes.
  * Every touched account's history is rebuilt afterwards. An edit that changes nothing writes nothing.
  */
 export async function updateTransfer(db: D1Database, input: UpdateTransferInput): Promise<void> {
@@ -363,31 +378,57 @@ export async function updateTransfer(db: D1Database, input: UpdateTransferInput)
           sentAmount: input.toAmount,
         },
       );
-      const time = input.time?.getTime() ?? expense.time;
-      const note = input.note === undefined ? expense.note : input.note;
+      // A field left out keeps each leg's own value: a linked transfer's legs may differ in date and note.
+      const fromTime = input.time?.getTime() ?? expense.time;
+      const toTime = input.time?.getTime() ?? income.time;
+      const fromNote = input.note === undefined ? expense.note : input.note;
+      const toNote = input.note === undefined ? income.note : input.note;
+      const dayOf = (time: number) => utcDay(new Date(time));
 
-      let refAmount = expense.ref_amount;
+      let fromRef = expense.ref_amount;
+      let toRef = income.ref_amount;
       if (input.refAmount !== undefined) {
-        refAmount = positiveAmount(input.refAmount, 'refAmount');
+        fromRef = toRef = positiveAmount(input.refAmount, 'refAmount');
       } else if (
         fromCurrency !== expense.currency_code ||
         !sameMoney(fromAmount, expense.amount) ||
-        utcDay(new Date(time)) !== utcDay(new Date(expense.time))
+        dayOf(fromTime) !== dayOf(expense.time) ||
+        dayOf(toTime) !== dayOf(income.time)
       ) {
-        const priced = await input.price({ currencyCode: fromCurrency, amount: fromAmount, time: new Date(time) });
-        refAmount = positiveAmount(priced, 'refAmount');
+        // Each leg is the source amount at its own day's rate; legs on one day share the value.
+        const priceAt = async (time: number) =>
+          positiveAmount(
+            await input.price({ currencyCode: fromCurrency, amount: fromAmount, time: new Date(time) }),
+            'refAmount',
+          );
+        fromRef = await priceAt(fromTime);
+        toRef = dayOf(toTime) === dayOf(fromTime) ? fromRef : await priceAt(toTime);
       }
 
-      const unchanged = (leg: StoredLeg, accountId: string, currencyCode: string, amount: string) =>
-        leg.account_id === accountId &&
-        leg.currency_code === currencyCode &&
-        sameMoney(leg.amount, amount) &&
-        sameMoney(leg.ref_amount, refAmount) &&
-        leg.time === time &&
-        leg.note === note;
-      if (unchanged(expense, fromId, fromCurrency, fromAmount) && unchanged(income, toId, toCurrency, toAmount)) {
-        return null;
-      }
+      const fromLeg: EditedLeg = {
+        accountId: fromId,
+        currencyCode: fromCurrency,
+        amount: fromAmount,
+        refAmount: fromRef,
+        time: fromTime,
+        note: fromNote,
+      };
+      const toLeg: EditedLeg = {
+        accountId: toId,
+        currencyCode: toCurrency,
+        amount: toAmount,
+        refAmount: toRef,
+        time: toTime,
+        note: toNote,
+      };
+      const unchanged = (leg: StoredLeg, edited: EditedLeg) =>
+        leg.account_id === edited.accountId &&
+        leg.currency_code === edited.currencyCode &&
+        sameMoney(leg.amount, edited.amount) &&
+        sameMoney(leg.ref_amount, edited.refAmount) &&
+        leg.time === edited.time &&
+        leg.note === edited.note;
+      if (unchanged(expense, fromLeg) && unchanged(income, toLeg)) return null;
 
       // Undo both stored legs, then apply the edited ones; a swap or a shared account adds up per id.
       const deltas = new Map<string, { delta: Big; refDelta: Big }>();
@@ -400,10 +441,10 @@ export async function updateTransfer(db: D1Database, input: UpdateTransferInput)
       };
       add(expense.account_id, expense.amount, expense.ref_amount, 1);
       add(income.account_id, income.amount, income.ref_amount, -1);
-      add(fromId, fromAmount, refAmount, -1);
-      add(toId, toAmount, refAmount, 1);
+      add(fromLeg.accountId, fromLeg.amount, fromLeg.refAmount, -1);
+      add(toLeg.accountId, toLeg.amount, toLeg.refAmount, 1);
 
-      const rewriteLeg = (leg: StoredLeg, accountId: string, currencyCode: string, amount: string) =>
+      const rewriteLeg = (leg: StoredLeg, edited: EditedLeg) =>
         db
           .prepare(
             `UPDATE transactions
@@ -411,33 +452,31 @@ export async function updateTransfer(db: D1Database, input: UpdateTransferInput)
                  updated_at = unixepoch('subsec') * 1000
              WHERE id = ? AND user_id = ? AND transfer_id = ? AND changes() = 1`,
           )
-          .bind(accountId, currencyCode, amount, refAmount, time, note, leg.id, input.userId, input.transferId);
+          .bind(
+            edited.accountId,
+            edited.currencyCode,
+            edited.amount,
+            edited.refAmount,
+            edited.time,
+            edited.note,
+            leg.id,
+            input.userId,
+            input.transferId,
+          );
 
+      const asRead = (leg: StoredLeg) => [leg.id, leg.account_id, leg.amount, leg.ref_amount, leg.time];
       return {
         deltas,
-        // The legs are exactly as read and still live, so the deltas above undo what is really stored.
+        // The legs are exactly as read and still live, so the deltas above undo what is really stored and each
+        // ref amount was priced at the day the leg really has.
         guard: {
           sql: `(SELECT COUNT(*) FROM transactions
                  WHERE transfer_id = ? AND user_id = ? AND deleted_at IS NULL
-                   AND ((id = ? AND account_id = ? AND amount = ? AND ref_amount = ?)
-                     OR (id = ? AND account_id = ? AND amount = ? AND ref_amount = ?))) = 2`,
-          params: [
-            input.transferId,
-            input.userId,
-            expense.id,
-            expense.account_id,
-            expense.amount,
-            expense.ref_amount,
-            income.id,
-            income.account_id,
-            income.amount,
-            income.ref_amount,
-          ],
+                   AND ((id = ? AND account_id = ? AND amount = ? AND ref_amount = ? AND time = ?)
+                     OR (id = ? AND account_id = ? AND amount = ? AND ref_amount = ? AND time = ?))) = 2`,
+          params: [input.transferId, input.userId, ...asRead(expense), ...asRead(income)],
         },
-        followUps: [
-          rewriteLeg(expense, fromId, fromCurrency, fromAmount),
-          rewriteLeg(income, toId, toCurrency, toAmount),
-        ],
+        followUps: [rewriteLeg(expense, fromLeg), rewriteLeg(income, toLeg)],
       };
     },
   });
