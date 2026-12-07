@@ -25,6 +25,7 @@ import {
   listAccountsFn,
   listCategoriesFn,
   listPayeesFn,
+  listRecurringFn,
   listTagsFn,
   listTransactionsFn,
 } from '~/server/api';
@@ -65,11 +66,12 @@ export const Route = createFileRoute('/_app/transactions')({
   validateSearch: (search: Record<string, unknown>): TransactionFilters => parseFilters(search),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [accounts, categories, tags, payees, page, summary, baseCurrencyCode] = await Promise.all([
+    const [accounts, categories, tags, payees, recurringPayments, page, summary, baseCurrencyCode] = await Promise.all([
       listAccountsFn(),
       listCategoriesFn(),
       listTagsFn(),
       listPayeesFn(),
+      listRecurringFn(),
       listTransactionsFn({ data: deps }),
       // The trash has no totals.
       deps.trashed ? null : getTransactionSummaryFn({ data: deps }),
@@ -80,14 +82,25 @@ export const Route = createFileRoute('/_app/transactions')({
       ),
     ]);
     // `loadedAt` resets the table's "load more" state whenever the data is reloaded.
-    return { accounts, categories, tags, payees, page, summary, baseCurrencyCode, loadedAt: Date.now() };
+    return {
+      accounts,
+      categories,
+      tags,
+      payees,
+      recurringPayments,
+      page,
+      summary,
+      baseCurrencyCode,
+      loadedAt: Date.now(),
+    };
   },
   head: () => ({ meta: [{ title: 'Transactions - money-tracker.online' }] }),
   component: TransactionsPage,
 });
 
 function TransactionsPage() {
-  const { accounts, categories, tags, payees, page, summary, baseCurrencyCode, loadedAt } = Route.useLoaderData();
+  const { accounts, categories, tags, payees, recurringPayments, page, summary, baseCurrencyCode, loadedAt } =
+    Route.useLoaderData();
   const filters = Route.useSearch();
   const { trashed } = filters;
   const navigate = Route.useNavigate();
@@ -236,6 +249,7 @@ function TransactionsPage() {
             categories={categories}
             tags={tags}
             payees={payees}
+            recurringPayments={recurringPayments}
             initialPage={page}
             onItemsChange={setLoadedItems}
             filters={filters}
