@@ -139,7 +139,9 @@ function TransactionsPage() {
     editTransfer.close();
     setDeletingTransfer(null);
     setTransferring(false);
-    await router.invalidate();
+    // `sync` resolves once the loaders have finished. Without it the reload runs in the background, a bulk result
+    // is announced over the old rows, and the late reload clears the rows ticked since (the `loadedAt` effect).
+    await router.invalidate({ sync: true });
   };
 
   /** A transfer leg opens the whole transfer, so both legs are edited together (`useEditTransfer`). */
