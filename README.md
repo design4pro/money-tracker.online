@@ -247,7 +247,7 @@ No manual deployment fallback: deploys run only from CI.
 ### Branches and releases
 
 `develop` is the integration and default branch: cut from `origin/develop`, open feature PRs against `develop`.
-Merging deploys environment `staging`. Never push directly to `main`, `develop` or frozen `staging`.
+Merging deploys environment `staging`. Never push directly to `main` or `develop`.
 Worktrees live outside the checkout: `../money-tracker.online.worktrees/<branch-slug>`.
 
 After a successful push-triggered "Deploy staging" run on `develop`, `release-pr.yml` creates or updates one
@@ -260,7 +260,8 @@ Only a maintainer merges the release, with a merge commit (no squash/rebase); th
 
 ### Retired branch and environment policy
 
-The `staging` branch is frozen and is not a CI or deployment source. Keep it and existing user worktrees untouched.
+The former `staging` branch is retired and archived as the tag `archive/staging`; it is not a CI or deployment source.
+Never delete existing user worktrees.
 The GitHub environment `staging` remains named `staging`; its deployment-branch policy should allow only `develop`.
 If the retired branch is still listed there, a maintainer removes that policy entry in Settings -> Environments.
 The production environment remains limited to `main`. No workflow changes repository settings automatically.
