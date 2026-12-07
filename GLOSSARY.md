@@ -61,11 +61,26 @@ _Avoid_: Hidden, ignored
 
 **Transfer**:
 A move of money between two of the user's accounts, made of two legs that are created, changed and trashed together.
-A transfer is neither income nor expense, so it never appears in statistics or budgets.
+A transfer is neither income nor expense, so it never appears in statistics or budgets. Its income leg is valued in
+the base currency at the source leg's amount. A transfer is either created as one, with one date and one note on both
+legs, or linked from two existing transactions, whose legs keep their own dates and notes; the transfer shows the
+source leg's.
 
 **Leg**:
 One of the two transactions of a transfer: the expense on the source account or the income on the target account. A
-leg is never edited on its own and cannot be split.
+leg is never edited on its own and cannot be split. A leg keeps its category, payee and tags, but its category has no
+effect while it is a leg.
+
+**Link (as a transfer)**:
+To make an existing real expense and an existing real income on two different accounts, neither split nor already a
+leg, into the two legs of one transfer. Their amounts, currencies and dates may differ.
+_Avoid_: Merge, pair (as a verb)
+
+**Unlink (a transfer)**:
+To turn a transfer that is not in the trash back into an ordinary expense and an ordinary income, each keeping its
+amount, date and note and valued from its own amount again. Any transfer can be unlinked, whether it was created or
+linked.
+_Avoid_: Split (a split is part of one transaction)
 
 **Split**:
 One part of a transaction assigned to its own category; the splits of a transaction add up to its amount and, while
@@ -91,16 +106,26 @@ new recurring payment.
 _Avoid_: Subscription (as the general term), recurring rule (in user-facing text)
 
 **Occurrence**:
-One day on which a recurring payment is due. The next occurrence is the earliest one the user has not yet recorded or
-skipped.
+One day on which a recurring payment is due, as its schedule says. The next occurrence is the earliest one the user has
+not yet recorded, matched or skipped. An occurrence is paid while a transaction pays it; an earlier one that no
+transaction pays counts as skipped.
 _Avoid_: Period, instalment, due date (for the occurrence itself)
 
+**Payment (of an occurrence)**:
+The one transaction that pays an occurrence, either recorded from it or matched to it. A transaction pays at most one
+occurrence, and an occurrence has at most one payment.
+_Avoid_: Period transaction
+
 **Record (an occurrence)**:
-To create the transaction an occurrence asks for, by hand or automatically once it is due; an occurrence is recorded
-at most once.
+To create the transaction an occurrence asks for, by hand or automatically once it is due.
+
+**Match (a transaction to an occurrence)**:
+To make an existing real transaction of the recurring payment's type the payment of an occurrence. Its account, amount
+and date may differ from the recurring payment's, and matching changes nothing else on it.
+_Avoid_: Link (that word belongs to transfers)
 
 **Skip (an occurrence)**:
-To pass over the next occurrence without recording a transaction for it.
+To pass over the next occurrence without a payment for it.
 
 ## Currencies
 

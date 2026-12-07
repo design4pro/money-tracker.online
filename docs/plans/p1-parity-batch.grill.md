@@ -52,15 +52,63 @@ transfer recommendations, candidate detection, reminders, variable amounts).
   transaction only when the app created it). A rule match settles the nearest open period within half the interval
   (`period-match-window.ts`); a linked plan settles its period when confirmed.
 
+- Found for round 2: `recurring_id` has no foreign key, so deleting a rule (`DELETE /recurring/:id`, a plain D1
+  delete outside `LedgerDO`) leaves the pair on its transactions. A trashed transaction keeps the pair, so the unique
+  index still blocks another payment for that occurrence until the trashed row is cleared or purged; the trash is
+  purged after 30 days (`TRASH_RETENTION_DAYS`) or by a permanent delete. `recordOccurrences` treats a duplicate as
+  "already recorded" and moves the cursor on, so with `limit: 1` ("Record" by hand) a duplicate at the cursor makes
+  it record the occurrence after. `TransactionDto` does not carry `recurringId` or `occurrenceDate`. The recurring
+  page has row actions per rule (record, skip, edit, pause, delete) and an "Upcoming" table from the cursor forward.
+
 ## Decisions
 
-None yet.
+Round 1 answers: the user answered "accept all" for Q1-Q5, Q8 and Q9; Q6, Q7, Q10 and Q11 were auto-accepted.
+
+1. **Which pairs can be linked (Q1).** One expense and one income on two different accounts, both real (not planned,
+   not trashed), neither already a transfer leg, neither split. Currencies, amounts and dates may differ, with no limit
+   on days apart. A transaction recorded from a recurring payment can be linked and stays that occurrence's payment.
+2. **What a linked pair keeps (Q2).** Each transaction keeps its own date, note, category, payee and tags; the legs of
+   a transfer may have different dates. The transfer shows the source leg's date and note, and saving a date or note
+   in the transfer edit dialog writes it to both legs, as today. A leg's category has no effect while it is a leg and
+   counts again after an unlink. Glossary: Transfer, Leg, Link.
+3. **Ref amounts (Q3).** Linking sets the income leg's ref amount by the transfer rule: the source leg's amount at the
+   rate of the income leg's own day. Unlinking re-prices the income leg from its own amount at its own day. With no
+   rate for that day the current value stays, as in a base currency change. A ledger write through `LedgerDO`.
+4. **Which transfers can be unlinked (Q4).** Any transfer not in the trash, created or linked. Each half keeps its
+   amount, date and note; a created transfer's halves come back uncategorised. A trashed transfer must be restored
+   first. Glossary: Unlink.
+5. **API (Q5).** `POST /transfers/link { expenseId, incomeId }` answers with the transfer; `POST
+   /transfers/:transferId/unlink` answers with both transactions. One pair per call, no batch, both in `LedgerDO`.
+6. **UI (Q6, auto-accepted).** "Link as transfer" in the transactions bulk bar when exactly two rows are ticked,
+   disabled with a short reason when the pair breaks a Q1 rule. "Unlink" in the transfer's row actions and the
+   transfer edit dialog, behind a confirmation. No suggestion picker (P2 "transfer recommendations").
+7. **Term (Q7, auto-accepted).** "Occurrence" in the glossary, the API and the UI; "period" is avoided.
+8. **Storage (Q8).** No occurrences table. The payment carries the rule's id and the occurrence's day
+   (`recurring_id`, `occurrence_date`), whether recorded or matched; a past occurrence with no payment counts as
+   skipped. ADR-0008.
+9. **Which transactions can pay an occurrence (Q9).** Real (not planned, not trashed), of the recurring payment's type,
+   not already paying another occurrence. Any account, amount and date; a transfer leg may pay one. The picker starts
+   on the recurring payment's account.
+10. **Matching leaves the transaction unchanged (Q10, auto-accepted).** Only which occurrence it pays changes; amount,
+    date, category, note, payee and tags stay. Glossary: Match, Payment (of an occurrence).
+11. **Out of this batch (Q11, auto-accepted).** Automatic matching rules, an occurrence paid with no transaction, notes
+    on an occurrence, and an "undo payment" that deletes a recorded transaction (trashing it does that). Only manual
+    matching ships.
+
+## Rejected options
+
+- Upstream's batch link and unlink endpoints (`PUT /transactions/link`, `PUT /transactions/unlink`) (Q5).
+- Keeping the income transaction's own ref amount on link (Q3; the next base currency change would rewrite it).
+- One date and one note forced onto both legs when linking (Q2).
+- Linking planned, trashed or split transactions, or a pair on one account (Q1).
+- An occurrences table as upstream's `SubscriptionPeriods`, and a separate rule-transaction link table (Q8, ADR-0008).
+- "Period" as the term (Q7).
+- Copying the recurring payment's payee and tags onto a matched transaction, as upstream does (Q10).
+- A suggestion picker for links (Q6; P2).
 
 ## Rounds asked
 
-- Round 1 (2026-12-07): Q1-Q11 below.
-
-## Open frontier (round 1)
+### Round 1 (2026-12-07)
 
 1. Which pairs can be linked as a transfer.
 2. What a linked pair keeps (dates, notes, categories, payees, tags).
@@ -69,11 +117,21 @@ None yet.
 5. API shape for link and unlink.
 6. Where link and unlink live in the UI.
 7. "Occurrence" as the canonical term, not "period".
-8. How occurrences and their payments are stored (no table vs an occurrences table). ADR when settled.
+8. How occurrences and their payments are stored.
 9. Which transactions can pay an occurrence.
 10. Whether matching changes the matched transaction.
 11. What stays out of this batch for occurrences.
 
-Waiting on round 1 (next round): which occurrences can be matched, unmatching and what the occurrence becomes, a
-trashed or permanently deleted paying transaction, recording a past occurrence, the occurrences UI and how far back it
-lists.
+### Round 2 (2026-12-07)
+
+1. Which occurrences can be matched.
+2. Recording an earlier occurrence that has no payment.
+3. Unmatching, and matching onto an occurrence that already has a payment.
+4. A payment in the trash or permanently deleted.
+5. The label for an earlier occurrence with no payment.
+6. Deleting a recurring payment that has payments.
+7. Where a recurring payment's occurrences are listed, and how far back.
+8. Showing on a transaction which occurrence it pays.
+
+Held for round 3 (depends on round 2): the endpoints and error codes for match, unmatch and recording an earlier
+occurrence; the actions on each row of the occurrence list; the transaction picker's ordering, date window and search.
