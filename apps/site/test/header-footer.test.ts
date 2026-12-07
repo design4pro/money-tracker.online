@@ -125,6 +125,16 @@ describe('header and footer view model', () => {
     for (const label of ['App', 'Guides', 'Host it']) expect(footerLabels(footer)).not.toContain(label);
   });
 
+  it.each(['javascript:alert(1)', ' JavaScript:alert(1)'])(
+    'leaves out the app links for the URL %j',
+    async (app_url) => {
+      const { header, footer } = await view({ ...filled, app_url });
+
+      expect(header.app).toBeUndefined();
+      expect(footerLabels(footer)).not.toContain('App');
+    },
+  );
+
   it('keeps the AGPL source and license links when their labels are empty or missing', async () => {
     const { footer_source_code: _missing, ...data } = filled;
     const { footer } = await view({ ...data, footer_license: ' ' });

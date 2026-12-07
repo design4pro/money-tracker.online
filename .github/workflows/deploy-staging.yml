@@ -102,6 +102,7 @@ jobs:
         run: pnpm -F @mt/site exec astro build
         env:
           CLOUDFLARE_ENV: staging
+          GITHUB_TOKEN: ${{ github.token }}
       # A dry run needs no token; it writes the bundled Worker to apps/api/dist for an upload with --no-bundle.
       - name: Bundle API (staging)
         run: pnpm -F @mt/api exec wrangler deploy --env staging --dry-run --outdir dist

@@ -5,6 +5,8 @@
  * is ignored. A database error or a missing published entry is a failure, never an empty view model.
  */
 
+import { isSafeHref } from 'emdash';
+
 import { links as codeUrls } from '../content/home.ts';
 
 /** The part of `getEmDashEntry` this module uses. It resolves a draft only for a valid preview link. */
@@ -59,7 +61,7 @@ export function loadLegalPage(getEntry: GetEntry, slug: LegalSlug): Promise<Load
 
 /**
  * The header and footer have fixed link slots: the entry words them, and gives the URL of the destinations the code
- * does not depend on. A slot without a label or a URL is left out. The AGPL source and license links are the
+ * does not depend on. A slot without a label or a safe URL is left out. The AGPL source and license links are the
  * exception: their labels fall back to the text here, so the offer of the source (AGPL section 13) never disappears.
  */
 export function loadHeaderFooter(
@@ -76,8 +78,13 @@ export function loadHeaderFooter(
       title: text(data[title]),
       links: present(links),
     });
-    const app = text(data.app_url);
-    const docs = text(data.docs_url);
+    // An editable URL goes into `href`, so a scheme that can run script counts as an empty field.
+    const url = (field: string) => {
+      const value = text(data[field]);
+      return value && isSafeHref(value) ? value : undefined;
+    };
+    const app = url('app_url');
+    const docs = url('docs_url');
     return {
       header: {
         links: present([link('header_github', codeUrls.github), link('header_docs', docs)]),
@@ -93,7 +100,7 @@ export function loadHeaderFooter(
         column('footer_resources_title', [
           link('footer_docs', docs),
           link('footer_github', codeUrls.github),
-          link('footer_deploy', text(data.deploy_url)),
+          link('footer_deploy', url('deploy_url')),
         ]),
         column('footer_source_title', [
           { label: text(data.footer_source_code) ?? 'Source code', href: codeUrls.github },
