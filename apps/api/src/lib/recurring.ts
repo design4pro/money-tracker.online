@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import { ConcurrencyError, ConflictError, createTransaction, NotFoundError } from '@mt/ledger';
@@ -102,19 +102,13 @@ export async function unmatchOccurrence(env: Bindings, userId: string, ruleId: s
   if (!payment) throw new ConflictError('this occurrence has no payment');
   const t = schema.transactions;
   // Guarded by the mark that was read, so a writer that bypasses the ledger writer is not overwritten.
-  const [cleared] = await db
-    .update(t)
-    .set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() })
-    .where(
-      and(
-        eq(t.id, payment.transactionId),
-        eq(t.userId, userId),
-        eq(t.recurringId, rule.id),
-        eq(t.occurrenceDate, day),
-        isNull(t.deletedAt),
-      ),
-    )
-    .returning({ id: t.id });
+  const asRead = and(
+    eq(t.id, payment.transactionId),
+    eq(t.recurringId, rule.id),
+    eq(t.occurrenceDate, day),
+    isNull(t.deletedAt),
+  );
+  const [cleared] = await clearMarks(db, userId, asRead!).returning({ id: t.id });
   if (!cleared) throw new ConcurrencyError(`transaction ${payment.transactionId} changed while being unmatched`);
   return rule;
 }
@@ -179,24 +173,50 @@ export async function skipOccurrence(env: Bindings, userId: string, ruleId: stri
 }
 
 /**
+ * The statement that clears the occurrence marks of the user's transactions matching `which`; trashed ones match too
+ * unless `which` leaves them out.
+ */
+function clearMarks(db: Db, userId: string, which: SQL) {
+  const t = schema.transactions;
+  return db
+    .update(t)
+    .set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() })
+    .where(and(which, eq(t.userId, userId)));
+}
+
+/**
  * Deletes a rule and keeps its transactions: one batch clears the occurrence marks on all of them, trashed ones
  * included, and removes the rule. Amounts and balances stay as they are. Must run inside the user's ledger writer.
  */
 export async function deleteRule(env: Bindings, userId: string, ruleId: string): Promise<void> {
   const db = getDb(env.DB);
-  const t = schema.transactions;
   const r = schema.recurringPayments;
   const [, deleted] = await db.batch([
-    db
-      .update(t)
-      .set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() })
-      .where(and(eq(t.recurringId, ruleId), eq(t.userId, userId))),
+    clearMarks(db, userId, eq(schema.transactions.recurringId, ruleId)),
     db
       .delete(r)
       .where(and(eq(r.id, ruleId), eq(r.userId, userId)))
       .returning({ id: r.id }),
   ]);
   if (deleted.length === 0) throw new NotFoundError(`recurring payment ${ruleId}`);
+}
+
+/**
+ * Deletes an account; its rules go with it (cascade), so the same batch first clears the marks of their payments,
+ * which may sit on other accounts. Must run inside the user's ledger writer.
+ */
+export async function deleteAccountAndRules(env: Bindings, userId: string, accountId: string): Promise<void> {
+  const db = getDb(env.DB);
+  const a = schema.accounts;
+  const r = schema.recurringPayments;
+  const rulesOfAccount = db
+    .select({ id: r.id })
+    .from(r)
+    .where(and(eq(r.accountId, accountId), eq(r.userId, userId)));
+  await db.batch([
+    clearMarks(db, userId, inArray(schema.transactions.recurringId, rulesOfAccount)),
+    db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId))),
+  ]);
 }
 
 /** Cron entry point: asks each user's ledger writer to record what its auto-record rules owe up to `today`. */

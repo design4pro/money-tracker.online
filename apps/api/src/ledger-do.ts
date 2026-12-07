@@ -11,6 +11,7 @@ import {
   importTransactions,
   isBatchAbort,
   ledgerStats,
+  linkTransfer,
   rebuildBalances,
   purgeTrash,
   restoreTransaction,
@@ -52,6 +53,7 @@ import { getDb } from './lib/db';
 import { DEMO_KEY, DEMO_REMOVAL_RETRY_MS, logDemo, nextAlarmTime, type DemoRecord } from './lib/demo';
 import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
 import {
+  deleteAccountAndRules,
   deleteRule,
   recordOccurrence,
   recordOccurrences,
@@ -580,6 +582,18 @@ export class LedgerDO extends DurableObject<Bindings> {
     });
   }
 
+  /**
+   * Links an existing expense and income as the legs of one transfer (see `linkTransfer`). The income leg is priced
+   * here, inside the queue, in the base currency that is current when the write runs.
+   */
+  linkTransfer(input: { expenseId: string; incomeId: string }): Promise<{ transferId: string }> {
+    return this.#serial(async () => {
+      const userId = this.#userId();
+      const { convert } = await refConverter(getDb(this.env.DB), userId);
+      return linkTransfer(this.env.DB, { ...input, userId, price: convert });
+    });
+  }
+
   /** Deletes a trashed transfer for good, both legs together. */
   deleteTransfer(transferId: string): Promise<void> {
     return this.#serial(() => deleteTrashedTransfer(this.env.DB, { userId: this.#userId(), transferId }));
@@ -738,7 +752,7 @@ export class LedgerDO extends DurableObject<Bindings> {
         .where(and(eq(t.accountId, accountId), eq(t.userId, userId)));
       if (total > 0) return { ok: false, error: 'account_has_transactions', count: total };
 
-      await db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId)));
+      await deleteAccountAndRules(this.env, userId, accountId);
       return { ok: true };
     });
   }
