@@ -320,6 +320,8 @@ describe('"Left to assign" in the splits editor', () => {
       transferCurrencyCode: null,
       tagIds: [],
       payeeId: null,
+      recurringId: null,
+      occurrenceDate: null,
       splits: [{ id: 's1', categoryId: null, amount: '60', note: null }],
     };
     render(

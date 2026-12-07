@@ -1,4 +1,4 @@
-import { Clock, EyeOff, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { Clock, EyeOff, Pencil, Repeat, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { AMOUNT_COLUMN, Money } from '~/components/money';
@@ -18,6 +18,7 @@ import {
   type CategoryDto,
   type TransactionDto,
   type PayeeDto,
+  type RecurringPaymentDto,
   type TagDto,
   type TransactionFilters,
   type TransactionPageDto,
@@ -30,7 +31,8 @@ const label = (transaction: TransactionDto) => (transaction.note ? shortenNote(t
  * List pattern (DESIGN.md, Tables): when the table's container is narrower than 48rem, each row becomes a two-line
  * grid. Line one: what it was and the amount. Line two: date and account. Header, account and category cells
  * step aside. The amount has a fixed 7.5rem column, so hiding amounts leaves the text beside it as wide as it was. It
- * spans both lines: an amount too long for one line at 12px breaks after its currency code into the second.
+ * spans both lines: an amount too long for one line at 12px breaks after its currency code into the second. A row that
+ * pays a recurring payment's occurrence has a third line for its marker.
  */
 const LIST_ROW =
   '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_7.5rem_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
@@ -44,6 +46,11 @@ const LIST_PLACE = {
     '@max-3xl:col-start-2 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:self-stretch',
     '@max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:self-stretch',
   ],
+  /** A third line, under the description and as wide as the rest of the row. */
+  recurring: [
+    '@max-3xl:col-start-1 @max-3xl:col-end-[-1] @max-3xl:row-start-3',
+    '@max-3xl:col-start-2 @max-3xl:col-end-[-1] @max-3xl:row-start-3',
+  ],
   actions: [
     '@max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1',
     '@max-3xl:col-start-4 @max-3xl:row-span-2 @max-3xl:row-start-1',
@@ -52,6 +59,28 @@ const LIST_PLACE = {
 const LIST_CELL = '@max-3xl:p-0';
 const LIST_HIDDEN = '@max-3xl:hidden';
 
+/**
+ * Says which occurrence of which recurring payment a row pays. It wraps rather than truncate, and the day stays whole.
+ */
+function RecurringMarker({ name, day, className }: { name: string; day: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex max-w-full min-w-0 items-start gap-1 text-caption whitespace-normal text-muted-foreground',
+        className,
+      )}
+    >
+      <Repeat aria-hidden className="mt-0.5 size-3 shrink-0" />
+      <span className="min-w-0 wrap-anywhere">
+        Recurring: {name},{' '}
+        <time dateTime={day} className="whitespace-nowrap">
+          {formatDate(day)}
+        </time>
+      </span>
+    </span>
+  );
+}
+
 interface Props {
   accounts: AccountDto[];
   categories: CategoryDto[];
@@ -59,6 +88,8 @@ interface Props {
   tags?: TagDto[];
   /** Names the payee of each row. */
   payees?: PayeeDto[];
+  /** Names the recurring payment on each row that pays one of its occurrences. */
+  recurringPayments?: RecurringPaymentDto[];
   initialPage: TransactionPageDto;
   /** The filters `initialPage` was loaded with; further pages are loaded with the same ones. */
   filters?: TransactionFilters;
@@ -92,6 +123,7 @@ export function TransactionsTable({
   categories,
   tags = [],
   payees = [],
+  recurringPayments = [],
   initialPage,
   filters = {},
   onEdit,
@@ -111,6 +143,7 @@ export function TransactionsTable({
   const categoryNames = new Map(categories.map((category) => [category.id, categoryPath(category.id, categories)]));
   const payeeNames = new Map(payees.map((payee) => [payee.id, payee.name]));
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
+  const recurringNames = new Map(recurringPayments.map((payment) => [payment.id, payment.name]));
   const selectable = items.filter((t) => !t.transferId);
   useEffect(() => onItemsChange?.(items), [items, onItemsChange]);
   const hasActions = Boolean(onEdit || onTrash || onRestore || onDeleteTransfer);
@@ -194,6 +227,13 @@ export function TransactionsTable({
             const name = transaction.transferId
               ? transferName(legs, (id) => accountNames.get(id) ?? id, { amountsHidden })
               : `transaction ${label(transaction)}`;
+            const recurring =
+              transaction.recurringId && transaction.occurrenceDate
+                ? {
+                    name: recurringNames.get(transaction.recurringId) ?? 'Recurring payment',
+                    day: transaction.occurrenceDate,
+                  }
+                : null;
             const actions: RowAction[] = [];
             if (onTrash)
               actions.push({
@@ -249,7 +289,7 @@ export function TransactionsTable({
                       <span className="font-medium">{title}</span>
                     </span>
                     {/* Markers carry text, never colour alone: the badge shows it, the icon has it for assistive technology. */}
-                    {(transaction.isPlanned || transaction.excludeFromStats) && (
+                    {(transaction.isPlanned || transaction.excludeFromStats || recurring) && (
                       <span className="flex max-w-full shrink-0 flex-wrap items-center gap-x-2">
                         {transaction.isPlanned && (
                           <Badge variant="outline">
@@ -263,6 +303,7 @@ export function TransactionsTable({
                             <span className="sr-only">Excluded from statistics</span>
                           </span>
                         )}
+                        {recurring && <RecurringMarker {...recurring} className={LIST_HIDDEN} />}
                       </span>
                     )}
                   </div>
@@ -308,6 +349,12 @@ export function TransactionsTable({
                       items={actions}
                       collapse
                     />
+                  </TableCell>
+                )}
+                {/* The list layout's marker; the table shows it in the description cell. */}
+                {recurring && (
+                  <TableCell className={cn(LIST_CELL, 'hidden @max-3xl:block', LIST_PLACE.recurring[at])}>
+                    <RecurringMarker {...recurring} />
                   </TableCell>
                 )}
               </TableRow>
