@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FormError } from '~/components/form-error';
-import { AMOUNT_COLUMN, Money } from '~/components/money';
+import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog';
@@ -148,14 +148,18 @@ function OccurrenceList({ rule, accounts }: { rule: RecurringPaymentDto; account
                 }}
                 className={LIST_ROW}
               >
-                <TableCell className={`tabular-nums ${LIST_CELL}`}>
+                <TableCell className={`tabular-nums @max-[34rem]:col-start-1 @max-[34rem]:row-start-1 ${LIST_CELL}`}>
                   <time dateTime={day}>{formatDate(day)}</time>
                 </TableCell>
-                <TableCell className={`@max-[34rem]:justify-self-end ${LIST_CELL}`}>
+                <TableCell
+                  className={`@max-[34rem]:col-start-2 @max-[34rem]:row-start-1 @max-[34rem]:justify-self-end ${LIST_CELL}`}
+                >
                   <Badge variant={status.variant}>{status.label}</Badge>
                 </TableCell>
                 {/* An unpaid row has nothing for its second line, so the list leaves the empty cells out. */}
-                <TableCell className={`min-w-0 ${LIST_CELL} ${payment ? '' : '@max-[34rem]:hidden'}`}>
+                <TableCell
+                  className={`min-w-0 @max-[34rem]:col-start-1 @max-[34rem]:row-start-2 ${LIST_CELL} ${payment ? '' : '@max-[34rem]:hidden'}`}
+                >
                   {payment && (
                     <>
                       <time dateTime={payment.time} className="block tabular-nums">
@@ -168,14 +172,14 @@ function OccurrenceList({ rule, accounts }: { rule: RecurringPaymentDto; account
                   )}
                 </TableCell>
                 <TableCell
-                  className={`text-right [--amount-box:10rem] @max-[34rem]:[--amount-box:7.5rem] ${LIST_CELL} ${payment ? '' : '@max-[34rem]:hidden'}`}
+                  className={`text-right @max-[34rem]:col-start-2 @max-[34rem]:row-start-2 @max-[34rem]:[--amount-box:7.5rem] ${LIST_CELL} ${payment ? '' : '@max-[34rem]:hidden'}`}
                 >
                   {payment && (
                     <Money
                       amount={payment.amount}
                       currency={payment.currencyCode}
                       flow={rule.type === 'income' ? 'in' : 'out'}
-                      fit="var(--amount-box)"
+                      fit={`var(--amount-box, ${AMOUNT_BOX})`}
                       wrap
                       className="@min-[34rem]:whitespace-nowrap"
                     />

@@ -43,7 +43,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
   const nameField = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<RecurringPaymentDto | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
-  const [listing, setListing] = useState<string | null>(null);
+  const [listingId, setListingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [horizon, setHorizon] = useState<(typeof HORIZONS)[number]>(30);
@@ -287,9 +287,9 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
       )}
 
       <OccurrencesDialog
-        rule={rules.find((rule) => rule.id === listing) ?? null}
+        rule={rules.find((rule) => rule.id === listingId) ?? null}
         accounts={accounts}
-        onClose={() => setListing(null)}
+        onClose={() => setListingId(null)}
       />
 
       <ConfirmDialog
@@ -344,7 +344,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
                 const overdue = isOverdue(rule, overdueFrom);
                 const next = rule.nextDate ? formatDate(rule.nextDate) : 'Ended';
                 const items: RowAction[] = [
-                  { label: 'Occurrences', icon: ListChecks, onSelect: () => setListing(rule.id) },
+                  { label: 'Occurrences', icon: ListChecks, onSelect: () => setListingId(rule.id) },
                   ...(rule.nextDate
                     ? [
                         {

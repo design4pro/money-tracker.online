@@ -15,7 +15,7 @@ beforeEach(async () => {
   const account = await alice.json('/api/accounts', {
     body: { name: 'Wallet', currencyCode: 'USD', initialBalance: '1000' },
   });
-  expect(account.status).toBe(201);
+  if (account.status !== 201) throw new Error(`account not created: ${account.status}`);
   accountId = account.body.id;
 });
 
