@@ -228,7 +228,16 @@ Owner's answer to the one put to them (3), verbatim: "accept". Q1, Q2 and Q4 wer
 
 ## Frontier
 
-Empty after round 4 (2026-12-07). Ready for `spec-writer`.
+Empty after round 4 (2026-12-07). Spec: #224 (full mode, `ready-for-agent`).
+
+Defaults the spec adds where EmDash 1.7.1 or the repo left a gap:
+
+- Seed fields have no help-text property, so the editorial rules go in the collection description and stay as comments
+  in the starting content files.
+- One URL field each for "Open the app", "Docs" and "Deploy to Cloudflare", used wherever that destination appears,
+  including the hero's demo-off button and the open source section's deploy button.
+- The staging workflow checks the site and web configs before any deploy step, as production does.
+- The deploy tokens gain Workers R2 Storage before the batch merges.
 
 ## Spec defaults added after round 2
 
