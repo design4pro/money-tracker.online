@@ -237,19 +237,44 @@ open_past_access() {
   local out; out=$(probe "$1")
   [[ "$out" != 000* && "$out" != 403* && "$out" != *.cloudflareaccess.com/* ]]
 }
+# check_access HOST: the two new paths behave as intended and nothing else opened.
 check_access() {
-  local host="$1" admin root ok=0
-  if admin=$(access_kid "https://$host/_emdash/admin"); then
-    root=$(access_kid "https://$host/" || true)
-    if [[ "$admin" == "$root" ]]; then
-      warn "/_emdash/admin is still answered by the whole-site application, not the new one."
-      ok=1
-    else
-      say "${GREEN}✓${RESET} /_emdash/admin asks for its own Access sign-in"
-    fi
-  else
+  local host="$1" admin root media ok=0
+  admin=$(access_kid "https://$host/_emdash/admin" || true)
+  root=$(access_kid "https://$host/" || true)
+  if [[ -z "$admin" ]]; then
     warn "/_emdash/admin does not redirect to the Access sign-in."
     ok=1
+  elif [[ "$admin" == "$root" ]]; then
+    warn "/_emdash/admin is still answered by the whole-site application, not the new one."
+    ok=1
+  else
+    say "${GREEN}✓${RESET} /_emdash/admin asks for its own Access sign-in"
+  fi
+  # Production stays closed until Launch; staging's front page is public.
+  if [[ "$host" == money-tracker.online ]]; then
+    if [[ -n "$root" ]]; then
+      say "${GREEN}✓${RESET} / still asks for an Access sign-in"
+    else
+      warn "https://$host/ does not redirect to the Access sign-in (or did not answer):"
+      warn "production may be open to everyone. Fix it now in Access controls > Applications:"
+      warn "on the whole-site 'money-tracker.online' application remove any Bypass policy,"
+      warn "restore its hostname with an empty Path and its Allow policy. The Bypass belongs"
+      warn "only on 'Money Tracker site media ($host)'."
+      ok=1
+    fi
+  fi
+  if [[ -n "$admin" ]]; then
+    media=$(access_kid "https://$host/_emdash/api/media/wizard-check" || true)
+    if [[ "$media" == "$admin" ]]; then
+      say "${GREEN}✓${RESET} the rest of /_emdash/api/media is behind the admin sign-in"
+    else
+      warn "/_emdash/api/media outside /file is not behind the admin application."
+      warn "In Access controls > Applications set the Path of 'Money Tracker site media"
+      warn "($host)' to exactly _emdash/api/media/file, and the Path of"
+      warn "'Money Tracker site admin ($host)' to _emdash/*. No other Bypass on _emdash."
+      ok=1
+    fi
   fi
   if open_past_access "https://$host/_emdash/api/media/file/wizard-check"; then
     say "${GREEN}✓${RESET} /_emdash/api/media/file is open (Bypass)"
