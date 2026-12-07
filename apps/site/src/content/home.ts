@@ -90,7 +90,7 @@ export const faq: { question: string; answer: string }[] = [
   {
     question: 'Where does my data live?',
     answer:
-      'Each person has a private ledger stored on Cloudflare, in a Durable Object with its own SQLite database. Sign-in data sits in a separate Cloudflare D1 database. When you self-host, both live in your Cloudflare account.',
+      'Your financial records and sign-in data are stored in one Cloudflare D1 database, shared by everyone who uses the same installation. A Durable Object for each user applies changes to transactions and balances one at a time. When you self-host, both run in your Cloudflare account.',
   },
   {
     question: 'Can I host it myself?',
@@ -110,7 +110,7 @@ export const faq: { question: string; answer: string }[] = [
   {
     question: 'How do I delete my account?',
     answer:
-      'Export your data first, then request deletion in the app. You confirm it by email, and your ledger and account are removed.',
+      'Download a backup first. Then open Settings, then Import and export, find Delete account and type your email address to confirm. Your account and financial data are removed from the live database at once, and this cannot be undone.',
   },
   {
     question: 'Does it work with Claude or ChatGPT through MCP?',

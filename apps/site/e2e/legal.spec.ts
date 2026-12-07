@@ -76,6 +76,16 @@ test('the terms name Polish law and keep consumer protections', async ({ page })
   await expect(main).toContainText('AGPL-3.0');
 });
 
+// Ledger and sign-in rows are in the one D1 database, and deleting asks for the typed email address only.
+test('the home page FAQ states where data is stored and how an account is deleted', async ({ page }) => {
+  await page.goto('/');
+  const answer = (question: string) => page.locator('details').filter({ hasText: question });
+  await expect(answer('Where does my data live?')).toContainText('in one Cloudflare D1 database');
+  await expect(answer('Where does my data live?')).toContainText('one at a time');
+  await expect(answer('How do I delete my account?')).toContainText('type your email address to confirm');
+  await expect(answer('How do I delete my account?')).toContainText('from the live database at once');
+});
+
 // The privacy policy says the website's code sets no cookies and stores nothing in the browser.
 test('the website sets no cookies and writes no browser storage', async ({ page, context }) => {
   for (const path of ['/', '/privacy', '/terms']) await page.goto(path);
