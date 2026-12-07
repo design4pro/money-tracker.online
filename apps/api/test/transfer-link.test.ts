@@ -237,6 +237,139 @@ describe('POST /transfers/link', () => {
   });
 });
 
+const unlink = (client: Client, transferId: string) =>
+  client.json<{ expense: Row; income: Row }>(`/api/transfers/${transferId}/unlink`, { method: 'POST' });
+
+const createTransfer = async (client: Client, body: Record<string, unknown>) => {
+  const res = await client.json<{ transferId: string; fromTransactionId: string; toTransactionId: string }>(
+    '/api/transfers',
+    { body: { fromAmount: '25', toAmount: '25', refAmount: '25', time: '2026-01-10T12:00:00.000Z', ...body } },
+  );
+  expect(res.status).toBe(201);
+  return res.body;
+};
+
+describe('POST /transfers/:transferId/unlink', () => {
+  it('turns a created transfer back into an uncategorised expense and income', async () => {
+    const wallet = await createAccount(alice);
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const created = await createTransfer(alice, {
+      fromAccountId: wallet.id,
+      toAccountId: savings.id,
+      note: 'to savings',
+    });
+
+    const res = await unlink(alice, created.transferId);
+
+    expect(res.status).toBe(200);
+    const half = { time: '2026-01-10T12:00:00.000Z', note: 'to savings', categoryId: null, transferId: null };
+    expect(res.body).toEqual({
+      expense: expect.objectContaining({
+        ...half,
+        id: created.fromTransactionId,
+        accountId: wallet.id,
+        type: 'expense',
+        amount: '25',
+        refAmount: '25',
+        transferNature: 'not_transfer',
+        tagIds: [],
+        splits: [],
+      }),
+      income: expect.objectContaining({
+        ...half,
+        id: created.toTransactionId,
+        accountId: savings.id,
+        type: 'income',
+        amount: '25',
+        refAmount: '25',
+        transferNature: 'not_transfer',
+        tagIds: [],
+        splits: [],
+      }),
+    });
+    expect(await row(alice, created.fromTransactionId)).toMatchObject({ transferId: null });
+    expect((await alice.json(`/api/transfers/${created.transferId}`)).status).toBe(404);
+    await expectInvariant(wallet.id, savings.id);
+  });
+
+  it('gives a linked pair back its categories, payees and tags, and both count again in statistics', async () => {
+    const wallet = await createAccount(alice);
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const food = (await alice.json<{ id: string }>('/api/categories', { body: { name: 'Food', color: '#ff0000' } }))
+      .body;
+    const salary = (await alice.json<{ id: string }>('/api/categories', { body: { name: 'Salary', color: '#00ff00' } }))
+      .body;
+    const payee = (await alice.json<{ id: string }>('/api/payees', { body: { name: 'Bank' } })).body;
+    const tag = (await alice.json<{ id: string }>('/api/tags', { body: { name: 'cash' } })).body;
+    const sent = await record(alice, {
+      accountId: wallet.id,
+      amount: '25',
+      refAmount: '25',
+      note: 'groceries',
+      categoryId: food.id,
+      payeeId: payee.id,
+      tagIds: [tag.id],
+    });
+    const received = await record(alice, {
+      accountId: savings.id,
+      type: 'income',
+      amount: '30',
+      refAmount: '30',
+      time: '2026-01-14T09:30:00.000Z',
+      note: 'refund',
+      categoryId: salary.id,
+    });
+    const overview = async () =>
+      (await alice.json<{ totals: unknown; byCategory: unknown }>('/api/analytics/overview?month=2026-01&months=1'))
+        .body;
+    const linked = await link(alice, sent.id, received.id);
+    expect(linked.status).toBe(200);
+    expect((await overview()).totals).toMatchObject({ income: '0', expense: '0' });
+
+    const res = await unlink(alice, linked.body.transferId);
+
+    expect(res.status).toBe(200);
+    const kept = ({
+      transferId: _id,
+      transferNature: _nature,
+      updatedAt: _at,
+      ...rest
+    }: Row & { updatedAt?: string }) => rest;
+    expect(res.body.expense).toMatchObject({ ...kept(sent), transferId: null, transferNature: 'not_transfer' });
+    expect(res.body.income).toMatchObject({ ...kept(received), transferId: null, transferNature: 'not_transfer' });
+    expect(await overview()).toMatchObject({
+      totals: { income: '30', expense: '25', net: '5' },
+      byCategory: [{ categoryId: food.id, amount: '25' }],
+    });
+    expect((await alice.json('/api/transactions/summary')).body).toEqual({
+      count: 2,
+      income: '30',
+      expense: '25',
+      net: '5',
+      transfers: '0',
+    });
+    await expectInvariant(wallet.id, savings.id);
+  });
+
+  it("answers 404 for an unknown transfer or another user's, and 422 for one in the trash", async () => {
+    const wallet = await createAccount(alice);
+    const savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+    const created = await createTransfer(alice, { fromAccountId: wallet.id, toAccountId: savings.id });
+
+    expect((await unlink(alice, 'missing')).status).toBe(404);
+    expect((await unlink(bob, created.transferId)).status).toBe(404);
+    expect((await alice.json(`/api/transfers/${created.transferId}/trash`, { method: 'POST' })).status).toBe(204);
+    const trashed = await alice.json<{ message: string }>(`/api/transfers/${created.transferId}/unlink`, {
+      method: 'POST',
+    });
+
+    expect(trashed.status).toBe(422);
+    expect(trashed.body.message).toBe('a transfer in the trash cannot be unlinked; restore it first');
+    expect((await alice.json<{ trashed: boolean }>(`/api/transfers/${created.transferId}`)).body.trashed).toBe(true);
+    await expectInvariant(wallet.id, savings.id);
+  });
+});
+
 describe('a linked pair in two currencies', () => {
   const sentOn = '2026-01-10T12:00:00.000Z';
   const receivedOn = '2026-01-14T09:30:00.000Z';
@@ -367,6 +500,53 @@ describe('a linked pair in two currencies', () => {
 
     expect(await row(alice, received.id)).toMatchObject({ refAmount: '62.5' });
     expect(await row(alice, sent.id)).toMatchObject({ refAmount: '80' });
+    await expectInvariant(wallet.id, zloty.id);
+  });
+
+  it('prices the income from its own amount at its own day on unlink, and keeps the expense ref amount', async () => {
+    const wallet = await createAccount(alice);
+    const zloty = await createAccount(alice, { name: 'Zloty', currencyCode: 'PLN', initialBalance: '0' });
+    const sent = await record(alice, { accountId: wallet.id, amount: '100', refAmount: '80', time: sentOn });
+    const received = await record(alice, {
+      accountId: zloty.id,
+      type: 'income',
+      amount: '400',
+      refAmount: '88.89',
+      time: receivedOn,
+    });
+    const linked = await link(alice, sent.id, received.id);
+    expect(await row(alice, received.id)).toMatchObject({ refAmount: '62.5' });
+
+    const res = await unlink(alice, linked.body.transferId);
+
+    expect(res.status).toBe(200);
+    // 400 PLN at the 4.5 stored on or before the income day, in euro.
+    expect(res.body.income).toMatchObject({ refAmount: '88.89', amount: '400', time: receivedOn });
+    expect(res.body.expense).toMatchObject({ refAmount: '80', amount: '100', time: sentOn });
+    expect(await account(zloty.id)).toEqual(
+      expect.objectContaining({ currentBalance: '400', refCurrentBalance: '88.89' }),
+    );
+    await expectInvariant(wallet.id, zloty.id);
+  });
+
+  it('keeps the income ref amount on unlink when there is no rate on or before its day', async () => {
+    const wallet = await createAccount(alice);
+    const zloty = await createAccount(alice, { name: 'Zloty', currencyCode: 'PLN', initialBalance: '0' });
+    // No zloty rate is stored before 2026-01-01.
+    const created = await createTransfer(alice, {
+      fromAccountId: wallet.id,
+      toAccountId: zloty.id,
+      fromAmount: '100',
+      toAmount: '400',
+      refAmount: '70',
+      time: '2025-12-20T12:00:00.000Z',
+    });
+
+    const res = await unlink(alice, created.transferId);
+
+    expect(res.status).toBe(200);
+    expect(res.body.income).toMatchObject({ refAmount: '70', transferId: null });
+    expect(res.body.expense).toMatchObject({ refAmount: '70', transferId: null });
     await expectInvariant(wallet.id, zloty.id);
   });
 });
