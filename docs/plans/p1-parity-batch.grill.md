@@ -134,14 +134,17 @@ Round 2 answers: the user answered "accept all" for Q1-Q6 and Q8; Q7 was auto-ac
 Round 3 answers: the user answered "accept all" for Q1-Q4 and Q8-Q11; Q5, Q6, Q7 and Q12 were auto-accepted.
 
 20. **Occurrence endpoints (Q1).** `POST /recurring/:id/occurrences/:day/record`, `POST
-    /recurring/:id/occurrences/:day/match { transactionId }` and `POST /recurring/:id/occurrences/:day/unmatch`, each
-    answering with that occurrence in the shape `GET /recurring/:id/occurrences` lists it. `POST /recurring/:id/record`
-    and `POST /recurring/:id/skip` stay as they are for the next occurrence. All three run inside `LedgerDO`.
-21. **Occurrence errors (Q2).** 404 (`NotFoundError`) for an unknown recurring payment or transaction, or a day that is
-    not one of the schedule's occurrences. 422 (`ValidationError`) for a transaction that cannot pay (planned, trashed,
-    of the other type) or an occurrence after the next one, and for a record with no rate that day ("send refAmount",
-    as today). 409 (`ConflictError`) for an occurrence that already has a payment or a transaction that already pays
-    another occurrence; 409 (`ConcurrencyError`) when a CAS check fails.
+    /recurring/:id/occurrences/:day/match { transactionId }` and `POST /recurring/:id/occurrences/:day/unmatch`. Each
+    of the three answers `{ occurrence, recurringPayment }`, since the cursor may have moved. Record and match accept
+    the next occurrence or an earlier one that is not paid. `POST /recurring/:id/record` and `POST /recurring/:id/skip`
+    stay as they are for the next occurrence. All three run inside `LedgerDO`.
+21. **Occurrence errors (Q2).** 404 (`NotFoundError`): an unknown recurring payment or transaction, or one that is not
+    the user's, or a `:day` that is not an occurrence (off the schedule, before the start date, after the end date). 409
+    (`ConflictError`): an occurrence after the next one; record or match on an occurrence that already has a payment;
+    unmatch on an occurrence with no payment; a transaction that already pays another occurrence. 422
+    (`ValidationError`): a transaction that is planned, trashed or of the other type; a record that finds no exchange
+    rate on or before the day, where for these endpoints the message drops the "send refAmount" ending. The existing
+    409 `{ error: 'nothing_to_record' }` on `POST /recurring/:id/record` and `POST /recurring/:id/skip` stays.
 22. **Link and unlink errors (Q3).** 404 for an unknown transaction or transfer. 422 for a pair that breaks a decision 1
     rule (same account, not one expense and one income, planned, trashed, split) and for unlinking a trashed transfer,
     as editing one is today. 409 (`ConflictError`) when either transaction is already a leg; 409 (`ConcurrencyError`)
@@ -150,21 +153,24 @@ Round 3 answers: the user answered "accept all" for Q1-Q4 and Q8-Q11; Q5, Q6, Q7
     ordered against record, match and auto-record.
 24. **Paused or ended recurring payments (Q5, auto-accepted).** The status gates only automatic recording: record,
     match, unmatch and skip by hand work on a paused recurring payment. An ended one has no occurrence after its end
-    date, so only its earlier occurrences can be recorded, matched or unmatched.
+    date, so only its earlier occurrences can be recorded, matched or unmatched. It cannot be skipped, and its
+    Occurrences dialog starts at the last occurrence on or before the end date.
 25. **Row actions in the occurrences dialog (Q6, auto-accepted).** A "Not paid", "Due" or "Overdue" row offers "Record"
     and "Match"; the next occurrence also offers "Skip". A "Paid" row offers "Unmatch", with no confirmation (matching
     again undoes it). Occurrences after the next one are not listed.
 26. **Transaction picker (Q7, auto-accepted).** A dialog over `GET /transactions` with `type` set to the recurring
     payment's type and `isPlanned=false` (the trash is already hidden), newest first, 50 a page with "Show more". The
     user can change the account (starting on the recurring payment's), the date range and the note search (`q`).
-27. **Picker window (Q8).** The date range starts at the occurrence's day minus half the schedule's interval and ends at
-    its day plus half the interval, the window upstream matches in; the user can widen or clear it.
+27. **Picker window (Q8).** The default date range is a fixed 14 days before through 14 days after the occurrence's
+    day, whatever the schedule's interval; the user can edit it.
 28. **Transactions that already pay an occurrence (Q9).** Listed in the picker but disabled, with the recurring
     payment's name and the occurrence's day as the reason (from the decision 19 fields).
 29. **Changing a payment's type (Q10).** `PATCH /transactions/:id` and bulk update refuse a type change on a transaction
-    that pays an occurrence (422, "unmatch it first"); other fields stay editable.
-30. **End date before a paid occurrence (Q11).** `PATCH /recurring/:id` refuses an end date before the latest occurrence
-    that has a payment (422); the user unmatches first.
+    that pays an occurrence with 422 (`ValidationError`), "unmatch it from its recurring payment first"; other fields
+    stay editable.
+30. **End date before a paid occurrence (Q11).** `PATCH /recurring/:id` refuses an end date that would leave paid
+    occurrences after it, with 409 (`ConflictError`), "N occurrences after this date have payments; unmatch them
+    first". Occurrences after the new end date that are not paid simply disappear.
 31. **Delete confirmation count (Q12, auto-accepted).** `RecurringPaymentDto` gains `paymentCount`: the transactions
     not in the trash that carry the recurring payment's id, counted in the list query. Deleting clears the mark on every
     transaction carrying the id, trashed ones included.
@@ -188,6 +194,8 @@ Round 3 answers: the user answered "accept all" for Q1-Q4 and Q8-Q11; Q5, Q6, Q7
 - Letting the end date fall before a paid occurrence and leaving that payment outside the schedule (round 3 Q11).
 - Hiding transactions that already pay an occurrence from the picker (round 3 Q9; the user would not see why).
 - Gating manual actions on a paused recurring payment (round 3 Q5).
+- Half the schedule's interval either side of the occurrence's day as the picker's default window (upstream's window)
+  (round 3 Q8).
 
 ## Rounds asked
 
