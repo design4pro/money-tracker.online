@@ -1,11 +1,12 @@
-import { and, eq, isNotNull, lte } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
-import { ConcurrencyError, createTransaction, NotFoundError } from '@mt/ledger';
-import { nextOccurrenceAfter } from '@mt/shared';
+import { ConcurrencyError, ConflictError, createTransaction, NotFoundError } from '@mt/ledger';
+import { isOccurrence, newestOccurrenceDay, nextOccurrenceAfter } from '@mt/shared';
 
 import type { Bindings } from '../env';
-import { getDb } from './db';
+import { getDb, type Db } from './db';
+import { toOccurrenceDtos } from './occurrences';
 import { accountCurrency, computeRefAmount } from './ref-amount';
 
 /** One run catches up at most this many missed occurrences of a rule; the next run continues. */
@@ -19,6 +20,98 @@ export function advance(rule: Rule, date: string): string | null {
 }
 
 const isDuplicate = (error: unknown) => String((error as { cause?: unknown })?.cause ?? error).includes('UNIQUE');
+
+/**
+ * The transaction an occurrence asks for: on `day` at 12:00 UTC, with the rule's account, category, amount and note
+ * (its name without one), priced at that day's rate and marked as the occurrence's payment.
+ */
+async function createOccurrenceTransaction(
+  env: Bindings,
+  rule: Rule,
+  day: string,
+  opts?: Parameters<typeof computeRefAmount>[2],
+): Promise<void> {
+  const db = getDb(env.DB);
+  const { userId, accountId, amount } = rule;
+  const time = new Date(`${day}T12:00:00.000Z`);
+  const currencyCode = await accountCurrency(db, userId, accountId);
+  const refAmount = await computeRefAmount(db, { userId, currencyCode, amount, time }, opts);
+  await createTransaction(env.DB, {
+    userId,
+    accountId,
+    categoryId: rule.categoryId,
+    type: rule.type,
+    amount,
+    refAmount,
+    time,
+    note: rule.note ?? rule.name,
+    recurringId: rule.id,
+    occurrenceDate: day,
+  });
+}
+
+/**
+ * The rule and the payment of its occurrence on `day`, for an action on that occurrence. A day that is not an
+ * occurrence of the rule is not found; one after the next occurrence is refused.
+ */
+async function findOccurrence(db: Db, userId: string, ruleId: string, day: string) {
+  const t = schema.recurringPayments;
+  const [rule] = await db
+    .select()
+    .from(t)
+    .where(and(eq(t.id, ruleId), eq(t.userId, userId)));
+  if (!rule) throw new NotFoundError(`recurring payment ${ruleId}`);
+  if (!isOccurrence(rule, day, rule.endDate)) throw new NotFoundError(`occurrence ${day}`);
+  if (day > newestOccurrenceDay(rule, new Date().toISOString().slice(0, 10))) {
+    throw new ConflictError('this occurrence is after the next one');
+  }
+  const [occurrence] = await toOccurrenceDtos(db, userId, rule, [day]);
+  return { rule, payment: occurrence!.payment };
+}
+
+/**
+ * Records the occurrence of a rule on `day`: the next one, which moves the rule on, or an earlier one that is not paid,
+ * which does not. Answers the rule. Must run inside the user's ledger writer.
+ */
+export async function recordOccurrence(env: Bindings, userId: string, ruleId: string, day: string): Promise<Rule> {
+  const db = getDb(env.DB);
+  const { rule, payment } = await findOccurrence(db, userId, ruleId, day);
+  if (payment) throw new ConflictError('this occurrence already has a payment; unmatch it first');
+  await createOccurrenceTransaction(env, rule, day, { acceptsRefAmount: false });
+  if (day !== rule.nextDate) return rule;
+  const t = schema.recurringPayments;
+  // Guarded by the day that was read, so a next occurrence changed meanwhile (an end date saved outside the ledger
+  // writer) is not overwritten. The payment is recorded either way, so the rule is then answered as it stands.
+  const [moved] = await db
+    .update(t)
+    .set({ nextDate: advance(rule, day) })
+    .where(and(eq(t.id, rule.id), eq(t.nextDate, day)))
+    .returning();
+  if (moved) return moved;
+  const [current] = await db.select().from(t).where(eq(t.id, rule.id));
+  return current!;
+}
+
+/**
+ * Stops the payment of the occurrence on `day` from paying it. The transaction is otherwise unchanged and the rule's
+ * next occurrence stays where it is. Answers the rule. Must run inside the user's ledger writer.
+ */
+export async function unmatchOccurrence(env: Bindings, userId: string, ruleId: string, day: string): Promise<Rule> {
+  const db = getDb(env.DB);
+  const { rule, payment } = await findOccurrence(db, userId, ruleId, day);
+  if (!payment) throw new ConflictError('this occurrence has no payment');
+  const t = schema.transactions;
+  // Guarded by the mark that was read, so a writer that bypasses the ledger writer is not overwritten.
+  const asRead = and(
+    eq(t.id, payment.transactionId),
+    eq(t.recurringId, rule.id),
+    eq(t.occurrenceDate, day),
+    isNull(t.deletedAt),
+  );
+  const [cleared] = await clearMarks(db, userId, asRead!).returning({ id: t.id });
+  if (!cleared) throw new ConcurrencyError(`transaction ${payment.transactionId} changed while being unmatched`);
+  return rule;
+}
 
 /**
  * Records the rule's next occurrences as transactions, oldest first, and moves `nextDate` past each one.
@@ -42,26 +135,8 @@ export async function recordOccurrences(
     const date = rule?.nextDate;
     if (!rule || !date || (opts.through && date > opts.through)) break;
 
-    const time = new Date(`${date}T12:00:00.000Z`);
-    const refAmount = await computeRefAmount(db, {
-      userId,
-      currencyCode: await accountCurrency(db, userId, rule.accountId),
-      amount: rule.amount,
-      time,
-    });
     try {
-      await createTransaction(env.DB, {
-        userId,
-        accountId: rule.accountId,
-        categoryId: rule.categoryId,
-        type: rule.type,
-        amount: rule.amount,
-        refAmount,
-        time,
-        note: rule.note ?? rule.name,
-        recurringId: rule.id,
-        occurrenceDate: date,
-      });
+      await createOccurrenceTransaction(env, rule, date);
       recorded += 1;
     } catch (error) {
       if (!isDuplicate(error)) throw error;
@@ -98,24 +173,50 @@ export async function skipOccurrence(env: Bindings, userId: string, ruleId: stri
 }
 
 /**
+ * The statement that clears the occurrence marks of the user's transactions matching `which`; trashed ones match too
+ * unless `which` leaves them out.
+ */
+function clearMarks(db: Db, userId: string, which: SQL) {
+  const t = schema.transactions;
+  return db
+    .update(t)
+    .set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() })
+    .where(and(which, eq(t.userId, userId)));
+}
+
+/**
  * Deletes a rule and keeps its transactions: one batch clears the occurrence marks on all of them, trashed ones
  * included, and removes the rule. Amounts and balances stay as they are. Must run inside the user's ledger writer.
  */
 export async function deleteRule(env: Bindings, userId: string, ruleId: string): Promise<void> {
   const db = getDb(env.DB);
-  const t = schema.transactions;
   const r = schema.recurringPayments;
   const [, deleted] = await db.batch([
-    db
-      .update(t)
-      .set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() })
-      .where(and(eq(t.recurringId, ruleId), eq(t.userId, userId))),
+    clearMarks(db, userId, eq(schema.transactions.recurringId, ruleId)),
     db
       .delete(r)
       .where(and(eq(r.id, ruleId), eq(r.userId, userId)))
       .returning({ id: r.id }),
   ]);
   if (deleted.length === 0) throw new NotFoundError(`recurring payment ${ruleId}`);
+}
+
+/**
+ * Deletes an account; its rules go with it (cascade), so the same batch first clears the marks of their payments,
+ * which may sit on other accounts. Must run inside the user's ledger writer.
+ */
+export async function deleteAccountAndRules(env: Bindings, userId: string, accountId: string): Promise<void> {
+  const db = getDb(env.DB);
+  const a = schema.accounts;
+  const r = schema.recurringPayments;
+  const rulesOfAccount = db
+    .select({ id: r.id })
+    .from(r)
+    .where(and(eq(r.accountId, accountId), eq(r.userId, userId)));
+  await db.batch([
+    clearMarks(db, userId, inArray(schema.transactions.recurringId, rulesOfAccount)),
+    db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId))),
+  ]);
 }
 
 /** Cron entry point: asks each user's ledger writer to record what its auto-record rules owe up to `today`. */

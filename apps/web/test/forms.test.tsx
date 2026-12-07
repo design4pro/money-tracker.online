@@ -1102,23 +1102,30 @@ describe('TransferForm', () => {
         toAccountId: 'a',
         fromAmount: '45',
         toAmount: '45',
-        note: 'Rainy day',
       });
       expect(onDone).toHaveBeenCalled();
       expect(screen.getByLabelText(/Amount sent/)).toHaveValue('45');
     });
 
-    it('sends the time only when the date changed', async () => {
+    it('sends the time and the note only when they changed, so each leg keeps its own', async () => {
       apiSend.mockResolvedValue({});
       render(<TransferForm accounts={accounts} transfer={transfer} onDone={vi.fn()} onCancel={vi.fn()} />);
       await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
       expect(apiSend.mock.calls[0]![2]).not.toHaveProperty('time');
+      expect(apiSend.mock.calls[0]![2]).not.toHaveProperty('note');
 
       const date = screen.getByLabelText('Transfer date');
       await userEvent.clear(date);
       await userEvent.type(date, '2026-02-03');
       await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
       expect(apiSend.mock.calls[1]![2]).toMatchObject({ time: '2026-02-03T12:00:00.000Z' });
+      expect(apiSend.mock.calls[1]![2]).not.toHaveProperty('note');
+
+      const note = screen.getByLabelText('Transfer note');
+      await userEvent.clear(note);
+      await userEvent.type(note, '  Emergency fund ');
+      await userEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+      expect(apiSend.mock.calls[2]![2]).toMatchObject({ note: 'Emergency fund' });
     });
 
     it('shows the received amount only for two currencies', async () => {
@@ -1168,7 +1175,6 @@ describe('TransferForm', () => {
         toAccountId: 'p',
         fromAmount: '30.00',
         toAmount: '108.5',
-        note: 'Rainy day',
       });
       expect(onDone).toHaveBeenCalled();
     });
@@ -1210,7 +1216,6 @@ describe('TransferForm', () => {
         toAccountId: 'e',
         fromAmount: '30.00',
         toAmount: '25',
-        note: 'Rainy day',
       });
       expect(onDone).toHaveBeenCalled();
     });

@@ -1,13 +1,28 @@
-import { and, between, eq, isNull } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { and, eq } from 'drizzle-orm';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
-import { isValidDay, occurrencesBefore, type OccurrenceDto, type OccurrencePageDto } from '@mt/shared';
+import { isValidDay, occurrencesBefore, type OccurrenceActionDto, type OccurrencePageDto } from '@mt/shared';
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
+import { toOccurrenceDtos } from '../lib/occurrences';
+import { toRecurringDtos } from '../lib/recurring-dto';
 import { validate } from '../lib/validation';
+
+type Rule = typeof schema.recurringPayments.$inferSelect;
+
+/** What an action on one occurrence answers: that occurrence and the rule, whose cursor the action may have moved. */
+async function actionAnswer(c: Context<AppEnv>, rule: Rule, day: string): Promise<OccurrenceActionDto> {
+  const db = getDb(c.env.DB);
+  const userId = c.get('userId');
+  const [[occurrence], [recurringPayment]] = await Promise.all([
+    toOccurrenceDtos(db, userId, rule, [day]),
+    toRecurringDtos(db, userId, c.get('isDemo'), [rule]),
+  ]);
+  return { occurrence: occurrence!, recurringPayment: recurringPayment! };
+}
 
 const listQuery = z.object({
   before: z.string().refine(isValidDay, 'must be a real date as YYYY-MM-DD').optional(),
@@ -27,40 +42,18 @@ export const occurrencesRoute = new Hono<AppEnv>()
     if (!rule) return c.json({ error: 'NotFoundError' }, 404);
 
     const days = occurrencesBefore(rule, { ...c.req.valid('query'), today: new Date().toISOString().slice(0, 10) });
-    const newest = days.at(0);
+    const items = await toOccurrenceDtos(db, userId, rule, days);
     const oldest = days.at(-1);
-    const t = schema.transactions;
-    const payments =
-      newest && oldest
-        ? await db
-            .select({
-              day: t.occurrenceDate,
-              transactionId: t.id,
-              accountId: t.accountId,
-              currencyCode: t.currencyCode,
-              amount: t.amount,
-              time: t.time,
-            })
-            .from(t)
-            .where(
-              and(
-                eq(t.recurringId, rule.id),
-                between(t.occurrenceDate, oldest, newest),
-                eq(t.userId, userId),
-                isNull(t.deletedAt),
-              ),
-            )
-        : [];
-    const paidBy = new Map(payments.map(({ day, ...payment }) => [day, payment]));
-
-    const items = days.map((day): OccurrenceDto => {
-      const payment = paidBy.get(day);
-      return {
-        day,
-        status: payment ? 'paid' : day === rule.nextDate ? 'next' : 'not_paid',
-        payment: payment ? { ...payment, time: payment.time.toISOString() } : null,
-      };
-    });
     const nextBefore = oldest && oldest > rule.startDate ? oldest : null;
     return c.json({ items, nextBefore } satisfies OccurrencePageDto);
+  })
+  .post('/recurring/:id/occurrences/:day/record', async (c) => {
+    const { id, day } = c.req.param();
+    const rule = await c.env.LEDGER.getByName(c.get('userId')).recordOccurrence(id, day);
+    return c.json(await actionAnswer(c, rule, day));
+  })
+  .post('/recurring/:id/occurrences/:day/unmatch', async (c) => {
+    const { id, day } = c.req.param();
+    const rule = await c.env.LEDGER.getByName(c.get('userId')).unmatchOccurrence(id, day);
+    return c.json(await actionAnswer(c, rule, day));
   });

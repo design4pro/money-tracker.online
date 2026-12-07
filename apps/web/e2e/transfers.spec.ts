@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { api, at, createAccount, signUpByApi } from './api';
+import { api, at, createAccount, createTransaction, signUpByApi } from './api';
 import { gotoHydrated, navigateTo, openDialog, rowAction } from './helpers';
 
 /**
@@ -98,6 +98,47 @@ test('a transfer is edited as a pair', async ({ page }) => {
 
   await expect(page.getByRole('row', { name: /Transfer Emergency fund Wallet −USD\s45\.00/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Transfer Emergency fund Savings \+USD\s45\.00/ })).toBeVisible();
+  await expectBalances(page, '55\\.00', '45\\.00');
+});
+
+test('saving only the amount of a linked transfer keeps each leg its own date and note', async ({ page }) => {
+  await signUpByApi(page);
+  const client = api(page);
+  const walletId = await createAccount(client, 'Wallet', '100');
+  const savingsId = await createAccount(client, 'Savings', '0');
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const [sentDay, receivedDay] = [daysAgo(5), daysAgo(2)];
+  const [sentOn, receivedOn] = [at(sentDay), at(receivedDay)];
+  const sent = await createTransaction(client, { accountId: walletId, amount: '30', note: 'Sent', day: sentDay });
+  const received = await createTransaction(client, {
+    accountId: savingsId,
+    amount: '30',
+    type: 'income',
+    note: 'Arrived',
+    day: receivedDay,
+  });
+  await client.send('POST', '/api/transfers/link', { expenseId: sent, incomeId: received });
+  await gotoHydrated(page, '/transactions');
+
+  // The transfer reads as its source leg: the sent date and note.
+  const dialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Edit transfer Sent' }).first(),
+    'Edit transfer',
+  );
+  await expect(dialog.getByLabel('Transfer note')).toHaveValue('Sent');
+  await expect(dialog.getByLabel('Transfer date')).toHaveValue(sentDay);
+  await dialog.getByLabel('Amount sent').fill('45');
+  await dialog.getByRole('button', { name: 'Save transfer' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(page.getByRole('row', { name: /Transfer Sent Wallet −USD\s45\.00/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Transfer Arrived Savings \+USD\s45\.00/ })).toBeVisible();
+  const { items } = await client.get<{ items: { id: string; time: string; note: string | null }[] }>(
+    '/api/transactions',
+  );
+  expect(items.find((item) => item.id === sent)).toMatchObject({ time: sentOn, note: 'Sent' });
+  expect(items.find((item) => item.id === received)).toMatchObject({ time: receivedOn, note: 'Arrived' });
   await expectBalances(page, '55\\.00', '45\\.00');
 });
 

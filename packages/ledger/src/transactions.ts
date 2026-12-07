@@ -72,6 +72,10 @@ interface TransactionRow {
 /**
  * Creates a transaction. A real row moves the account balances in the same atomic batch as the insert;
  * a planned row only inserts. Returns the new transaction id.
+ *
+ * For an occurrence of a recurring payment, a row in the trash that holds the same occurrence gives up its mark in
+ * that batch, so restoring it brings back an ordinary transaction. A row that is not in the trash keeps it and the
+ * insert fails.
  */
 export async function createTransaction(db: D1Database, input: CreateTransactionInput): Promise<string> {
   const amount = positiveAmount(input.amount, 'amount');
@@ -83,6 +87,7 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
     accountId: input.accountId,
     userId: input.userId,
     plan: (account) => ({
+      before: releaseTrashedOccurrence(db, input, account.version),
       delta: planned ? new Big(0) : signedAmount(input.type, amount),
       refDelta: planned ? new Big(0) : signedAmount(input.type, refAmount),
       // The id is fresh, so the row exists only if this batch's insert ran, which is when the CAS won.
@@ -124,6 +129,25 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
 
   if (!planned) await rebuildBalances(db, { accountId: input.accountId, userId: input.userId });
   return id;
+}
+
+/** Clears the occurrence mark that a trashed row holds on the occurrence `input` is about to take, if any. */
+function releaseTrashedOccurrence(
+  db: D1Database,
+  input: CreateTransactionInput,
+  expectedVersion: number,
+): D1PreparedStatement[] {
+  const { userId, accountId, recurringId, occurrenceDate } = input;
+  if (!recurringId || !occurrenceDate) return [];
+  const holds = whenCasHolds({ accountId, userId, expectedVersion });
+  return [
+    db
+      .prepare(
+        `UPDATE transactions SET recurring_id = NULL, occurrence_date = NULL, updated_at = unixepoch('subsec') * 1000
+         WHERE user_id = ? AND recurring_id = ? AND occurrence_date = ? AND deleted_at IS NOT NULL AND ${holds.sql}`,
+      )
+      .bind(userId, recurringId, occurrenceDate, ...holds.params),
+  ];
 }
 
 async function readTransaction(db: D1Database, id: string, userId: string): Promise<TransactionRow> {

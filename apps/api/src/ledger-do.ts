@@ -53,7 +53,15 @@ import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
 import { DEMO_KEY, DEMO_REMOVAL_RETRY_MS, logDemo, nextAlarmTime, type DemoRecord } from './lib/demo';
 import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
-import { deleteRule, recordOccurrences, skipOccurrence, type SkipRecurringResult } from './lib/recurring';
+import {
+  deleteAccountAndRules,
+  deleteRule,
+  recordOccurrence,
+  recordOccurrences,
+  skipOccurrence,
+  unmatchOccurrence,
+  type SkipRecurringResult,
+} from './lib/recurring';
 import { accountCurrency, computeRefAmount, refConverter, refConverterInBase } from './lib/ref-amount';
 import { restoreStatements, type ParsedBackup } from './lib/restore';
 import { revalueAccount } from './lib/revalue';
@@ -161,6 +169,16 @@ export class LedgerDO extends DurableObject<Bindings> {
   /** Records a recurring payment's next occurrences (see `recordOccurrences`). */
   recordRecurring(ruleId: string, opts: { limit: number; through?: string }): Promise<number> {
     return this.#serial(() => recordOccurrences(this.env, this.#userId(), ruleId, opts));
+  }
+
+  /** Records one occurrence of a recurring payment (see `recordOccurrence`). */
+  recordOccurrence(ruleId: string, day: string) {
+    return this.#serial(() => recordOccurrence(this.env, this.#userId(), ruleId, day));
+  }
+
+  /** Unmatches the payment of one occurrence (see `unmatchOccurrence`). */
+  unmatchOccurrence(ruleId: string, day: string) {
+    return this.#serial(() => unmatchOccurrence(this.env, this.#userId(), ruleId, day));
   }
 
   /** Skips a recurring payment's next occurrence (see `skipOccurrence`). */
@@ -747,7 +765,7 @@ export class LedgerDO extends DurableObject<Bindings> {
         .where(and(eq(t.accountId, accountId), eq(t.userId, userId)));
       if (total > 0) return { ok: false, error: 'account_has_transactions', count: total };
 
-      await db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId)));
+      await deleteAccountAndRules(this.env, userId, accountId);
       return { ok: true };
     });
   }

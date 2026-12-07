@@ -175,6 +175,11 @@ Round 3 answers: the user answered "accept all" for Q1-Q4 and Q8-Q11; Q5, Q6, Q7
     not in the trash that carry the recurring payment's id, counted in the list query. Deleting clears the mark on every
     transaction carrying the id, trashed ones included.
 
+Settled while building the Occurrences dialog (#198), auto-accepted:
+
+32. **A paused recurring payment is never overdue.** In the Occurrences dialog its next occurrence shows "Due", also
+    once its day has passed, matching the rules table, which labels only active recurring payments "overdue".
+
 ## Rejected options
 
 - Upstream's batch link and unlink endpoints (`PUT /transactions/link`, `PUT /transactions/unlink`) (Q5).
