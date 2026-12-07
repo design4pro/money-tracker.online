@@ -297,6 +297,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
         rule={rules.find((rule) => rule.id === listingId) ?? null}
         accounts={accounts}
         onClose={() => setListingId(null)}
+        onChanged={onChanged}
       />
 
       <ConfirmDialog

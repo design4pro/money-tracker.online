@@ -1,11 +1,12 @@
-import { and, eq, isNotNull, lte } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lte } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
-import { ConcurrencyError, createTransaction, NotFoundError } from '@mt/ledger';
-import { nextOccurrenceAfter } from '@mt/shared';
+import { ConcurrencyError, ConflictError, createTransaction, NotFoundError } from '@mt/ledger';
+import { isOccurrence, newestOccurrenceDay, nextOccurrenceAfter } from '@mt/shared';
 
 import type { Bindings } from '../env';
-import { getDb } from './db';
+import { getDb, type Db } from './db';
+import { toOccurrenceDtos } from './occurrences';
 import { accountCurrency, computeRefAmount } from './ref-amount';
 
 /** One run catches up at most this many missed occurrences of a rule; the next run continues. */
@@ -19,6 +20,100 @@ export function advance(rule: Rule, date: string): string | null {
 }
 
 const isDuplicate = (error: unknown) => String((error as { cause?: unknown })?.cause ?? error).includes('UNIQUE');
+
+/**
+ * The transaction an occurrence asks for: on `day` at 12:00 UTC, with the rule's account, category, amount and note
+ * (its name without one), priced at that day's rate and marked as the occurrence's payment.
+ */
+async function createOccurrenceTransaction(
+  env: Bindings,
+  rule: Rule,
+  day: string,
+  opts?: Parameters<typeof computeRefAmount>[2],
+): Promise<void> {
+  const db = getDb(env.DB);
+  const { userId, accountId, amount } = rule;
+  const time = new Date(`${day}T12:00:00.000Z`);
+  const currencyCode = await accountCurrency(db, userId, accountId);
+  const refAmount = await computeRefAmount(db, { userId, currencyCode, amount, time }, opts);
+  await createTransaction(env.DB, {
+    userId,
+    accountId,
+    categoryId: rule.categoryId,
+    type: rule.type,
+    amount,
+    refAmount,
+    time,
+    note: rule.note ?? rule.name,
+    recurringId: rule.id,
+    occurrenceDate: day,
+  });
+}
+
+/**
+ * The rule and the payment of its occurrence on `day`, for an action on that occurrence. A day that is not an
+ * occurrence of the rule is not found; one after the next occurrence is refused.
+ */
+async function findOccurrence(db: Db, userId: string, ruleId: string, day: string) {
+  const t = schema.recurringPayments;
+  const [rule] = await db
+    .select()
+    .from(t)
+    .where(and(eq(t.id, ruleId), eq(t.userId, userId)));
+  if (!rule) throw new NotFoundError(`recurring payment ${ruleId}`);
+  if (!isOccurrence(rule, day, rule.endDate)) throw new NotFoundError(`occurrence ${day}`);
+  if (day > newestOccurrenceDay(rule, new Date().toISOString().slice(0, 10))) {
+    throw new ConflictError('this occurrence is after the next one');
+  }
+  const [occurrence] = await toOccurrenceDtos(db, userId, rule, [day]);
+  return { rule, payment: occurrence!.payment };
+}
+
+/**
+ * Records the occurrence of a rule on `day`: the next one, which moves the rule on, or an earlier one that is not paid,
+ * which does not. Answers the rule. Must run inside the user's ledger writer.
+ */
+export async function recordOccurrence(env: Bindings, userId: string, ruleId: string, day: string): Promise<Rule> {
+  const db = getDb(env.DB);
+  const { rule, payment } = await findOccurrence(db, userId, ruleId, day);
+  if (payment) throw new ConflictError('this occurrence already has a payment; unmatch it first');
+  await createOccurrenceTransaction(env, rule, day, { acceptsRefAmount: false });
+  if (day !== rule.nextDate) return rule;
+  const t = schema.recurringPayments;
+  const [row] = await db
+    .update(t)
+    .set({ nextDate: advance(rule, day) })
+    .where(eq(t.id, rule.id))
+    .returning();
+  return row!;
+}
+
+/**
+ * Stops the payment of the occurrence on `day` from paying it. The transaction is otherwise unchanged and the rule's
+ * next occurrence stays where it is. Answers the rule. Must run inside the user's ledger writer.
+ */
+export async function unmatchOccurrence(env: Bindings, userId: string, ruleId: string, day: string): Promise<Rule> {
+  const db = getDb(env.DB);
+  const { rule, payment } = await findOccurrence(db, userId, ruleId, day);
+  if (!payment) throw new ConflictError('this occurrence has no payment');
+  const t = schema.transactions;
+  // Guarded by the mark that was read, so a writer that bypasses the ledger writer is not overwritten.
+  const [cleared] = await db
+    .update(t)
+    .set({ recurringId: null, occurrenceDate: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(t.id, payment.transactionId),
+        eq(t.userId, userId),
+        eq(t.recurringId, rule.id),
+        eq(t.occurrenceDate, day),
+        isNull(t.deletedAt),
+      ),
+    )
+    .returning({ id: t.id });
+  if (!cleared) throw new ConcurrencyError(`transaction ${payment.transactionId} changed while being unmatched`);
+  return rule;
+}
 
 /**
  * Records the rule's next occurrences as transactions, oldest first, and moves `nextDate` past each one.
@@ -42,26 +137,8 @@ export async function recordOccurrences(
     const date = rule?.nextDate;
     if (!rule || !date || (opts.through && date > opts.through)) break;
 
-    const time = new Date(`${date}T12:00:00.000Z`);
-    const refAmount = await computeRefAmount(db, {
-      userId,
-      currencyCode: await accountCurrency(db, userId, rule.accountId),
-      amount: rule.amount,
-      time,
-    });
     try {
-      await createTransaction(env.DB, {
-        userId,
-        accountId: rule.accountId,
-        categoryId: rule.categoryId,
-        type: rule.type,
-        amount: rule.amount,
-        refAmount,
-        time,
-        note: rule.note ?? rule.name,
-        recurringId: rule.id,
-        occurrenceDate: date,
-      });
+      await createOccurrenceTransaction(env, rule, date);
       recorded += 1;
     } catch (error) {
       if (!isDuplicate(error)) throw error;

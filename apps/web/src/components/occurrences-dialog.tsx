@@ -1,6 +1,8 @@
+import { CircleCheck, SkipForward, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FormError } from '~/components/form-error';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
+import { RowActions } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog';
@@ -8,21 +10,32 @@ import { Skeleton } from '~/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { useLocalToday } from '~/hooks/use-local-today';
 import { useReturnFocus } from '~/hooks/use-return-focus';
-import { apiGet } from '~/lib/api-client';
+import { apiGet, apiSend } from '~/lib/api-client';
 import { formatDate } from '~/lib/format';
 import { scheduleText } from '~/lib/recurrence-text';
 
-import type { AccountDto, OccurrenceDto, OccurrencePageDto, RecurringPaymentDto } from '@mt/shared';
+import type {
+  AccountDto,
+  OccurrenceActionDto,
+  OccurrenceDto,
+  OccurrencePageDto,
+  RecurringPaymentDto,
+} from '@mt/shared';
 
-/** A recurring payment's occurrences, newest first. It is open while `rule` is set. */
+/**
+ * A recurring payment's occurrences, newest first, with the actions of each. It is open while `rule` is set;
+ * `onChanged` runs after an action changed the rule or its payments.
+ */
 export function OccurrencesDialog({
   rule,
   accounts,
   onClose,
+  onChanged,
 }: {
   rule: RecurringPaymentDto | null;
   accounts: AccountDto[];
   onClose: () => void;
+  onChanged: () => void | Promise<void>;
 }) {
   const onCloseAutoFocus = useReturnFocus(rule !== null);
   // The last rule stays on screen while the dialog fades out.
@@ -39,44 +52,60 @@ export function OccurrencesDialog({
           Occurrences of {shown?.name}
         </DialogTitle>
         <DialogDescription>{shown && scheduleText(shown)}</DialogDescription>
-        {shown && <OccurrenceList key={shown.id} rule={shown} accounts={accounts} />}
+        {shown && <OccurrenceList key={shown.id} rule={shown} accounts={accounts} onChanged={onChanged} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-/** The next occurrence is due from its day's start in the reader's own time zone, and overdue once the day has passed. */
-function statusOf({ status, day }: OccurrenceDto, today: string | null) {
+/**
+ * The next occurrence is due from its day's start in the reader's own time zone, and overdue once the day has passed.
+ * A paused rule's is never overdue, as in the rules table.
+ */
+function statusOf({ status, day }: OccurrenceDto, today: string | null, paused: boolean) {
   if (status === 'paid') return { label: 'Paid', variant: 'success' } as const;
   if (status === 'not_paid') return { label: 'Not paid', variant: 'outline' } as const;
-  return today !== null && day < today
+  return !paused && today !== null && day < today
     ? ({ label: 'Overdue', variant: 'danger' } as const)
     : ({ label: 'Due', variant: 'info' } as const);
 }
 
+/** The API's default and largest page of occurrences. */
+const PAGE_SIZE = 24;
+const MAX_PAGE_SIZE = 100;
+
 /**
- * List pattern (DESIGN.md, Tables): below a 34rem table each row is a two-line grid, the day and status above the
- * payment and its amount.
+ * List pattern (DESIGN.md, Tables): below a 34rem table each row is a two-line grid, the day, status and actions above
+ * the payment and its amount.
  */
 const LIST_ROW =
-  '@max-[34rem]:grid @max-[34rem]:grid-cols-[minmax(0,1fr)_7.5rem] @max-[34rem]:items-center @max-[34rem]:gap-x-3 @max-[34rem]:gap-y-1 @max-[34rem]:px-3 @max-[34rem]:py-2';
+  '@max-[34rem]:grid @max-[34rem]:grid-cols-[auto_minmax(0,1fr)_auto] @max-[34rem]:items-center @max-[34rem]:gap-x-2 @max-[34rem]:gap-y-1 @max-[34rem]:px-3 @max-[34rem]:py-2';
 const LIST_CELL = '@max-[34rem]:p-0';
 
-function OccurrenceList({ rule, accounts }: { rule: RecurringPaymentDto; accounts: AccountDto[] }) {
+function OccurrenceList({
+  rule,
+  accounts,
+  onChanged,
+}: {
+  rule: RecurringPaymentDto;
+  accounts: AccountDto[];
+  onChanged: () => void | Promise<void>;
+}) {
   const today = useLocalToday();
   const [page, setPage] = useState<OccurrencePageDto | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** The day of the row that takes focus once rendered, when "Show more" goes away under the user. */
+  const [actionError, setActionError] = useState<string | null>(null);
+  /** The day of the row that takes focus once rendered, when the control the user was on goes away. */
   const focusDay = useRef<string | null>(null);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
 
   const load = useCallback(
-    async (before: string | null) => {
+    async (before: string | null, limit?: number) => {
       setPending(true);
       setError(null);
       try {
-        const query = before ? `?before=${before}` : '';
+        const query = before ? `?before=${before}` : limit ? `?limit=${limit}` : '';
         const next = await apiGet<OccurrencePageDto>(`/api/recurring/${rule.id}/occurrences${query}`);
         if (before && !next.nextBefore) focusDay.current = next.items[0]?.day ?? null;
         setPage((current) =>
@@ -94,6 +123,48 @@ function OccurrenceList({ rule, accounts }: { rule: RecurringPaymentDto; account
   useEffect(() => {
     void load(null);
   }, [load]);
+
+  /** Runs one row's action; the row takes focus afterwards, as the control that was used may be gone. */
+  async function act(day: string, call: () => Promise<void>) {
+    if (pending) return;
+    setPending(true);
+    setActionError(null);
+    try {
+      await call();
+      focusDay.current = day;
+      await onChanged();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /** Records or unmatches one occurrence and shows what the answer says about it and the next occurrence. */
+  const change = (day: string, action: 'record' | 'unmatch') =>
+    act(day, async () => {
+      const { occurrence, recurringPayment } = await apiSend<OccurrenceActionDto>(
+        'POST',
+        `/api/recurring/${rule.id}/occurrences/${day}/${action}`,
+      );
+      setPage((current) => {
+        if (!current) return current;
+        const items = current.items.map((item) => (item.day === occurrence.day ? occurrence : item));
+        const { nextDate } = recurringPayment;
+        // Recording the next occurrence moves the rule on, so the one after joins the top of the list.
+        if (nextDate && items[0] && nextDate > items[0].day) {
+          items.unshift({ day: nextDate, status: 'next', payment: null });
+        }
+        return { ...current, items };
+      });
+    });
+
+  /** Skips the next occurrence and reloads the rows on screen, plus the one that is next now. */
+  const skip = (day: string, shownCount: number) =>
+    act(day, async () => {
+      await apiSend('POST', `/api/recurring/${rule.id}/skip`);
+      await load(null, Math.min(Math.max(shownCount + 1, PAGE_SIZE), MAX_PAGE_SIZE));
+    });
 
   if (!page) {
     return error ? (
@@ -117,6 +188,7 @@ function OccurrenceList({ rule, accounts }: { rule: RecurringPaymentDto; account
   const { items, nextBefore } = page;
   return (
     <div className="@container grid min-w-0 justify-items-start gap-3">
+      <FormError message={actionError} />
       <Table aria-label={`Occurrences of ${rule.name}`} className="table-fixed @max-[34rem]:block">
         <TableHeader className="@max-[34rem]:sr-only">
           <TableRow className="hover:bg-transparent">
@@ -130,12 +202,15 @@ function OccurrenceList({ rule, accounts }: { rule: RecurringPaymentDto; account
             <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
               Amount
             </TableHead>
+            <TableHead scope="col" className="w-15">
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody className="@max-[34rem]:block">
           {items.map((occurrence) => {
             const { day, payment } = occurrence;
-            const status = statusOf(occurrence, today);
+            const status = statusOf(occurrence, today, rule.status === 'paused');
             const account = payment && accountNames.get(payment.accountId);
             return (
               <TableRow
@@ -151,9 +226,7 @@ function OccurrenceList({ rule, accounts }: { rule: RecurringPaymentDto; account
                 <TableCell className={`tabular-nums @max-[34rem]:col-start-1 @max-[34rem]:row-start-1 ${LIST_CELL}`}>
                   <time dateTime={day}>{formatDate(day)}</time>
                 </TableCell>
-                <TableCell
-                  className={`@max-[34rem]:col-start-2 @max-[34rem]:row-start-1 @max-[34rem]:justify-self-end ${LIST_CELL}`}
-                >
+                <TableCell className={`@max-[34rem]:col-start-2 @max-[34rem]:row-start-1 ${LIST_CELL}`}>
                   <Badge variant={status.variant}>{status.label}</Badge>
                 </TableCell>
                 {/* An unpaid row has nothing for its second line, so the list leaves the empty cells out. */}
@@ -172,7 +245,7 @@ function OccurrenceList({ rule, accounts }: { rule: RecurringPaymentDto; account
                   )}
                 </TableCell>
                 <TableCell
-                  className={`text-right @max-[34rem]:col-start-2 @max-[34rem]:row-start-2 @max-[34rem]:[--amount-box:7.5rem] ${LIST_CELL} ${payment ? '' : '@max-[34rem]:hidden'}`}
+                  className={`text-right @max-[34rem]:col-span-2 @max-[34rem]:col-start-2 @max-[34rem]:row-start-2 @max-[34rem]:w-30 @max-[34rem]:justify-self-end @max-[34rem]:[--amount-box:7.5rem] ${LIST_CELL} ${payment ? '' : '@max-[34rem]:hidden'}`}
                 >
                   {payment && (
                     <Money
@@ -184,6 +257,24 @@ function OccurrenceList({ rule, accounts }: { rule: RecurringPaymentDto; account
                       className="@min-[34rem]:whitespace-nowrap"
                     />
                   )}
+                </TableCell>
+                <TableCell
+                  className={`py-1 @max-[34rem]:col-start-3 @max-[34rem]:row-start-1 @max-[34rem]:justify-self-end ${LIST_CELL}`}
+                >
+                  <RowActions
+                    name={`occurrence ${formatDate(day)}`}
+                    primary={
+                      payment
+                        ? { label: 'Unmatch', icon: Undo2, onSelect: () => void change(day, 'unmatch') }
+                        : { label: 'Record', icon: CircleCheck, onSelect: () => void change(day, 'record') }
+                    }
+                    items={
+                      occurrence.status === 'next'
+                        ? [{ label: 'Skip', icon: SkipForward, onSelect: () => void skip(day, items.length) }]
+                        : []
+                    }
+                    collapse
+                  />
                 </TableCell>
               </TableRow>
             );

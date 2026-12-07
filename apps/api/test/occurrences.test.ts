@@ -1,8 +1,12 @@
+import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { OccurrencePageDto } from '@mt/shared';
+import { checkInvariant } from '@mt/ledger';
+import type { OccurrenceDto, OccurrencePageDto, RecurringPaymentDto } from '@mt/shared';
 
-import { resetDatabase, signUp, type Client } from './helpers';
+import { getDb } from '../src/lib/db';
+import { storeRates } from '../src/lib/rates';
+import { finishChange, resetDatabase, signUp, type Client } from './helpers';
 
 let alice: Client;
 let bob: Client;
@@ -136,5 +140,208 @@ describe('GET /recurring/:id/occurrences statuses and rules', () => {
     const ruleId = await createRule();
     expect((await bob.json(`/api/recurring/${ruleId}/occurrences`)).status).toBe(404);
     expect((await alice.json('/api/recurring/missing/occurrences')).status).toBe(404);
+  });
+});
+
+type ActionBody = { occurrence: OccurrenceDto; recurringPayment: RecurringPaymentDto };
+const act = (action: 'record' | 'unmatch', ruleId: string, day: string, client: Client = alice) =>
+  client.json<ActionBody>(`/api/recurring/${ruleId}/occurrences/${day}/${action}`, { method: 'POST' });
+
+/** Records an occurrence by its day and holds the ledger to its invariant afterwards. */
+async function recordDay(ruleId: string, day: string): Promise<ActionBody> {
+  const res = await act('record', ruleId, day);
+  expect(res.status).toBe(200);
+  expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  return res.body;
+}
+
+const balance = async () => (await alice.json(`/api/accounts/${accountId}`)).body.currentBalance as string;
+const transactions = async () =>
+  (await alice.json<{ items: Record<string, unknown>[] }>('/api/transactions')).body.items;
+const transaction = async (id: string) => (await transactions()).find((item) => item.id === id);
+const nextDate = async (ruleId: string) =>
+  (await alice.json<RecurringPaymentDto[]>('/api/recurring')).body.find((rule) => rule.id === ruleId)!.nextDate;
+
+describe('POST /recurring/:id/occurrences/:day/record', () => {
+  it('records the next occurrence on its day and moves the cursor to the one after', async () => {
+    const ruleId = await createRule();
+
+    const { occurrence, recurringPayment } = await recordDay(ruleId, '2026-01-31');
+
+    expect(occurrence).toEqual({
+      day: '2026-01-31',
+      status: 'paid',
+      payment: {
+        transactionId: expect.any(String),
+        accountId,
+        currencyCode: 'USD',
+        amount: '40',
+        time: '2026-01-31T12:00:00.000Z',
+      },
+    });
+    expect(recurringPayment).toMatchObject({ id: ruleId, nextDate: '2026-02-28', paymentCount: 1 });
+    expect(await transaction(occurrence.payment!.transactionId)).toMatchObject({
+      note: 'Rent',
+      type: 'expense',
+      recurringId: ruleId,
+      occurrenceDate: '2026-01-31',
+    });
+    expect(await balance()).toBe('960');
+  });
+});
+
+/** Stores USD to PLN quotes (as EUR crosses) and makes PLN the base currency. */
+async function useZloty(rates: [day: string, usdInZloty: string][]): Promise<void> {
+  await storeRates(
+    getDb(env.DB),
+    'test',
+    rates.flatMap(([date, rate]) => [
+      { baseCode: 'EUR', quoteCode: 'USD', date, rate: '1' },
+      { baseCode: 'EUR', quoteCode: 'PLN', date, rate },
+    ]),
+  );
+  expect((await alice.json('/api/settings', { method: 'PUT', body: { baseCurrencyCode: 'PLN' } })).status).toBe(202);
+  await finishChange(alice.userId);
+}
+
+describe('recording an earlier occurrence', () => {
+  it('prices it at that day’s rate and leaves the cursor where it was', async () => {
+    const ruleId = await createRule();
+    await skip(ruleId);
+    await skip(ruleId);
+    await useZloty([
+      ['2026-01-30', '4'],
+      ['2026-02-27', '5'],
+    ]);
+
+    const { occurrence, recurringPayment } = await recordDay(ruleId, '2026-01-31');
+
+    expect(occurrence.status).toBe('paid');
+    expect(recurringPayment.nextDate).toBe('2026-03-31');
+    expect(await transaction(occurrence.payment!.transactionId)).toMatchObject({ amount: '40', refAmount: '160' });
+    expect(await nextDate(ruleId)).toBe('2026-03-31');
+  });
+});
+
+describe('recording and unmatching are refused', () => {
+  const refusal = async (action: 'record' | 'unmatch', ruleId: string, day: string, client?: Client) => {
+    const res = await act(action, ruleId, day, client);
+    return [res.status, (res.body as unknown as { error: string }).error];
+  };
+  const notFound = [404, 'NotFoundError'];
+  const conflict = [409, 'ConflictError'];
+
+  it.each(['record', 'unmatch'] as const)(
+    '%s: 404 for an unknown or foreign rule and a day that is no occurrence, 409 after the next one',
+    async (action) => {
+      const ruleId = await createRule({ endDate: '2026-04-15' });
+      expect(await refusal(action, 'missing', '2026-01-31')).toEqual(notFound);
+      expect(await refusal(action, ruleId, '2026-01-31', bob)).toEqual(notFound);
+      // Off the schedule, before the start, after the end, not a real day, not a day.
+      for (const day of ['2026-02-27', '2025-12-31', '2026-04-30', '2026-02-31', 'today']) {
+        expect(await refusal(action, ruleId, day), day).toEqual(notFound);
+      }
+      expect(await refusal(action, ruleId, '2026-02-28')).toEqual(conflict);
+      expect(await transactions()).toEqual([]);
+      expect(await nextDate(ruleId)).toBe('2026-01-31');
+    },
+  );
+
+  it('record: 409 on an occurrence that already has a payment; unmatch: 409 on one with none', async () => {
+    const ruleId = await createRule();
+    await recordDay(ruleId, '2026-01-31');
+    expect(await refusal('record', ruleId, '2026-01-31')).toEqual(conflict);
+    expect(await refusal('unmatch', ruleId, '2026-02-28')).toEqual(conflict);
+    expect(await transactions()).toHaveLength(1);
+  });
+
+  it('record: 422 without a rate on or before the day, with nothing written', async () => {
+    const ruleId = await createRule();
+    await useZloty([['2026-02-01', '4']]);
+
+    const res = await act('record', ruleId, '2026-01-31');
+
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({ error: 'ValidationError', message: 'no exchange rate USD/PLN on or before 2026-01-31' });
+    expect(await transactions()).toEqual([]);
+    expect(await nextDate(ruleId)).toBe('2026-01-31');
+  });
+});
+
+describe('paused and ended recurring payments', () => {
+  it('records and unmatches on a paused one', async () => {
+    const ruleId = await createRule();
+    expect((await alice.json(`/api/recurring/${ruleId}`, { method: 'PATCH', body: { status: 'paused' } })).status).toBe(
+      200,
+    );
+
+    expect((await recordDay(ruleId, '2026-01-31')).recurringPayment).toMatchObject({
+      status: 'paused',
+      nextDate: '2026-02-28',
+    });
+    expect((await act('unmatch', ruleId, '2026-01-31')).status).toBe(200);
+  });
+
+  it('records an earlier occurrence of an ended one', async () => {
+    const ruleId = await createRule({ endDate: '2026-03-15' });
+    await skip(ruleId);
+    await skip(ruleId);
+
+    const { occurrence, recurringPayment } = await recordDay(ruleId, '2026-01-31');
+
+    expect(occurrence.status).toBe('paid');
+    expect(recurringPayment.nextDate).toBeNull();
+  });
+});
+
+describe('POST /recurring/:id/occurrences/:day/unmatch', () => {
+  it('keeps the transaction unchanged without its mark, and the cursor where it was', async () => {
+    const ruleId = await createRule();
+    const { occurrence } = await recordDay(ruleId, '2026-01-31');
+    const paid = (await transaction(occurrence.payment!.transactionId))!;
+
+    const res = await act('unmatch', ruleId, '2026-01-31');
+
+    expect(res.status).toBe(200);
+    expect(res.body.occurrence).toEqual({ day: '2026-01-31', status: 'not_paid', payment: null });
+    expect(res.body.recurringPayment).toMatchObject({ nextDate: '2026-02-28', paymentCount: 0 });
+    expect(await transaction(occurrence.payment!.transactionId)).toEqual({
+      ...paid,
+      recurringId: null,
+      occurrenceDate: null,
+      updatedAt: expect.any(String),
+    });
+    expect(await balance()).toBe('960');
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+});
+
+describe('a payment in the trash', () => {
+  const move = async (id: string, to: 'trash' | 'restore') => {
+    expect((await alice.request(`/api/transactions/${id}/${to}`, { method: 'POST' })).status).toBe(204);
+  };
+
+  it('gives up its mark when the occurrence is recorded again, and comes back as an ordinary transaction', async () => {
+    const ruleId = await createRule();
+    const first = (await recordDay(ruleId, '2026-01-31')).occurrence.payment!.transactionId;
+    await move(first, 'trash');
+
+    const second = (await recordDay(ruleId, '2026-01-31')).occurrence.payment!.transactionId;
+    await move(first, 'restore');
+
+    expect(second).not.toBe(first);
+    expect(await transaction(first)).toMatchObject({ recurringId: null, occurrenceDate: null });
+    expect((await list(ruleId)).items[1]!.payment!.transactionId).toBe(second);
+    expect(await balance()).toBe('920');
+    expect(await checkInvariant(env.DB, { accountId })).toMatchObject({ ok: true });
+  });
+
+  it('pays its occurrence again when restored with no replacement', async () => {
+    const ruleId = await createRule();
+    const id = (await recordDay(ruleId, '2026-01-31')).occurrence.payment!.transactionId;
+    await move(id, 'trash');
+    await move(id, 'restore');
+
+    expect((await list(ruleId)).items[1]).toMatchObject({ status: 'paid', payment: { transactionId: id } });
   });
 });

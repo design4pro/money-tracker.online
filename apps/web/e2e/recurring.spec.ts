@@ -186,3 +186,57 @@ test('the next occurrence of a rule that has not started yet is due', async ({ p
   await expect(rows).toContainText('1 Jan 2099');
   await expect(rows).toContainText('Due');
 });
+
+test('an occurrence is skipped, recorded and unmatched from the Occurrences dialog', async ({ page }) => {
+  await seed(page, true);
+  await openRecurring(page);
+  await rowAction(page, 'recurring payment Rent', 'Occurrences');
+  const dialog = page.getByRole('dialog', { name: 'Occurrences of Rent' });
+  const rows = dialog.getByRole('table', { name: 'Occurrences of Rent' }).locator('tbody').getByRole('row');
+  await expect(rows).toHaveCount(1);
+
+  await rowAction(page, 'occurrence 31 Jan 2026', 'Skip');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('28 Feb 2026');
+  await expect(rows.nth(1)).toContainText('Not paid');
+
+  await dialog.getByRole('button', { name: 'Record occurrence 31 Jan 2026' }).click();
+  await expect(rows.nth(1)).toContainText('Paid');
+  await expect(rows.nth(1)).toContainText('−USD 120.00');
+  await expect(rows.nth(1)).toBeFocused();
+
+  await dialog.getByRole('button', { name: 'Unmatch occurrence 31 Jan 2026' }).click();
+  await expect(rows.nth(1)).toContainText('Not paid');
+
+  // Recording the next one moves the rule on: the one after joins the list and the page behind follows.
+  await rowAction(page, 'occurrence 28 Feb 2026', 'Record');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('31 Mar 2026');
+  await page.keyboard.press('Escape');
+  await expect(rentRow(page)).toContainText('31 Mar 2026');
+});
+
+test('an error of an occurrence action shows in the dialog', async ({ page }) => {
+  const { client, ruleId } = await seed(page, true);
+  await openRecurring(page);
+  await rowAction(page, 'recurring payment Rent', 'Occurrences');
+  const dialog = page.getByRole('dialog', { name: 'Occurrences of Rent' });
+  await expect(dialog.getByRole('table', { name: 'Occurrences of Rent' })).toBeVisible();
+  // Recorded elsewhere while the dialog is open.
+  await client.send('POST', `/api/recurring/${ruleId}/record`);
+
+  await rowAction(page, 'occurrence 31 Jan 2026', 'Record');
+
+  await expect(dialog.getByRole('alert')).toContainText('already has a payment');
+});
+
+test('a paused recurring payment’s next occurrence is due, never overdue', async ({ page }) => {
+  const { client, ruleId } = await seed(page, true);
+  await client.send('PATCH', `/api/recurring/${ruleId}`, { status: 'paused' });
+  await openRecurring(page);
+
+  await rowAction(page, 'recurring payment Rent', 'Occurrences');
+  const rows = page.getByRole('table', { name: 'Occurrences of Rent' }).locator('tbody').getByRole('row');
+  await expect(rows).toContainText('Due');
+  await expect(rows).not.toContainText('Overdue');
+});
