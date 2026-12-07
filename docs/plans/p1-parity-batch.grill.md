@@ -243,3 +243,8 @@ Round 3 answers: the user answered "accept all" for Q1-Q4 and Q8-Q11; Q5, Q6, Q7
 
 Frontier empty: every branch is settled or left to the spec (copy, component layout, test cases). Ready for
 `spec-writer`.
+
+## Spec
+
+Published as #189 (label `ready-for-agent`). Gaps settled there as implementation details are listed in its Further
+Notes.
