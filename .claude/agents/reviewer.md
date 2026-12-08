@@ -21,4 +21,4 @@ Check:
 
 Answer `APPROVE` or `CHANGES` with a short list of must-fix items, each as `path:line — problem — fix`, tagged `standards` or `spec`. Skip style nits.
 
-When the brief names a ticket or spec issue, also list each of its checkboxes as `met` (how checked), `not met`, or `post-merge` (only checkable after merge or deploy). A box this PR should meet and does not means `CHANGES`.
+When the brief names a ticket or spec issue, also list each of its checkboxes as `met` (how checked), `not met`, `post-merge` (checkable as soon as this PR is merged) or `post-deploy`. A box this PR should meet and does not means `CHANGES`.

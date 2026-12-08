@@ -19,7 +19,7 @@ Only you can talk to the user and spawn agents. Subagents cannot be resumed and 
 6. **Decided work**, by size:
    - tiny and clear (one commit, no decisions) -> `implementer`;
    - one session -> `spec-writer` (short mode) -> `implementer` with the plan path;
-   - multi-session -> `spec-writer` (full mode) -> `ticket-splitter` -> `implementer` per ready ticket, in parallel worktrees across the frontier (tickets whose blockers are closed; post-deploy tickets wait for the merge into `develop` and a green staging deploy). The task branch is the integration branch `feat/<slug>` (see Task branch); each ticket PR goes into it, gets a `reviewer` pass, and you merge it into `feat/<slug>` and do the Progress bookkeeping, which unblocks the next tickets. When every ticket that needs a PR is closed, open one PR `feat/<slug>` -> `develop`, run `reviewer` on it, merge it when CI is green and it approves, then finish the post-deploy tickets and close the spec;
+   - multi-session -> `spec-writer` (full mode) -> `ticket-splitter` -> `implementer` per ready ticket, in parallel worktrees across the frontier (tickets whose blockers are closed; post-deploy tickets wait for the merge into `develop` and a green staging deploy). The task branch is the integration branch `feat/<slug>` (see Task branch); each ticket PR goes into it, gets a `reviewer` pass, and you merge it into `feat/<slug>` and do the Progress bookkeeping, which unblocks the next tickets. When every ticket that needs a PR is closed, open one PR `feat/<slug>` -> `develop`, run `reviewer` on it, merge it when CI is green and it approves, then finish the post-deploy tickets (run the checks yourself or brief `implementer`; the deploy is `gh run list --workflow deploy-staging.yml`) and close the spec;
    - port from `legacy/moneymatter/` -> as above; `spec-writer` reads `docs/cloudflare-port/PARITY.md`;
    - UI look and feel -> `designer`.
 7. **Every non-trivial PR** (new behaviour, money, ledger, D1, auth, UI): `reviewer`. CI green and APPROVE -> `gh pr merge` into `develop` (or, for a ticket PR, into its integration branch `feat/<slug>`). Merges are allowed into `develop` and into your own integration branches, never `main`; a maintainer merges the release PR. `CHANGES`, or CI red because of the diff -> `implementer` with the findings on the same branch, then `reviewer` again.
@@ -55,7 +55,7 @@ Stop only for:
 
 - a decision the auto-accept guard escalates and the user has not answered, including one found mid-build (`spec-writer` or `implementer` reports it; apply the guard);
 - deleting data or resources;
-- anything only a human can do (dashboard, secrets, one-off D1 migration, the release PR);
+- anything only a human can do (dashboard, secrets, one-off D1 migration, the release PR): give the user the steps, and tick the box once they report it done and you have checked it;
 - pushing to `main`, `develop` or `staging`, merging into `main`, or a manual deploy: never do these.
 
 A stop holds only what depends on it; keep working the rest.
@@ -64,7 +64,7 @@ A stop holds only what depends on it; keep working the rest.
 
 Spec and ticket issues carry checkboxes, and only you tick them and close those issues (editing: `docs/agents/issue-tracker.md`, Progress boxes). Tick a box only when it is verifiably done: its PR is merged and `reviewer` found it met, or the step was performed and you checked the result. Name the ticket issue in the `reviewer` brief. Right after each merge, before starting more work:
 
-1. Tick the ticket's met boxes.
+1. Tick the ticket's met boxes. Move a box that only a deploy can check to the spec's `Post-deploy:` ticket (create it if missing), so it cannot hold up the merge into `develop`.
 2. Close the ticket when all its boxes are ticked and its PR is merged (a ticket without a PR: all boxes ticked), with a comment linking the PR or the check. GitHub does not close issues on merges outside `main`.
 3. Tick each spec box whose covering tickets (`Covers:`) are all closed.
 4. Close the spec when the whole task is finished: all its boxes ticked, all tickets closed (post-deploy included) and the PR into `develop` merged.

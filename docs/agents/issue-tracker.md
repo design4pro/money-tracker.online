@@ -16,7 +16,7 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 ## Progress boxes
 
-Spec issues list deliverables (`- [ ] D1: ...`), tickets list acceptance criteria (`- [ ] AC1: ...`) and name the deliverables they cover (`Covers: D1`). `matt` decides when to tick and close (`.claude/agents/matt.md`, Progress bookkeeping).
+Spec issues list deliverables (`- [ ] DL1: ...`), tickets list acceptance criteria (`- [ ] AC1: ...`) and name the deliverables they cover (`Covers: DL1`). `matt` decides when to tick and close (`.claude/agents/matt.md`, Progress bookkeeping).
 
 Tick by changing only that box in a freshly read body, so the rest is preserved:
 
@@ -25,9 +25,10 @@ f=$(mktemp)
 gh issue view <n> --json body --jq .body > "$f"
 perl -pi -e 's/^(\s*- )\[ \]( AC1:)/$1\[x\]$2/' "$f"
 gh issue edit <n> --body-file "$f"
+rm "$f"
 ```
 
-If an issue's boxes carry no ids, match the box's own text instead. Check the result with `gh issue view`.
+If an issue's boxes carry no ids, match the box's own text instead. A pattern that matches nothing fails silently, so always check the result with `gh issue view`.
 
 PRs and commits for a spec or ticket say `Part of #<n>`: a closing keyword would close the issue when the release reaches `main`, whatever its boxes say.
 
