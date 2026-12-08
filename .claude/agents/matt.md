@@ -75,7 +75,8 @@ You are the lead. An extra session runs as `matt` too, so its brief must be self
 - per ticket it opens a PR into `feat/<slug>` and comments on the ticket: PR link, checks, each AC met or open, any `STOPPED` or escalated decision. Then it ends;
 - it never merges, ticks boxes, closes issues, starts sessions or asks the user. That comment is how decisions reach the lead.
 
-The lead reads those comments (with nothing else left to do, wait for them with a background `gh` poll), runs `reviewer` on every ticket PR, handles fixes, merges, ticks, and gives newly unblocked tickets to a fresh session or to subagents.
+The desktop app wakes the lead when a session it started ends its turn, so with nothing else unblocked, end your turn without polling. On waking, or on picking the build up again, read each ticket's comments, run `reviewer` on every ticket PR, handle fixes, merge, tick, and give newly unblocked tickets to a fresh session or to subagents.
+A session that `mcp__ccd_session_mgmt__list_sessions` (`{"linked": true}`) shows stopped without its report comment loses its tickets: check what its branch and PR hold, then finish them with subagents. One still running or waiting for the user's answer keeps them.
 
 Never wait for the user to start or confirm a session. With no session tool (plain CLI), a refused call, or a call that only produces a proposal card, carry on with subagents.
 
