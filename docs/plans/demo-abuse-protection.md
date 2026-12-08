@@ -58,10 +58,14 @@ widget exists.
    `null` unless 200). `/demo`'s `loader` (after the existing signed-in redirect) reads it; `null` shows the 404 card
    at once, with no widget. New `apps/web/src/components/turnstile.tsx`, a small wrapper with no new dependency: loads
    `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` once, calls `turnstile.render` with
-   `sitekey`, `appearance: 'interaction-only'`, `language: 'en'`, `callback`, `'error-callback'` (returns `true`) and
-   `'expired-callback'`, exposes `reset()`, and reports a script that fails to load as an error. It sits inside the
-   progress card. A token sends `POST /api/demo` with `{ token }`, once per token (keep the double-effect guard);
-   "Try again" clears the failure and resets the widget for a new token. `demoStartFailure`
+   `sitekey`, `appearance: 'interaction-only'`, `language: 'en'`, `callback`, `'error-callback'` (returns `true`),
+   `'expired-callback'`, `'before-interactive-callback'` and `'after-interactive-callback'`, exposes `reset()`, and
+   reports a script that fails to load as an error. Each run (the first render, or `reset()`) has 30 s, script load
+   included, to answer with a token or an error; otherwise it is reported as the widget error (D20). The deadline is
+   paused during an interactive challenge, and a challenge that closes without an answer starts a new 30 s. A script
+   that arrives after the deadline is used by the next run. The widget sits inside the progress card. A token sends
+   `POST /api/demo` with `{ token }`, once per token (keep the double-effect guard); "Try again" clears the failure and
+   resets the widget for a new token. `demoStartFailure`
    (`apps/web/src/lib/demo.ts`) takes `{ status, code }` and maps by code: `not_found`, `rate_limited`,
    `demo_capacity` keep today's copy; the four new codes and the widget error get D18's and D20's copy and retry
    flags; anything else, or no answer, keeps the generic "could not be started" with retry.

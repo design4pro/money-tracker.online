@@ -3,6 +3,12 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 /** The width of the widget's normal size; in a narrower container its checkbox and text overlap. */
 const NORMAL_WIDTH = 300;
+/**
+ * How long a run of the check (loading the script included) may go without an answer before it counts as failed. The
+ * wait stops while Cloudflare asks the visitor to do something, who may take as long as they need. A script that
+ * arrives later is still used: the next run waits on the same load.
+ */
+const ANSWER_LIMIT_MS = 30_000;
 
 /** The parts of Cloudflare's `window.turnstile` this app uses. */
 interface TurnstileApi {
@@ -16,6 +22,8 @@ interface TurnstileApi {
       callback: (token: string) => void;
       'error-callback': () => boolean;
       'expired-callback': () => void;
+      'before-interactive-callback': () => void;
+      'after-interactive-callback': () => void;
     },
   ): string;
   reset(widgetId: string): void;
@@ -55,7 +63,8 @@ export interface TurnstileHandle {
 
 /**
  * Cloudflare Turnstile, visible only when it asks the visitor to do something. `onToken` gets each token the widget
- * produces; `onError` hears that the widget failed, could not be drawn, or its script did not load.
+ * produces; `onError` hears that the widget failed, could not be drawn, its script did not load, or a run (from the
+ * first render or `reset()`) had no answer within ANSWER_LIMIT_MS.
  */
 export function Turnstile({
   siteKey,
@@ -77,8 +86,28 @@ export function Turnstile({
     handlers.current = { onToken, onError };
   });
 
+  // The wait for the current run's answer: `awaiting` until a token or an error, with a timer while nobody interacts.
+  const deadline = useRef<{ awaiting: boolean; timer?: ReturnType<typeof setTimeout> }>({ awaiting: false });
+
+  /** Starts the wait for a run's answer; when it runs out, the run has failed. */
+  function awaitAnswer() {
+    const wait = deadline.current;
+    clearTimeout(wait.timer);
+    wait.awaiting = true;
+    wait.timer = setTimeout(() => {
+      wait.awaiting = false;
+      handlers.current.onError();
+    }, ANSWER_LIMIT_MS);
+  }
+
+  function answered() {
+    clearTimeout(deadline.current.timer);
+    deadline.current.awaiting = false;
+  }
+
   useEffect(() => {
     let removed = false;
+    awaitAnswer();
     void loadTurnstile().then(
       (turnstile) => {
         if (removed) return;
@@ -88,24 +117,36 @@ export function Turnstile({
             appearance: 'interaction-only',
             size: container.current!.clientWidth < NORMAL_WIDTH ? 'compact' : 'normal',
             language: 'en',
-            callback: (token) => handlers.current.onToken(token),
+            callback: (token) => {
+              answered();
+              handlers.current.onToken(token);
+            },
             'error-callback': () => {
+              answered();
               handlers.current.onError();
               return true;
             },
             // A token is sent as soon as it arrives, so its expiry changes nothing.
             'expired-callback': () => {},
+            'before-interactive-callback': () => clearTimeout(deadline.current.timer),
+            'after-interactive-callback': () => {
+              if (deadline.current.awaiting) awaitAnswer();
+            },
           });
         } catch {
+          answered();
           handlers.current.onError();
         }
       },
       () => {
-        if (!removed) handlers.current.onError();
+        if (removed) return;
+        answered();
+        handlers.current.onError();
       },
     );
     return () => {
       removed = true;
+      answered();
       if (widget.current !== null) window.turnstile?.remove(widget.current);
       widget.current = null;
     };
@@ -115,8 +156,12 @@ export function Turnstile({
     ref,
     () => ({
       reset() {
-        if (widget.current === null) setLoad((n) => n + 1);
-        else window.turnstile?.reset(widget.current);
+        if (widget.current === null) {
+          setLoad((n) => n + 1);
+        } else {
+          awaitAnswer();
+          window.turnstile?.reset(widget.current);
+        }
       },
     }),
     [],
