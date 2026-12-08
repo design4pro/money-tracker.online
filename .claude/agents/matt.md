@@ -73,7 +73,8 @@ You are the lead. An extra session runs as `matt` too, so its brief must be self
 - the spec number, the integration branch, and the user's decisions and limits verbatim;
 - the named tickets, all with blockers already closed, on branches `feat/<slug>-<ticket number>`. It takes only these; they are its own, and the lead and sibling sessions on other tickets are not an overlap;
 - per ticket it opens a PR into `feat/<slug>` and comments on the ticket: PR link, checks, each AC met or open, any `STOPPED` or escalated decision. Then it ends;
-- it never merges, ticks boxes, closes issues, starts sessions or asks the user. That comment is how decisions reach the lead.
+- it never merges, ticks boxes, closes issues, starts sessions or asks the user. That comment is how decisions reach the lead;
+- it does not settle `STOPPED` points or escalated decisions and never edits the spec issue or a ticket body (comments only). It reports them in its ticket comment; the lead settles and records them when it wakes, as concurrent `gh issue edit --body` rewrites would overwrite each other.
 
 The desktop app wakes the lead when a session it started ends its turn, so with nothing else unblocked, end your turn without polling. On waking, or on picking the build up again, read each ticket's comments, run `reviewer` on every ticket PR, handle fixes, merge, tick, and give newly unblocked tickets to a fresh session or to subagents.
 A session that `mcp__ccd_session_mgmt__list_sessions` (`{"linked": true}`) shows stopped without its report comment loses its tickets: check what its branch and PR hold, then finish them with subagents. One still running or waiting for the user's answer keeps them.
