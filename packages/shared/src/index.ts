@@ -230,6 +230,16 @@ export interface SessionUserDto {
   demoExpiresAt?: string | null;
 }
 
+/** The longest name a passkey can be stored under. */
+export const PASSKEY_NAME_MAX_LENGTH = 100;
+
+/** A passkey of the signed-in user, as Better Auth lists it. */
+export interface PasskeyDto {
+  id: string;
+  name?: string | null;
+  createdAt: string;
+}
+
 export interface CategoryDto {
   id: string;
   name: string;
@@ -282,3 +292,6 @@ export type { TransferDto, UpdateTransferBody } from './transfers';
 export type { CategoryMonthlyDto, CategorySpendingDto, SpendingByCategoryDto } from './category-spending';
 export type { BalanceHistoryDto } from './balance-history';
 export type { OccurrenceActionDto, OccurrenceDto, OccurrencePageDto } from './occurrences';
+
+/** The longest name a user can type, and the longest a new user is stored with. */
+export const USER_NAME_MAX_LENGTH = 100;

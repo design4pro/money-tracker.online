@@ -15,6 +15,7 @@ import type {
   ImportBatchDto,
   BalanceHistoryDto,
   OverviewDto,
+  PasskeyDto,
   PayeeDto,
   RecurringPaymentDto,
   SpendingByCategoryDto,
@@ -39,6 +40,12 @@ async function apiGet<T>(path: string): Promise<{ status: number; data: T | null
 export const getSessionFn = createServerFn({ method: 'GET' }).handler(async (): Promise<SessionUserDto | null> => {
   const { data } = await apiGet<{ user: SessionUserDto } | null>('/api/auth/get-session');
   return data?.user ?? null;
+});
+
+/** `null` when the list could not be read, which is not the same as having none. */
+export const listPasskeysFn = createServerFn({ method: 'GET' }).handler(async (): Promise<PasskeyDto[] | null> => {
+  const { data } = await apiGet<PasskeyDto[]>('/api/auth/passkey/list-user-passkeys');
+  return data;
 });
 
 export const listAccountsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<AccountDto[]> => {

@@ -364,8 +364,14 @@ const changeToEur = { method: 'PUT', body: JSON.stringify({ baseCurrencyCode: 'E
 describe('demo removal by the LedgerDO alarm', () => {
   it('removes every D1 row of the user, the sessions, and the object storage and alarm', async () => {
     const { stub, userId } = await demoUser();
+    // A demo cannot register a passkey; the row stands for any passkey of the removed user.
+    await env.DB.prepare(
+      "INSERT INTO passkey (id, public_key, user_id, credential_id, counter, device_type, backed_up) VALUES ('pk1', 'key', ?, 'cred', 0, 'singleDevice', 0)",
+    )
+      .bind(userId)
+      .run();
     const before = await rowCounts();
-    expect(before).toMatchObject({ user: 1, session: 1 });
+    expect(before).toMatchObject({ user: 1, session: 1, passkey: 1 });
     expect(before.transactions).toBeGreaterThan(100);
     expect(before.accounts).toBe(4);
 
@@ -403,13 +409,15 @@ describe('demo removal by the LedgerDO alarm', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const { stub, userId } = await demoUser();
-      await setExpiry(stub, Date.now() - 1);
+      // Only the expiry moves into the past; the alarm stays on the original expiry, so the runtime does not fire it on
+      // its own while the test reads the state in between, and the one alarm run is the one below.
+      await runInDurableObject(stub, (_instance, state) => state.storage.put('demo', { expiresAt: Date.now() - 1 }));
       // The user delete is the last statement of the batch, so the whole removal fails and rolls back.
       await env.DB.exec(
         "CREATE TRIGGER refuse_user_delete BEFORE DELETE ON user BEGIN SELECT RAISE(ABORT, 'd1 unavailable'); END",
       );
 
-      await runDurableObjectAlarm(stub);
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
 
       expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', userId)).toBe(1);
       await runInDurableObject(stub, async (_instance, state) => {
@@ -499,6 +507,17 @@ describe('refusals for a demo account', () => {
 
       const allowed = await alice.request(`/api/auth${path}`, { method: 'POST', body: payload });
       expect(allowed.status, path).not.toBe(403);
+    }
+
+    const registration = [
+      ['/passkey/generate-register-options', {}],
+      ['/passkey/verify-registration', { method: 'POST', body: { response: {} } }],
+    ] as const;
+    for (const [path, init] of registration) {
+      const asDemo = await demo.request(`/api/auth${path}`, 'body' in init ? { ...init, body: body(init.body) } : {});
+      expect(asDemo.status, path).toBe(403);
+      expect(await asDemo.json(), path).toMatchObject({ message: 'demo_restricted' });
+      expect((await alice.request(`/api/auth${path}`, init)).status, path).not.toBe(403);
     }
 
     const callback = '/api/auth/delete-user/callback?token=abc';

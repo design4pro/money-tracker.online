@@ -1,18 +1,21 @@
-import { useId, useState, type FormEvent } from 'react';
+import { WebAuthnAbortService } from '@simplewebauthn/browser';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { authClient } from '~/lib/auth-client';
+import { isPasskeyCancel } from '~/lib/passkey';
 
-import type { AuthFeaturesDto } from '@mt/shared';
+import { USER_NAME_MAX_LENGTH, type AuthFeaturesDto } from '@mt/shared';
+import { verificationURL } from '@mt/shared/app-paths';
 
 type Mode = 'sign-in' | 'sign-up';
 
-/** Where the link in a verification email lands: the login page, which reports the outcome, then `callbackURL`. */
-export function verificationURL(callbackURL: string): string {
-  return `/login?verified=1&redirect=${encodeURIComponent(callbackURL)}`;
-}
+/** A sign-in challenge lives five minutes, so a waiting autofill suggestion is renewed before that. */
+const AUTOFILL_RENEW_MS = 4 * 60_000;
+
+const PASSKEY_FAILED = 'That passkey did not work. Try again, or sign in with your password.';
 
 /**
  * What the login page says after a verification link. Better Auth appends `error` (TOKEN_EXPIRED, INVALID_TOKEN,
@@ -33,7 +36,50 @@ export function verificationOutcome(
   };
 }
 
-/** Email + password form; the same form creates an account in `sign-up` mode. */
+/**
+ * Offers the passkeys of this device as an autofill suggestion on the `webauthn` field while `active`, in browsers
+ * that can. `onResult` gets the outcome once the user picks one; a failure before that is not reported, since the user
+ * did not ask for anything yet.
+ */
+function usePasskeyAutofill(active: boolean, onResult: (failure: object | null) => void) {
+  const [round, setRound] = useState(0);
+  const report = useRef(onResult);
+  report.current = onResult;
+
+  useEffect(() => {
+    if (!active) return;
+    let stopped = false;
+    let renewal: ReturnType<typeof setTimeout> | undefined;
+    const offer = async () => {
+      const available = await window.PublicKeyCredential?.isConditionalMediationAvailable?.();
+      if (!available || stopped) return;
+      renewal = setTimeout(() => setRound((n) => n + 1), AUTOFILL_RENEW_MS);
+      let picked = false;
+      const result = await authClient.signIn.passkey({
+        autoFill: true,
+        // These reach the verification request only, which the client sends once a suggestion is picked.
+        fetchOptions: {
+          onRequest: () => {
+            picked = true;
+          },
+        },
+      });
+      if (!stopped && (picked || !result.error)) report.current(result.error);
+    };
+    // The suggestion is an extra the user did not ask for: without it the button and the password still work.
+    void offer().catch(() => {});
+    return () => {
+      stopped = true;
+      clearTimeout(renewal);
+      WebAuthnAbortService.cancelCeremony();
+    };
+  }, [active, round]);
+}
+
+/**
+ * Email + password form; the same form creates an account in `sign-up` mode. Signing in also takes a passkey, from a
+ * button or from the email field's autofill.
+ */
 export function LoginForm({
   onSuccess,
   features = { emailVerification: false, google: false, github: false },
@@ -56,6 +102,28 @@ export function LoginForm({
   const [error, setError] = useState<string | null>(initialError);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(initialNotice);
+  const [prompting, setPrompting] = useState(false);
+
+  async function passkeyResult(failure: object | null) {
+    if (!failure) await onSuccess();
+    else if (!isPasskeyCancel(failure)) setError(PASSKEY_FAILED);
+  }
+
+  // The button's own prompt replaces the suggestion, which returns once that prompt is over.
+  usePasskeyAutofill(mode === 'sign-in' && !prompting, passkeyResult);
+
+  async function handlePasskey() {
+    setError(null);
+    setNotice(null);
+    setPrompting(true);
+    try {
+      await passkeyResult((await authClient.signIn.passkey()).error);
+    } catch {
+      setError(PASSKEY_FAILED);
+    } finally {
+      setPrompting(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -105,12 +173,18 @@ export function LoginForm({
           {isSignUp && (
             <Field>
               <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-              <Input id={`${id}-name`} name="name" autoComplete="name" required />
+              <Input id={`${id}-name`} name="name" autoComplete="name" maxLength={USER_NAME_MAX_LENGTH} required />
             </Field>
           )}
           <Field>
             <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
-            <Input id={`${id}-email`} name="email" type="email" autoComplete="email" required />
+            <Input
+              id={`${id}-email`}
+              name="email"
+              type="email"
+              autoComplete={isSignUp ? 'email' : 'username webauthn'}
+              required
+            />
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-password`}>Password</FieldLabel>
@@ -142,8 +216,13 @@ export function LoginForm({
               Forgot your password?
             </a>
           )}
-          {(features.google || features.github) && (
+          {(!isSignUp || features.google || features.github) && (
             <div className="grid gap-2" role="group" aria-label="Other ways to sign in">
+              {!isSignUp && (
+                <Button type="button" variant="outline" disabled={prompting} onClick={handlePasskey}>
+                  Sign in with passkey
+                </Button>
+              )}
               {features.google && (
                 <Button type="button" variant="outline" onClick={() => handleSocial('google')}>
                   Continue with Google

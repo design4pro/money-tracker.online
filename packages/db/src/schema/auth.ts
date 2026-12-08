@@ -1,11 +1,11 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 import { timestamp } from './common';
 
 /*
- * Better Auth core tables. Names and columns follow the library's core schema; the adapter finds them by the
- * keys of this module (`user`, `session`, `account`, `verification`), so those keys must not be renamed.
- * `user.id` is the `userId` stored by the ledger tables.
+ * Better Auth tables: the core ones and the passkey plugin's. Names and columns follow the library's schema; the
+ * adapter finds them by the keys of this module (`user`, `session`, `account`, `verification`, `passkey`), so those
+ * keys must not be renamed. `user.id` is the `userId` stored by the ledger tables.
  */
 
 export const user = sqliteTable(
@@ -78,4 +78,25 @@ export const verification = sqliteTable(
     updatedAt: timestamp('updated_at').notNull(),
   },
   (t) => [index('verification_identifier_idx').on(t.identifier)],
+);
+
+/** A passkey of a user (`@better-auth/passkey`): the public half only, the private key never leaves the device. */
+export const passkey = sqliteTable(
+  'passkey',
+  {
+    id: text('id').primaryKey(),
+    name: text('name'),
+    publicKey: text('public_key').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    credentialID: text('credential_id').notNull(),
+    counter: integer('counter').notNull(),
+    deviceType: text('device_type').notNull(),
+    backedUp: integer('backed_up', { mode: 'boolean' }).notNull(),
+    transports: text('transports'),
+    createdAt: timestamp('created_at'),
+    aaguid: text('aaguid'),
+  },
+  (t) => [index('passkey_user_idx').on(t.userId), uniqueIndex('passkey_credential_idx').on(t.credentialID)],
 );

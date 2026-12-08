@@ -9,8 +9,10 @@ import { splitRemainder } from '~/lib/splits';
 import { deleteTransferTitle, listedAsCrossCurrency, NOTE_LIMIT, shortenNote, transferName } from '~/lib/transfers';
 import { addDays, isOverdue, overdueBefore, upcomingOccurrences } from '~/lib/upcoming';
 import { cn } from '~/lib/utils';
+import type { FileRoutesByTo } from '~/routeTree.gen';
 
 import type { RecurringPaymentDto, TransactionDto } from '@mt/shared';
+import { appPath } from '@mt/shared/app-paths';
 
 describe('deleteTransferTitle', () => {
   const leg = (over: Partial<TransactionDto>): TransactionDto => ({
@@ -272,6 +274,64 @@ describe('credit limit', () => {
     }
     expect(missingRateMessage('unknown currency')).toBeUndefined();
   });
+});
+
+// Pages a link in an account mail does not lead to: the signed-out pages, the demo entry and the catch-all routes.
+type NotMailed = '/login' | '/demo' | '/forgot-password' | '/reset-password' | '/$' | '/api/$';
+type Page = Exclude<keyof FileRoutesByTo, NotMailed>;
+type Search<P extends Page> = FileRoutesByTo[P]['types']['fullSearchSchema'];
+// The free search text is the one parameter a mailed link leaves out.
+type Mailed<P extends Page> = Required<Omit<Search<P>, P extends '/transactions' ? 'q' : never>>;
+
+const id = '0123456789abcdef0123456789abcdef';
+
+// Every page of the route tree with every search parameter it reads. The type stops the typecheck on a new route or
+// parameter until it is listed here, and the test then fails until `appPath` keeps it.
+const pages: { [P in Page]: Mailed<P> } = {
+  '/': {},
+  '/accounts': { add: true },
+  '/analytics': { month: '2026-01' },
+  '/budget': { month: '2026-01' },
+  '/categories': {},
+  '/dashboard': { month: '2026-01', months: 12, account: id },
+  '/data': {},
+  '/goals': {},
+  '/payees': {},
+  '/recurring': {},
+  '/settings': {},
+  '/settings/categories': {},
+  '/settings/data': {},
+  '/settings/payees': {},
+  '/settings/sign-in': {},
+  '/settings/tags': {},
+  '/tags': {},
+  '/transactions': {
+    accountId: id,
+    categoryId: id,
+    tagId: id,
+    payeeId: id,
+    trashed: true,
+    isPlanned: false,
+    type: 'expense',
+    from: '2026-01-01',
+    to: '2026-01-31',
+    minAmount: '1',
+    maxAmount: '2.50',
+  },
+};
+
+describe('appPath', () => {
+  it.each(Object.keys(pages))('keeps the page %s', (to) => {
+    expect(appPath(to)).toBe(to);
+  });
+
+  it.each(Object.entries(pages).filter(([, search]) => Object.keys(search).length > 0))(
+    'keeps the search parameters of %s',
+    (to, search) => {
+      const query = new URLSearchParams(Object.entries(search).map(([key, value]) => [key, String(value)]));
+      expect(appPath(`${to}?${query}`)).toBe(`${to}?${query}`);
+    },
+  );
 });
 
 describe('safeRedirectPath', () => {

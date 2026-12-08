@@ -167,3 +167,28 @@ describe('user settings', () => {
     expect(row?.preferences).toBe('{}');
   });
 });
+
+describe('passkey', () => {
+  it('stores a credential id once, whoever registers it', async () => {
+    await env.DB.batch([env.DB.prepare('DELETE FROM passkey'), env.DB.prepare('DELETE FROM user')]);
+    const now = new Date();
+    await db
+      .insert(schema.user)
+      .values(['u1', 'u2'].map((id) => ({ id, name: id, email: `${id}@example.com`, createdAt: now, updatedAt: now })));
+    const add = (id: string, userId: string) =>
+      db.insert(schema.passkey).values({
+        id,
+        userId,
+        credentialID: 'cred',
+        publicKey: 'key',
+        counter: 0,
+        deviceType: 'singleDevice',
+        backedUp: false,
+      });
+    await add('p1', 'u1');
+
+    await expect(add('p2', 'u2').run()).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('UNIQUE constraint failed: passkey.credential_id') },
+    });
+  });
+});

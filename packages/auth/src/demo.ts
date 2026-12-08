@@ -40,6 +40,8 @@ const RESTRICTED = new Set([
   '/delete-user',
   '/delete-user/callback',
   '/link-social',
+  '/passkey/generate-register-options',
+  '/passkey/verify-registration',
 ]);
 
 /** Whether a user is a demo account: only the demo plugin writes `demoExpiresAt`. */

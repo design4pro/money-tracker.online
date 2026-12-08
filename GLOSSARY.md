@@ -281,12 +281,33 @@ _Avoid_: Go live (EmDash's name for its own search-engine switch)
 The rehearsal copy of the site and the app, where changes land before a release reaches production.
 _Avoid_: Staging (for EmDash's status of a site hidden from search engines)
 
+## Sign-in
+
+**Sign-in method**:
+One way a user can sign in to their user account: a password, Google, GitHub or a passkey. Every user has a password
+or a Google or GitHub sign-in, because those are the ways to sign up; a passkey is only ever added to them.
+_Avoid_: Account, login account (an **Account** is a place where money is kept), login (as a noun)
+
+**Passkey**:
+A sign-in method kept by the user's device or password manager and unlocked with the device's fingerprint, face or
+PIN every time, so no password is typed. A user can have several, one per device or manager. Each has a name the user
+can change, which starts as the browser and device it was added on, such as "Chrome on Mac". A passkey works only at
+the address of the app it was added at: one added on staging does not work in production, and one made for another
+copy of the app does not work here. Removing a passkey in the app stops it working but leaves it on the device until
+the user deletes it there.
+_Avoid_: Security key (one kind of device that can hold a passkey), WebAuthn credential (in user-facing text)
+
+**Recent sign-in**:
+A sign-in within the last 24 hours. Adding a passkey needs one; a user whose sign-in is older signs in again first.
+Staying signed in does not make a sign-in recent.
+_Avoid_: Fresh session (in user-facing text), re-authentication
+
 ## Demo
 
 **Demo account**:
 A temporary account a visitor gets with one click, filled with sample data and removed 4 hours later. It is a real
 account in every way except that it cannot be tied to a person: its email is a made-up address nobody can receive mail
-at, and changing the email or password, linking a login, deleting the account by email, restoring a backup, MCP,
+at, and changing the email or password, linking a sign-in method or adding a passkey, deleting the account by email, restoring a backup, MCP,
 sharing and billing are refused. Signing up from a demo starts an empty account; the demo data is not carried over.
 _Avoid_: Trial, guest, anonymous user, test account
 
