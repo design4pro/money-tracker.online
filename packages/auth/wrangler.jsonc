@@ -1,6 +1,8 @@
 {
   "name": "auth-tests",
   "compatibility_date": "2026-08-01",
+  // The API Worker's flag, so the passkey verification library runs here as it does there.
+  "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     { "binding": "DB", "database_name": "money-tracker", "database_id": "local", "migrations_dir": "../db/migrations" },
   ],

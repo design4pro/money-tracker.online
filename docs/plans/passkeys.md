@@ -34,12 +34,12 @@ out every session. No passkey sign-up, no banner, no "last used" badge, no other
    null, `backed_up` boolean not null, `transports`, `created_at` (`timestamp`), `aaguid`; indexes on `user_id` and
    `credential_id`. `pnpm -F @mt/db generate` makes `packages/db/migrations/0015_*.sql`. Update the comment in
    `deleteUserData` (`apps/api/src/lib/user-data.ts`): passkeys go with the user too (cascade). Not exported in backups.
-2. **Server plugin.** `packages/auth`: add `@better-auth/passkey`; `passkey({ rpID: host of baseURL, origin: origin of
-   baseURL, rpName: 'money-tracker.online', authenticatorSelection: { residentKey: 'required', userVerification:
-   'required' } })` in `createAuth` (no attachment limit, no cap). `emailAndPassword.revokeSessionsOnPasswordReset:
+2. **Server plugin.** `packages/auth`: add `@better-auth/passkey`; `passkey({ rpID: host of baseURL, rpName:
+   'money-tracker.online', authenticatorSelection: { residentKey: 'required', userVerification: 'required' } })` in
+   `createAuth`, with `origin` unset (no attachment limit, no cap). `emailAndPassword.revokeSessionsOnPasswordReset:
    true`. `demo.ts` `RESTRICTED` gains the two registration paths. Add `nodejs_compat` to
    `packages/auth/wrangler.jsonc` so the tests run `@simplewebauthn/server` under the same flags as the API Worker. Fix
-   the `AuthConfig.baseURL` doc comment: it is the web app's public origin. See the blocking question on `origin`.
+   the `AuthConfig.baseURL` doc comment: it is the web app's public origin.
 3. **Added-passkey notice.** `packages/auth/src/emails/templates/passkey-added.tsx` and `renderPasskeyAdded` in
    `render.tsx`: names the passkey and when it was added (state the time zone shown), says what to do if the user did
    not add it (remove it on the Sign-in page and reset the password), links to `<web origin>/settings/sign-in`. It has
@@ -96,6 +96,7 @@ for the flows. Component tests in `apps/web/test` only for states e2e cannot rea
 
 - [ ] Migration `0015_*` creates `passkey` with a cascading `user_id`; deleting a user or a demo removes its passkeys.
 - [ ] Relying party id is the host of `BASE_URL`, `rpName` is `money-tracker.online`; no new variable (ADR-0010).
+- [ ] A ceremony is accepted from `BASE_URL`'s origin or an exact `TRUSTED_ORIGINS` entry, not a wildcard match.
 - [ ] Registration needs `residentKey` and `userVerification` `required`; a sign-in older than 24 h gets the
       "Sign in again" dialog, which returns the user to `/settings/sign-in` after signing in.
 - [ ] Settings > Sign-in lists, adds (default name like "Chrome on Mac"), renames and removes passkeys; remove asks
@@ -115,12 +116,8 @@ for the flows. Component tests in `apps/web/test` only for states e2e cannot rea
   the prompt shows `money-tracker.online`, sign-in works, the notice arrives. The virtual authenticator covers neither.
 - Production as usual: the maintainer merges the release PR and approves the `production` environment.
 
-## Blocking question
+## Origin
 
-Decision 2 and ADR-0010 set the expected origin to `BASE_URL`'s origin. Locally `BASE_URL` stays
-`http://localhost:5173` while `dev-port` runs each worktree on its own port and only adds it to `TRUSTED_ORIGINS`, so an
-explicit `origin` fails every passkey ceremony in local e2e off port 5173 (CI uses 5173 and passes). Recommended: leave
-`origin` unset; the plugin then expects the `BASE_URL` origin plus an exact `TRUSTED_ORIGINS` entry, which in staging
-and production is the same single origin (the production deploy already requires both to be
-`https://app.money-tracker.online`); amend ADR-0010 to say so. Alternative: keep `origin` explicit and have `dev-port`
-rewrite `BASE_URL`, which breaks when two roles share a worktree.
+The plugin's `origin` option stays unset, so a ceremony is accepted from `BASE_URL`'s origin or an exact
+`TRUSTED_ORIGINS` entry (ADR-0010). That is what makes passkeys work on the per-worktree port `dev-port` adds to
+`TRUSTED_ORIGINS`; on staging and production both values are the same single origin.

@@ -1,3 +1,4 @@
+import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { drizzle } from 'drizzle-orm/d1';
@@ -17,7 +18,10 @@ export interface AuthConfig {
   db: D1Database;
   /** Signs and encrypts cookies and tokens: at least 32 random characters, a Worker secret. */
   secret: string;
-  /** Public origin of the API, for example `https://api.money-tracker.online`. */
+  /**
+   * The web app's public origin, for example `https://app.money-tracker.online`: the app serves the API on it. Passkeys
+   * belong to its host (ADR-0010).
+   */
   baseURL: string;
   /** Origins of the web app that may call the API with credentials. */
   trustedOrigins?: string[];
@@ -37,6 +41,9 @@ export interface AuthConfig {
 
 /** How long verification and password reset links stay valid. */
 const LINK_LIFETIME_SECONDS = 60 * 60;
+
+/** The name a device shows for a passkey in its prompts and lists. */
+const PASSKEY_RP_NAME = 'money-tracker.online';
 
 /** Mark shown in the mail header, served by the web app (`apps/web/public`). */
 const EMAIL_LOGO_PATH = '/brand/email-mark.png';
@@ -78,6 +85,8 @@ export function createAuth(config: AuthConfig) {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: Boolean(email),
+      // Whoever else is signed in to the account, with a stolen session for one, is signed out.
+      revokeSessionsOnPasswordReset: true,
       ...(email && {
         resetPasswordTokenExpiresIn: LINK_LIFETIME_SECONDS,
         sendResetPassword: async ({ user, url }) => deliver(user.email, renderResetPassword(linkProps(user, url))),
@@ -99,7 +108,17 @@ export function createAuth(config: AuthConfig) {
       // Written by the demo plugin only: `input: false` refuses it from sign-up and from update-user.
       additionalFields: { demoExpiresAt: { type: 'date', required: false, input: false } },
     },
-    plugins: [demo()],
+    plugins: [
+      demo(),
+      // `origin` stays unset: a ceremony is accepted from the `baseURL` origin or an exact `trustedOrigins` entry, never
+      // a wildcard match. Registration needs a session younger than Better Auth's `session.freshAge` (24 hours).
+      passkey({
+        rpID: new URL(config.baseURL).hostname,
+        rpName: PASSKEY_RP_NAME,
+        // Discoverable, so signing in needs no email; `required` verification is checked on sign-in too.
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+      }),
+    ],
     ...(config.demo && { hooks: demoGuard(config.demo) }),
     databaseHooks: {
       user: { create: { after: async (user) => seedDefaultCategories(config.db, user.id) } },

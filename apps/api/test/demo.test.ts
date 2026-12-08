@@ -507,6 +507,17 @@ describe('refusals for a demo account', () => {
       expect(allowed.status, path).not.toBe(403);
     }
 
+    const registration = [
+      ['/passkey/generate-register-options', {}],
+      ['/passkey/verify-registration', { method: 'POST', body: { response: {} } }],
+    ] as const;
+    for (const [path, init] of registration) {
+      const asDemo = await demo.request(`/api/auth${path}`, 'body' in init ? { ...init, body: body(init.body) } : {});
+      expect(asDemo.status, path).toBe(403);
+      expect(await asDemo.json(), path).toMatchObject({ message: 'demo_restricted' });
+      expect((await alice.request(`/api/auth${path}`, init)).status, path).not.toBe(403);
+    }
+
     const callback = '/api/auth/delete-user/callback?token=abc';
     const refused = await demo.request(callback);
     expect(refused.status, callback).toBe(403);

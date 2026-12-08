@@ -103,8 +103,10 @@ Missing | P2 / S | Better Auth plugin").
 
 1. Passkeys are only added to an existing user account; there is no passkey sign-up (`registration.requireSession`
    stays on). Accepted by the user.
-2. A passkey belongs to the exact host of each copy of the app: relying party id is the host of `BASE_URL`, origin is
-   its origin, `rpName` is `money-tracker.online`. ADR-0010. Accepted by the user.
+2. A passkey belongs to the exact host of each copy of the app: relying party id is the host of `BASE_URL`, `rpName`
+   is `money-tracker.online`, and a ceremony is accepted from `BASE_URL`'s origin or an exact `TRUSTED_ORIGINS` entry
+   (the plugin's `origin` option stays unset). ADR-0010. Accepted by the user; the trusted origins were added by the
+   owner when the plan was implemented ("Allow trusted origins").
 3. The sign-in screen offers a "Sign in with passkey" button and the browser's autofill suggestion on the email field
    (`autocomplete="username webauthn"`, conditional mediation). Accepted by the user.
 4. A new Settings page, "Sign-in", lists the user's passkeys and lets them add, rename and remove one. Accepted by the

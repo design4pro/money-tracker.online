@@ -3,10 +3,12 @@
 Status: accepted (2026-12-08). Grill: `docs/plans/passkeys.grill.md`.
 
 A **passkey** (`GLOSSARY.md`) is bound to a relying party id, a host name the browser checks on every sign-in. The
-API derives it from `BASE_URL`, which is also the web app's origin: the relying party id is the host of `BASE_URL`
-and the expected origin is `BASE_URL`'s origin. Production uses `app.money-tracker.online`, staging
-`staging.money-tracker.online`, local development `localhost`, and a self-hosted copy its own host. No new variable
-is added.
+API derives it from `BASE_URL`, which is also the web app's origin: the relying party id is the host of `BASE_URL`.
+A ceremony is accepted from `BASE_URL`'s origin and from an origin that `TRUSTED_ORIGINS` lists exactly; a wildcard
+entry there does not count. This is the plugin's behaviour when its `origin` option is unset. Production uses
+`app.money-tracker.online`, staging `staging.money-tracker.online`, local development `localhost`, and a self-hosted
+copy its own host. On staging and production `TRUSTED_ORIGINS` is the same single origin as `BASE_URL`. No new
+variable is added.
 
 ## Why
 
@@ -15,6 +17,10 @@ of `BASE_URL` is already the single value every deploy sets and the production d
 with passkeys for an address it does not serve.
 
 ## Considered options
+
+- **Only `BASE_URL`'s origin (the plugin's `origin` option).** Rejected: local development runs each worktree on its
+  own port and adds it to `TRUSTED_ORIGINS` while `BASE_URL` stays on the default port, so every passkey ceremony
+  there would fail.
 
 - **The registrable domain, `money-tracker.online`.** Rejected: a passkey would also work on staging and on any other
   subdomain, including the marketing site, which is a separate Worker. A self-hosted copy would need the public suffix
