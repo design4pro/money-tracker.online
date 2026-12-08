@@ -48,7 +48,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm -F @mt/web exec playwright install --with-deps chromium
+      - uses: ./.github/actions/setup-playwright
+        with:
+          package: '@mt/web'
       # Local-only values for the API Worker that `vite dev` starts next to the web app.
       - run: cp apps/api/.dev.vars.example apps/api/.dev.vars
       - run: pnpm -F @mt/web e2e

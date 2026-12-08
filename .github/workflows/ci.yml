@@ -94,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -103,10 +103,12 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm -F @mt/web exec playwright install --with-deps chromium
+      - uses: ./.github/actions/setup-playwright
+        with:
+          package: '@mt/web'
       # Local-only values for the API Worker that `vite dev` starts next to the web app.
       - run: cp apps/api/.dev.vars.example apps/api/.dev.vars
-      - run: pnpm -F @mt/web e2e --shard=${{ matrix.shard }}/2
+      - run: pnpm -F @mt/web e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -127,7 +129,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm -F @mt/site exec playwright install --with-deps chromium
+      - uses: ./.github/actions/setup-playwright
+        with:
+          package: '@mt/site'
       - run: pnpm -F @mt/site e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
