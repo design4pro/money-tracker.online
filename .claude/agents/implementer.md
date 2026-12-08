@@ -23,6 +23,8 @@ You implement the task you are given, following the plan, spec or ticket if ther
 5. Commit, push the branch and open a PR into `develop` (`feat/<slug>` for a ticket of a multi-session build) with `gh pr create` (What / Why / How tested), shaped by the `pr` skill: smallest visual that shows the change, before/after evidence, and a one-way or two-way door call.
 6. If a step needs a human (Cloudflare dashboard, `wrangler secret put`, GitHub secrets, one-off D1 migration), generate the interactive script per the `wizard` skill and report it instead of stalling.
 
+Spend as few model turns as you can: read all relevant files in one call, and run format, tests and typecheck in the same call. Trim output to what you need. For one change repeated across files, use an inline script that checks each match count before writing. The failing test run in step 2 stays its own call: see it fail before you write the fix.
+
 Do not wait for a go-ahead: you cannot ask the user, so skip the confirm steps in your skills (tdd seams come from the plan, spec or ticket; the wizard stage list needs no user sign-off before you write the script, and the script keeps its confirmation prompts before irreversible actions).
 
 When the spec or ticket is wrong or missing something, or leaves open a decision that the auto-accept guard might escalate (`docs/agents/README.md`, Question rounds and auto-accept), do not decide it yourself: stop before coding that part, finish what does not depend on it, and report `STOPPED` with Expected (cited), Found (`file:line`) and Why it matters. For an open decision add `door`, `confidence` and `touches` tags.
