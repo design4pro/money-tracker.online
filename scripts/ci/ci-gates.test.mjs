@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
 const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
@@ -49,4 +51,105 @@ test('a skipped burn-in passes on a push and on a pull request that leaves the a
   assert.equal(e2e({ event: 'push', burnIn: 'skipped' }), 0);
   assert.equal(e2e({ app: 'false', web: 'skipped', site: 'skipped', burnIn: 'skipped' }), 0);
   assert.equal(e2e({ event: 'push', web: 'failure', burnIn: 'skipped' }), 1);
+});
+
+// Runs the burn-in step in a throwaway repository: `base` is committed, then `change` is applied on top, and a stub
+// `pnpm` records the arguments it gets.
+const burnInScript = (job('e2e-web-burn-in').split('        run: |\n')[1] ?? '')
+  .split(/\n(?! {10}|\n)/)[0]
+  .split('\n')
+  .map((line) => line.slice(10))
+  .join('\n');
+
+function burnIn({ base = [], change = [], remove = [] }) {
+  const root = mkdtempSync(join(tmpdir(), 'burn-in-'));
+  const repo = join(root, 'repo');
+  const calls = join(root, 'calls');
+  const git = (...args) => {
+    const run = spawnSync('git', ['-c', 'user.name=ci', '-c', 'user.email=ci@example.com', ...args], {
+      cwd: repo,
+      encoding: 'utf8',
+    });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout.trim();
+  };
+  const commit = (files, content) => {
+    for (const file of files) {
+      mkdirSync(dirname(join(repo, file)), { recursive: true });
+      writeFileSync(join(repo, file), `${content}\n`);
+    }
+    git('add', '--all');
+    git('commit', '--allow-empty', '--message', content);
+    return git('rev-parse', 'HEAD');
+  };
+
+  try {
+    mkdirSync(repo);
+    git('init', '--quiet');
+    const baseSha = commit(base, 'base');
+    for (const file of remove) rmSync(join(repo, file));
+    const headSha = commit(change, 'head');
+
+    const stub = join(root, 'pnpm');
+    writeFileSync(stub, '#!/bin/sh\nprintf \'%s\\n\' "$@" > "$CALLS"\n');
+    chmodSync(stub, 0o755);
+    const env = {
+      ...process.env,
+      PATH: `${root}:${process.env.PATH}`,
+      CALLS: calls,
+      BASE_SHA: baseSha,
+      HEAD_SHA: headSha,
+    };
+    const run = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', burnInScript], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    return {
+      status: run.status,
+      args: existsSync(calls) ? readFileSync(calls, 'utf8').trimEnd().split('\n') : null,
+    };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const playwright = ['-F', '@mt/web', 'e2e'];
+const repeat = ['--repeat-each=5', '--retries=0'];
+
+test('the burn-in repeats the spec files the pull request changes, and no spec that only imports a changed file', () => {
+  const run = burnIn({
+    base: ['apps/web/e2e/auth.spec.ts', 'apps/web/e2e/tags.spec.ts', 'apps/web/e2e/helpers.ts'],
+    change: ['apps/web/e2e/tags.spec.ts', 'apps/web/e2e/new.spec.ts', 'apps/web/e2e/helpers.ts'],
+  });
+  assert.deepEqual(run, {
+    status: 0,
+    args: [...playwright, '/e2e/new\\.spec\\.ts$', '/e2e/tags\\.spec\\.ts$', ...repeat],
+  });
+});
+
+test('the burn-in passes without running tests when no web spec changed', () => {
+  const run = burnIn({
+    base: ['apps/web/e2e/helpers.ts'],
+    // Firefox specs belong to no project CI runs.
+    change: ['apps/web/e2e/helpers.ts', 'apps/web/e2e/budget.firefox.spec.ts', 'apps/site/e2e/home.spec.ts'],
+  });
+  assert.deepEqual(run, { status: 0, args: null });
+});
+
+test('a deleted spec is not passed, and a renamed one is passed under its new name', () => {
+  const deleted = ['apps/web/e2e/gone.spec.ts', 'apps/web/e2e/old.spec.ts'];
+  assert.deepEqual(burnIn({ base: deleted, remove: [deleted[0]] }), { status: 0, args: null });
+  assert.deepEqual(burnIn({ base: deleted, remove: deleted, change: ['apps/web/e2e/renamed.spec.ts'] }), {
+    status: 0,
+    args: [...playwright, '/e2e/renamed\\.spec\\.ts$', ...repeat],
+  });
+});
+
+test('a spec file name reaches Playwright as one literal argument, never as shell code', () => {
+  const run = burnIn({ change: ['apps/web/e2e/a (1) $(touch pwned);[x]+.spec.ts'] });
+  assert.deepEqual(run, {
+    status: 0,
+    args: [...playwright, '/e2e/a \\(1\\) \\$\\(touch pwned\\);\\[x\\]\\+\\.spec\\.ts$', ...repeat],
+  });
 });

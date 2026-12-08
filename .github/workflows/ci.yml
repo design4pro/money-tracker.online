@@ -112,8 +112,8 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
-  # Repeats the web specs a pull request changes, or whose imports it changes, without retries, so a flaky one fails
-  # before it merges. With no such spec the run passes with no tests.
+  # Repeats the web spec files a pull request changes, without retries, so a flaky one fails before it merges. A spec
+  # that only imports a changed file is left to e2e-web. With no changed spec the job passes without running tests.
   e2e-web-burn-in:
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.app == 'true'
@@ -135,7 +135,25 @@ jobs:
           package: '@mt/web'
       # Local-only values for the API Worker that `vite dev` starts next to the web app.
       - run: cp apps/api/.dev.vars.example apps/api/.dev.vars
-      - run: pnpm -F @mt/web e2e --only-changed=${{ github.event.pull_request.base.sha }} --repeat-each=5 --retries=0
+      - env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Written to a file first, so a failing diff fails the step instead of reading as no changes.
+          changed=$(mktemp)
+          git diff -z --no-renames --diff-filter=d --name-only "$BASE_SHA...$HEAD_SHA" -- 'apps/web/e2e/*.spec.ts' > "$changed"
+          specs=()
+          while IFS= read -r -d '' file; do
+            # Firefox specs belong to no project CI runs, and Playwright fails a run that finds no tests.
+            case $file in *.firefox.spec.ts) continue ;; esac
+            # Playwright reads each argument as a regular expression, so the file name is escaped.
+            specs+=("/$(printf '%s' "${file#apps/web/}" | sed 's/[][\.*^$+?(){}|]/\\&/g')\$")
+          done < "$changed"
+          if [ "${#specs[@]}" -eq 0 ]; then
+            echo "No web spec changed, so there is nothing to repeat."
+            exit 0
+          fi
+          pnpm -F @mt/web e2e "${specs[@]}" --repeat-each=5 --retries=0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
