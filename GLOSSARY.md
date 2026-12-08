@@ -311,6 +311,12 @@ at, and changing the email or password, linking a sign-in method or adding a pas
 sharing and billing are refused. Signing up from a demo starts an empty account; the demo data is not carried over.
 _Avoid_: Trial, guest, anonymous user, test account
 
+**Demo start**:
+A request for a demo account that passed every check and began creating the account. The daily limits count demo
+starts per UTC calendar day, for each visitor's network and in total; a start whose account then fails to fill still
+counts.
+_Avoid_: Demo request, demo attempt (both also cover requests that were refused)
+
 **Sample data**:
 The made-up ledger a demo account starts with: four accounts in three currencies, three years of transactions, and
 enough budgets, goals, recurring payments and watched categories that every dashboard widget has something to show.

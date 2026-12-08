@@ -71,6 +71,12 @@ export const getAuthFeaturesFn = createServerFn({ method: 'GET' }).handler(async
   return data ?? { emailVerification: false, google: false, github: false };
 });
 
+/** Public: the Turnstile site key `/demo` renders the check with; `null` while the demo is off. */
+export const getDemoSiteKeyFn = createServerFn({ method: 'GET' }).handler(async (): Promise<string | null> => {
+  const { data } = await apiGet<{ siteKey: string }>('/api/demo');
+  return data?.siteKey ?? null;
+});
+
 export const listTagsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<TagDto[]> => {
   const { data } = await apiGet<TagDto[]>('/api/tags');
   return data ?? [];

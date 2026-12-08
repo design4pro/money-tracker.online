@@ -59,7 +59,10 @@ export default defineConfig({
     {
       // Rule options are replaced per override, so the legacy pattern repeats here.
       files: ['apps/api/test/**'],
-      rules: { 'no-restricted-imports': ['error', { patterns: [legacyImports], paths: [selfImport] }] },
+      rules: {
+        'no-restricted-imports': ['error', { patterns: [legacyImports], paths: [selfImport] }],
+        'mt/do-alarm-run-checked': 'error',
+      },
     },
     {
       // Unauthenticated checks that go through `SELF` on purpose (apps/api/test/helpers.ts).

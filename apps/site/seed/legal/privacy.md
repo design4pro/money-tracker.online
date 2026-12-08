@@ -102,6 +102,10 @@ Cloudflare, Resend, Google and GitHub operate internationally, so your data may 
 
 When the live demo is offered, one click creates a temporary account filled with sample data. We do not ask for your name or email address. The session records your IP address and browser description, where available, like any other, and your IP address is used to limit how often demos can be started. The demo account and everything in it is removed after 4 hours, or as soon as you sign out. If that removal fails, a daily job removes the account.
 
+Starting a demo runs Cloudflare Turnstile, a check that tells people and automated programs apart. Our API passes your IP address to Cloudflare so that it can verify the result. Cloudflare processes the data of this check on our behalf, as our processor, and as a controller in its own right when it uses signals from the check to improve its bot detection. The [Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/) describes what Turnstile collects and how it is used.
+
+To limit the number of demos per day, we keep only a keyed hash of your IP address for that day, with the number of demos started from it, and not the address itself. The hash is deleted after that day, at the latest with the next daily maintenance run.
+
 ## Cookies and browser storage
 
 Our code for the website at money-tracker.online sets no cookies for visitors and stores nothing in your browser. The app uses only what it needs to sign you in and to remember how you arranged the screen. Over HTTPS the names of the sign-in cookies start with `__Secure-`.
@@ -113,6 +117,8 @@ Our code for the website at money-tracker.online sets no cookies for visitors an
 - `tsr-scroll-restoration-v1_3` (session storage): returns you to your scroll position. Lasts until you close the tab.
 
 These are needed for what you ask the app to do, so we do not show a consent banner. You can delete or block them in your browser, but you cannot stay signed in without the sign-in cookie.
+
+The page that starts a demo (`/demo`) also loads Cloudflare's check from `challenges.cloudflare.com`. That check may store data in your browser under Cloudflare's own address; we do not control that.
 
 ## Your rights
 

@@ -75,7 +75,7 @@ test('each workflow allows each Worker only its own database, and only the media
 });
 
 test('production public origins, custom domains and internal API target agree', () => {
-  assert.deepEqual(api.vars, { BASE_URL: approved.origin, TRUSTED_ORIGINS: approved.origin, DEMO_ENABLED: 'false' });
+  assert.deepEqual(api.vars, { BASE_URL: approved.origin, TRUSTED_ORIGINS: approved.origin, DEMO_ENABLED: 'true' });
   assert.equal(api.name, 'money-tracker-api');
   assert.equal(web.name, 'money-tracker-web');
   assert.equal(site.name, 'money-tracker-site');
@@ -86,10 +86,19 @@ test('production public origins, custom domains and internal API target agree', 
   assert.deepEqual(allowlist('PRODUCTION_ROUTE_HOSTS'), ['money-tracker.online', 'app.money-tracker.online']);
 });
 
+test('the API and web Workers answer on no workers.dev or preview host in production', () => {
+  for (const config of [api, web]) {
+    assert.equal(config.workers_dev, false);
+    assert.equal(config.preview_urls, false);
+  }
+});
+
 test('staging remains isolated with its existing names, resources, origins and routes', () => {
   assert.deepEqual(api.env.staging, {
     compatibility_flags: ['nodejs_compat', 'durable_object_io_tasks_prevent_eviction'],
     limits: { cpu_ms: 300000 },
+    workers_dev: false,
+    preview_urls: false,
     triggers: { crons: [] },
     vars: {
       BASE_URL: 'https://staging.money-tracker.online',
@@ -109,6 +118,8 @@ test('staging remains isolated with its existing names, resources, origins and r
     migrations: [{ tag: 'v1', new_sqlite_classes: ['LedgerDO'] }],
   });
   assert.deepEqual(web.env.staging, {
+    workers_dev: false,
+    preview_urls: false,
     routes: [{ pattern: 'staging.money-tracker.online', custom_domain: true }],
     services: [{ binding: 'API', service: 'money-tracker-api-staging' }],
   });

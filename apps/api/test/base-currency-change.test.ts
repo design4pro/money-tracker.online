@@ -553,10 +553,15 @@ describe('the alarm', () => {
         (r) => r?.attempts === attempt,
       );
       expect(record).toMatchObject({ state: 'running', accountsDone: 1 });
-      const wait = (await alarmOf(alice.userId))! - Date.now();
+      // Read the backoff and move the alarm away in one step, so the run below is the only one.
+      const wait = await inside(ledger, async (_instance, state) => {
+        const due = (await state.storage.getAlarm())!;
+        await state.storage.setAlarm(Date.now() + 3_600_000);
+        return due - Date.now();
+      });
       expect(wait).toBeLessThanOrEqual(STEP_BACKOFF_MS[attempt - 1]!);
       expect(wait).toBeGreaterThan(STEP_BACKOFF_MS[attempt - 1]! - 1500);
-      await runDurableObjectAlarm(ledger);
+      expect(await runDurableObjectAlarm(ledger)).toBe(true);
     }
 
     expect(await ledger.baseCurrencyChange()).toMatchObject({
