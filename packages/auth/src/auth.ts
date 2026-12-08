@@ -9,6 +9,7 @@ import { demo, demoGuard, type DemoHooks } from './demo';
 import type { EmailSender } from './email';
 import { renderPasskeyAdded, renderResetPassword, renderVerifyEmail, type RenderedEmail } from './emails/render';
 import { passkeyAccountName } from './passkey-account-name';
+import { passkeyName } from './passkey-name';
 import { passkeyNotice } from './passkey-notice';
 
 export interface OAuthCredentials {
@@ -125,6 +126,7 @@ export function createAuth(config: AuthConfig) {
         authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
       }),
       passkeyAccountName(),
+      passkeyName(),
       passkeyNotice((user, added) =>
         deliver(
           user.email,

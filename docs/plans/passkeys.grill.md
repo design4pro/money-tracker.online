@@ -139,6 +139,12 @@ Missing | P2 / S | Better Auth plugin").
 20. Passkey sign-in works for a user whose email is not verified (a user who added a passkey before mail was turned
     on); Better Auth's passkey sign-in does not check `emailVerified`, and nothing is added to make it. Accepted by the
     user.
+21. The database stores a credential ID once: its index is unique, in the migration that creates the table. Owner,
+    asked in review "should the database also forbid registering the same passkey ID twice?": "Add it (Recommended)".
+22. Review of the pull request, not an owner question: a passkey name has at most 100 characters (refused by the server
+    beyond that). The notice of decision 13 prints it on its own "Passkey name:" line, as one line of at most 60
+    characters that a mail client does not turn into a link, because whoever holds a session chooses it. The autofill
+    suggestion reports a failure only after the user picked a passkey.
 
 ## Rejected options
 

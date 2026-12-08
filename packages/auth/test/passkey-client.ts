@@ -46,8 +46,15 @@ export function client(overrides: Partial<AuthConfig> = {}) {
   /** The whole registration ceremony; answers with the response of the verification. */
   const addPasskey = async (
     cookie: string,
-    { name = 'Chrome on Mac', origin = config.baseURL, userVerified = true } = {},
+    options: { name?: unknown; origin?: string; userVerified?: boolean } = {},
   ) => {
+    // An explicit `name: undefined` sends no name at all.
+    const { name, origin, userVerified } = {
+      name: 'Chrome on Mac',
+      origin: config.baseURL,
+      userVerified: true,
+      ...options,
+    };
     const offered = await call('/passkey/generate-register-options', { cookie, origin });
     const { challenge } = await offered.json<{ challenge: string }>();
     const response = await attest({ challenge, origin, rpId: new URL(config.baseURL).hostname, userVerified });

@@ -42,7 +42,8 @@ export function verificationOutcome(
 
 /**
  * Offers the passkeys of this device as an autofill suggestion on the `webauthn` field while `active`, in browsers
- * that can. `onResult` gets the outcome once the user picks one.
+ * that can. `onResult` gets the outcome once the user picks one; a failure before that is not reported, since the user
+ * did not ask for anything yet.
  */
 function usePasskeyAutofill(active: boolean, onResult: (failure: object | null) => void) {
   const [round, setRound] = useState(0);
@@ -57,8 +58,17 @@ function usePasskeyAutofill(active: boolean, onResult: (failure: object | null) 
       const available = await window.PublicKeyCredential?.isConditionalMediationAvailable?.();
       if (!available || stopped) return;
       renewal = setTimeout(() => setRound((n) => n + 1), AUTOFILL_RENEW_MS);
-      const result = await authClient.signIn.passkey({ autoFill: true });
-      if (!stopped) report.current(result.error);
+      let picked = false;
+      const result = await authClient.signIn.passkey({
+        autoFill: true,
+        // These reach the verification request only, which the client sends once a suggestion is picked.
+        fetchOptions: {
+          onRequest: () => {
+            picked = true;
+          },
+        },
+      });
+      if (!stopped && (picked || !result.error)) report.current(result.error);
     };
     // The suggestion is an extra the user did not ask for: without it the button and the password still work.
     void offer().catch(() => {});

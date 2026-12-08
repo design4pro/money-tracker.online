@@ -230,6 +230,9 @@ export interface SessionUserDto {
   demoExpiresAt?: string | null;
 }
 
+/** The longest name a passkey can be stored under. */
+export const PASSKEY_NAME_MAX_LENGTH = 100;
+
 /** A passkey of the signed-in user, as Better Auth lists it. */
 export interface PasskeyDto {
   id: string;

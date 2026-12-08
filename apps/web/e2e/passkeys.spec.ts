@@ -91,6 +91,31 @@ test('a passkey picked from the autofill suggestion signs the user in', async ({
   await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
 });
 
+test('a picked suggestion that the server refuses is reported', async ({ page }) => {
+  await signedInWithPasskey(page);
+  await page.context().clearCookies();
+  await page.route('**/api/auth/passkey/verify-authentication', (route) =>
+    route.fulfill({ status: 401, json: { code: 'PASSKEY_NOT_FOUND', message: 'Passkey not found' } }),
+  );
+
+  await page.goto('/login');
+
+  await expect(page.getByRole('alert')).toContainText('That passkey did not work.');
+});
+
+test('a suggestion that cannot be prepared says nothing', async ({ page }) => {
+  await addVirtualAuthenticator(page);
+  await page.route('**/api/auth/passkey/generate-authenticate-options*', (route) =>
+    route.fulfill({ status: 500, json: { message: 'Internal Server Error' } }),
+  );
+  const refused = page.waitForResponse('**/api/auth/passkey/generate-authenticate-options*');
+
+  await gotoHydrated(page, '/login');
+  await refused;
+
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('without a passkey on the device the sign-in page stays as it is', async ({ page }) => {
   const errors: Error[] = [];
   page.on('pageerror', (error) => errors.push(error));

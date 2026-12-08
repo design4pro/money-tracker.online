@@ -13,7 +13,7 @@ import { authClient } from '~/lib/auth-client';
 import { deviceName } from '~/lib/device-name';
 import { isPasskeyCancel, passkeyErrorCode } from '~/lib/passkey';
 
-import type { PasskeyDto } from '@mt/shared';
+import { PASSKEY_NAME_MAX_LENGTH, type PasskeyDto } from '@mt/shared';
 
 interface Props {
   passkeys: PasskeyDto[];
@@ -146,7 +146,13 @@ export function PasskeysPanel({ passkeys, onChanged, onSignInAgain, refusal }: P
           <form onSubmit={(event) => rename(event, renaming)} className="grid gap-4">
             <Field>
               <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-              <Input id={`${id}-name`} name="name" required maxLength={100} defaultValue={nameOf(renaming)} />
+              <Input
+                id={`${id}-name`}
+                name="name"
+                required
+                maxLength={PASSKEY_NAME_MAX_LENGTH}
+                defaultValue={nameOf(renaming)}
+              />
             </Field>
             <FormError message={dialogError} />
             <div className="flex flex-col gap-2 sm:flex-row-reverse">

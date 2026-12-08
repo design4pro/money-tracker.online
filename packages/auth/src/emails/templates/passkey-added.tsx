@@ -15,8 +15,25 @@ export interface PasskeyAddedProps {
 /** The mail does not know the reader's time zone, so it states the one it shows. */
 const addedAtFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' });
 
+/** The most of a passkey name the mail prints, so a long one does not push the warning away. */
+const NAME_LIMIT = 60;
+
+/**
+ * The passkey name as the mail prints it. Whoever holds a session chooses it, so it stays on one line, is cut short, and
+ * has its dots and `:/` spaced out, which keeps a mail client from turning it into a link.
+ */
+function printable(passkeyName: string) {
+  const line = passkeyName
+    .normalize('NFKC')
+    .replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ')
+    .trim()
+    .replace(/[.。](?=\p{L})|:(?=\/)/gu, '$& ');
+  const characters = [...line];
+  return characters.length > NAME_LIMIT ? `${characters.slice(0, NAME_LIMIT - 1).join('')}…` : line;
+}
+
 export function PasskeyAdded({ name, passkeyName, addedAt, url, logoUrl }: PasskeyAddedProps) {
-  const passkey = passkeyName ? `The passkey "${passkeyName}"` : 'A passkey';
+  const shownName = printable(passkeyName ?? '');
   return (
     <ActionEmail
       name={name}
@@ -25,7 +42,8 @@ export function PasskeyAdded({ name, passkeyName, addedAt, url, logoUrl }: Passk
       copy={{
         preview: 'A new passkey can now sign in to your account.',
         heading: 'A passkey was added',
-        intro: `${passkey} was added to your money-tracker.online account on ${addedAtFormat.format(addedAt)} UTC.`,
+        intro: `A passkey was added to your money-tracker.online account on ${addedAtFormat.format(addedAt)} UTC.`,
+        detail: shownName ? `Passkey name: ${shownName}` : undefined,
         button: 'Review your passkeys',
         ignore: 'If you did not add it, remove it on the Sign-in page and reset your password.',
       }}

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4661ece5-5eb0-41ca-8248-36aa988e400d",
+  "id": "e93e73e3-1378-4cf7-8789-12859cb1983e",
   "prevId": "a912428a-5d4d-4c26-91d6-fa63d3da8359",
   "tables": {
     "account": {
@@ -211,7 +211,7 @@
         "passkey_credential_idx": {
           "name": "passkey_credential_idx",
           "columns": ["credential_id"],
-          "isUnique": false
+          "isUnique": true
         }
       },
       "foreignKeys": {

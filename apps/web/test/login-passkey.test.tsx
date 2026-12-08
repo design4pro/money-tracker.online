@@ -36,7 +36,7 @@ describe('signing in with a passkey', () => {
     render(<LoginForm onSuccess={vi.fn()} />);
     expect(passkeyButton()).toBeVisible();
     expect(screen.getByLabelText('Email')).toHaveAttribute('autocomplete', 'username webauthn');
-    await vi.waitFor(() => expect(passkey).toHaveBeenCalledWith({ autoFill: true }));
+    await vi.waitFor(() => expect(autofillRequests()).toBe(1));
 
     await userEvent.click(screen.getByRole('button', { name: 'No account yet? Create one' }));
 
@@ -69,6 +69,26 @@ describe('signing in with a passkey', () => {
     await vi.waitFor(() => expect(autofillRequests()).toBe(1));
     await act(async () => {});
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('stays quiet when the server refuses the options before the user did anything', async () => {
+    conditionalMediation(true);
+    passkey.mockResolvedValue({ data: null, error: { status: 429, message: 'Too many requests' } });
+    render(<LoginForm onSuccess={vi.fn()} />);
+    await vi.waitFor(() => expect(autofillRequests()).toBe(1));
+    await act(async () => {});
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says so when the picked suggestion is refused', async () => {
+    conditionalMediation(true);
+    // The client passes `fetchOptions` to the verification only, which follows the user's pick.
+    passkey.mockImplementation(async (options) => {
+      options.fetchOptions.onRequest();
+      return failure('PASSKEY_NOT_FOUND');
+    });
+    render(<LoginForm onSuccess={vi.fn()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('That passkey did not work.');
   });
 
   it('renews the waiting suggestion before its five-minute challenge runs out', async () => {

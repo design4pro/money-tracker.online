@@ -16,6 +16,8 @@ interface ActionCopy {
   preview: string;
   heading: string;
   intro: string;
+  /** A line of its own under the paragraph, for a value the sentence around it must not absorb. */
+  detail?: string;
   button: string;
   ignore: string;
 }
@@ -23,7 +25,7 @@ interface ActionCopy {
 const paragraph = { margin: '0 0 16px', fontSize: 16, lineHeight: '24px', color: color.text } as const;
 
 /**
- * Heading, one paragraph, a primary button, the link as text and a note for the reader who did not ask. A link without
+ * Heading, one paragraph, an optional detail line, a primary button, the link as text and a note for the reader who did not ask. A link without
  * `expiresInMinutes` is a lasting one, to a page of the app.
  */
 export function ActionEmail({
@@ -40,6 +42,7 @@ export function ActionEmail({
       </Heading>
       <Text style={paragraph}>{name ? `Hi ${name},` : 'Hi,'}</Text>
       <Text style={paragraph}>{copy.intro}</Text>
+      {copy.detail && <Text style={{ ...paragraph, wordBreak: 'break-word' }}>{copy.detail}</Text>}
       {/* The class lets the plain-text rendering print the label only, since the link follows as text. */}
       <Button
         className="cta"

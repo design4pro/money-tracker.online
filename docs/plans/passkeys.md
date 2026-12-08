@@ -31,18 +31,21 @@ out every session. No passkey sign-up, no banner, no "last used" badge, no other
 1. **Schema and migration.** `packages/db/src/schema/auth.ts`: table `passkey` keyed `passkey` (the adapter finds it by
    that key), snake_case columns as the plugin's Drizzle output: `id` pk, `name`, `public_key` not null, `user_id` not
    null -> `user.id` `onDelete: 'cascade'`, `credential_id` not null, `counter` integer not null, `device_type` not
-   null, `backed_up` boolean not null, `transports`, `created_at` (`timestamp`), `aaguid`; indexes on `user_id` and
-   `credential_id`. `pnpm -F @mt/db generate` makes `packages/db/migrations/0015_*.sql`. Update the comment in
+   null, `backed_up` boolean not null, `transports`, `created_at` (`timestamp`), `aaguid`; an index on `user_id` and a
+   unique one on `credential_id`. `pnpm -F @mt/db generate` makes `packages/db/migrations/0015_*.sql`. Update the comment in
    `deleteUserData` (`apps/api/src/lib/user-data.ts`): passkeys go with the user too (cascade). Not exported in backups.
 2. **Server plugin.** `packages/auth`: add `@better-auth/passkey`; `passkey({ rpID: host of baseURL, rpName:
    'money-tracker.online', authenticatorSelection: { residentKey: 'required', userVerification: 'required' } })` in
    `createAuth`, with `origin` unset (no attachment limit, no cap). `emailAndPassword.revokeSessionsOnPasswordReset:
    true`. A `before` hook on `/passkey/generate-register-options` sets the account name the device stores to the
-   user's email, because the plugin client sends the passkey's name there. `demo.ts` `RESTRICTED` gains the two registration paths. Add `nodejs_compat` to
+   user's email, because the plugin client sends the passkey's name there. A `before` hook on
+   `/passkey/verify-registration` and `/passkey/update-passkey` refuses a name over 100 characters
+   (`PASSKEY_NAME_MAX_LENGTH`, shared with the rename field). `demo.ts` `RESTRICTED` gains the two registration paths. Add `nodejs_compat` to
    `packages/auth/wrangler.jsonc` so the tests run `@simplewebauthn/server` under the same flags as the API Worker. Fix
    the `AuthConfig.baseURL` doc comment: it is the web app's public origin.
 3. **Added-passkey notice.** `packages/auth/src/emails/templates/passkey-added.tsx` and `renderPasskeyAdded` in
-   `render.tsx`: names the passkey and when it was added (state the time zone shown), says what to do if the user did
+   `render.tsx`: says when the passkey was added (state the time zone shown), gives its name on its own "Passkey name:"
+   line (one line, at most 60 characters, spaced so it cannot become a link), says what to do if the user did
    not add it (remove it on the Sign-in page and reset the password), links to `<web origin>/settings/sign-in`. It has
    no expiry, so either an expiry-free variant of `ActionEmail` or its own body. Sent from an `after` hook on
    `/passkey/verify-registration` (a small plugin hook with a matcher, so it works with or without the demo hooks)
@@ -60,7 +63,8 @@ out every session. No passkey sign-up, no banner, no "last used" badge, no other
    (`authClient.signIn.passkey()`), and the email field gets `autocomplete="username webauthn"` with
    `signIn.passkey({ autoFill: true })` started on mount when `PublicKeyCredential.isConditionalMediationAvailable()`
    resolves true (stopped on switching to `sign-up` or unmount). Success runs the same `onSuccess` as the password form,
-   so `?redirect=` is kept. A cancel shows nothing; a failure shows the form's `role="alert"` text. `sign-up` keeps
+   so `?redirect=` is kept. A cancel shows nothing; a failure shows the form's `role="alert"` text, except that the
+   autofill suggestion stays silent about anything that fails before the user picks a passkey. `sign-up` keeps
    `autocomplete="email"` and has no passkey control.
 6. **Docs.** PARITY section 1 "Passkeys" -> Done with the plan link; README environments note that passkeys follow
    `BASE_URL` (ADR-0010) and need no variable.
@@ -95,7 +99,9 @@ for the flows. Component tests in `apps/web/test` only for states e2e cannot rea
 
 ## Acceptance criteria
 
-- [ ] Migration `0015_*` creates `passkey` with a cascading `user_id`; deleting a user or a demo removes its passkeys.
+- [ ] Migration `0015_*` creates `passkey` with a cascading `user_id` and a unique `credential_id`; deleting a user or a
+      demo removes its passkeys.
+- [ ] A passkey name over 100 characters is refused on registration and rename.
 - [ ] Relying party id is the host of `BASE_URL`, `rpName` is `money-tracker.online`; no new variable (ADR-0010).
 - [ ] A ceremony is accepted from `BASE_URL`'s origin or an exact `TRUSTED_ORIGINS` entry, not a wildcard match.
 - [ ] Registration needs `residentKey` and `userVerification` `required`; a sign-in older than 24 h gets the

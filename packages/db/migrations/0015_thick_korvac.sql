@@ -14,4 +14,4 @@ CREATE TABLE `passkey` (
 );
 --> statement-breakpoint
 CREATE INDEX `passkey_user_idx` ON `passkey` (`user_id`);--> statement-breakpoint
-CREATE INDEX `passkey_credential_idx` ON `passkey` (`credential_id`);
+CREATE UNIQUE INDEX `passkey_credential_idx` ON `passkey` (`credential_id`);
