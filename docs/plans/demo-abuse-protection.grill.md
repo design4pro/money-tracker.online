@@ -53,32 +53,68 @@ before release?". Harden `POST /api/demo` before the live demo is public in prod
 - Automated browsers (Playwright) are detected as bots with real keys, so e2e needs the test keys.
 - Creating the widget and setting the secret is a human step in the Cloudflare dashboard and `wrangler secret put`.
 
+### Found for round 2
+
+- Staging runs no cron (`env.staging.triggers.crons` is `[]` in `apps/api/wrangler.jsonc`); only production runs the
+  daily `scheduled` jobs, among them `sweepExpiredDemos`.
+- The Privacy Policy lives in EmDash (ADR-0009). `apps/site/seed/legal/privacy.md` is only the starting content for a
+  fresh database; the published text on staging and production is changed by the editor in `/_emdash/admin`. Today it
+  says, under "Demo accounts", that the IP address "is used to limit how often demos can be started", and under
+  "Cookies and browser storage" lists only the app's own cookies.
+- `gh variable list` shows no repository variables, so `SITE_DEMO_ENABLED` is unset and the production site does not
+  link to the demo.
+- `ApiError` in `apps/web/src/lib/api-client.ts` carries the response's `error` code, so `/demo` can tell two refusals
+  with the same status apart. `demoStartFailure` today switches on the status alone, and its 429 copy says "Wait a
+  minute", which would be wrong for a daily limit.
+- `DEMO_MAX_LIVE` is an optional var with a code default (`maxLiveDemos`); tests set it per test.
+- With at most 300 starts a day and a 4 hour lifetime, live demos cannot reach the cap of 500, apart from expired ones
+  awaiting removal.
+
 ## Decisions
 
-None yet.
+Round 1, answered "accept all" by the user (Q1 to Q9); Q10 and Q11 (auto-accepted). The round-1 question text, with
+its check order, status codes and names, was returned to `matt` and not copied here; the lines below are the accepted
+recommendations as relayed. Names and codes that the relay did not carry are settled in round 2.
+
+- D1. PR #253 (release `develop` -> `main`) stays unmerged until this protection is in `develop`.
+- D2. Only demo starts are protected; sign-up and sign-in are not.
+- D3. `/demo` shows the Turnstile widget; the demo starts by itself once it passes, so most visitors do not click.
+- D4. The API checks the token after the existing per-minute limit (`DEMO_LIMITER`). A bad token is refused, and so is
+  every start while Turnstile's check is unreachable (fail closed).
+- D5. The API holds both Turnstile keys and hands the page the public one (site key).
+- D6. If either key is missing, the demo counts as off.
+- D7. Test keys for local runs and CI; one real widget for staging and production.
+- D8. At most 300 demo starts a day in total.
+- D9. At most 10 demo starts a day per IP address, storing only a keyed hash of the address for that day. This needs a
+  D1 change (migration).
+- D10 (auto-accepted). `workers_dev: false` and `preview_urls: false` on both Workers (API and web), in both
+  environments.
+- D11 (auto-accepted). The Privacy Policy is updated for Turnstile and the hashed address, citing the Turnstile Privacy
+  Addendum (https://www.cloudflare.com/turnstile-privacy-policy/) and not claiming that Turnstile sets no cookies
+  (`docs/research/turnstile-privacy.md`).
 
 ## Rejected options
 
-None yet.
+- Protecting sign-up and sign-in with Turnstile too (D2).
+- Letting starts through while Turnstile is unreachable (D4).
+- A daily limit without a per-address part, or storing the plain address (D8, D9).
 
 ## Shared language (proposed, not yet in GLOSSARY.md)
 
-- **Demo start**: one successful `POST /api/demo`, the event a daily limit would count. Candidate glossary term once
-  the limit is settled.
+- **Demo start**: what the daily limits count. Round 2 Q2 settles whether a start whose seeding fails counts; the term
+  goes into `GLOSSARY.md` once it does.
 
 ## Open frontier
 
-Round 1 (asked): Q1 release hold, Q2 scope, Q3 widget on `/demo`, Q4 order and failure of the check, Q5 site key
-source, Q6 missing keys, Q7 keys per environment, Q8 global daily limit, Q9 per-address daily limit, Q10 workers.dev,
-Q11 privacy policy.
+Round 2 (asked): Q1 counter storage and atomic check, Q2 what counts as a demo start, Q3 which day, Q4 which address,
+Q5 hash key, Q6 deleting old counters, Q7 refusals and `/demo` copy, Q8 how the page gets the site key and where the
+keys live, Q9 widget appearance and failure, Q10 siteverify request, Q11 configurable limits, Q12 ADR, Q13 privacy
+text and who publishes it, Q14 release order.
 
-Waiting on round 1: the counter's storage and its migration (needs Q8, Q9), the error codes and copy of `/demo` for a
-failed challenge and a reached daily limit (needs Q3, Q8, Q9), whether ADR-0007's consequences are amended or a new ADR
-is written (needs Q8, Q9), the glossary term for a demo start (needs Q8).
-
-Outside facts needed (`scout`): what Turnstile collects, whether it stores anything in the visitor's browser outside
-pre-clearance mode, how long Cloudflare keeps it, and which Cloudflare page the privacy policy should cite (Q11).
+Waiting on round 2: the glossary entry for a demo start (needs Q2, Q3), the privacy text's retention sentence for the
+hash (needs Q6), the e2e plan for the daily limits (needs Q11).
 
 ## Rounds asked
 
-- Round 1 (2026-12-08): Q1 to Q11.
+- Round 1 (2026-12-08): Q1 to Q11. Answered 2026-12-08: "accept all"; Q10, Q11 (auto-accepted).
+- Round 2 (2026-12-08): Q1 to Q14.
