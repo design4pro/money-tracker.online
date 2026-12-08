@@ -37,7 +37,8 @@ out every session. No passkey sign-up, no banner, no "last used" badge, no other
 2. **Server plugin.** `packages/auth`: add `@better-auth/passkey`; `passkey({ rpID: host of baseURL, rpName:
    'money-tracker.online', authenticatorSelection: { residentKey: 'required', userVerification: 'required' } })` in
    `createAuth`, with `origin` unset (no attachment limit, no cap). `emailAndPassword.revokeSessionsOnPasswordReset:
-   true`. `demo.ts` `RESTRICTED` gains the two registration paths. Add `nodejs_compat` to
+   true`. A `before` hook on `/passkey/generate-register-options` sets the account name the device stores to the
+   user's email, because the plugin client sends the passkey's name there. `demo.ts` `RESTRICTED` gains the two registration paths. Add `nodejs_compat` to
    `packages/auth/wrangler.jsonc` so the tests run `@simplewebauthn/server` under the same flags as the API Worker. Fix
    the `AuthConfig.baseURL` doc comment: it is the web app's public origin.
 3. **Added-passkey notice.** `packages/auth/src/emails/templates/passkey-added.tsx` and `renderPasskeyAdded` in

@@ -20,6 +20,14 @@ describe('adding a passkey', () => {
     });
   });
 
+  it("files it on the device under the account's email, whatever the passkey is called", async () => {
+    const { call, signUp } = client();
+    // The browser client sends the passkey's name with this request too.
+    const offered = await call('/passkey/generate-register-options?name=Chrome%20on%20Mac', { cookie: await signUp() });
+
+    expect(await offered.json()).toMatchObject({ user: { name: 'ada@example.com', displayName: 'ada@example.com' } });
+  });
+
   it('stores the passkey under its name', async () => {
     const { signUp, addPasskey } = client();
     const res = await addPasskey(await signUp(), { name: 'Safari on iPhone' });

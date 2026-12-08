@@ -66,7 +66,7 @@ describe('the added-passkey mail', () => {
 
     const text = mail.text.replaceAll('\n', ' ');
     expect(text).toContain('Chrome on <Mac>');
-    expect(text).toContain('December 8, 2026 at 11:30 PM UTC');
+    expect(text).toContain('8 December 2026 at 23:30 UTC');
     expect(text).toContain('If you did not add it, remove it on the Sign-in page and reset your password.');
     expect(text.split(added.url).length - 1).toBe(1);
     expect(text).not.toContain('expires');

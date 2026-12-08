@@ -33,6 +33,14 @@ describe('the added-passkey notice', () => {
     expect((await mailed())[0]!.text).toContain('https://app.example.com/settings/sign-in');
   });
 
+  it('stores the passkey and mails nothing without a mail sender', async () => {
+    const pending: Promise<unknown>[] = [];
+    const { signUp, addPasskey } = client({ waitUntil: (promise) => void pending.push(promise) });
+
+    expect((await addPasskey(await signUp())).status).toBe(200);
+    expect(pending).toEqual([]);
+  });
+
   it('mails nothing when the registration is refused', async () => {
     const { addPasskey, cookie, mailed } = await withMail();
     expect((await addPasskey(cookie, { userVerified: false })).status).toBe(400);

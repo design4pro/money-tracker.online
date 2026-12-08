@@ -11,7 +11,7 @@ import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { authClient } from '~/lib/auth-client';
 import { deviceName } from '~/lib/device-name';
-import { isPasskeyCancel } from '~/lib/passkey';
+import { isPasskeyCancel, passkeyErrorCode } from '~/lib/passkey';
 
 import type { PasskeyDto } from '@mt/shared';
 
@@ -45,8 +45,8 @@ export function PasskeysPanel({ passkeys, onChanged, onSignInAgain, refusal }: P
     try {
       const failure = (await authClient.passkey.addPasskey({ name: deviceName(navigator.userAgent) }))?.error;
       if (!failure) await onChanged();
-      else if ((failure as { code?: string }).code === 'SESSION_NOT_FRESH') setStale(true);
-      else if ((failure as { code?: string }).code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED')
+      else if (passkeyErrorCode(failure) === 'SESSION_NOT_FRESH') setStale(true);
+      else if (passkeyErrorCode(failure) === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED')
         setError('This device already has a passkey for your account.');
       else if (!isPasskeyCancel(failure)) setError(ADD_FAILED);
     } catch {
@@ -77,7 +77,10 @@ export function PasskeysPanel({ passkeys, onChanged, onSignInAgain, refusal }: P
   function rename(event: FormEvent<HTMLFormElement>, passkey: PasskeyDto) {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get('name')).trim();
-    if (!name) return;
+    if (!name) {
+      setDialogError('Enter a name for the passkey.');
+      return;
+    }
     void change(
       () => authClient.passkey.updatePasskey({ id: passkey.id, name }),
       'The passkey could not be renamed. Try again.',

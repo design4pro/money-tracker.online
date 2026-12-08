@@ -8,6 +8,7 @@ import { schema, seedDefaultCategories } from '@mt/db';
 import { demo, demoGuard, type DemoHooks } from './demo';
 import type { EmailSender } from './email';
 import { renderPasskeyAdded, renderResetPassword, renderVerifyEmail, type RenderedEmail } from './emails/render';
+import { passkeyAccountName } from './passkey-account-name';
 import { passkeyNotice } from './passkey-notice';
 
 export interface OAuthCredentials {
@@ -123,6 +124,7 @@ export function createAuth(config: AuthConfig) {
         // Discoverable, so signing in needs no email; `required` verification is checked on sign-in too.
         authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
       }),
+      passkeyAccountName(),
       passkeyNotice((user, added) =>
         deliver(
           user.email,

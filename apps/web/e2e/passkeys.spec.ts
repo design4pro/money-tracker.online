@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { signUpByApi } from './api';
-import { addPasskey, addVirtualAuthenticator, gotoHydrated, openDialog, rowAction } from './helpers';
+import { addPasskey, addVirtualAuthenticator, gotoHydrated, openDialog, rowAction, signOut } from './helpers';
 
 /** The default name: the headless browser is Chrome, on whatever runs the test. */
 const DEFAULT_NAME = /Chrome on (Mac|Linux|Windows)/;
@@ -56,13 +56,12 @@ test('an old sign-in is asked to sign in again, and comes back to the Sign-in pa
   await expect(page).toHaveURL(/\/login\?redirect=%2Fsettings%2Fsign-in$/);
 });
 
-/** Signs up, adds a passkey and drops the session, on a page whose authenticator keeps the passkey. */
-async function signedOutWithPasskey(page: Page): Promise<void> {
+/** Signs up and adds a passkey, on a page whose authenticator keeps it. */
+async function signedInWithPasskey(page: Page): Promise<void> {
   await signUpByApi(page);
   await addVirtualAuthenticator(page);
   await gotoHydrated(page, '/settings/sign-in');
   await addPasskey(page);
-  await page.context().clearCookies();
 }
 
 test('a user signs in with the passkey button and lands where they were going', async ({ page }) => {
@@ -70,7 +69,8 @@ test('a user signs in with the passkey button and lands where they were going', 
   await page.addInitScript(() => {
     PublicKeyCredential.isConditionalMediationAvailable = async () => false;
   });
-  await signedOutWithPasskey(page);
+  await signedInWithPasskey(page);
+  await signOut(page);
 
   await gotoHydrated(page, '/login?redirect=/settings/tags');
   await page.getByRole('button', { name: 'Sign in with passkey' }).click();
@@ -80,7 +80,9 @@ test('a user signs in with the passkey button and lands where they were going', 
 });
 
 test('a passkey picked from the autofill suggestion signs the user in', async ({ page }) => {
-  await signedOutWithPasskey(page);
+  await signedInWithPasskey(page);
+  // Signing out through the app would race the suggestion, which signs straight back in.
+  await page.context().clearCookies();
 
   // Nothing is clicked: the virtual authenticator picks the suggested passkey as soon as the page offers it.
   await page.goto('/login?redirect=/settings/tags');

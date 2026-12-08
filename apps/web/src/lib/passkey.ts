@@ -4,4 +4,7 @@
  */
 const CANCELLED = new Set(['ERROR_CEREMONY_ABORTED', 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY', 'AUTH_CANCELLED']);
 
-export const isPasskeyCancel = (error: object): boolean => CANCELLED.has((error as { code?: string }).code ?? '');
+/** The code of a passkey call's error; not every shape of that error declares one. */
+export const passkeyErrorCode = (error: object): string => (error as { code?: string }).code ?? '';
+
+export const isPasskeyCancel = (error: object): boolean => CANCELLED.has(passkeyErrorCode(error));

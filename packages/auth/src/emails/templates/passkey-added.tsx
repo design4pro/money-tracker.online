@@ -13,7 +13,7 @@ export interface PasskeyAddedProps {
 }
 
 /** The mail does not know the reader's time zone, so it states the one it shows. */
-const addedAtFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' });
+const addedAtFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' });
 
 export function PasskeyAdded({ name, passkeyName, addedAt, url, logoUrl }: PasskeyAddedProps) {
   const passkey = passkeyName ? `The passkey "${passkeyName}"` : 'A passkey';

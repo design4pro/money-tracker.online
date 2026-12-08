@@ -2,7 +2,7 @@ import type { BetterAuthPlugin } from 'better-auth';
 import { createAuthMiddleware, isAPIError } from 'better-auth/api';
 
 /** The path that stores a new passkey; it answers with the stored row. */
-const REGISTERED = '/passkey/verify-registration';
+const VERIFY_REGISTRATION = '/passkey/verify-registration';
 
 interface StoredPasskey {
   userId: string;
@@ -17,7 +17,7 @@ export const passkeyNotice = (notify: (user: { email: string; name: string }, pa
     hooks: {
       after: [
         {
-          matcher: (context) => context.path === REGISTERED,
+          matcher: (context) => context.path === VERIFY_REGISTRATION,
           handler: createAuthMiddleware(async (ctx) => {
             const returned = ctx.context.returned;
             if (!returned || isAPIError(returned)) return;

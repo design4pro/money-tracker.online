@@ -89,6 +89,19 @@ describe('PasskeysPanel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
   });
 
+  it('asks for a name instead of saving a blank one', async () => {
+    renderPanel();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Rename passkey Chrome on Mac' }));
+    const dialog = screen.getByRole('dialog', { name: 'Rename passkey' });
+    await userEvent.clear(within(dialog).getByLabelText('Name'));
+    await userEvent.type(within(dialog).getByLabelText('Name'), '   ');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter a name for the passkey.');
+    expect(passkey.updatePasskey).not.toHaveBeenCalled();
+  });
+
   it('keeps the remove dialog open and says so when removing fails', async () => {
     passkey.deletePasskey.mockResolvedValue(failure('INTERNAL', 500));
     const { onChanged } = renderPanel();
