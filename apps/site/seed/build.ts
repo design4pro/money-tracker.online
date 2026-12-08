@@ -1,9 +1,10 @@
 import type { SeedFile } from 'emdash/seed';
 
 import * as legal from './legal/index.ts';
+import * as settings from './settings/index.ts';
 
 /** One module per collection: its content model and its starting content. */
-const parts = [legal];
+const parts = [legal, settings];
 
 /** The seed file EmDash applies to a new, empty site, built from the readable files in this directory. */
 export function buildSeed(): SeedFile {

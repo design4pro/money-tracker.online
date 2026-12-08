@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process';
 
 const args = process.argv.slice(2);
 for (const demo of ['false', 'true']) {
-  // The second run has only the demo spec, so a filter for another file matches nothing there.
+  // The second run has the specs that read the demo build (playwright.config.ts: cms, demo, header-footer, legal,
+  // then editing), so a filter for another file matches nothing there.
   const pass = demo === 'true' ? ['--pass-with-no-tests'] : [];
   const { status } = spawnSync('playwright', ['test', ...pass, ...args], {
     stdio: 'inherit',

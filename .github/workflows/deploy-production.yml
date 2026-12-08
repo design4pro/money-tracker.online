@@ -85,6 +85,7 @@ jobs:
         run: pnpm -F @mt/site exec astro build
         env:
           PUBLIC_DEMO_ENABLED: ${{ vars.SITE_DEMO_ENABLED }}
+          GITHUB_TOKEN: ${{ github.token }}
       # A dry run needs no token; it writes the bundled Worker to apps/api/dist for an upload with --no-bundle.
       - name: Bundle API (production)
         run: pnpm -F @mt/api exec wrangler deploy --dry-run --outdir dist

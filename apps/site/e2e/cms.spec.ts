@@ -10,7 +10,7 @@ for (const path of ['/', ...legal]) {
   });
 }
 
-for (const path of legal) {
+for (const path of ['/', ...legal]) {
   test(`${path} asks search engines not to index it before Go live`, async ({ page }) => {
     await page.goto(path);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
@@ -18,7 +18,9 @@ for (const path of legal) {
       await expect(page.locator(name)).toHaveCount(1);
     }
   });
+}
 
+for (const path of legal) {
   test(`${path} shows its placeholders as written`, async ({ page }) => {
     await page.goto(path);
     const text = await page.getByRole('main').innerText();

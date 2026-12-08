@@ -4,21 +4,22 @@ import LegalTable from '~/components/LegalTable.astro';
 import SiteFooter from '~/components/SiteFooter.astro';
 import SiteHeader from '~/components/SiteHeader.astro';
 import Base from '~/layouts/Base.astro';
-import type { LegalPage } from '~/lib/site-content';
+import type { HeaderFooter, LegalPage } from '~/lib/site-content';
 
 /** A page of running legal text: the Portable Text body, styled here with the shared tokens. */
 interface Props {
   page: LegalPage;
+  headerFooter: HeaderFooter;
 }
 const { title, description, body } = Astro.props.page;
+const { header, footer } = Astro.props.headerFooter;
 ---
 
 <Base
   title={title ? `${title} | money-tracker.online` : 'money-tracker.online'}
   description={description}
-  emdash
 >
-  <SiteHeader />
+  <SiteHeader {...header} />
   <main id="main" class="mx-auto max-w-3xl px-6 py-12 md:py-16">
     <article
       class:list={[
@@ -38,5 +39,5 @@ const { title, description, body } = Astro.props.page;
       {body && <PortableText value={body} components={{ type: { table: LegalTable } }} />}
     </article>
   </main>
-  <SiteFooter />
+  <SiteFooter columns={footer} />
 </Base>
