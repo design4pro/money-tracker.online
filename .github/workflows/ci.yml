@@ -19,11 +19,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm test:ci
+      - run: pnpm check
 
   # On a pull request, keeps `legacy/`, the read-only AGPL upstream snapshot, unchanged.
   legacy:
@@ -116,6 +112,37 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
+  # Repeats the web specs a pull request changes, or whose imports it changes, without retries, so a flaky one fails
+  # before it merges. With no such spec the run passes with no tests.
+  e2e-web-burn-in:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-playwright
+        with:
+          package: '@mt/web'
+      # Local-only values for the API Worker that `vite dev` starts next to the web app.
+      - run: cp apps/api/.dev.vars.example apps/api/.dev.vars
+      - run: pnpm -F @mt/web e2e --only-changed=${{ github.event.pull_request.base.sha }} --repeat-each=5 --retries=0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-web-burn-in
+          path: apps/web/playwright-report
+          retention-days: 7
+
   e2e-site:
     needs: changes
     if: needs.changes.outputs.app == 'true'
@@ -141,9 +168,10 @@ jobs:
           retention-days: 7
 
   # The required check `e2e`. It always runs, so the check reports a result even when the e2e jobs skip: it passes when
-  # the app changed and every e2e job succeeded, or when nothing in the app changed and they all skipped.
+  # the app changed and every e2e job succeeded, or when nothing in the app changed and they all skipped. The burn-in
+  # job runs on pull requests only, so on a push it must have skipped.
   e2e:
-    needs: [changes, e2e-web, e2e-site]
+    needs: [changes, e2e-web, e2e-web-burn-in, e2e-site]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -151,10 +179,12 @@ jobs:
       - env:
           CHANGES: ${{ needs.changes.result }}
           APP: ${{ needs.changes.outputs.app }}
+          EVENT: ${{ github.event_name }}
           WEB: ${{ needs.e2e-web.result }}
+          BURN_IN: ${{ needs.e2e-web-burn-in.result }}
           SITE: ${{ needs.e2e-site.result }}
         run: |
-          echo "changes=$CHANGES app=$APP e2e-web=$WEB e2e-site=$SITE"
+          echo "changes=$CHANGES event=$EVENT app=$APP e2e-web=$WEB e2e-web-burn-in=$BURN_IN e2e-site=$SITE"
           if [ "$CHANGES" != success ]; then
             echo "::error::The changes job ended with '$CHANGES', so it is unknown whether e2e had to run."
             exit 1
@@ -169,6 +199,12 @@ jobs:
           esac
           if [ "$WEB" != "$want" ] || [ "$SITE" != "$want" ]; then
             echo "::error::With app=$APP both e2e jobs must end with '$want'; e2e-web ended with '$WEB' and e2e-site with '$SITE'."
+            exit 1
+          fi
+          want_burn_in=skipped
+          if [ "$EVENT" = pull_request ]; then want_burn_in=$want; fi
+          if [ "$BURN_IN" != "$want_burn_in" ]; then
+            echo "::error::With event=$EVENT and app=$APP e2e-web-burn-in must end with '$want_burn_in', not '$BURN_IN'."
             exit 1
           fi
           echo "e2e passed (app=$APP)."
