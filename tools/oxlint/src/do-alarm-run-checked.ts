@@ -1,15 +1,15 @@
 import type { CreateOnceRule, ESTree } from '@oxlint/plugins';
 
 // `await`, `void`, parentheses and TS wrappers around a call do not use its answer.
-function discarded(node: ESTree.Expression): ESTree.Expression {
-  if (node.type === 'AwaitExpression') return discarded(node.argument);
-  if (node.type === 'UnaryExpression' && node.operator === 'void') return discarded(node.argument);
+function unwrap(node: ESTree.Expression): ESTree.Expression {
+  if (node.type === 'AwaitExpression') return unwrap(node.argument);
+  if (node.type === 'UnaryExpression' && node.operator === 'void') return unwrap(node.argument);
   return node.type === 'ParenthesizedExpression' ||
     node.type === 'TSAsExpression' ||
     node.type === 'TSSatisfiesExpression' ||
     node.type === 'TSNonNullExpression' ||
     node.type === 'TSTypeAssertion'
-    ? discarded(node.expression)
+    ? unwrap(node.expression)
     : node;
 }
 
@@ -27,7 +27,7 @@ export const doAlarmRunChecked: CreateOnceRule = {
   createOnce(context) {
     return {
       ExpressionStatement(node) {
-        const call = discarded(node.expression);
+        const call = unwrap(node.expression);
         if (call.type !== 'CallExpression') return;
         if (call.callee.type !== 'Identifier' || call.callee.name !== 'runDurableObjectAlarm') return;
         context.report({ node: call, messageId: 'unchecked' });
