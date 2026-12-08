@@ -20,8 +20,9 @@ const approved = {
   session: '79ec6b991f3845a7b4743a4adc763dfd',
   origin: 'https://app.money-tracker.online',
 };
-const allowlist = (name) => {
-  const match = workflow.match(new RegExp(`^ {6}${name}:\\s*(.*?)\\s*(?:#.*)?$`, 'm'));
+const stagingWorkflow = read('.github/workflows/deploy-staging.yml');
+const allowlist = (name, text = workflow) => {
+  const match = text.match(new RegExp(`^ {6}${name}:\\s*(.*?)\\s*(?:#.*)?$`, 'm'));
   assert.ok(match, `missing ${name}`);
   return match[1]
     .replace(/^(['"])(.*)\1$/, '$2')
@@ -38,8 +39,8 @@ test('production API and workflow pin only the approved D1', () => {
       migrations_dir: '../../packages/db/migrations',
     },
   ]);
-  assert.deepEqual(allowlist('PRODUCTION_D1_IDS'), [approved.d1]);
-  assert.deepEqual(allowlist('PRODUCTION_D1_NAMES'), ['money-tracker']);
+  assert.deepEqual(allowlist('PRODUCTION_API_D1_IDS'), [approved.d1]);
+  assert.deepEqual(allowlist('PRODUCTION_API_D1_NAMES'), ['money-tracker']);
 });
 
 test('production site and workflow pin only the approved SESSION namespace', () => {
@@ -53,6 +54,24 @@ test('the site pins its own content database, media bucket and publishing cron',
   ]);
   assert.deepEqual(site.r2_buckets, [{ binding: 'MEDIA', bucket_name: 'money-tracker-site-media' }]);
   assert.deepEqual(site.triggers, { crons: ['* * * * *'] });
+});
+
+test('each workflow allows each Worker only its own database, and only the media bucket of its environment', () => {
+  for (const [prefix, text, apiConfig, siteConfig] of [
+    ['PRODUCTION', workflow, api, site],
+    ['STAGING', stagingWorkflow, api.env.staging, site.env.staging],
+  ]) {
+    for (const [owner, { d1_databases }] of [
+      ['API', apiConfig],
+      ['SITE', siteConfig],
+    ]) {
+      assert.deepEqual(allowlist(`${prefix}_${owner}_D1_IDS`, text), [d1_databases[0].database_id]);
+      assert.deepEqual(allowlist(`${prefix}_${owner}_D1_NAMES`, text), [d1_databases[0].database_name]);
+    }
+    assert.deepEqual(allowlist(`${prefix}_R2_BUCKETS`, text), [siteConfig.r2_buckets[0].bucket_name]);
+    // A shared list would let either Worker point at the other's database.
+    assert.doesNotMatch(text, new RegExp(`\\b${prefix}_D1_(IDS|NAMES)\\b`));
+  }
 });
 
 test('production public origins, custom domains and internal API target agree', () => {
