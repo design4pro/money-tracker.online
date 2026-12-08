@@ -4,10 +4,11 @@ import { expect, test, type Browser, type Cookie, type JSHandle, type Page } fro
 import { sharedUser } from './api';
 import { gotoHydrated, PASSWORD, signOut, uniqueEmail } from './helpers';
 
-// `POST /api/demo` allows three starts per minute and address (`DEMO_LIMITER`), so only the tests that need a real
-// demo start one: the flow, the sign-up path and the expiry. The error states and the accessibility of `/demo` answer
-// the request themselves. Those three tests run serially and without retries: a retry would be a fourth start within
-// the minute and get a 429. A run starts from a fresh limiter state (`apps/web/.wrangler/state/v3/ratelimit`).
+// `POST /api/demo` allows three starts per minute and address (`DEMO_LIMITER`) and ten per address and UTC day, so only
+// the tests that need a real demo start one: the flow, the sign-up path and the expiry. The error states and the
+// accessibility of `/demo` answer the request themselves. Those three tests run serially, without retries and only in
+// the first repetition of `--repeat-each`: any further start within the minute gets a 429. A run starts from a fresh
+// limiter state (`apps/web/.wrangler/state/v3/ratelimit`).
 //
 // DEMO_ENABLED=true and Cloudflare's always-pass Turnstile test keys come from `apps/api/.dev.vars` (copied from
 // `.dev.vars.example` by the `dev-port` skill and CI). The tests that cover Cloudflare's own widget (the real starts,
@@ -126,6 +127,9 @@ async function stillSignedIn(browser: Browser, cookies: Cookie[]): Promise<boole
 
 test.describe('real demo starts', () => {
   test.describe.configure({ mode: 'serial', retries: 0 });
+  test.beforeEach(() => {
+    test.skip(test.info().repeatEachIndex > 0, 'A repeated real start is over the demo rate limit.');
+  });
 
   test('a demo visitor lands on a filled dashboard with the banner, refused controls disabled, and sign out removes the demo', async ({
     page,
