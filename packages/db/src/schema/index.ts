@@ -12,3 +12,4 @@ export * from './goals';
 export * from './recurring';
 export * from './imports';
 export * from './splits';
+export * from './demo';
