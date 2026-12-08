@@ -58,5 +58,12 @@ export function client(overrides: Partial<AuthConfig> = {}) {
     });
   };
 
-  return { call, signUp, addPasskey };
+  /** For a config with a mail sender: signs up, verifies the address as the mailed link would, and signs in. */
+  const signUpVerified = async (email = 'ada@example.com') => {
+    await signUp(email);
+    await env.DB.prepare('UPDATE user SET email_verified = 1 WHERE email = ?').bind(email).run();
+    return cookiesOf(await call('/sign-in/email', { body: { email, password: PASSWORD } }));
+  };
+
+  return { call, signUp, signUpVerified, addPasskey };
 }

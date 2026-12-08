@@ -2,6 +2,7 @@ import { render } from '@react-email/render';
 import type { ReactElement } from 'react';
 
 import type { ActionEmailProps } from './action-email';
+import { PasskeyAdded, passkeyAddedSubject, type PasskeyAddedProps } from './templates/passkey-added';
 import { ResetPassword, resetPasswordSubject } from './templates/reset-password';
 import { VerifyEmail, verifyEmailSubject } from './templates/verify-email';
 
@@ -31,3 +32,6 @@ export const renderVerifyEmail = (props: ActionEmailProps) =>
 
 export const renderResetPassword = (props: ActionEmailProps) =>
   renderEmail(resetPasswordSubject, <ResetPassword {...props} />);
+
+export const renderPasskeyAdded = (props: PasskeyAddedProps) =>
+  renderEmail(passkeyAddedSubject, <PasskeyAdded {...props} />);

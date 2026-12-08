@@ -7,7 +7,8 @@ import { schema, seedDefaultCategories } from '@mt/db';
 
 import { demo, demoGuard, type DemoHooks } from './demo';
 import type { EmailSender } from './email';
-import { renderResetPassword, renderVerifyEmail, type RenderedEmail } from './emails/render';
+import { renderPasskeyAdded, renderResetPassword, renderVerifyEmail, type RenderedEmail } from './emails/render';
+import { passkeyNotice } from './passkey-notice';
 
 export interface OAuthCredentials {
   clientId: string;
@@ -45,6 +46,9 @@ const LINK_LIFETIME_SECONDS = 60 * 60;
 /** The name a device shows for a passkey in its prompts and lists. */
 const PASSKEY_RP_NAME = 'money-tracker.online';
 
+/** The web app's page that lists the user's passkeys. */
+const SIGN_IN_SETTINGS_PATH = '/settings/sign-in';
+
 /** Mark shown in the mail header, served by the web app (`apps/web/public`). */
 const EMAIL_LOGO_PATH = '/brand/email-mark.png';
 
@@ -69,11 +73,12 @@ export function createAuth(config: AuthConfig) {
       });
     config.waitUntil?.(sending);
   };
+  const logoUrl = `${(config.trustedOrigins?.[0] ?? config.baseURL).replace(/\/$/, '')}${EMAIL_LOGO_PATH}`;
   // Both links are single-use tokens; the mail states the same lifetime Better Auth enforces.
   const linkProps = (user: { name: string }, url: string) => ({
     name: user.name,
     url,
-    logoUrl: `${(config.trustedOrigins?.[0] ?? config.baseURL).replace(/\/$/, '')}${EMAIL_LOGO_PATH}`,
+    logoUrl,
     expiresInMinutes: LINK_LIFETIME_SECONDS / 60,
   });
 
@@ -118,6 +123,18 @@ export function createAuth(config: AuthConfig) {
         // Discoverable, so signing in needs no email; `required` verification is checked on sign-in too.
         authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
       }),
+      passkeyNotice((user, added) =>
+        deliver(
+          user.email,
+          renderPasskeyAdded({
+            name: user.name,
+            passkeyName: added.name,
+            addedAt: added.createdAt,
+            url: new URL(SIGN_IN_SETTINGS_PATH, config.baseURL).href,
+            logoUrl,
+          }),
+        ),
+      ),
     ],
     ...(config.demo && { hooks: demoGuard(config.demo) }),
     databaseHooks: {
