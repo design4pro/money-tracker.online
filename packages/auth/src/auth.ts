@@ -8,9 +8,11 @@ import { schema, seedDefaultCategories } from '@mt/db';
 import { demo, demoGuard, type DemoHooks } from './demo';
 import type { EmailSender } from './email';
 import { renderPasskeyAdded, renderResetPassword, renderVerifyEmail, type RenderedEmail } from './emails/render';
+import { resetMailLink, verificationMailLink } from './mail-links';
 import { passkeyAccountName } from './passkey-account-name';
 import { passkeyName } from './passkey-name';
 import { passkeyNotice } from './passkey-notice';
+import { truncateUserName, userName } from './user-name';
 
 export interface OAuthCredentials {
   clientId: string;
@@ -76,6 +78,9 @@ export function createAuth(config: AuthConfig) {
     config.waitUntil?.(sending);
   };
   const logoUrl = `${(config.trustedOrigins?.[0] ?? config.baseURL).replace(/\/$/, '')}${EMAIL_LOGO_PATH}`;
+  const [appOrigin, ...otherOrigins] = [config.baseURL, ...(config.trustedOrigins ?? [])].map((origin) =>
+    origin.replace(/\/$/, ''),
+  );
   // Both links are single-use tokens; the mail states the same lifetime Better Auth enforces.
   const linkProps = (url: string) => ({
     url,
@@ -95,7 +100,8 @@ export function createAuth(config: AuthConfig) {
       revokeSessionsOnPasswordReset: true,
       ...(email && {
         resetPasswordTokenExpiresIn: LINK_LIFETIME_SECONDS,
-        sendResetPassword: async ({ user, url }) => deliver(user.email, renderResetPassword(linkProps(url))),
+        sendResetPassword: async ({ user, url }) =>
+          deliver(user.email, renderResetPassword(linkProps(resetMailLink(url, appOrigin!, otherOrigins)))),
       }),
     },
     ...(email && {
@@ -103,7 +109,8 @@ export function createAuth(config: AuthConfig) {
         sendOnSignUp: true,
         sendOnSignIn: true,
         expiresIn: LINK_LIFETIME_SECONDS,
-        sendVerificationEmail: async ({ user, url }) => deliver(user.email, renderVerifyEmail(linkProps(url))),
+        sendVerificationEmail: async ({ user, url }) =>
+          deliver(user.email, renderVerifyEmail(linkProps(verificationMailLink(url)))),
       },
     }),
     socialProviders: {
@@ -116,6 +123,7 @@ export function createAuth(config: AuthConfig) {
     },
     plugins: [
       demo(),
+      userName(),
       // `origin` stays unset: a ceremony is accepted from the `baseURL` origin or an exact `trustedOrigins` entry, never
       // a wildcard match. Registration needs a session younger than Better Auth's `session.freshAge` (24 hours).
       passkey({
@@ -140,7 +148,13 @@ export function createAuth(config: AuthConfig) {
     ],
     ...(config.demo && { hooks: demoGuard(config.demo) }),
     databaseHooks: {
-      user: { create: { after: async (user) => seedDefaultCategories(config.db, user.id) } },
+      user: {
+        create: {
+          // A social provider's name is cut instead of refused; a typed one is refused before it gets here.
+          before: async (user) => ({ data: { ...user, name: truncateUserName(user.name) } }),
+          after: async (user) => seedDefaultCategories(config.db, user.id),
+        },
+      },
     },
   });
 }

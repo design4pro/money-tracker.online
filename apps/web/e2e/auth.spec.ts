@@ -79,3 +79,26 @@ test('the sign-in page confirms a verified email, a changed password and a bad l
   await page.goto('/login?verified=1&error=INVALID_TOKEN');
   await expect(page.getByRole('alert')).toHaveText(/not valid/);
 });
+
+test('signing in returns to a filtered page with its search text', async ({ page, context }) => {
+  const email = await signUp(page);
+  await context.clearCookies();
+
+  await gotoHydrated(page, '/transactions?q=coffee');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/transactions\?q=coffee$/);
+});
+
+test('the account name stops at 100 characters, in the form and on the server', async ({ page, baseURL }) => {
+  await gotoHydrated(page, '/login?mode=sign-up');
+  await expect(page.getByLabel('Name')).toHaveAttribute('maxlength', '100');
+
+  const response = await page.request.post('/api/auth/sign-up/email', {
+    headers: { origin: baseURL! },
+    data: { email: uniqueEmail(), password: PASSWORD, name: 'a'.repeat(101) },
+  });
+  expect(response.status()).toBe(400);
+  expect(await response.json()).toMatchObject({ message: 'A name has at most 100 characters.' });
+});

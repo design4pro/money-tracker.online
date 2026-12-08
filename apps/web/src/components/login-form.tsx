@@ -7,7 +7,8 @@ import { Input } from '~/components/ui/input';
 import { authClient } from '~/lib/auth-client';
 import { isPasskeyCancel } from '~/lib/passkey';
 
-import type { AuthFeaturesDto } from '@mt/shared';
+import { USER_NAME_MAX_LENGTH, type AuthFeaturesDto } from '@mt/shared';
+import { verificationURL } from '@mt/shared/app-paths';
 
 type Mode = 'sign-in' | 'sign-up';
 
@@ -15,11 +16,6 @@ type Mode = 'sign-in' | 'sign-up';
 const AUTOFILL_RENEW_MS = 4 * 60_000;
 
 const PASSKEY_FAILED = 'That passkey did not work. Try again, or sign in with your password.';
-
-/** Where the link in a verification email lands: the login page, which reports the outcome, then `callbackURL`. */
-export function verificationURL(callbackURL: string): string {
-  return `/login?verified=1&redirect=${encodeURIComponent(callbackURL)}`;
-}
 
 /**
  * What the login page says after a verification link. Better Auth appends `error` (TOKEN_EXPIRED, INVALID_TOKEN,
@@ -177,7 +173,7 @@ export function LoginForm({
           {isSignUp && (
             <Field>
               <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-              <Input id={`${id}-name`} name="name" autoComplete="name" required />
+              <Input id={`${id}-name`} name="name" autoComplete="name" maxLength={USER_NAME_MAX_LENGTH} required />
             </Field>
           )}
           <Field>

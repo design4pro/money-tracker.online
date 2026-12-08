@@ -292,3 +292,6 @@ export type { TransferDto, UpdateTransferBody } from './transfers';
 export type { CategoryMonthlyDto, CategorySpendingDto, SpendingByCategoryDto } from './category-spending';
 export type { BalanceHistoryDto } from './balance-history';
 export type { OccurrenceActionDto, OccurrenceDto, OccurrencePageDto } from './occurrences';
+
+/** The longest name a user can type, and the longest a new user is stored with. */
+export const USER_NAME_MAX_LENGTH = 100;
