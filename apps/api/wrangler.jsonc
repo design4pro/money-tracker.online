@@ -9,11 +9,11 @@
   "observability": { "enabled": true },
   // ECB publishes around 16:00 CET on working days; the run just after covers it.
   "triggers": { "crons": ["30 16 * * *"] },
-  // DEMO_ENABLED is the kill switch of POST /api/demo (ADR-0007): it stays off in production until the owner turns it on.
+  // DEMO_ENABLED is the kill switch of POST /api/demo (ADR-0007): demos start only while it is "true".
   "vars": {
     "BASE_URL": "https://app.money-tracker.online",
     "TRUSTED_ORIGINS": "https://app.money-tracker.online",
-    "DEMO_ENABLED": "false",
+    "DEMO_ENABLED": "true",
   },
   "d1_databases": [
     {

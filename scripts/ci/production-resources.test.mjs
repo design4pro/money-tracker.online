@@ -75,7 +75,7 @@ test('each workflow allows each Worker only its own database, and only the media
 });
 
 test('production public origins, custom domains and internal API target agree', () => {
-  assert.deepEqual(api.vars, { BASE_URL: approved.origin, TRUSTED_ORIGINS: approved.origin, DEMO_ENABLED: 'false' });
+  assert.deepEqual(api.vars, { BASE_URL: approved.origin, TRUSTED_ORIGINS: approved.origin, DEMO_ENABLED: 'true' });
   assert.equal(api.name, 'money-tracker-api');
   assert.equal(web.name, 'money-tracker-web');
   assert.equal(site.name, 'money-tracker-site');
