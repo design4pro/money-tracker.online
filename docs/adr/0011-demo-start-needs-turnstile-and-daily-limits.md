@@ -16,6 +16,10 @@ starts per address and `DEMO_DAILY_LIMIT` (default 300) in total per UTC calenda
   dashboard stand in for a `hostname` check, which test keys cannot exercise. Both keys are API secrets
   (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`); the page gets the site key from `GET /api/demo`, and a missing key
   turns the demo off.
+- **The page does not wait for ever:** each run of the widget has 30 s, loading its script included, to give a token
+  or an error; otherwise `/demo` says the security check could not load and offers "Try again". The deadline is paused
+  during an interactive challenge, which the visitor may take as long as they need to solve, and a challenge that
+  closes without an answer starts a new 30 s.
 - **Daily counts live in D1:** the table `demo_start_count` (`day`, `address_hash`, `starts`; primary key `day`,
   `address_hash`). One atomic conditional upsert adds 1 only while both the address's count and the day's sum are
   below their limits; when it adds nothing the start is refused with 429 `demo_address_daily_limit` or 503

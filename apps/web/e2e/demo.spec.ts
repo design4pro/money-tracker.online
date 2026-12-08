@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Browser, type Cookie, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Cookie, type JSHandle, type Page } from '@playwright/test';
 
 import { sharedUser } from './api';
 import { gotoHydrated, PASSWORD, signOut, uniqueEmail } from './helpers';
@@ -74,9 +74,14 @@ function fakeTurnstileScript(answer: FakeAnswer): string {
   })();`;
 }
 
+/** The stand-in widget's state in the page; `undefined` until its script has run. */
+function fakeState(page: Page): Promise<JSHandle<FakeTurnstileState | undefined>> {
+  return page.evaluateHandle(() => (window as { fakeTurnstile?: FakeTurnstileState }).fakeTurnstile);
+}
+
 /** How many times the stand-in widget has run. */
-function fakeRuns(page: Page): Promise<number> {
-  return page.evaluate(() => (window as { fakeTurnstile?: FakeTurnstileState }).fakeTurnstile?.runs ?? 0);
+async function fakeRuns(page: Page): Promise<number> {
+  return (await fakeState(page)).evaluate((fake) => fake?.runs ?? 0);
 }
 
 /** Runs axe against WCAG 2.2 AA (contrast included) and expects no violations. */
@@ -277,8 +282,9 @@ test('/demo says the security check could not load when the widget cannot be dra
 
 /** Sets what the stand-in widget answers from its next run on. */
 async function setFakeAnswer(page: Page, answer: FakeAnswer): Promise<void> {
-  await page.evaluate((next) => {
-    const fake = (window as { fakeTurnstile?: FakeTurnstileState }).fakeTurnstile;
+  await (
+    await fakeState(page)
+  ).evaluate((fake, next) => {
     if (fake) fake.answer = next;
   }, answer);
 }
@@ -292,6 +298,13 @@ test('/demo gives up on a security check that stays silent, and "Try again" runs
 
   await page.clock.fastForward('00:31');
 
+  await expect(page.getByRole('alert')).toContainText('The security check could not load.');
+  expect(tokens).toEqual([]);
+
+  // The retry resets the widget already on the page, and that run has the same limit.
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => fakeRuns(page)).toBe(2);
+  await page.clock.fastForward('00:31');
   await expect(page.getByRole('alert')).toContainText('The security check could not load.');
   expect(tokens).toEqual([]);
 
@@ -336,14 +349,30 @@ test('/demo waits for as long as the visitor takes to solve a challenge', async 
   await expect.poll(() => fakeRuns(page)).toBe(1);
 
   await page.clock.fastForward('05:00');
-  await page.evaluate((token) => {
-    const fake = (window as { fakeTurnstile?: FakeTurnstileState }).fakeTurnstile;
+  await (
+    await fakeState(page)
+  ).evaluate((fake, token) => {
     fake?.options['after-interactive-callback']();
     fake?.options.callback(token);
   }, TEST_TOKEN);
 
   await expect(page.getByRole('alert')).toContainText('The demo is full right now.');
   expect(tokens).toEqual([TEST_TOKEN]);
+});
+
+test('/demo gives up on a challenge that closes and gives no answer', async ({ page }) => {
+  await page.clock.install();
+  const tokens = await refuseStarts(page, 503, 'demo_capacity');
+  await fakeTurnstile(page, 'interaction');
+  await page.goto('/demo');
+  await expect.poll(() => fakeRuns(page)).toBe(1);
+
+  await page.clock.fastForward('05:00');
+  await (await fakeState(page)).evaluate((fake) => fake?.options['after-interactive-callback']());
+  await page.clock.fastForward('00:31');
+
+  await expect(page.getByRole('alert')).toContainText('The security check could not load.');
+  expect(tokens).toEqual([]);
 });
 
 test('/demo moves focus to the failure heading when a retry fails again', async ({ page }) => {

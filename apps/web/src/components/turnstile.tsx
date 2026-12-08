@@ -87,11 +87,11 @@ export function Turnstile({
   });
 
   // The wait for the current run's answer: `awaiting` until a token or an error, with a timer while nobody interacts.
-  const answer = useRef<{ awaiting: boolean; timer?: ReturnType<typeof setTimeout> }>({ awaiting: false });
+  const deadline = useRef<{ awaiting: boolean; timer?: ReturnType<typeof setTimeout> }>({ awaiting: false });
 
   /** Starts the wait for a run's answer; when it runs out, the run has failed. */
   function awaitAnswer() {
-    const wait = answer.current;
+    const wait = deadline.current;
     clearTimeout(wait.timer);
     wait.awaiting = true;
     wait.timer = setTimeout(() => {
@@ -101,8 +101,8 @@ export function Turnstile({
   }
 
   function answered() {
-    clearTimeout(answer.current.timer);
-    answer.current.awaiting = false;
+    clearTimeout(deadline.current.timer);
+    deadline.current.awaiting = false;
   }
 
   useEffect(() => {
@@ -128,9 +128,9 @@ export function Turnstile({
             },
             // A token is sent as soon as it arrives, so its expiry changes nothing.
             'expired-callback': () => {},
-            'before-interactive-callback': () => clearTimeout(answer.current.timer),
+            'before-interactive-callback': () => clearTimeout(deadline.current.timer),
             'after-interactive-callback': () => {
-              if (answer.current.awaiting) awaitAnswer();
+              if (deadline.current.awaiting) awaitAnswer();
             },
           });
         } catch {
