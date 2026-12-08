@@ -409,13 +409,15 @@ describe('demo removal by the LedgerDO alarm', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const { stub, userId } = await demoUser();
-      await setExpiry(stub, Date.now() - 1);
+      // Only the expiry moves into the past; the alarm stays on the original expiry, so the runtime does not fire it on
+      // its own while the test reads the state in between, and the one alarm run is the one below.
+      await runInDurableObject(stub, (_instance, state) => state.storage.put('demo', { expiresAt: Date.now() - 1 }));
       // The user delete is the last statement of the batch, so the whole removal fails and rolls back.
       await env.DB.exec(
         "CREATE TRIGGER refuse_user_delete BEFORE DELETE ON user BEGIN SELECT RAISE(ABORT, 'd1 unavailable'); END",
       );
 
-      await runDurableObjectAlarm(stub);
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
 
       expect(await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', userId)).toBe(1);
       await runInDurableObject(stub, async (_instance, state) => {
