@@ -16,10 +16,11 @@ are labels that the lint messages repeat.
 | `mt/money-no-float` (`src/money-no-float.ts`)                 | files that import `big.js`, not tests                      | repo rule, `CLAUDE.md` money section: TEXT decimals handled with big.js                           |
 | `mt/no-error-text-parsing` (`src/no-error-text-parsing.ts`)   | `apps/web/src/**`, not tests                               | `implementer/api-error-codes`                                                                     |
 | `mt/router-invalidate-sync` (`src/router-invalidate-sync.ts`) | `apps/web/src/**`, not tests                               | `await router.invalidate()` returned before fresh data on the transactions page                   |
+| `mt/do-alarm-run-checked` (`src/do-alarm-run-checked.ts`)     | `apps/api/test/**`                                         | #219 / PR #250                                                                                    |
 
 The case tables of the custom rules (what to catch, what to ignore) are the RuleTester suites in `test/`, following
 `tester/static-guard-cases`. Known gaps, by design: `import * as t from 'cloudflare:test'` then `t.SELF`; `.map(Number)`;
-Big's own `.toNumber()`; `parseInt`; `router.invalidate(options)` with a variable, `router['invalidate']()` and a router under another name; `String(e.message).includes(…)`; message text stored under another name. `no-error-text-parsing` also flags `===`/`!==`/`==`/`!=` against `.message` and `switch (e.message)`, except against `null`/`undefined`; `money-no-float` also sees `globalThis`/`window`/`self` calls, `new Number()`, and big.js loaded by `require`, `import()` or `import =`.
+Big's own `.toNumber()`; `parseInt`; `router.invalidate(options)` with a variable, `router['invalidate']()` and a router under another name; `runDurableObjectAlarm` imported under another name or reached through a namespace, and its answer dropped by `.then()`, `&&` or `Promise.all`; `String(e.message).includes(…)`; message text stored under another name. `no-error-text-parsing` also flags `===`/`!==`/`==`/`!=` against `.message` and `switch (e.message)`, except against `null`/`undefined`; `money-no-float` also sees `globalThis`/`window`/`self` calls, `new Number()`, and big.js loaded by `require`, `import()` or `import =`.
 
 ## Config choices
 
