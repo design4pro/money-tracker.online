@@ -77,8 +77,18 @@ describe('home page view model', () => {
         secondary: { label: 'Go to the app', href: 'https://app.example.com' },
       },
       showcase: [
-        { id: 'features', title: 'First', text: 'First text', screenshot: 'spending', alt: 'First picture' },
-        { id: 'showcase-2', title: 'Second', text: 'Second text', screenshot: 'overview', alt: 'Second picture' },
+        {
+          id: 'features',
+          title: 'First',
+          text: 'First text',
+          picture: { screenshot: 'spending', alt: 'First picture' },
+        },
+        {
+          id: 'showcase-2',
+          title: 'Second',
+          text: 'Second text',
+          picture: { screenshot: 'overview', alt: 'Second picture' },
+        },
       ],
       features: { heading: 'Cards', cards: [{ icon: 'target', title: 'Card', text: 'Card text' }] },
       mcp: { status: 'Later', title: 'MCP title', text: 'MCP text' },
@@ -144,6 +154,12 @@ describe('home page view model', () => {
     expect(result.features?.cards).toEqual([{ text: 'Text only' }]);
     expect(result.faq?.items).toEqual([{ question: 'Why?', answer: 'Because.' }]);
     expect(result.faq?.jsonLd?.mainEntity).toHaveLength(1);
+  });
+
+  it('leaves out a screenshot without a description, so no picture is silent to a screen reader', async () => {
+    const result = await view({ ...filled, showcase: [{ title: 'First', screenshot: 'overview', alt: ' ' }] });
+
+    expect(result.showcase).toEqual([{ id: 'features', title: 'First' }]);
   });
 
   it('ignores a screenshot or icon the code does not have', async () => {

@@ -7,13 +7,13 @@
  * description (`index.ts`). Keep the two in step. This file imports nothing, so the e2e specs can read it.
  */
 
-/** Browser title and search description. */
+/** Browser title and search description. The description makes no MCP claim. */
 export const page = {
   title: 'money-tracker.online: open-source budget tracker',
   description: 'Track accounts in any currency, plan budgets, and reach your goals. Open source and self-hosted.',
 };
 
-/** No MCP claim here or in the search description. */
+/** No MCP claim. */
 export const hero = {
   badges: ['AGPL-3.0', 'Self-hosted'],
   title: 'Know where your money goes.',
@@ -27,7 +27,7 @@ export const hero = {
 /**
  * Feature sections with a screenshot of the app seeded with the sample data (a fixed day, 31 December 2026), so the
  * figures in the copy are the ones in the picture. Amounts follow the app's money format: ISO code first, a minus sign
- * for money going out. The description (`alt`) says what the picture shows.
+ * for money going out. The description (`alt`) says what the picture shows; without it the picture is left out.
  */
 export const showcase = [
   {

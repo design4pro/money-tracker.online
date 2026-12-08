@@ -173,7 +173,7 @@ describe('starting content', () => {
     expect(view?.title).toBe('money-tracker.online: open-source budget tracker');
     expect(view?.hero.badges).toEqual(['AGPL-3.0', 'Self-hosted']);
     expect(view?.hero.secondary).toEqual({ label: 'Open the app', href: 'https://app.money-tracker.online' });
-    expect(view?.showcase.map(({ title, screenshot }) => [title, screenshot])).toEqual([
+    expect(view?.showcase.map(({ title, picture }) => [title, picture?.screenshot])).toEqual([
       ['Everything you own and owe.', 'overview'],
       ['See where it goes.', 'spending'],
     ]);

@@ -4,16 +4,16 @@ import { iconNames, screenshotNames } from '../../src/lib/code-content.ts';
 import { homeEntry } from '../../src/lib/site-content.ts';
 import * as words from './content.ts';
 
-interface Column {
+interface SubField {
   slug: string;
   label: string;
   type: 'string' | 'text' | 'select';
   options?: string[];
 }
 
-const string = (slug: string, label: string): SeedField => ({ slug, label, type: 'string' });
-const text = (slug: string, label: string): SeedField => ({ slug, label, type: 'text' });
-const list = (slug: string, label: string, subFields: Column[]): SeedField => ({
+const lineField = (slug: string, label: string): SeedField => ({ slug, label, type: 'string' });
+const textField = (slug: string, label: string): SeedField => ({ slug, label, type: 'text' });
+const listField = (slug: string, label: string, subFields: SubField[]): SeedField => ({
   slug,
   label,
   type: 'repeater',
@@ -24,7 +24,7 @@ const list = (slug: string, label: string, subFields: Column[]): SeedField => ({
 const rules = [
   'The words of the home page. The site reads only the entry `home`. An empty field leaves its element out.',
   'The MCP server is not built yet: nothing here may say or imply that it works today, and the hero and the search description do not mention it.',
-  'Amounts follow the app format: ISO code first, a minus sign for money going out. Figures and screenshot descriptions match the screenshot.',
+  'Amounts follow the app format: ISO code first, a minus sign for money going out. Figures and screenshot descriptions match the screenshot, and a screenshot without a description is not shown.',
   'The demo reset time is set in the app; do not change it here alone.',
   'FAQ answers are plain text, without links, and state how the app works today.',
 ].join(' ');
@@ -39,53 +39,53 @@ export const collection: SeedCollection = {
   urlPattern: '/',
   // In the order of the sections on the page.
   fields: [
-    string('page_title', 'Browser title'),
-    text('page_description', 'Search description'),
+    lineField('page_title', 'Browser title'),
+    textField('page_description', 'Search description'),
 
-    list('hero_badges', 'Hero: badges', [{ slug: 'label', label: 'Badge', type: 'string' }]),
-    string('hero_title', 'Hero: title'),
-    text('hero_lead', 'Hero: lead'),
-    string('hero_try_free', 'Hero: "Try free" button'),
-    string('hero_open_app', 'Hero: second button, where the demo is off'),
-    string('hero_demo', 'Hero: second button, where the demo is on'),
+    listField('hero_badges', 'Hero: badges', [{ slug: 'label', label: 'Badge', type: 'string' }]),
+    lineField('hero_title', 'Hero: title'),
+    textField('hero_lead', 'Hero: lead'),
+    lineField('hero_try_free', 'Hero: "Try free" button'),
+    lineField('hero_open_app', 'Hero: second button, where the demo is off'),
+    lineField('hero_demo', 'Hero: second button, where the demo is on'),
 
-    list('showcase', 'Showcase', [
+    listField('showcase', 'Showcase', [
       { slug: 'title', label: 'Title', type: 'string' },
       { slug: 'text', label: 'Text', type: 'text' },
       { slug: 'screenshot', label: 'Screenshot', type: 'select', options: [...screenshotNames] },
       { slug: 'alt', label: 'Screenshot description for screen readers', type: 'text' },
     ]),
 
-    string('features_heading', 'Feature cards: heading'),
-    list('features', 'Feature cards', [
+    lineField('features_heading', 'Feature cards: heading'),
+    listField('features', 'Feature cards', [
       { slug: 'icon', label: 'Icon', type: 'select', options: [...iconNames] },
       { slug: 'title', label: 'Title', type: 'string' },
       { slug: 'text', label: 'Text', type: 'text' },
     ]),
 
-    string('demo_title', 'Demo: title (shown only where the demo is on)'),
-    text('demo_text', 'Demo: text'),
-    string('demo_action', 'Demo: button'),
+    lineField('demo_title', 'Demo: title (shown only where the demo is on)'),
+    textField('demo_text', 'Demo: text'),
+    lineField('demo_action', 'Demo: button'),
 
-    string('mcp_status', 'MCP: status badge'),
-    string('mcp_title', 'MCP: title'),
-    text('mcp_text', 'MCP: text'),
+    lineField('mcp_status', 'MCP: status badge'),
+    lineField('mcp_title', 'MCP: title'),
+    textField('mcp_text', 'MCP: text'),
 
-    string('oss_title', 'Open source: title'),
-    text('oss_text', 'Open source: text'),
-    string('oss_deploy', 'Open source: "Deploy to Cloudflare" button'),
-    string('oss_github', 'Open source: "View on GitHub" button'),
+    lineField('oss_title', 'Open source: title'),
+    textField('oss_text', 'Open source: text'),
+    lineField('oss_deploy', 'Open source: "Deploy to Cloudflare" button'),
+    lineField('oss_github', 'Open source: "View on GitHub" button'),
 
-    string('faq_heading', 'FAQ: heading'),
-    list('faq', 'FAQ', [
+    lineField('faq_heading', 'FAQ: heading'),
+    listField('faq', 'FAQ', [
       { slug: 'question', label: 'Question', type: 'string' },
       { slug: 'answer', label: 'Answer', type: 'text' },
     ]),
 
-    string('cta_title', 'Closing call to action: title'),
-    text('cta_text', 'Closing call to action: text'),
-    string('cta_try_free', 'Closing call to action: "Try free" button'),
-    string('cta_github', 'Closing call to action: "View on GitHub" button'),
+    lineField('cta_title', 'Closing call to action: title'),
+    textField('cta_text', 'Closing call to action: text'),
+    lineField('cta_try_free', 'Closing call to action: "Try free" button'),
+    lineField('cta_github', 'Closing call to action: "View on GitHub" button'),
   ],
 };
 

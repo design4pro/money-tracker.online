@@ -13,7 +13,7 @@
       "slug": "home",
       "label": "Home page",
       "labelSingular": "Home page",
-      "description": "The words of the home page. The site reads only the entry `home`. An empty field leaves its element out. The MCP server is not built yet: nothing here may say or imply that it works today, and the hero and the search description do not mention it. Amounts follow the app format: ISO code first, a minus sign for money going out. Figures and screenshot descriptions match the screenshot. The demo reset time is set in the app; do not change it here alone. FAQ answers are plain text, without links, and state how the app works today.",
+      "description": "The words of the home page. The site reads only the entry `home`. An empty field leaves its element out. The MCP server is not built yet: nothing here may say or imply that it works today, and the hero and the search description do not mention it. Amounts follow the app format: ISO code first, a minus sign for money going out. Figures and screenshot descriptions match the screenshot, and a screenshot without a description is not shown. The demo reset time is set in the app; do not change it here alone. FAQ answers are plain text, without links, and state how the app works today.",
       "supports": ["drafts", "revisions", "preview", "scheduling"],
       "urlPattern": "/",
       "fields": [

@@ -50,8 +50,8 @@ export interface ShowcaseItem {
   id: string;
   title?: string;
   text?: string;
-  screenshot?: ScreenshotName;
-  alt?: string;
+  /** Never without its description. */
+  picture?: { screenshot: ScreenshotName; alt: string };
 }
 
 export interface FeatureCardContent {
@@ -166,14 +166,16 @@ export async function loadHomePage(
 
 function homePage(data: Record<string, unknown>, settings: Record<string, unknown>, demoEnabled: boolean): HomePage {
   const showcase = rows(data.showcase)
-    .map((row) => ({
-      title: text(row.title),
-      text: text(row.text),
-      screenshot: oneOf(screenshotNames, row.screenshot),
-      alt: text(row.alt),
-    }))
-    // A description alone has nothing to describe.
-    .filter(({ title, text, screenshot }) => title || text || screenshot)
+    .map((row) => {
+      const screenshot = oneOf(screenshotNames, row.screenshot);
+      const alt = text(row.alt);
+      return {
+        title: text(row.title),
+        text: text(row.text),
+        picture: screenshot && alt ? { screenshot, alt } : undefined,
+      };
+    })
+    .filter(({ title, text, picture }) => title || text || picture)
     .map((item, index) => ({ id: index === 0 ? 'features' : `showcase-${index + 1}`, ...withoutMissing(item) }));
 
   const cards = rows(data.features)

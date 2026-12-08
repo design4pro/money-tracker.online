@@ -3,6 +3,7 @@ import { getEmDashEntry } from 'emdash';
 import { ChevronDown } from 'lucide-react';
 import { Badge } from '~/components/ui/badge';
 import { buttonVariants } from '~/components/ui/button';
+import Actions from '~/components/Actions.astro';
 import { FeatureCard } from '~/components/FeatureCard';
 import { HeroPreview } from '~/components/HeroPreview';
 import SiteFooter from '~/components/SiteFooter.astro';
@@ -59,22 +60,7 @@ const numberFormat = new Intl.NumberFormat('en');
               )
             }
             {home.view.hero.lead && <p class="max-w-[65ch] text-pretty text-lg text-muted-foreground">{home.view.hero.lead}</p>}
-            {
-              (home.view.hero.tryFree || home.view.hero.secondary) && (
-                <div class="flex flex-wrap gap-3">
-                  {home.view.hero.tryFree && (
-                    <a href={home.view.hero.tryFree.href} class={buttonVariants({ size: 'lg' })}>
-                      {home.view.hero.tryFree.label}
-                    </a>
-                  )}
-                  {home.view.hero.secondary && (
-                    <a href={home.view.hero.secondary.href} class={buttonVariants({ variant: 'outline', size: 'lg' })}>
-                      {home.view.hero.secondary.label}
-                    </a>
-                  )}
-                </div>
-              )
-            }
+            <Actions primary={home.view.hero.tryFree} secondary={home.view.hero.secondary} />
           </div>
           <HeroPreview />
         </section>
@@ -93,7 +79,7 @@ const numberFormat = new Intl.NumberFormat('en');
                     )}
                     {item.text && <p class="max-w-[65ch] text-pretty text-muted-foreground">{item.text}</p>}
                   </div>
-                  {item.screenshot && <Screenshot name={item.screenshot} alt={item.alt ?? ''} />}
+                  {item.picture && <Screenshot name={item.picture.screenshot} alt={item.picture.alt} />}
                 </div>
               </section>
             );
@@ -221,22 +207,7 @@ const numberFormat = new Intl.NumberFormat('en');
             <code class="max-w-full overflow-x-auto rounded-md bg-card px-4 py-3 font-mono text-sm ring ring-border">
               {repository.cloneCommand}
             </code>
-            {
-              (home.view.openSource.deploy || home.view.openSource.github) && (
-                <div class="flex flex-wrap gap-3">
-                  {home.view.openSource.deploy && (
-                    <a href={home.view.openSource.deploy.href} class={buttonVariants({ size: 'lg' })}>
-                      {home.view.openSource.deploy.label}
-                    </a>
-                  )}
-                  {home.view.openSource.github && (
-                    <a href={home.view.openSource.github.href} class={buttonVariants({ variant: 'outline', size: 'lg' })}>
-                      {home.view.openSource.github.label}
-                    </a>
-                  )}
-                </div>
-              )
-            }
+            <Actions primary={home.view.openSource.deploy} secondary={home.view.openSource.github} />
           </div>
         </section>
 
@@ -287,20 +258,7 @@ const numberFormat = new Intl.NumberFormat('en');
                   </h2>
                 )}
                 {home.view.cta.text && <p class="max-w-[65ch] text-pretty text-muted-foreground">{home.view.cta.text}</p>}
-                {(home.view.cta.tryFree || home.view.cta.github) && (
-                  <div class="flex flex-wrap gap-3">
-                    {home.view.cta.tryFree && (
-                      <a href={home.view.cta.tryFree.href} class={buttonVariants({ size: 'lg' })}>
-                        {home.view.cta.tryFree.label}
-                      </a>
-                    )}
-                    {home.view.cta.github && (
-                      <a href={home.view.cta.github.href} class={buttonVariants({ variant: 'outline', size: 'lg' })}>
-                        {home.view.cta.github.label}
-                      </a>
-                    )}
-                  </div>
-                )}
+                <Actions primary={home.view.cta.tryFree} secondary={home.view.cta.github} />
               </div>
             </section>
           )
