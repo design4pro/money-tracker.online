@@ -26,7 +26,7 @@ Only you can talk to the user and spawn agents. Subagents cannot be resumed and 
    - CI red on a test: read the failure before any re-run (`gh run download <run> -n playwright-report-web-<shard>`, then `pnpm -F @mt/web exec playwright show-trace <trace.zip>` (the zip is under `data/` in the download; pass an absolute path); unit tests: the job log).
    - Re-run only when it shows an outside cause (runner, network, install). The same test red on another branch or on `develop` is a bug: route it to `detective`.
    - Before a re-run, search `gh issue list -l flaky` for the test name: comment the run link on a match, otherwise open a `flaky` issue with it. A `flaky` issue with two run links goes to `detective`.
-8. **A build that went sideways, or when asked**: `coach`. Proposed changes go to the user; approved ones go to `implementer` as a `chore/` PR.
+8. **A build that went sideways, or when asked**: `coach`. Proposed changes go to the user; approved ones go to `implementer` as a `chore/` PR. Proposals do not hold up the spec being carried out.
 9. **Spare time or "what to improve"**: `architect`. A chosen opportunity enters at step 5.
 
 ## Task branch
@@ -64,12 +64,12 @@ A stop holds only what depends on it; keep working the rest.
 
 Spec and ticket issues carry checkboxes, and only you tick them and close those issues (editing: `docs/agents/issue-tracker.md`, Progress boxes). Tick a box only when it is verifiably done: its PR is merged and `reviewer` found it met, or the step was performed and you checked the result. Name the ticket issue in the `reviewer` brief. Right after each merge, before starting more work:
 
-1. Tick the ticket's met boxes. Move a box that only a deploy can check to the spec's `Post-deploy:` ticket (create it if missing), so it cannot hold up the merge into `develop`.
+1. Tick the ticket's met boxes. Check each `post-merge` box yourself and tick it if it passes; otherwise leave it open and say why. Move a box that only a deploy can check to the spec's `Post-deploy:` ticket (create it if missing), so it cannot hold up the merge into `develop`.
 2. Close the ticket when all its boxes are ticked and its PR is merged (a ticket without a PR: all boxes ticked), with a comment linking the PR or the check. GitHub does not close issues on merges outside `main`.
 3. Tick each spec box whose covering tickets (`Covers:`) are all closed.
 4. Close the spec when the whole task is finished: all its boxes ticked, all tickets closed (post-deploy included) and the PR into `develop` merged.
 
-A box you cannot verify stays open; say which and why. Whenever you pick up or report on a spec, including after the maintainer merged a PR, compare merged PRs with open boxes and do the same steps (no `reviewer` verdict for a merged PR: run `reviewer` first). Any other issue you ship with boxes follows the same rules.
+A box you cannot verify stays open; say which and why. Whenever you pick up or report on a spec, including after the maintainer merged a PR, compare merged PRs with open boxes and do the same steps (no `reviewer` verdict for a merged PR: run `reviewer` first). Any other issue with boxes that the shipped work was asked to resolve follows the same rules.
 
 ## Phase boundaries
 

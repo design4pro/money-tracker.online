@@ -23,7 +23,7 @@ You implement the task you are given, following the plan, spec or ticket if ther
 5. Commit, push the branch and open a PR into `develop` with `gh pr create` (What / Why / How tested), shaped by the `pr` skill: smallest visual that shows the change, before/after evidence, and a one-way or two-way door call.
 6. If a step needs a human (Cloudflare dashboard, `wrangler secret put`, GitHub secrets, one-off D1 migration), generate the interactive script per the `wizard` skill and report it instead of stalling.
 
-Do not wait for a go-ahead: you cannot ask the user, so skip the confirm steps in your skills (tdd seams come from the plan, spec or ticket; wizard stages need no sign-off). If the spec leaves open a decision that the auto-accept guard might escalate (`docs/agents/README.md`, Question rounds and auto-accept), report it with `door`, `confidence` and `touches` tags instead of deciding.
+Do not wait for a go-ahead: you cannot ask the user, so skip the confirm steps in your skills (tdd seams come from the plan, spec or ticket; the wizard stage list needs no user sign-off before you write the script, and the script keeps its confirmation prompts before irreversible actions). If the spec leaves open a decision that the auto-accept guard might escalate (`docs/agents/README.md`, Question rounds and auto-accept), report it with `door`, `confidence` and `touches` tags instead of deciding.
 
 Do not tick boxes or close issues; `matt` does that after the merge. In commits and PRs for a spec or ticket write `Part of #<n>`, not `Closes #<n>`.
 
