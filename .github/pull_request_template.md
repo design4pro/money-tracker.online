@@ -2,7 +2,7 @@
 
 ## Why
 
-<!-- Link the issue: Closes #123 -->
+<!-- Link the issue: Closes #123 (spec and ticket issues: Part of #123) -->
 
 ## How tested
 
