@@ -3,6 +3,7 @@ import { moneyWidthEm } from '~/components/money';
 import { parseAliases } from '~/lib/aliases';
 import { missingRateMessage, parseCreditLimit, usesCreditLimit } from '~/lib/credit-limit';
 import { monthLabel, shiftMonth } from '~/lib/months';
+import { PAGE_LINKS } from '~/lib/navigation';
 import { safeRedirectPath } from '~/lib/safe-redirect';
 import { barPercent, largest, toSlices } from '~/lib/shares';
 import { splitRemainder } from '~/lib/splits';
@@ -11,6 +12,7 @@ import { addDays, isOverdue, overdueBefore, upcomingOccurrences } from '~/lib/up
 import { cn } from '~/lib/utils';
 
 import type { RecurringPaymentDto, TransactionDto } from '@mt/shared';
+import { appPath } from '@mt/shared/app-paths';
 
 describe('deleteTransferTitle', () => {
   const leg = (over: Partial<TransactionDto>): TransactionDto => ({
@@ -271,6 +273,13 @@ describe('credit limit', () => {
       );
     }
     expect(missingRateMessage('unknown currency')).toBeUndefined();
+  });
+});
+
+// A page missing here would be replaced by the accounts page in an emailed link.
+describe('appPath', () => {
+  it.each(PAGE_LINKS.map((link) => link.to))('keeps the page %s of the navigation', (to) => {
+    expect(appPath(to)).toBe(to);
   });
 });
 

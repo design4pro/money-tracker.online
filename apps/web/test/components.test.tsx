@@ -28,7 +28,7 @@ vi.mock('~/server/api', () => ({ listTransactionsFn: vi.fn() }));
 import { AccountsTable } from '~/components/accounts-table';
 import { DashboardView } from '~/components/dashboard-view';
 import { HideAmountsProvider } from '~/components/hide-amounts';
-import { LoginForm, verificationOutcome, verificationURL } from '~/components/login-form';
+import { LoginForm, verificationOutcome } from '~/components/login-form';
 import { Money } from '~/components/money';
 import { ForgotPasswordForm, ResetPasswordForm } from '~/components/password-reset-forms';
 import { ConfirmDialog } from '~/components/row-actions';
@@ -37,6 +37,7 @@ import { Badge } from '~/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { resolveLayout } from '~/lib/dashboard-layout';
 
+import { verificationURL } from '@mt/shared/app-paths';
 import { FIRE_DEFAULTS, type FireDto } from '@mt/shared/fire';
 
 import { renderPage } from './render-page';
@@ -166,6 +167,17 @@ describe('LoginForm optional sign-in methods', () => {
     render(<LoginForm onSuccess={vi.fn()} features={features} />);
     expect(screen.queryByText(/Continue with/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Forgot/ })).not.toBeInTheDocument();
+  });
+
+  it('limits the name to what the server takes and shows its refusal', async () => {
+    signUp.mockResolvedValue({ error: { message: 'A name has at most 100 characters.' } });
+    render(<LoginForm onSuccess={vi.fn()} initialMode="sign-up" />);
+    expect(screen.getByLabelText('Name')).toHaveAttribute('maxlength', '100');
+    await userEvent.type(screen.getByLabelText('Name'), 'Ada');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.co');
+    await userEvent.type(screen.getByLabelText('Password'), 'password123');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('A name has at most 100 characters.');
   });
 
   it('asks to verify the address after sign-up instead of signing in', async () => {

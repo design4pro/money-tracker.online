@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./app-paths": "./src/app-paths.ts",
     "./transfers": "./src/transfers.ts",
     "./category-spending": "./src/category-spending.ts",
     "./preferences": "./src/preferences.ts",

@@ -292,3 +292,6 @@ export type { TransferDto, UpdateTransferBody } from './transfers';
 export type { CategoryMonthlyDto, CategorySpendingDto, SpendingByCategoryDto } from './category-spending';
 export type { BalanceHistoryDto } from './balance-history';
 export type { OccurrenceActionDto, OccurrenceDto, OccurrencePageDto } from './occurrences';
+
+/** The longest account name that can be typed or stored for a new account. */
+export const ACCOUNT_NAME_MAX_LENGTH = 100;
