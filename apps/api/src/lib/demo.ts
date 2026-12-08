@@ -34,11 +34,15 @@ export function demoKeys(env: DemoSwitches): { siteKey: string; secretKey: strin
 
 export const demoEnabled = (env: DemoSwitches): boolean => demoKeys(env) !== null;
 
-/** The cap of live demos: `DEMO_MAX_LIVE` when it is a positive whole number, else the default. */
-export function maxLiveDemos(env: Pick<Bindings, 'DEMO_MAX_LIVE'>): number {
-  const configured = Number(env.DEMO_MAX_LIVE);
-  return Number.isInteger(configured) && configured > 0 ? configured : DEFAULT_MAX_LIVE_DEMOS;
+/** A numeric limit from a var: its value when it is a positive whole number, else the fallback. */
+export function positiveWholeOr(value: string | undefined, fallback: number): number {
+  const configured = Number(value);
+  return Number.isInteger(configured) && configured > 0 ? configured : fallback;
 }
+
+/** The cap of live demos: `DEMO_MAX_LIVE`, else the default. */
+export const maxLiveDemos = (env: Pick<Bindings, 'DEMO_MAX_LIVE'>): number =>
+  positiveWholeOr(env.DEMO_MAX_LIVE, DEFAULT_MAX_LIVE_DEMOS);
 
 export async function liveDemoCount(db: Db): Promise<number> {
   const [row] = await db.select({ n: count() }).from(schema.user).where(isNotNull(schema.user.demoExpiresAt));
@@ -61,7 +65,9 @@ type DemoEvent =
   | 'refused'
   | 'rate_limited'
   | 'challenge_failed'
-  | 'challenge_unavailable';
+  | 'challenge_unavailable'
+  | 'address_daily_limit'
+  | 'daily_limit';
 
 /** One JSON line per event of a demo account, with the user id and never the email or the visitor's address. */
 export function logDemo(event: DemoEvent, userId?: string) {

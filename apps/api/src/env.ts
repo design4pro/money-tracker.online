@@ -21,6 +21,9 @@ export interface Bindings {
   TURNSTILE_SECRET_KEY?: string;
   /** Overrides the cap of live demo accounts (500); a positive whole number. */
   DEMO_MAX_LIVE?: string;
+  /** Override the demo starts per UTC day, in total (300) and per address (10); positive whole numbers. */
+  DEMO_DAILY_LIMIT?: string;
+  DEMO_ADDRESS_DAILY_LIMIT?: string;
   /** Optional Worker secrets. Email (Resend) and each OAuth provider switch on only when theirs are set. */
   RESEND_API_KEY?: string;
   /** Sender address on a domain verified in Resend, for example `money-tracker <no-reply@example.com>`. */

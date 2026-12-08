@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
 import { demoKeys, liveDemoCount, logDemo, maxLiveDemos } from '../lib/demo';
+import { demoAddressKey, recordDemoStart } from '../lib/demo-limits';
 import { ensureSampleRates } from '../lib/sample-rates';
 import { verifyTurnstile } from '../lib/turnstile';
 import { authFor, trustedOrigins } from '../middleware/auth';
@@ -34,7 +35,7 @@ export const demoRoute = new Hono<AppEnv>()
     if (!origin || !trustedOrigins(c.env).includes(origin)) return c.json({ error: 'forbidden_origin' }, 403);
 
     const address = c.req.header('cf-connecting-ip');
-    const { success } = await c.env.DEMO_LIMITER.limit({ key: address ?? 'unknown' });
+    const { success } = await c.env.DEMO_LIMITER.limit({ key: demoAddressKey(address) });
     if (!success) {
       logDemo('rate_limited');
       return c.json({ error: 'rate_limited' }, 429);
@@ -56,7 +57,19 @@ export const demoRoute = new Hono<AppEnv>()
     const db = getDb(c.env.DB);
     if ((await liveDemoCount(db)) >= maxLiveDemos(c.env)) return c.json({ error: 'demo_capacity' }, 503);
 
-    const today = new Date().toISOString().slice(0, 10);
+    // The last check. From here the request is a demo start: whatever follows, its slot stays taken (ADR-0011).
+    const now = new Date();
+    const start = await recordDemoStart(c.env, address, now);
+    if (start === 'address_limit') {
+      logDemo('address_daily_limit');
+      return c.json({ error: 'demo_address_daily_limit' }, 429);
+    }
+    if (start === 'daily_limit') {
+      logDemo('daily_limit');
+      return c.json({ error: 'demo_daily_limit' }, 503);
+    }
+
+    const today = now.toISOString().slice(0, 10);
     await ensureSampleRates(db, today);
 
     const { headers, response } = await authFor(c.env).api.startDemo({

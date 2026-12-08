@@ -8,6 +8,8 @@ declare namespace Cloudflare {
     DEMO_LIMITER: RateLimit;
     TURNSTILE_SITE_KEY?: string;
     TURNSTILE_SECRET_KEY?: string;
+    DEMO_DAILY_LIMIT?: string;
+    DEMO_ADDRESS_DAILY_LIMIT?: string;
     TEST_MIGRATIONS: import('cloudflare:test').D1Migration[];
   }
 }

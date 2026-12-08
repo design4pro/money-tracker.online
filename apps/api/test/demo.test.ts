@@ -1,15 +1,18 @@
 import {
   createExecutionContext,
+  createScheduledController,
   runDurableObjectAlarm,
   runInDurableObject,
   waitOnExecutionContext,
 } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
+import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import worker from '../src/index';
 import { getDb } from '../src/lib/db';
 import { DEMO_LIFETIME_MS, nextAlarmTime, sweepExpiredDemos } from '../src/lib/demo';
+import { demoAddressKey, recordDemoStart } from '../src/lib/demo-limits';
 import { storeRates } from '../src/lib/rates';
 import { fetchWorker, finishChange, ORIGIN, resetDatabase, signUp } from './helpers';
 
@@ -56,6 +59,14 @@ const cookieOf = (response: Response) =>
     .getSetCookie()
     .map((c) => c.split(';')[0])
     .join('; ');
+
+/** What a response refused with, with the cookies it set: none, for a refusal. */
+const refusal = async (response: Response) => ({
+  status: response.status,
+  body: await response.json(),
+  cookies: response.headers.getSetCookie(),
+});
+const refused = (status: number, error: string) => ({ status, body: { error }, cookies: [] });
 
 const count = async (sql: string, ...params: unknown[]) =>
   (await env.DB.prepare(sql)
@@ -323,13 +334,6 @@ describe('POST /api/demo', () => {
 });
 
 describe('the Turnstile check of POST /api/demo', () => {
-  const expectRefused = async (response: Response, status: number, error: string) => {
-    expect(response.status).toBe(status);
-    expect(await response.json()).toEqual({ error });
-    expect(response.headers.getSetCookie()).toEqual([]);
-    expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(0);
-  };
-
   it('sends siteverify the secret, the token and the visitor’s address', async () => {
     expect((await startDemo()).status).toBe(200);
 
@@ -345,7 +349,8 @@ describe('the Turnstile check of POST /api/demo', () => {
 
   it('refuses a missing or malformed token with 403 challenge_failed, without asking siteverify', async () => {
     for (const payload of ['', 'not json', 'null', '{}', '{"token":""}', '{"token":42}']) {
-      await expectRefused(await startDemo({}, {}, payload), 403, 'challenge_failed');
+      expect(await refusal(await startDemo({}, {}, payload))).toEqual(refused(403, 'challenge_failed'));
+      expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(0);
     }
     expect(siteverify).not.toHaveBeenCalled();
   });
@@ -354,7 +359,8 @@ describe('the Turnstile check of POST /api/demo', () => {
     siteverify.mockImplementation(async () =>
       Response.json({ success: false, 'error-codes': ['timeout-or-duplicate'] }),
     );
-    await expectRefused(await startDemo(), 403, 'challenge_failed');
+    expect(await refusal(await startDemo())).toEqual(refused(403, 'challenge_failed'));
+    expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(0);
   });
 
   it.each([
@@ -370,7 +376,8 @@ describe('the Turnstile check of POST /api/demo', () => {
     ],
   ])('fails closed with 503 challenge_unavailable when siteverify %s', async (_case, answer) => {
     siteverify.mockImplementation(answer);
-    await expectRefused(await startDemo(), 503, 'challenge_unavailable');
+    expect(await refusal(await startDemo())).toEqual(refused(503, 'challenge_unavailable'));
+    expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(0);
   });
 
   it('is not asked once the limiter has refused', async () => {
@@ -389,6 +396,102 @@ describe('the Turnstile check of POST /api/demo', () => {
     expect(log.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
       { msg: 'demo', event: 'challenge_failed' },
       { msg: 'demo', event: 'challenge_unavailable' },
+    ]);
+  });
+});
+
+describe('the daily limits of POST /api/demo', () => {
+  const from = (ip: string, bindings: object = {}) => startDemo(bindings, { 'cf-connecting-ip': ip });
+  const OTHER_IP = '198.51.100.9';
+
+  it('answers 429 demo_address_daily_limit once the address has used its day, and lets another address start', async () => {
+    const limits = { DEMO_ADDRESS_DAILY_LIMIT: '1' };
+    expect((await from(IP, limits)).status).toBe(200);
+
+    expect(await refusal(await from(IP, limits))).toEqual(refused(429, 'demo_address_daily_limit'));
+    expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(1);
+    expect((await from(OTHER_IP, limits)).status).toBe(200);
+  });
+
+  it('answers 503 demo_daily_limit once the day’s total is used up, whatever the address', async () => {
+    const limits = { DEMO_DAILY_LIMIT: '1' };
+    expect((await from(IP, limits)).status).toBe(200);
+
+    expect(await refusal(await from(OTHER_IP, limits))).toEqual(refused(503, 'demo_daily_limit'));
+    expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(1);
+  });
+
+  it('gives the last slot to one of two concurrent starts', async () => {
+    const limits = { DEMO_DAILY_LIMIT: '1' };
+    const responses = await Promise.all([from(IP, limits), from(OTHER_IP, limits)]);
+
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 503]);
+    expect(await count('SELECT COUNT(*) AS n FROM user')).toBe(1);
+    expect(await count('SELECT SUM(starts) AS n FROM demo_start_count')).toBe(1);
+  });
+
+  it('keeps the slot of a start whose seeding fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = {
+      getByName: () => ({
+        startDemo: async () => ({ ok: false, error: 'missing_rates' }),
+        deleteAccount: async () => {},
+      }),
+    };
+    const limits = { DEMO_ADDRESS_DAILY_LIMIT: '1' };
+    expect((await from(IP, { ...limits, LEDGER: broken })).status).toBe(500);
+
+    expect(await refusal(await from(IP, limits))).toEqual(refused(429, 'demo_address_daily_limit'));
+  });
+
+  it('counts no start that an earlier check refused', async () => {
+    siteverify.mockImplementation(async () => Response.json({ success: false }));
+    await from(IP);
+    siteverify.mockImplementation(passed);
+    await from(IP, { DEMO_MAX_LIVE: '1' });
+    expect((await from(IP, { DEMO_MAX_LIVE: '1' })).status).toBe(503);
+
+    expect(await count('SELECT SUM(starts) AS n FROM demo_start_count')).toBe(1);
+  });
+
+  it('counts the addresses of one IPv6 /64 together, and another /64 apart', async () => {
+    const limits = { DEMO_ADDRESS_DAILY_LIMIT: '1' };
+    expect((await from('2001:db8:1:2::1', limits)).status).toBe(200);
+
+    expect(await refusal(await from('2001:0DB8:0001:0002:ffff:ffff:ffff:ffff', limits))).toEqual(
+      refused(429, 'demo_address_daily_limit'),
+    );
+    expect((await from('2001:db8:1:3::1', limits)).status).toBe(200);
+  });
+
+  it('keys the per-minute limiter by the same address, and sends siteverify the full one', async () => {
+    const limit = vi.fn(async () => ({ success: true }));
+    await from('2001:db8:1:2:3:4:5:6', { DEMO_LIMITER: { limit } });
+
+    expect(limit).toHaveBeenCalledWith({ key: '2001:db8:1:2::/64' });
+    const [init] = siteverify.mock.calls[0]!;
+    expect((init.body as URLSearchParams).get('remoteip')).toBe('2001:db8:1:2:3:4:5:6');
+  });
+
+  it('stores a keyed hash of the address for the day, never the address', async () => {
+    await from(IP);
+    const { results } = await env.DB.prepare('SELECT day, address_hash, starts FROM demo_start_count').all();
+
+    const day = new Date().toISOString().slice(0, 10);
+    const dayKey = createHmac('sha256', env.BETTER_AUTH_SECRET).update(`demo-address:${day}`).digest();
+    const hash = createHmac('sha256', dayKey).update(IP).digest('hex');
+    expect(results).toEqual([{ day, address_hash: hash, starts: 1 }]);
+  });
+
+  it('logs a refusal without the address', async () => {
+    await from(IP);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await from(IP, { DEMO_ADDRESS_DAILY_LIMIT: '1' });
+    await from(OTHER_IP, { DEMO_DAILY_LIMIT: '1' });
+
+    expect(log.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+      { msg: 'demo', event: 'address_daily_limit' },
+      { msg: 'demo', event: 'daily_limit' },
     ]);
   });
 });
@@ -432,9 +535,9 @@ describe('GET /api/auth-features', () => {
   });
 });
 
-/** Row counts of every table that a user's data lives in; the currency list and the exchange rates are shared. */
+/** Row counts of every table that a user's data lives in; the other tables belong to no user. */
 async function rowCounts(): Promise<Record<string, number>> {
-  const shared = new Set(['currencies', 'exchange_rates', 'd1_migrations']);
+  const shared = new Set(['currencies', 'exchange_rates', 'demo_start_count', 'd1_migrations']);
   const { results } = await env.DB.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
   ).all<{ name: string }>();
@@ -893,6 +996,85 @@ describe('the daily sweep of demo accounts', () => {
       error.mockRestore();
       log.mockRestore();
     }
+  });
+});
+
+describe('the daily demo start counts', () => {
+  const NOW = new Date('2026-03-10T23:59:00Z');
+  const NEXT_DAY = new Date('2026-03-11T00:00:00Z');
+  const rows = async () =>
+    (
+      await env.DB.prepare('SELECT day, address_hash, starts FROM demo_start_count ORDER BY day').all<{
+        day: string;
+        address_hash: string;
+        starts: number;
+      }>()
+    ).results;
+
+  it('starts again on a new UTC day, under another hash, and deletes the earlier day', async () => {
+    const limits = { ...env, DEMO_ADDRESS_DAILY_LIMIT: '1' };
+    expect(await recordDemoStart(limits, IP, NOW)).toBe('recorded');
+    const [first] = await rows();
+    expect(await recordDemoStart(limits, IP, NOW)).toBe('address_limit');
+
+    expect(await recordDemoStart(limits, IP, NEXT_DAY)).toBe('recorded');
+
+    const after = await rows();
+    expect(after.map(({ day, starts }) => [day, starts])).toEqual([['2026-03-11', 1]]);
+    expect(after[0]!.address_hash).not.toBe(first!.address_hash);
+  });
+
+  it('is cleared of earlier days by the daily maintenance run, which keeps today’s', async () => {
+    vi.mocked(globalThis.fetch).mockImplementation(async () => new Response(null, { status: 500 }));
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const today = new Date().toISOString().slice(0, 10);
+    await env.DB.prepare(
+      "INSERT INTO demo_start_count (day, address_hash, starts) VALUES ('2026-01-01', 'a', 1), ('2026-01-02', 'b', 2), (?, 'c', 3)",
+    )
+      .bind(today)
+      .run();
+
+    const ctx = createExecutionContext();
+    await worker.scheduled(createScheduledController(), env, ctx);
+    await waitOnExecutionContext(ctx);
+
+    expect((await rows()).map((r) => r.day)).toEqual([today]);
+  });
+
+  it.each([undefined, '', '0', '-1', '2.5', 'many'])(
+    'allows 10 starts per address for a limit of %j',
+    async (value) => {
+      const limits = { ...env, DEMO_ADDRESS_DAILY_LIMIT: value };
+      for (let n = 0; n < 10; n++) expect(await recordDemoStart(limits, IP, NOW)).toBe('recorded');
+      expect(await recordDemoStart(limits, IP, NOW)).toBe('address_limit');
+    },
+  );
+
+  it.each([undefined, '0', 'many'])('allows 300 starts a day for a limit of %j', async (value) => {
+    await env.DB.prepare(
+      "INSERT INTO demo_start_count (day, address_hash, starts) VALUES ('2026-03-10', 'others', 299)",
+    ).run();
+    const limits = { ...env, DEMO_DAILY_LIMIT: value };
+
+    expect(await recordDemoStart(limits, IP, NOW)).toBe('recorded');
+    expect(await recordDemoStart(limits, '198.51.100.9', NOW)).toBe('daily_limit');
+  });
+});
+
+describe('demoAddressKey', () => {
+  it.each([
+    ['203.0.113.7', '203.0.113.7'],
+    ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2::/64'],
+    ['2001:DB8:0001:0002::', '2001:db8:1:2::/64'],
+    ['2001:db8::1', '2001:db8:0:0::/64'],
+    ['::1', '0:0:0:0::/64'],
+    ['::ffff:203.0.113.7', '203.0.113.7'],
+    ['::ffff:cb00:7107', '203.0.113.7'],
+    ['64:ff9b::203.0.113.7', '64:ff9b:0:0::/64'],
+    [undefined, 'unknown'],
+  ])('reads %s as %s', (address, key) => {
+    expect(demoAddressKey(address)).toBe(key);
   });
 });
 

@@ -12,6 +12,8 @@ DEMO_ENABLED=true
 # they always pass, for local runs and CI only. A deployed Worker gets the real widget's keys with `wrangler secret put`.
 TURNSTILE_SITE_KEY=1x00000000000000000000AA
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+# Demo starts per address and UTC day (default 10), raised so repeated local and e2e runs from one address keep working.
+DEMO_ADDRESS_DAILY_LIMIT=1000
 
 # Optional: each feature switches on only when its values are set (see README, "Email and social sign-in").
 # RESEND_API_KEY=
