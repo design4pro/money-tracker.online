@@ -113,3 +113,14 @@ export function listedAsCrossCurrency(legs: TransactionDto[]): boolean {
   const to = legs.find((leg) => leg.type === 'income');
   return Boolean(from && to && from.currencyCode !== to.currencyCode);
 }
+
+/** Why the two ticked rows cannot be linked as a transfer, or null when they can. The API checks the same again. */
+export function linkRefusal([first, second]: [TransactionDto, TransactionDto]): string | null {
+  const rows = [first, second];
+  if (first.type === second.type) return 'Pick one expense and one income';
+  if (first.accountId === second.accountId) return 'Pick transactions on two different accounts';
+  if (rows.some((row) => row.isPlanned)) return 'Planned transactions cannot be linked';
+  if (rows.some((row) => row.splits.length > 0)) return 'Split transactions cannot be linked';
+  if (rows.some((row) => row.transferId)) return 'One of them is already a transfer';
+  return null;
+}

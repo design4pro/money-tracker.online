@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { api, at, createAccount, signUpByApi } from './api';
+import { api, at, createAccount, createTransaction, signUpByApi } from './api';
 import { gotoHydrated, navigateTo, openDialog, rowAction } from './helpers';
 
 /**
@@ -98,6 +98,47 @@ test('a transfer is edited as a pair', async ({ page }) => {
 
   await expect(page.getByRole('row', { name: /Transfer Emergency fund Wallet −USD\s45\.00/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Transfer Emergency fund Savings \+USD\s45\.00/ })).toBeVisible();
+  await expectBalances(page, '55\\.00', '45\\.00');
+});
+
+test('saving only the amount of a linked transfer keeps each leg its own date and note', async ({ page }) => {
+  await signUpByApi(page);
+  const client = api(page);
+  const walletId = await createAccount(client, 'Wallet', '100');
+  const savingsId = await createAccount(client, 'Savings', '0');
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const [sentDay, receivedDay] = [daysAgo(5), daysAgo(2)];
+  const [sentOn, receivedOn] = [at(sentDay), at(receivedDay)];
+  const sent = await createTransaction(client, { accountId: walletId, amount: '30', note: 'Sent', day: sentDay });
+  const received = await createTransaction(client, {
+    accountId: savingsId,
+    amount: '30',
+    type: 'income',
+    note: 'Arrived',
+    day: receivedDay,
+  });
+  await client.send('POST', '/api/transfers/link', { expenseId: sent, incomeId: received });
+  await gotoHydrated(page, '/transactions');
+
+  // The transfer reads as its source leg: the sent date and note.
+  const dialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Edit transfer Sent' }).first(),
+    'Edit transfer',
+  );
+  await expect(dialog.getByLabel('Transfer note')).toHaveValue('Sent');
+  await expect(dialog.getByLabel('Transfer date')).toHaveValue(sentDay);
+  await dialog.getByLabel('Amount sent').fill('45');
+  await dialog.getByRole('button', { name: 'Save transfer' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(page.getByRole('row', { name: /Transfer Sent Wallet −USD\s45\.00/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Transfer Arrived Savings \+USD\s45\.00/ })).toBeVisible();
+  const { items } = await client.get<{ items: { id: string; time: string; note: string | null }[] }>(
+    '/api/transactions',
+  );
+  expect(items.find((item) => item.id === sent)).toMatchObject({ time: sentOn, note: 'Sent' });
+  expect(items.find((item) => item.id === received)).toMatchObject({ time: receivedOn, note: 'Arrived' });
   await expectBalances(page, '55\\.00', '45\\.00');
 });
 
@@ -333,4 +374,109 @@ test('a delete dialog titled by a long note without spaces stays inside the dial
     await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(confirm).toBeHidden();
   }
+});
+
+/**
+ * Signs up with Wallet (100) and Savings (0), records the expense "Sent" from Wallet and the `second` transaction
+ * "Arrived", then ticks both on Transactions.
+ */
+async function tickPair(page: Page, second: { account: 'Wallet' | 'Savings'; type: 'income' | 'expense' }) {
+  await signUpByApi(page);
+  const client = api(page);
+  const ids = {
+    Wallet: await createAccount(client, 'Wallet', '100'),
+    Savings: await createAccount(client, 'Savings', '0'),
+  };
+  await createTransaction(client, { accountId: ids.Wallet, amount: '30', note: 'Sent' });
+  await createTransaction(client, { accountId: ids[second.account], amount: '30', type: second.type, note: 'Arrived' });
+  await gotoHydrated(page, '/transactions');
+  await page.getByRole('checkbox', { name: 'Select transaction Sent' }).check();
+  await page.getByRole('checkbox', { name: 'Select transaction Arrived' }).check();
+}
+
+/** The two ordinary transactions an unlinked "Rainy day" transfer comes back as: with checkboxes of their own. */
+async function expectUnlinked(page: Page) {
+  await expect(page.getByRole('checkbox', { name: 'Select transaction Rainy day' })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Edit transfer Rainy day' })).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /Rainy day Wallet −USD\s30\.00/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Rainy day Savings \+USD\s30\.00/ })).toBeVisible();
+}
+
+test('a ticked expense and income on two accounts are linked as a transfer', async ({ page }) => {
+  await tickPair(page, { account: 'Savings', type: 'income' });
+  const bar = page.getByRole('group', { name: 'Actions for selected transactions' });
+
+  // The keyboard reaches the action.
+  const link = bar.getByRole('button', { name: 'Link as transfer' });
+  await link.focus();
+  await expect(link).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(bar.getByRole('status')).toHaveText('Linked as a transfer.');
+  await expect(page.getByRole('row', { name: /Transfer Sent Wallet −USD\s30\.00/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Transfer Arrived Savings \+USD\s30\.00/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /Select transaction/ })).toHaveCount(0);
+  await expect(bar.getByText(/selected/)).toHaveCount(0);
+  await expectBalances(page, '70\\.00', '30\\.00');
+});
+
+test('two ticked expenses cannot be linked, and the bar says why', async ({ page }) => {
+  await tickPair(page, { account: 'Savings', type: 'expense' });
+  const link = page.getByRole('button', { name: 'Link as transfer' });
+  await expect(link).toBeDisabled();
+  await expect(link).toHaveAccessibleDescription('Pick one expense and one income');
+  await expect(page.getByText('Pick one expense and one income')).toBeVisible();
+});
+
+test('a transfer is unlinked from its row actions after a confirmation', async ({ page }) => {
+  await setUpTransfer(page);
+  const confirm = page.getByRole('dialog', { name: 'Unlink this transfer?' });
+
+  await rowAction(page, 'transfer Rainy day', 'Unlink');
+  await expect(confirm).toContainText('each with its own amount, date and note');
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  await expect(page.getByRole('button', { name: 'More actions for transfer Rainy day' }).first()).toBeFocused();
+
+  await rowAction(page, 'transfer Rainy day', 'Unlink');
+  await confirm.getByRole('button', { name: 'Unlink transfer' }).click();
+  await expect(confirm).toBeHidden();
+  await expectUnlinked(page);
+  await expectBalances(page, '70\\.00', '30\\.00');
+});
+
+test('a transfer is unlinked from its edit dialog', async ({ page }) => {
+  await setUpTransfer(page);
+  const dialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Edit transfer Rainy day' }).first(),
+    'Edit transfer',
+  );
+  const confirm = page.getByRole('dialog', { name: 'Unlink this transfer?' });
+  const unlink = dialog.getByRole('button', { name: 'Unlink', exact: true });
+
+  // Escape closes only the confirmation, and focus goes back to the button that opened it.
+  await unlink.focus();
+  await page.keyboard.press('Enter');
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  await expect(unlink).toBeFocused();
+
+  await unlink.click();
+  await confirm.getByRole('button', { name: 'Unlink transfer' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(dialog).toBeHidden();
+  await expectUnlinked(page);
+});
+
+test('a transfer trashed elsewhere cannot be unlinked, and the confirmation says why', async ({ page }) => {
+  await setUpTransfer(page);
+  const { items } = await api(page).get<{ items: { transferId: string }[] }>('/api/transactions');
+  await api(page).send('POST', `/api/transfers/${items[0]!.transferId}/trash`);
+
+  await rowAction(page, 'transfer Rainy day', 'Unlink');
+  const confirm = page.getByRole('dialog', { name: 'Unlink this transfer?' });
+  await confirm.getByRole('button', { name: 'Unlink transfer' }).click();
+  await expect(confirm.getByRole('alert')).toContainText('restore it first');
 });

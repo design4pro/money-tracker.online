@@ -4,13 +4,12 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
-import { isValidDay, RECURRENCE_UNITS, type RecurringPaymentDto } from '@mt/shared';
+import { isValidDay, RECURRENCE_UNITS } from '@mt/shared';
 
 import type { AppEnv } from '../env';
-import { getDb, type Db } from '../lib/db';
+import { getDb } from '../lib/db';
 import { assertOwnCategory } from '../lib/ownership';
-import { advance } from '../lib/recurring';
-import { refConverter } from '../lib/ref-amount';
+import { toRecurringDtos } from '../lib/recurring-dto';
 import { moneyString, validate } from '../lib/validation';
 
 /** Longest step a rule may take, so a typo cannot push the next date out of range. */
@@ -51,48 +50,6 @@ const patchBody = z
 
 const notFound = { error: 'NotFoundError' } as const;
 
-type Row = typeof schema.recurringPayments.$inferSelect;
-const toDto = (row: Row, refAmount: string | null): RecurringPaymentDto => ({
-  id: row.id,
-  name: row.name,
-  accountId: row.accountId,
-  categoryId: row.categoryId,
-  type: row.type,
-  amount: row.amount,
-  refAmount,
-  note: row.note,
-  unit: row.unit,
-  interval: row.interval,
-  startDate: row.startDate,
-  endDate: row.endDate,
-  nextDate: row.nextDate,
-  autoRecord: row.autoRecord,
-  status: row.status,
-});
-
-/**
- * The rules as DTOs, each with its amount in the base currency at the newest rate stored on or before now. One
- * converter serves the whole list, so each currency's rate is looked up once.
- */
-async function toDtos(db: Db, userId: string, isDemo: boolean, rows: Row[]): Promise<RecurringPaymentDto[]> {
-  if (rows.length === 0) return [];
-  const a = schema.accounts;
-  const [converter, accounts] = await Promise.all([
-    refConverter(db, userId, isDemo),
-    db.select({ id: a.id, currencyCode: a.currencyCode }).from(a).where(eq(a.userId, userId)),
-  ]);
-  const currencyOf = new Map(accounts.map((account) => [account.id, account.currencyCode]));
-  const time = new Date();
-  return Promise.all(
-    rows.map(async (row) => {
-      const currencyCode = currencyOf.get(row.accountId);
-      const refAmount =
-        currencyCode === undefined ? null : await converter.convert({ currencyCode, amount: row.amount, time });
-      return toDto(row, refAmount);
-    }),
-  );
-}
-
 export const recurringRoute = new Hono<AppEnv>()
   /** Rules by next date, those that have ended last. */
   .get('/recurring', async (c) => {
@@ -103,7 +60,7 @@ export const recurringRoute = new Hono<AppEnv>()
       .from(t)
       .where(eq(t.userId, c.get('userId')))
       .orderBy(sql`${t.nextDate} IS NULL`, asc(t.nextDate), asc(t.name), asc(t.id));
-    return c.json(await toDtos(db, c.get('userId'), c.get('isDemo'), rows));
+    return c.json(await toRecurringDtos(db, c.get('userId'), c.get('isDemo'), rows));
   })
   .post('/recurring', validate('json', createBody), async (c) => {
     const db = getDb(c.env.DB);
@@ -120,41 +77,19 @@ export const recurringRoute = new Hono<AppEnv>()
       .insert(schema.recurringPayments)
       .values({ ...body, userId, nextDate: body.startDate })
       .returning();
-    const [dto] = await toDtos(db, userId, c.get('isDemo'), [row!]);
+    const [dto] = await toRecurringDtos(db, userId, c.get('isDemo'), [row!]);
     return c.json(dto!, 201);
   })
   .patch('/recurring/:id', validate('json', patchBody), async (c) => {
-    const db = getDb(c.env.DB);
     const userId = c.get('userId');
-    const t = schema.recurringPayments;
-    const body = c.req.valid('json');
-    const [current] = await db
-      .select()
-      .from(t)
-      .where(and(eq(t.id, c.req.param('id')), eq(t.userId, userId)));
-    if (!current) return c.json(notFound, 404);
-    if (body.categoryId) await assertOwnCategory(db, userId, body.categoryId);
-    if (body.endDate && body.endDate < current.startDate) {
-      return c.json({ error: 'ValidationError', message: 'endDate must not be before startDate' }, 422);
-    }
-    // A new end date can end the rule early; it never revives a rule that already ended.
-    const endDate = body.endDate === undefined ? current.endDate : body.endDate;
-    const nextDate = current.nextDate && endDate && current.nextDate > endDate ? null : current.nextDate;
-    const [row] = await db
-      .update(t)
-      .set({ ...body, nextDate })
-      .where(eq(t.id, current.id))
-      .returning();
-    const [dto] = await toDtos(db, userId, c.get('isDemo'), [row!]);
+    const row = await c.env.LEDGER.getByName(userId).updateRecurring(c.req.param('id'), c.req.valid('json'));
+    const [dto] = await toRecurringDtos(getDb(c.env.DB), userId, c.get('isDemo'), [row]);
     return c.json(dto!);
   })
+  /** Deletes the rule; its transactions stay, no longer marked as paying it. */
   .delete('/recurring/:id', async (c) => {
-    const t = schema.recurringPayments;
-    const deleted = await getDb(c.env.DB)
-      .delete(t)
-      .where(and(eq(t.id, c.req.param('id')), eq(t.userId, c.get('userId'))))
-      .returning({ id: t.id });
-    return deleted.length ? c.body(null, 204) : c.json(notFound, 404);
+    await c.env.LEDGER.getByName(c.get('userId')).deleteRecurring(c.req.param('id'));
+    return c.body(null, 204);
   })
   /** Records the next occurrence now, whenever it falls, and moves on to the one after. */
   .post('/recurring/:id/record', async (c) => {
@@ -171,21 +106,9 @@ export const recurringRoute = new Hono<AppEnv>()
   })
   /** Moves past the next occurrence without recording it. */
   .post('/recurring/:id/skip', async (c) => {
-    const db = getDb(c.env.DB);
-    const t = schema.recurringPayments;
-    const [rule] = await db
-      .select()
-      .from(t)
-      .where(and(eq(t.id, c.req.param('id')), eq(t.userId, c.get('userId'))));
-    if (!rule) return c.json(notFound, 404);
-    if (!rule.nextDate) return c.json({ error: 'nothing_to_record' }, 409);
-    // Guarded by the date that was read, so a record or skip that raced this one is not skipped over as well.
-    const [row] = await db
-      .update(t)
-      .set({ nextDate: advance(rule, rule.nextDate) })
-      .where(and(eq(t.id, rule.id), eq(t.nextDate, rule.nextDate)))
-      .returning();
-    if (!row) return c.json({ error: 'ConcurrencyError' }, 409);
-    const [dto] = await toDtos(db, c.get('userId'), c.get('isDemo'), [row]);
+    const userId = c.get('userId');
+    const result = await c.env.LEDGER.getByName(userId).skipRecurring(c.req.param('id'));
+    if (!result.ok) return c.json({ error: result.error }, 409);
+    const [dto] = await toRecurringDtos(getDb(c.env.DB), userId, c.get('isDemo'), [result.rule]);
     return c.json(dto!);
   });

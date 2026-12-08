@@ -100,6 +100,35 @@ test('selected transactions get a note, lose it and are excluded from statistics
   expect(legs.every((t) => !t.excludeFromStats)).toBe(true);
 });
 
+test('a bulk result is announced once the list shows it, so rows ticked next stay ticked', async ({ page }) => {
+  await seed(page, [
+    ['10', 'Alpha'],
+    ['20', 'Beta'],
+  ]);
+  await openTransactions(page);
+  await expect(page.getByRole('row', { name: /Alpha/ })).toBeVisible();
+
+  const actions = page.getByRole('group', { name: 'Actions for selected transactions' });
+  const selectAll = page.getByRole('checkbox', { name: 'Select all transactions on this page' });
+  const excluded = page.getByRole('row', { name: /Excluded from statistics/ });
+
+  // A slow reload of the page data, which arrives after the update itself.
+  await page.route('**/_serverFn/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.fallback();
+  });
+  await selectAll.check();
+  await actions.getByRole('button', { name: 'Exclude from statistics' }).click();
+  await expect(actions.getByRole('status')).toHaveText('2 changed.');
+  // Read once, without retrying: when the result is announced the rows already show it.
+  expect.soft(await excluded.count()).toBe(2);
+
+  // Rows ticked after the announcement stay ticked: no reload lands later and clears them.
+  await selectAll.check();
+  await expect(excluded).toHaveCount(2);
+  await expect(actions.getByText('2 selected')).toBeVisible();
+});
+
 test('selected transactions are moved to the trash together', async ({ page }) => {
   await seed(page, [
     ['10', 'Alpha'],

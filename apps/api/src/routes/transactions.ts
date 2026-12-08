@@ -64,6 +64,11 @@ const transferBody = z.object({
   note: z.string().max(2048).nullish(),
 });
 
+const linkTransferBody = z.object({
+  expenseId: z.string().min(1),
+  incomeId: z.string().min(1),
+});
+
 const listQuery = z.object({
   accountId: z.string().optional(),
   /** Only the trash when `true`; trashed rows are hidden otherwise. */
@@ -108,7 +113,7 @@ async function tagIdsByTransaction(db: Db, ids: string[]): Promise<Map<string, s
   return result;
 }
 
-/** The row as the list returns it, tags included, so a save answers with what a reload would show. */
+/** The row as the list returns it, tags and splits included, so a save answers with what a reload would show. */
 async function readTransactionDto(db: Db, userId: string, id: string) {
   const t = schema.transactions;
   const [row] = await db
@@ -116,7 +121,8 @@ async function readTransactionDto(db: Db, userId: string, id: string) {
     .from(t)
     .where(and(eq(t.id, id), eq(t.userId, userId)));
   if (!row) throw new NotFoundError(`transaction ${id}`);
-  return { ...row, tagIds: (await tagIdsByTransaction(db, [id])).get(id) ?? [] };
+  const [tagIds, splits] = await Promise.all([tagIdsByTransaction(db, [id]), splitsByTransaction(db, [id])]);
+  return { ...row, tagIds: tagIds.get(id) ?? [], splits: splits.get(id) ?? [] };
 }
 
 /** Escapes `%`, `_` and the escape character so user text matches literally in a LIKE pattern. */
@@ -320,6 +326,23 @@ export const transactionsRoute = new Hono<AppEnv>()
   .post('/transfers', validate('json', transferBody), async (c) => {
     const result = await c.env.LEDGER.getByName(c.get('userId')).createTransfer(c.req.valid('json'));
     return c.json(result, 201);
+  })
+  /** Makes an existing expense and income on two accounts the legs of one transfer; answers the transfer. */
+  .post('/transfers/link', validate('json', linkTransferBody), async (c) => {
+    const userId = c.get('userId');
+    const { transferId } = await c.env.LEDGER.getByName(userId).linkTransfer(c.req.valid('json'));
+    return c.json(await readTransferDto(getDb(c.env.DB), userId, transferId));
+  })
+  /** Turns a transfer that is not in the trash back into an ordinary expense and income; answers both. */
+  .post('/transfers/:transferId/unlink', async (c) => {
+    const userId = c.get('userId');
+    const { expenseId, incomeId } = await c.env.LEDGER.getByName(userId).unlinkTransfer(c.req.param('transferId'));
+    const db = getDb(c.env.DB);
+    const [expense, income] = await Promise.all([
+      readTransactionDto(db, userId, expenseId),
+      readTransactionDto(db, userId, incomeId),
+    ]);
+    return c.json({ expense, income });
   })
   .get('/transfers/:transferId', async (c) => {
     return c.json(await readTransferDto(getDb(c.env.DB), c.get('userId'), c.req.param('transferId')));

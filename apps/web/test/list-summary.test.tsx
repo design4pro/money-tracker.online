@@ -79,6 +79,8 @@ describe('summaryOfSelected', () => {
     tagIds: [],
     splits: [],
     payeeId: null,
+    recurringId: null,
+    occurrenceDate: null,
     ...over,
   });
   const category = (id: string, parentId: string | null = null): CategoryDto => ({

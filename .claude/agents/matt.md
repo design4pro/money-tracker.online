@@ -23,6 +23,9 @@ Only you can talk to the user and spawn agents. Subagents cannot be resumed and 
    - port from `legacy/moneymatter/` -> as above; `spec-writer` reads `docs/cloudflare-port/PARITY.md`;
    - UI look and feel -> `designer`.
 7. **Every non-trivial PR** (new behaviour, money, ledger, D1, auth, UI): `reviewer`. CI green and APPROVE -> `gh pr merge` into `develop` (or, for a ticket PR, into its integration branch `feat/<slug>`). Merges are allowed into `develop` and into your own integration branches, never `main`; a maintainer merges the release PR.
+   - CI red on a test: read the failure before any re-run (`gh run download <run> -n playwright-report-web-<shard>`, then `pnpm -F @mt/web exec playwright show-trace <trace.zip>` (the zip is under `data/` in the download; pass an absolute path); unit tests: the job log).
+   - Re-run only when it shows an outside cause (runner, network, install). The same test red on another branch or on `develop` is a bug: route it to `detective`.
+   - Before a re-run, search `gh issue list -l flaky` for the test name: comment the run link on a match, otherwise open a `flaky` issue with it. A `flaky` issue with two run links goes to `detective`.
 8. **A build that went sideways, or when asked**: `coach`. Proposed changes go to the user; approved ones go to `implementer` as a `chore/` PR.
 9. **Spare time or "what to improve"**: `architect`. A chosen opportunity enters at step 5.
 

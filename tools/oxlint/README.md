@@ -6,19 +6,20 @@ only in prompts.
 
 ## Rules
 
-Sources are lesson IDs from `docs/agents/LEARNINGS.md` and `LEARNINGS-archive.md`. A rule without a lesson ID names its
-source instead; the improver PR can give it an ID.
+The Source column names the repo rule or the review lesson behind each rule. IDs such as `tester/direct-worker-fetch`
+are labels that the lint messages repeat.
 
-| Rule                                                         | Where                                                      | Source                                                                                            |
-| ------------------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `no-restricted-imports`, pattern `**/legacy/**`, `legacy/**` | whole repo                                                 | repo rule, `CLAUDE.md` legacy section: `legacy/moneymatter/` is read-only                         |
-| `no-restricted-imports`, `SELF` from `cloudflare:test`       | `apps/api/test/**`, except `health.test.ts`, `api.test.ts` | `tester/direct-worker-fetch`: call the Worker through `fetchWorker` in `apps/api/test/helpers.ts` |
-| `mt/money-no-float` (`src/money-no-float.ts`)                | files that import `big.js`, not tests                      | repo rule, `CLAUDE.md` money section: TEXT decimals handled with big.js                           |
-| `mt/no-error-text-parsing` (`src/no-error-text-parsing.ts`)  | `apps/web/src/**`, not tests                               | `implementer/api-error-codes`                                                                     |
+| Rule                                                          | Where                                                      | Source                                                                                            |
+| ------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `no-restricted-imports`, pattern `**/legacy/**`, `legacy/**`  | whole repo                                                 | repo rule, `CLAUDE.md` legacy section: `legacy/moneymatter/` is read-only                         |
+| `no-restricted-imports`, `SELF` from `cloudflare:test`        | `apps/api/test/**`, except `health.test.ts`, `api.test.ts` | `tester/direct-worker-fetch`: call the Worker through `fetchWorker` in `apps/api/test/helpers.ts` |
+| `mt/money-no-float` (`src/money-no-float.ts`)                 | files that import `big.js`, not tests                      | repo rule, `CLAUDE.md` money section: TEXT decimals handled with big.js                           |
+| `mt/no-error-text-parsing` (`src/no-error-text-parsing.ts`)   | `apps/web/src/**`, not tests                               | `implementer/api-error-codes`                                                                     |
+| `mt/router-invalidate-sync` (`src/router-invalidate-sync.ts`) | `apps/web/src/**`, not tests                               | `await router.invalidate()` returned before fresh data on the transactions page                   |
 
-The case tables of both custom rules (what to catch, what to ignore) are the RuleTester suites in `test/`, following
+The case tables of the custom rules (what to catch, what to ignore) are the RuleTester suites in `test/`, following
 `tester/static-guard-cases`. Known gaps, by design: `import * as t from 'cloudflare:test'` then `t.SELF`; `.map(Number)`;
-Big's own `.toNumber()`; `parseInt`; `String(e.message).includes(…)`; message text stored under another name. `no-error-text-parsing` also flags `===`/`!==`/`==`/`!=` against `.message` and `switch (e.message)`, except against `null`/`undefined`; `money-no-float` also sees `globalThis`/`window`/`self` calls, `new Number()`, and big.js loaded by `require`, `import()` or `import =`.
+Big's own `.toNumber()`; `parseInt`; `router.invalidate(options)` with a variable, `router['invalidate']()` and a router under another name; `String(e.message).includes(…)`; message text stored under another name. `no-error-text-parsing` also flags `===`/`!==`/`==`/`!=` against `.message` and `switch (e.message)`, except against `null`/`undefined`; `money-no-float` also sees `globalThis`/`window`/`self` calls, `new Number()`, and big.js loaded by `require`, `import()` or `import =`.
 
 ## Config choices
 
@@ -49,7 +50,7 @@ A disable that no longer matches a problem fails the run: remove it with the cod
    and the code stays erasable TypeScript (no enums or parameter properties): Node strips the types when oxlint loads the plugin.
 4. Enable it in `oxlint.config.mts`, scoped with `overrides` if it is path-specific, and add a fixture to
    `test/config.test.ts` for the scope (fires where it should, stays quiet where it should not).
-5. Add its row to the table above with the lesson ID, then run `pnpm lint` and fix or disable every hit with a reason.
+5. Add its row to the table above with its source, then run `pnpm lint` and fix or disable every hit with a reason.
 
 ## Version
 

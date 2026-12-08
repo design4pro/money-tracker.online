@@ -12,6 +12,8 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 These labels sit alongside the repo's existing `type:`, `status:` and `priority:` labels and do not replace them.
 
+The `flaky` label marks a test that has failed intermittently. Each issue names one test and collects the links of the CI runs where it failed; with two run links it goes to `detective`.
+
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.

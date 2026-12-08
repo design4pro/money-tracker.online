@@ -14,7 +14,7 @@ function PayeesPage() {
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold">Payees</h1>
-      <PayeesPanel payees={payees} onChanged={() => router.invalidate()} />
+      <PayeesPanel payees={payees} onChanged={() => router.invalidate({ sync: true })} />
     </>
   );
 }
