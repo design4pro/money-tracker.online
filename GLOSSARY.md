@@ -290,10 +290,11 @@ _Avoid_: Account, login account (an **Account** is a place where money is kept),
 
 **Passkey**:
 A sign-in method kept by the user's device or password manager and unlocked with the device's fingerprint, face or
-PIN, so no password is typed. A user can have several, one per device or manager. Each has a name the user can
-change, which starts as the browser and device it was added on, such as "Chrome on Mac". A passkey works only at the
-address of the app it was added at: one added on staging does not work in production, and one made for another copy
-of the app does not work here.
+PIN every time, so no password is typed. A user can have several, one per device or manager. Each has a name the user
+can change, which starts as the browser and device it was added on, such as "Chrome on Mac". A passkey works only at
+the address of the app it was added at: one added on staging does not work in production, and one made for another
+copy of the app does not work here. Removing a passkey in the app stops it working but leaves it on the device until
+the user deletes it there.
 _Avoid_: Security key (one kind of device that can hold a passkey), WebAuthn credential (in user-facing text)
 
 **Recent sign-in**:

@@ -116,6 +116,27 @@ Missing | P2 / S | Better Auth plugin").
 8. No banner nudging users to add a passkey. (auto-accepted)
 9. Password change, the active sessions list, and Google or GitHub connect and disconnect stay out of this task. They
    are separate rows in `docs/cloudflare-port/PARITY.md` section 1. Accepted by the user.
+10. When the user's sign-in is not a **recent sign-in** (`403 SESSION_NOT_FRESH`), "Add passkey" opens a dialog that
+    explains why and offers "Sign in again", which signs out and sends the user to `/login?redirect=/settings/sign-in`.
+    Accepted by the user.
+11. Renaming and removing a passkey need only a signed-in user (no recent sign-in); removing asks for confirmation in
+    a dialog. Accepted by the user.
+12. No email notice when a passkey is removed. Accepted by the user.
+13. The added-passkey notice names the passkey and the time it was added, says what to do if the user did not add it
+    (remove it and reset the password), and links to the Sign-in page. Accepted by the user.
+14. Resetting a password signs out every session of that user (`emailAndPassword.revokeSessionsOnPasswordReset:
+    true`), so someone who added a passkey from a stolen session loses that session. Accepted by the user.
+15. Passkeys must verify the user, by fingerprint, face or PIN (`authenticatorSelection.userVerification:
+    'required'`, which sign-in then checks too). Accepted by the user.
+16. The remove dialog tells the user to also delete the passkey from their device or password manager; the WebAuthn
+    Signal API is not used. Accepted by the user.
+17. No limit on the number of passkeys per user. (auto-accepted)
+18. No "last used" badge on the sign-in screen. Accepted by the user.
+19. The Sign-in page shows passkeys only in this task; the other sign-in methods come with their own PARITY rows.
+    (auto-accepted)
+20. Passkey sign-in works for a user whose email is not verified (a user who added a passkey before mail was turned
+    on); Better Auth's passkey sign-in does not check `emailVerified`, and nothing is added to make it. Accepted by the
+    user.
 
 ## Rejected options
 
@@ -126,6 +147,18 @@ Missing | P2 / S | Better Auth plugin").
 - Button only, without autofill, as upstream. (decision 3)
 - Passkeys on a page that also carries password change, sessions and linking in this task. (decisions 4 and 9)
 - A recovery-method banner as upstream. (decision 8)
+- A password prompt in place before adding a passkey, instead of signing in again: users with only Google or GitHub
+  have no password to type. (decision 10)
+- A recent sign-in for rename and remove: neither adds a way in. (decision 11)
+- An email notice on removal: removing a passkey cannot let anyone in. (decision 12)
+- Keeping other sessions on password reset (Better Auth's default). (decision 14)
+- `userVerification: 'preferred'` (the plugin's default): a security key without a PIN would sign in on possession
+  alone. (decision 15)
+- The WebAuthn Signal API to remove the passkey from the device: support is partial across browsers and password
+  managers. (decision 16)
+- A cap on passkeys per user. (decision 17)
+- A "last used" badge as upstream. (decision 18)
+- Refusing passkey sign-in until the email is verified. (decision 20)
 
 ## Rounds asked
 
@@ -158,3 +191,23 @@ Answers: "accept all" for 1, 2, 3, 4, 6, 7, 9; 5 and 8 (auto-accepted).
 9. No "last used" badge on the sign-in screen.
 10. The Sign-in page shows passkeys only in this task.
 11. Passkey sign-in works for a user whose email is unverified, when mail was turned on after they added it.
+
+Answers: "accept all" for 1, 2, 3, 4, 5, 6, 7, 9, 11; 8 and 10 (auto-accepted). Recorded as decisions 10 to 20.
+
+## Status
+
+Frontier empty (2026-12-08). Ready for `spec-writer`.
+
+### Shared language
+
+**Sign-in method**, **Passkey** and **Recent sign-in** in `GLOSSARY.md`; the Settings page is "Sign-in". User-facing
+text never says "WebAuthn credential" or "fresh session".
+
+### Left to the implementer
+
+- The hook that sends the added-passkey notice (a Better Auth `hooks.after` on the registration path, or the
+  equivalent), and the notice's wording within decision 13.
+- Error and cancel handling for the passkey button and the autofill suggestion, keeping `?redirect=`.
+- Checking `@simplewebauthn/server` under Workers with `nodejs_compat`, and e2e with Playwright's virtual
+  authenticator.
+- Updating the Passkeys row of `docs/cloudflare-port/PARITY.md` when the work lands.
