@@ -364,8 +364,14 @@ const changeToEur = { method: 'PUT', body: JSON.stringify({ baseCurrencyCode: 'E
 describe('demo removal by the LedgerDO alarm', () => {
   it('removes every D1 row of the user, the sessions, and the object storage and alarm', async () => {
     const { stub, userId } = await demoUser();
+    // A demo cannot register a passkey; the row stands for any passkey of the removed user.
+    await env.DB.prepare(
+      "INSERT INTO passkey (id, public_key, user_id, credential_id, counter, device_type, backed_up) VALUES ('pk1', 'key', ?, 'cred', 0, 'singleDevice', 0)",
+    )
+      .bind(userId)
+      .run();
     const before = await rowCounts();
-    expect(before).toMatchObject({ user: 1, session: 1 });
+    expect(before).toMatchObject({ user: 1, session: 1, passkey: 1 });
     expect(before.transactions).toBeGreaterThan(100);
     expect(before.accounts).toBe(4);
 

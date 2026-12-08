@@ -123,7 +123,7 @@ export async function deleteUserData(db: Db, userId: string, email: string): Pro
     db.delete(s.userCurrencies).where(eq(s.userCurrencies.userId, userId)),
     db.delete(s.userSettings).where(eq(s.userSettings.userId, userId)),
     db.delete(s.verification).where(eq(s.verification.identifier, email)),
-    // Sessions and linked login accounts go with the user (cascade).
+    // Sessions, linked login accounts and passkeys go with the user (cascade).
     db.delete(s.user).where(eq(s.user.id, userId)),
   ]);
 }
