@@ -19,7 +19,6 @@ export function VerifyEmail(props: ActionEmailProps) {
 
 /** Sample data for `pnpm email:dev`. */
 VerifyEmail.PreviewProps = {
-  name: 'Ada',
   url: 'https://app.example.com/api/auth/verify-email/token',
   logoUrl: '/static/email-mark.png',
   expiresInMinutes: 60,

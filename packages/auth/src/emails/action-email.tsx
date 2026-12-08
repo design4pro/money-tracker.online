@@ -3,9 +3,11 @@ import { Button, Heading, Link, Text } from '@react-email/components';
 import { EmailLayout } from './layout';
 import { color, font } from './tokens';
 
+/**
+ * No account name: it is free text of any length, and the verification mail goes to an address nobody has confirmed yet.
+ * The greeting is therefore the nameless one.
+ */
 export interface ActionEmailProps {
-  /** First name or display name; the greeting is left out when it is empty. */
-  name?: string;
   /** The link the message is about. */
   url: string;
   logoUrl: string;
@@ -29,7 +31,6 @@ const paragraph = { margin: '0 0 16px', fontSize: 16, lineHeight: '24px', color:
  * `expiresInMinutes` is a lasting one, to a page of the app.
  */
 export function ActionEmail({
-  name,
   url,
   logoUrl,
   expiresInMinutes,
@@ -40,7 +41,7 @@ export function ActionEmail({
       <Heading as="h1" style={{ margin: '0 0 16px', fontSize: 24, lineHeight: '30px', color: color.text }}>
         {copy.heading}
       </Heading>
-      <Text style={paragraph}>{name ? `Hi ${name},` : 'Hi,'}</Text>
+      <Text style={paragraph}>Hi,</Text>
       <Text style={paragraph}>{copy.intro}</Text>
       {copy.detail && <Text style={{ ...paragraph, wordBreak: 'break-word' }}>{copy.detail}</Text>}
       {/* The class lets the plain-text rendering print the label only, since the link follows as text. */}

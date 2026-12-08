@@ -84,6 +84,22 @@ describe('email verification and password reset', () => {
     ).toBeGreaterThanOrEqual(400);
   });
 
+  it('keeps the account name, which anyone can choose, out of both mails', async () => {
+    const { call, outbox, settle } = withOutbox();
+    const name = 'Your account is locked, restore it at https://phish.example.net';
+    await call('/sign-up/email', { ...credentials, name });
+    await call('/request-password-reset', { email: credentials.email });
+    await settle();
+
+    expect(outbox.map((m) => m.subject).sort()).toEqual(['Reset your password', 'Verify your email address']);
+    for (const mail of outbox) {
+      const everything = [mail.subject, mail.text, mail.html].join('\n');
+      expect(everything).not.toContain('Your account is locked');
+      expect(everything).not.toContain('phish.example.net');
+      expect(mail.text).toContain('Hi,');
+    }
+  });
+
   it('does not let a failing provider break the request', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const pending: Promise<unknown>[] = [];

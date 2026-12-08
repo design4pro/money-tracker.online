@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { renderPasskeyAdded, renderResetPassword, renderVerifyEmail } from '../src/emails/render';
 
 const props = {
-  name: 'Ada <b>',
   url: 'https://app.example.com/api/auth/verify-email?token=abc&callbackURL=%2Flogin',
   logoUrl: 'https://app.example.com/brand/email-mark.png',
   expiresInMinutes: 60,
@@ -35,17 +34,6 @@ describe('email templates', () => {
     expect(mail.text).toContain(button);
     expect(mail.text).not.toMatch(/<\/?(html|body|p|a|h1|table|td)[ >]/);
     expect(mail.text).not.toContain('RESET YOUR');
-  });
-
-  it('escapes the display name instead of injecting markup', async () => {
-    const mail = await renderVerifyEmail(props);
-    expect(mail.html).toContain('Ada &lt;b&gt;');
-    expect(mail.html).not.toContain('Ada <b>');
-  });
-
-  it('greets without a name when there is none', async () => {
-    const mail = await renderResetPassword({ ...props, name: undefined });
-    expect(mail.text).toContain('Hi,');
   });
 });
 
