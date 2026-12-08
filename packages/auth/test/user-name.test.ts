@@ -56,4 +56,14 @@ describe('the length of a user name', () => {
     expect(res.status).toBe(302);
     expect(await storedName()).toBe(kept);
   });
+
+  it.each([
+    ['a number', 42],
+    ['a list', ['a'.repeat(300)]],
+  ])('stores no name when a social provider sends %s', async (_, name) => {
+    const social = client({ github: GITHUB });
+    const res = await signInWithGitHub(social.call, { name });
+    expect(res.status).toBe(302);
+    expect(await storedName()).toBe('');
+  });
 });

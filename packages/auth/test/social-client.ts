@@ -8,7 +8,7 @@ export const GITHUB: AuthConfig['github'] = { clientId: 'test-id', clientSecret:
 /** The whole GitHub sign-in with the provider's answers stubbed; the address is not verified at GitHub. */
 export async function signInWithGitHub(
   call: ReturnType<typeof client>['call'],
-  profile: { name: string; callbackURL?: string },
+  profile: { name: unknown; callbackURL?: string },
 ) {
   const started = await call('/sign-in/social', { body: { provider: 'github', callbackURL: profile.callbackURL } });
   const { url } = await started.json<{ url: string }>();

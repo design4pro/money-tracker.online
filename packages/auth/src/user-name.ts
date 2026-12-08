@@ -32,8 +32,12 @@ export const userName = () =>
     },
   }) satisfies BetterAuthPlugin;
 
-/** Cuts a name the user did not type here, such as a social provider's, between whole characters. */
-export function truncateUserName(name: string): string {
+/**
+ * Cuts a name the user did not type here, such as a social provider's, between whole characters. A value that is not
+ * text, which a provider may send whatever the types say, gives an empty name.
+ */
+export function truncateUserName(name: unknown): string {
+  if (typeof name !== 'string') return '';
   let kept = '';
   for (const character of name) {
     if (kept.length + character.length > USER_NAME_MAX_LENGTH) break;
