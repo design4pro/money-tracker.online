@@ -22,6 +22,21 @@ test.beforeAll(async ({ browser }) => {
   await sharedUser(browser, (client) => client.send('POST', '/api/dev/sample-data', { seed: 1 }));
 });
 
+/** How long the first load of `/demo` may take, within the 30 s a hook gets. */
+const WARM_UP_TIMEOUT = 25_000;
+
+// `vite dev` compiles the modules of `/demo` on the first load, which takes longer than an assertion waits when this
+// spec runs alone. The load here is answered with a refusal, so it spends no start.
+test.beforeAll(async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.route('**/api/demo', (route) => route.fulfill({ status: 404, json: { error: 'not_found' } }));
+  await fakeTurnstile(page);
+  await page.goto('/demo');
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true', { timeout: WARM_UP_TIMEOUT });
+  await context.close();
+});
+
 const BANNER = /You're exploring a demo with sample data\./;
 
 /**
