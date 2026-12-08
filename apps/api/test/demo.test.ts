@@ -364,8 +364,14 @@ const changeToEur = { method: 'PUT', body: JSON.stringify({ baseCurrencyCode: 'E
 describe('demo removal by the LedgerDO alarm', () => {
   it('removes every D1 row of the user, the sessions, and the object storage and alarm', async () => {
     const { stub, userId } = await demoUser();
+    // A demo cannot register a passkey; the row stands for any passkey of the removed user.
+    await env.DB.prepare(
+      "INSERT INTO passkey (id, public_key, user_id, credential_id, counter, device_type, backed_up) VALUES ('pk1', 'key', ?, 'cred', 0, 'singleDevice', 0)",
+    )
+      .bind(userId)
+      .run();
     const before = await rowCounts();
-    expect(before).toMatchObject({ user: 1, session: 1 });
+    expect(before).toMatchObject({ user: 1, session: 1, passkey: 1 });
     expect(before.transactions).toBeGreaterThan(100);
     expect(before.accounts).toBe(4);
 
@@ -499,6 +505,17 @@ describe('refusals for a demo account', () => {
 
       const allowed = await alice.request(`/api/auth${path}`, { method: 'POST', body: payload });
       expect(allowed.status, path).not.toBe(403);
+    }
+
+    const registration = [
+      ['/passkey/generate-register-options', {}],
+      ['/passkey/verify-registration', { method: 'POST', body: { response: {} } }],
+    ] as const;
+    for (const [path, init] of registration) {
+      const asDemo = await demo.request(`/api/auth${path}`, 'body' in init ? { ...init, body: body(init.body) } : {});
+      expect(asDemo.status, path).toBe(403);
+      expect(await asDemo.json(), path).toMatchObject({ message: 'demo_restricted' });
+      expect((await alice.request(`/api/auth${path}`, init)).status, path).not.toBe(403);
     }
 
     const callback = '/api/auth/delete-user/callback?token=abc';

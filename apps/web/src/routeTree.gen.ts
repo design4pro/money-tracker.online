@@ -33,6 +33,7 @@ import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/ind
 import { Route as AppSettingsCategoriesRouteImport } from './routes/_app/settings/categories'
 import { Route as AppSettingsDataRouteImport } from './routes/_app/settings/data'
 import { Route as AppSettingsPayeesRouteImport } from './routes/_app/settings/payees'
+import { Route as AppSettingsSignInRouteImport } from './routes/_app/settings/sign-in'
 import { Route as AppSettingsTagsRouteImport } from './routes/_app/settings/tags'
 
 const IndexRoute = IndexRouteImport.update({
@@ -154,6 +155,11 @@ const AppSettingsPayeesRoute = AppSettingsPayeesRouteImport.update({
   path: '/payees',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsSignInRoute = AppSettingsSignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsTagsRoute = AppSettingsTagsRouteImport.update({
   id: '/tags',
   path: '/tags',
@@ -183,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/settings/categories': typeof AppSettingsCategoriesRoute
   '/settings/data': typeof AppSettingsDataRoute
   '/settings/payees': typeof AppSettingsPayeesRoute
+  '/settings/sign-in': typeof AppSettingsSignInRoute
   '/settings/tags': typeof AppSettingsTagsRoute
   '/settings/': typeof AppSettingsIndexRoute
 }
@@ -208,6 +215,7 @@ export interface FileRoutesByTo {
   '/settings/categories': typeof AppSettingsCategoriesRoute
   '/settings/data': typeof AppSettingsDataRoute
   '/settings/payees': typeof AppSettingsPayeesRoute
+  '/settings/sign-in': typeof AppSettingsSignInRoute
   '/settings/tags': typeof AppSettingsTagsRoute
   '/settings': typeof AppSettingsIndexRoute
 }
@@ -236,6 +244,7 @@ export interface FileRoutesById {
   '/_app/settings/categories': typeof AppSettingsCategoriesRoute
   '/_app/settings/data': typeof AppSettingsDataRoute
   '/_app/settings/payees': typeof AppSettingsPayeesRoute
+  '/_app/settings/sign-in': typeof AppSettingsSignInRoute
   '/_app/settings/tags': typeof AppSettingsTagsRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
 }
@@ -264,6 +273,7 @@ export interface FileRouteTypes {
     | '/settings/categories'
     | '/settings/data'
     | '/settings/payees'
+    | '/settings/sign-in'
     | '/settings/tags'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
@@ -289,6 +299,7 @@ export interface FileRouteTypes {
     | '/settings/categories'
     | '/settings/data'
     | '/settings/payees'
+    | '/settings/sign-in'
     | '/settings/tags'
     | '/settings'
   id:
@@ -316,6 +327,7 @@ export interface FileRouteTypes {
     | '/_app/settings/categories'
     | '/_app/settings/data'
     | '/_app/settings/payees'
+    | '/_app/settings/sign-in'
     | '/_app/settings/tags'
     | '/_app/settings/'
   fileRoutesById: FileRoutesById
@@ -500,6 +512,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsPayeesRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/settings/sign-in': {
+      id: '/_app/settings/sign-in'
+      path: '/sign-in'
+      fullPath: '/settings/sign-in'
+      preLoaderRoute: typeof AppSettingsSignInRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/settings/tags': {
       id: '/_app/settings/tags'
       path: '/tags'
@@ -514,6 +533,7 @@ interface AppSettingsRouteChildren {
   AppSettingsCategoriesRoute: typeof AppSettingsCategoriesRoute
   AppSettingsDataRoute: typeof AppSettingsDataRoute
   AppSettingsPayeesRoute: typeof AppSettingsPayeesRoute
+  AppSettingsSignInRoute: typeof AppSettingsSignInRoute
   AppSettingsTagsRoute: typeof AppSettingsTagsRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
 }
@@ -522,6 +542,7 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsCategoriesRoute: AppSettingsCategoriesRoute,
   AppSettingsDataRoute: AppSettingsDataRoute,
   AppSettingsPayeesRoute: AppSettingsPayeesRoute,
+  AppSettingsSignInRoute: AppSettingsSignInRoute,
   AppSettingsTagsRoute: AppSettingsTagsRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
 }

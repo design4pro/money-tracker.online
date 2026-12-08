@@ -2,7 +2,15 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Cookie, type Page } from '@playwright/test';
 
 import { api, createAccount } from './api';
-import { gotoHydrated, openNewTransaction, rowAction, signUp, uniqueEmail } from './helpers';
+import {
+  addPasskey,
+  addVirtualAuthenticator,
+  gotoHydrated,
+  openNewTransaction,
+  rowAction,
+  signUp,
+  uniqueEmail,
+} from './helpers';
 
 /** Runs axe against WCAG 2.2 AA (contrast included) and expects no violations. */
 async function expectNoViolations(page: Page, label: string): Promise<void> {
@@ -175,6 +183,16 @@ const pages: {
   },
   { path: '/accounts', heading: 'Accounts', label: 'accounts' },
   { path: '/settings/categories', heading: 'Categories', label: 'settings categories' },
+  {
+    path: '/settings/sign-in',
+    heading: 'Sign-in',
+    label: 'settings sign-in with a passkey',
+    prepare: async (page) => {
+      await addVirtualAuthenticator(page);
+      await gotoHydrated(page, '/settings/sign-in');
+      await addPasskey(page);
+    },
+  },
   { path: '/goals', heading: 'Goals', label: 'goals with the Planning navigation' },
   {
     path: '/analytics',
@@ -211,7 +229,7 @@ for (const viewport of viewports) {
 
         await page.getByLabel('Email').fill(uniqueEmail());
         await page.getByLabel('Password').fill('not the password');
-        await page.getByRole('button', { name: 'Sign in' }).click();
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click();
         await expect(page.getByRole('alert')).toBeVisible();
         await expectNoViolations(page, 'login with an error');
       });

@@ -127,6 +127,11 @@ GitHub allows exactly one callback URL per OAuth app, so it needs one app per en
 URIs per client, but one client per environment keeps secrets revocable independently. Resend keys should be per
 environment for the same reason; a domain is verified once per Resend account and can be shared.
 
+Passkeys need no secret or variable of their own: they are tied to the host of `BASE_URL`, and a passkey ceremony is
+accepted from `BASE_URL`'s origin or an exact `TRUSTED_ORIGINS` entry
+([ADR-0010](docs/adr/0010-passkey-relying-party-is-the-app-host.md)). A passkey made on one environment does not work on
+another, and changing the app's host strands every passkey made on the old one.
+
 ### Resend
 
 1. resend.com, **Domains**, **Add domain** (a subdomain such as `mail.money-tracker.online` keeps it apart from other

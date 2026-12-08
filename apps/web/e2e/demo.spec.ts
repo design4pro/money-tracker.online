@@ -98,6 +98,10 @@ test.describe('real demo starts', () => {
     await expect(page.getByText(/Deleting the account is not available in the demo/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Download full backup (JSON)' })).toBeVisible();
 
+    await gotoHydrated(page, '/settings/sign-in');
+    await expect(page.getByRole('button', { name: 'Add passkey' })).toBeDisabled();
+    await expect(page.getByText('Adding a passkey is not available in the demo.')).toBeVisible();
+
     const cookies = await page.context().cookies();
     expect(await stillSignedIn(browser, cookies)).toBe(true);
     await signOut(page);

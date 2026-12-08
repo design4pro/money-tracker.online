@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { renderResetPassword, renderVerifyEmail } from '../src/emails/render';
+import { renderPasskeyAdded, renderResetPassword, renderVerifyEmail } from '../src/emails/render';
 
 const props = {
   name: 'Ada <b>',
@@ -46,5 +46,28 @@ describe('email templates', () => {
   it('greets without a name when there is none', async () => {
     const mail = await renderResetPassword({ ...props, name: undefined });
     expect(mail.text).toContain('Hi,');
+  });
+});
+
+describe('the added-passkey mail', () => {
+  const added = {
+    passkeyName: 'Chrome on <Mac>',
+    addedAt: new Date('2026-12-08T23:30:00Z'),
+    url: 'https://app.example.com/settings/sign-in',
+    logoUrl: props.logoUrl,
+  };
+
+  it('names the passkey and the time, says what to do and links to the Sign-in page', async () => {
+    const mail = await renderPasskeyAdded(added);
+    expect(mail.subject).toBe('A passkey was added to your account');
+    expect(mail.html).toContain('Chrome on &lt;Mac&gt;');
+    expect(mail.html).toContain(`href="${added.url}"`);
+
+    const text = mail.text.replaceAll('\n', ' ');
+    expect(text).toContain('Chrome on <Mac>');
+    expect(text).toContain('8 December 2026 at 23:30 UTC');
+    expect(text).toContain('If you did not add it, remove it on the Sign-in page and reset your password.');
+    expect(text.split(added.url).length - 1).toBe(1);
+    expect(text).not.toContain('expires');
   });
 });
