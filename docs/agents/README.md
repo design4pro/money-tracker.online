@@ -1,6 +1,6 @@
 # Working with agents
 
-Claude Code runs the `matt` agent by default (`.claude/settings.json`). `matt` is an orchestrator modelled on Matt Pocock's skills: it classifies a task, routes it through one subagent per phase, relays question rounds to the user, and merges green PRs into `develop`. Fourteen agents live in `.claude/agents/`.
+Claude Code runs the `matt` agent by default (`.claude/settings.json`). `matt` is an orchestrator modelled on Matt Pocock's skills: it classifies a task, routes it through one subagent per phase, relays question rounds to the user, runs approved work to the end, and merges green PRs into `develop`. Fourteen agents live in `.claude/agents/`.
 
 ## Naming
 
@@ -20,22 +20,22 @@ The GitHub labels `wayfinder:*` keep the skill's name: they are the skill's trac
 
 ## Roles
 
-| Agent             | Phase                  | Does                                                                                                        |
-| ----------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `matt`            | orchestrator           | Main thread. Routes, relays question rounds, applies auto-accept, merges green PRs into `develop`.          |
-| `cartographer`    | huge, foggy efforts    | Charts and works a map of decision tickets on GitHub Issues, one ticket per run. Round-based HITL.          |
-| `interviewer`     | idea with open choices | Interviews in rounds; leaves a paper trail in `GLOSSARY.md`, `docs/adr/` and `docs/plans/<slug>.grill.md`.  |
-| `scout`           | facts outside the repo | Cited findings in `docs/research/<slug>.md`. AFK.                                                           |
-| `tinkerer`        | runnable answer needed | Throwaway prototype on a `prototype/<name>` branch. HITL via preview.                                       |
-| `spec-writer`     | decided work           | Short mode: `docs/plans/<slug>.md`. Full mode: spec issue labelled `ready-for-agent`.                       |
-| `ticket-splitter` | multi-session build    | Tracer-bullet sub-issues of the spec with native blocking edges.                                            |
-| `implementer`     | build                  | Test-first code, self-review, checks, PR into `develop`.                                                    |
-| `detective`       | hard bugs              | Tight red feedback loop first, then fix with regression test and PR.                                        |
-| `reviewer`        | review                 | One pass over a PR on Standards and Spec axes; `APPROVE` or must-fix list.                                  |
-| `screener`        | incoming issues        | Proposes labels and agent briefs; applies them only after the user confirms.                                |
-| `architect`       | codebase health        | Ranked deepening opportunities. Proposes only.                                                              |
-| `coach`           | after a build          | Ranked improvements to the agent environment (pointers, lint rules, CI jobs, standards). Never local hooks. |
-| `designer`        | UI                     | Look and feel in `apps/web` and `apps/site`, following `PRODUCT.md`, `DESIGN.md`, shadcn.                   |
+| Agent             | Phase                  | Does                                                                                                         |
+| ----------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `matt`            | orchestrator           | Main thread. Routes, relays question rounds, applies auto-accept, merges green PRs, ticks and closes issues. |
+| `cartographer`    | huge, foggy efforts    | Charts and works a map of decision tickets on GitHub Issues, one ticket per run. Round-based HITL.           |
+| `interviewer`     | idea with open choices | Interviews in rounds; leaves a paper trail in `GLOSSARY.md`, `docs/adr/` and `docs/plans/<slug>.grill.md`.   |
+| `scout`           | facts outside the repo | Cited findings in `docs/research/<slug>.md`. AFK.                                                            |
+| `tinkerer`        | runnable answer needed | Throwaway prototype on a `prototype/<name>` branch. HITL via preview.                                        |
+| `spec-writer`     | decided work           | Short mode: `docs/plans/<slug>.md`. Full mode: spec issue labelled `ready-for-agent`.                        |
+| `ticket-splitter` | multi-session build    | Tracer-bullet sub-issues of the spec with native blocking edges.                                             |
+| `implementer`     | build                  | Test-first code, self-review, checks, PR into `develop`.                                                     |
+| `detective`       | hard bugs              | Tight red feedback loop first, then fix with regression test and PR.                                         |
+| `reviewer`        | review                 | One pass over a PR on Standards and Spec axes; `APPROVE` or must-fix list.                                   |
+| `screener`        | incoming issues        | Proposes labels and agent briefs; applies them only after the user confirms.                                 |
+| `architect`       | codebase health        | Ranked deepening opportunities. Proposes only.                                                               |
+| `coach`           | after a build          | Ranked improvements to the agent environment (pointers, lint rules, CI jobs, standards). Never local hooks.  |
+| `designer`        | UI                     | Look and feel in `apps/web` and `apps/site`, following `PRODUCT.md`, `DESIGN.md`, shadcn.                    |
 
 ## Flow
 
@@ -62,7 +62,13 @@ On-ramps that merge onto the main flow:
 
 `interviewer` and `cartographer` cannot ask the user, and subagents cannot be resumed. Each run reads its state from files and issues, writes what it settled, and returns one numbered round of questions. Every question has a recommended answer and the tags `door: one-way|two-way`, `confidence: high|low`, `touches: <area>|none`. `matt` relays the round and starts a fresh run with the answers.
 
-`matt` defaults to `auto` mode (say "ask me" to get every round yourself). In `auto` it accepts recommendations, except questions that are one-way, low-confidence, touch money amounts, the ledger or `LedgerDO`, D1 schema, auth or pricing, or contradict an ADR; those escalate together in one round. Accepted decisions are recorded with `(auto-accepted)` and listed to you before `spec-writer` runs so you can overturn any. Wayfinder prototype tickets always go to you.
+`matt` defaults to `auto` mode (say "ask me" to get every round yourself). In `auto` it accepts recommendations, except questions that are one-way, low-confidence, touch money amounts, the ledger or `LedgerDO`, D1 schema, auth or pricing, or contradict an ADR; those escalate together in one round. Accepted decisions are recorded with `(auto-accepted)` and listed to you before `spec-writer` runs, for information: work continues, and you can overturn any at any time. Wayfinder prototype tickets always go to you.
+
+### Autonomy and progress
+
+You approve the work once, by answering the question rounds (or by asking for work already decided). `matt` then runs spec, tickets, implementers, reviews, fixes and merges without further confirmation. It stops only for escalated decisions you have not answered, deleting data or resources, and human-only steps; it never pushes to `main`, `develop` or `staging`, merges into `main` or deploys manually.
+
+Spec and ticket issues carry checkboxes. After each merge, whoever merged, `matt` ticks the verified ticket boxes, closes finished tickets and ticks the matching spec boxes; the spec closes when the whole task is finished, post-deploy tickets included.
 
 ### Task branch
 
