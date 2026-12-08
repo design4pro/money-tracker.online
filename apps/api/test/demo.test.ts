@@ -490,8 +490,8 @@ describe('the daily limits of POST /api/demo', () => {
     await from(OTHER_IP, { DEMO_DAILY_LIMIT: '1' });
 
     expect(log.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
-      { msg: 'demo', event: 'address_daily_limit' },
-      { msg: 'demo', event: 'daily_limit' },
+      { msg: 'demo', event: 'demo_address_daily_limit' },
+      { msg: 'demo', event: 'demo_daily_limit' },
     ]);
   });
 });

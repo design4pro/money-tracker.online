@@ -55,7 +55,7 @@ export interface TurnstileHandle {
 
 /**
  * Cloudflare Turnstile, visible only when it asks the visitor to do something. `onToken` gets each token the widget
- * produces; `onError` hears that the widget failed or its script did not load.
+ * produces; `onError` hears that the widget failed, could not be drawn, or its script did not load.
  */
 export function Turnstile({
   siteKey,
@@ -82,19 +82,23 @@ export function Turnstile({
     void loadTurnstile().then(
       (turnstile) => {
         if (removed) return;
-        widget.current = turnstile.render(container.current!, {
-          sitekey: siteKey,
-          appearance: 'interaction-only',
-          size: container.current!.clientWidth < NORMAL_WIDTH ? 'compact' : 'normal',
-          language: 'en',
-          callback: (token) => handlers.current.onToken(token),
-          'error-callback': () => {
-            handlers.current.onError();
-            return true;
-          },
-          // A token is sent as soon as it arrives, so its expiry changes nothing.
-          'expired-callback': () => {},
-        });
+        try {
+          widget.current = turnstile.render(container.current!, {
+            sitekey: siteKey,
+            appearance: 'interaction-only',
+            size: container.current!.clientWidth < NORMAL_WIDTH ? 'compact' : 'normal',
+            language: 'en',
+            callback: (token) => handlers.current.onToken(token),
+            'error-callback': () => {
+              handlers.current.onError();
+              return true;
+            },
+            // A token is sent as soon as it arrives, so its expiry changes nothing.
+            'expired-callback': () => {},
+          });
+        } catch {
+          handlers.current.onError();
+        }
       },
       () => {
         if (!removed) handlers.current.onError();

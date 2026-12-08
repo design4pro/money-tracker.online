@@ -66,8 +66,8 @@ type DemoEvent =
   | 'rate_limited'
   | 'challenge_failed'
   | 'challenge_unavailable'
-  | 'address_daily_limit'
-  | 'daily_limit';
+  | 'demo_address_daily_limit'
+  | 'demo_daily_limit';
 
 /** One JSON line per event of a demo account, with the user id and never the email or the visitor's address. */
 export function logDemo(event: DemoEvent, userId?: string) {

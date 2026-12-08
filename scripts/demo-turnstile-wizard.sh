@@ -262,7 +262,7 @@ stage_1() {
 
 stage_2() {
   stage "Put both keys on the staging and production API Workers"
-  until pnpm -F @mt/api exec wrangler whoami >/dev/null 2>&1; do
+  until pnpm -F @mt/api exec wrangler whoami --json >/dev/null 2>&1; do
     warn "wrangler is not ready. Run 'pnpm install' and 'pnpm -F @mt/api exec wrangler login'"
     warn "in $PWD (another terminal)."
     done_or_stop "Ready?"
@@ -303,7 +303,8 @@ stage_5() {
   open_url "https://github.com/design4pro/money-tracker.online/pull/253"
   step "Check that the release head includes the demo abuse protection, then merge it"
   say "    with a merge commit. This wizard never merges."
-  note "Merging deploys production."
+  note "Merging deploys production. If #253 is already closed, merge the open"
+  note "develop -> main release PR instead."
   done_or_stop "Is it merged and did the production deploy succeed?"
 }
 

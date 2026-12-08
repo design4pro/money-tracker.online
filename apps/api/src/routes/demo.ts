@@ -61,11 +61,11 @@ export const demoRoute = new Hono<AppEnv>()
     const now = new Date();
     const start = await recordDemoStart(c.env, address, now);
     if (start === 'address_limit') {
-      logDemo('address_daily_limit');
+      logDemo('demo_address_daily_limit');
       return c.json({ error: 'demo_address_daily_limit' }, 429);
     }
     if (start === 'daily_limit') {
-      logDemo('daily_limit');
+      logDemo('demo_daily_limit');
       return c.json({ error: 'demo_daily_limit' }, 503);
     }
 

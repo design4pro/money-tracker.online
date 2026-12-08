@@ -203,6 +203,19 @@ test('/demo says when the security check cannot load, and loads it again on "Try
   expect(tokens).toHaveLength(1);
 });
 
+test('/demo says the security check could not load when the widget cannot be drawn', async ({ page }) => {
+  await page.route('https://challenges.cloudflare.com/**', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: "window.turnstile = { render() { throw new Error('cannot draw'); }, reset() {}, remove() {} };",
+    }),
+  );
+  await page.goto('/demo');
+
+  await expect(page.getByRole('alert')).toContainText('The security check could not load.');
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
 test('/demo moves focus to the failure heading when a retry fails again', async ({ page }) => {
   await page.route('**/api/demo', (route) => route.fulfill({ status: 503, json: { error: 'demo_capacity' } }));
   await page.goto('/demo');
