@@ -145,6 +145,8 @@ Missing | P2 / S | Better Auth plugin").
     beyond that). The notice of decision 13 prints it on its own "Passkey name:" line, as one line of at most 60
     characters that a mail client does not turn into a link, because whoever holds a session chooses it. The autofill
     suggestion reports a failure only after the user picked a passkey.
+23. Review of the pull request, not an owner question: the notice of decision 13 greets without the account name, which
+    a session can rewrite to any text of any length.
 
 ## Rejected options
 

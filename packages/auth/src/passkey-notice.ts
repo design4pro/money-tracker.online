@@ -11,7 +11,7 @@ interface StoredPasskey {
 }
 
 /** Tells `notify` about every passkey that was stored, so the account's owner hears of a new way in. */
-export const passkeyNotice = (notify: (user: { email: string; name: string }, passkey: StoredPasskey) => void) =>
+export const passkeyNotice = (notify: (user: { email: string }, passkey: StoredPasskey) => void) =>
   ({
     id: 'passkey-notice',
     hooks: {

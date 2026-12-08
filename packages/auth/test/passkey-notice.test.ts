@@ -60,6 +60,19 @@ describe('the added-passkey notice', () => {
   });
 });
 
+describe('the account name', () => {
+  it('stays out of the notice, because whoever holds a session can rewrite it', async () => {
+    const { call, addPasskey, cookie, mailed } = await withMail();
+    const name = 'Ada. Your account is locked, unlock it at https://evil.example/unlock';
+    expect((await call('/update-user', { cookie, body: { name } })).status).toBe(200);
+    expect((await addPasskey(cookie)).status).toBe(200);
+
+    const [{ subject, text, html }] = (await mailed()) as [EmailMessage];
+    for (const part of [subject, text, html!]) expect(part).not.toMatch(/account is locked|evil\.example/);
+    expect(text.split('\n')).toContain('Hi,');
+  });
+});
+
 describe('a passkey name', () => {
   const longest = 'a'.repeat(100);
 

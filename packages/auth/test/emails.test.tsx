@@ -51,7 +51,6 @@ describe('email templates', () => {
 
 describe('the added-passkey mail', () => {
   const added = {
-    name: 'Ada',
     passkeyName: 'Chrome on <Mac>',
     addedAt: new Date('2026-12-08T23:30:00Z'),
     url: 'https://app.example.com/settings/sign-in',

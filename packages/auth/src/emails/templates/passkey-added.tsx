@@ -2,8 +2,11 @@ import { ActionEmail } from '../action-email';
 
 export const passkeyAddedSubject = 'A passkey was added to your account';
 
+/**
+ * No account name: whoever holds a session can rewrite it to any length, and this mail warns the owner about such a
+ * session. The greeting is therefore the nameless one.
+ */
 export interface PasskeyAddedProps {
-  name?: string;
   /** The name the passkey was stored under, if it has one. */
   passkeyName?: string | null;
   addedAt: Date;
@@ -32,11 +35,10 @@ function printable(passkeyName: string) {
   return characters.length > NAME_LIMIT ? `${characters.slice(0, NAME_LIMIT - 1).join('')}…` : line;
 }
 
-export function PasskeyAdded({ name, passkeyName, addedAt, url, logoUrl }: PasskeyAddedProps) {
+export function PasskeyAdded({ passkeyName, addedAt, url, logoUrl }: PasskeyAddedProps) {
   const shownName = printable(passkeyName ?? '');
   return (
     <ActionEmail
-      name={name}
       url={url}
       logoUrl={logoUrl}
       copy={{
@@ -53,7 +55,6 @@ export function PasskeyAdded({ name, passkeyName, addedAt, url, logoUrl }: Passk
 
 /** Sample data for `pnpm email:dev`. */
 PasskeyAdded.PreviewProps = {
-  name: 'Ada',
   passkeyName: 'Chrome on Mac',
   addedAt: new Date('2026-12-08T12:00:00Z'),
   url: 'https://app.example.com/settings/sign-in',

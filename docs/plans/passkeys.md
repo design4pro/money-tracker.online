@@ -45,9 +45,10 @@ out every session. No passkey sign-up, no banner, no "last used" badge, no other
    the `AuthConfig.baseURL` doc comment: it is the web app's public origin.
 3. **Added-passkey notice.** `packages/auth/src/emails/templates/passkey-added.tsx` and `renderPasskeyAdded` in
    `render.tsx`: says when the passkey was added (state the time zone shown), gives its name on its own "Passkey name:"
-   line (one line, at most 60 characters, spaced so it cannot become a link), says what to do if the user did
-   not add it (remove it on the Sign-in page and reset the password), links to `<web origin>/settings/sign-in`. It has
-   no expiry, so either an expiry-free variant of `ActionEmail` or its own body. Sent from an `after` hook on
+   line (one line, at most 60 characters, spaced so it cannot become a link), greets without the account name (the user
+   can rewrite it, at any length), says what to do if the user did not add it (remove it on the Sign-in page and reset
+   the password), links to `<web origin>/settings/sign-in`. It has no expiry, so
+   either an expiry-free variant of `ActionEmail` or its own body. Sent from an `after` hook on
    `/passkey/verify-registration` (a small plugin hook with a matcher, so it works with or without the demo hooks)
    through the existing `deliver` (never awaited, mail on only with a sender).
 4. **Settings > Sign-in page.** `SETTINGS_LINKS` gains `{ to: '/settings/sign-in', label: 'Sign-in' }`; route

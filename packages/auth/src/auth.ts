@@ -131,7 +131,6 @@ export function createAuth(config: AuthConfig) {
         deliver(
           user.email,
           renderPasskeyAdded({
-            name: user.name,
             passkeyName: added.name,
             addedAt: added.createdAt,
             url: new URL(SIGN_IN_SETTINGS_PATH, config.baseURL).href,
