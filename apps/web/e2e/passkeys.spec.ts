@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { signUpByApi } from './api';
 import { addPasskey, addVirtualAuthenticator, gotoHydrated, openDialog, rowAction } from './helpers';
@@ -54,4 +54,51 @@ test('an old sign-in is asked to sign in again, and comes back to the Sign-in pa
   await dialog.getByRole('button', { name: 'Sign in again' }).click();
 
   await expect(page).toHaveURL(/\/login\?redirect=%2Fsettings%2Fsign-in$/);
+});
+
+/** Signs up, adds a passkey and drops the session, on a page whose authenticator keeps the passkey. */
+async function signedOutWithPasskey(page: Page): Promise<void> {
+  await signUpByApi(page);
+  await addVirtualAuthenticator(page);
+  await gotoHydrated(page, '/settings/sign-in');
+  await addPasskey(page);
+  await page.context().clearCookies();
+}
+
+test('a user signs in with the passkey button and lands where they were going', async ({ page }) => {
+  // The virtual authenticator answers the autofill suggestion by itself, so it is switched off: only the button is left.
+  await page.addInitScript(() => {
+    PublicKeyCredential.isConditionalMediationAvailable = async () => false;
+  });
+  await signedOutWithPasskey(page);
+
+  await gotoHydrated(page, '/login?redirect=/settings/tags');
+  await page.getByRole('button', { name: 'Sign in with passkey' }).click();
+
+  await expect(page).toHaveURL(/\/settings\/tags$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
+});
+
+test('a passkey picked from the autofill suggestion signs the user in', async ({ page }) => {
+  await signedOutWithPasskey(page);
+
+  // Nothing is clicked: the virtual authenticator picks the suggested passkey as soon as the page offers it.
+  await page.goto('/login?redirect=/settings/tags');
+
+  await expect(page).toHaveURL(/\/settings\/tags$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
+});
+
+test('without a passkey on the device the sign-in page stays as it is', async ({ page }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  await addVirtualAuthenticator(page);
+  await gotoHydrated(page, '/login');
+
+  await page.getByRole('button', { name: 'Sign in with passkey' }).click();
+
+  await expect(page.getByRole('button', { name: 'Sign in with passkey' })).toBeEnabled();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Sign in' })).toBeVisible();
+  expect(errors).toEqual([]);
 });
