@@ -1,0 +1,45 @@
+name: Set up Playwright Chromium
+description: Restores or downloads Playwright's Chromium, and installs OS libraries only when the browser cannot start
+
+inputs:
+  package:
+    description: Workspace package whose Playwright is used, with its dependencies installed
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      env:
+        PACKAGE: ${{ inputs.package }}
+      run: |
+        version=$(pnpm -F "$PACKAGE" exec playwright --version)
+        version=${version#Version }
+        case $version in
+          [0-9]*) echo "version=$version" >> "$GITHUB_OUTPUT" ;;
+          *)
+            echo "::error::Could not read the Playwright version of $PACKAGE: $version"
+            exit 1
+            ;;
+        esac
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-chromium-${{ steps.version.outputs.version }}
+    # The runner image ships the libraries Chromium needs. `--with-deps` would add optional fonts from the Ubuntu
+    # mirror, which can take longer than a job's time limit, so apt runs only when the browser cannot start.
+    - id: browser
+      shell: bash
+      env:
+        PACKAGE: ${{ inputs.package }}
+      run: |
+        pnpm -F "$PACKAGE" exec playwright install chromium
+        launch() {
+          pnpm -F "$PACKAGE" exec node -e "require('@playwright/test').chromium.launch().then((browser) => browser.close())"
+        }
+        if ! launch; then
+          echo "::warning::Chromium did not start, so its OS libraries are installed with apt."
+          pnpm -F "$PACKAGE" exec playwright install-deps chromium
+          launch
+        fi

@@ -34,11 +34,10 @@ test.describe('demo on', () => {
     await expect(hero.getByRole('link', { name: 'Open the app' })).toHaveCount(0);
   });
 
-  test('the demo section says no signup and the reset, and links to the demo', async ({ page }) => {
+  test('the demo section says no signup, and links to the demo', async ({ page }) => {
     await page.goto('/');
     const section = page.getByRole('region', { name: 'Click around a real account' });
     await expect(section).toContainText(/no signup/i);
-    await expect(section).toContainText('resets after 4 hours');
     const link = section.getByRole('link', { name: 'View live demo' });
     await expect(link).toHaveAttribute('href', demoUrl);
     await expect(link).toHaveClass(primary);

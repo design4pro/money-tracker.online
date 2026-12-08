@@ -1,9 +1,11 @@
 ---
+import { createPublicPageContext } from 'emdash/page';
+import { EmDashHead } from 'emdash/ui';
 import '../styles/global.css';
 
 interface Props {
   title: string;
-  description: string;
+  description?: string;
 }
 const { title, description } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -15,15 +17,13 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
-    <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {/* EmDash writes the description, canonical and sharing tags, and `noindex` until an editor selects "Go live". */}
+    <EmDashHead
+      page={createPublicPageContext({ Astro, kind: 'custom', title, description, canonical: canonical.href })}
+    />
   </head>
   <body>
     <a

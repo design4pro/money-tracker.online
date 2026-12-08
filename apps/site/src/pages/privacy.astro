@@ -1,13 +1,16 @@
 ---
-export const prerender = true;
-
-import { Content } from '~/content/legal/privacy.md';
+import { getEmDashEntry } from 'emdash';
+import Unavailable from '~/components/Unavailable.astro';
 import Legal from '~/layouts/Legal.astro';
+import { demoEnabled } from '~/lib/demo';
+import { loadHeaderFooter, loadLegalPage } from '~/lib/site-content';
+import { markUnavailable } from '~/lib/unavailable';
+
+const [page, headerFooter] = await Promise.all([
+  loadLegalPage(getEmDashEntry, 'privacy'),
+  loadHeaderFooter(getEmDashEntry, { demoEnabled }),
+]);
+if (!page.ok || !headerFooter.ok) markUnavailable(Astro.response);
 ---
 
-<Legal
-  title="Privacy Policy"
-  description="What personal data money-tracker.online processes, why, how long it is kept and your rights."
->
-  <Content />
-</Legal>
+{page.ok && headerFooter.ok ? <Legal page={page.view} headerFooter={headerFooter.view} /> : <Unavailable />}

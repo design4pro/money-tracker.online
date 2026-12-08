@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-import { faq } from '../src/content/home';
+import { faq } from '../seed/home/content';
 
 test('home page has the key content and links', async ({ page }) => {
   await page.goto('/');

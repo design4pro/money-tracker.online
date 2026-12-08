@@ -2,6 +2,16 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
-    "build": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/tokens.css"] }
+    "build": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/tokens.css"] },
+    // `test/code-values.test.ts` reads these, so a change to one must not replay a cached pass.
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/auth/src/demo.ts",
+        "$TURBO_ROOT$/apps/api/src/lib/purge-trash.ts",
+        "$TURBO_ROOT$/apps/web/src/lib/sidebar-state.ts",
+        "$TURBO_ROOT$/apps/web/src/components/ui/sidebar.tsx"
+      ]
+    }
   }
 }

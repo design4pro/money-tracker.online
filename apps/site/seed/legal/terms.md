@@ -1,4 +1,7 @@
-# Terms of Service
+---
+title: Terms of Service
+description: The terms for using the hosted money-tracker.online service.
+---
 
 Last updated: [EFFECTIVE DATE]
 
@@ -47,7 +50,7 @@ You can export your transactions as CSV, download a full JSON backup of your fin
 Do not:
 
 - use the service to break the law, or store unlawful content in it;
-- access, or try to access, another person's account or data;
+- access, or try to access, another person’s account or data;
 - probe, attack or overload the service, or get around its limits and security measures;
 - create accounts or demos in bulk by automated means.
 
@@ -71,7 +74,7 @@ You can stop using the service and delete your account at any time, at no cost.
 
 We may suspend or close an account that seriously or repeatedly breaks these terms, or where the law requires it. Unless that is not possible or would create a risk, we will tell you why and give you a chance to export your data.
 
-If we stop providing the hosted service, we will give at least 30 days' notice so you can export your data.
+If we stop providing the hosted service, we will give at least 30 days’ notice so you can export your data.
 
 ## Liability
 
