@@ -307,7 +307,7 @@ pnpm -F @mt/site dev
 E2E_PORT=<port> pnpm -F @mt/site e2e e2e/<name>.spec.ts   # Playwright with axe (WCAG 2.2 AA, light and dark)
 ```
 
-The demo section, the "View live demo" buttons and the footer's "Live demo" link are built only with `PUBLIC_DEMO_ENABLED=true` (off by default). The link goes to the production app's `/demo`, so turn it on only after the production API has `DEMO_ENABLED` on: set the repository variable `SITE_DEMO_ENABLED` to `true` and run the production deploy again. Staging stays off, because the staging site links to the production app. `pnpm -F @mt/site e2e` tests both builds.
+The demo section, the "View live demo" buttons and the footer's "Live demo" link are built only with `PUBLIC_DEMO_ENABLED=true` (off by default). The link goes to the production app's `/demo`, which works while the production API has `DEMO_ENABLED` set to `true` (`apps/api/wrangler.jsonc`, the kill switch of `POST /api/demo`). To show the link, set the repository variable `SITE_DEMO_ENABLED` to `true` and run the production deploy again; when the API's demo is switched off, switch the link off the same way. Staging stays off, because the staging site links to the production app. `pnpm -F @mt/site e2e` tests both builds.
 
 Staging reuses its existing KV namespace for the adapter's `SESSION` binding (pinned by id in `apps/site/wrangler.jsonc`); production must pin its own id before CI deployment; unpinned automatic provisioning is rejected. The app stays on `app.money-tracker.online`.
 

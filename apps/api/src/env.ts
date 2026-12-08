@@ -14,7 +14,7 @@ export interface Bindings {
   ENABLE_DEV_SEED?: string;
   /** Per-IP limit on demo starts (Workers Rate Limiting). */
   DEMO_LIMITER: RateLimit;
-  /** `true` opens `POST /api/demo`; anything else, or unset, keeps it closed (404). Off in production by default. */
+  /** `true` opens `POST /api/demo`; anything else, or unset, keeps it closed (404). */
   DEMO_ENABLED?: string;
   /** Overrides the cap of live demo accounts (500); a positive whole number. */
   DEMO_MAX_LIVE?: string;

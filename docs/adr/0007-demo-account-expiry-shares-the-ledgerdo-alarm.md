@@ -52,8 +52,10 @@ agree with the object about the user's state.
 
 ## Consequences
 
-- Every demo costs about 1,700 ledger rows to create and as many to remove, plus their index entries, so the cap of 500
-  live demos and the kill switch (`DEMO_ENABLED`, off in production) bound the D1 write volume.
+- Every demo costs about 1,700 ledger rows to create and as many to remove, plus their index entries. The cap of 500
+  live demos bounds the live demos, their stored rows and the deletion backlog, not the D1 writes: signing out removes a
+  demo and frees its place under the cap. Writes are limited only by the per-IP limiter (3 starts per 60 s, approximate
+  and counted separately in each Cloudflare location) and the kill switch (`DEMO_ENABLED`).
 - The seeding runs 15 D1 calls from the object, one of them the whole restore as one batch, which D1 counts as one query
   against its per-invocation limit regardless of its 400 statements.
 - Whatever later adds a ledger table must be removed by `deleteUserData`, as for any account deletion.

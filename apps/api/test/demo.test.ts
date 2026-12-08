@@ -295,7 +295,9 @@ describe('GET /api/auth-features', () => {
         ctx,
       );
     };
-    expect(await (await get({})).json()).toMatchObject({ demo: false });
+    for (const DEMO_ENABLED of [undefined, 'false']) {
+      expect(await (await get({ DEMO_ENABLED })).json()).toMatchObject({ demo: false });
+    }
     expect(await (await get({ DEMO_ENABLED: 'true' })).json()).toMatchObject({ demo: true });
   });
 });
