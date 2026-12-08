@@ -337,8 +337,9 @@ setup_admin() {
   done_or_stop "Setup makes you administrator and writes the starting content. Open it now?"
   open_url "https://$host/_emdash/admin"
   step "Sign in through Cloudflare Access with the address from stage 3."
-  step "On the setup screen keep the Site Title and, under 'How do you want to start?',"
-  say "    select 'Sample content' (this is the starting content). Then 'Continue →'."
+  step "On the setup screen type money-tracker.online as the Site Title and leave the"
+  say "    subtitle empty. Under 'How do you want to start?', select 'Sample content'"
+  say "    (this is the starting content). Then 'Continue →'."
   step "Check that https://$host/ , /privacy and /terms render with the site's text."
   warn "Never select 'Go live' (Settings > General > Site Status)."
 }
