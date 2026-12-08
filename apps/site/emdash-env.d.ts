@@ -5,6 +5,45 @@
 
 import type { BylineSummary, ContentBylineCredit, TaxonomyTerm, PortableTextBlock } from "emdash";
 
+export interface Home {
+  id: string;
+  slug: string | null;
+  status: string;
+  page_title?: string;
+  page_description?: string;
+  hero_badges?: { "label"?: string | null }[];
+  hero_title?: string;
+  hero_lead?: string;
+  hero_try_free?: string;
+  hero_open_app?: string;
+  hero_demo?: string;
+  showcase?: { "title"?: string | null; "text"?: string | null; "screenshot"?: "overview" | "spending" | null; "alt"?: string | null }[];
+  features_heading?: string;
+  features?: { "icon"?: "globe" | "wallet" | "target" | "repeat" | null; "title"?: string | null; "text"?: string | null }[];
+  demo_title?: string;
+  demo_text?: string;
+  demo_action?: string;
+  mcp_status?: string;
+  mcp_title?: string;
+  mcp_text?: string;
+  oss_title?: string;
+  oss_text?: string;
+  oss_deploy?: string;
+  oss_github?: string;
+  faq_heading?: string;
+  faq?: { "question"?: string | null; "answer"?: string | null }[];
+  cta_title?: string;
+  cta_text?: string;
+  cta_try_free?: string;
+  cta_github?: string;
+  createdAt: Date;
+  updatedAt: Date;
+  publishedAt: Date | null;
+  byline?: BylineSummary | null;
+  bylines?: ContentBylineCredit[];
+  terms?: Record<string, TaxonomyTerm[]>;
+}
+
 export interface Legal {
   id: string;
   slug: string | null;
@@ -55,6 +94,7 @@ export interface Setting {
 
 declare module "emdash" {
   interface EmDashCollections {
+    home: Home;
     legal: Legal;
     settings: Setting;
   }

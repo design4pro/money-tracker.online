@@ -1,53 +1,54 @@
 /**
- * Copy and links for the home page, kept apart from the markup. Blocks use a small fixed set of shapes, so the same
- * data can later come from EmDash collections without touching the components (see README).
+ * The starting words of the home page, section by section in page order. EmDash applies them to a new, empty site;
+ * after that the entry is edited in the admin. Sections, their order and what stays in code are in
+ * `src/pages/index.astro` and `src/lib/code-content.ts`.
+ *
+ * EmDash seed fields have no help text, so the editorial rules written as comments here are also in the collection's
+ * description (`index.ts`). Keep the two in step. This file imports nothing, so the e2e specs can read it.
  */
-export const links = {
-  app: 'https://app.money-tracker.online',
-  github: 'https://github.com/design4pro/money-tracker.online',
-  deploy: 'https://deploy.workers.cloudflare.com/?url=https://github.com/design4pro/money-tracker.online',
-  docs: 'https://github.com/design4pro/money-tracker.online#readme',
-  /** The app's sign-in route opened on its sign-up form. */
-  signUp: 'https://app.money-tracker.online/login?mode=sign-up',
-  /** The app's route that starts a demo account. Linked only when `demoEnabled` (`~/lib/demo`). */
-  demo: 'https://app.money-tracker.online/demo',
-  license: 'https://github.com/design4pro/money-tracker.online/blob/main/LICENSE',
-} as const;
 
-export const hero = {
-  title: 'Know where your money goes.',
-  lead: 'Track accounts in any currency, plan budgets, and reach your goals. Open source, and yours to host.',
-  badges: ['AGPL-3.0', 'Self-hosted'],
+/** Browser title and search description. The description makes no MCP claim. */
+export const page = {
+  title: 'money-tracker.online: open-source budget tracker',
+  description: 'Track accounts in any currency, plan budgets, and reach your goals. Open source and self-hosted.',
 };
 
-/** File name of a screenshot in src/assets/screenshots, written by `pnpm -F @mt/site screenshots`. */
-export function screenshotFile(name: string, scheme: 'light' | 'dark', size: 'desktop' | 'mobile'): string {
-  return `${name}-${scheme}-${size}.webp`;
-}
+/** No MCP claim. */
+export const hero = {
+  badges: ['AGPL-3.0', 'Self-hosted'],
+  title: 'Know where your money goes.',
+  lead: 'Track accounts in any currency, plan budgets, and reach your goals. Open source, and yours to host.',
+  tryFree: 'Try free',
+  /** The second button where the demo is off, and where it is on. */
+  openApp: 'Open the app',
+  demo: 'View live demo',
+};
 
 /**
- * Feature sections with a screenshot of the app seeded with the sample data (a fixed day, 31 December 2026). Amounts in
- * the copy follow the app's money format: ISO code first, a minus sign for money going out.
+ * Feature sections with a screenshot of the app seeded with the sample data (a fixed day, 31 December 2026), so the
+ * figures in the copy are the ones in the picture. Amounts follow the app's money format: ISO code first, a minus sign
+ * for money going out. The description (`alt`) says what the picture shows; without it the picture is left out.
  */
-export const showcase: { id: string; title: string; text: string; image: string; alt: string }[] = [
+export const showcase = [
   {
-    id: 'own-and-owe',
     title: 'Everything you own and owe.',
     text: 'Accounts in several currencies sit in one list, and on a wide screen in a tree grouped by type. Net worth adds them up in your base currency: a EUR credit card and a PLN wallet count next to USD savings. In the sample ledger, net worth is USD 65,579.45, and the Travel card owes −EUR 719.82.',
-    image: 'overview',
+    screenshot: 'overview',
     alt: 'The accounts of a sample ledger, with balances in three currencies: Cash wallet PLN 1,061.85, Everyday account USD 36,047.64, Savings USD 28,502.49 and Travel card −EUR 719.82. On a wide screen the dashboard also shows Net worth, USD 65,579.45, beside the account tree grouped into Cash, Current accounts, Credit cards and Savings.',
   },
   {
-    id: 'where-it-goes',
     title: 'See where it goes.',
     text: 'Expenses structure splits the month by category, Cash flow sets income against spending, and the Categories watchlist follows the ones you choose over six months. In December 2026 the sample ledger spent USD 3,332.77 and saved 27.8% of its income.',
-    image: 'spending',
+    screenshot: 'spending',
     alt: 'Expenses structure for December 2026: a ring chart and a category list totalling USD 3,332.77, led by Housing / Rent at USD 1,450.00. On a wide screen it sits next to Cash flow, with income and expense bars for six months, and above Categories watchlist, which lists six categories with a trend line each.',
   },
 ];
 
-export type IconName = 'globe' | 'wallet' | 'target' | 'repeat';
-export const features: { icon: IconName; title: string; text: string }[] = [
+export const featureCards = {
+  heading: 'Everything you need to stay on top.',
+};
+
+export const features = [
   {
     icon: 'globe',
     title: 'Multi-currency',
@@ -66,6 +67,13 @@ export const features: { icon: IconName; title: string; text: string }[] = [
   },
 ];
 
+/** Shown only where the demo is on. The reset time is the one in the code (`DEMO_LIFETIME_MS`). */
+export const demo = {
+  title: 'Click around a real account',
+  text: 'Open a temporary account filled with sample data. No signup needed, and the data resets after 4 hours.',
+  action: 'View live demo',
+};
+
 /** The MCP server is not built yet (PARITY section 15), so nothing here may say or imply that it works today. */
 export const mcp = {
   status: 'Planned',
@@ -76,12 +84,16 @@ export const mcp = {
 export const openSource = {
   title: 'Open source. Deploy it in one click.',
   text: 'The code is AGPL-3.0 and runs on your Cloudflare account. You own the data, the database, and the domain.',
-  license: 'AGPL-3.0',
-  repo: 'design4pro/money-tracker.online',
-  command: 'git clone https://github.com/design4pro/money-tracker.online',
+  deploy: 'Deploy to Cloudflare',
+  github: 'View on GitHub',
 };
 
-export const faq: { question: string; answer: string }[] = [
+export const faqSection = {
+  heading: 'Questions, answered.',
+};
+
+/** Plain-text answers, with no links. They state how the app works today. */
+export const faq = [
   {
     question: 'How much does it cost?',
     answer:
@@ -118,13 +130,9 @@ export const faq: { question: string; answer: string }[] = [
   },
 ];
 
-export const demo = {
-  title: 'Click around a real account',
-  text: 'Open a temporary account filled with sample data. No signup needed, and the data resets after 4 hours.',
-  action: 'View live demo',
-};
-
 export const finalCta = {
   title: 'Start tracking today.',
   text: 'Create a free account in a minute, or read the code and host your own copy.',
+  tryFree: 'Try free',
+  github: 'View on GitHub',
 };

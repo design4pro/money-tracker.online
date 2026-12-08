@@ -10,6 +10,219 @@
   },
   "collections": [
     {
+      "slug": "home",
+      "label": "Home page",
+      "labelSingular": "Home page",
+      "description": "The words of the home page. The site reads only the entry `home`. An empty field leaves its element out. The MCP server is not built yet: nothing here may say or imply that it works today, and the hero and the search description do not mention it. Amounts follow the app format: ISO code first, a minus sign for money going out. Figures and screenshot descriptions match the screenshot, and a screenshot without a description is not shown. The demo reset time is set in the app; do not change it here alone. FAQ answers are plain text, without links, and state how the app works today.",
+      "supports": ["drafts", "revisions", "preview", "scheduling"],
+      "urlPattern": "/",
+      "fields": [
+        {
+          "slug": "page_title",
+          "label": "Browser title",
+          "type": "string"
+        },
+        {
+          "slug": "page_description",
+          "label": "Search description",
+          "type": "text"
+        },
+        {
+          "slug": "hero_badges",
+          "label": "Hero: badges",
+          "type": "repeater",
+          "validation": {
+            "subFields": [
+              {
+                "slug": "label",
+                "label": "Badge",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "hero_title",
+          "label": "Hero: title",
+          "type": "string"
+        },
+        {
+          "slug": "hero_lead",
+          "label": "Hero: lead",
+          "type": "text"
+        },
+        {
+          "slug": "hero_try_free",
+          "label": "Hero: \"Try free\" button",
+          "type": "string"
+        },
+        {
+          "slug": "hero_open_app",
+          "label": "Hero: second button, where the demo is off",
+          "type": "string"
+        },
+        {
+          "slug": "hero_demo",
+          "label": "Hero: second button, where the demo is on",
+          "type": "string"
+        },
+        {
+          "slug": "showcase",
+          "label": "Showcase",
+          "type": "repeater",
+          "validation": {
+            "subFields": [
+              {
+                "slug": "title",
+                "label": "Title",
+                "type": "string"
+              },
+              {
+                "slug": "text",
+                "label": "Text",
+                "type": "text"
+              },
+              {
+                "slug": "screenshot",
+                "label": "Screenshot",
+                "type": "select",
+                "options": ["overview", "spending"]
+              },
+              {
+                "slug": "alt",
+                "label": "Screenshot description for screen readers",
+                "type": "text"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "features_heading",
+          "label": "Feature cards: heading",
+          "type": "string"
+        },
+        {
+          "slug": "features",
+          "label": "Feature cards",
+          "type": "repeater",
+          "validation": {
+            "subFields": [
+              {
+                "slug": "icon",
+                "label": "Icon",
+                "type": "select",
+                "options": ["globe", "wallet", "target", "repeat"]
+              },
+              {
+                "slug": "title",
+                "label": "Title",
+                "type": "string"
+              },
+              {
+                "slug": "text",
+                "label": "Text",
+                "type": "text"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "demo_title",
+          "label": "Demo: title (shown only where the demo is on)",
+          "type": "string"
+        },
+        {
+          "slug": "demo_text",
+          "label": "Demo: text",
+          "type": "text"
+        },
+        {
+          "slug": "demo_action",
+          "label": "Demo: button",
+          "type": "string"
+        },
+        {
+          "slug": "mcp_status",
+          "label": "MCP: status badge",
+          "type": "string"
+        },
+        {
+          "slug": "mcp_title",
+          "label": "MCP: title",
+          "type": "string"
+        },
+        {
+          "slug": "mcp_text",
+          "label": "MCP: text",
+          "type": "text"
+        },
+        {
+          "slug": "oss_title",
+          "label": "Open source: title",
+          "type": "string"
+        },
+        {
+          "slug": "oss_text",
+          "label": "Open source: text",
+          "type": "text"
+        },
+        {
+          "slug": "oss_deploy",
+          "label": "Open source: \"Deploy to Cloudflare\" button",
+          "type": "string"
+        },
+        {
+          "slug": "oss_github",
+          "label": "Open source: \"View on GitHub\" button",
+          "type": "string"
+        },
+        {
+          "slug": "faq_heading",
+          "label": "FAQ: heading",
+          "type": "string"
+        },
+        {
+          "slug": "faq",
+          "label": "FAQ",
+          "type": "repeater",
+          "validation": {
+            "subFields": [
+              {
+                "slug": "question",
+                "label": "Question",
+                "type": "string"
+              },
+              {
+                "slug": "answer",
+                "label": "Answer",
+                "type": "text"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "cta_title",
+          "label": "Closing call to action: title",
+          "type": "string"
+        },
+        {
+          "slug": "cta_text",
+          "label": "Closing call to action: text",
+          "type": "text"
+        },
+        {
+          "slug": "cta_try_free",
+          "label": "Closing call to action: \"Try free\" button",
+          "type": "string"
+        },
+        {
+          "slug": "cta_github",
+          "label": "Closing call to action: \"View on GitHub\" button",
+          "type": "string"
+        }
+      ]
+    },
+    {
       "slug": "legal",
       "label": "Legal pages",
       "labelSingular": "Legal page",
@@ -152,6 +365,112 @@
     }
   ],
   "content": {
+    "home": [
+      {
+        "id": "home-home",
+        "slug": "home",
+        "status": "published",
+        "data": {
+          "page_title": "money-tracker.online: open-source budget tracker",
+          "page_description": "Track accounts in any currency, plan budgets, and reach your goals. Open source and self-hosted.",
+          "hero_badges": [
+            {
+              "label": "AGPL-3.0"
+            },
+            {
+              "label": "Self-hosted"
+            }
+          ],
+          "hero_title": "Know where your money goes.",
+          "hero_lead": "Track accounts in any currency, plan budgets, and reach your goals. Open source, and yours to host.",
+          "hero_try_free": "Try free",
+          "hero_open_app": "Open the app",
+          "hero_demo": "View live demo",
+          "showcase": [
+            {
+              "title": "Everything you own and owe.",
+              "text": "Accounts in several currencies sit in one list, and on a wide screen in a tree grouped by type. Net worth adds them up in your base currency: a EUR credit card and a PLN wallet count next to USD savings. In the sample ledger, net worth is USD 65,579.45, and the Travel card owes −EUR 719.82.",
+              "screenshot": "overview",
+              "alt": "The accounts of a sample ledger, with balances in three currencies: Cash wallet PLN 1,061.85, Everyday account USD 36,047.64, Savings USD 28,502.49 and Travel card −EUR 719.82. On a wide screen the dashboard also shows Net worth, USD 65,579.45, beside the account tree grouped into Cash, Current accounts, Credit cards and Savings."
+            },
+            {
+              "title": "See where it goes.",
+              "text": "Expenses structure splits the month by category, Cash flow sets income against spending, and the Categories watchlist follows the ones you choose over six months. In December 2026 the sample ledger spent USD 3,332.77 and saved 27.8% of its income.",
+              "screenshot": "spending",
+              "alt": "Expenses structure for December 2026: a ring chart and a category list totalling USD 3,332.77, led by Housing / Rent at USD 1,450.00. On a wide screen it sits next to Cash flow, with income and expense bars for six months, and above Categories watchlist, which lists six categories with a trend line each."
+            }
+          ],
+          "features_heading": "Everything you need to stay on top.",
+          "features": [
+            {
+              "icon": "globe",
+              "title": "Multi-currency",
+              "text": "Keep accounts in any currency. Amounts stay exact, and rates are applied only for reports."
+            },
+            {
+              "icon": "wallet",
+              "title": "Budgets",
+              "text": "Set limits per category and period. See what is left before you spend it."
+            },
+            {
+              "icon": "target",
+              "title": "Goals",
+              "text": "Name a target, set a date, and watch your progress month by month."
+            },
+            {
+              "icon": "repeat",
+              "title": "Recurring payments",
+              "text": "List subscriptions and bills once. Know what is due and what it costs per year."
+            }
+          ],
+          "demo_title": "Click around a real account",
+          "demo_text": "Open a temporary account filled with sample data. No signup needed, and the data resets after 4 hours.",
+          "demo_action": "View live demo",
+          "mcp_status": "Planned",
+          "mcp_title": "An MCP server for your assistant is planned.",
+          "mcp_text": "We plan to add a Model Context Protocol (MCP) server so an assistant such as Claude or ChatGPT can work with your data after you approve access. It is not built yet, so nothing connects today.",
+          "oss_title": "Open source. Deploy it in one click.",
+          "oss_text": "The code is AGPL-3.0 and runs on your Cloudflare account. You own the data, the database, and the domain.",
+          "oss_deploy": "Deploy to Cloudflare",
+          "oss_github": "View on GitHub",
+          "faq_heading": "Questions, answered.",
+          "faq": [
+            {
+              "question": "How much does it cost?",
+              "answer": "The software is free: it is open source under AGPL-3.0. If you host it yourself, you pay only for what your own Cloudflare account uses."
+            },
+            {
+              "question": "Where does my data live?",
+              "answer": "Your financial records and sign-in data are stored in one Cloudflare D1 database, shared by everyone who uses the same installation. A Durable Object for each user applies changes to transactions and balances one at a time. When you self-host, both run in your Cloudflare account."
+            },
+            {
+              "question": "Can I host it myself?",
+              "answer": "Yes. Use the Deploy to Cloudflare button, or clone the repository and deploy it with Wrangler. You need a Cloudflare account."
+            },
+            {
+              "question": "Does it support several currencies?",
+              "answer": "Yes. Every account keeps its own currency, and amounts are stored as exact decimals, never rounded. Exchange rates are applied only when you view reports."
+            },
+            {
+              "question": "Can I import and export my data?",
+              "answer": "Yes. You can import transactions from a CSV file (up to 500 rows per file), export them as CSV, and download a full JSON backup of everything. Import from other budgeting apps is not available yet."
+            },
+            {
+              "question": "How do I delete my account?",
+              "answer": "Download a backup first. Then open Settings, then Import and export, find Delete account and type your email address to confirm. Your account and financial data are removed from the live database at once, and this cannot be undone."
+            },
+            {
+              "question": "Does it work with Claude or ChatGPT through MCP?",
+              "answer": "Not yet. An MCP server is planned, but it is not built, so no assistant can connect to your data today."
+            }
+          ],
+          "cta_title": "Start tracking today.",
+          "cta_text": "Create a free account in a minute, or read the code and host your own copy.",
+          "cta_try_free": "Try free",
+          "cta_github": "View on GitHub"
+        }
+      }
+    ],
     "legal": [
       {
         "id": "legal-privacy",

@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
+import { hero, mcp, page as meta } from '../seed/home/content';
+
 // Runs after the other specs (playwright.config.ts), because it changes the content they read.
 test.describe.configure({ mode: 'serial' });
 
@@ -11,11 +13,16 @@ async function publication(request: APIRequestContext, entry: string, action: 'p
   expect(response.ok()).toBe(true);
 }
 
-/** Saves some fields of the header and footer entry and publishes them. */
-async function setWords(request: APIRequestContext, data: Record<string, string>) {
-  const response = await request.put('/_emdash/api/content/settings/site', { headers: headers(), data: { data } });
+/** Saves some fields of an entry as its draft. */
+async function saveDraft(request: APIRequestContext, entry: string, data: Record<string, string>) {
+  const response = await request.put(`/_emdash/api/content/${entry}`, { headers: headers(), data: { data } });
   expect(response.ok(), await response.text()).toBe(true);
-  await publication(request, 'settings/site', 'publish');
+}
+
+/** Saves some fields of an entry and publishes them. */
+async function setWords(request: APIRequestContext, data: Record<string, string>, entry = 'settings/site') {
+  await saveDraft(request, entry, data);
+  await publication(request, entry, 'publish');
 }
 
 async function expectUnavailable(page: Page, path: string) {
@@ -87,4 +94,56 @@ test('a legal page with no published entry answers an uncached 503', async ({ pa
     await publication(request, 'legal/terms', 'publish');
   }
   expect((await request.get('/terms')).status()).toBe(200);
+});
+
+test('an emptied home page field leaves its element out on the next visit', async ({ page, request }) => {
+  await setWords(request, { hero_lead: '', mcp_status: '' }, 'home/home');
+  try {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: hero.title })).toBeVisible();
+    await expect(page.getByText(hero.lead)).toHaveCount(0);
+    const section = page.getByRole('region', { name: mcp.title });
+    await expect(section.getByRole('paragraph')).toHaveText(mcp.text);
+    await expect(section.getByText(mcp.status, { exact: true })).toHaveCount(0);
+  } finally {
+    await setWords(request, { hero_lead: hero.lead, mcp_status: mcp.status }, 'home/home');
+  }
+});
+
+test('an emptied browser title falls back to the site name', async ({ page, request }) => {
+  await setWords(request, { page_title: '' }, 'home/home');
+  try {
+    await page.goto('/');
+    await expect(page).toHaveTitle('money-tracker.online');
+  } finally {
+    await setWords(request, { page_title: meta.title }, 'home/home');
+  }
+});
+
+test('a preview link shows the home page draft, which visitors do not see', async ({ page, request }) => {
+  await saveDraft(request, 'home/home', { hero_title: 'A draft title' });
+  try {
+    const response = await request.post('/_emdash/api/content/home/home/preview-url', { headers: headers() });
+    expect(response.ok(), await response.text()).toBe(true);
+    const preview = new URL((await response.json()).data.url, 'http://preview.invalid');
+    expect(preview.pathname).toBe('/');
+
+    await page.goto(`${preview.pathname}${preview.search}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'A draft title' })).toBeVisible();
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: hero.title })).toBeVisible();
+  } finally {
+    await setWords(request, { hero_title: hero.title }, 'home/home');
+  }
+});
+
+test('the home page answers an uncached 503 with no published home entry', async ({ page, request }) => {
+  await publication(request, 'home/home', 'unpublish');
+  try {
+    await expectUnavailable(page, '/');
+    expect((await request.get('/privacy')).status()).toBe(200);
+  } finally {
+    await publication(request, 'home/home', 'publish');
+  }
+  expect((await request.get('/')).status()).toBe(200);
 });

@@ -3,138 +3,171 @@ import { getEmDashEntry } from 'emdash';
 import { ChevronDown } from 'lucide-react';
 import { Badge } from '~/components/ui/badge';
 import { buttonVariants } from '~/components/ui/button';
+import Actions from '~/components/Actions.astro';
 import { FeatureCard } from '~/components/FeatureCard';
 import { HeroPreview } from '~/components/HeroPreview';
 import SiteFooter from '~/components/SiteFooter.astro';
 import SiteHeader from '~/components/SiteHeader.astro';
 import Screenshot from '~/components/Screenshot.astro';
 import Unavailable from '~/components/Unavailable.astro';
-import { demo, faq, features, finalCta, hero, links, mcp, openSource, showcase } from '~/content/home';
 import Base from '~/layouts/Base.astro';
+import { repository } from '~/lib/code-content';
 import { demoEnabled } from '~/lib/demo';
-import { loadHeaderFooter } from '~/lib/site-content';
+import { loadHeaderFooter, loadHomePage, toScriptJson } from '~/lib/site-content';
 import { markUnavailable } from '~/lib/unavailable';
 import { figures } from 'virtual:repo-figures';
 
-const headerFooter = await loadHeaderFooter(getEmDashEntry, { demoEnabled });
-if (!headerFooter.ok) markUnavailable(Astro.response);
+// The sections and their order are here; their words and lists come from the view model, and an absent field leaves
+// its element out.
+const [home, headerFooter] = await Promise.all([
+  loadHomePage(getEmDashEntry, { demoEnabled }),
+  loadHeaderFooter(getEmDashEntry, { demoEnabled }),
+]);
+if (!home.ok || !headerFooter.ok) markUnavailable(Astro.response);
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 const numberFormat = new Intl.NumberFormat('en');
-const faqJsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: faq.map(({ question, answer }) => ({
-    '@type': 'Question',
-    name: question,
-    acceptedAnswer: { '@type': 'Answer', text: answer },
-  })),
-};
 ---
 
 {
-  headerFooter.ok ? (
-    <Base
-      title="money-tracker.online: open-source budget tracker"
-      description="Track accounts in any currency, plan budgets, and reach your goals. Open source and self-hosted."
-    >
+  home.ok && headerFooter.ok ? (
+    <Base title={home.view.title} description={home.view.description}>
       <SiteHeader {...headerFooter.view.header} />
       <main id="main">
         <section
-          aria-labelledby="hero-title"
+          aria-labelledby={home.view.hero.title && 'hero-title'}
           class="mx-auto grid max-w-6xl gap-12 px-6 py-16 md:grid-cols-2 md:items-center md:py-24"
         >
           <div class="flex flex-col items-start gap-6">
-            <ul class="flex flex-wrap gap-2" aria-label="Highlights">
-              {
-                hero.badges.map((badge) => (
-                  <li>
-                    <Badge>{badge}</Badge>
-                  </li>
-                ))
-              }
-            </ul>
-            <h1
-              id="hero-title"
-              class="font-heading text-balance text-[clamp(2.25rem,6vw,3.5rem)] font-bold leading-[1.05]"
-            >
-              {hero.title}
-            </h1>
-            <p class="max-w-[65ch] text-pretty text-lg text-muted-foreground">{hero.lead}</p>
-            <div class="flex flex-wrap gap-3">
-              <a href={links.signUp} class={buttonVariants({ size: 'lg' })}>Try free</a>
-              <a href={demoEnabled ? links.demo : links.app} class={buttonVariants({ variant: 'outline', size: 'lg' })}>
-                {demoEnabled ? demo.action : 'Open the app'}
-              </a>
-            </div>
+            {
+              home.view.hero.badges.length > 0 && (
+                <ul class="flex flex-wrap gap-2" aria-label="Highlights">
+                  {home.view.hero.badges.map((badge) => (
+                    <li>
+                      <Badge>{badge}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )
+            }
+            {
+              home.view.hero.title && (
+                <h1
+                  id="hero-title"
+                  class="font-heading text-balance text-[clamp(2.25rem,6vw,3.5rem)] font-bold leading-[1.05]"
+                >
+                  {home.view.hero.title}
+                </h1>
+              )
+            }
+            {home.view.hero.lead && <p class="max-w-[65ch] text-pretty text-lg text-muted-foreground">{home.view.hero.lead}</p>}
+            <Actions primary={home.view.hero.tryFree} secondary={home.view.hero.secondary} />
           </div>
           <HeroPreview />
         </section>
 
         {
-          showcase.map((item, index) => (
-            <section
-              id={index === 0 ? 'features' : item.id}
-              aria-labelledby={`${item.id}-title`}
-              class={index % 2 === 0 ? 'bg-recessed' : undefined}
-            >
-              <div class="mx-auto grid max-w-6xl items-center gap-10 px-6 py-16 md:grid-cols-2 md:gap-14 md:py-24">
-                <div class:list={['flex flex-col items-start gap-4', index % 2 === 1 && 'md:order-2']}>
-                  <h2 id={`${item.id}-title`} class="text-balance text-3xl font-bold">
-                    {item.title}
-                  </h2>
-                  <p class="max-w-[65ch] text-pretty text-muted-foreground">{item.text}</p>
+          home.view.showcase.map((item, index) => {
+            const titleId = item.title ? `showcase-${index + 1}-title` : undefined;
+            return (
+              <section id={item.id} aria-labelledby={titleId} class={index % 2 === 0 ? 'bg-recessed' : undefined}>
+                <div class="mx-auto grid max-w-6xl items-center gap-10 px-6 py-16 md:grid-cols-2 md:gap-14 md:py-24">
+                  <div class:list={['flex flex-col items-start gap-4', index % 2 === 1 && 'md:order-2']}>
+                    {item.title && (
+                      <h2 id={titleId} class="text-balance text-3xl font-bold">
+                        {item.title}
+                      </h2>
+                    )}
+                    {item.text && <p class="max-w-[65ch] text-pretty text-muted-foreground">{item.text}</p>}
+                  </div>
+                  {item.picture && <Screenshot name={item.picture.screenshot} alt={item.picture.alt} />}
                 </div>
-                <Screenshot name={item.image} alt={item.alt} />
-              </div>
-            </section>
-          ))
+              </section>
+            );
+          })
         }
 
-        <section aria-labelledby="features-title" class="bg-recessed">
-          <div class="mx-auto max-w-6xl px-6 py-16 md:py-24">
-            <h2 id="features-title" class="mb-10 text-balance text-3xl font-bold">Everything you need to stay on top.</h2>
-            <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {
-                features.map((feature) => (
-                  <li class="flex">
-                    <FeatureCard {...feature} />
-                  </li>
-                ))
-              }
-            </ul>
-          </div>
-        </section>
-
         {
-          demoEnabled && (
-            <section aria-labelledby="demo-title">
-              <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
-                <h2 id="demo-title" class="text-balance text-3xl font-bold">
-                  {demo.title}
-                </h2>
-                <p class="max-w-[65ch] text-pretty text-muted-foreground">{demo.text}</p>
-                <a href={links.demo} class={buttonVariants({ size: 'lg' })}>
-                  {demo.action}
-                </a>
+          home.view.features && (
+            <section
+              id={home.view.features.id}
+              aria-labelledby={home.view.features.heading && 'features-title'}
+              class="bg-recessed"
+            >
+              <div class="mx-auto max-w-6xl px-6 py-16 md:py-24">
+                {home.view.features.heading && (
+                  <h2 id="features-title" class="mb-10 text-balance text-3xl font-bold">
+                    {home.view.features.heading}
+                  </h2>
+                )}
+                {home.view.features.cards.length > 0 && (
+                  <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {home.view.features.cards.map((card) => (
+                      <li class="flex">
+                        <FeatureCard {...card} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </section>
           )
         }
 
-        <section aria-labelledby="mcp-title" class="mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-16 md:py-24">
-          <Badge variant="warning">{mcp.status}</Badge>
-          <h2 id="mcp-title" class="text-balance text-3xl font-bold">{mcp.title}</h2>
-          <p class="max-w-[65ch] text-pretty text-muted-foreground">{mcp.text}</p>
-        </section>
+        {
+          home.view.demo && (
+            <section aria-labelledby={home.view.demo.title && 'demo-title'}>
+              <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
+                {home.view.demo.title && (
+                  <h2 id="demo-title" class="text-balance text-3xl font-bold">
+                    {home.view.demo.title}
+                  </h2>
+                )}
+                {home.view.demo.text && <p class="max-w-[65ch] text-pretty text-muted-foreground">{home.view.demo.text}</p>}
+                {home.view.demo.action && (
+                  <a href={home.view.demo.action.href} class={buttonVariants({ size: 'lg' })}>
+                    {home.view.demo.action.label}
+                  </a>
+                )}
+              </div>
+            </section>
+          )
+        }
 
-        <section aria-labelledby="oss-title" class="bg-recessed">
+        {
+          home.view.mcp && (
+            <section
+              aria-labelledby={home.view.mcp.title && 'mcp-title'}
+              class="mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-16 md:py-24"
+            >
+              {home.view.mcp.status && <Badge variant="warning">{home.view.mcp.status}</Badge>}
+              {home.view.mcp.title && (
+                <h2 id="mcp-title" class="text-balance text-3xl font-bold">
+                  {home.view.mcp.title}
+                </h2>
+              )}
+              {home.view.mcp.text && <p class="max-w-[65ch] text-pretty text-muted-foreground">{home.view.mcp.text}</p>}
+            </section>
+          )
+        }
+
+        <section aria-labelledby={home.view.openSource.title && 'oss-title'} class="bg-recessed">
           <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
-            <h2 id="oss-title" class="text-balance text-3xl font-bold">{openSource.title}</h2>
-            <p class="max-w-[65ch] text-pretty text-muted-foreground">{openSource.text}</p>
+            {
+              home.view.openSource.title && (
+                <h2 id="oss-title" class="text-balance text-3xl font-bold">
+                  {home.view.openSource.title}
+                </h2>
+              )
+            }
+            {
+              home.view.openSource.text && (
+                <p class="max-w-[65ch] text-pretty text-muted-foreground">{home.view.openSource.text}</p>
+              )
+            }
             <dl class="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3 lg:grid-cols-6" aria-label="Repository figures">
               <div>
                 <dt class="text-sm text-muted-foreground">License</dt>
-                <dd class="font-medium">{openSource.license}</dd>
+                <dd class="font-medium">{repository.license}</dd>
               </div>
               {
                 figures && (
@@ -172,46 +205,64 @@ const faqJsonLd = {
               }
             </dl>
             <code class="max-w-full overflow-x-auto rounded-md bg-card px-4 py-3 font-mono text-sm ring ring-border">
-              {openSource.command}
+              {repository.cloneCommand}
             </code>
-            <div class="flex flex-wrap gap-3">
-              <a href={links.deploy} class={buttonVariants({ size: 'lg' })}>Deploy to Cloudflare</a>
-              <a href={links.github} class={buttonVariants({ variant: 'outline', size: 'lg' })}>View on GitHub</a>
-            </div>
+            <Actions primary={home.view.openSource.deploy} secondary={home.view.openSource.github} />
           </div>
         </section>
 
-        <section id="faq" aria-labelledby="faq-title" class="mx-auto max-w-3xl px-6 py-16 md:py-24">
-          <h2 id="faq-title" class="mb-8 text-balance text-3xl font-bold">Questions, answered.</h2>
-          <div class="border-t">
-            {
-              faq.map(({ question, answer }) => (
-                <details class="group border-b">
-                  <summary class="flex min-h-11 cursor-pointer list-none items-start justify-between gap-4 rounded-md py-3 text-left text-base font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
-                    {question}
-                    <ChevronDown
-                      className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
-                      aria-hidden="true"
-                    />
-                  </summary>
-                  <p class="max-w-[65ch] pb-4 text-pretty text-muted-foreground">{answer}</p>
-                </details>
-              ))
-            }
-          </div>
-        </section>
-        <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
+        {
+          home.view.faq && (
+            <section
+              id="faq"
+              aria-labelledby={home.view.faq.heading && 'faq-title'}
+              class="mx-auto max-w-3xl px-6 py-16 md:py-24"
+            >
+              {home.view.faq.heading && (
+                <h2 id="faq-title" class="mb-8 text-balance text-3xl font-bold">
+                  {home.view.faq.heading}
+                </h2>
+              )}
+              {home.view.faq.items.length > 0 && (
+                <div class="border-t">
+                  {home.view.faq.items.map(({ question, answer }) => (
+                    <details class="group border-b">
+                      <summary class="flex min-h-11 cursor-pointer list-none items-start justify-between gap-4 rounded-md py-3 text-left text-base font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                        {question}
+                        <ChevronDown
+                          className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+                          aria-hidden="true"
+                        />
+                      </summary>
+                      <p class="max-w-[65ch] pb-4 text-pretty text-muted-foreground">{answer}</p>
+                    </details>
+                  ))}
+                </div>
+              )}
+            </section>
+          )
+        }
+        {
+          home.view.faq?.jsonLd && (
+            <script is:inline type="application/ld+json" set:html={toScriptJson(home.view.faq.jsonLd)} />
+          )
+        }
 
-        <section aria-labelledby="cta-title">
-          <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
-            <h2 id="cta-title" class="text-balance text-3xl font-bold">{finalCta.title}</h2>
-            <p class="max-w-[65ch] text-pretty text-muted-foreground">{finalCta.text}</p>
-            <div class="flex flex-wrap gap-3">
-              <a href={links.signUp} class={buttonVariants({ size: 'lg' })}>Try free</a>
-              <a href={links.github} class={buttonVariants({ variant: 'outline', size: 'lg' })}>View on GitHub</a>
-            </div>
-          </div>
-        </section>
+        {
+          home.view.cta && (
+            <section aria-labelledby={home.view.cta.title && 'cta-title'}>
+              <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 md:py-24">
+                {home.view.cta.title && (
+                  <h2 id="cta-title" class="text-balance text-3xl font-bold">
+                    {home.view.cta.title}
+                  </h2>
+                )}
+                {home.view.cta.text && <p class="max-w-[65ch] text-pretty text-muted-foreground">{home.view.cta.text}</p>}
+                <Actions primary={home.view.cta.tryFree} secondary={home.view.cta.github} />
+              </div>
+            </section>
+          )
+        }
       </main>
       <SiteFooter columns={headerFooter.view.footer} />
     </Base>

@@ -295,7 +295,7 @@ tokens remain necessary. No production deployment, resource provisioning or sett
 
 ## Marketing site (`apps/site`)
 
-Astro 7 with the Cloudflare adapter and React components copied from shadcn/ui (the same ones as `apps/web`, rendered on the server without client JS). The header, footer and legal text come from [EmDash](#site-cms-emdash), and the home page's own copy is in `src/content/home.ts`; the design tokens in `src/styles/global.css` are a copy of `apps/web/src/styles.css` until `packages/ui-tokens` exists.
+Astro 7 with the Cloudflare adapter and React components copied from shadcn/ui (the same ones as `apps/web`, rendered on the server without client JS). The words of the home page, header, footer and legal pages come from [EmDash](#site-cms-emdash); the starting content is in `seed/` (regenerate `seed.json` with `pnpm -F @mt/site seed:generate`), and what stays in code is in `src/lib/code-content.ts` and the components; the design tokens in `src/styles/global.css` are a copy of `apps/web/src/styles.css` until `packages/ui-tokens` exists.
 
 ```sh
 pnpm -F @mt/site dev
