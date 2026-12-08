@@ -43,8 +43,8 @@ widget exists.
      read like `maxLiveDemos`; both added to `env.ts` and `env.d.ts`.
    - `recordDemoStart(env, ip, now)`: one `env.DB.batch` of (a) `DELETE FROM demo_start_count WHERE day < ?day` and
      (b) one conditional upsert, `INSERT ... SELECT ?day, ?hash, 1 WHERE <sum of the day's starts> < ?daily AND
-     <this address's starts, 0 if none> < ?perAddress ON CONFLICT (day, address_hash) DO UPDATE SET starts = starts
-     + 1 RETURNING starts`. No row returned means refused; a follow-up read of the address's count tells
+     <this address's starts, 0 if none> < ?perAddress ON CONFLICT (day, address_hash) DO UPDATE SET starts =
+     starts + 1 RETURNING starts`. No row returned means refused; a follow-up read of the address's count tells
      `'address_limit'` (count at its limit, 429 `demo_address_daily_limit`) from `'daily_limit'` (503
      `demo_daily_limit`). No check-then-write in separate statements.
    - `deleteEarlierDemoStartCounts(env, now)`: the same delete, as a new `job(...)` in `scheduled`
@@ -53,6 +53,7 @@ widget exists.
    The route calls `recordDemoStart` after the live-demo cap and before `ensureSampleRates` (check 6); from there on
    the request is a demo start and a failed seeding keeps its slot (D13). `.dev.vars.example` sets
    `DEMO_ADDRESS_DAILY_LIMIT` to 1000 for local and e2e runs.
+
 5. **`/demo` with the widget (D3, D18, D20).** `apps/web/src/server/api.ts`: `getDemoSiteKeyFn` (`GET /api/demo`,
    `null` unless 200). `/demo`'s `loader` (after the existing signed-in redirect) reads it; `null` shows the 404 card
    at once, with no widget. New `apps/web/src/components/turnstile.tsx`, a small wrapper with no new dependency: loads

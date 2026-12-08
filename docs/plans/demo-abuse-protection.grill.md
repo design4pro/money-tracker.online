@@ -135,12 +135,12 @@ names, codes, copy and defaults.
 - D18 (Q7). **Refusal answers and the `/demo` copy.** The API answers as below, and `/demo` maps by error code
   instead of by status. The existing `rate_limited` and `demo_capacity` messages stay as they are.
 
-  | Case | Status and code | Message on `/demo` | Retry button |
-  |---|---|---|---|
-  | Missing, invalid, expired or reused token | 403 `challenge_failed` | "The security check did not pass. Try again." | yes, with a fresh widget run |
-  | Siteverify unreachable, not 200, or no answer within 5 s | 503 `challenge_unavailable` | "The security check is not available right now. Try again in a few minutes." | yes |
-  | This address has used up its day | 429 `demo_address_daily_limit` | "Your network has started the most demos allowed for today. Try again tomorrow, or create an account." | no |
-  | The day's total is used up | 503 `demo_daily_limit` | "Today's demos have all been used. Try again tomorrow, or create an account." | no |
+  | Case                                                     | Status and code                | Message on `/demo`                                                                                     | Retry button                 |
+  | -------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------ | ---------------------------- |
+  | Missing, invalid, expired or reused token                | 403 `challenge_failed`         | "The security check did not pass. Try again."                                                          | yes, with a fresh widget run |
+  | Siteverify unreachable, not 200, or no answer within 5 s | 503 `challenge_unavailable`    | "The security check is not available right now. Try again in a few minutes."                           | yes                          |
+  | This address has used up its day                         | 429 `demo_address_daily_limit` | "Your network has started the most demos allowed for today. Try again tomorrow, or create an account." | no                           |
+  | The day's total is used up                               | 503 `demo_daily_limit`         | "Today's demos have all been used. Try again tomorrow, or create an account."                          | no                           |
 
 - D19 (Q8, auto-accepted). **Where the keys live and how the page gets the site key.** Both keys are Worker secrets
   of the API, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, set per environment with `wrangler secret put`, so the

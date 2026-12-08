@@ -76,18 +76,18 @@ Inference: the addendum is the page that describes both roles, so it is the one 
 
 Confirmed against [Testing](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) (page modified 2026-11-05).
 
-| Sitekey | Behavior | Widget |
-| --- | --- | --- |
-| `1x00000000000000000000AA` | Always passes | Visible |
-| `2x00000000000000000000AB` | Always fails | Visible |
-| `1x00000000000000000000BB` | Always passes | Invisible |
-| `2x00000000000000000000BB` | Always fails | Invisible |
-| `3x00000000000000000000FF` | Forces an interactive challenge | Visible |
+| Sitekey                    | Behavior                        | Widget    |
+| -------------------------- | ------------------------------- | --------- |
+| `1x00000000000000000000AA` | Always passes                   | Visible   |
+| `2x00000000000000000000AB` | Always fails                    | Visible   |
+| `1x00000000000000000000BB` | Always passes                   | Invisible |
+| `2x00000000000000000000BB` | Always fails                    | Invisible |
+| `3x00000000000000000000FF` | Forces an interactive challenge | Visible   |
 
-| Secret key | Behavior |
-| --- | --- |
-| `1x0000000000000000000000000000000AA` | Always passes validation |
-| `2x0000000000000000000000000000000AA` | Always fails validation |
+| Secret key                            | Behavior                                               |
+| ------------------------------------- | ------------------------------------------------------ |
+| `1x0000000000000000000000000000000AA` | Always passes validation                               |
+| `2x0000000000000000000000000000000AA` | Always fails validation                                |
 | `3x0000000000000000000000000000000AA` | Returns "token already spent" (`timeout-or-duplicate`) |
 
 - Test sitekeys work on any domain and produce `XXXX.DUMMY.TOKEN.XXXX`. Test secret keys accept only that token; production secret keys reject it.
