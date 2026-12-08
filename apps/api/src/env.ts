@@ -16,6 +16,9 @@ export interface Bindings {
   DEMO_LIMITER: RateLimit;
   /** `true` opens `POST /api/demo`; anything else, or unset, keeps it closed (404). */
   DEMO_ENABLED?: string;
+  /** Worker secrets of the Turnstile widget that guards a demo start. The demo stays closed unless both are set. */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   /** Overrides the cap of live demo accounts (500); a positive whole number. */
   DEMO_MAX_LIVE?: string;
   /** Optional Worker secrets. Email (Resend) and each OAuth provider switch on only when theirs are set. */

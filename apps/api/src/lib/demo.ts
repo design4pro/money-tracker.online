@@ -21,8 +21,18 @@ export const DEMO_REMOVAL_RETRY_MS = 30_000;
 /** Demo accounts that may exist at once, expired ones the sweep has not removed yet included. */
 export const DEFAULT_MAX_LIVE_DEMOS = 500;
 
-/** The kill switch: demos start only when `DEMO_ENABLED` is exactly `true`. */
-export const demoEnabled = (env: Pick<Bindings, 'DEMO_ENABLED'>): boolean => env.DEMO_ENABLED === 'true';
+type DemoSwitches = Pick<Bindings, 'DEMO_ENABLED' | 'TURNSTILE_SITE_KEY' | 'TURNSTILE_SECRET_KEY'>;
+
+/**
+ * The Turnstile keys of an open demo, or null while the demo is off: `DEMO_ENABLED` (the kill switch) is not exactly
+ * `true`, or a key is missing, since no start can be checked without both (ADR-0011).
+ */
+export function demoKeys(env: DemoSwitches): { siteKey: string; secretKey: string } | null {
+  const { DEMO_ENABLED, TURNSTILE_SITE_KEY: siteKey, TURNSTILE_SECRET_KEY: secretKey } = env;
+  return DEMO_ENABLED === 'true' && siteKey && secretKey ? { siteKey, secretKey } : null;
+}
+
+export const demoEnabled = (env: DemoSwitches): boolean => demoKeys(env) !== null;
 
 /** The cap of live demos: `DEMO_MAX_LIVE` when it is a positive whole number, else the default. */
 export function maxLiveDemos(env: Pick<Bindings, 'DEMO_MAX_LIVE'>): number {
@@ -44,8 +54,17 @@ export function nextAlarmTime(revalueAt: number | null, demoExpiresAt: number | 
   return times.length > 0 ? Math.min(...times) : null;
 }
 
+type DemoEvent =
+  | 'started'
+  | 'removed'
+  | 'swept'
+  | 'refused'
+  | 'rate_limited'
+  | 'challenge_failed'
+  | 'challenge_unavailable';
+
 /** One JSON line per event of a demo account, with the user id and never the email or the visitor's address. */
-export function logDemo(event: 'started' | 'removed' | 'swept' | 'refused' | 'rate_limited', userId?: string) {
+export function logDemo(event: DemoEvent, userId?: string) {
   console.log(JSON.stringify({ msg: 'demo', event, ...(userId === undefined ? {} : { userId }) }));
 }
 
