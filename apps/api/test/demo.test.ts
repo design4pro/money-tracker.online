@@ -352,6 +352,7 @@ const setExpiry = (stub: ReturnType<typeof env.LEDGER.getByName>, expiresAt: num
 /** An alarm set in the past fires on its own in the test runtime, so this runs it if it is still pending and waits. */
 async function untilRemoved(stub: ReturnType<typeof env.LEDGER.getByName>, userId: string) {
   for (let attempt = 0; attempt < 200; attempt++) {
+    // oxlint-disable-next-line mt/do-alarm-run-checked -- polls; a run the runtime started counts too
     await runDurableObjectAlarm(stub);
     if ((await count('SELECT COUNT(*) AS n FROM user WHERE id = ?', userId)) === 0) return;
     await new Promise((resolve) => setTimeout(resolve, 10));

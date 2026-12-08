@@ -18,7 +18,7 @@ You implement the task you are given, following the plan, spec or ticket if ther
 3. Typecheck and run single test files as you go; run the full suite once at the end: `pnpm format && pnpm lint && pnpm typecheck && pnpm test`, plus e2e for UI or API changes (skill `dev-port` gives a free port).
    - CI red on a test: read the failure before any re-run (`gh run download <run> -n playwright-report-web-<shard>`, then `pnpm -F @mt/web exec playwright show-trace <trace.zip>` (the zip is under `data/` in the download; pass an absolute path); unit tests: the job log).
    - Re-run only when it shows an outside cause (runner, network, install). The same test red on another branch or on `develop` is a bug: report it for `detective`.
-   - Before a re-run, search `gh issue list -l flaky` for the test name: comment the run link on a match, otherwise open a `flaky` issue with it. Report a `flaky` issue with two run links for `detective`.
+   - A test red then green with no code change, locally or in CI: record it as a `flaky` issue per `docs/agents/triage-labels.md` before the re-run.
 4. Review your own diff with the `code-review` skill (Standards and Spec axes) and fix what it finds.
 5. Commit, push the branch and open a PR into `develop` with `gh pr create` (What / Why / How tested), shaped by the `pr` skill: smallest visual that shows the change, before/after evidence, and a one-way or two-way door call.
 6. If a step needs a human (Cloudflare dashboard, `wrangler secret put`, GitHub secrets, one-off D1 migration), generate the interactive script per the `wizard` skill and report it instead of stalling.
