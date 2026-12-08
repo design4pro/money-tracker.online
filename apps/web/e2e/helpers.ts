@@ -149,10 +149,11 @@ type PageName =
   | 'Categories'
   | 'Tags'
   | 'Payees'
-  | 'Import and export';
+  | 'Import and export'
+  | 'Sign-in';
 
 const PLANNING_PAGES: PageName[] = ['Budget', 'Goals', 'Recurring'];
-const SETTINGS_PAGES: PageName[] = ['Categories', 'Tags', 'Payees', 'Import and export'];
+const SETTINGS_PAGES: PageName[] = ['Categories', 'Tags', 'Payees', 'Import and export', 'Sign-in'];
 
 /**
  * Reaches a page the way a user does and waits for its heading: Budget, Goals and Recurring through Planning in
@@ -299,4 +300,29 @@ export function trackTransactionWrites(page: Page): string[] {
     }
   });
   return writes;
+}
+
+/**
+ * Gives the page a platform authenticator like Touch ID, which holds passkeys and always verifies its user, through
+ * Chromium's virtual authenticator. A page's credentials stay with it until it closes.
+ */
+export async function addVirtualAuthenticator(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+}
+
+/** Adds a passkey on the Sign-in page and waits for its row. */
+export async function addPasskey(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Add passkey' }).click();
+  await expect(page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem')).toHaveCount(1);
 }

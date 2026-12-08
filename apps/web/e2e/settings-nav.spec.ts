@@ -33,7 +33,7 @@ test('a signed-out visit to an old URL signs in first, then lands on the Setting
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/tags$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
 });
@@ -50,6 +50,10 @@ test('the Settings navigation marks the open sub-page', async ({ page }) => {
   await settings.getByRole('link', { name: 'General' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   await expect(settings.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');
+
+  await settings.getByRole('link', { name: 'Sign-in' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign-in' })).toBeVisible();
+  await expect(page).toHaveTitle('Sign-in - Settings - money-tracker.online');
 });
 
 test('Analytics asks for a base currency first', async ({ page }) => {

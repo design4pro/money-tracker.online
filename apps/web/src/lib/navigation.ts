@@ -44,6 +44,7 @@ export const SETTINGS_LINKS: NavLink[] = [
   { to: '/settings/tags', label: 'Tags' },
   { to: '/settings/payees', label: 'Payees' },
   { to: '/settings/data', label: 'Import and export' },
+  { to: '/settings/sign-in', label: 'Sign-in' },
 ];
 
 export const SETTINGS_ICON = Settings;

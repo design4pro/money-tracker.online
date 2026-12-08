@@ -29,6 +29,7 @@ describe('navigation', () => {
       ['/settings/tags', 'Tags'],
       ['/settings/payees', 'Payees'],
       ['/settings/data', 'Import and export'],
+      ['/settings/sign-in', 'Sign-in'],
     ]);
   });
 
