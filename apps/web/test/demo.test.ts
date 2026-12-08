@@ -41,17 +41,33 @@ describe('isDemoUser', () => {
 
 describe('demoStartFailure', () => {
   it.each([
-    [404, 'not available'],
-    [429, 'Too many'],
-    [503, 'full'],
-  ])('explains %i and lets the visitor retry only when it can help', (status, text) => {
-    const failure = demoStartFailure(status);
-    expect(failure.message).toContain(text);
-    expect(failure.canRetry).toBe(status !== 404);
+    [404, 'not_found', 'The demo is not available right now.', false],
+    [429, 'rate_limited', 'Too many demos were started from your network. Wait a minute, then try again.', true],
+    [503, 'demo_capacity', 'The demo is full right now. Try again in a few minutes.', true],
+    [403, 'challenge_failed', 'The security check did not pass. Try again.', true],
+    [503, 'challenge_unavailable', 'The security check is not available right now. Try again in a few minutes.', true],
+    [
+      429,
+      'demo_address_daily_limit',
+      'Your network has started the most demos allowed for today. Try again tomorrow, or create an account.',
+      false,
+    ],
+    [503, 'demo_daily_limit', "Today's demos have all been used. Try again tomorrow, or create an account.", false],
+    [
+      undefined,
+      'challenge_not_loaded',
+      'The security check could not load. Check that nothing blocks challenges.cloudflare.com, then try again.',
+      true,
+    ],
+  ])('explains %s %s and offers a retry only when it can help', (status, code, message, canRetry) => {
+    expect(demoStartFailure({ status, code })).toEqual({ message, canRetry });
   });
 
-  it('gives any other failure, or none at all, the generic reason', () => {
-    expect(demoStartFailure(500).message).toContain('could not be started');
-    expect(demoStartFailure(undefined).message).toContain('could not be started');
+  it.each([
+    ['an unknown code', { status: 503, code: 'something_else' }],
+    ['a status without a code', { status: 429 }],
+    ['no answer at all', {}],
+  ])('gives %s the generic reason', (_case, error) => {
+    expect(demoStartFailure(error)).toEqual({ message: 'The demo could not be started. Try again.', canRetry: true });
   });
 });

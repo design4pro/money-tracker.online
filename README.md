@@ -309,6 +309,8 @@ E2E_PORT=<port> pnpm -F @mt/site e2e e2e/<name>.spec.ts   # Playwright with axe 
 
 The demo section, the "View live demo" buttons and the footer's "Live demo" link are built only with `PUBLIC_DEMO_ENABLED=true` (off by default). The link goes to the production app's `/demo`, which works while the production API has `DEMO_ENABLED` set to `true` (`apps/api/wrangler.jsonc`, the kill switch of `POST /api/demo`). To show the link, set the repository variable `SITE_DEMO_ENABLED` to `true` and run the production deploy again; when the API's demo is switched off, switch the link off the same way. Staging stays off, because the staging site links to the production app. `pnpm -F @mt/site e2e` tests both builds.
 
+Starting a demo needs a Cloudflare Turnstile pass and fits daily limits ([ADR 0011](docs/adr/0011-demo-start-needs-turnstile-and-daily-limits.md)). Each API Worker takes the widget's two keys as secrets, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`; while either is missing its demo stays off (404). Local runs and CI use Cloudflare's test keys from `apps/api/.dev.vars.example`. The limits per UTC day are 300 starts in total (`DEMO_DAILY_LIMIT`) and 10 per address (`DEMO_ADDRESS_DAILY_LIMIT`), both optional vars of the API. To create the widget, set the secrets, publish the privacy text and turn the site's link on, run `bash scripts/demo-turnstile-wizard.sh` (it resumes from a stage number: `bash scripts/demo-turnstile-wizard.sh 3`).
+
 Staging reuses its existing KV namespace for the adapter's `SESSION` binding (pinned by id in `apps/site/wrangler.jsonc`); production must pin its own id before CI deployment; unpinned automatic provisioning is rejected. The app stays on `app.money-tracker.online`.
 
 ### Site CMS (EmDash)

@@ -48,6 +48,7 @@ export async function resetDatabase() {
       'payees',
       'accounts',
       'categories',
+      'demo_start_count',
       'user_settings',
       'session',
       'account',

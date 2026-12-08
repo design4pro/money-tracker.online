@@ -1740,64 +1740,62 @@
             {
               "_type": "block",
               "_key": "k178",
+              "style": "normal",
+              "markDefs": [
+                {
+                  "_type": "link",
+                  "_key": "k179",
+                  "href": "https://www.cloudflare.com/turnstile-privacy-policy/"
+                }
+              ],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k180",
+                  "text": "Starting a demo runs Cloudflare Turnstile, a check that tells people and automated programs apart. Our API passes your IP address to Cloudflare so that it can verify the result. Cloudflare processes the data of this check on our behalf, as our processor, and as a controller in its own right when it uses signals from the check to improve its bot detection. The ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k181",
+                  "text": "Turnstile Privacy Addendum",
+                  "marks": ["k179"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k182",
+                  "text": " describes what Turnstile collects and how it is used.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k183",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k184",
+                  "text": "To limit the number of demos per day, we keep only a keyed hash of your IP address for that day, with the number of demos started from it, and not the address itself. The hash is deleted after that day, at the latest with the next daily maintenance run.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k185",
               "style": "h2",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k179",
+                  "_key": "k186",
                   "text": "Cookies and browser storage",
                   "marks": []
                 }
               ]
-            },
-            {
-              "_type": "block",
-              "_key": "k180",
-              "style": "normal",
-              "markDefs": [],
-              "children": [
-                {
-                  "_type": "span",
-                  "_key": "k181",
-                  "text": "Our code for the website at money-tracker.online sets no cookies for visitors and stores nothing in your browser. The app uses only what it needs to sign you in and to remember how you arranged the screen. Over HTTPS the names of the sign-in cookies start with ",
-                  "marks": []
-                },
-                {
-                  "_type": "span",
-                  "_key": "k182",
-                  "text": "__Secure-",
-                  "marks": ["code"]
-                },
-                {
-                  "_type": "span",
-                  "_key": "k183",
-                  "text": ".",
-                  "marks": []
-                }
-              ]
-            },
-            {
-              "_type": "block",
-              "_key": "k184",
-              "style": "normal",
-              "markDefs": [],
-              "children": [
-                {
-                  "_type": "span",
-                  "_key": "k185",
-                  "text": "better-auth.session_token",
-                  "marks": ["code"]
-                },
-                {
-                  "_type": "span",
-                  "_key": "k186",
-                  "text": " (cookie): keeps you signed in. Lasts 7 days, extended while you use the app, or 4 hours for a demo.",
-                  "marks": []
-                }
-              ],
-              "listItem": "bullet",
-              "level": 1
             },
             {
               "_type": "block",
@@ -1808,12 +1806,60 @@
                 {
                   "_type": "span",
                   "_key": "k188",
+                  "text": "Our code for the website at money-tracker.online sets no cookies for visitors and stores nothing in your browser. The app uses only what it needs to sign you in and to remember how you arranged the screen. Over HTTPS the names of the sign-in cookies start with ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k189",
+                  "text": "__Secure-",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k190",
+                  "text": ".",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k191",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k192",
+                  "text": "better-auth.session_token",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k193",
+                  "text": " (cookie): keeps you signed in. Lasts 7 days, extended while you use the app, or 4 hours for a demo.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k194",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k195",
                   "text": "better-auth.state",
                   "marks": ["code"]
                 },
                 {
                   "_type": "span",
-                  "_key": "k189",
+                  "_key": "k196",
                   "text": " (cookie): protects a Google or GitHub sign-in while it is in progress. Lasts 5 minutes.",
                   "marks": []
                 }
@@ -1823,19 +1869,19 @@
             },
             {
               "_type": "block",
-              "_key": "k190",
+              "_key": "k197",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k191",
+                  "_key": "k198",
                   "text": "mt_sidebar",
                   "marks": ["code"]
                 },
                 {
                   "_type": "span",
-                  "_key": "k192",
+                  "_key": "k199",
                   "text": " (cookie): remembers the sidebar, meaning whether it is open, its width, the open groups, and whether amounts and zero balances are hidden. Lasts 1 year.",
                   "marks": []
                 }
@@ -1845,75 +1891,25 @@
             },
             {
               "_type": "block",
-              "_key": "k193",
+              "_key": "k200",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k194",
+                  "_key": "k201",
                   "text": "sidebar_state",
                   "marks": ["code"]
                 },
                 {
                   "_type": "span",
-                  "_key": "k195",
+                  "_key": "k202",
                   "text": " (cookie): remembers whether the sidebar is open. Lasts 7 days.",
                   "marks": []
                 }
               ],
               "listItem": "bullet",
               "level": 1
-            },
-            {
-              "_type": "block",
-              "_key": "k196",
-              "style": "normal",
-              "markDefs": [],
-              "children": [
-                {
-                  "_type": "span",
-                  "_key": "k197",
-                  "text": "tsr-scroll-restoration-v1_3",
-                  "marks": ["code"]
-                },
-                {
-                  "_type": "span",
-                  "_key": "k198",
-                  "text": " (session storage): returns you to your scroll position. Lasts until you close the tab.",
-                  "marks": []
-                }
-              ],
-              "listItem": "bullet",
-              "level": 1
-            },
-            {
-              "_type": "block",
-              "_key": "k199",
-              "style": "normal",
-              "markDefs": [],
-              "children": [
-                {
-                  "_type": "span",
-                  "_key": "k200",
-                  "text": "These are needed for what you ask the app to do, so we do not show a consent banner. You can delete or block them in your browser, but you cannot stay signed in without the sign-in cookie.",
-                  "marks": []
-                }
-              ]
-            },
-            {
-              "_type": "block",
-              "_key": "k201",
-              "style": "h2",
-              "markDefs": [],
-              "children": [
-                {
-                  "_type": "span",
-                  "_key": "k202",
-                  "text": "Your rights",
-                  "marks": []
-                }
-              ]
             },
             {
               "_type": "block",
@@ -1924,6 +1920,94 @@
                 {
                   "_type": "span",
                   "_key": "k204",
+                  "text": "tsr-scroll-restoration-v1_3",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k205",
+                  "text": " (session storage): returns you to your scroll position. Lasts until you close the tab.",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "k206",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k207",
+                  "text": "These are needed for what you ask the app to do, so we do not show a consent banner. You can delete or block them in your browser, but you cannot stay signed in without the sign-in cookie.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k208",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k209",
+                  "text": "The page that starts a demo (",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k210",
+                  "text": "/demo",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k211",
+                  "text": ") also loads Cloudflare's check from ",
+                  "marks": []
+                },
+                {
+                  "_type": "span",
+                  "_key": "k212",
+                  "text": "challenges.cloudflare.com",
+                  "marks": ["code"]
+                },
+                {
+                  "_type": "span",
+                  "_key": "k213",
+                  "text": ". That check may store data in your browser under Cloudflare's own address; we do not control that.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k214",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k215",
+                  "text": "Your rights",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "k216",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "k217",
                   "text": "Under the GDPR you can ask us to:",
                   "marks": []
                 }
@@ -1931,13 +2015,13 @@
             },
             {
               "_type": "block",
-              "_key": "k205",
+              "_key": "k218",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k206",
+                  "_key": "k219",
                   "text": "give you access to your personal data and a copy of it;",
                   "marks": []
                 }
@@ -1947,13 +2031,13 @@
             },
             {
               "_type": "block",
-              "_key": "k207",
+              "_key": "k220",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k208",
+                  "_key": "k221",
                   "text": "correct data that is wrong or incomplete;",
                   "marks": []
                 }
@@ -1963,13 +2047,13 @@
             },
             {
               "_type": "block",
-              "_key": "k209",
+              "_key": "k222",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k210",
+                  "_key": "k223",
                   "text": "delete your data;",
                   "marks": []
                 }
@@ -1979,13 +2063,13 @@
             },
             {
               "_type": "block",
-              "_key": "k211",
+              "_key": "k224",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k212",
+                  "_key": "k225",
                   "text": "restrict how we use it;",
                   "marks": []
                 }
@@ -1995,13 +2079,13 @@
             },
             {
               "_type": "block",
-              "_key": "k213",
+              "_key": "k226",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k214",
+                  "_key": "k227",
                   "text": "give you the data you provided in a portable format.",
                   "marks": []
                 }
@@ -2011,25 +2095,25 @@
             },
             {
               "_type": "block",
-              "_key": "k215",
+              "_key": "k228",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k216",
+                  "_key": "k229",
                   "text": "You can also ",
                   "marks": []
                 },
                 {
                   "_type": "span",
-                  "_key": "k217",
+                  "_key": "k230",
                   "text": "object",
                   "marks": ["strong"]
                 },
                 {
                   "_type": "span",
-                  "_key": "k218",
+                  "_key": "k231",
                   "text": " to processing based on our legitimate interests, for reasons connected with your particular situation.",
                   "marks": []
                 }
@@ -2037,13 +2121,13 @@
             },
             {
               "_type": "block",
-              "_key": "k219",
+              "_key": "k232",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k220",
+                  "_key": "k233",
                   "text": "You can do much of this yourself. In the app, open Settings, then Import and export, to download your transactions as CSV or a full JSON backup of your financial data, and to delete your account. Deleting your account removes your profile, sign-in methods, sessions and financial data from the live database at once, and cannot be undone. A one-time record, such as an unused password reset link that holds your internal user ID, can remain until it is cleared after it expires. The backup does not contain your profile or session data: ask us for those.",
                   "marks": []
                 }
@@ -2051,31 +2135,31 @@
             },
             {
               "_type": "block",
-              "_key": "k221",
+              "_key": "k234",
               "style": "normal",
               "markDefs": [
                 {
                   "_type": "link",
-                  "_key": "k222",
+                  "_key": "k235",
                   "href": "mailto:privacy@money-tracker.online"
                 }
               ],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k223",
+                  "_key": "k236",
                   "text": "To use any other right, write to ",
                   "marks": []
                 },
                 {
                   "_type": "span",
-                  "_key": "k224",
+                  "_key": "k237",
                   "text": "privacy@money-tracker.online",
-                  "marks": ["k222"]
+                  "marks": ["k235"]
                 },
                 {
                   "_type": "span",
-                  "_key": "k225",
+                  "_key": "k238",
                   "text": ". We answer within one month; the GDPR lets us extend this for complex or numerous requests, and we will tell you if we do.",
                   "marks": []
                 }
@@ -2083,31 +2167,31 @@
             },
             {
               "_type": "block",
-              "_key": "k226",
+              "_key": "k239",
               "style": "normal",
               "markDefs": [
                 {
                   "_type": "link",
-                  "_key": "k227",
+                  "_key": "k240",
                   "href": "https://uodo.gov.pl"
                 }
               ],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k228",
+                  "_key": "k241",
                   "text": "You can complain to a data protection authority. In Poland this is the President of the Personal Data Protection Office (Prezes Urzędu Ochrony Danych Osobowych), ",
                   "marks": []
                 },
                 {
                   "_type": "span",
-                  "_key": "k229",
+                  "_key": "k242",
                   "text": "uodo.gov.pl",
-                  "marks": ["k227"]
+                  "marks": ["k240"]
                 },
                 {
                   "_type": "span",
-                  "_key": "k230",
+                  "_key": "k243",
                   "text": ". You can also complain to the authority of the EU country where you live or work.",
                   "marks": []
                 }
@@ -2115,13 +2199,13 @@
             },
             {
               "_type": "block",
-              "_key": "k231",
+              "_key": "k244",
               "style": "h2",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k232",
+                  "_key": "k245",
                   "text": "Security",
                   "marks": []
                 }
@@ -2129,13 +2213,13 @@
             },
             {
               "_type": "block",
-              "_key": "k233",
+              "_key": "k246",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k234",
+                  "_key": "k247",
                   "text": "Access to financial data requires a signed-in session, and each request is limited to the data of that account. Sign-in cookies are not readable by scripts in the page. No system is completely secure; please use a password you do not use elsewhere.",
                   "marks": []
                 }
@@ -2143,13 +2227,13 @@
             },
             {
               "_type": "block",
-              "_key": "k235",
+              "_key": "k248",
               "style": "h2",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k236",
+                  "_key": "k249",
                   "text": "Children",
                   "marks": []
                 }
@@ -2157,13 +2241,13 @@
             },
             {
               "_type": "block",
-              "_key": "k237",
+              "_key": "k250",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k238",
+                  "_key": "k251",
                   "text": "The service is not meant for people under 16.",
                   "marks": []
                 }
@@ -2171,13 +2255,13 @@
             },
             {
               "_type": "block",
-              "_key": "k239",
+              "_key": "k252",
               "style": "h2",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k240",
+                  "_key": "k253",
                   "text": "Changes",
                   "marks": []
                 }
@@ -2185,13 +2269,13 @@
             },
             {
               "_type": "block",
-              "_key": "k241",
+              "_key": "k254",
               "style": "normal",
               "markDefs": [],
               "children": [
                 {
                   "_type": "span",
-                  "_key": "k242",
+                  "_key": "k255",
                   "text": "We will update this page when what we do changes, and change the date at the top. If a change affects you significantly, we will tell you by email or in the app before it applies.",
                   "marks": []
                 }

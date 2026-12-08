@@ -7,6 +7,10 @@
   "compatibility_flags": ["nodejs_compat", "durable_object_io_tasks_prevent_eviction"],
   "limits": { "cpu_ms": 300000 },
   "observability": { "enabled": true },
+  // The web Worker reaches this one over a service binding, so it has no public host of its own. A `workers.dev` or
+  // preview host would let a client call `POST /api/demo` around the app (ADR-0011).
+  "workers_dev": false,
+  "preview_urls": false,
   // ECB publishes around 16:00 CET on working days; the run just after covers it.
   "triggers": { "crons": ["30 16 * * *"] },
   // DEMO_ENABLED is the kill switch of POST /api/demo (ADR-0007): demos start only while it is "true".
@@ -35,6 +39,8 @@
     "staging": {
       "compatibility_flags": ["nodejs_compat", "durable_object_io_tasks_prevent_eviction"],
       "limits": { "cpu_ms": 300000 },
+      "workers_dev": false,
+      "preview_urls": false,
       "triggers": { "crons": [] },
       "vars": {
         "BASE_URL": "https://staging.money-tracker.online",
