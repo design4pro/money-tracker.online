@@ -15,11 +15,15 @@ function withCallback(link: string, callbackURL: string): string {
   return url.href;
 }
 
-/** A password reset leads to the reset page: as a path, or on the app's or a listed origin. */
-export function resetMailLink(link: string, appOrigins: string[]): string {
+/**
+ * A password reset leads to the reset page: as a path, or on the app's or a listed origin. Anything else becomes the
+ * page on the app's origin.
+ */
+export function resetMailLink(link: string, appOrigin: string, otherOrigins: string[]): string {
   const asked = new URL(link).searchParams.get('callbackURL');
-  const allowed = [RESET_PAGE, ...appOrigins.map((origin) => `${origin}${RESET_PAGE}`)];
-  return withCallback(link, asked && allowed.includes(asked) ? asked : allowed[1]!);
+  const appPage = `${appOrigin}${RESET_PAGE}`;
+  const allowed = [RESET_PAGE, appPage, ...otherOrigins.map((origin) => `${origin}${RESET_PAGE}`)];
+  return withCallback(link, asked && allowed.includes(asked) ? asked : appPage);
 }
 
 /**

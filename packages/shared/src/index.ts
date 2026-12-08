@@ -293,5 +293,5 @@ export type { CategoryMonthlyDto, CategorySpendingDto, SpendingByCategoryDto } f
 export type { BalanceHistoryDto } from './balance-history';
 export type { OccurrenceActionDto, OccurrenceDto, OccurrencePageDto } from './occurrences';
 
-/** The longest account name that can be typed or stored for a new account. */
-export const ACCOUNT_NAME_MAX_LENGTH = 100;
+/** The longest name a user can type, and the longest a new user is stored with. */
+export const USER_NAME_MAX_LENGTH = 100;

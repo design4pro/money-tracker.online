@@ -36,6 +36,14 @@ describe('the link of a password reset mail', () => {
     expect(await callbackOf()).toBe(expected);
   });
 
+  it('keeps the reset page of a listed origin', async () => {
+    const preview = 'https://preview.example.com';
+    const { call, signUp, callbackOf } = mailing({ trustedOrigins: [preview] });
+    await signUp();
+    await call('/request-password-reset', { body: { email, redirectTo: `${preview}/reset-password` } });
+    expect(await callbackOf()).toBe(`${preview}/reset-password`);
+  });
+
   it.each([
     ['another path', '/some/other/words'],
     ['an added query', `${APP}/reset-password?note=some+words`],

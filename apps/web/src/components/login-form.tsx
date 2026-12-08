@@ -7,7 +7,7 @@ import { Input } from '~/components/ui/input';
 import { authClient } from '~/lib/auth-client';
 import { isPasskeyCancel } from '~/lib/passkey';
 
-import { ACCOUNT_NAME_MAX_LENGTH, type AuthFeaturesDto } from '@mt/shared';
+import { USER_NAME_MAX_LENGTH, type AuthFeaturesDto } from '@mt/shared';
 import { verificationURL } from '@mt/shared/app-paths';
 
 type Mode = 'sign-in' | 'sign-up';
@@ -173,7 +173,7 @@ export function LoginForm({
           {isSignUp && (
             <Field>
               <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-              <Input id={`${id}-name`} name="name" autoComplete="name" maxLength={ACCOUNT_NAME_MAX_LENGTH} required />
+              <Input id={`${id}-name`} name="name" autoComplete="name" maxLength={USER_NAME_MAX_LENGTH} required />
             </Field>
           )}
           <Field>

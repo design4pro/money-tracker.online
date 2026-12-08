@@ -11,7 +11,7 @@ import { deleteTransferTitle, listedAsCrossCurrency, NOTE_LIMIT, shortenNote, tr
 import { addDays, isOverdue, overdueBefore, upcomingOccurrences } from '~/lib/upcoming';
 import { cn } from '~/lib/utils';
 
-import type { RecurringPaymentDto, TransactionDto } from '@mt/shared';
+import type { RecurringPaymentDto, TransactionDto, TransactionFilters } from '@mt/shared';
 import { appPath } from '@mt/shared/app-paths';
 
 describe('deleteTransferTitle', () => {
@@ -280,6 +280,26 @@ describe('credit limit', () => {
 describe('appPath', () => {
   it.each(PAGE_LINKS.map((link) => link.to))('keeps the page %s of the navigation', (to) => {
     expect(appPath(to)).toBe(to);
+  });
+
+  // The type makes a new filter fail to compile here until an emailed link either keeps it or leaves it out.
+  it('keeps every transaction filter but the free search text', () => {
+    const id = '0123456789abcdef0123456789abcdef';
+    const filters: Required<Omit<TransactionFilters, 'q'>> = {
+      accountId: id,
+      categoryId: id,
+      tagId: id,
+      payeeId: id,
+      trashed: true,
+      isPlanned: false,
+      type: 'expense',
+      from: '2026-01-01',
+      to: '2026-01-31',
+      minAmount: '1',
+      maxAmount: '2.50',
+    };
+    const path = `/transactions?${new URLSearchParams(Object.entries(filters).map(([k, v]) => [k, String(v)]))}`;
+    expect(appPath(path)).toBe(path);
   });
 });
 

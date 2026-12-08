@@ -10,7 +10,7 @@ const refusal = { code: 'NAME_TOO_LONG', message: 'A name has at most 100 charac
 
 beforeEach(resetAuthTables);
 
-describe('the length of an account name', () => {
+describe('the length of a user name', () => {
   const { call, signUp } = client();
   const signUpAs = (name: string) => call('/sign-up/email', { body: { email, password: PASSWORD, name } });
 
@@ -38,7 +38,7 @@ describe('the length of an account name', () => {
     expect((await update('Ada Lovelace')).status).toBe(200);
   });
 
-  it('leaves an account with a longer name able to sign in', async () => {
+  it('leaves a user with a longer name able to sign in', async () => {
     await signUp();
     await env.DB.prepare('UPDATE user SET name = ?').bind('a'.repeat(300)).run();
     const signIn = await call('/sign-in/email', { body: { email, password: PASSWORD } });
