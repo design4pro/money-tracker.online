@@ -77,8 +77,7 @@ export function createAuth(config: AuthConfig) {
   };
   const logoUrl = `${(config.trustedOrigins?.[0] ?? config.baseURL).replace(/\/$/, '')}${EMAIL_LOGO_PATH}`;
   // Both links are single-use tokens; the mail states the same lifetime Better Auth enforces.
-  const linkProps = (user: { name: string }, url: string) => ({
-    name: user.name,
+  const linkProps = (url: string) => ({
     url,
     logoUrl,
     expiresInMinutes: LINK_LIFETIME_SECONDS / 60,
@@ -96,7 +95,7 @@ export function createAuth(config: AuthConfig) {
       revokeSessionsOnPasswordReset: true,
       ...(email && {
         resetPasswordTokenExpiresIn: LINK_LIFETIME_SECONDS,
-        sendResetPassword: async ({ user, url }) => deliver(user.email, renderResetPassword(linkProps(user, url))),
+        sendResetPassword: async ({ user, url }) => deliver(user.email, renderResetPassword(linkProps(url))),
       }),
     },
     ...(email && {
@@ -104,7 +103,7 @@ export function createAuth(config: AuthConfig) {
         sendOnSignUp: true,
         sendOnSignIn: true,
         expiresIn: LINK_LIFETIME_SECONDS,
-        sendVerificationEmail: async ({ user, url }) => deliver(user.email, renderVerifyEmail(linkProps(user, url))),
+        sendVerificationEmail: async ({ user, url }) => deliver(user.email, renderVerifyEmail(linkProps(url))),
       },
     }),
     socialProviders: {

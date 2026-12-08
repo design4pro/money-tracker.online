@@ -20,7 +20,6 @@ export function ResetPassword(props: ActionEmailProps) {
 
 /** Sample data for `pnpm email:dev`. */
 ResetPassword.PreviewProps = {
-  name: 'Ada',
   url: 'https://app.example.com/api/auth/reset-password/token',
   logoUrl: '/static/email-mark.png',
   expiresInMinutes: 60,
