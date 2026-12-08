@@ -1,49 +1,65 @@
 import { createFileRoute, Link, redirect, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { Logo } from '~/components/logo';
+import { Turnstile, type TurnstileHandle } from '~/components/turnstile';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Progress } from '~/components/ui/progress';
 import { useMarkHydrated } from '~/hooks/use-mark-hydrated';
 import { ApiError, apiSend } from '~/lib/api-client';
-import { demoStartFailure, type DemoStartFailure } from '~/lib/demo';
-import { getSessionFn } from '~/server/api';
+import { CHALLENGE_NOT_LOADED, demoStartFailure, type DemoStartFailure } from '~/lib/demo';
+import { getDemoSiteKeyFn, getSessionFn } from '~/server/api';
 
 export const Route = createFileRoute('/demo')({
   // `POST /api/demo` would replace the session cookie of a visitor who is signed in, so they go to their dashboard.
   beforeLoad: async () => {
     if (await getSessionFn()) throw redirect({ to: '/dashboard' });
   },
+  loader: async () => ({ siteKey: await getDemoSiteKeyFn() }),
   head: () => ({ meta: [{ title: 'Demo - money-tracker.online' }] }),
   component: DemoPage,
 });
 
 /**
- * Starts a demo from the app's own origin (the API checks it) and opens the dashboard of the new account. The
- * start waits for hydration, so it runs once, in the browser.
+ * Starts a demo from the app's own origin (the API checks it) and opens the dashboard of the new account. The start
+ * waits for a Turnstile token (ADR-0011), which the widget produces by itself unless Cloudflare asks for a click.
  */
 function DemoPage() {
   useMarkHydrated();
   const router = useRouter();
-  const [failure, setFailure] = useState<DemoStartFailure | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const started = useRef<number | null>(null);
+  const { siteKey } = Route.useLoaderData();
+  const [failure, setFailure] = useState<DemoStartFailure | null>(() =>
+    siteKey ? null : demoStartFailure({ code: 'not_found' }),
+  );
+  const turnstile = useRef<TurnstileHandle>(null);
+  // Set from the first token (or widget error) of a run until "Try again": the widget can report more than once, and a
+  // second POST would start a second demo.
+  const settled = useRef(false);
   const heading = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    // React runs this effect twice in development; a second POST would start a second demo.
-    if (started.current === attempt) return;
-    started.current = attempt;
-    void (async () => {
-      try {
-        await apiSend('POST', '/api/demo');
-        await router.invalidate({ sync: false });
-        await router.navigate({ to: '/dashboard' });
-      } catch (error) {
-        setFailure(demoStartFailure(error instanceof ApiError ? error.status : undefined));
-      }
-    })();
-  }, [attempt, router]);
+  async function start(token: string) {
+    if (settled.current) return;
+    settled.current = true;
+    try {
+      await apiSend('POST', '/api/demo', { token });
+      await router.invalidate({ sync: false });
+      await router.navigate({ to: '/dashboard' });
+    } catch (error) {
+      setFailure(demoStartFailure(error instanceof ApiError ? error : {}));
+    }
+  }
+
+  function widgetFailed() {
+    if (settled.current) return;
+    settled.current = true;
+    setFailure(demoStartFailure({ code: CHALLENGE_NOT_LOADED }));
+  }
+
+  function retry() {
+    setFailure(null);
+    settled.current = false;
+    turnstile.current?.reset();
+  }
 
   // The retry button disappears with the failure, so focus would fall to the body; the failure heading takes it.
   useEffect(() => {
@@ -75,13 +91,7 @@ function DemoPage() {
                   </Link>
                 </Button>
                 {failure.canRetry && (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setFailure(null);
-                      setAttempt((n) => n + 1);
-                    }}
-                  >
+                  <Button variant="outline" onClick={retry}>
                     Try again
                   </Button>
                 )}
@@ -94,6 +104,12 @@ function DemoPage() {
                 Setting up sample accounts and transactions. This takes a few seconds.
               </p>
             </>
+          )}
+          {siteKey && (
+            // Kept while a failure shows, so "Try again" can reset it.
+            <div className={failure ? 'hidden' : undefined}>
+              <Turnstile ref={turnstile} siteKey={siteKey} onToken={start} onError={widgetFailed} />
+            </div>
           )}
         </CardContent>
       </Card>

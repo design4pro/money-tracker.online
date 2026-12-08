@@ -9,7 +9,9 @@ import { gotoHydrated, PASSWORD, signOut, uniqueEmail } from './helpers';
 // the request themselves. Those three tests run serially and without retries: a retry would be a fourth start within
 // the minute and get a 429. A run starts from a fresh limiter state (`apps/web/.wrangler/state/v3/ratelimit`).
 //
-// DEMO_ENABLED=true comes from `apps/api/.dev.vars` (copied from `.dev.vars.example` by the `dev-port` skill and CI).
+// DEMO_ENABLED=true and Cloudflare's always-pass Turnstile test keys come from `apps/api/.dev.vars` (copied from
+// `.dev.vars.example` by the `dev-port` skill and CI). The widget is Cloudflare's own, so every test on `/demo` that
+// sends the request needs `challenges.cloudflare.com` to be reachable.
 
 // A demo start stores fixture quotes (provider `sample`) for the days before the oldest stored rate, and the local
 // seeding route (`dev-sample`, used by sample-data.spec.ts) never replaces them, so a user it seeds afterwards would
@@ -140,13 +142,17 @@ test.describe('real demo starts', () => {
   });
 });
 
-for (const [status, reason, canRetry] of [
-  [404, 'The demo is not available right now.', false],
-  [429, 'Too many demos were started from your network.', true],
-  [503, 'The demo is full right now.', true],
+for (const [status, error, reason, canRetry] of [
+  [404, 'not_found', 'The demo is not available right now.', false],
+  [429, 'rate_limited', 'Too many demos were started from your network.', true],
+  [503, 'demo_capacity', 'The demo is full right now.', true],
+  [403, 'challenge_failed', 'The security check did not pass.', true],
+  [503, 'challenge_unavailable', 'The security check is not available right now.', true],
+  [429, 'demo_address_daily_limit', 'Your network has started the most demos allowed for today.', false],
+  [503, 'demo_daily_limit', "Today's demos have all been used.", false],
 ] as const) {
-  test(`/demo explains a ${status} and offers sign-up`, async ({ page }) => {
-    await page.route('**/api/demo', (route) => route.fulfill({ status, json: { error: 'refused' } }));
+  test(`/demo explains ${error} and offers sign-up`, async ({ page }) => {
+    await page.route('**/api/demo', (route) => route.fulfill({ status, json: { error } }));
     await page.goto('/demo');
 
     await expect(page.getByRole('heading', { level: 1, name: 'The demo did not start' })).toBeVisible();
@@ -156,6 +162,46 @@ for (const [status, reason, canRetry] of [
     await expect(page).toHaveURL(/\/demo$/);
   });
 }
+
+/** Answers every demo start with a refusal and collects the token each one sent. */
+async function refuseStarts(page: Page, status: number, error: string): Promise<unknown[]> {
+  const tokens: unknown[] = [];
+  await page.route('**/api/demo', (route) => {
+    tokens.push((route.request().postDataJSON() as { token?: unknown }).token);
+    return route.fulfill({ status, json: { error } });
+  });
+  return tokens;
+}
+
+test('/demo sends the Turnstile token, and "Try again" gets a new one and sends it', async ({ page }) => {
+  const tokens = await refuseStarts(page, 403, 'challenge_failed');
+  await page.goto('/demo');
+  await expect(page.getByRole('alert')).toContainText('The security check did not pass.');
+  expect(tokens).toEqual(['XXXX.DUMMY.TOKEN.XXXX']);
+
+  await page.getByRole('button', { name: 'Try again' }).click();
+
+  await expect.poll(() => tokens).toEqual(['XXXX.DUMMY.TOKEN.XXXX', 'XXXX.DUMMY.TOKEN.XXXX']);
+  await expect(page.getByRole('alert')).toContainText('The security check did not pass.');
+});
+
+test('/demo says when the security check cannot load, and loads it again on "Try again"', async ({ page }) => {
+  const tokens = await refuseStarts(page, 503, 'demo_capacity');
+  await page.route('https://challenges.cloudflare.com/**', (route) => route.abort());
+  await page.goto('/demo');
+
+  await expect(page.getByRole('alert')).toHaveText(
+    'The security check could not load. Check that nothing blocks challenges.cloudflare.com, then try again.',
+  );
+  await expect(page.getByRole('link', { name: 'Create an account' })).toBeVisible();
+  expect(tokens).toEqual([]);
+
+  await page.unroute('https://challenges.cloudflare.com/**');
+  await page.getByRole('button', { name: 'Try again' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('The demo is full right now.');
+  expect(tokens).toHaveLength(1);
+});
 
 test('/demo moves focus to the failure heading when a retry fails again', async ({ page }) => {
   await page.route('**/api/demo', (route) => route.fulfill({ status: 503, json: { error: 'demo_capacity' } }));
@@ -173,11 +219,15 @@ test('/demo shows the progress while the demo starts, and passes axe in light an
 }) => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
+  let sent = false;
   await page.route('**/api/demo', async (route) => {
+    sent = true;
     await gate;
     await route.fulfill({ status: 503, json: { error: 'demo_capacity' } });
   });
   await page.goto('/demo');
+  // The request carries a token, so by now the widget is on the card.
+  await expect.poll(() => sent).toBe(true);
   await expect(page.getByRole('heading', { level: 1, name: 'Preparing your demo...' })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Preparing your demo' })).toBeVisible();
 

@@ -34,19 +34,40 @@ export interface DemoStartFailure {
   canRetry: boolean;
 }
 
-/** What `/demo` tells the visitor when `POST /api/demo` fails; `status` is undefined when the request got no answer. */
-export function demoStartFailure(status: number | undefined): DemoStartFailure {
-  switch (status) {
-    case 404:
-      return { message: 'The demo is not available right now.', canRetry: false };
-    case 429:
-      return {
-        message: 'Too many demos were started from your network. Wait a minute, then try again.',
-        canRetry: true,
-      };
-    case 503:
-      return { message: 'The demo is full right now. Try again in a few minutes.', canRetry: true };
-    default:
-      return { message: 'The demo could not be started. Try again.', canRetry: true };
-  }
+/** The `code` for a Turnstile widget that failed or never loaded; the API has no part in it. */
+export const CHALLENGE_NOT_LOADED = 'challenge_not_loaded';
+
+const START_FAILURES: Record<string, DemoStartFailure> = {
+  not_found: { message: 'The demo is not available right now.', canRetry: false },
+  rate_limited: {
+    message: 'Too many demos were started from your network. Wait a minute, then try again.',
+    canRetry: true,
+  },
+  demo_capacity: { message: 'The demo is full right now. Try again in a few minutes.', canRetry: true },
+  challenge_failed: { message: 'The security check did not pass. Try again.', canRetry: true },
+  challenge_unavailable: {
+    message: 'The security check is not available right now. Try again in a few minutes.',
+    canRetry: true,
+  },
+  demo_address_daily_limit: {
+    message: 'Your network has started the most demos allowed for today. Try again tomorrow, or create an account.',
+    canRetry: false,
+  },
+  demo_daily_limit: {
+    message: "Today's demos have all been used. Try again tomorrow, or create an account.",
+    canRetry: false,
+  },
+  [CHALLENGE_NOT_LOADED]: {
+    message: 'The security check could not load. Check that nothing blocks challenges.cloudflare.com, then try again.',
+    canRetry: true,
+  },
+};
+
+/**
+ * What `/demo` tells the visitor when a demo does not start, by the `error` code of the answer, since two refusals can
+ * share a status. An unknown code, or no answer at all, gets the generic reason.
+ */
+export function demoStartFailure({ code }: { status?: number; code?: string }): DemoStartFailure {
+  const known = code !== undefined && Object.hasOwn(START_FAILURES, code) ? START_FAILURES[code] : undefined;
+  return known ?? { message: 'The demo could not be started. Try again.', canRetry: true };
 }
