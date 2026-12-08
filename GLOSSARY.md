@@ -230,6 +230,57 @@ _Avoid_: Settings (for these), options
 Choices that belong to one browser, such as hiding amounts or keeping the sidebar collapsed, are neither: they stay on
 that device and do not follow the user.
 
+## Website
+
+**Site**:
+The public marketing website at money-tracker.online: the home page and the legal pages. It is separate from the app,
+where users sign in and keep their ledger.
+_Avoid_: Landing page (for the whole site), website (alone, when the app could be meant)
+
+**App**:
+The product users sign in to at app.money-tracker.online.
+
+**Legal pages**:
+The site's Privacy Policy and Terms of Service: the commitments the operator makes to users. There are exactly these
+two; an editor cannot add another.
+
+**Site content**:
+The words, links and choice of pictures the site shows: the home page and the legal pages. The site's layout and
+behaviour, its sections, the screenshots themselves and the links the code depends on (sign-up, demo, repository,
+licence) are not site content. The real site content is what production shows; an editor changes it there, without a
+release. The site content on staging is for trying changes and is never copied to production.
+
+**Section**:
+One fixed part of the home page, such as the hero, the feature cards or the FAQ. The sections and their order are part
+of the site, not site content: an editor changes a section's words and lists, never which sections exist or where they
+stand.
+_Avoid_: Block (EmDash's name for a freely placed piece of a page)
+
+**Content model**:
+The fields and lists an editor can fill on each page, such as a section's title or the FAQ's questions. It belongs to
+the site, not to site content: it changes only with a code change. Staging and production each keep their own copy of
+it, which the editor brings in line by hand after such a change reaches them.
+_Avoid_: Schema (for the editor-facing idea)
+
+**Editor**:
+A person allowed to change site content. Today there is one: the project owner.
+_Avoid_: Admin, author (role names inside the content management system)
+
+**Starting content**:
+The site content a new, empty copy of the site begins with, before an editor changes anything. Local copies, tests and
+a freshly created staging or production site start from it.
+It does not follow edits made in production.
+_Avoid_: Seed (for the content itself; the seed is the file that carries it)
+
+**Launch**:
+The moment the site opens to the public and to search engines. Until then only the operator's team can reach the
+production site. Staging never opens to search engines.
+_Avoid_: Go live (EmDash's name for its own search-engine switch)
+
+**Staging**:
+The rehearsal copy of the site and the app, where changes land before a release reaches production.
+_Avoid_: Staging (for EmDash's status of a site hidden from search engines)
+
 ## Demo
 
 **Demo account**:

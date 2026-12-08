@@ -18,5 +18,13 @@
       "unknown"
     ]
   },
-  "ignorePatterns": [".agents/**", "legacy/**", "**/dist", "**/.wrangler", "pnpm-lock.yaml", "**/routeTree.gen.ts"]
+  "ignorePatterns": [
+    ".agents/**",
+    "legacy/**",
+    "**/dist",
+    "**/.wrangler",
+    "pnpm-lock.yaml",
+    "**/routeTree.gen.ts",
+    "**/emdash-env.d.ts"
+  ]
 }

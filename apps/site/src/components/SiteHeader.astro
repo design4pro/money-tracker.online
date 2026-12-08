@@ -1,7 +1,10 @@
 ---
 import { buttonVariants } from '~/components/ui/button';
-import { links } from '~/content/home';
+import type { HeaderFooter } from '~/lib/site-content';
 import Logo from './Logo.astro';
+
+type Props = HeaderFooter['header'];
+const { links, app } = Astro.props;
 ---
 
 <header class="border-b border-border">
@@ -12,9 +15,20 @@ import Logo from './Logo.astro';
     </a>
     <nav aria-label="Main" class="flex flex-wrap items-center gap-2">
       {/* The hero holds the page's one orange button, so the header's links stay quiet. */}
-      <a href={links.github} class={buttonVariants({ variant: 'ghost', size: 'sm' })}>GitHub</a>
-      <a href={links.docs} class={buttonVariants({ variant: 'ghost', size: 'sm' })}>Docs</a>
-      <a href={links.app} class={buttonVariants({ variant: 'outline', size: 'sm' })}>Open the app</a>
+      {
+        links.map((link) => (
+          <a href={link.href} class={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+            {link.label}
+          </a>
+        ))
+      }
+      {
+        app && (
+          <a href={app.href} class={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            {app.label}
+          </a>
+        )
+      }
     </nav>
   </div>
 </header>

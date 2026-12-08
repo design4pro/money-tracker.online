@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-export function releaseBody(repo, commits, runUrl) {
+// PR titles and commit subjects are data, not Markdown directives/mentions.
+const plain = (text) => text.replace(/[`<>@]/g, '').slice(0, 300);
+
+export function releaseBody(repo, commits, runUrl, sitePrs = []) {
   const lines = [
     '## Release: develop → main',
     '',
@@ -9,13 +12,17 @@ export function releaseBody(repo, commits, runUrl) {
     '',
     'Only a maintainer merges this PR (merge commit). Production deploys through environment `production`.',
     '',
-    '## Commits since main',
-    '',
   ];
+  if (sitePrs.length) {
+    lines.push('## Site content to update after this release', '');
+    for (const p of sitePrs)
+      lines.push(`- [#${p.number}](https://github.com/${repo}/pull/${p.number}) ${plain(p.title)}`);
+    lines.push('');
+  }
+  lines.push('## Commits since main', '');
   for (const c of commits) {
-    // Commit subjects are data, not Markdown directives/mentions.
-    const subject = c.commit.message.split('\n')[0].replace(/[`<>@]/g, '');
-    const line = `- [${c.sha.slice(0, 7)}](https://github.com/${repo}/commit/${c.sha}) ${subject.slice(0, 300)}`;
+    const subject = plain(c.commit.message.split('\n')[0]);
+    const line = `- [${c.sha.slice(0, 7)}](https://github.com/${repo}/commit/${c.sha}) ${subject}`;
     if (lines.join('\n').length + line.length > 50000) {
       lines.push(`- Further commits: https://github.com/${repo}/compare/main...develop`);
       break;
@@ -23,6 +30,21 @@ export function releaseBody(repo, commits, runUrl) {
     lines.push(line);
   }
   return lines.join('\n') + '\n';
+}
+
+/** PRs labelled `site-content` whose merge commit is among the unreleased commits. */
+async function siteContentPrs(api, base, commits) {
+  const unreleased = new Set(commits.map((c) => c.sha));
+  const found = [];
+  for (let page = 1; ; page++) {
+    const items = await api('GET', `${base}/issues?labels=site-content&state=closed&per_page=100&page=${page}`);
+    for (const item of items) {
+      if (!item.pull_request?.merged_at) continue;
+      const { merge_commit_sha } = await api('GET', `${base}/pulls/${item.number}`);
+      if (unreleased.has(merge_commit_sha)) found.push(item);
+    }
+    if (items.length < 100) return found;
+  }
 }
 
 /** API is injected so idempotence and races can be tested offline. No checkout/artifacts are evaluated. */
@@ -49,7 +71,8 @@ export async function syncRelease({ repo, run, api }) {
   }
   if (!commits.length) return 'No commits ahead of main.';
   const title = 'Release: develop → main';
-  const body = releaseBody(repo, commits, run.html_url) + `\nStaging-tested head: ${run.head_sha}\n`;
+  const sitePrs = await siteContentPrs(api, base, commits);
+  const body = releaseBody(repo, commits, run.html_url, sitePrs) + `\nStaging-tested head: ${run.head_sha}\n`;
   const open = () => api('GET', `${base}/pulls?state=open&base=main&head=${repo.split('/')[0]}:develop&per_page=100`);
   const update = async (prs) => {
     if (prs.length !== 1)

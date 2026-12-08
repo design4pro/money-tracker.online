@@ -1,4 +1,7 @@
-# Privacy Policy
+---
+title: Privacy Policy
+description: What personal data money-tracker.online processes, why, how long it is kept and your rights.
+---
 
 Last updated: [EFFECTIVE DATE]
 
@@ -91,9 +94,9 @@ Cloudflare, Resend, Google and GitHub operate internationally, so your data may 
 - **Sessions:** a session lasts 7 days and is extended while you use the app. Signing out deletes its record. The record of a session you never sign out of can remain after it expires, until you delete your account.
 - **Demo accounts:** see below.
 - **Database recovery history:** Cloudflare keeps a history of the database so it can be restored after a fault. Deleted data can remain in that history for up to 30 days.
-- **Technical logs:** for the period Cloudflare's logging service keeps them under our plan.
+- **Technical logs:** for the period Cloudflare’s logging service keeps them under our plan.
 - **Messages you send us:** as long as needed to deal with them and with any claim that may follow.
-- **Copies held by providers:** emails delivered through Resend, and log entries that contain your user ID, are not removed when you delete your account. They are kept for the providers' retention periods.
+- **Copies held by providers:** emails delivered through Resend, and log entries that contain your user ID, are not removed when you delete your account. They are kept for the providers’ retention periods.
 
 ## Demo accounts
 
@@ -101,7 +104,7 @@ When the live demo is offered, one click creates a temporary account filled with
 
 ## Cookies and browser storage
 
-Our code for the website at money-tracker.online sets no cookies and stores nothing in your browser. The app uses only what it needs to sign you in and to remember how you arranged the screen. Over HTTPS the names of the sign-in cookies start with `__Secure-`.
+Our code for the website at money-tracker.online sets no cookies for visitors and stores nothing in your browser. The app uses only what it needs to sign you in and to remember how you arranged the screen. Over HTTPS the names of the sign-in cookies start with `__Secure-`.
 
 - `better-auth.session_token` (cookie): keeps you signed in. Lasts 7 days, extended while you use the app, or 4 hours for a demo.
 - `better-auth.state` (cookie): protects a Google or GitHub sign-in while it is in progress. Lasts 5 minutes.

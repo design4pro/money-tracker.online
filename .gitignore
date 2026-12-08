@@ -171,6 +171,8 @@ packages/landing/.i18n-report.jsonl
 packages/docs/.astro/
 packages/docs/scripts/capture/.state.json
 apps/site/.astro/
+# Written by every EmDash build
+apps/site/.emdash/migrations.json
 
 # i18next dev-mode auto-written files for keys missing from the base locale
 packages/backend/src/i18n/locales/*.missing.json

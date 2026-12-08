@@ -6,6 +6,15 @@
     "types": ["@cloudflare/workers-types"],
     "paths": { "~/*": ["./src/*"] }
   },
-  "include": [".astro/types.d.ts", "src", "e2e", "test", "playwright.config.ts", "vitest.config.ts"],
+  "include": [
+    ".astro/types.d.ts",
+    "emdash-env.d.ts",
+    "seed",
+    "src",
+    "e2e",
+    "test",
+    "playwright.config.ts",
+    "vitest.config.ts"
+  ],
   "exclude": ["dist"]
 }

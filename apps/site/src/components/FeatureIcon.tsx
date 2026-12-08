@@ -1,5 +1,5 @@
 import { Globe, Repeat, Target, Wallet } from 'lucide-react';
-import type { IconName } from '~/content/home';
+import type { IconName } from '~/lib/code-content';
 
 const icons = { globe: Globe, wallet: Wallet, target: Target, repeat: Repeat } satisfies Record<IconName, unknown>;
 

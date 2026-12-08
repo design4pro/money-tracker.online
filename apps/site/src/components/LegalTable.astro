@@ -1,0 +1,61 @@
+---
+import { PortableText } from 'emdash/ui';
+import UnwrappedBlock from './UnwrappedBlock.astro';
+
+/**
+ * A plain table, styled by the legal layout. EmDash's own table brings its own colours (light only) and a minimum
+ * width that scrolls sideways on a 320 px screen.
+ */
+interface Cell {
+  _key: string;
+  content: Array<{ _type: string; [key: string]: unknown }>;
+  markDefs?: Array<{ _type: string; _key: string }>;
+  isHeader?: boolean;
+  colspan?: number;
+  rowspan?: number;
+}
+interface Props {
+  node: { rows?: Array<{ _key: string; cells: Cell[] }>; hasHeaderRow?: boolean };
+}
+const { rows = [], hasHeaderRow } = Astro.props.node;
+const head = hasHeaderRow ? rows.slice(0, 1) : [];
+const body = rows.slice(head.length);
+const asBlock = ({ _key, content, markDefs = [] }: Cell) => [
+  { _type: 'block', _key, style: 'normal', children: content, markDefs },
+];
+const components = { block: { normal: UnwrappedBlock } };
+---
+
+<table>
+  {
+    head.length > 0 && (
+      <thead>
+        {head.map((row) => (
+          <tr>
+            {row.cells.map((cell) => (
+              <th scope="col" colspan={cell.colspan} rowspan={cell.rowspan}>
+                <PortableText value={asBlock(cell)} components={components} />
+              </th>
+            ))}
+          </tr>
+        ))}
+      </thead>
+    )
+  }
+  <tbody>
+    {
+      body.map((row) => (
+        <tr>
+          {row.cells.map((cell) => {
+            const Tag = cell.isHeader ? 'th' : 'td';
+            return (
+              <Tag scope={cell.isHeader ? 'row' : undefined} colspan={cell.colspan} rowspan={cell.rowspan}>
+                <PortableText value={asBlock(cell)} components={components} />
+              </Tag>
+            );
+          })}
+        </tr>
+      ))
+    }
+  </tbody>
+</table>

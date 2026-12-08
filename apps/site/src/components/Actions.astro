@@ -1,0 +1,28 @@
+---
+import { buttonVariants } from '~/components/ui/button';
+import type { SiteLink } from '~/lib/site-content';
+
+/** A section's buttons: the orange one and the outline one. Either can be absent. */
+interface Props {
+  primary?: SiteLink;
+  secondary?: SiteLink;
+}
+const { primary, secondary } = Astro.props;
+---
+
+{
+  (primary || secondary) && (
+    <div class="flex flex-wrap gap-3">
+      {primary && (
+        <a href={primary.href} class={buttonVariants({ size: 'lg' })}>
+          {primary.label}
+        </a>
+      )}
+      {secondary && (
+        <a href={secondary.href} class={buttonVariants({ variant: 'outline', size: 'lg' })}>
+          {secondary.label}
+        </a>
+      )}
+    </div>
+  )
+}

@@ -56,13 +56,11 @@ for (const { path, title } of pages) {
   });
 }
 
-// The periods and cookie names are the ones in the code: DEMO_LIFETIME_MS, TRASH_RETENTION_DAYS, mt_sidebar.
-test('the privacy policy states the demo expiry, the trash period and each cookie', async ({ page }) => {
+// `test/code-values.test.ts` checks the periods and the sidebar cookies against the code.
+test('the privacy policy lists the sign-in cookies and the supervisory authority', async ({ page }) => {
   await page.goto('/privacy');
   const main = page.getByRole('main');
-  await expect(main).toContainText('4 hours');
-  await expect(main).toContainText('30 days');
-  for (const name of ['better-auth.session_token', 'better-auth.state', 'mt_sidebar', 'sidebar_state']) {
+  for (const name of ['better-auth.session_token', 'better-auth.state']) {
     await expect(main.getByRole('listitem').filter({ hasText: name })).toBeVisible();
   }
   await expect(main).toContainText('Prezes Urzędu Ochrony Danych Osobowych');

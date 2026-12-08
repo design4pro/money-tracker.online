@@ -1,11 +1,11 @@
 ---
 import type { ImageMetadata } from 'astro';
 
-import { screenshotFile } from '~/content/home';
+import { screenshotFile, type ScreenshotName } from '~/lib/code-content';
 
 interface Props {
   /** Stem of the files in src/assets/screenshots: `<name>-<light|dark>-<desktop|mobile>.webp`. */
-  name: string;
+  name: ScreenshotName;
   alt: string;
 }
 
