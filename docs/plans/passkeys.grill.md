@@ -51,7 +51,7 @@ Missing | P2 / S | Better Auth plugin").
 ### Upstream (`legacy/moneymatter`)
 
 - `packages/backend/src/config/auth.ts`: `passkey({ rpID: AUTH_RP_ID || 'localhost', rpName: AUTH_RP_NAME, origin:
-  AUTH_ORIGIN })`, registration needs a session (default). No passkey sign-up.
+AUTH_ORIGIN })`, registration needs a session (default). No passkey sign-up.
 - Sign-in screen: one "Sign in with passkey" button (`components/auth/passkey-button.vue`), with a "last used" badge.
   No autofill.
 - Settings > Security > Login methods: passkey count, "Add passkey", list with "Added {date}", rename, remove with a
