@@ -18,7 +18,7 @@ function script(id) {
 }
 
 // A fake `pnpm` records each call. A launch probe fails until `install-deps` ran, when the OS libraries are missing.
-function run(id, { missingLibraries = false, version = 'Version 1.2.3' } = {}) {
+function runStep(id, { missingLibraries = false, broken = false, version = 'Version 1.2.3' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'setup-playwright-'));
   const log = join(dir, 'calls');
   const output = join(dir, 'output');
@@ -32,7 +32,7 @@ case "$*" in
   *install-deps*) echo install-deps >> '${log}' ;;
   *'node -e'*)
     echo launch >> '${log}'
-    ${missingLibraries ? `grep -q install-deps '${log}' || exit 1` : ':'}
+    ${broken ? 'exit 1' : missingLibraries ? `grep -q install-deps '${log}' || exit 1` : ':'}
     ;;
   *) echo "$*" >> '${log}' ;;
 esac
@@ -50,20 +50,24 @@ esac
 }
 
 test('the browser cache is keyed on the Playwright version the package resolves', () => {
-  assert.equal(run('version').outputs, 'version=1.2.3\n');
-  assert.notEqual(run('version', { version: 'command not found' }).status, 0);
+  assert.equal(runStep('version').outputs, 'version=1.2.3\n');
+  assert.notEqual(runStep('version', { version: 'command not found' }).status, 0);
 });
 
 test('a runner that can launch Chromium downloads the browser without touching apt', () => {
-  const { status, calls } = run('browser');
+  const { status, calls } = runStep('browser');
   assert.equal(status, 0);
   assert.deepEqual(calls, ['-F @mt/web exec playwright install chromium', 'launch']);
 });
 
 test('a runner missing OS libraries installs them and launches again', () => {
-  const { status, calls } = run('browser', { missingLibraries: true });
+  const { status, calls } = runStep('browser', { missingLibraries: true });
   assert.equal(status, 0);
   assert.deepEqual(calls, ['-F @mt/web exec playwright install chromium', 'launch', 'install-deps', 'launch']);
+});
+
+test('the step fails when Chromium still cannot start after apt', () => {
+  assert.notEqual(runStep('browser', { broken: true }).status, 0);
 });
 
 test('workflows install Playwright only through the caching action', () => {
