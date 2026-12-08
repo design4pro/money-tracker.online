@@ -10,8 +10,9 @@ import { gotoHydrated, PASSWORD, signOut, uniqueEmail } from './helpers';
 // the minute and get a 429. A run starts from a fresh limiter state (`apps/web/.wrangler/state/v3/ratelimit`).
 //
 // DEMO_ENABLED=true and Cloudflare's always-pass Turnstile test keys come from `apps/api/.dev.vars` (copied from
-// `.dev.vars.example` by the `dev-port` skill and CI). The widget is Cloudflare's own, so every test on `/demo` that
-// sends the request needs `challenges.cloudflare.com` to be reachable.
+// `.dev.vars.example` by the `dev-port` skill and CI). The tests that cover Cloudflare's own widget (the real starts,
+// the token it sends, the progress card it sits on) need `challenges.cloudflare.com` to be reachable and wait up to
+// WIDGET_TIMEOUT for its token. The tests of how the page answers a refusal serve `fakeTurnstile` instead.
 
 // A demo start stores fixture quotes (provider `sample`) for the days before the oldest stored rate, and the local
 // seeding route (`dev-sample`, used by sample-data.spec.ts) never replaces them, so a user it seeds afterwards would
@@ -21,6 +22,62 @@ test.beforeAll(async ({ browser }) => {
 });
 
 const BANNER = /You're exploring a demo with sample data\./;
+
+/**
+ * How long a wait that includes Cloudflare's widget may take. On a CI runner the dev server needs about 3 s to hydrate
+ * `/demo`, and the test widget about 2 s more to give its token, which leaves no room in the default 5 s.
+ */
+const WIDGET_TIMEOUT = 20_000;
+
+/** The token Cloudflare's test widget gives, which the test secret key accepts. */
+const TEST_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
+
+type FakeAnswer = 'token' | 'silence' | 'interaction';
+
+/** The state the stand-in widget keeps on `window`, for a test to read or steer. */
+interface FakeTurnstileState {
+  answer: FakeAnswer;
+  runs: number;
+  /** The callbacks the page rendered the widget with. */
+  options: {
+    callback: (token: string) => void;
+    'before-interactive-callback': () => void;
+    'after-interactive-callback': () => void;
+  };
+}
+
+/**
+ * Serves a stand-in for Cloudflare's script. Each run of its widget (render or reset) answers by
+ * `window.fakeTurnstile.answer`: the test token at once, nothing, or the start of a challenge for the visitor.
+ */
+async function fakeTurnstile(page: Page, answer: FakeAnswer = 'token'): Promise<void> {
+  await page.route('https://challenges.cloudflare.com/**', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: fakeTurnstileScript(answer) }),
+  );
+}
+
+function fakeTurnstileScript(answer: FakeAnswer): string {
+  return `(() => {
+    const fake = (window.fakeTurnstile = { answer: ${JSON.stringify(answer)}, runs: 0, options: null });
+    const run = () => {
+      fake.runs += 1;
+      setTimeout(() => {
+        if (fake.answer === 'token') fake.options.callback(${JSON.stringify(TEST_TOKEN)});
+        if (fake.answer === 'interaction') fake.options['before-interactive-callback']();
+      });
+    };
+    window.turnstile = {
+      render(container, options) { fake.options = options; run(); return 'fake'; },
+      reset() { run(); },
+      remove() {},
+    };
+  })();`;
+}
+
+/** How many times the stand-in widget has run. */
+function fakeRuns(page: Page): Promise<number> {
+  return page.evaluate(() => (window as { fakeTurnstile?: FakeTurnstileState }).fakeTurnstile?.runs ?? 0);
+}
 
 /** Runs axe against WCAG 2.2 AA (contrast included) and expects no violations. */
 async function expectNoViolations(page: Page, label: string): Promise<void> {
@@ -45,7 +102,7 @@ async function expectNoViolations(page: Page, label: string): Promise<void> {
 /** Opens `/demo` and waits for the dashboard of the new demo account. */
 async function startDemo(page: Page): Promise<void> {
   await page.goto('/demo');
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: WIDGET_TIMEOUT });
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
 }
@@ -153,6 +210,7 @@ for (const [status, error, reason, canRetry] of [
 ] as const) {
   test(`/demo explains ${error} and offers sign-up`, async ({ page }) => {
     await page.route('**/api/demo', (route) => route.fulfill({ status, json: { error } }));
+    await fakeTurnstile(page);
     await page.goto('/demo');
 
     await expect(page.getByRole('heading', { level: 1, name: 'The demo did not start' })).toBeVisible();
@@ -176,12 +234,12 @@ async function refuseStarts(page: Page, status: number, error: string): Promise<
 test('/demo sends the Turnstile token, and "Try again" gets a new one and sends it', async ({ page }) => {
   const tokens = await refuseStarts(page, 403, 'challenge_failed');
   await page.goto('/demo');
-  await expect(page.getByRole('alert')).toContainText('The security check did not pass.');
-  expect(tokens).toEqual(['XXXX.DUMMY.TOKEN.XXXX']);
+  await expect(page.getByRole('alert')).toContainText('The security check did not pass.', { timeout: WIDGET_TIMEOUT });
+  expect(tokens).toEqual([TEST_TOKEN]);
 
   await page.getByRole('button', { name: 'Try again' }).click();
 
-  await expect.poll(() => tokens).toEqual(['XXXX.DUMMY.TOKEN.XXXX', 'XXXX.DUMMY.TOKEN.XXXX']);
+  await expect.poll(() => tokens, { timeout: WIDGET_TIMEOUT }).toEqual([TEST_TOKEN, TEST_TOKEN]);
   await expect(page.getByRole('alert')).toContainText('The security check did not pass.');
 });
 
@@ -197,6 +255,7 @@ test('/demo says when the security check cannot load, and loads it again on "Try
   expect(tokens).toEqual([]);
 
   await page.unroute('https://challenges.cloudflare.com/**');
+  await fakeTurnstile(page);
   await page.getByRole('button', { name: 'Try again' }).click();
 
   await expect(page.getByRole('alert')).toContainText('The demo is full right now.');
@@ -216,8 +275,80 @@ test('/demo says the security check could not load when the widget cannot be dra
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
 
+/** Sets what the stand-in widget answers from its next run on. */
+async function setFakeAnswer(page: Page, answer: FakeAnswer): Promise<void> {
+  await page.evaluate((next) => {
+    const fake = (window as { fakeTurnstile?: FakeTurnstileState }).fakeTurnstile;
+    if (fake) fake.answer = next;
+  }, answer);
+}
+
+test('/demo gives up on a security check that stays silent, and "Try again" runs it again', async ({ page }) => {
+  await page.clock.install();
+  const tokens = await refuseStarts(page, 503, 'demo_capacity');
+  await fakeTurnstile(page, 'silence');
+  await page.goto('/demo');
+  await expect.poll(() => fakeRuns(page)).toBe(1);
+
+  await page.clock.fastForward('00:31');
+
+  await expect(page.getByRole('alert')).toContainText('The security check could not load.');
+  expect(tokens).toEqual([]);
+
+  await setFakeAnswer(page, 'token');
+  await page.getByRole('button', { name: 'Try again' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('The demo is full right now.');
+  expect(tokens).toEqual([TEST_TOKEN]);
+});
+
+test('/demo gives up waiting for the security check script, and "Try again" waits for it again', async ({ page }) => {
+  await page.clock.install();
+  const tokens = await refuseStarts(page, 503, 'demo_capacity');
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('https://challenges.cloudflare.com/**', async (route) => {
+    await held;
+    await route.fulfill({ contentType: 'text/javascript', body: fakeTurnstileScript('token') });
+  });
+  const asked = page.waitForRequest('https://challenges.cloudflare.com/**');
+  await page.goto('/demo');
+  await asked;
+
+  await page.clock.fastForward('00:31');
+
+  await expect(page.getByRole('alert')).toContainText('The security check could not load.');
+  expect(tokens).toEqual([]);
+
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Preparing your demo...' })).toBeVisible();
+  release();
+
+  await expect(page.getByRole('alert')).toContainText('The demo is full right now.');
+  expect(tokens).toEqual([TEST_TOKEN]);
+});
+
+test('/demo waits for as long as the visitor takes to solve a challenge', async ({ page }) => {
+  await page.clock.install();
+  const tokens = await refuseStarts(page, 503, 'demo_capacity');
+  await fakeTurnstile(page, 'interaction');
+  await page.goto('/demo');
+  await expect.poll(() => fakeRuns(page)).toBe(1);
+
+  await page.clock.fastForward('05:00');
+  await page.evaluate((token) => {
+    const fake = (window as { fakeTurnstile?: FakeTurnstileState }).fakeTurnstile;
+    fake?.options['after-interactive-callback']();
+    fake?.options.callback(token);
+  }, TEST_TOKEN);
+
+  await expect(page.getByRole('alert')).toContainText('The demo is full right now.');
+  expect(tokens).toEqual([TEST_TOKEN]);
+});
+
 test('/demo moves focus to the failure heading when a retry fails again', async ({ page }) => {
   await page.route('**/api/demo', (route) => route.fulfill({ status: 503, json: { error: 'demo_capacity' } }));
+  await fakeTurnstile(page);
   await page.goto('/demo');
   const heading = page.getByRole('heading', { level: 1, name: 'The demo did not start' });
   await expect(heading).toBeVisible();
@@ -240,7 +371,7 @@ test('/demo shows the progress while the demo starts, and passes axe in light an
   });
   await page.goto('/demo');
   // The request carries a token, so by now the widget is on the card.
-  await expect.poll(() => sent).toBe(true);
+  await expect.poll(() => sent, { timeout: WIDGET_TIMEOUT }).toBe(true);
   await expect(page.getByRole('heading', { level: 1, name: 'Preparing your demo...' })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Preparing your demo' })).toBeVisible();
 
