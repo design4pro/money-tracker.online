@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import emdash from 'emdash/astro';
 
-import { openSource } from './src/content/home.ts';
+import { repository } from './src/lib/code-content.ts';
 import { repoFiguresPlugin } from './src/lib/repo-figures-vite.ts';
 
 // Pages render per request from EmDash's database: each one reads at least the header and footer from it.
@@ -29,6 +29,6 @@ export default defineConfig({
   vite: {
     // `GITHUB_TOKEN` is optional; it avoids the unauthenticated rate limit. It is read here, in the build's own
     // process, never through `import.meta.env`, which can write a value into the Worker bundle.
-    plugins: [tailwindcss(), repoFiguresPlugin(openSource.repo, { token: process.env.GITHUB_TOKEN })],
+    plugins: [tailwindcss(), repoFiguresPlugin(repository.name, { token: process.env.GITHUB_TOKEN })],
   },
 });
