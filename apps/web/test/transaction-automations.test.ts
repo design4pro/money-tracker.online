@@ -89,6 +89,35 @@ describe('automationToForm and formToBody', () => {
     expect(bounds).toEqual([{ min: '10.5', max: '50' }, { max: '0.001' }]);
   });
 
+  it('drops ids that the lookups no longer hold, so a deleted record is not left selected', () => {
+    const stored = {
+      name: 'Gone',
+      conditions: {
+        match: 'all' as const,
+        items: [
+          { field: 'payee' as const, operator: 'in' as const, value: ['p1', 'p-gone'] },
+          { field: 'account' as const, operator: 'in' as const, value: ['a-gone'] },
+        ],
+      },
+      actions: [
+        { type: 'add_tags' as const, tagIds: ['t1', 't-gone'] },
+        { type: 'set_payee' as const, payeeId: 'p-gone' },
+      ],
+    };
+    const lookups = {
+      categories: [],
+      payees: [{ id: 'p1', name: 'Shop' }],
+      tags: [{ id: 't1', name: 'Fuel' }],
+      accounts: [],
+    } as unknown as Parameters<typeof automationToForm>[1];
+    const form = automationToForm(stored, lookups);
+    expect(form.conditions.map((c) => c.ids)).toEqual([['p1'], []]);
+    expect(form.actions.map((a) => [a.tagIds, a.payeeId])).toEqual([
+      [['t1'], ''],
+      [[], ''],
+    ]);
+  });
+
   it('reads keywords one per line, trimmed, without blank lines', () => {
     const form = emptyAutomationForm();
     form.conditions = [{ ...form.conditions[0]!, keywords: '  fuel \n\n gas station\n' }];

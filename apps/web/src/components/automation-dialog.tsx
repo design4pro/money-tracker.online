@@ -84,7 +84,7 @@ function AutomationEditor({ automation, lookups, onClose, onSaved }: Omit<Dialog
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState<AutomationForm>(() =>
-    automation ? automationToForm(automation) : emptyAutomationForm(),
+    automation ? automationToForm(automation, lookups) : emptyAutomationForm(),
   );
   const [errors, setErrors] = useState<AutomationFormErrors | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);

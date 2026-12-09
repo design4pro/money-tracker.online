@@ -137,6 +137,31 @@ test('deleting a category pauses the automation that names it, and editing it fi
   await expect(page.getByRole('switch', { name: 'Enable automation Fuel' })).toBeChecked();
 });
 
+test('deleting a tag pauses the automation that adds it, and saving the editor resumes it', async ({ page }) => {
+  const { client } = await seed(page);
+  const keep = (await client.send('POST', '/api/tags', { name: 'keep' })).id;
+  const gone = (await client.send('POST', '/api/tags', { name: 'gone' })).id;
+  await client.send('POST', '/api/transaction-automations', {
+    name: 'Tagger',
+    conditions: { match: 'all', items: [{ field: 'note', operator: 'contains_any', value: ['fuel'] }] },
+    actions: [{ type: 'add_tags', tagIds: [keep, gone] }],
+  });
+  await client.send('DELETE', `/api/tags/${gone}`);
+  await gotoHydrated(page, '/transactions/automations');
+
+  const row = page.getByRole('row', { name: /Tagger/ });
+  await expect(row).toContainText('Paused');
+  await expect(row.getByRole('switch')).not.toBeChecked();
+
+  await page.getByRole('button', { name: 'Edit automation Tagger' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit automation' });
+  await expect(dialog.getByRole('checkbox', { name: 'keep' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('row', { name: /Tagger/ })).not.toContainText('Paused');
+  await expect(page.getByRole('switch', { name: 'Enable automation Tagger' })).toBeChecked();
+});
+
 test('an automation is deleted after a confirmation', async ({ page }) => {
   const { client, food } = await seed(page);
   await client.send('POST', '/api/transaction-automations', fuelBody('Fuel', food));

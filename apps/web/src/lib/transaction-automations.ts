@@ -115,14 +115,19 @@ export function emptyAutomationForm(): AutomationForm {
   return { name: '', match: 'all', conditions: [newCondition('note')], actions: [newAction('set_category')] };
 }
 
-function conditionToForm(condition: AutomationCondition): ConditionForm {
+/** Keeps the ids the lookups still hold; without lookups every id stays. */
+const present = (ids: string[], from?: { id: string }[]) =>
+  from ? ids.filter((id) => from.some((item) => item.id === id)) : [...ids];
+
+function conditionToForm(condition: AutomationCondition, lookups?: AutomationLookups): ConditionForm {
   const form = newCondition(condition.field);
   switch (condition.field) {
     case 'note':
       return { ...form, operator: condition.operator, keywords: condition.value.join('\n') };
     case 'payee':
+      return { ...form, operator: condition.operator, ids: present(condition.value, lookups?.payees) };
     case 'account':
-      return { ...form, operator: condition.operator, ids: [...condition.value] };
+      return { ...form, operator: condition.operator, ids: present(condition.value, lookups?.accounts) };
     case 'amount':
       return {
         ...form,
@@ -139,15 +144,15 @@ function conditionToForm(condition: AutomationCondition): ConditionForm {
   }
 }
 
-function actionToForm(action: AutomationAction): ActionForm {
+function actionToForm(action: AutomationAction, lookups?: AutomationLookups): ActionForm {
   const form = newAction(action.type);
   switch (action.type) {
     case 'set_category':
       return { ...form, categoryId: action.categoryId };
     case 'add_tags':
-      return { ...form, tagIds: [...action.tagIds] };
+      return { ...form, tagIds: present(action.tagIds, lookups?.tags) };
     case 'set_payee':
-      return { ...form, payeeId: action.payeeId };
+      return { ...form, payeeId: present([action.payeeId], lookups?.payees)[0] ?? '' };
     case 'set_note':
       return { ...form, noteMode: action.mode, noteValue: action.value };
     case 'exclude_from_stats':
@@ -155,14 +160,16 @@ function actionToForm(action: AutomationAction): ActionForm {
   }
 }
 
+/** With `lookups`, ids of deleted records are dropped, so the editor never holds a selection it cannot show. */
 export function automationToForm(
   automation: Pick<TransactionAutomationDto, 'name' | 'conditions' | 'actions'>,
+  lookups?: AutomationLookups,
 ): AutomationForm {
   return {
     name: automation.name,
     match: automation.conditions.match,
-    conditions: automation.conditions.items.map(conditionToForm),
-    actions: automation.actions.map(actionToForm),
+    conditions: automation.conditions.items.map((c) => conditionToForm(c, lookups)),
+    actions: automation.actions.map((a) => actionToForm(a, lookups)),
   };
 }
 
