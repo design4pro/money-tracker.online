@@ -14,7 +14,7 @@ export const BACKUP_VERSION = 1;
  */
 export async function exportUserData(db: Db, userId: string) {
   const s = schema;
-  const [accounts, categories, transactions, splits, payees, aliases, tags, lines, lineCategories, goals] =
+  const [accounts, categories, transactions, splits, payees, aliases, tags, lines, lineCategories, goals, groups] =
     await Promise.all([
       db.select().from(s.accounts).where(eq(s.accounts.userId, userId)),
       db.select().from(s.categories).where(eq(s.categories.userId, userId)),
@@ -26,6 +26,7 @@ export async function exportUserData(db: Db, userId: string) {
       db.select().from(s.budgetLines).where(eq(s.budgetLines.userId, userId)),
       db.select().from(s.budgetLineCategories).where(eq(s.budgetLineCategories.userId, userId)),
       db.select().from(s.goals).where(eq(s.goals.userId, userId)),
+      db.select().from(s.transactionGroups).where(eq(s.transactionGroups.userId, userId)),
     ]);
   const [recurring, batches, settings, currencies] = await Promise.all([
     db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
@@ -39,7 +40,7 @@ export async function exportUserData(db: Db, userId: string) {
     for (let i = 0; i < ids.length; i += CHUNK) rows.push(...(await read(ids.slice(i, i + CHUNK))));
     return rows;
   };
-  const [balances, transactionTags, assignments, goalAccounts, batchTransactions] = await Promise.all([
+  const [balances, transactionTags, groupItems, assignments, goalAccounts, batchTransactions] = await Promise.all([
     through(
       accounts.map((a) => a.id),
       (ids) => db.select().from(s.balances).where(inArray(s.balances.accountId, ids)),
@@ -47,6 +48,10 @@ export async function exportUserData(db: Db, userId: string) {
     through(
       tags.map((t) => t.id),
       (ids) => db.select().from(s.transactionTags).where(inArray(s.transactionTags.tagId, ids)),
+    ),
+    through(
+      groups.map((g) => g.id),
+      (ids) => db.select().from(s.transactionGroupItems).where(inArray(s.transactionGroupItems.groupId, ids)),
     ),
     through(
       lines.map((l) => l.id),
@@ -78,6 +83,8 @@ export async function exportUserData(db: Db, userId: string) {
       transactions,
       transactionTags,
       transactionSplits: splits,
+      transactionGroups: groups,
+      transactionGroupItems: groupItems,
       budgetLines: lines,
       budgetLineCategories: lineCategories,
       budgetAssignments: assignments,
@@ -112,6 +119,7 @@ export async function deleteUserData(db: Db, userId: string, email: string): Pro
   await db.batch([
     // Transactions first: they reference accounts, categories and payees.
     db.delete(s.transactions).where(eq(s.transactions.userId, userId)),
+    db.delete(s.transactionGroups).where(eq(s.transactionGroups.userId, userId)),
     db.delete(s.importBatches).where(eq(s.importBatches.userId, userId)),
     db.delete(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
     db.delete(s.goals).where(eq(s.goals.userId, userId)),
