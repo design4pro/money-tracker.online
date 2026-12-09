@@ -4,6 +4,7 @@ Cloudflare-native port of MoneyMatter (AGPL-3.0). Monorepo: pnpm + Turborepo, Ty
 
 - Layout and setup: `README.md`. Port status: `docs/cloudflare-port/PARITY.md`. Ledger decisions: `spikes/ledger-d1/README.md`. Agent roles and flow: `docs/agents/README.md`. Code judgement rules: `CODING_STANDARDS.md`.
 - Commands: package.json scripts. Check before a PR: `pnpm check` (what CI's check job runs), plus e2e for UI or API changes via the `dev-port` skill.
+- Run checks only through the package.json scripts (`pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm check`, e2e per the `dev-port` skill), never a command built on the fly (`oxfmt --check <files>`, `oxlint <path>`, a direct `vitest` or `tsc` call). If a script fails because the worktree has no `node_modules`, run `pnpm install --frozen-lockfile` there and run the same script again. If a check you need has no script, add the script in a PR and use that.
 - Reply in the language the user writes in. Repo files, commits, PR bodies and comments are in English. Personal preferences go in a git-ignored `CLAUDE.local.md`.
 - Never read or print `.dev.vars`, `.env*` or credentials.
 - Comments describe the current code, not its history.

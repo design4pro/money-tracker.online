@@ -110,6 +110,7 @@ When an agent reports a step only a human can take (dashboard, `wrangler secret 
 
 - Money is TEXT decimals handled with big.js; ledger writes go through the user's `LedgerDO`; D1 schema changes need a migration; `legacy/moneymatter/` is read-only; user-facing strings in `en` only.
 - Branches `feat|fix|chore/<slug>` cut from `origin/develop`, PRs into `develop` (ticket PRs into the integration branch). Never push to `main`, `develop` or `staging`; never run manual deploys.
+- Checks run only through the package.json scripts, never hand-built commands (see `CLAUDE.md`); put that in every brief to `implementer`, `detective` and `reviewer`. A missing dependency install is fixed with `pnpm install --frozen-lockfile` in the worktree, not by borrowing a tool from another worktree.
 - Agents only know what you write in the brief.
 
 Report to the user briefly, in the language they write in: what changed, the PR link, the check results, open questions.
