@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
+import { useDialogEscape } from '~/hooks/use-dialog-escape';
 import { useReturnFocus } from '~/hooks/use-return-focus';
 import { cn } from '~/lib/utils';
 
@@ -134,6 +135,7 @@ export function ConfirmDialog({
 }) {
   const onCloseAutoFocus = useReturnFocus(open);
   const cancel = useRef<HTMLButtonElement>(null);
+  const escape = useDialogEscape(onCancel);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent
@@ -143,6 +145,7 @@ export function ConfirmDialog({
           cancel.current?.focus();
         }}
         onCloseAutoFocus={onCloseAutoFocus}
+        {...escape}
         {...(children ? {} : { 'aria-describedby': undefined })}
       >
         <DialogTitle className="pr-10 font-heading text-lg font-semibold wrap-anywhere">{title}</DialogTitle>
