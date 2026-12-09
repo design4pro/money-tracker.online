@@ -23,7 +23,7 @@ export function SectionNav({ label, links, sectionOnly }: { label: string; links
             >
               <Link
                 to={to}
-                activeOptions={{ exact: to === '/settings' || to === sectionOnly }}
+                activeOptions={{ exact: to === '/settings' || to === '/transactions' || to === sectionOnly }}
                 aria-current={to === sectionOnly ? 'true' : undefined}
               >
                 {text}

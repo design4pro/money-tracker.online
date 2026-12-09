@@ -3,6 +3,7 @@ import {
   isPathActive,
   isPlanningPath,
   isSettingsPath,
+  isTransactionsSubPath,
   MAIN_NAV,
   PAGE_LINKS,
   PLANNING_LINKS,
@@ -27,6 +28,7 @@ describe('navigation', () => {
     expect(TRANSACTIONS_LINKS.map((link) => [link.to, link.label])).toEqual([
       ['/transactions', 'Transactions'],
       ['/transaction-groups', 'Groups'],
+      ['/transactions/automations', 'Automations'],
     ]);
     expect(MAIN_NAV.find((item) => item.label === 'Transactions')?.children).toBeUndefined();
   });
@@ -49,6 +51,9 @@ describe('navigation', () => {
     ['/settings/tags', '/settings/tags', true],
     ['/accounts', '/accounts', true],
     ['/transactions', '/transactions/x', true],
+    ['/transactions', '/transactions/automations', true],
+    ['/transactions/automations', '/transactions/automations', true],
+    ['/transactions/automations', '/transactions', false],
     ['/transactions', '/transaction-groups', true],
     ['/transactions', '/transaction-groups/x', true],
     ['/transactions', '/transaction-groupsx', false],
@@ -67,6 +72,17 @@ describe('navigation', () => {
     expect(isPlanningPath(pathname)).toBe(expected);
   });
 
+  it.each([
+    ['/transaction-groups', true],
+    ['/transaction-groups/x', true],
+    ['/transactions/automations', true],
+    ['/transactions/automations/x', true],
+    ['/transactions', false],
+    ['/transactions/automationsx', false],
+  ])('isTransactionsSubPath(%s) is %s', (pathname, expected) => {
+    expect(isTransactionsSubPath(pathname)).toBe(expected);
+  });
+
   it('marks Settings as the section on every Settings page', () => {
     expect(isSettingsPath('/settings')).toBe(true);
     expect(isSettingsPath('/settings/payees')).toBe(true);
@@ -77,6 +93,7 @@ describe('navigation', () => {
     const expected = [
       ...MAIN_NAV.filter((item) => !item.children).map((item) => item.to),
       '/transaction-groups',
+      '/transactions/automations',
       ...PLANNING_LINKS.map((link) => link.to),
       ...SETTINGS_LINKS.map((link) => link.to),
     ];

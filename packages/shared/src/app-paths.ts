@@ -32,6 +32,7 @@ const PAGES: Record<string, Params> = {
   '/settings/templates': {},
   '/tags': {},
   '/transaction-groups': {},
+  '/transactions/automations': {},
   '/transactions': {
     accountId: ID,
     categoryId: ID,

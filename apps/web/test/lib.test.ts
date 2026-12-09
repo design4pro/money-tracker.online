@@ -309,6 +309,7 @@ const pages: { [P in Page]: Mailed<P> } = {
   '/settings/templates': {},
   '/tags': {},
   '/transaction-groups': {},
+  '/transactions/automations': {},
   '/transactions': {
     accountId: id,
     categoryId: id,

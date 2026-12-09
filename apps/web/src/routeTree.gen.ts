@@ -37,6 +37,7 @@ import { Route as AppSettingsPayeesRouteImport } from './routes/_app/settings/pa
 import { Route as AppSettingsSignInRouteImport } from './routes/_app/settings/sign-in'
 import { Route as AppSettingsTagsRouteImport } from './routes/_app/settings/tags'
 import { Route as AppSettingsTemplatesRouteImport } from './routes/_app/settings/templates'
+import { Route as AppTransactionsAutomationsRouteImport } from './routes/_app/transactions_.automations'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -177,6 +178,12 @@ const AppSettingsTemplatesRoute = AppSettingsTemplatesRouteImport.update({
   path: '/templates',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppTransactionsAutomationsRoute =
+  AppTransactionsAutomationsRouteImport.update({
+    id: '/transactions_/automations',
+    path: '/transactions/automations',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -205,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/settings/sign-in': typeof AppSettingsSignInRoute
   '/settings/tags': typeof AppSettingsTagsRoute
   '/settings/templates': typeof AppSettingsTemplatesRoute
+  '/transactions/automations': typeof AppTransactionsAutomationsRoute
   '/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -233,6 +241,7 @@ export interface FileRoutesByTo {
   '/settings/sign-in': typeof AppSettingsSignInRoute
   '/settings/tags': typeof AppSettingsTagsRoute
   '/settings/templates': typeof AppSettingsTemplatesRoute
+  '/transactions/automations': typeof AppTransactionsAutomationsRoute
   '/settings': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesById {
@@ -264,6 +273,7 @@ export interface FileRoutesById {
   '/_app/settings/sign-in': typeof AppSettingsSignInRoute
   '/_app/settings/tags': typeof AppSettingsTagsRoute
   '/_app/settings/templates': typeof AppSettingsTemplatesRoute
+  '/_app/transactions_/automations': typeof AppTransactionsAutomationsRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRouteTypes {
@@ -295,6 +305,7 @@ export interface FileRouteTypes {
     | '/settings/sign-in'
     | '/settings/tags'
     | '/settings/templates'
+    | '/transactions/automations'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -323,6 +334,7 @@ export interface FileRouteTypes {
     | '/settings/sign-in'
     | '/settings/tags'
     | '/settings/templates'
+    | '/transactions/automations'
     | '/settings'
   id:
     | '__root__'
@@ -353,6 +365,7 @@ export interface FileRouteTypes {
     | '/_app/settings/sign-in'
     | '/_app/settings/tags'
     | '/_app/settings/templates'
+    | '/_app/transactions_/automations'
     | '/_app/settings/'
   fileRoutesById: FileRoutesById
 }
@@ -564,6 +577,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsTemplatesRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/transactions_/automations': {
+      id: '/_app/transactions_/automations'
+      path: '/transactions/automations'
+      fullPath: '/transactions/automations'
+      preLoaderRoute: typeof AppTransactionsAutomationsRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -606,6 +626,7 @@ interface AppRouteChildren {
   AppTagsRoute: typeof AppTagsRoute
   AppTransactionGroupsRoute: typeof AppTransactionGroupsRoute
   AppTransactionsRoute: typeof AppTransactionsRoute
+  AppTransactionsAutomationsRoute: typeof AppTransactionsAutomationsRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -623,6 +644,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTagsRoute: AppTagsRoute,
   AppTransactionGroupsRoute: AppTransactionGroupsRoute,
   AppTransactionsRoute: AppTransactionsRoute,
+  AppTransactionsAutomationsRoute: AppTransactionsAutomationsRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
