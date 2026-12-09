@@ -170,9 +170,9 @@ export function TransactionGroupsView({ groups, baseCurrencyCode, onChanged }: V
                         <Link
                           to="/transactions"
                           search={{ groupId: group.id }}
-                          className="block truncate font-medium hover:underline"
+                          className="relative z-10 block font-medium hover:underline after:absolute after:top-1/2 after:left-1/2 after:h-6 after:w-full after:min-w-6 after:-translate-x-1/2 after:-translate-y-1/2 pointer-coarse:after:h-11 pointer-coarse:after:min-w-11"
                         >
-                          {group.name}
+                          <span className="block truncate">{group.name}</span>
                         </Link>
                         {group.note && (
                           <span className="block truncate text-caption text-muted-foreground">{group.note}</span>
@@ -181,7 +181,10 @@ export function TransactionGroupsView({ groups, baseCurrencyCode, onChanged }: V
                       <TableCell className="text-right tabular-nums @max-3xl:hidden">
                         {countText(group.summary.count)}
                       </TableCell>
-                      <TableCell className="truncate text-muted-foreground tabular-nums @max-3xl:hidden">
+                      <TableCell
+                        className="truncate text-muted-foreground tabular-nums @max-3xl:hidden"
+                        title={datesText(group)}
+                      >
                         {datesText(group)}
                       </TableCell>
                       <TableCell
@@ -207,7 +210,7 @@ export function TransactionGroupsView({ groups, baseCurrencyCode, onChanged }: V
                       <TableCell
                         className={cn(
                           LIST_CELL,
-                          'hidden truncate text-caption text-muted-foreground @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:block',
+                          'hidden text-caption whitespace-normal text-muted-foreground @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:block',
                         )}
                       >
                         {countText(group.summary.count)} · {datesText(group)}

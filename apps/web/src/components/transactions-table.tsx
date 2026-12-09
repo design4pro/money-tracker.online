@@ -320,14 +320,19 @@ export function TransactionsTable({
                           </span>
                         )}
                         {groupName && (
-                          // The name takes the badge's spare width and truncates, so the title keeps its room.
-                          <Badge variant="outline" className="max-w-40 min-w-0 justify-start" asChild>
+                          // The name takes the badge's spare width and truncates, so the title keeps its room; the link's `after:` is a
+                          // 44px tap area on touch that does not make the row taller.
+                          <Badge
+                            variant="outline"
+                            className="relative max-w-40 min-w-0 justify-start overflow-visible after:absolute after:top-1/2 after:left-1/2 after:h-6 after:w-full after:min-w-6 after:-translate-x-1/2 after:-translate-y-1/2 pointer-coarse:after:h-11 pointer-coarse:after:min-w-11"
+                            asChild
+                          >
                             <Link
                               to="/transactions"
                               search={{ groupId: transaction.groupId ?? undefined }}
                               title={groupName}
                             >
-                              <Folder aria-hidden />
+                              <Folder aria-hidden className="shrink-0" />
                               <span className="sr-only">Group: </span>
                               <span className="truncate">{groupName}</span>
                             </Link>

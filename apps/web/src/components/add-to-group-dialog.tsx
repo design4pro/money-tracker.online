@@ -30,6 +30,11 @@ export function AddToGroupDialog({ open, onClose, ids, groups, onAdded }: Props)
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  function close() {
+    setError(null);
+    onClose();
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -59,7 +64,7 @@ export function AddToGroupDialog({ open, onClose, ids, groups, onAdded }: Props)
   }
 
   return (
-    <FormDialog open={open} onClose={onClose} title="Add to group">
+    <FormDialog open={open} onClose={close} title="Add to group">
       <form onSubmit={(event) => void submit(event)} className="grid gap-4">
         <Field>
           <FieldLabel htmlFor={`${id}-group`}>Group</FieldLabel>
@@ -86,7 +91,7 @@ export function AddToGroupDialog({ open, onClose, ids, groups, onAdded }: Props)
         )}
         <FormError message={error} />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={close}>
             Cancel
           </Button>
           <Button type="submit" disabled={pending}>

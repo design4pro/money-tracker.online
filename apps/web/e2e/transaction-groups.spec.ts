@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { api, createAccount, createTransaction, setBaseCurrency, signUpByApi } from './api';
 import { gotoHydrated, openDialog } from './helpers';
@@ -285,9 +285,52 @@ for (const viewport of [
         ).toHaveAttribute('aria-current', 'true');
       }
       expect(await sideways(), 'groups page scrolls sideways').toBe(false);
-      // Row controls are at least 44px tall on a touch screen only; here the name link is a comfortable target.
       const box = await page.getByRole('link', { name: /A trip with a rather long name/ }).boundingBox();
       expect(box?.width ?? 0).toBeGreaterThan(80);
     });
   }
 }
+
+test.describe('Touch targets', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+  /** The link's `::after` tap area: its height, and the rows of it that a tap on the link's centre line misses. */
+  const tapArea = (link: Locator) =>
+    link.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const after = getComputedStyle(el, '::after');
+      const height = parseFloat(after.height);
+      const top = box.top + parseFloat(after.top) - height / 2;
+      const x = box.left + Math.min(box.width, 24) / 2;
+      const missed: number[] = [];
+      // The list's first row sits at the table container's clipping edge, which cuts the target's top pixel.
+      for (let y = top + 1.5; y < top + height; y += 1) {
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || !el.contains(hit)) missed.push(Math.floor(y - top));
+      }
+      return { height, missed, rowHeight: box.height };
+    });
+
+  test('the group badge and the group name link take taps over 44px without making the row taller', async ({
+    page,
+  }) => {
+    await seed(page, [
+      ['10', 'Alpha'],
+      ['20', 'Beta'],
+    ]);
+    await openTransactions(page);
+    await groupRows(page, ['Alpha', 'Beta'], 'Trip');
+
+    const badge = page.getByRole('row', { name: /Alpha/ }).getByRole('link', { name: /Trip/ });
+    const inRow = await tapArea(badge);
+    expect(inRow.height).toBeGreaterThanOrEqual(44);
+    expect(inRow.missed, 'rows of the badge target that a tap misses').toEqual([]);
+    expect(inRow.rowHeight).toBeLessThan(30);
+
+    await openGroups(page);
+    const name = page.getByRole('link', { name: 'Trip' });
+    const onPage = await tapArea(name);
+    expect(onPage.height).toBeGreaterThanOrEqual(44);
+    expect(onPage.missed, 'rows of the name target that a tap misses').toEqual([]);
+  });
+});
