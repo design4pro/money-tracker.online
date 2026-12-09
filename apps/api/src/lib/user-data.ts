@@ -27,6 +27,7 @@ export async function exportUserData(db: Db, userId: string) {
     goals,
     groups,
     templates,
+    automations,
   ] = await Promise.all([
     db.select().from(s.accounts).where(eq(s.accounts.userId, userId)),
     db.select().from(s.categories).where(eq(s.categories.userId, userId)),
@@ -40,6 +41,7 @@ export async function exportUserData(db: Db, userId: string) {
     db.select().from(s.goals).where(eq(s.goals.userId, userId)),
     db.select().from(s.transactionGroups).where(eq(s.transactionGroups.userId, userId)),
     db.select().from(s.transactionTemplates).where(eq(s.transactionTemplates.userId, userId)),
+    db.select().from(s.transactionAutomations).where(eq(s.transactionAutomations.userId, userId)),
   ]);
   const [recurring, batches, settings, currencies, lineGroups, monthNotes] = await Promise.all([
     db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
@@ -111,6 +113,7 @@ export async function exportUserData(db: Db, userId: string) {
       transactionGroupItems: groupItems,
       transactionTemplates: templates,
       transactionTemplateTags: templateTags,
+      transactionAutomations: automations,
       budgetLineGroups: lineGroups,
       budgetLines: lines,
       budgetLineCategories: lineCategories,
@@ -150,6 +153,7 @@ export async function deleteUserData(db: Db, userId: string, email: string): Pro
     db.delete(s.transactions).where(eq(s.transactions.userId, userId)),
     db.delete(s.transactionGroups).where(eq(s.transactionGroups.userId, userId)),
     db.delete(s.transactionTemplates).where(eq(s.transactionTemplates.userId, userId)),
+    db.delete(s.transactionAutomations).where(eq(s.transactionAutomations.userId, userId)),
     db.delete(s.importBatches).where(eq(s.importBatches.userId, userId)),
     db.delete(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
     db.delete(s.goals).where(eq(s.goals.userId, userId)),
