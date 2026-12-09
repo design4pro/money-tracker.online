@@ -9,6 +9,14 @@ export {
   type BulkResult,
 } from './bulk';
 export { dissolveUndersizedGroups } from './groups';
+export {
+  runAutomations,
+  type AutomationPause,
+  type AutomationRow,
+  type AutomationRule,
+  type AutomationRun,
+  type ExistingRefs,
+} from './automations';
 export { rebuildBalances } from './balances';
 export { setTransactionLabels, tagStatements, whenTransactionExists } from './labels';
 export {
