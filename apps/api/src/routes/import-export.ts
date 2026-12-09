@@ -153,6 +153,7 @@ export const importExportRoute = new Hono<AppEnv>()
       rows,
       newPayees,
       newTags,
+      applyAutomations: true,
     });
     if (!result.ok) return c.json({ error: result.error, problems: result.problems, headers, mapping }, 422);
     return c.json({ rows: rows.length, imported: result.imported, batchId: result.batchId }, 201);

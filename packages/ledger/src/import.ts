@@ -30,6 +30,8 @@ export interface ImportTransactionRow {
   /** Names of tags to create (or reuse, when the name exists by now). */
   newTags: readonly string[];
   note: string | null;
+  /** Leaves the row out of statistics; it still moves the balance. */
+  excludeFromStats?: boolean;
 }
 
 export interface ImportTransactionsInput {
@@ -118,6 +120,7 @@ export async function importTransactions(
       refAmount: row.refAmount,
       time: row.time.getTime(),
       note: row.note,
+      exclude: row.excludeFromStats ? 1 : 0,
       tags: [...new Set(row.tagIds)],
       newTags: [...new Set(row.newTags.map((name) => tagName.get(lower(name)) ?? name))],
     }));
@@ -133,13 +136,14 @@ export async function importTransactions(
         db
           .prepare(
             `INSERT INTO transactions
-               (id, user_id, account_id, category_id, payee_id, currency_code, amount, ref_amount, type, time, note)
+               (id, user_id, account_id, category_id, payee_id, currency_code, amount, ref_amount, type, time, note,
+                exclude_from_stats)
              SELECT json_extract(value, '$.id'), ?, json_extract(value, '$.account'), json_extract(value, '$.category'),
                     COALESCE(json_extract(value, '$.payee'),
                              (SELECT id FROM payees WHERE user_id = ? AND name = json_extract(value, '$.newPayee'))),
                     json_extract(value, '$.currency'), json_extract(value, '$.amount'),
                     json_extract(value, '$.refAmount'), json_extract(value, '$.type'), json_extract(value, '$.time'),
-                    json_extract(value, '$.note')
+                    json_extract(value, '$.note'), json_extract(value, '$.exclude')
              FROM json_each(?)`,
           )
           .bind(userId, userId, part),

@@ -628,6 +628,9 @@ describe('demo removal by the LedgerDO alarm', () => {
       env.DB.prepare(
         "INSERT INTO transaction_template_tags (template_id, tag_id) SELECT 'demo-template', id FROM tags WHERE user_id = ? LIMIT 1",
       ).bind(userId),
+      env.DB.prepare(
+        "INSERT INTO transaction_automations (id, user_id, name, position, conditions, actions) VALUES ('demo-automation', ?, 'Fuel', 0, '{}', '[]')",
+      ).bind(userId),
     ]);
     const before = await rowCounts();
     expect(before).toMatchObject({ user: 1, session: 1, passkey: 1 });
@@ -641,6 +644,7 @@ describe('demo removal by the LedgerDO alarm', () => {
       tracker_transactions: 6,
       transaction_templates: 1,
       transaction_template_tags: 1,
+      transaction_automations: 1,
     });
 
     await setExpiry(stub, Date.now() - 1);

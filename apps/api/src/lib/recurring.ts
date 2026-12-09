@@ -12,6 +12,7 @@ import {
 import { isOccurrence, newestOccurrenceDay, nextOccurrenceAfter } from '@mt/shared';
 
 import type { Bindings } from '../env';
+import { pauseNaming } from './automations';
 import { getDb, type Db } from './db';
 import { toOccurrenceDtos } from './occurrences';
 import { assertOwnCategory } from './ownership';
@@ -360,14 +361,28 @@ export async function deleteAccountAndRules(env: Bindings, userId: string, accou
     .select({ id: r.id })
     .from(r)
     .where(and(eq(r.accountId, accountId), eq(r.userId, userId)));
-  await db.batch([
-    clearMarks(db, userId, inArray(schema.transactions.recurringId, rulesOfAccount)),
+  const [account] = await db
+    .select({ name: a.name })
+    .from(a)
+    .where(and(eq(a.id, accountId), eq(a.userId, userId)));
+  const prepare = (query: { toSQL(): { sql: string; params: unknown[] } }) => {
+    const { sql, params } = query.toSQL();
+    return env.DB.prepare(sql).bind(...params);
+  };
+  await env.DB.batch([
+    // Automations that name the account are paused; a delete of an account that is already gone pauses nothing.
+    ...(account ? [pauseNaming(env.DB, userId, { refType: 'account', refId: accountId, label: account.name })] : []),
+    prepare(clearMarks(db, userId, inArray(schema.transactions.recurringId, rulesOfAccount))),
     // An amount belongs to its account's currency, so it goes with the account.
-    db
-      .update(schema.transactionTemplates)
-      .set({ accountId: null, amount: null })
-      .where(and(eq(schema.transactionTemplates.accountId, accountId), eq(schema.transactionTemplates.userId, userId))),
-    db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId))),
+    prepare(
+      db
+        .update(schema.transactionTemplates)
+        .set({ accountId: null, amount: null })
+        .where(
+          and(eq(schema.transactionTemplates.accountId, accountId), eq(schema.transactionTemplates.userId, userId)),
+        ),
+    ),
+    prepare(db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId)))),
   ]);
   await dissolveUndersizedGroups(env.DB, userId).run();
 }

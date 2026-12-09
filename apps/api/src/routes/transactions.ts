@@ -41,6 +41,12 @@ const createBody = z.object({
 /** Every field is optional; a different `accountId` moves the transaction to that account. */
 const updateBody = createBody.partial();
 
+/**
+ * Runs the user's automations on the new row. Off unless asked: a row the user types is never overridden, so the app's
+ * form does not send it; a client that creates transactions in bulk or on its own may.
+ */
+const postBody = createBody.extend({ applyAutomations: z.boolean().optional() });
+
 const idsBody = z.object({ ids: z.array(z.string().min(1)).min(1).max(MAX_BULK_IDS) });
 
 /** At least one field must be present; `categoryId` and `note` accept null to clear them. */
@@ -300,7 +306,7 @@ export const transactionsRoute = new Hono<AppEnv>()
    * One request saves the row, its payee and its tags. `LedgerDO` checks ownership and, without `refAmount`, prices the
    * amount inside its write queue, so a concurrent revaluation cannot leave a value in the old base currency.
    */
-  .post('/transactions', validate('json', createBody), async (c) => {
+  .post('/transactions', validate('json', postBody), async (c) => {
     const userId = c.get('userId');
     const { tagIds, ...body } = c.req.valid('json');
     const id = await c.env.LEDGER.getByName(userId).createTransaction({

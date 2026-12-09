@@ -1,8 +1,10 @@
 import { eq, getTableColumns, type Table } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
+import { z } from 'zod';
 
 import { schema } from '@mt/db';
 import { abortUnless, whenLedgerEmpty } from '@mt/ledger';
+import { AUTOMATION_REF_TYPES, automationActionsSchema, automationConditionsSchema } from '@mt/shared';
 import { cleanPreferences } from '@mt/shared/preferences';
 
 import { getDb } from './db';
@@ -33,6 +35,8 @@ const TABLES = [
   { key: 'trackerTransactions', table: schema.trackerTransactions },
   { key: 'transactionTemplates', table: schema.transactionTemplates },
   { key: 'transactionTemplateTags', table: schema.transactionTemplateTags },
+  // Automations name their categories, tags, payees and accounts by id in JSON, so no foreign key orders them.
+  { key: 'transactionAutomations', table: schema.transactionAutomations },
   { key: 'budgetLineGroups', table: schema.budgetLineGroups },
   { key: 'budgetLines', table: schema.budgetLines },
   { key: 'budgetLineCategories', table: schema.budgetLineCategories },
@@ -148,6 +152,48 @@ function dropOrphanTrackerLinks(tables: ParsedBackup['tables']): ParsedBackup['t
   );
 }
 
+const pausedReasonSchema = z.strictObject({
+  kind: z.literal('missing_reference'),
+  refType: z.enum(AUTOMATION_REF_TYPES),
+  refId: z.string().min(1),
+  label: z.string(),
+  at: z.string(),
+});
+
+/** True when the column holds JSON text that the schema accepts. */
+function holds(schema: z.ZodType, text: unknown): boolean {
+  if (typeof text !== 'string') return false;
+  try {
+    return schema.safeParse(JSON.parse(text)).success;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Automations are read back without being checked again, so a restore drops the ones whose conditions or actions
+ * are not valid and clears a pause reason that is not, rather than rejecting the backup (as ADR-0005 does for
+ * preferences).
+ */
+function cleanAutomations(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  return tables.map((table) =>
+    table.key === 'transactionAutomations'
+      ? {
+          ...table,
+          rows: table.rows
+            .filter(
+              (row) => holds(automationConditionsSchema, row.conditions) && holds(automationActionsSchema, row.actions),
+            )
+            .map((row) =>
+              row.pausedReason == null || holds(pausedReasonSchema, row.pausedReason)
+                ? row
+                : { ...row, pausedReason: null },
+            ),
+        }
+      : table,
+  );
+}
+
 /** Checks the shape of a backup file and revives its rows. Pure: it reads nothing and writes nothing. */
 export function parseBackup(backup: unknown): ParsedBackup {
   const file = backup as { format?: unknown; version?: unknown; data?: Record<string, unknown> };
@@ -172,12 +218,14 @@ export function parseBackup(backup: unknown): ParsedBackup {
   return {
     settings: reviveSettings(data.settings),
     tables: dropOrphanTrackerLinks(
-      dropOrphanGroupItems(
-        clearUnknownMarks(
-          lists.map(({ key, table, rows }) => ({
-            key,
-            rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
-          })),
+      cleanAutomations(
+        dropOrphanGroupItems(
+          clearUnknownMarks(
+            lists.map(({ key, table, rows }) => ({
+              key,
+              rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
+            })),
+          ),
         ),
       ),
     ),

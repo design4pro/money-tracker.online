@@ -56,7 +56,7 @@ is never the only carrier. Names are the last text to truncate (DS1).
    `updatedAt()`, index on `user_id`); `tracker_categories` (`tracker_id` FK cascade, `category_id` FK categories
    cascade, PK both, index on `category_id`); `tracker_transactions` (`tracker_id` FK cascade, `transaction_id` FK
    transactions cascade, `excluded` integer boolean default false, PK both, index on `transaction_id`).
-   `pnpm -F @mt/db generate` makes migration 0020 (regenerate if another lands first). Check the SQL: only `CREATE
+   `pnpm -F @mt/db generate` makes migration 0021 (regenerate if another lands first). Check the SQL: only `CREATE
    TABLE` and `CREATE INDEX`; no `ALTER` of an existing table, no `__new_*` rebuild and no `PRAGMA foreign_keys=OFF`
    dance, which would cascade-delete transactions' children. `GLOSSARY.md`: **Tracker**, **Auto-add**,
    **Hand-picked**, **Used (share)** (rules above in plain words; _Avoid_: budget, spending limit).
@@ -112,7 +112,7 @@ is never the only carrier. Names are the last text to truncate (DS1).
 
 ## Tests (red first)
 
-- **Step 1** `packages/db/test/schema.test.ts`: 0020 applies to a database holding transactions, splits, categories
+- **Step 1** `packages/db/test/schema.test.ts`: 0021 applies to a database holding transactions, splits, categories
   and group items and keeps every row; deleting a tracker drops its links and categories, not its transactions;
   deleting a transaction drops its link; deleting a category drops its tracker rows.
 - **Step 2** `packages/shared/test/trackers.test.ts`: USD base with EUR and PLN rows by `refAmount` (10.10, 5.05,

@@ -28,6 +28,7 @@ export async function exportUserData(db: Db, userId: string) {
     groups,
     templates,
     trackers,
+    automations,
   ] = await Promise.all([
     db.select().from(s.accounts).where(eq(s.accounts.userId, userId)),
     db.select().from(s.categories).where(eq(s.categories.userId, userId)),
@@ -42,6 +43,7 @@ export async function exportUserData(db: Db, userId: string) {
     db.select().from(s.transactionGroups).where(eq(s.transactionGroups.userId, userId)),
     db.select().from(s.transactionTemplates).where(eq(s.transactionTemplates.userId, userId)),
     db.select().from(s.trackers).where(eq(s.trackers.userId, userId)),
+    db.select().from(s.transactionAutomations).where(eq(s.transactionAutomations.userId, userId)),
   ]);
   const [recurring, batches, settings, currencies, lineGroups, monthNotes] = await Promise.all([
     db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
@@ -134,6 +136,7 @@ export async function exportUserData(db: Db, userId: string) {
       trackers,
       trackerCategories,
       trackerTransactions,
+      transactionAutomations: automations,
       budgetLineGroups: lineGroups,
       budgetLines: lines,
       budgetLineCategories: lineCategories,
@@ -175,6 +178,7 @@ export async function deleteUserData(db: Db, userId: string, email: string): Pro
     // Tracker categories and links go with their trackers (cascade).
     db.delete(s.trackers).where(eq(s.trackers.userId, userId)),
     db.delete(s.transactionTemplates).where(eq(s.transactionTemplates.userId, userId)),
+    db.delete(s.transactionAutomations).where(eq(s.transactionAutomations.userId, userId)),
     db.delete(s.importBatches).where(eq(s.importBatches.userId, userId)),
     db.delete(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
     db.delete(s.goals).where(eq(s.goals.userId, userId)),

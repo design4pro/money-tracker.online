@@ -111,6 +111,14 @@ back on restore; a permanent delete takes the transaction out, and a group left 
 deleted.
 _Avoid_: Folder, collection
 
+**Automation**:
+An ordered rule for new transactions: when one matches its conditions (note, payee, account, amount, type, day of the
+month), its actions set the category, payee or note, add tags or exclude it from statistics. Automations run in order
+and the first one that changes the row wins; one that changes nothing falls through. It runs only on imports and on
+API writes that ask for it, never on a transaction the user enters in the form or on an edit. An automation that names
+a category, tag, payee or account that was deleted is paused, not deleted.
+_Avoid_: Rule
+
 ## Budget
 
 **Budget line**:
