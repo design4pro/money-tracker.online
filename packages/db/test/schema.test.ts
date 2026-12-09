@@ -11,6 +11,9 @@ const db = drizzle(env.DB, { schema });
 beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM transaction_groups'),
+    env.DB.prepare('DELETE FROM transaction_templates'),
+    env.DB.prepare('DELETE FROM tags'),
+    env.DB.prepare('DELETE FROM payees'),
     env.DB.prepare('DELETE FROM balances'),
     env.DB.prepare('DELETE FROM transactions'),
     env.DB.prepare('DELETE FROM accounts'),
@@ -233,5 +236,72 @@ describe('transaction groups', () => {
 
     await db.delete(schema.transactionGroups).where(eq(schema.transactionGroups.id, group.id));
     expect(await itemCount()).toBe(0);
+  });
+});
+
+describe('transaction templates', () => {
+  const insertTemplate = (
+    userId: string,
+    name: string,
+    extra: Partial<typeof schema.transactionTemplates.$inferInsert> = {},
+  ) =>
+    db
+      .insert(schema.transactionTemplates)
+      .values({ userId, name, type: 'expense', ...extra })
+      .returning()
+      .then(([row]) => row!);
+
+  it('refuses a second template with the same name for one user, and allows it for another', async () => {
+    await insertTemplate('u1', 'Coffee run');
+
+    await expect(insertTemplate('u1', 'Coffee run')).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('UNIQUE constraint failed: transaction_templates.user_id') },
+    });
+    expect((await insertTemplate('u2', 'Coffee run')).userId).toBe('u2');
+  });
+
+  it('removes the link when its tag or its template is deleted, and nulls the payee when it is deleted', async () => {
+    const [tag] = await db.insert(schema.tags).values({ userId: 'u1', name: 'Work' }).returning();
+    const [payee] = await db.insert(schema.payees).values({ userId: 'u1', name: 'Cafe' }).returning();
+    const template = await insertTemplate('u1', 'Coffee run', { payeeId: payee!.id });
+    await db.insert(schema.transactionTemplateTags).values({ templateId: template.id, tagId: tag!.id });
+    const links = async () => (await db.select().from(schema.transactionTemplateTags)).length;
+
+    await db.delete(schema.tags).where(eq(schema.tags.id, tag!.id));
+    expect(await links()).toBe(0);
+
+    await db.delete(schema.payees).where(eq(schema.payees.id, payee!.id));
+    const [after] = await db
+      .select()
+      .from(schema.transactionTemplates)
+      .where(eq(schema.transactionTemplates.id, template.id));
+    expect(after!.payeeId).toBeNull();
+
+    const [tag2] = await db.insert(schema.tags).values({ userId: 'u1', name: 'Home' }).returning();
+    await db.insert(schema.transactionTemplateTags).values({ templateId: template.id, tagId: tag2!.id });
+    await db.delete(schema.transactionTemplates).where(eq(schema.transactionTemplates.id, template.id));
+    expect(await links()).toBe(0);
+  });
+
+  it('nulls the account and the category when they are deleted', async () => {
+    const account = await createAccount();
+    const [category] = await db
+      .insert(schema.categories)
+      .values({ userId: 'u1', name: 'Food', color: '#ff0000' })
+      .returning();
+    const template = await insertTemplate('u1', 'Lunch', {
+      accountId: account.id,
+      amount: '10',
+      categoryId: category!.id,
+    });
+
+    await db.delete(schema.categories).where(eq(schema.categories.id, category!.id));
+    await db.delete(schema.accounts).where(eq(schema.accounts.id, account.id));
+
+    const [after] = await db
+      .select()
+      .from(schema.transactionTemplates)
+      .where(eq(schema.transactionTemplates.id, template.id));
+    expect(after).toMatchObject({ accountId: null, categoryId: null, amount: '10' });
   });
 });

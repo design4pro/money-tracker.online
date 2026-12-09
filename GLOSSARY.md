@@ -97,6 +97,11 @@ _Avoid_: Merchant, counterparty
 **Tag**:
 A free label; a transaction carries any number of tags, independent of its category.
 
+**Transaction template**:
+Saved field values (account, type, amount, category, payee, note, tags) that fill the New transaction form. A copy: it is
+not linked to any transaction, so changing or deleting it never changes a past transaction. Names are unique per user.
+_Avoid_: Preset, shortcut
+
 **Transaction group**:
 A named set of transactions that belong together (a trip, a renovation), with an optional note. A transaction is in at
 most one group, and a group holds 2 to 500 transactions. Adding or removing one leg of a transfer moves both legs.
