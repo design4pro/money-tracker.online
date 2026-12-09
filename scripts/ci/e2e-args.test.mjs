@@ -21,6 +21,7 @@ test('a trailing line and column stay after the anchor, where Playwright reads t
   assert.equal(specPattern('web', 'e2e/theme.spec.ts:45'), '/e2e/theme\\.spec\\.ts$:45');
   assert.equal(specPattern('web', 'apps/web/e2e/theme.spec.ts:45:7'), '/e2e/theme\\.spec\\.ts$:45:7');
   assert.equal(specPattern('web', 'e2e/a:1.spec.ts'), '/e2e/a:1\\.spec\\.ts$');
+  assert.equal(specPattern('web', 'e2e/a.spec.ts:1:2:3'), '/e2e/a\\.spec\\.ts:1$:2:3');
 });
 
 test('arguments split into spec files and Playwright options', () => {
