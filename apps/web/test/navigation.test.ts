@@ -21,7 +21,7 @@ describe('navigation', () => {
       'Analytics',
     ]);
     expect(MAIN_NAV.find((item) => item.label === 'Planning')?.children).toBe(PLANNING_LINKS);
-    expect(PLANNING_LINKS.map((link) => link.to)).toEqual(['/budget', '/goals', '/recurring']);
+    expect(PLANNING_LINKS.map((link) => link.to)).toEqual(['/budget', '/goals', '/trackers', '/recurring']);
   });
 
   it('lists the Transactions pages for the section nav', () => {
@@ -65,6 +65,7 @@ describe('navigation', () => {
   it.each([
     ['/budget', true],
     ['/goals', true],
+    ['/trackers', true],
     ['/recurring', true],
     ['/budgets-x', false],
     ['/dashboard', false],

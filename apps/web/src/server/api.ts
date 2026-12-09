@@ -20,6 +20,7 @@ import type {
   RecurringPaymentDto,
   SpendingByCategoryDto,
   TagDto,
+  TrackerDto,
   ListSummary,
   TransactionFilters,
   TransactionGroupDto,
@@ -214,3 +215,9 @@ export const listTransactionGroupsFn = createServerFn({ method: 'GET' }).handler
     return data;
   },
 );
+
+/** Every tracker with its figures, oldest first; `null` when they cannot be read, which is not the same as having none. */
+export const listTrackersFn = createServerFn({ method: 'GET' }).handler(async (): Promise<TrackerDto[] | null> => {
+  const { data } = await apiGet<TrackerDto[]>('/api/trackers');
+  return data;
+});

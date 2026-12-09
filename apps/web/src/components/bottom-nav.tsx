@@ -3,8 +3,8 @@ import { isPathActive, isPlanningPath, isTransactionsSubPath, MAIN_NAV } from '~
 import { cn } from '~/lib/utils';
 
 /**
- * The sidebar's five main destinations on narrow screens; Planning opens Budget and stays current on Goals and
- * Recurring. Items are 48px tall (WCAG 2.5.8) and as wide as their label in bold, sharing the spare width, so the
+ * The sidebar's five main destinations on narrow screens; Planning opens Budget and stays current on Goals, Trackers
+ * and Recurring. Items are 48px tall (WCAG 2.5.8) and as wide as their label in bold, sharing the spare width, so the
  * bar fits at 320px and the current label's weight never shifts it.
  */
 export function BottomNav() {

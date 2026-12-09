@@ -308,6 +308,7 @@ const pages: { [P in Page]: Mailed<P> } = {
   '/settings/tags': {},
   '/settings/templates': {},
   '/tags': {},
+  '/trackers': {},
   '/transaction-groups': {},
   '/transactions/automations': {},
   '/transactions': {

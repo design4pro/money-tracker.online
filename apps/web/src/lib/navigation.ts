@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   CalendarRange,
   ChartColumn,
+  Gauge,
   LayoutDashboard,
   type LucideIcon,
   PiggyBank,
@@ -25,6 +26,7 @@ export interface NavItem extends NavLink {
 export const PLANNING_LINKS: (NavLink & { icon: LucideIcon })[] = [
   { to: '/budget', label: 'Budget', icon: PiggyBank },
   { to: '/goals', label: 'Goals', icon: Target },
+  { to: '/trackers', label: 'Trackers', icon: Gauge },
   { to: '/recurring', label: 'Recurring', icon: Repeat },
 ];
 

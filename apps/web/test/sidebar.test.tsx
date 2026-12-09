@@ -43,7 +43,16 @@ const account = (over: Partial<AccountDto>): AccountDto => ({
 /** Renders `ui` at `path` inside a memory router whose routes all render the same shell. */
 async function renderAt(path: string, ui: () => ReactNode) {
   const root = createRootRoute({ component: () => <Outlet /> });
-  const paths = ['/dashboard', '/accounts', '/transactions', '/budget', '/goals', '/recurring', '/analytics'];
+  const paths = [
+    '/dashboard',
+    '/accounts',
+    '/transactions',
+    '/budget',
+    '/goals',
+    '/trackers',
+    '/recurring',
+    '/analytics',
+  ];
   const routes = [
     ...paths.map((p) => createRoute({ getParentRoute: () => root, path: p, component: ui })),
     createRoute({ getParentRoute: () => root, path: '/settings', component: ui }),
@@ -712,7 +721,7 @@ describe('AppSidebar', () => {
         within(menu)
           .getAllByRole('menuitem')
           .map((item) => item.textContent),
-      ).toEqual(['Budget', 'Goals', 'Recurring']);
+      ).toEqual(['Budget', 'Goals', 'Trackers', 'Recurring']);
     });
 
     it('puts the pill on Planning and marks the open page in its menu', async () => {
