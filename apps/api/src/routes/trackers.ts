@@ -366,34 +366,26 @@ export const trackersRoute = new Hono<AppEnv>()
     }),
   )
   /**
-   * Takes transactions out. An auto-add tracker stores an exclusion, so auto-add never brings them back; a
-   * hand-picked tracker just forgets them.
+   * Takes transactions out by storing an exclusion, so auto-add never brings them back, also after a later switch
+   * to auto-add.
    */
   .post('/trackers/:id/remove', validate('json', trackerTransactionsBody), (c) =>
     refusing(c, async () => {
       const db = c.env.DB;
       const userId = c.get('userId');
       const trackerId = c.req.param('id');
-      const tracker = await requireTracker(db, userId, trackerId);
+      await requireTracker(db, userId, trackerId);
       const ids = await requireTransactions(db, userId, c.req.valid('json').transactionIds);
       await db.batch([
-        tracker.auto_add === 1
-          ? db
-              .prepare(
-                `INSERT INTO tracker_transactions (tracker_id, transaction_id, excluded)
-                 SELECT ?1, id, 1 FROM transactions WHERE user_id = ?2 AND transfer_id IS NULL
-                   AND id IN (SELECT value FROM json_each(?3))
-                   AND EXISTS (SELECT 1 FROM trackers WHERE id = ?1 AND user_id = ?2)
-                 ON CONFLICT (tracker_id, transaction_id) DO UPDATE SET excluded = 1`,
-              )
-              .bind(trackerId, userId, json(ids))
-          : db
-              .prepare(
-                `DELETE FROM tracker_transactions
-                 WHERE tracker_id = ?1 AND transaction_id IN (SELECT value FROM json_each(?3))
-                   AND EXISTS (SELECT 1 FROM trackers WHERE id = ?1 AND user_id = ?2)`,
-              )
-              .bind(trackerId, userId, json(ids)),
+        db
+          .prepare(
+            `INSERT INTO tracker_transactions (tracker_id, transaction_id, excluded)
+             SELECT ?1, id, 1 FROM transactions WHERE user_id = ?2 AND transfer_id IS NULL
+               AND id IN (SELECT value FROM json_each(?3))
+               AND EXISTS (SELECT 1 FROM trackers WHERE id = ?1 AND user_id = ?2)
+             ON CONFLICT (tracker_id, transaction_id) DO UPDATE SET excluded = 1`,
+          )
+          .bind(trackerId, userId, json(ids)),
         touch(db, userId, trackerId),
       ]);
       return c.json(await readTracker(getDb(db), userId, c.get('isDemo'), trackerId));

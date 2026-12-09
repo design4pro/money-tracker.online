@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import migration0020 from '../migrations/0020_last_mikhail_rasputin.sql?raw';
 import { normalizeMoney } from '../src/money';
 import * as schema from '../src/schema';
 
@@ -245,6 +246,15 @@ describe('transaction groups', () => {
 });
 
 describe('trackers', () => {
+  it('ships a migration that only creates tables and indexes, so it keeps every existing row', () => {
+    const statements = migration0020
+      .split('--> statement-breakpoint')
+      .map((statement) => statement.trim())
+      .filter(Boolean);
+    expect(statements.length).toBeGreaterThan(0);
+    for (const statement of statements) expect(statement).toMatch(/^CREATE (TABLE|INDEX|UNIQUE INDEX) /);
+  });
+
   async function seed() {
     const account = await createAccount();
     const [category] = await db

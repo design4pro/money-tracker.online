@@ -235,7 +235,8 @@ describe('hand-picked trackers', () => {
 
     await post(alice, tracker.id, 'remove', [early]);
     expect((await post(alice, tracker.id, 'remove', [early])).body).toMatchObject({ count: 0, spent: '0' });
-    expect(await count('SELECT COUNT(*) AS n FROM tracker_transactions')).toBe(0);
+    // The removal is stored as one exclusion row, however often it is repeated.
+    expect(await count('SELECT COUNT(*) AS n FROM tracker_transactions WHERE excluded = 1')).toBe(1);
   });
 
   it('refuses a transfer leg with transfer_not_allowed and adds nothing of the request', async () => {
@@ -381,6 +382,19 @@ describe('auto-add trackers', () => {
     expect(await members(alice, tracker.id)).toEqual([]);
 
     expect((await post(alice, tracker.id, 'add', [tx])).body).toMatchObject({ count: 1, spent: '7' });
+  });
+
+  it('keeps a transaction removed from a hand-picked tracker out when auto-add is switched on later', async () => {
+    const food = await category(alice, 'Food');
+    const account = await createAccount(alice);
+    const tx = await record(alice, account, { categoryId: food, amount: '6' });
+    const tracker = await made(alice, { autoAdd: false, categoryIds: [food] });
+    await post(alice, tracker.id, 'add', [tx]);
+    await post(alice, tracker.id, 'remove', [tx]);
+
+    await alice.json(`/api/trackers/${tracker.id}`, { method: 'PATCH', body: { autoAdd: true } });
+
+    expect(await read(alice, tracker.id)).toMatchObject({ count: 0, spent: '0' });
   });
 
   it('never auto-adds a transfer leg', async () => {
