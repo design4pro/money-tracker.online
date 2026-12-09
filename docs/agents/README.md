@@ -68,7 +68,7 @@ On-ramps that merge onto the main flow:
 
 You approve the work once, by answering the question rounds (or by asking for work already decided). `matt` then runs spec, tickets, implementers, reviews, fixes and merges without further confirmation. For a large spec build it may also start extra sessions itself (`.claude/agents/matt.md`, Extra sessions). It stops only for escalated decisions you have not answered, deleting data or resources, and human-only steps; it never pushes to `main`, `develop` or `staging`, merges into `main` or deploys manually.
 
-Every `matt` report ends with a status line, `🟧 Status: <one word>. Next: <short next step>.`, preceded by the issue, stage, what is done and what remains (`.claude/agents/matt.md`, End-of-turn status line).
+Every `matt` report ends with a status line, `🟧 Status: <one word>. Next: <short next step>.`, preceded by the issue, stage, what is done and what remains; when `Finished` with nothing left in the task, `Next:` is a ready-to-paste prompt for the next planned task, or `No planned tasks left` (`.claude/agents/matt.md`, End-of-turn status line).
 
 Spec and ticket issues carry checkboxes. After each merge, whoever merged, `matt` ticks the verified ticket boxes, closes finished tickets and ticks the matching spec boxes; the spec closes when the whole task is finished, post-deploy tickets included.
 
