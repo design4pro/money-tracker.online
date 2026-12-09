@@ -15,6 +15,8 @@ export interface TransactionFilters {
   payeeId?: string;
   /** Only the members of this transaction group. */
   groupId?: string;
+  /** Only the members of this tracker. */
+  trackerId?: string;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,6 +45,7 @@ export function transactionQuery(filters: TransactionFilters, extra: { cursor?: 
   set('tagId', filters.tagId);
   set('payeeId', filters.payeeId);
   set('groupId', filters.groupId);
+  set('trackerId', filters.trackerId);
   if (filters.isPlanned !== undefined) query.set('isPlanned', String(filters.isPlanned));
   return query;
 }
