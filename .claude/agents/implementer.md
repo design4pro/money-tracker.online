@@ -20,7 +20,7 @@ You implement the task you are given, following the plan, spec or ticket if ther
    - Re-run only when it shows an outside cause (runner, network, install). The same test red on another branch or on `develop` is a bug: report it for `detective`.
    - A test red then green with no code change, locally or in CI: record it as a `flaky` issue per `docs/agents/triage-labels.md` before the re-run.
 4. Review your own diff with the `code-review` skill (Standards and Spec axes) and fix what it finds.
-5. Commit, push the branch and open a PR into `develop` (`feat/<slug>` for a ticket of a multi-session build) with `gh pr create` (What / Why / How tested), shaped by the `pr` skill: smallest visual that shows the change, before/after evidence, and a one-way or two-way door call.
+5. Commit, push the branch and open a PR into `develop` (`feat/<slug>` for a ticket of a multi-session build) with `gh pr create --label auto-fix --label auto-merge` (What / Why / How tested), shaped by the `pr` skill: smallest visual that shows the change, before/after evidence, and a one-way or two-way door call.
 6. If a step needs a human (Cloudflare dashboard, `wrangler secret put`, GitHub secrets, one-off D1 migration), generate the interactive script per the `wizard` skill and report it instead of stalling.
 
 Spend as few model turns as you can: read all relevant files in one call, and run format, tests and typecheck in the same call. Trim output to what you need. For one change repeated across files, use an inline script that checks each match count before writing. The failing test run in step 2 stays its own call: see it fail before you write the fix.
