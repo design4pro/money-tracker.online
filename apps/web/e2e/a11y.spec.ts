@@ -193,21 +193,6 @@ const pages: {
       await addPasskey(page);
     },
   },
-  {
-    path: '/budget',
-    heading: 'Budget',
-    label: 'budget with a group, badges and notes',
-    // The seeded line goes into a group, carries its leftover and has a note; the month has one too.
-    prepare: async (page) => {
-      const client = api(page);
-      const { month, lines } = await client.get<{ month: string; lines: { id: string }[] }>('/api/budget');
-      const group = await client.send('POST', '/api/budget/groups', { name: 'Everyday' });
-      await client.send('PATCH', `/api/budget/lines/${lines[0]!.id}`, { groupId: group.id, carry: 'signed' });
-      await client.send('PUT', `/api/budget/lines/${lines[0]!.id}/notes/${month}`, { note: 'Dinner on the 20th' });
-      await client.send('PUT', `/api/budget/notes/${month}`, { note: 'Car insurance is due' });
-      await client.send('POST', '/api/budget/lines', { name: 'Fun', carry: 'floor' });
-    },
-  },
   { path: '/goals', heading: 'Goals', label: 'goals with the Planning navigation' },
   {
     path: '/analytics',

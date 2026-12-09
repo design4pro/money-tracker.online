@@ -106,7 +106,7 @@ them (DS1).
   the overview's Left equals the table's total Left; save a month note and a line note (badge appears, survives
   reload); **DS1**: a line "Health & fitness" with a carry badge and a note at 375 and 1280 is not truncated
   (`scrollWidth <= clientWidth`) and its badges sit below it; a 120-character name truncates with its `title` while
-  its badges stay whole; light and dark, axe (`a11y.spec.ts` covers `/budget`).
+  its badges stay whole; light and dark, axe (`budget.spec.ts` runs axe on `/budget`).
 
 No outside dependency is added, so there are no refused, failed or hang cases. Before each PR, besides `pnpm check`:
 PR 1 none; PR 2 `pnpm e2e:web budget.spec.ts a11y.spec.ts dashboard-customize.spec.ts` and

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import {
@@ -355,4 +356,38 @@ for (const width of [375, 1280])
     }
     // Nothing scrolls the page sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+for (const width of [375, 1280])
+  test(`the overview, a group, both carry badges and both notes have no WCAG 2.2 AA violations at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { client, month, line } = await seedFoodLine(page);
+    const group = await client.send<{ id: string }>('POST', '/api/budget/groups', { name: 'Everyday' });
+    await client.send('PATCH', `/api/budget/lines/${line}`, { groupId: group.id, carry: 'signed' });
+    await client.send('PUT', `/api/budget/lines/${line}/notes/${month}`, { note: 'Dinner on the 20th' });
+    await client.send('PUT', `/api/budget/notes/${month}`, { note: 'Car insurance is due' });
+    await client.send('POST', '/api/budget/lines', { name: 'Fun', carry: 'floor' });
+    // Each scheme is set before the page loads, so no colour transition is running when axe measures contrast.
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await openBudget(page);
+      await expect(page.getByRole('row', { name: /^Everyday/ })).toBeVisible();
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+            .map((animation) => animation.finished),
+        ),
+      );
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(
+        violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(' ')) })),
+        colorScheme,
+      ).toEqual([]);
+    }
   });
