@@ -9,6 +9,7 @@ import { Button } from '~/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog';
 import { Skeleton } from '~/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { useDialogEscape } from '~/hooks/use-dialog-escape';
 import { useLocalToday } from '~/hooks/use-local-today';
 import { useReturnFocus } from '~/hooks/use-return-focus';
 import { apiGet, apiSend } from '~/lib/api-client';
@@ -42,6 +43,7 @@ export function OccurrencesDialog({
   onChanged: () => void | Promise<void>;
 }) {
   const onCloseAutoFocus = useReturnFocus(rule !== null);
+  const escape = useDialogEscape(onClose);
   // The last rule stays on screen while the dialog fades out.
   const [shown, setShown] = useState(rule);
   if (rule && rule !== shown) setShown(rule);
@@ -51,6 +53,7 @@ export function OccurrencesDialog({
       <DialogContent
         className="top-[min(10dvh,6rem)] max-h-[calc(100dvh-min(10dvh,6rem)-1rem)] translate-y-0 grid-cols-[minmax(0,1fr)] sm:max-w-3xl"
         onCloseAutoFocus={onCloseAutoFocus}
+        {...escape}
       >
         <DialogTitle className="pr-10 font-heading text-lg font-semibold wrap-anywhere">
           Occurrences of {shown?.name}

@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '~/components/ui/sheet';
+import { useDialogEscape } from '~/hooks/use-dialog-escape';
 import { useIsMobile } from '~/hooks/use-mobile';
 import { useReturnFocus } from '~/hooks/use-return-focus';
 import { cn } from '~/lib/utils';
@@ -42,6 +43,7 @@ export function FormDialog({
   const mobile = useIsMobile();
   const onOpenChange = (next: boolean) => !next && onClose();
   const onCloseAutoFocus = useReturnFocus(open, returnFocus);
+  const escape = useDialogEscape(onClose);
 
   if (mobile) {
     return (
@@ -51,6 +53,7 @@ export function FormDialog({
           className="max-h-[92dvh] gap-0 overflow-y-auto rounded-t-xl px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
+          {...escape}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
           <SheetTitle className="mb-1 pr-12 font-heading text-lg font-semibold wrap-anywhere">{title}</SheetTitle>
@@ -70,6 +73,7 @@ export function FormDialog({
         )}
         onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={onCloseAutoFocus}
+        {...escape}
         {...(description ? {} : { 'aria-describedby': undefined })}
       >
         <DialogTitle className="pr-10 font-heading text-lg font-semibold wrap-anywhere">{title}</DialogTitle>
