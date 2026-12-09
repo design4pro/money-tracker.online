@@ -8,6 +8,8 @@ const line = (over: Partial<BudgetLineDto> = {}): BudgetLineDto => ({
   name: 'Food',
   categoryIds: [],
   carry: 'none',
+  groupId: null,
+  note: null,
   assigned: '100',
   carriedIn: '0',
   spent: '0',

@@ -4,7 +4,21 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
-import { lineForCategory, MONTH_PATTERN, monthBounds, type BudgetDto } from '@mt/shared';
+import {
+  budgetGroupBody,
+  budgetLineBody,
+  budgetLinePatchBody,
+  budgetNoteBody,
+  budgetPace,
+  lineForCategory,
+  MONTH_PATTERN,
+  monthBounds,
+  monthsEndingAt,
+  PACE_HISTORY_MONTHS,
+  type BudgetDto,
+  type BudgetTotalsDto,
+  type MonthSpend,
+} from '@mt/shared';
 
 import type { AppEnv } from '../env';
 import { carriedInto } from '../lib/budget-carry';
@@ -12,25 +26,7 @@ import { getDb, type Db } from '../lib/db';
 import { countedTransactions } from '../lib/stats';
 import { moneyString, validate } from '../lib/validation';
 
-/** Keeps the `IN (...)` list within D1's bound-parameter limit. */
-const MAX_LINE_CATEGORIES = 50;
-
 const month = z.string().regex(MONTH_PATTERN, 'must be YYYY-MM');
-const lineFields = {
-  name: z.string().trim().min(1).max(200),
-  categoryIds: z.array(z.string().min(1)).max(MAX_LINE_CATEGORIES),
-  carry: z.enum(schema.BUDGET_CARRY_MODES),
-};
-const lineBody = z.object({
-  ...lineFields,
-  categoryIds: lineFields.categoryIds.default([]),
-  carry: lineFields.carry.default('none'),
-});
-// No defaults here: a field left out of an update must stay as it is.
-const patchBody = z
-  .object(lineFields)
-  .partial()
-  .refine((b) => Object.keys(b).length > 0, { message: 'nothing to update' });
 const copyBody = z.object({ from: month, to: month }).refine((b) => b.from !== b.to, { message: 'months must differ' });
 const assignBody = z.object({ amount: moneyString.refine((v) => !v.startsWith('-'), 'must not be negative') });
 
@@ -59,13 +55,52 @@ async function setLineCategories(db: Db, userId: string, lineId: string, categor
   return null;
 }
 
+/** Whether the group exists and is the user's. */
+async function ownsGroup(db: Db, userId: string, groupId: string) {
+  const [row] = await db
+    .select({ id: schema.budgetLineGroups.id })
+    .from(schema.budgetLineGroups)
+    .where(and(eq(schema.budgetLineGroups.id, groupId), eq(schema.budgetLineGroups.userId, userId)));
+  return Boolean(row);
+}
+
+/** Whether the line exists and is the user's. */
+async function ownsLine(db: Db, userId: string, lineId: string) {
+  const [row] = await db
+    .select({ id: schema.budgetLines.id })
+    .from(schema.budgetLines)
+    .where(and(eq(schema.budgetLines.id, lineId), eq(schema.budgetLines.userId, userId)));
+  return Boolean(row);
+}
+
+const sumOf = <T>(items: T[], pick: (item: T) => string) =>
+  items.reduce((total, item) => total.plus(pick(item)), new Big(0));
+
+/** The sums of lines' figures; `remaining` is derived, so `carriedIn + assigned - spent = remaining` holds exactly. */
+function totalsOf(lines: { assigned: string; carriedIn: string; spent: string }[]): BudgetTotalsDto {
+  const assigned = sumOf(lines, (l) => l.assigned);
+  const carriedIn = sumOf(lines, (l) => l.carriedIn);
+  const spent = sumOf(lines, (l) => l.spent);
+  return {
+    assigned: assigned.toFixed(),
+    carriedIn: carriedIn.toFixed(),
+    spent: spent.toFixed(),
+    remaining: assigned.plus(carriedIn).minus(spent).toFixed(),
+  };
+}
+
+const daysIn = (forMonth: string) => {
+  const { start, end } = monthBounds(forMonth);
+  return Math.round((end.getTime() - start.getTime()) / 86_400_000);
+};
+
 export const budgetRoute = new Hono<AppEnv>()
   /** Lines of a month with what was assigned, what was spent and what remains. */
   .get('/budget', validate('query', z.object({ month: month.default(currentMonth) })), async (c) => {
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
     const { month: selected } = c.req.valid('query');
-    const [settings, lines, lineCategories, assignments, nodes] = await Promise.all([
+    const [settings, lines, lineCategories, assignments, nodes, groups, monthNotes, lineNotes] = await Promise.all([
       db
         .select({ code: schema.userSettings.baseCurrencyCode })
         .from(schema.userSettings)
@@ -90,6 +125,20 @@ export const budgetRoute = new Hono<AppEnv>()
         .select({ id: schema.categories.id, parentId: schema.categories.parentId, type: schema.categories.type })
         .from(schema.categories)
         .where(eq(schema.categories.userId, userId)),
+      db
+        .select()
+        .from(schema.budgetLineGroups)
+        .where(eq(schema.budgetLineGroups.userId, userId))
+        .orderBy(asc(schema.budgetLineGroups.createdAt), asc(schema.budgetLineGroups.id)),
+      db
+        .select({ note: schema.budgetMonthNotes.note })
+        .from(schema.budgetMonthNotes)
+        .where(and(eq(schema.budgetMonthNotes.userId, userId), eq(schema.budgetMonthNotes.month, selected))),
+      db
+        .select({ lineId: schema.budgetLineNotes.lineId, note: schema.budgetLineNotes.note })
+        .from(schema.budgetLineNotes)
+        .innerJoin(schema.budgetLines, eq(schema.budgetLines.id, schema.budgetLineNotes.lineId))
+        .where(and(eq(schema.budgetLines.userId, userId), eq(schema.budgetLineNotes.month, selected))),
     ]);
 
     const assignedByLine = new Map<string, Map<string, Big>>();
@@ -100,12 +149,18 @@ export const budgetRoute = new Hono<AppEnv>()
     const carryStarts = lines.flatMap((line) =>
       line.carry === 'none' ? [] : [[...(assignedByLine.get(line.id)?.keys() ?? [])].sort()[0] ?? selected],
     );
-    const firstMonth = [selected, ...carryStarts].sort()[0]!;
+    // The current month's pace also reads the months before it, as far back as the usual pace looks.
+    const today = new Date();
+    const paceMonths =
+      selected === today.toISOString().slice(0, 7) ? monthsEndingAt(selected, PACE_HISTORY_MONTHS + 1) : [];
+    const firstMonth = [selected, ...carryStarts, ...paceMonths].sort()[0]!;
     const rows = await countedTransactions(db, userId, monthBounds(firstMonth).start, monthBounds(selected).end);
 
     const lineOf = new Map(lineCategories.map((row) => [row.categoryId, row.lineId]));
     // Spending per line (`null`: no line) and month.
     const spentByLine = new Map<string | null, Map<string, Big>>();
+    // Net spending of a line in the months before the selected one, by month and day of the month.
+    const priorDays = new Map<string, Map<string, Map<number, Big>>>();
     for (const row of rows) {
       const key = lineForCategory(row.categoryId, nodes, lineOf);
       // Income only offsets spending as a refund inside a line; income elsewhere (a salary) is not a refund.
@@ -115,6 +170,13 @@ export const budgetRoute = new Hono<AppEnv>()
       const rowMonth = row.time.toISOString().slice(0, 7);
       months.set(rowMonth, (months.get(rowMonth) ?? new Big(0)).plus(signed));
       spentByLine.set(key, months);
+      if (key !== null && paceMonths.slice(0, -1).includes(rowMonth)) {
+        const byMonth = priorDays.get(key) ?? new Map<string, Map<number, Big>>();
+        const byDay = byMonth.get(rowMonth) ?? new Map<number, Big>();
+        byDay.set(row.time.getUTCDate(), (byDay.get(row.time.getUTCDate()) ?? new Big(0)).plus(signed));
+        byMonth.set(rowMonth, byDay);
+        priorDays.set(key, byMonth);
+      }
     }
 
     const zero = new Big(0);
@@ -128,39 +190,47 @@ export const budgetRoute = new Hono<AppEnv>()
         name: line.name,
         categoryIds: lineCategories.filter((row) => row.lineId === line.id).map((row) => row.categoryId),
         carry: line.carry,
+        groupId: line.groupId,
+        note: lineNotes.find((row) => row.lineId === line.id)?.note ?? null,
         assigned: a.toFixed(),
         carriedIn: carried.toFixed(),
         spent: s.toFixed(),
         remaining: a.plus(carried).minus(s).toFixed(),
       };
     });
-    const sum = (pick: (line: (typeof result)[number]) => string) =>
-      result.reduce((total, line) => total.plus(pick(line)), zero);
-    const totalAssigned = sum((l) => l.assigned);
-    const totalCarried = sum((l) => l.carriedIn);
-    const totalSpent = sum((l) => l.spent);
+    const totals = totalsOf(result);
+    const history: Record<string, MonthSpend[]> = {};
+    for (const [lineId, byMonth] of priorDays) {
+      history[lineId] = [...byMonth].map(([priorMonth, byDay]) => ({
+        days: daysIn(priorMonth),
+        spend: [...byDay].map(([day, amount]) => ({ day, amount: amount.toFixed() })),
+      }));
+    }
 
     const body: BudgetDto = {
       month: selected,
       currencyCode: settings[0]?.code ?? null,
       lines: result,
+      groups: groups.map((group) => ({
+        id: group.id,
+        name: group.name,
+        totals: totalsOf(result.filter((line) => line.groupId === group.id)),
+      })),
+      note: monthNotes[0]?.note ?? null,
+      pace: budgetPace({ lines: result, totals, month: selected, today, history }),
       unbudgeted: (spentByLine.get(null)?.get(selected) ?? zero).toFixed(),
-      totals: {
-        assigned: totalAssigned.toFixed(),
-        carriedIn: totalCarried.toFixed(),
-        spent: totalSpent.toFixed(),
-        remaining: totalAssigned.plus(totalCarried).minus(totalSpent).toFixed(),
-      },
+      totals,
     };
     return c.json(body);
   })
-  .post('/budget/lines', validate('json', lineBody), async (c) => {
+  .post('/budget/lines', validate('json', budgetLineBody), async (c) => {
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
     const body = c.req.valid('json');
+    if (body.groupId && !(await ownsGroup(db, userId, body.groupId))) return c.json(notFound, 404);
     const [line] = await db
       .insert(schema.budgetLines)
-      .values({ userId, name: body.name, carry: body.carry })
+      .values({ userId, name: body.name, carry: body.carry, groupId: body.groupId ?? null })
       .returning();
     const problem = await setLineCategories(db, userId, line!.id, body.categoryIds);
     if (problem) {
@@ -169,11 +239,17 @@ export const budgetRoute = new Hono<AppEnv>()
       return problem === 'unknown_category' ? c.json(notFound, 404) : c.json({ error: problem }, 409);
     }
     return c.json(
-      { id: line!.id, name: line!.name, carry: line!.carry, categoryIds: [...new Set(body.categoryIds)] },
+      {
+        id: line!.id,
+        name: line!.name,
+        carry: line!.carry,
+        groupId: line!.groupId,
+        categoryIds: [...new Set(body.categoryIds)],
+      },
       201,
     );
   })
-  .patch('/budget/lines/:id', validate('json', patchBody), async (c) => {
+  .patch('/budget/lines/:id', validate('json', budgetLinePatchBody), async (c) => {
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
     const id = c.req.param('id');
@@ -183,15 +259,21 @@ export const budgetRoute = new Hono<AppEnv>()
       .from(schema.budgetLines)
       .where(and(eq(schema.budgetLines.id, id), eq(schema.budgetLines.userId, userId)));
     if (!line) return c.json(notFound, 404);
+    if (body.groupId && !(await ownsGroup(db, userId, body.groupId))) return c.json(notFound, 404);
     if (body.categoryIds) {
       const problem = await setLineCategories(db, userId, id, body.categoryIds);
       if (problem) return problem === 'unknown_category' ? c.json(notFound, 404) : c.json({ error: problem }, 409);
     }
-    const changes = { name: body.name, carry: body.carry };
-    if (changes.name !== undefined || changes.carry !== undefined) {
+    const changes = { name: body.name, carry: body.carry, groupId: body.groupId };
+    if (Object.values(changes).some((value) => value !== undefined)) {
       await db.update(schema.budgetLines).set(changes).where(eq(schema.budgetLines.id, id));
     }
-    return c.json({ id, name: body.name ?? line.name, carry: body.carry ?? line.carry });
+    return c.json({
+      id,
+      name: body.name ?? line.name,
+      carry: body.carry ?? line.carry,
+      groupId: body.groupId === undefined ? line.groupId : body.groupId,
+    });
   })
   /** Deleting a line drops its categories and assignments (cascade); transactions are untouched. */
   .delete('/budget/lines/:id', async (c) => {
@@ -200,6 +282,70 @@ export const budgetRoute = new Hono<AppEnv>()
       .where(and(eq(schema.budgetLines.id, c.req.param('id')), eq(schema.budgetLines.userId, c.get('userId'))))
       .returning({ id: schema.budgetLines.id });
     return deleted.length ? c.body(null, 204) : c.json(notFound, 404);
+  })
+  .post('/budget/groups', validate('json', budgetGroupBody), async (c) => {
+    const [group] = await getDb(c.env.DB)
+      .insert(schema.budgetLineGroups)
+      .values({ userId: c.get('userId'), name: c.req.valid('json').name })
+      .returning();
+    return c.json({ id: group!.id, name: group!.name }, 201);
+  })
+  .patch('/budget/groups/:id', validate('json', budgetGroupBody), async (c) => {
+    const [group] = await getDb(c.env.DB)
+      .update(schema.budgetLineGroups)
+      .set({ name: c.req.valid('json').name })
+      .where(
+        and(eq(schema.budgetLineGroups.id, c.req.param('id')), eq(schema.budgetLineGroups.userId, c.get('userId'))),
+      )
+      .returning();
+    return group ? c.json({ id: group.id, name: group.name }) : c.json(notFound, 404);
+  })
+  /** Deleting a group keeps its lines: the database ungroups them (`on delete set null`). */
+  .delete('/budget/groups/:id', async (c) => {
+    const deleted = await getDb(c.env.DB)
+      .delete(schema.budgetLineGroups)
+      .where(
+        and(eq(schema.budgetLineGroups.id, c.req.param('id')), eq(schema.budgetLineGroups.userId, c.get('userId'))),
+      )
+      .returning({ id: schema.budgetLineGroups.id });
+    return deleted.length ? c.body(null, 204) : c.json(notFound, 404);
+  })
+  /** Sets the note of a month; `null` or a blank note deletes it. */
+  .put('/budget/notes/:month', validate('json', budgetNoteBody), async (c) => {
+    const db = getDb(c.env.DB);
+    const forMonth = month.safeParse(c.req.param('month'));
+    if (!forMonth.success) return c.json({ error: 'ValidationError', message: 'month must be YYYY-MM' }, 422);
+    const userId = c.get('userId');
+    const { note } = c.req.valid('json');
+    const n = schema.budgetMonthNotes;
+    if (note === null) {
+      await db.delete(n).where(and(eq(n.userId, userId), eq(n.month, forMonth.data)));
+    } else {
+      await db
+        .insert(n)
+        .values({ userId, month: forMonth.data, note })
+        .onConflictDoUpdate({ target: [n.userId, n.month], set: { note } });
+    }
+    return c.json({ month: forMonth.data, note });
+  })
+  /** Sets the note of a line for a month; `null` or a blank note deletes it. */
+  .put('/budget/lines/:id/notes/:month', validate('json', budgetNoteBody), async (c) => {
+    const db = getDb(c.env.DB);
+    const forMonth = month.safeParse(c.req.param('month'));
+    if (!forMonth.success) return c.json({ error: 'ValidationError', message: 'month must be YYYY-MM' }, 422);
+    const lineId = c.req.param('id');
+    if (!(await ownsLine(db, c.get('userId'), lineId))) return c.json(notFound, 404);
+    const { note } = c.req.valid('json');
+    const n = schema.budgetLineNotes;
+    if (note === null) {
+      await db.delete(n).where(and(eq(n.lineId, lineId), eq(n.month, forMonth.data)));
+    } else {
+      await db
+        .insert(n)
+        .values({ lineId, month: forMonth.data, note })
+        .onConflictDoUpdate({ target: [n.lineId, n.month], set: { note } });
+    }
+    return c.json({ month: forMonth.data, note });
   })
   /** Sets what a line may spend in a month; `0` removes the assignment. */
   .put('/budget/lines/:id/assignments/:month', validate('json', assignBody), async (c) => {
