@@ -683,7 +683,9 @@ describe('useMarkHydrated', () => {
     }
   });
 
-  it('is not undercut by a Suspense boundary inside a page', () => {
+  // The longer timeout is for load: parsing and walking every app module the pages reach is synchronous CPU work,
+  // which a busy machine or runner stretches past the 5 s default.
+  it('is not undercut by a Suspense boundary inside a page', { timeout: 30_000 }, () => {
     const starts: { label: string; sf: ts.SourceFile; expr: ts.Expression }[] = [];
     for (const { file, sf, options } of routes) {
       // The root component renders the document around every page, above the components that set the flag.

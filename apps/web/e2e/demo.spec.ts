@@ -4,10 +4,11 @@ import { expect, test, type Browser, type Cookie, type JSHandle, type Page } fro
 import { sharedUser } from './api';
 import { gotoHydrated, PASSWORD, signOut, uniqueEmail } from './helpers';
 
-// `POST /api/demo` allows three starts per minute and address (`DEMO_LIMITER`), so only the tests that need a real
-// demo start one: the flow, the sign-up path and the expiry. The error states and the accessibility of `/demo` answer
-// the request themselves. Those three tests run serially and without retries: a retry would be a fourth start within
-// the minute and get a 429. A run starts from a fresh limiter state (`apps/web/.wrangler/state/v3/ratelimit`).
+// `POST /api/demo` allows three starts per minute and address (`DEMO_LIMITER`) and ten per address and UTC day, so only
+// the tests that need a real demo start one: the flow, the sign-up path and the expiry. The error states and the
+// accessibility of `/demo` answer the request themselves. Those three tests run serially, without retries and only in
+// the first repetition of `--repeat-each`: any further start within the minute gets a 429. A run starts from a fresh
+// limiter state (`apps/web/.wrangler/state/v3/ratelimit`).
 //
 // DEMO_ENABLED=true and Cloudflare's always-pass Turnstile test keys come from `apps/api/.dev.vars` (copied from
 // `.dev.vars.example` by the `dev-port` skill and CI). The tests that cover Cloudflare's own widget (the real starts,
@@ -19,6 +20,21 @@ import { gotoHydrated, PASSWORD, signOut, uniqueEmail } from './helpers';
 // have days without a rate. Seeding once first stores the dev quotes for those days, and the demo adds nothing.
 test.beforeAll(async ({ browser }) => {
   await sharedUser(browser, (client) => client.send('POST', '/api/dev/sample-data', { seed: 1 }));
+});
+
+/** How long the first load of `/demo` may take, within the 30 s a hook gets. */
+const WARM_UP_TIMEOUT = 25_000;
+
+// `vite dev` compiles the modules of `/demo` on the first load, which takes longer than an assertion waits when this
+// spec runs alone. The load here is answered with a refusal, so it spends no start.
+test.beforeAll(async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.route('**/api/demo', (route) => route.fulfill({ status: 404, json: { error: 'not_found' } }));
+  await fakeTurnstile(page);
+  await page.goto('/demo');
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true', { timeout: WARM_UP_TIMEOUT });
+  await context.close();
 });
 
 const BANNER = /You're exploring a demo with sample data\./;
@@ -126,6 +142,9 @@ async function stillSignedIn(browser: Browser, cookies: Cookie[]): Promise<boole
 
 test.describe('real demo starts', () => {
   test.describe.configure({ mode: 'serial', retries: 0 });
+  test.beforeEach(() => {
+    test.skip(test.info().repeatEachIndex > 0, 'A repeated real start is over the demo rate limit.');
+  });
 
   test('a demo visitor lands on a filled dashboard with the banner, refused controls disabled, and sign out removes the demo', async ({
     page,

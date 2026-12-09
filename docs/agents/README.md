@@ -76,7 +76,7 @@ When grilling or spec work starts, `matt` creates and pushes one task branch `<f
 
 ### Delivery rules
 
-- Checks: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`, plus e2e for UI or API changes (skill `dev-port` gives a free port per worktree).
+- Checks: `pnpm check`, plus e2e for UI or API changes (skill `dev-port` gives a free port per worktree).
 - Branches are cut from `origin/develop` in a worktree under `../money-tracker.online.worktrees/`; PRs go into `develop` (ticket PRs into the integration branch `feat/<slug>`), and merging deploys staging.
 - Release: the automatic `develop` -> `main` PR is merged by a maintainer; production CI deploys.
 - `matt` merges into `develop` and into its own integration branches; agents never merge to `main` and never run manual deploys.
