@@ -3,14 +3,20 @@ import { Button } from '~/components/ui/button';
 import { formatDate } from '~/lib/format';
 
 import { categoryPath } from '@mt/shared';
-import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionFilters } from '@mt/shared';
+import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionFilters, TransactionGroupDto } from '@mt/shared';
 
 type FilterKey = Exclude<keyof TransactionFilters, 'trashed' | 'cursor'>;
 
 /** A readable name for each active filter, in the order the filter form lists them. */
 export function describeFilters(
   filters: TransactionFilters,
-  names: { accounts: AccountDto[]; categories: CategoryDto[]; tags: TagDto[]; payees: PayeeDto[] },
+  names: {
+    accounts: AccountDto[];
+    categories: CategoryDto[];
+    tags: TagDto[];
+    payees: PayeeDto[];
+    groups?: TransactionGroupDto[];
+  },
 ): { key: FilterKey; text: string }[] {
   const find = <T extends { id: string; name: string }>(list: T[], id: string) =>
     list.find((item) => item.id === id)?.name ?? 'Unknown';
@@ -23,6 +29,7 @@ export function describeFilters(
   }
   if (filters.tagId) chips.push({ key: 'tagId', text: `Tag: ${find(names.tags, filters.tagId)}` });
   if (filters.payeeId) chips.push({ key: 'payeeId', text: `Payee: ${find(names.payees, filters.payeeId)}` });
+  if (filters.groupId) chips.push({ key: 'groupId', text: `Group: ${find(names.groups ?? [], filters.groupId)}` });
   if (filters.from) chips.push({ key: 'from', text: `From ${formatDate(filters.from)}` });
   if (filters.to) chips.push({ key: 'to', text: `To ${formatDate(filters.to)}` });
   if (filters.minAmount) chips.push({ key: 'minAmount', text: `At least ${filters.minAmount}` });

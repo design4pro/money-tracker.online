@@ -7,6 +7,7 @@ import {
   PAGE_LINKS,
   PLANNING_LINKS,
   SETTINGS_LINKS,
+  TRANSACTIONS_LINKS,
 } from '~/lib/navigation';
 
 describe('navigation', () => {
@@ -20,6 +21,14 @@ describe('navigation', () => {
     ]);
     expect(MAIN_NAV.find((item) => item.label === 'Planning')?.children).toBe(PLANNING_LINKS);
     expect(PLANNING_LINKS.map((link) => link.to)).toEqual(['/budget', '/goals', '/recurring']);
+  });
+
+  it('lists the Transactions pages for the section nav', () => {
+    expect(TRANSACTIONS_LINKS.map((link) => [link.to, link.label])).toEqual([
+      ['/transactions', 'Transactions'],
+      ['/transaction-groups', 'Groups'],
+    ]);
+    expect(MAIN_NAV.find((item) => item.label === 'Transactions')?.children).toBeUndefined();
   });
 
   it('lists the Settings sub-pages', () => {
@@ -39,6 +48,9 @@ describe('navigation', () => {
     ['/settings/tags', '/settings/tags', true],
     ['/accounts', '/accounts', true],
     ['/transactions', '/transactions/x', true],
+    ['/transactions', '/transaction-groups', true],
+    ['/transactions', '/transaction-groups/x', true],
+    ['/transactions', '/transaction-groupsx', false],
     ['/budget', '/budgets-x', false],
   ])('isPathActive(%s, %s) is %s', (to, pathname, expected) => {
     expect(isPathActive(to, pathname)).toBe(expected);
@@ -63,6 +75,7 @@ describe('navigation', () => {
   it('lists every destination once for the command palette', () => {
     const expected = [
       ...MAIN_NAV.filter((item) => !item.children).map((item) => item.to),
+      '/transaction-groups',
       ...PLANNING_LINKS.map((link) => link.to),
       ...SETTINGS_LINKS.map((link) => link.to),
     ];

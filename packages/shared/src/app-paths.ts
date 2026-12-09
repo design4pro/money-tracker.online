@@ -30,6 +30,7 @@ const PAGES: Record<string, Params> = {
   '/settings/sign-in': {},
   '/settings/tags': {},
   '/tags': {},
+  '/transaction-groups': {},
   '/transactions': {
     accountId: ID,
     categoryId: ID,
