@@ -23,6 +23,7 @@ import type {
   ListSummary,
   TransactionFilters,
   TransactionGroupDto,
+  TransactionTemplateDto,
   TransactionPageDto,
 } from '@mt/shared';
 import type { FireDto } from '@mt/shared/fire';
@@ -87,6 +88,13 @@ export const listPayeesFn = createServerFn({ method: 'GET' }).handler(async (): 
   const { data } = await apiGet<PayeeDto[]>('/api/payees');
   return data ?? [];
 });
+
+export const listTransactionTemplatesFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<TransactionTemplateDto[]> => {
+    const { data } = await apiGet<TransactionTemplateDto[]>('/api/transaction-templates');
+    return data ?? [];
+  },
+);
 
 export const getBudgetFn = createServerFn({ method: 'GET' })
   .validator((input: { month?: string }) => input)
