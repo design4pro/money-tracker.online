@@ -1,3 +1,4 @@
+import type { BudgetPaceDto } from './budget-pace';
 import type { BudgetCarryMode } from './budgets';
 import type { ListSummary } from './list-summary';
 /** Contract shared by the API, web and mobile apps. */
@@ -95,6 +96,10 @@ export interface BudgetLineDto {
   categoryIds: string[];
   /** What of a month's leftover moves on: nothing, a surplus only (`floor`), or a surplus and an overspend. */
   carry: BudgetCarryMode;
+  /** The line's group; `null` when ungrouped. */
+  groupId: string | null;
+  /** The line's note for the month; `null` when there is none. */
+  note: string | null;
   /**
    * Decimal strings in the base currency. `spent` is expenses minus refunds (income) in the line's categories;
    * `remaining` is `assigned` plus `carriedIn` minus `spent`.
@@ -105,13 +110,32 @@ export interface BudgetLineDto {
   remaining: string;
 }
 
+export interface BudgetTotalsDto {
+  assigned: string;
+  carriedIn: string;
+  spent: string;
+  remaining: string;
+}
+
+export interface BudgetGroupDto {
+  id: string;
+  name: string;
+  /** The sums of the group's lines. */
+  totals: BudgetTotalsDto;
+}
+
 export interface BudgetDto {
   month: string;
   currencyCode: string | null;
   lines: BudgetLineDto[];
+  /** Groups in creation order; ungrouped lines (`groupId` null) are not in any of them. */
+  groups: BudgetGroupDto[];
+  /** The month's note; `null` when there is none. */
+  note: string | null;
+  pace: BudgetPaceDto;
   /** Spending in categories that no line claims. */
   unbudgeted: string;
-  totals: { assigned: string; carriedIn: string; spent: string; remaining: string };
+  totals: BudgetTotalsDto;
 }
 
 export interface GoalAccountDto {
@@ -299,6 +323,7 @@ export interface SettingsDto {
 export * from './category-tree';
 export * from './transaction-filters';
 export * from './accounts';
+export * from './budget-pace';
 export * from './budgets';
 export * from './recurrence';
 export * from './csv';
