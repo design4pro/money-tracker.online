@@ -28,6 +28,8 @@ const TABLES = [
   { key: 'transactionSplits', table: schema.transactionSplits },
   { key: 'transactionGroups', table: schema.transactionGroups },
   { key: 'transactionGroupItems', table: schema.transactionGroupItems },
+  { key: 'transactionTemplates', table: schema.transactionTemplates },
+  { key: 'transactionTemplateTags', table: schema.transactionTemplateTags },
   { key: 'budgetLines', table: schema.budgetLines },
   { key: 'budgetLineCategories', table: schema.budgetLineCategories },
   { key: 'budgetAssignments', table: schema.budgetAssignments },

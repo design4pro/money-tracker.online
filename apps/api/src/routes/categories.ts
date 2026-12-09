@@ -122,8 +122,13 @@ export const categoriesRoute = new Hono<AppEnv>()
       );
     }
 
-    // One batch: the transactions move and the category goes away together, or neither happens.
+    // One batch: the transactions and the templates move and the category goes away together, or none of it happens.
     await c.env.DB.batch([
+      c.env.DB.prepare('UPDATE transaction_templates SET category_id = ? WHERE user_id = ? AND category_id = ?').bind(
+        replacement?.id ?? null,
+        userId,
+        existing.id,
+      ),
       c.env.DB.prepare('UPDATE transactions SET category_id = ? WHERE user_id = ? AND category_id = ?').bind(
         replacement?.id ?? null,
         userId,
