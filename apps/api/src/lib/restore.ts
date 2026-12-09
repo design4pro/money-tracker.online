@@ -107,6 +107,17 @@ function clearUnknownMarks(tables: ParsedBackup['tables']): ParsedBackup['tables
   return tables.map((table) => (table.key === 'transactions' ? { ...table, rows: transactions } : table));
 }
 
+/** Drops group items whose transaction or group the backup does not have, so a restore never trips a foreign key. */
+function dropOrphanGroupItems(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
+  const transactions = new Set(rowsOf('transactions').map((row) => row.id));
+  const groups = new Set(rowsOf('transactionGroups').map((row) => row.id));
+  const items = rowsOf('transactionGroupItems').filter(
+    (row) => transactions.has(row.transactionId) && groups.has(row.groupId),
+  );
+  return tables.map((table) => (table.key === 'transactionGroupItems' ? { ...table, rows: items } : table));
+}
+
 /** Checks the shape of a backup file and revives its rows. Pure: it reads nothing and writes nothing. */
 export function parseBackup(backup: unknown): ParsedBackup {
   const file = backup as { format?: unknown; version?: unknown; data?: Record<string, unknown> };
@@ -130,11 +141,13 @@ export function parseBackup(backup: unknown): ParsedBackup {
   }
   return {
     settings: reviveSettings(data.settings),
-    tables: clearUnknownMarks(
-      lists.map(({ key, table, rows }) => ({
-        key,
-        rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
-      })),
+    tables: dropOrphanGroupItems(
+      clearUnknownMarks(
+        lists.map(({ key, table, rows }) => ({
+          key,
+          rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
+        })),
+      ),
     ),
   };
 }

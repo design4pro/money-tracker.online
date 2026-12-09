@@ -319,6 +319,22 @@ describe('changing a group', () => {
     expect(left.map((t) => t.id).sort()).toEqual([a!, b!].sort());
   });
 
+  it('never leaves one member when two removals race', async () => {
+    const acc = await createAccount(alice);
+    const [a, b, c, d] = await records(alice, acc, 4);
+    const group = await made(alice, [a!, b!, c!, d!]);
+    const results = await Promise.all([
+      post(alice, `/${group.id}/remove`, { transactionIds: [a!, b!] }),
+      post(alice, `/${group.id}/remove`, { transactionIds: [c!] }),
+    ]);
+    const statuses = results.map((r) => r.status).sort();
+    expect(statuses).toEqual([200, 409]);
+    expect(results.find((r) => r.status === 409)!.body).toMatchObject({ error: 'group_would_dissolve' });
+    expect(
+      await count('SELECT COUNT(*) AS n FROM transaction_group_items WHERE group_id = ?', group.id),
+    ).toBeGreaterThanOrEqual(2);
+  });
+
   it('refuses ids that are not in the group', async () => {
     const acc = await createAccount(alice);
     const [a, b, c] = await records(alice, acc, 3);

@@ -82,14 +82,14 @@ async function resolveMembers(db: D1Database, userId: string, requested: readonl
 }
 
 /** Which group each of these transactions is in, as `{ transactionId, groupId, groupName }`. */
-async function groupsOf(db: D1Database, memberIds: readonly string[]) {
+async function groupsOf(db: D1Database, userId: string, memberIds: readonly string[]) {
   const { results } = await db
     .prepare(
       `SELECT i.transaction_id AS transactionId, g.id AS groupId, g.name AS groupName
        FROM transaction_group_items i JOIN transaction_groups g ON g.id = i.group_id
-       WHERE i.transaction_id IN (SELECT value FROM json_each(?))`,
+       WHERE g.user_id = ? AND i.transaction_id IN (SELECT value FROM json_each(?))`,
     )
-    .bind(json(memberIds))
+    .bind(userId, json(memberIds))
     .all<{ transactionId: string; groupId: string; groupName: string }>();
   return results;
 }
@@ -105,9 +105,9 @@ function freeMembers(userId: string, memberIds: readonly string[]): CasGuard {
   return {
     sql: `(SELECT COUNT(*) FROM transactions
            WHERE user_id = ? AND deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))) = ?
-          AND NOT EXISTS (SELECT 1 FROM transaction_group_items
-                          WHERE transaction_id IN (SELECT value FROM json_each(?)))`,
-    params: [userId, json(memberIds), memberIds.length, json(memberIds)],
+          AND NOT EXISTS (SELECT 1 FROM transaction_group_items i JOIN transaction_groups g ON g.id = i.group_id
+                          WHERE g.user_id = ? AND i.transaction_id IN (SELECT value FROM json_each(?)))`,
+    params: [userId, json(memberIds), memberIds.length, userId, json(memberIds)],
   };
 }
 
@@ -196,7 +196,7 @@ async function checkJoin(
   into: { groupId: string | null; size: number },
 ): Promise<string[]> {
   const memberIds = await resolveMembers(db, userId, requested);
-  const taken = await groupsOf(db, memberIds);
+  const taken = await groupsOf(db, userId, memberIds);
   const elsewhere = taken.filter((t) => t.groupId !== into.groupId);
   if (elsewhere.length > 0) throw alreadyInGroup(elsewhere);
   const joined = new Set(taken.map((t) => t.transactionId));
@@ -207,18 +207,35 @@ async function checkJoin(
   return fresh;
 }
 
-async function itemCount(db: D1Database, groupId: string): Promise<number> {
+async function itemCount(db: D1Database, userId: string, groupId: string): Promise<number> {
   const row = await db
-    .prepare('SELECT COUNT(*) AS n FROM transaction_group_items WHERE group_id = ?')
-    .bind(groupId)
+    .prepare(
+      `SELECT COUNT(*) AS n FROM transaction_group_items i JOIN transaction_groups g ON g.id = i.group_id
+       WHERE i.group_id = ? AND g.user_id = ?`,
+    )
+    .bind(groupId, userId)
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
 
-const insertItems = (db: D1Database, groupId: string, memberIds: readonly string[]) =>
+const insertItems = (db: D1Database, userId: string, groupId: string, memberIds: readonly string[]) =>
   db
-    .prepare('INSERT INTO transaction_group_items (transaction_id, group_id) SELECT value, ? FROM json_each(?)')
-    .bind(groupId, json(memberIds));
+    .prepare(
+      `INSERT INTO transaction_group_items (transaction_id, group_id)
+       SELECT value, ?1 FROM json_each(?2)
+       WHERE EXISTS (SELECT 1 FROM transaction_groups WHERE id = ?1 AND user_id = ?3)`,
+    )
+    .bind(groupId, json(memberIds), userId);
+
+/** How many live members of a group stay if the given ids leave: `(user, group, leaving ids)` in that order. */
+const LIVE_REMAINING_SQL = `(SELECT COUNT(*) FROM transaction_group_items i
+   JOIN transactions t ON t.id = i.transaction_id AND t.user_id = ?
+   WHERE i.group_id = ? AND t.deleted_at IS NULL AND t.id NOT IN (SELECT value FROM json_each(?)))`;
+const liveRemainingParams = (userId: string, groupId: string, leaving: readonly string[]) => [
+  userId,
+  groupId,
+  json(leaving),
+];
 
 export const groupsRoute = new Hono<AppEnv>()
   .get('/transaction-groups', async (c) => c.json(await readGroups(c.env.DB, c.get('userId'))))
@@ -245,7 +262,7 @@ export const groupsRoute = new Hono<AppEnv>()
           db
             .prepare('INSERT INTO transaction_groups (id, user_id, name, note) VALUES (?, ?, ?, ?)')
             .bind(groupId, userId, body.name, body.note ?? null),
-          insertItems(db, groupId, memberIds),
+          insertItems(db, userId, groupId, memberIds),
         ]);
       } catch (error) {
         await explainRace(error, async () => void (await check()));
@@ -287,7 +304,7 @@ export const groupsRoute = new Hono<AppEnv>()
       await requireGroup(db, userId, groupId);
       const body = c.req.valid('json');
       const check = async () =>
-        checkJoin(db, userId, body.transactionIds, { groupId, size: await itemCount(db, groupId) });
+        checkJoin(db, userId, body.transactionIds, { groupId, size: await itemCount(db, userId, groupId) });
       const fresh = await check();
       if (fresh.length > 0) {
         try {
@@ -298,10 +315,12 @@ export const groupsRoute = new Hono<AppEnv>()
                     AND ${freeMembers(userId, fresh).sql}`,
               params: [groupId, userId, groupId, fresh.length, MAX_GROUP_SIZE, ...freeMembers(userId, fresh).params],
             }),
-            insertItems(db, groupId, fresh),
+            insertItems(db, userId, groupId, fresh),
             db
-              .prepare("UPDATE transaction_groups SET updated_at = unixepoch('subsec') * 1000 WHERE id = ?")
-              .bind(groupId),
+              .prepare(
+                "UPDATE transaction_groups SET updated_at = unixepoch('subsec') * 1000 WHERE id = ? AND user_id = ?",
+              )
+              .bind(groupId, userId),
           ]);
         } catch (error) {
           await explainRace(error, async () => {
@@ -323,16 +342,13 @@ export const groupsRoute = new Hono<AppEnv>()
 
       const check = async () => {
         const memberIds = await resolveMembers(db, userId, transactionIds);
-        const taken = await groupsOf(db, memberIds);
+        const taken = await groupsOf(db, userId, memberIds);
         if (taken.length < memberIds.length || taken.some((t) => t.groupId !== groupId)) {
           throw new Refusal(422, { error: 'not_in_group' });
         }
         const live = await db
-          .prepare(
-            `SELECT COUNT(*) AS n FROM transaction_group_items i JOIN transactions t ON t.id = i.transaction_id
-             WHERE i.group_id = ?1 AND t.deleted_at IS NULL AND t.id NOT IN (SELECT value FROM json_each(?2))`,
-          )
-          .bind(groupId, json(memberIds))
+          .prepare(`SELECT ${LIVE_REMAINING_SQL} AS n`)
+          .bind(...liveRemainingParams(userId, groupId, memberIds))
           .first<{ n: number }>();
         const remaining = live?.n ?? 0;
         if (remaining < MIN_GROUP_SIZE && !force) throw new Refusal(409, { error: 'group_would_dissolve', remaining });
@@ -344,8 +360,13 @@ export const groupsRoute = new Hono<AppEnv>()
       try {
         await db.batch([
           abortUnless(db, {
-            sql: 'EXISTS (SELECT 1 FROM transaction_groups WHERE id = ? AND user_id = ?)',
-            params: [groupId, userId],
+            sql: dissolve
+              ? 'EXISTS (SELECT 1 FROM transaction_groups WHERE id = ? AND user_id = ?)'
+              : `EXISTS (SELECT 1 FROM transaction_groups WHERE id = ? AND user_id = ?)
+                 AND ${LIVE_REMAINING_SQL} >= ${MIN_GROUP_SIZE}`,
+            params: dissolve
+              ? [groupId, userId]
+              : [groupId, userId, ...liveRemainingParams(userId, groupId, memberIds)],
           }),
           dissolve
             ? db.prepare('DELETE FROM transaction_groups WHERE id = ? AND user_id = ?').bind(groupId, userId)

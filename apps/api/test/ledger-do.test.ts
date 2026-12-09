@@ -649,6 +649,24 @@ describe('LedgerDO', () => {
       excludeFromStats: false,
     };
 
+    it('drops group items whose transaction or group is not in the backup', () => {
+      const parsed = parseBackup({
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        data: {
+          transactions: [{ id: 't1' }],
+          transactionGroups: [{ id: 'g1', name: 'Trip' }],
+          transactionGroupItems: [
+            { transactionId: 't1', groupId: 'g1' },
+            { transactionId: 'gone', groupId: 'g1' },
+            { transactionId: 't1', groupId: 'missing' },
+          ],
+        },
+      });
+      const items = parsed.tables.find((t) => t.key === 'transactionGroupItems')!.rows;
+      expect(items).toEqual([{ transactionId: 't1', groupId: 'g1' }]);
+    });
+
     it('applies in full or gives way to a queued account, never both', async () => {
       const ledger = env.LEDGER.getByName('alice');
       const [, restored] = await Promise.all([ledger.createAccount(newAccount), ledger.restoreBackup(backup())]);
