@@ -690,7 +690,7 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
   - Only the sidebar uses it today. Any new list of accounts uses it too, so an account keeps the same tint everywhere.
 - **Nav growth rule:** a nav item gets sub-items only when it has 2 or more real pages. Never a dead link or a "coming soon" item. The section has no page of its own; the bottom bar and the rail go to its first child; it uses the same `children` pattern as Planning. Each section opens on its own (not an accordion) and remembers its state in `mt_sidebar`.
 - **Section nav (Settings, Planning)**
-  - A wrapping row of ghost `sm` links above the page heading. Hover is `fill` at 50%. The current link (`aria-current="page"`) is `fill`, medium.
+  - A wrapping row of ghost `sm` links above the page heading. Hover is `fill` at 50%. The current link (`aria-current="page"`) is `fill`, medium. On Transactions filtered to an account, the Transactions link has `aria-current="true"` with the same `fill`, since the account row is the current page.
   - Not shadcn `Tabs`, because each item is its own page. Not a segmented track, because it must wrap.
 - **Bottom navigation** (below 768px)
   - The same five destinations as the sidebar's Main. Planning opens Budget.
