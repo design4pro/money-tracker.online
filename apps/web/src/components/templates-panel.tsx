@@ -2,7 +2,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
-import { Money } from '~/components/money';
+import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { ConfirmDialog, RowActions } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Field, FieldLabel } from '~/components/ui/field';
@@ -125,7 +125,7 @@ export function TemplatesPanel({ templates, accounts, categories, onChanged }: P
             <TableHead scope="col" className="max-sm:hidden">
               Account
             </TableHead>
-            <TableHead scope="col" className="w-36 text-right">
+            <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
               Amount
             </TableHead>
             <TableHead scope="col" className="max-md:hidden">
@@ -155,17 +155,17 @@ export function TemplatesPanel({ templates, accounts, categories, onChanged }: P
                     </span>
                   )}
                 </TableCell>
-                <TableCell className="truncate text-muted-foreground max-sm:hidden">
+                <TableCell className="truncate text-muted-foreground max-sm:hidden" title={account?.name}>
                   {account?.name ?? NOT_SET}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {template.amount !== null && account ? (
-                    <Money amount={template.amount} currency={account.currencyCode} exact />
+                    <Money amount={template.amount} currency={account.currencyCode} exact fit={AMOUNT_BOX} />
                   ) : (
                     <span className="text-muted-foreground">{NOT_SET}</span>
                   )}
                 </TableCell>
-                <TableCell className="truncate text-muted-foreground max-md:hidden">
+                <TableCell className="truncate text-muted-foreground max-md:hidden" title={categoryName ?? undefined}>
                   {categoryName ?? NOT_SET}
                 </TableCell>
                 <TableCell className="py-1">
