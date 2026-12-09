@@ -13,3 +13,4 @@ export * from './recurring';
 export * from './imports';
 export * from './splits';
 export * from './demo';
+export * from './transaction-groups';

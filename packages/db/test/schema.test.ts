@@ -10,6 +10,7 @@ const db = drizzle(env.DB, { schema });
 
 beforeEach(async () => {
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM transaction_groups'),
     env.DB.prepare('DELETE FROM balances'),
     env.DB.prepare('DELETE FROM transactions'),
     env.DB.prepare('DELETE FROM accounts'),
@@ -190,5 +191,47 @@ describe('passkey', () => {
     await expect(add('p2', 'u2').run()).rejects.toMatchObject({
       cause: { message: expect.stringContaining('UNIQUE constraint failed: passkey.credential_id') },
     });
+  });
+});
+
+describe('transaction groups', () => {
+  async function seed() {
+    const account = await createAccount();
+    const base = {
+      userId: 'u1',
+      accountId: account.id,
+      currencyCode: 'USD',
+      amount: '1',
+      refAmount: '1',
+      type: 'expense' as const,
+      time: new Date('2026-01-02T03:04:05.678Z'),
+    };
+    const txs = await db.insert(schema.transactions).values([base, base]).returning({ id: schema.transactions.id });
+    const [group] = await db.insert(schema.transactionGroups).values({ userId: 'u1', name: 'Trip' }).returning();
+    return { txs, group: group! };
+  }
+  const itemCount = async () => (await db.select().from(schema.transactionGroupItems)).length;
+
+  it('refuses a second group for one transaction', async () => {
+    const { txs, group } = await seed();
+    const [other] = await db.insert(schema.transactionGroups).values({ userId: 'u1', name: 'Home' }).returning();
+    await db.insert(schema.transactionGroupItems).values({ transactionId: txs[0]!.id, groupId: group.id });
+
+    await expect(
+      db.insert(schema.transactionGroupItems).values({ transactionId: txs[0]!.id, groupId: other!.id }).run(),
+    ).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('UNIQUE constraint failed: transaction_group_items.transaction_id') },
+    });
+  });
+
+  it('removes items when their transaction or their group is deleted', async () => {
+    const { txs, group } = await seed();
+    await db.insert(schema.transactionGroupItems).values(txs.map((t) => ({ transactionId: t.id, groupId: group.id })));
+
+    await db.delete(schema.transactions).where(eq(schema.transactions.id, txs[0]!.id));
+    expect(await itemCount()).toBe(1);
+
+    await db.delete(schema.transactionGroups).where(eq(schema.transactionGroups.id, group.id));
+    expect(await itemCount()).toBe(0);
   });
 });
