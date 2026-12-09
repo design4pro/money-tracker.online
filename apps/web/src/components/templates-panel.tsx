@@ -22,6 +22,14 @@ interface Props {
 const NOT_SET = 'Not set';
 
 /**
+ * List pattern (DESIGN.md, Tables): below a 48rem container each template has two lines. The name has the first line,
+ * with the "..." button at its end; the second holds the account and category in caption style beside the amount in
+ * an 11rem box.
+ */
+const LIST_ROW =
+  '@max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_11rem] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-0.5 @max-3xl:px-3 @max-3xl:py-2.5';
+
+/**
  * Renames and deletes transaction templates. A template's fields change from the New transaction dialog (`Update`),
  * so this page holds no second editor. Deleting asks first, though no transaction depends on a template.
  */
@@ -118,85 +126,89 @@ export function TemplatesPanel({ templates, accounts, categories, onChanged }: P
         <p>Transactions made from it stay as they are.</p>
       </ConfirmDialog>
 
-      <Table aria-label="Transaction templates" className="table-fixed">
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead scope="col">Name</TableHead>
-            <TableHead scope="col" className="max-sm:hidden">
-              Account
-            </TableHead>
-            <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
-              Amount
-            </TableHead>
-            <TableHead scope="col" className="max-md:hidden">
-              Category
-            </TableHead>
-            <TableHead scope="col" className="w-22">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {templates.map((template) => {
-            const account = accounts.find((a) => a.id === template.accountId);
-            const category = categories.find((c) => c.id === template.categoryId);
-            const categoryName = category ? categoryPath(category.id, categories) : null;
-            return (
-              <TableRow key={template.id}>
-                <TableCell className="truncate font-medium" title={template.name}>
-                  {template.name}
-                  {/* Below 640px the account moves under the name, below 768px the category too. */}
-                  <span className="block truncate text-caption font-normal text-muted-foreground sm:hidden">
-                    {account?.name ?? NOT_SET}
-                  </span>
-                  {categoryName && (
-                    <span className="block truncate text-caption font-normal text-muted-foreground md:hidden">
-                      {categoryName}
+      <div className="@container">
+        <Table aria-label="Transaction templates" className="table-fixed @max-3xl:block">
+          <TableHeader className="@max-3xl:hidden">
+            <TableRow className="hover:bg-transparent">
+              <TableHead scope="col">Name</TableHead>
+              <TableHead scope="col" className="w-40">
+                Account
+              </TableHead>
+              <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
+                Amount
+              </TableHead>
+              <TableHead scope="col" className="w-44">
+                Category
+              </TableHead>
+              <TableHead scope="col" className="w-22">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="@max-3xl:block">
+            {templates.map((template) => {
+              const account = accounts.find((a) => a.id === template.accountId);
+              const category = categories.find((c) => c.id === template.categoryId);
+              const categoryName = category ? categoryPath(category.id, categories) : null;
+              return (
+                <TableRow key={template.id} className={LIST_ROW}>
+                  <TableCell className="font-medium @max-3xl:col-span-2 @max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:p-0 @max-3xl:pr-11 @max-3xl:pointer-coarse:pr-14">
+                    <span className="block truncate" title={template.name}>
+                      {template.name}
                     </span>
-                  )}
-                </TableCell>
-                <TableCell className="truncate text-muted-foreground max-sm:hidden" title={account?.name}>
-                  {account?.name ?? NOT_SET}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {template.amount !== null && account ? (
-                    <Money amount={template.amount} currency={account.currencyCode} exact fit={AMOUNT_BOX} />
-                  ) : (
-                    <span className="text-muted-foreground">{NOT_SET}</span>
-                  )}
-                </TableCell>
-                <TableCell className="truncate text-muted-foreground max-md:hidden" title={categoryName ?? undefined}>
-                  {categoryName ?? NOT_SET}
-                </TableCell>
-                <TableCell className="py-1">
-                  <RowActions
-                    name={`template ${template.name}`}
-                    primary={{
-                      label: 'Rename',
-                      icon: Pencil,
-                      onSelect: () => {
-                        setError(null);
-                        setRenaming(template);
-                      },
-                    }}
-                    items={[
-                      {
-                        label: 'Delete',
-                        icon: Trash2,
-                        destructive: true,
+                  </TableCell>
+                  <TableCell
+                    className="truncate text-muted-foreground @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:self-baseline @max-3xl:p-0 @max-3xl:text-caption"
+                    title={account?.name}
+                  >
+                    {account?.name ?? NOT_SET}
+                    {/* The category joins the account's line in the list; the table has a column for it. */}
+                    {categoryName && <span className="hidden @max-3xl:inline"> · {categoryName}</span>}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums @max-3xl:col-start-2 @max-3xl:row-start-2 @max-3xl:self-baseline @max-3xl:p-0">
+                    {template.amount !== null && account ? (
+                      <Money amount={template.amount} currency={account.currencyCode} exact fit={AMOUNT_BOX} />
+                    ) : (
+                      <span className="text-muted-foreground">{NOT_SET}</span>
+                    )}
+                  </TableCell>
+                  <TableCell
+                    className="truncate text-muted-foreground @max-3xl:hidden"
+                    title={categoryName ?? undefined}
+                  >
+                    {categoryName ?? NOT_SET}
+                  </TableCell>
+                  <TableCell className="py-1 @max-3xl:col-start-2 @max-3xl:row-start-1 @max-3xl:justify-self-end @max-3xl:p-0">
+                    <RowActions
+                      name={`template ${template.name}`}
+                      collapse
+                      primary={{
+                        label: 'Rename',
+                        icon: Pencil,
                         onSelect: () => {
                           setError(null);
-                          setConfirming(template);
+                          setRenaming(template);
                         },
-                      },
-                    ]}
-                  />
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+                      }}
+                      items={[
+                        {
+                          label: 'Delete',
+                          icon: Trash2,
+                          destructive: true,
+                          onSelect: () => {
+                            setError(null);
+                            setConfirming(template);
+                          },
+                        },
+                      ]}
+                    />
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
     </>
   );
 }

@@ -136,6 +136,13 @@ for (const viewport of [
       });
       await gotoHydrated(page, '/settings/templates');
       await expect(page.getByRole('table', { name: 'Transaction templates' })).toBeVisible();
+      if (viewport.size.width < 768) {
+        // A list: the name has the first line to itself, so it is wide enough to read and is cut only by "…".
+        const name = page.getByTitle(/^A rather long template name/);
+        await expect(name).toBeVisible();
+        expect((await name.boundingBox())!.width).toBeGreaterThan(200);
+        await expect(page.getByText('Wallet', { exact: false }).first()).toBeVisible();
+      }
       await expectNoViolations(page, 'settings templates');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
