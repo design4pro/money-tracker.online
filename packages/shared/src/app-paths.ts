@@ -35,6 +35,7 @@ const PAGES: Record<string, Params> = {
     categoryId: ID,
     tagId: ID,
     payeeId: ID,
+    groupId: ID,
     trashed: BOOLEAN,
     isPlanned: BOOLEAN,
     type: /^(income|expense)$/,

@@ -34,6 +34,7 @@ describe('deleteTransferTitle', () => {
     recurringId: null,
     occurrenceDate: null,
     splits: [],
+    groupId: null,
     ...over,
   });
   /** formatMoney puts a no-break space between the code and the figure. */
@@ -113,6 +114,7 @@ describe('transferName', () => {
     recurringId: null,
     occurrenceDate: null,
     splits: [],
+    groupId: null,
     ...over,
   });
   const nb = (text: string) => text.replace(/\u00a0/g, ' ');
@@ -310,6 +312,7 @@ const pages: { [P in Page]: Mailed<P> } = {
     categoryId: id,
     tagId: id,
     payeeId: id,
+    groupId: id,
     trashed: true,
     isPlanned: false,
     type: 'expense',

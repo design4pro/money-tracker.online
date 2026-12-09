@@ -1,7 +1,14 @@
 import { and, count, eq, gt, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
-import { ConcurrencyError, ConflictError, createTransaction, NotFoundError, ValidationError } from '@mt/ledger';
+import {
+  ConcurrencyError,
+  ConflictError,
+  createTransaction,
+  dissolveUndersizedGroups,
+  NotFoundError,
+  ValidationError,
+} from '@mt/ledger';
 import { isOccurrence, newestOccurrenceDay, nextOccurrenceAfter } from '@mt/shared';
 
 import type { Bindings } from '../env';
@@ -343,7 +350,7 @@ export async function deleteRule(env: Bindings, userId: string, ruleId: string):
 
 /**
  * Deletes an account; its rules go with it (cascade), so the same batch first clears the marks of their payments,
- * which may sit on other accounts. Must run inside the user's ledger writer.
+ * which may sit on other accounts. Groups left undersized are dissolved after it, as after every permanent delete. Must run inside the user's ledger writer.
  */
 export async function deleteAccountAndRules(env: Bindings, userId: string, accountId: string): Promise<void> {
   const db = getDb(env.DB);
@@ -357,6 +364,7 @@ export async function deleteAccountAndRules(env: Bindings, userId: string, accou
     clearMarks(db, userId, inArray(schema.transactions.recurringId, rulesOfAccount)),
     db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId))),
   ]);
+  await dissolveUndersizedGroups(env.DB, userId).run();
 }
 
 /** Cron entry point: asks each user's ledger writer to record what its auto-record rules owe up to `today`. */

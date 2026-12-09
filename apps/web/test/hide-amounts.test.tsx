@@ -323,6 +323,7 @@ describe('"Left to assign" in the splits editor', () => {
       recurringId: null,
       occurrenceDate: null,
       splits: [{ id: 's1', categoryId: null, amount: '60', note: null }],
+      groupId: null,
     };
     render(
       <Hidden>

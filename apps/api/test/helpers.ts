@@ -40,6 +40,8 @@ export async function resetDatabase() {
       'budget_line_categories',
       'budget_lines',
       'payee_aliases',
+      'transaction_group_items',
+      'transaction_groups',
       'transaction_tags',
       'tags',
       'balances',

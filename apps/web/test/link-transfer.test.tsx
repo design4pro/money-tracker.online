@@ -26,6 +26,7 @@ const row = (id: string, overrides: Partial<TransactionDto> = {}): TransactionDt
   excludeFromStats: false,
   tagIds: [],
   splits: [],
+  groupId: null,
   recurringId: null,
   occurrenceDate: null,
   ...overrides,

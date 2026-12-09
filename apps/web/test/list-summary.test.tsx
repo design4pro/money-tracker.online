@@ -78,6 +78,7 @@ describe('summaryOfSelected', () => {
     transferCurrencyCode: null,
     tagIds: [],
     splits: [],
+    groupId: null,
     payeeId: null,
     recurringId: null,
     occurrenceDate: null,

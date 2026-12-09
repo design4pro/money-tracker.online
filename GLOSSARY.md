@@ -97,6 +97,15 @@ _Avoid_: Merchant, counterparty
 **Tag**:
 A free label; a transaction carries any number of tags, independent of its category.
 
+**Transaction group**:
+A named set of transactions that belong together (a trip, a renovation), with an optional note. A transaction is in at
+most one group, and a group holds 2 to 500 transactions. Adding or removing one leg of a transfer moves both legs.
+A group changes no amount, balance or statistic and stores no money; its net is the list summary of its members that
+are not in the trash. Deleting a group never deletes its transactions. Trashed members stay in the group and come
+back on restore; a permanent delete takes the transaction out, and a group left with fewer than 2 transactions is
+deleted.
+_Avoid_: Folder, collection
+
 ## Recurring payments
 
 **Recurring payment**:

@@ -8,6 +8,7 @@ export {
   usersWithExpiredTrash,
   type BulkResult,
 } from './bulk';
+export { dissolveUndersizedGroups } from './groups';
 export { rebuildBalances } from './balances';
 export { setTransactionLabels, tagStatements, whenTransactionExists } from './labels';
 export {

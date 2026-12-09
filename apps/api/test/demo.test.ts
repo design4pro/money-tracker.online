@@ -606,10 +606,19 @@ describe('demo removal by the LedgerDO alarm', () => {
     )
       .bind(userId)
       .run();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO transaction_groups (id, user_id, name) VALUES ('demo-group', ?, 'Trip')").bind(
+        userId,
+      ),
+      env.DB.prepare(
+        "INSERT INTO transaction_group_items (transaction_id, group_id) SELECT id, 'demo-group' FROM transactions WHERE user_id = ? LIMIT 2",
+      ).bind(userId),
+    ]);
     const before = await rowCounts();
     expect(before).toMatchObject({ user: 1, session: 1, passkey: 1 });
     expect(before.transactions).toBeGreaterThan(100);
     expect(before.accounts).toBe(4);
+    expect(before).toMatchObject({ transaction_groups: 1, transaction_group_items: 2 });
 
     await setExpiry(stub, Date.now() - 1);
     await untilRemoved(stub, userId);
