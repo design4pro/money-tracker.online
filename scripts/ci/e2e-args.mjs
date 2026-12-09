@@ -6,16 +6,22 @@ const BURN_IN = ['--repeat-each=5', '--retries=0'];
 /**
  * The regular expression Playwright takes as a spec filter for one file. Playwright reads each argument as a regular
  * expression matched against the absolute path, so a path is cut to the part under the app, anchored at a directory
- * boundary and at the end, and every special character is escaped.
+ * boundary and at the end, and every special character is escaped. Playwright splits a trailing `:<line>[:<column>]`
+ * off an argument before it reads the rest as a regular expression, so that suffix goes after the closing anchor.
  */
 export function specPattern(target, file) {
+  const location = /(?::\d+){1,2}$/.exec(file)?.[0] ?? '';
+  const path = file.slice(0, file.length - location.length);
   const marker = `apps/${target}/`;
-  const at = file.lastIndexOf(marker);
-  const relative = at === -1 ? file.replace(/^\.\//, '') : file.slice(at + marker.length);
-  return `/${relative.replace(/[\][\\.*^$+?(){}|]/g, '\\$&')}$`;
+  const at = path.lastIndexOf(marker);
+  const relative = at === -1 ? path.replace(/^\.\//, '') : path.slice(at + marker.length);
+  return `/${relative.replace(/[\][\\.*^$+?(){}|]/g, '\\$&')}$${location}`;
 }
 
-/** Splits arguments into spec files and Playwright options; everything after a bare `--` is an option. */
+/**
+ * Splits arguments into spec files and Playwright options; everything after a bare `--` is an option. An option's
+ * value needs `=` (`--workers=2`), because a separate `2` would count as a spec file.
+ */
 export function parseArgs(argv) {
   const specs = [];
   const rest = [];

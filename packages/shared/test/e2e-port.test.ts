@@ -23,7 +23,7 @@ describe('resolveE2EPort', () => {
   });
 
   const web = { pkg: '@mt/web', ciPort: 5173 } as const;
-  const command = 'E2E_PORT=<port> pnpm -F @mt/web e2e e2e/<name>.spec.ts';
+  const command = 'E2E_PORT=<port> pnpm e2e:web e2e/<name>.spec.ts';
 
   it('keeps the CI default and override without any local checks', () => {
     expect(resolveE2EPort({ ...web, env: { CI: 'true' }, repoRoot: mainCheckout })).toBe(5173);
@@ -92,7 +92,7 @@ describe('resolveE2EPort', () => {
 
   it('names the site package for the site suite, which has no API to trust', () => {
     const site = () => resolveE2EPort({ pkg: '@mt/site', ciPort: 4321, env: {}, repoRoot: worktree });
-    expect(site).toThrow('E2E_PORT=<port> pnpm -F @mt/site e2e e2e/<name>.spec.ts');
+    expect(site).toThrow('E2E_PORT=<port> pnpm e2e:site e2e/<name>.spec.ts');
     expect(site).not.toThrow('TRUSTED_ORIGINS');
   });
 });

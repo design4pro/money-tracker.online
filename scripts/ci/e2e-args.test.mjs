@@ -17,6 +17,12 @@ test('every character a regular expression reads specially is escaped in a file 
   );
 });
 
+test('a trailing line and column stay after the anchor, where Playwright reads them', () => {
+  assert.equal(specPattern('web', 'e2e/theme.spec.ts:45'), '/e2e/theme\\.spec\\.ts$:45');
+  assert.equal(specPattern('web', 'apps/web/e2e/theme.spec.ts:45:7'), '/e2e/theme\\.spec\\.ts$:45:7');
+  assert.equal(specPattern('web', 'e2e/a:1.spec.ts'), '/e2e/a:1\\.spec\\.ts$');
+});
+
 test('arguments split into spec files and Playwright options', () => {
   assert.deepEqual(parseArgs(['e2e/a.spec.ts', '--workers=2', 'e2e/b.spec.ts']), {
     specs: ['e2e/a.spec.ts', 'e2e/b.spec.ts'],

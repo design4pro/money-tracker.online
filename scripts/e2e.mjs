@@ -2,16 +2,18 @@
 // `pnpm e2e:web`, `pnpm e2e:site` and `pnpm e2e:web:burn-in`. Outside CI it first takes a free port for this worktree
 // from the dev-port skill, which also lists the port in TRUSTED_ORIGINS of apps/api/.dev.vars, and passes it as
 // E2E_PORT (an E2E_PORT already set is kept when free; E2E_ROLE picks the dev-port range, default `implementer`).
+// A Playwright option takes its value with `=` (`--workers=2`); a separate value would count as a spec file.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { isCI } from '../packages/shared/node/e2e-port.ts';
 import { parseArgs, playwrightArgs } from './ci/e2e-args.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const [target, ...argv] = process.argv.slice(2);
 const burnIn = argv.includes('--burn-in');
 if (!['web', 'site'].includes(target)) {
-  console.error('Usage: e2e.mjs <web|site> [--burn-in] [spec files] [Playwright options]');
+  console.error('Usage: e2e.mjs <web|site> [--burn-in] [spec files] [Playwright options, values as --name=value]');
   process.exit(1);
 }
 
@@ -25,7 +27,7 @@ try {
 }
 
 const env = { ...process.env };
-if (['', '0', 'false'].includes(process.env.CI ?? '')) {
+if (!isCI()) {
   const port = spawnSync(
     'node',
     [

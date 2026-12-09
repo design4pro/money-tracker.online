@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('../e2e.mjs', import.meta.url));
 
 // A stub `pnpm` records its arguments and the E2E_PORT it got. CI is set, so no port is looked up.
-function run(args) {
+function run(args, env = { CI: '1' }) {
   const dir = mkdtempSync(join(tmpdir(), 'e2e-'));
   try {
     writeFileSync(
@@ -21,7 +21,9 @@ function run(args) {
       encoding: 'utf8',
       env: {
         ...process.env,
-        CI: '1',
+        E2E_PORT: undefined,
+        CI: undefined,
+        ...env,
         PATH: `${dir}:${process.env.PATH}`,
         DIR: dir,
         STUB_STATUS: process.env.STUB_STATUS ?? '0',
@@ -55,6 +57,14 @@ test('the web run passes the escaped spec and the options to the web e2e script'
 test('the burn-in flag adds the repeat and no retries, the way the CI job runs it', () => {
   const result = run(['web', '--burn-in', 'e2e/a.spec.ts']);
   assert.deepEqual(result.calls, ['-F', '@mt/web', 'e2e', '/e2e/a\\.spec\\.ts$', '--repeat-each=5', '--retries=0']);
+});
+
+test('outside CI the script takes a free port from dev-port and passes it as E2E_PORT', () => {
+  const result = run(['web', 'e2e/a.spec.ts'], { E2E_ROLE: 'reviewer' });
+  assert.equal(result.status, 0);
+  assert.match(result.port, /^519\d$/);
+  const zero = run(['web', 'e2e/a.spec.ts'], { CI: '0', E2E_ROLE: 'reviewer' });
+  assert.match(zero.port, /^519\d$/);
 });
 
 test('the site run uses the site package', () => {
