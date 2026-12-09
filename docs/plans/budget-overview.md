@@ -29,7 +29,7 @@ them (DS1).
 - **Notes.** A month note per user and month; a line note per line and month. Trimmed, at most 1000 characters;
   `null` or blank deletes it. Copy previous month copies no notes.
 - **Pace** (ported). `funded = max(0, totals.carriedIn) + max(0, totals.assigned)`; `spentShare = max(0, totals.spent) /
-  funded`, `null` when funded is 0. Day `d` of `n` counts today (UTC) as elapsed, clamped to the month. For the
+  funded`; when funded is 0 it is 100% if anything was spent (upstream) and `null` only when nothing was. Day `d` of `n` counts today (UTC) as elapsed, clamped to the month. For the
   current month only, each funded line's expected share is the **median** over the previous 3 months in which the line
   had net spending above 0 of (spent through day `ceil(d/n × days of that month)` ÷ that month's spending), clamped
   to 0..1, when at least 2 such months exist; otherwise `d/n`. The month's expected share is the funding-weighted mean
