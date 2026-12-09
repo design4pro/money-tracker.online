@@ -3314,6 +3314,26 @@ describe('backup and account deletion', () => {
     expect(january.lines[0]).toMatchObject({ groupId: null, note: null });
   }, 30_000);
 
+  it('drops a backup automation with a corrupt body and clears a corrupt pause reason, so the list still reads', async () => {
+    await fill(alice, 'a');
+    const backup = (await (await alice.request('/api/export/backup.json')).json()) as any;
+    const good = backup.data.transactionAutomations[0];
+    const withPause = { ...good, id: 'auto-paused', position: 1, pausedReason: '{"kind":"nope"}' };
+    const badConditions = { ...good, id: 'auto-bad-conditions', position: 2, conditions: 'not json' };
+    const badActions = { ...good, id: 'auto-bad-actions', position: 3, actions: '[{"type":"unknown"}]' };
+    backup.data.transactionAutomations = [good, withPause, badConditions, badActions];
+    await alice.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
+
+    const again = await signUp('alice@example.com');
+    expect((await again.json('/api/import/backup', { body: backup })).status).toBe(201);
+    const list = await again.json<{ id: string; pausedReason: unknown }[]>('/api/transaction-automations');
+    expect(list.status).toBe(200);
+    expect(list.body.map((a) => [a.id, a.pausedReason])).toEqual([
+      [good.id, null],
+      ['auto-paused', null],
+    ]);
+  }, 30_000);
+
   it('refuses a restore into an account with data, a foreign file and a backup whose rows exist elsewhere', async () => {
     await fill(alice, 'a');
     const backup = (await (await alice.request('/api/export/backup.json')).json()) as any;
