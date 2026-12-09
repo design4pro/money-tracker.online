@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -130,6 +130,25 @@ describe('Escape on a dialog opened over another', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Match a transaction' })).toBeNull());
     expect(screen.getByRole('dialog', { name: 'Occurrences of Rent' })).toBeInTheDocument();
+  });
+
+  it('keeps the occurrences dialog open when an Escape comes from a dialog outside its content', async () => {
+    apiGet.mockImplementation(async () => ({ items: [], nextBefore: null }));
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+    render(<RulePage />);
+    await screen.findByText('Occurrences of Rent');
+    const other = document.createElement('div');
+    other.setAttribute('role', 'dialog');
+    const button = document.createElement('button');
+    other.appendChild(button);
+    document.body.appendChild(other);
+
+    await act(async () => {
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+
+    expect(screen.getByText('Occurrences of Rent')).toBeInTheDocument();
+    other.remove();
   });
 
   it('leaves a FormDialog open when a popover inside it takes the Escape', async () => {
