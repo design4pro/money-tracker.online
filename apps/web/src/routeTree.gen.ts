@@ -27,6 +27,7 @@ import { Route as AppPayeesRouteImport } from './routes/_app/payees'
 import { Route as AppRecurringRouteImport } from './routes/_app/recurring'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTagsRouteImport } from './routes/_app/tags'
+import { Route as AppTrackersRouteImport } from './routes/_app/trackers'
 import { Route as AppTransactionGroupsRouteImport } from './routes/_app/transaction-groups'
 import { Route as AppTransactionsRouteImport } from './routes/_app/transactions'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
@@ -128,6 +129,11 @@ const AppTagsRoute = AppTagsRouteImport.update({
   path: '/tags',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTrackersRoute = AppTrackersRouteImport.update({
+  id: '/trackers',
+  path: '/trackers',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTransactionGroupsRoute = AppTransactionGroupsRouteImport.update({
   id: '/transaction-groups',
   path: '/transaction-groups',
@@ -203,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/recurring': typeof AppRecurringRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/tags': typeof AppTagsRoute
+  '/trackers': typeof AppTrackersRoute
   '/transaction-groups': typeof AppTransactionGroupsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
@@ -232,6 +239,7 @@ export interface FileRoutesByTo {
   '/payees': typeof AppPayeesRoute
   '/recurring': typeof AppRecurringRoute
   '/tags': typeof AppTagsRoute
+  '/trackers': typeof AppTrackersRoute
   '/transaction-groups': typeof AppTransactionGroupsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
@@ -264,6 +272,7 @@ export interface FileRoutesById {
   '/_app/recurring': typeof AppRecurringRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/tags': typeof AppTagsRoute
+  '/_app/trackers': typeof AppTrackersRoute
   '/_app/transaction-groups': typeof AppTransactionGroupsRoute
   '/_app/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
@@ -296,6 +305,7 @@ export interface FileRouteTypes {
     | '/recurring'
     | '/settings'
     | '/tags'
+    | '/trackers'
     | '/transaction-groups'
     | '/transactions'
     | '/api/$'
@@ -325,6 +335,7 @@ export interface FileRouteTypes {
     | '/payees'
     | '/recurring'
     | '/tags'
+    | '/trackers'
     | '/transaction-groups'
     | '/transactions'
     | '/api/$'
@@ -356,6 +367,7 @@ export interface FileRouteTypes {
     | '/_app/recurring'
     | '/_app/settings'
     | '/_app/tags'
+    | '/_app/trackers'
     | '/_app/transaction-groups'
     | '/_app/transactions'
     | '/api/$'
@@ -507,6 +519,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTagsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/trackers': {
+      id: '/_app/trackers'
+      path: '/trackers'
+      fullPath: '/trackers'
+      preLoaderRoute: typeof AppTrackersRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/transaction-groups': {
       id: '/_app/transaction-groups'
       path: '/transaction-groups'
@@ -624,6 +643,7 @@ interface AppRouteChildren {
   AppRecurringRoute: typeof AppRecurringRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppTagsRoute: typeof AppTagsRoute
+  AppTrackersRoute: typeof AppTrackersRoute
   AppTransactionGroupsRoute: typeof AppTransactionGroupsRoute
   AppTransactionsRoute: typeof AppTransactionsRoute
   AppTransactionsAutomationsRoute: typeof AppTransactionsAutomationsRoute
@@ -642,6 +662,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppRecurringRoute: AppRecurringRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppTagsRoute: AppTagsRoute,
+  AppTrackersRoute: AppTrackersRoute,
   AppTransactionGroupsRoute: AppTransactionGroupsRoute,
   AppTransactionsRoute: AppTransactionsRoute,
   AppTransactionsAutomationsRoute: AppTransactionsAutomationsRoute,

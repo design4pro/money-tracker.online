@@ -48,7 +48,7 @@ import { cn } from '~/lib/utils';
 import type { AccountDto } from '@mt/shared';
 
 /**
- * Planning: a section without a page of its own. It opens by itself on Budget, Goals and Recurring; a choice the
+ * Planning: a section without a page of its own. It opens by itself on Budget, Goals, Trackers and Recurring; a choice the
  * user makes is remembered. While closed on one of those pages it carries the current pill; while open, the
  * current sub-item does, and Planning keeps only its brand icon.
  *
@@ -117,7 +117,7 @@ function PlanningItem({ item, pathname, initialOpen }: { item: NavItem; pathname
 }
 
 /**
- * Planning in the icon rail: a button that opens a menu of Budget, Goals and Recurring on its right, rather than a
+ * Planning in the icon rail: a button that opens a menu of Budget, Goals, Trackers and Recurring on its right, rather than a
  * link to Budget, which would hide the other two. On a Planning page the button carries the pill and
  * `aria-current="true"`; in the menu the open page has `aria-current="page"`, medium weight and a brand icon, but no
  * fill, because in a menu fill means the keyboard highlight.
@@ -181,7 +181,7 @@ const SEPARATOR = 'data-[orientation=horizontal]:w-auto';
 const RAIL_MENU = 'group-data-[collapsible=icon]:items-center';
 
 /**
- * Primary navigation: five items, Planning holding Budget, Goals and Recurring. The router sets `aria-current` on
+ * Primary navigation: five items, Planning holding Budget, Goals, Trackers and Recurring. The router sets `aria-current` on
  * the open page; `isActive` raises its row as a pill and turns its icon brand orange, as in the bottom navigation.
  *
  * On Transactions filtered to an account whose row is on screen (`shownAccountIds`), the account row is the current

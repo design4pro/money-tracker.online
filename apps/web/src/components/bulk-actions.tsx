@@ -1,16 +1,18 @@
 import { useId, useState } from 'react';
 import { AddToGroupDialog } from '~/components/add-to-group-dialog';
+import { AddToTrackerDialog } from '~/components/add-to-tracker-dialog';
 import { FormError } from '~/components/form-error';
 import { ConfirmDialog } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { ApiError, apiSend } from '~/lib/api-client';
+import { trackerRefusalMessage } from '~/lib/trackers';
 import { groupRefusalMessage } from '~/lib/transaction-groups';
 import { linkRefusal } from '~/lib/transfers';
 
 import { categoryPath, orderTree } from '@mt/shared';
-import type { CategoryDto, TransactionDto, TransactionGroupDto } from '@mt/shared';
+import type { CategoryDto, TrackerDto, TransactionDto, TransactionGroupDto } from '@mt/shared';
 
 interface BulkResult {
   processed: number;
@@ -28,13 +30,28 @@ interface Props {
   groups?: TransactionGroupDto[];
   /** The group the list is filtered by: only then "Remove from group" is offered. */
   groupId?: string;
+  /** The user's trackers, which "Add to tracker" offers. */
+  trackers?: TrackerDto[];
+  /** The tracker the list is filtered by: only then "Remove from tracker" is offered. */
+  trackerId?: string;
   /** Called instead of `onDone` when removing the rows deleted their group, so the page can leave its filter. */
   onDissolved?: () => void | Promise<void>;
   onDone: () => void | Promise<void>;
 }
 
 /** Actions for the rows ticked in the table. Permanent deletion needs a second, explicit confirmation. */
-export function BulkActions({ ids, rows = [], trashed, categories, groups = [], groupId, onDissolved, onDone }: Props) {
+export function BulkActions({
+  ids,
+  rows = [],
+  trashed,
+  categories,
+  groups = [],
+  groupId,
+  trackers = [],
+  trackerId,
+  onDissolved,
+  onDone,
+}: Props) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -44,6 +61,7 @@ export function BulkActions({ ids, rows = [], trashed, categories, groups = [], 
   const [note, setNote] = useState('');
   const [addingToGroup, setAddingToGroup] = useState(false);
   const [confirmingDissolve, setConfirmingDissolve] = useState(false);
+  const [addingToTracker, setAddingToTracker] = useState(false);
 
   async function run(path: string, body: Record<string, unknown>) {
     setError(null);
@@ -87,6 +105,22 @@ export function BulkActions({ ids, rows = [], trashed, categories, groups = [], 
         setConfirmingDissolve(false);
         setError(groupRefusalMessage(e));
       }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /** Takes the ticked rows out of the filtered tracker; auto-add then leaves them out too. */
+  async function removeFromTracker() {
+    setError(null);
+    setMessage(null);
+    setPending(true);
+    try {
+      await apiSend('POST', `/api/trackers/${trackerId}/remove`, { transactionIds: ids });
+      await onDone();
+      setMessage('Removed from the tracker.');
+    } catch (e) {
+      setError(trackerRefusalMessage(e));
     } finally {
       setPending(false);
     }
@@ -228,6 +262,14 @@ export function BulkActions({ ids, rows = [], trashed, categories, groups = [], 
                 Remove from group
               </Button>
             )}
+            <Button variant="outline" size="sm" disabled={pending} onClick={() => setAddingToTracker(true)}>
+              Add to tracker
+            </Button>
+            {trackerId && (
+              <Button variant="outline" size="sm" disabled={pending} onClick={() => void removeFromTracker()}>
+                Remove from tracker
+              </Button>
+            )}
             <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-trash', {})}>
               Trash selected
             </Button>
@@ -264,6 +306,16 @@ export function BulkActions({ ids, rows = [], trashed, categories, groups = [], 
         onClose={() => setAddingToGroup(false)}
         ids={ids}
         groups={groups}
+        onAdded={async (text) => {
+          await onDone();
+          setMessage(text);
+        }}
+      />
+      <AddToTrackerDialog
+        open={addingToTracker}
+        onClose={() => setAddingToTracker(false)}
+        ids={ids}
+        trackers={trackers}
         onAdded={async (text) => {
           await onDone();
           setMessage(text);
