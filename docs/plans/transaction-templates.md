@@ -46,7 +46,7 @@ the behaviour spec only; the code is new. `routes/transaction-templates.ts` star
    `money()` nullable, `category_id` FK categories `set null`, `payee_id` FK payees `set null`, `note`, `createdAt()`,
    `updatedAt()`; unique index `(user_id, name)`, index on `user_id`) and `transaction_template_tags` (`template_id`
    FK cascade, `tag_id` FK tags cascade, primary key on both, index on `tag_id`). No column anywhere points from a
-   transaction to a template. `pnpm -F @mt/db generate` makes migration 0018. `GLOSSARY.md`, Transactions section:
+   transaction to a template. `pnpm -F @mt/db generate` makes migration 0019. `GLOSSARY.md`, Transactions section:
    **Transaction template** (saved field values that fill the New transaction form; not linked to any transaction).
 2. **Shared type.** `@mt/shared`: `TransactionTemplateDto` `{ id, name, type, accountId, amount: string | null,
    categoryId, payeeId, note, tagIds: string[], createdAt, updatedAt }`. The body zod lives in the route, next to
@@ -82,7 +82,7 @@ the behaviour spec only; the code is new. `routes/transaction-templates.ts` star
 
 ## Tests (red first)
 
-- **Step 1** `packages/db/test/schema.test.ts`: migration 0018 applies; a second template with the same name for one
+- **Step 1** `packages/db/test/schema.test.ts`: migration 0019 applies; a second template with the same name for one
   user fails, for another user passes; deleting a tag removes its link; deleting a payee nulls `payee_id`.
 - **Steps 2 to 4** `apps/api/test/transaction-templates.test.ts` (workers pool, the main seam): empty list; create and
   read back every field; amount comes back as a decimal string ("10.10" normalizes to "10.1",

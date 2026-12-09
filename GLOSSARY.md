@@ -111,6 +111,26 @@ back on restore; a permanent delete takes the transaction out, and a group left 
 deleted.
 _Avoid_: Folder, collection
 
+## Budget
+
+**Budget line**:
+A spending limit for a set of categories, with an amount assigned per month in the base currency. Its Left is
+Carried in + Assigned − Spent; what carries into the next month depends on its carry mode.
+
+**Line group**:
+A named set of budget lines (Bills, Everyday) with a subtotal. A line is in at most one group; deleting a group keeps
+its lines, ungrouped. A group stores no money.
+_Avoid_: Envelope, folder
+
+**Budget note**:
+Text of at most 1000 characters for a month, or for one line in one month. Blank deletes it. Copying a month's
+assignments copies no notes.
+
+**Spending pace**:
+How much of a month's funding is spent against how much is usually spent by today. Funding is the positive carried in
+plus the positive assigned; "usually" is the median share of previous months' spending made by the same day, falling
+back to time elapsed in the month.
+
 ## Recurring payments
 
 **Recurring payment**:

@@ -41,11 +41,13 @@ export async function exportUserData(db: Db, userId: string) {
     db.select().from(s.transactionGroups).where(eq(s.transactionGroups.userId, userId)),
     db.select().from(s.transactionTemplates).where(eq(s.transactionTemplates.userId, userId)),
   ]);
-  const [recurring, batches, settings, currencies] = await Promise.all([
+  const [recurring, batches, settings, currencies, lineGroups, monthNotes] = await Promise.all([
     db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
     db.select().from(s.importBatches).where(eq(s.importBatches.userId, userId)),
     db.select().from(s.userSettings).where(eq(s.userSettings.userId, userId)),
     db.select().from(s.userCurrencies).where(eq(s.userCurrencies.userId, userId)),
+    db.select().from(s.budgetLineGroups).where(eq(s.budgetLineGroups.userId, userId)),
+    db.select().from(s.budgetMonthNotes).where(eq(s.budgetMonthNotes.userId, userId)),
   ]);
 
   const through = async <T>(ids: string[], read: (chunk: string[]) => Promise<T[]>): Promise<T[]> => {
@@ -53,7 +55,7 @@ export async function exportUserData(db: Db, userId: string) {
     for (let i = 0; i < ids.length; i += CHUNK) rows.push(...(await read(ids.slice(i, i + CHUNK))));
     return rows;
   };
-  const [balances, transactionTags, templateTags, groupItems, assignments, goalAccounts, batchTransactions] =
+  const [balances, transactionTags, templateTags, groupItems, assignments, lineNotes, goalAccounts, batchTransactions] =
     await Promise.all([
       through(
         accounts.map((a) => a.id),
@@ -74,6 +76,10 @@ export async function exportUserData(db: Db, userId: string) {
       through(
         lines.map((l) => l.id),
         (ids) => db.select().from(s.budgetAssignments).where(inArray(s.budgetAssignments.lineId, ids)),
+      ),
+      through(
+        lines.map((l) => l.id),
+        (ids) => db.select().from(s.budgetLineNotes).where(inArray(s.budgetLineNotes.lineId, ids)),
       ),
       through(
         goals.map((g) => g.id),
@@ -105,9 +111,12 @@ export async function exportUserData(db: Db, userId: string) {
       transactionGroupItems: groupItems,
       transactionTemplates: templates,
       transactionTemplateTags: templateTags,
+      budgetLineGroups: lineGroups,
       budgetLines: lines,
       budgetLineCategories: lineCategories,
       budgetAssignments: assignments,
+      budgetMonthNotes: monthNotes,
+      budgetLineNotes: lineNotes,
       goals,
       goalAccounts,
       recurringPayments: recurring,
@@ -144,7 +153,10 @@ export async function deleteUserData(db: Db, userId: string, email: string): Pro
     db.delete(s.importBatches).where(eq(s.importBatches.userId, userId)),
     db.delete(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
     db.delete(s.goals).where(eq(s.goals.userId, userId)),
+    // Line notes and assignments go with their lines (cascade).
     db.delete(s.budgetLines).where(eq(s.budgetLines.userId, userId)),
+    db.delete(s.budgetLineGroups).where(eq(s.budgetLineGroups.userId, userId)),
+    db.delete(s.budgetMonthNotes).where(eq(s.budgetMonthNotes.userId, userId)),
     db.delete(s.accounts).where(eq(s.accounts.userId, userId)),
     db.delete(s.categories).where(eq(s.categories.userId, userId)),
     db.delete(s.payees).where(eq(s.payees.userId, userId)),

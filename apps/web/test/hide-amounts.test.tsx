@@ -242,12 +242,17 @@ describe('the Budget "Assigned" cell', () => {
         name: 'Food',
         categoryIds: [],
         carry: 'none',
+        groupId: null,
+        note: null,
         assigned: '300',
         carriedIn: '0',
         spent: '120',
         remaining: '180',
       },
     ],
+    groups: [],
+    note: null,
+    pace: { day: 0, days: 30, daysLeft: 30, spentPercent: null, expectedPercent: null, basis: 'elapsed', state: null },
     unbudgeted: '0',
     totals: { assigned: '300', carriedIn: '0', spent: '120', remaining: '180' },
   };
@@ -270,7 +275,15 @@ describe('the Budget "Assigned" cell', () => {
 });
 
 describe('an overspent Budget line', () => {
-  const line = { id: 'l', categoryIds: [], carry: 'none' as const, assigned: '100', carriedIn: '0' };
+  const line = {
+    id: 'l',
+    categoryIds: [],
+    carry: 'none' as const,
+    groupId: null,
+    note: null,
+    assigned: '100',
+    carriedIn: '0',
+  };
   const budget: BudgetDto = {
     month: '2026-12',
     currencyCode: 'USD',
@@ -278,6 +291,9 @@ describe('an overspent Budget line', () => {
       { ...line, id: 'l1', name: 'Food', spent: '140', remaining: '-40' },
       { ...line, id: 'l2', name: 'Fuel', spent: '60', remaining: '40' },
     ],
+    groups: [],
+    note: null,
+    pace: { day: 0, days: 30, daysLeft: 30, spentPercent: null, expectedPercent: null, basis: 'elapsed', state: null },
     unbudgeted: '0',
     totals: { assigned: '200', carriedIn: '0', spent: '200', remaining: '0' },
   };

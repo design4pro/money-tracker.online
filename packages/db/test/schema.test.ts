@@ -10,6 +10,10 @@ const db = drizzle(env.DB, { schema });
 
 beforeEach(async () => {
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM budget_line_notes'),
+    env.DB.prepare('DELETE FROM budget_assignments'),
+    env.DB.prepare('DELETE FROM budget_lines'),
+    env.DB.prepare('DELETE FROM budget_line_groups'),
     env.DB.prepare('DELETE FROM transaction_groups'),
     env.DB.prepare('DELETE FROM transaction_templates'),
     env.DB.prepare('DELETE FROM tags'),
@@ -303,5 +307,38 @@ describe('transaction templates', () => {
       .from(schema.transactionTemplates)
       .where(eq(schema.transactionTemplates.id, template.id));
     expect(after).toMatchObject({ accountId: null, categoryId: null, amount: '10' });
+  });
+});
+
+describe('budget line groups and notes', () => {
+  async function seed() {
+    const [group] = await db.insert(schema.budgetLineGroups).values({ userId: 'u1', name: 'Bills' }).returning();
+    const [line] = await db
+      .insert(schema.budgetLines)
+      .values({ userId: 'u1', name: 'Rent', groupId: group!.id })
+      .returning();
+    return { group: group!, line: line! };
+  }
+
+  it('ungroups a line when its group is deleted and keeps the line', async () => {
+    const { group, line } = await seed();
+    await db.insert(schema.budgetAssignments).values({ lineId: line.id, month: '2026-01', amount: '10' });
+
+    await db.delete(schema.budgetLineGroups).where(eq(schema.budgetLineGroups.id, group.id));
+
+    const [after] = await db.select().from(schema.budgetLines).where(eq(schema.budgetLines.id, line.id));
+    expect(after?.groupId).toBeNull();
+    expect(await db.select().from(schema.budgetAssignments)).toHaveLength(1);
+  });
+
+  it('drops a line note with its line, and keeps one note per line and month', async () => {
+    const { line } = await seed();
+    await db.insert(schema.budgetLineNotes).values({ lineId: line.id, month: '2026-01', note: 'a' });
+    await expect(
+      db.insert(schema.budgetLineNotes).values({ lineId: line.id, month: '2026-01', note: 'b' }).run(),
+    ).rejects.toBeDefined();
+
+    await db.delete(schema.budgetLines).where(eq(schema.budgetLines.id, line.id));
+    expect(await db.select().from(schema.budgetLineNotes)).toHaveLength(0);
   });
 });

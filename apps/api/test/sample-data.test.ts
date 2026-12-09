@@ -171,6 +171,19 @@ describe('buildSampleBackup', () => {
     expect(rows(backup, 'budgetLineCategories').every((l) => categoryIds.has(l.categoryId))).toBe(true);
     const months = rows(backup, 'budgetAssignments').map((a) => a.month);
     expect(months).toContain('2026-12');
+    const groups = rows(backup, 'budgetLineGroups');
+    expect(groups.map((g) => g.name)).toEqual(['Everyday', 'Life']);
+    const lineGroups = Object.fromEntries(
+      rows(backup, 'budgetLines').map((l) => [l.name, groups.find((g) => g.id === l.groupId)?.name]),
+    );
+    expect(lineGroups).toEqual({
+      Groceries: 'Everyday',
+      'Eating out': 'Everyday',
+      Transport: 'Everyday',
+      Fun: 'Life',
+      Shopping: 'Life',
+    });
+    expect(rows(backup, 'budgetMonthNotes')).toEqual([{ month: '2026-12', note: expect.any(String) }]);
 
     expect(rows(backup, 'goals').length).toBeGreaterThanOrEqual(2);
     const goalAccounts = rows(backup, 'goalAccounts');

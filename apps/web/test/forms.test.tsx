@@ -5,7 +5,14 @@ import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccountDto, BaseCurrencyChangeDto, CategoryDto, TransactionDto, TransferDto } from '@mt/shared';
+import type {
+  AccountDto,
+  BaseCurrencyChangeDto,
+  BudgetDto,
+  CategoryDto,
+  TransactionDto,
+  TransferDto,
+} from '@mt/shared';
 
 const { apiSend, apiGet } = vi.hoisted(() => ({ apiSend: vi.fn(), apiGet: vi.fn() }));
 vi.mock('~/lib/api-client', () => ({
@@ -1357,7 +1364,7 @@ describe('payees', () => {
 });
 
 describe('BudgetView', () => {
-  const budget = {
+  const budget: BudgetDto = {
     month: '2026-01',
     currencyCode: 'USD',
     lines: [
@@ -1366,12 +1373,17 @@ describe('BudgetView', () => {
         name: 'Groceries',
         categoryIds: ['c1'],
         carry: 'none' as const,
+        groupId: null,
+        note: null,
         assigned: '100',
         carriedIn: '0',
         spent: '130',
         remaining: '-30',
       },
     ],
+    groups: [],
+    note: null,
+    pace: { day: 0, days: 30, daysLeft: 30, spentPercent: null, expectedPercent: null, basis: 'elapsed', state: null },
     unbudgeted: '7',
     totals: { assigned: '100', carriedIn: '0', spent: '130', remaining: '-30' },
   };
