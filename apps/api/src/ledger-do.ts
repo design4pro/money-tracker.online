@@ -13,6 +13,7 @@ import {
   ledgerStats,
   linkTransfer,
   rebuildBalances,
+  runAutomations,
   purgeTrash,
   restoreTransaction,
   restoreTransactions,
@@ -27,6 +28,7 @@ import {
   type AdjustBalanceInput,
   type CreateTransactionInput,
   type CreateTransferInput,
+  type AutomationRun,
   type ImportTransactionRow,
   type UpdateTransactionInput,
   type UpdateTransferInput,
@@ -35,6 +37,7 @@ import type { BaseCurrencyChangeDto } from '@mt/shared';
 
 import type { Bindings } from './env';
 import { createAccount, type CreateAccountInput } from './lib/accounts';
+import { loadAutomations, settleAutomations } from './lib/automations';
 import {
   ACCOUNTS_PER_RUN,
   CHANGE_KEY,
@@ -143,25 +146,53 @@ export class LedgerDO extends DurableObject<Bindings> {
    * Creates a transaction with its payee and tags in one atomic batch. Ownership of the category, payee and tags is
    * checked and, without `refAmount`, the amount is priced here, inside the queue, so it is always priced in the
    * base currency that is current when the write runs.
+   *
+   * With `applyAutomations`, a real row is run through the user's automations after it is priced, and the first one
+   * that matches changes the row before it is written (see `runAutomations`). A planned row is never changed.
    */
   createTransaction(
-    input: Omit<WithoutUser<CreateTransactionInput>, 'refAmount'> & { refAmount?: string },
+    input: Omit<WithoutUser<CreateTransactionInput>, 'refAmount'> & {
+      refAmount?: string;
+      applyAutomations?: boolean;
+    },
   ): Promise<string> {
     return this.#serial(async () => {
+      const { applyAutomations, ...fields } = input;
       const userId = this.#userId();
       const db = getDb(this.env.DB);
-      await assertOwnCategory(db, userId, input.categoryId);
-      await assertOwnPayee(db, userId, input.payeeId);
-      await assertOwnTags(db, userId, input.tagIds);
+      await assertOwnCategory(db, userId, fields.categoryId);
+      await assertOwnPayee(db, userId, fields.payeeId);
+      await assertOwnTags(db, userId, fields.tagIds);
+      const currencyCode = await accountCurrency(db, userId, fields.accountId);
       const refAmount =
-        input.refAmount ??
-        (await computeRefAmount(db, {
-          userId,
-          currencyCode: await accountCurrency(db, userId, input.accountId),
-          amount: input.amount,
-          time: input.time,
-        }));
-      return createTransaction(this.env.DB, { ...input, refAmount, userId });
+        fields.refAmount ??
+        (await computeRefAmount(db, { userId, currencyCode, amount: fields.amount, time: fields.time }));
+      const write = { ...fields, refAmount, userId };
+
+      const automations = applyAutomations && !fields.isPlanned ? await loadAutomations(db, userId) : null;
+      if (!automations) return createTransaction(this.env.DB, write);
+
+      const run = runAutomations(
+        {
+          accountId: fields.accountId,
+          currencyCode,
+          type: fields.type,
+          amount: fields.amount,
+          refAmount,
+          time: fields.time,
+          categoryId: fields.categoryId ?? null,
+          payeeId: fields.payeeId ?? null,
+          tagIds: fields.tagIds ?? [],
+          note: fields.note ?? null,
+          excludeFromStats: fields.excludeFromStats ?? false,
+        },
+        automations.rules,
+        automations.exists,
+      );
+      const { categoryId, payeeId, tagIds, note, excludeFromStats } = run.row;
+      const id = await createTransaction(this.env.DB, { ...write, categoryId, payeeId, tagIds, note, excludeFromStats });
+      await settleAutomations(this.env.DB, userId, [run]);
+      return id;
     });
   }
 
@@ -641,8 +672,16 @@ export class LedgerDO extends DurableObject<Bindings> {
    * Imports many rows as one atomic batch (see `importTransactions`). Ownership of the categories, payees and tags
    * is checked and every row is priced here, inside the queue, in the base currency that is current when the write
    * runs. A row without an exchange rate refuses the whole file and writes nothing.
+   *
+   * With `applyAutomations`, every priced row is run through the user's automations before the file is written.
+   * A payee name the import would have created is dropped when an automation gave its row another payee.
    */
-  importTransactions(input: { rows: ImportRowInput[]; newPayees: string[]; newTags: string[] }): Promise<ImportResult> {
+  importTransactions(input: {
+    rows: ImportRowInput[];
+    newPayees: string[];
+    newTags: string[];
+    applyAutomations?: boolean;
+  }): Promise<ImportResult> {
     return this.#serial(async () => {
       const userId = this.#userId();
       const db = getDb(this.env.DB);
@@ -675,12 +714,40 @@ export class LedgerDO extends DurableObject<Bindings> {
       }
       if (problems.length > 0) return { ok: false, error: 'invalid_csv', problems };
 
+      const automations = input.applyAutomations ? await loadAutomations(db, userId) : null;
+      const runs: AutomationRun[] = [];
+      let newPayees = input.newPayees;
+      if (automations) {
+        for (const [i, row] of rows.entries()) {
+          const run = runAutomations(
+            { ...row, currencyCode: currencies.get(row.accountId)!, excludeFromStats: false },
+            automations.rules,
+            automations.exists,
+          );
+          runs.push(run);
+          if (run.firedId === null) continue;
+          const { categoryId, payeeId, tagIds, note, excludeFromStats } = run.row;
+          rows[i] = {
+            ...row,
+            categoryId,
+            payeeId,
+            tagIds,
+            note,
+            excludeFromStats,
+            newPayee: payeeId === row.payeeId ? row.newPayee : null,
+          };
+        }
+        const stillNamed = new Set(rows.flatMap((row) => (row.newPayee ? [row.newPayee.toLowerCase()] : [])));
+        newPayees = newPayees.filter((name) => stillNamed.has(name.toLowerCase()));
+      }
+
       const { batchId, ids } = await importTransactions(this.env.DB, {
         userId,
         rows,
-        newPayees: input.newPayees,
+        newPayees,
         newTags: input.newTags,
       });
+      await settleAutomations(this.env.DB, userId, runs);
       return { ok: true, batchId, imported: ids.length };
     });
   }
