@@ -20,7 +20,15 @@ import { useMarkHydrated } from '~/hooks/use-mark-hydrated';
 import { readSidebarState } from '~/lib/read-sidebar-state';
 import { DEFAULT_SIDEBAR_STATE, updateSidebarCookie, type SidebarState } from '~/lib/sidebar-state';
 import { sidebarWidthCss } from '~/lib/sidebar-width';
-import { getSessionFn, getSettingsFn, listAccountsFn, listCategoriesFn, listPayeesFn, listTagsFn } from '~/server/api';
+import {
+  getSessionFn,
+  getSettingsFn,
+  listAccountsFn,
+  listCategoriesFn,
+  listPayeesFn,
+  listTagsFn,
+  listTransactionTemplatesFn,
+} from '~/server/api';
 
 import type { BaseCurrencyChangeDto } from '@mt/shared';
 
@@ -60,11 +68,12 @@ export const Route = createFileRoute('/_app')({
     return { user };
   },
   loader: async (): Promise<ShellData> => {
-    const [accounts, categories, tags, payees, settings] = await Promise.all([
+    const [accounts, categories, tags, payees, templates, settings] = await Promise.all([
       listAccountsFn(),
       listCategoriesFn(),
       listTagsFn(),
       listPayeesFn(),
+      listTransactionTemplatesFn(),
       // Without it, mixed-currency groups show no total rather than a wrong one, and balances show as they are.
       getSettingsFn().then(
         ({ baseCurrencyCode, includeCreditLimitInStats, baseCurrencyChange }) => ({
@@ -75,7 +84,7 @@ export const Route = createFileRoute('/_app')({
         () => ({ baseCurrencyCode: null, baseCurrencyChange: null, includeCreditLimit: false }),
       ),
     ]);
-    return { accounts, categories, tags, payees, ...settings, sidebarState: readSidebarState() };
+    return { accounts, categories, tags, payees, templates, ...settings, sidebarState: readSidebarState() };
   },
   component: AppLayout,
   errorComponent: AppError,
@@ -187,10 +196,16 @@ function Shell({
     </BaseCurrencyChangeProvider>
   );
   if (!data) return <HideAmountsProvider initialHidden={sidebarState.amountsHidden}>{shell}</HideAmountsProvider>;
-  const { accounts, categories, tags, payees } = data;
+  const { accounts, categories, tags, payees, templates } = data;
   return (
     <HideAmountsProvider initialHidden={sidebarState.amountsHidden}>
-      <NewTransactionProvider accounts={accounts} categories={categories} tags={tags} payees={payees}>
+      <NewTransactionProvider
+        accounts={accounts}
+        categories={categories}
+        tags={tags}
+        payees={payees}
+        templates={templates}
+      >
         {shell}
       </NewTransactionProvider>
     </HideAmountsProvider>

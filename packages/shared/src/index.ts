@@ -336,3 +336,21 @@ export type { OccurrenceActionDto, OccurrenceDto, OccurrencePageDto } from './oc
 
 /** The longest name a user can type, and the longest a new user is stored with. */
 export const USER_NAME_MAX_LENGTH = 100;
+
+/**
+ * Saved field values that fill the New transaction form; a copy, not linked to any transaction. `amount` is a decimal
+ * string in the currency of `accountId` and is null whenever the account is.
+ */
+export interface TransactionTemplateDto {
+  id: string;
+  name: string;
+  type: 'income' | 'expense';
+  accountId: string | null;
+  amount: string | null;
+  categoryId: string | null;
+  payeeId: string | null;
+  note: string | null;
+  tagIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
