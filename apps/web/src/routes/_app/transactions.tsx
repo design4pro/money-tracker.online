@@ -195,7 +195,11 @@ function TransactionsPage() {
 
   return (
     <>
-      <SectionNav label="Transactions" links={TRANSACTIONS_LINKS} />
+      <SectionNav
+        label="Transactions"
+        links={TRANSACTIONS_LINKS}
+        sectionOnly={filters.accountId ? '/transactions' : undefined}
+      />
       <div className="mb-4 flex items-center justify-between gap-4">
         <h1 className="text-2xl">{trashed ? 'Trash' : 'Transactions'}</h1>
         <Button variant="ghost" size="sm" className="-mr-3" asChild>
