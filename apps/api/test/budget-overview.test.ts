@@ -16,7 +16,8 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers());
 
 const account = async (client: Client, currencyCode: string) =>
-  (await client.json('/api/accounts', { body: { name: currencyCode, currencyCode, initialBalance: '0' } })).body.id as string;
+  (await client.json('/api/accounts', { body: { name: currencyCode, currencyCode, initialBalance: '0' } })).body
+    .id as string;
 const category = async (client: Client, name: string) =>
   (await client.json('/api/categories', { body: { name, color: '#ff0000' } })).body.id as string;
 const line = async (client: Client, name: string, categoryIds: string[], extra: Record<string, unknown> = {}) =>
@@ -36,11 +37,13 @@ const spend = (
   client.json('/api/transactions', {
     body: { accountId, categoryId, type, amount: refAmount, refAmount, time: `${time}T12:00:00.000Z` },
   });
-const budget = async (client: Client, month: string) => (await client.json<BudgetDto>(`/api/budget?month=${month}`)).body;
+const budget = async (client: Client, month: string) =>
+  (await client.json<BudgetDto>(`/api/budget?month=${month}`)).body;
 
 type Figures = { assigned: string; carriedIn: string; spent: string; remaining: string };
 const identity = (f: Figures) => new Big(f.carriedIn).plus(f.assigned).minus(f.spent).toFixed();
-const sum = (items: Figures[], key: keyof Figures) => items.reduce((total, f) => total.plus(f[key]), new Big(0)).toFixed();
+const sum = (items: Figures[], key: keyof Figures) =>
+  items.reduce((total, f) => total.plus(f[key]), new Big(0)).toFixed();
 
 describe('budget overview: the breakdown', () => {
   it('adds up to the cent per line, per group and for the month, with mixed currencies and a refund', async () => {
@@ -84,9 +87,16 @@ describe('budget overview: the breakdown', () => {
     const ungrouped = body.lines.filter((l) => l.groupId === null);
     expect(ungrouped.map((l) => l.name)).toEqual(['Fun']);
     for (const key of ['assigned', 'carriedIn', 'spent', 'remaining'] as const) {
-      expect(new Big(sum(body.groups.map((g) => g.totals), key)).plus(sum(ungrouped, key)).toFixed()).toBe(
-        body.totals[key],
-      );
+      expect(
+        new Big(
+          sum(
+            body.groups.map((g) => g.totals),
+            key,
+          ),
+        )
+          .plus(sum(ungrouped, key))
+          .toFixed(),
+      ).toBe(body.totals[key]);
     }
   });
 
@@ -100,7 +110,12 @@ describe('budget overview: the breakdown', () => {
     await spend(alice, usd, cat, '0.1', '2026-02-10');
 
     const february = await budget(alice, '2026-02');
-    expect(february.lines[0]).toMatchObject({ carriedIn: '-30.2', assigned: '50.05', spent: '0.1', remaining: '19.75' });
+    expect(february.lines[0]).toMatchObject({
+      carriedIn: '-30.2',
+      assigned: '50.05',
+      spent: '0.1',
+      remaining: '19.75',
+    });
     expect(february.lines[0]!.remaining).toBe(identity(february.lines[0]!));
     expect(february.totals).toEqual({ assigned: '50.05', carriedIn: '-30.2', spent: '0.1', remaining: '19.75' });
   });
@@ -243,7 +258,12 @@ describe('budget pace', () => {
       expectedPercent: 50,
       basis: 'elapsed',
     });
-    expect((await budget(alice, '2026-01')).pace).toMatchObject({ day: 31, days: 31, daysLeft: 0, expectedPercent: 100 });
+    expect((await budget(alice, '2026-01')).pace).toMatchObject({
+      day: 31,
+      days: 31,
+      daysLeft: 0,
+      expectedPercent: 100,
+    });
     expect((await budget(alice, '2026-03')).pace).toMatchObject({ day: 0, days: 31, daysLeft: 31, expectedPercent: 0 });
   });
 

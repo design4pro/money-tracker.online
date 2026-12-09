@@ -151,7 +151,8 @@ export const budgetRoute = new Hono<AppEnv>()
     );
     // The current month's pace also reads the months before it, as far back as the usual pace looks.
     const today = new Date();
-    const paceMonths = selected === today.toISOString().slice(0, 7) ? monthsEndingAt(selected, PACE_HISTORY_MONTHS + 1) : [];
+    const paceMonths =
+      selected === today.toISOString().slice(0, 7) ? monthsEndingAt(selected, PACE_HISTORY_MONTHS + 1) : [];
     const firstMonth = [selected, ...carryStarts, ...paceMonths].sort()[0]!;
     const rows = await countedTransactions(db, userId, monthBounds(firstMonth).start, monthBounds(selected).end);
 

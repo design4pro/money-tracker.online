@@ -173,17 +173,17 @@ Upstream: budget plans (`budget-plans`), lines, line groups, periods, assignment
 
 The first slice (a monthly budget with limits per category) is done: one plan per user in the base currency, lines with categories, the amount assigned for a month, spent (expenses minus refunds from the line's categories, counted by `refAmount`) and remaining. A category belongs to one line; a subcategory goes to the nearest line up the tree.
 
-| Feature                                                           | Status  | Priority / effort | Dependencies and notes                                             |
-| ----------------------------------------------------------------- | ------- | ----------------- | ------------------------------------------------------------------ |
-| Budget lines with categories, monthly amount, spent and remainder | Done    | -                 | `GET /budget?month=`, `PUT /budget/lines/:id/assignments/:month`   |
-| Budget view (monthly table, month navigation)                     | Done    | -                 |                                                                    |
-| Multiple plans, cadences other than a month (days, half a month)  | Missing | P2 / M            | Today only the calendar month (UTC)                                |
-| Line groups, line and period notes                                | Missing | P2 / S            |                                                                    |
-| Carrying the remainder (carry: floor, signed, none)               | Done    | -                 | Mode on the line; chain from the line's first assignment. No reset |
-| Pool to assign (Ready to Assign), zero-sum, ignored               | Missing | P2 / M            |                                                                    |
-| Line goals (budget_another, refill_up_to, reach_balance)          | Missing | P2 / L            | Together with goals (section 8)                                    |
-| Plan accounts (a subset of accounts), plan trash and cleanup cron | Missing | P2 / M            | Today all accounts are counted                                     |
-| Copy assignments from the previous month                          | Done    | -                 | `POST /budget/copy`; does not overwrite existing assignments       |
+| Feature                                                           | Status      | Priority / effort | Dependencies and notes                                                                                                                                                            |
+| ----------------------------------------------------------------- | ----------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Budget lines with categories, monthly amount, spent and remainder | Done        | -                 | `GET /budget?month=`, `PUT /budget/lines/:id/assignments/:month`                                                                                                                  |
+| Budget view (monthly table, month navigation)                     | Done        | -                 |                                                                                                                                                                                   |
+| Multiple plans, cadences other than a month (days, half a month)  | Missing     | P2 / M            | Today only the calendar month (UTC)                                                                                                                                               |
+| Line groups, line and period notes                                | In progress | P2 / S            | API done (`/budget/groups`, `/budget/notes/:month`, `/budget/lines/:id/notes/:month`; `GET /budget` adds groups, notes and `pace`); UI in PR 2 of `docs/plans/budget-overview.md` |
+| Carrying the remainder (carry: floor, signed, none)               | Done        | -                 | Mode on the line; chain from the line's first assignment. No reset                                                                                                                |
+| Pool to assign (Ready to Assign), zero-sum, ignored               | Missing     | P2 / M            |                                                                                                                                                                                   |
+| Line goals (budget_another, refill_up_to, reach_balance)          | Missing     | P2 / L            | Together with goals (section 8)                                                                                                                                                   |
+| Plan accounts (a subset of accounts), plan trash and cleanup cron | Missing     | P2 / M            | Today all accounts are counted                                                                                                                                                    |
+| Copy assignments from the previous month                          | Done        | -                 | `POST /budget/copy`; does not overwrite existing assignments                                                                                                                      |
 
 ## 8. Goals
 

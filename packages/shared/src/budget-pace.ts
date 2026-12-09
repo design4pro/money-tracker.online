@@ -36,6 +36,7 @@ const ONE = new Big(1);
 
 /** `part / whole` as a percentage rounded half up to one decimal. */
 export function percentOf(part: Big, whole: Big): number {
+  // oxlint-disable-next-line mt/money-no-float -- a share rounded to one decimal for display, not an amount
   return Number(part.div(whole).times(100).round(1, Big.roundHalfUp).toFixed());
 }
 
@@ -108,14 +109,13 @@ export function budgetPace({
   }
   const expectedPercent = weight.gt(0) ? percentOf(weighted, weight) : null;
 
-  const state: PaceState | null =
-    new Big(totals.remaining).lt(0)
-      ? 'over'
-      : spentPercent === null || expectedPercent === null
-        ? null
-        : spentPercent - expectedPercent > PACE_TOLERANCE
-          ? 'ahead'
-          : 'ok';
+  const state: PaceState | null = new Big(totals.remaining).lt(0)
+    ? 'over'
+    : spentPercent === null || expectedPercent === null
+      ? null
+      : spentPercent - expectedPercent > PACE_TOLERANCE
+        ? 'ahead'
+        : 'ok';
   return {
     day,
     days,

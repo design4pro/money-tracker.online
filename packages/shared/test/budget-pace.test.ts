@@ -105,7 +105,20 @@ describe('budgetPace', () => {
     });
     // Day 15 of 30: through day 15 of 30 (April), 16 of 31 (May), 15 of 30 (March) -> history 20%, 20%, 20%.
     const history = {
-      a: [month(30, [[1, '20'], [29, '80']]), month(31, [[16, '20'], [30, '80']]), month(30, [[2, '20'], [20, '80']])],
+      a: [
+        month(30, [
+          [1, '20'],
+          [29, '80'],
+        ]),
+        month(31, [
+          [16, '20'],
+          [30, '80'],
+        ]),
+        month(30, [
+          [2, '20'],
+          [20, '80'],
+        ]),
+      ],
     };
     const pace = budgetPace({
       lines: [line('a', '100'), line('b', '300')],
@@ -128,7 +141,20 @@ describe('historyShare', () => {
 
   it('is the median share of the months that had spending', () => {
     const share = historyShare({
-      months: [month(30, [[1, '10'], [30, '90']]), month(30, [[1, '50'], [30, '50']]), month(30, [[1, '30'], [30, '70']])],
+      months: [
+        month(30, [
+          [1, '10'],
+          [30, '90'],
+        ]),
+        month(30, [
+          [1, '50'],
+          [30, '50'],
+        ]),
+        month(30, [
+          [1, '30'],
+          [30, '70'],
+        ]),
+      ],
       day: 15,
       days: 30,
     });
@@ -137,15 +163,22 @@ describe('historyShare', () => {
 
   it('needs at least 2 months with net spending above 0', () => {
     expect(historyShare({ months: [month(30, [[1, '10']])], day: 15, days: 30 })).toBeNull();
-    expect(
-      historyShare({ months: [month(30, [[1, '10']]), month(30, [[1, '-5']])], day: 15, days: 30 }),
-    ).toBeNull();
+    expect(historyShare({ months: [month(30, [[1, '10']]), month(30, [[1, '-5']])], day: 15, days: 30 })).toBeNull();
   });
 
   it('never rounds a whole day up', () => {
     // Day 10 of 30 over a 30-day month: exactly day 10, so spending on day 11 stays out.
     const share = historyShare({
-      months: [month(30, [[10, '1'], [11, '1']]), month(30, [[10, '1'], [11, '1']])],
+      months: [
+        month(30, [
+          [10, '1'],
+          [11, '1'],
+        ]),
+        month(30, [
+          [10, '1'],
+          [11, '1'],
+        ]),
+      ],
       day: 10,
       days: 30,
     });
@@ -155,13 +188,31 @@ describe('historyShare', () => {
   it('scales the day to a longer month and clamps the share to 0..1', () => {
     // Day 15 of 30 -> ceil(15 * 31 / 30) = 16 of 31.
     const share = historyShare({
-      months: [month(31, [[16, '1'], [17, '1']]), month(31, [[16, '1'], [17, '1']])],
+      months: [
+        month(31, [
+          [16, '1'],
+          [17, '1'],
+        ]),
+        month(31, [
+          [16, '1'],
+          [17, '1'],
+        ]),
+      ],
       day: 15,
       days: 30,
     });
     expect(share?.toFixed()).toBe('0.5');
     const clamped = historyShare({
-      months: [month(30, [[1, '5'], [2, '-3']]), month(30, [[1, '5'], [2, '-3']])],
+      months: [
+        month(30, [
+          [1, '5'],
+          [2, '-3'],
+        ]),
+        month(30, [
+          [1, '5'],
+          [2, '-3'],
+        ]),
+      ],
       day: 1,
       days: 30,
     });

@@ -601,16 +601,19 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
   }
 
   // Budget: one line per everyday category, assigned for the last two years and the month ahead.
-  const lines: [string, string, 'none' | 'floor' | 'signed', number][] = [
-    ['Groceries', 'Groceries', 'none', 48000],
-    ['Eating out', 'Restaurants', 'floor', 30000],
-    ['Transport', 'Transport', 'none', 26000],
-    ['Fun', 'Entertainment', 'none', 16000],
-    ['Shopping', 'Shopping', 'none', 30000],
+  const groupIds = { Everyday: newId(), Life: newId() };
+  for (const [name, id] of Object.entries(groupIds)) add('budgetLineGroups', { id, name });
+  const lines: [string, string, 'none' | 'floor' | 'signed', number, keyof typeof groupIds][] = [
+    ['Groceries', 'Groceries', 'none', 48000, 'Everyday'],
+    ['Eating out', 'Restaurants', 'floor', 30000, 'Everyday'],
+    ['Transport', 'Transport', 'none', 26000, 'Everyday'],
+    ['Fun', 'Entertainment', 'none', 16000, 'Life'],
+    ['Shopping', 'Shopping', 'none', 30000, 'Life'],
   ];
-  for (const [name, categoryName, carry, cents] of lines) {
+  add('budgetMonthNotes', { month: today.slice(0, 7), note: 'Dentist in the second half of the month.' });
+  for (const [name, categoryName, carry, cents, groupName] of lines) {
     const lineId = newId();
-    add('budgetLines', { id: lineId, name, carry });
+    add('budgetLines', { id: lineId, name, carry, groupId: groupIds[groupName] });
     add('budgetLineCategories', { lineId, categoryId: cat(categoryName) });
     for (let back = 23; back >= -1; back -= 1) {
       const month = addMonths(`${today.slice(0, 8)}01`, -back).slice(0, 7);
@@ -667,9 +670,11 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     'transactions',
     'transactionTags',
     'transactionSplits',
+    'budgetLineGroups',
     'budgetLines',
     'budgetLineCategories',
     'budgetAssignments',
+    'budgetMonthNotes',
     'goals',
     'goalAccounts',
     'recurringPayments',
