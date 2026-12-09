@@ -318,7 +318,7 @@ test.describe('the icon rail', () => {
     await gotoHydrated(page, '/dashboard');
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Planning' }).click();
     const menu = page.getByRole('menu', { name: 'Planning' });
-    await expect(menu.getByRole('menuitem')).toHaveText(['Budget', 'Goals', 'Recurring']);
+    await expect(menu.getByRole('menuitem')).toHaveText(['Budget', 'Goals', 'Trackers', 'Recurring']);
     await menu.getByRole('menuitem', { name: 'Goals' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
     await expect(menu).toBeHidden();
