@@ -170,7 +170,7 @@ export function TransactionGroupsView({ groups, baseCurrencyCode, onChanged }: V
                         <Link
                           to="/transactions"
                           search={{ groupId: group.id }}
-                          className="relative z-10 block font-medium hover:underline after:absolute after:top-1/2 after:left-1/2 after:h-6 after:w-full after:min-w-6 after:-translate-x-1/2 after:-translate-y-1/2 pointer-coarse:after:h-11 pointer-coarse:after:min-w-11"
+                          className="relative block font-medium hover:underline after:absolute after:top-1/2 after:left-1/2 after:h-6 after:w-full after:min-w-6 after:-translate-x-1/2 after:-translate-y-1/2 pointer-coarse:after:h-11 pointer-coarse:after:min-w-11"
                         >
                           <span className="block truncate">{group.name}</span>
                         </Link>

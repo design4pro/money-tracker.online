@@ -333,4 +333,34 @@ test.describe('Touch targets', () => {
     expect(onPage.height).toBeGreaterThanOrEqual(44);
     expect(onPage.missed, 'rows of the name target that a tap misses').toEqual([]);
   });
+
+  test('a group name link scrolled under the sticky header stays below it', async ({ page }) => {
+    await signUpByApi(page);
+    const client = api(page);
+    await setBaseCurrency(client, 'USD');
+    const accountId = await createAccount(client, 'Wallet', '1000');
+    for (let i = 1; i <= 16; i += 1) {
+      const first = await createTransaction(client, { accountId, amount: '1', note: `Row ${i}a` });
+      const second = await createTransaction(client, { accountId, amount: '1', note: `Row ${i}b` });
+      await client.send('POST', '/api/transaction-groups', {
+        name: `Group ${String(i).padStart(2, '0')}`,
+        transactionIds: [first, second],
+      });
+    }
+    await openGroups(page);
+
+    const link = page.getByRole('link', { name: 'Group 08' });
+    await link.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    const hit = await link.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const header = document.querySelector('header');
+      const top = header?.getBoundingClientRect().bottom ?? 0;
+      // A point on the link's text that the sticky header covers.
+      const y = Math.min(box.top + box.height / 2, top - 1);
+      const x = box.left + Math.min(box.width, 24) / 2;
+      return { covered: y < box.bottom, inHeader: Boolean(document.elementFromPoint(x, y)?.closest('header')) };
+    });
+    expect(hit.covered).toBe(true);
+    expect(hit.inHeader, 'the header paints over a link scrolled under it').toBe(true);
+  });
 });
