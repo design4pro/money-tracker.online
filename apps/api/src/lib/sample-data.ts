@@ -634,7 +634,10 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     tags: ['Vacation'],
   });
   await spend(cash, tripDay(8), 'Shopping', 'Local Bazaar', 6000, { note: `${trip}souvenirs`, paymentType: 'cash' });
-  await spend(cash, tripDay(7), 'Transport', 'City Transit', 2400, { note: `${trip}tram tickets`, paymentType: 'cash' });
+  await spend(cash, tripDay(7), 'Transport', 'City Transit', 2400, {
+    note: `${trip}tram tickets`,
+    paymentType: 'cash',
+  });
 
   // Budget: one line per everyday category, assigned for the last two years and the month ahead.
   const groupIds = { Everyday: newId(), Life: newId() };
@@ -691,7 +694,8 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
       const parts = (tables.get('transactionSplits') ?? [])
         .filter((p) => p.transactionId === tx.id)
         .map((p) => ({ categoryId: p.categoryId as string | null, amount: p.amount as string }));
-      const matches = followed.has(tx.categoryId as string) || parts.some((p) => p.categoryId && followed.has(p.categoryId));
+      const matches =
+        followed.has(tx.categoryId as string) || parts.some((p) => p.categoryId && followed.has(p.categoryId));
       if (!matches) continue;
       members.push({
         type: tx.type as 'income' | 'expense',
@@ -701,15 +705,25 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
         splits: parts,
       });
     }
-    return new Big(
-      trackerFigures({ rows: trackerMemberRows(members, followed), limit: null, rate: null }).spent,
-    );
+    return new Big(trackerFigures({ rows: trackerMemberRows(members, followed), limit: null, rate: null }).spent);
   };
   const trackerTime = noon(today);
   const tracker = (name: string, autoAdd: boolean, extra: Row) => {
     const id = newId();
     const createdAt = new Date(trackerTime.getTime() + (tables.get('trackers')?.length ?? 0) * 60_000);
-    add('trackers', { id, name, autoAdd, startDate: null, endDate: null, limitAmount: null, limitCurrencyCode: null, archivedAt: null, createdAt, updatedAt: createdAt, ...extra });
+    add('trackers', {
+      id,
+      name,
+      autoAdd,
+      startDate: null,
+      endDate: null,
+      limitAmount: null,
+      limitCurrencyCode: null,
+      archivedAt: null,
+      createdAt,
+      updatedAt: createdAt,
+      ...extra,
+    });
     return id;
   };
   const window = { startDate: trackerStart, endDate: today, limitCurrencyCode: SAMPLE_BASE_CURRENCY };

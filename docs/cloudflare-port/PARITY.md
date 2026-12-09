@@ -224,9 +224,9 @@ A rule's occurrences are not stored: their days come from the schedule, and an o
 
 Upstream: spending limits with lines and categories, sync rules, smart scan, suggestions.
 
-| Feature                        | Status  | Priority / effort | Dependencies and notes |
-| ------------------------------ | ------- | ----------------- | ---------------------- |
-| Trackers: auto-add by category or hand-picked, date range, limit, used % | In progress | P2 / L | API done (`routes/trackers.ts`, `lib/tracker-members.ts`, `packages/shared/src/trackers.ts`, migration 0020; membership is computed on every read, hand-picks and removals are stored; backup, restore, account deletion and the sample ledger cover it); the Trackers page and "Add to tracker" in the transactions list are in PR 2 |
+| Feature                                                                  | Status      | Priority / effort | Dependencies and notes                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------ | ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trackers: auto-add by category or hand-picked, date range, limit, used % | In progress | P2 / L            | API done (`routes/trackers.ts`, `lib/tracker-members.ts`, `packages/shared/src/trackers.ts`, migration 0020; membership is computed on every read, hand-picks and removals are stored; backup, restore, account deletion and the sample ledger cover it); the Trackers page and "Add to tracker" in the transactions list are in PR 2 |
 
 ## 11. Analytics and dashboard
 

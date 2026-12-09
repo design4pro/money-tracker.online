@@ -105,7 +105,13 @@ async function readTrackers(db: Db, userId: string, isDemo: boolean, trackerId?:
     if (!entry) {
       entry = {
         counted: !row.is_planned && !row.exclude_from_stats && !row.account_excluded,
-        member: { type: row.type, amount: row.amount, refAmount: row.ref_amount, handPicked: row.picked === 1, splits: [] },
+        member: {
+          type: row.type,
+          amount: row.amount,
+          refAmount: row.ref_amount,
+          handPicked: row.picked === 1,
+          splits: [],
+        },
       };
       transactions.set(row.id, entry);
     }

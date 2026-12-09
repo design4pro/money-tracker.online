@@ -58,6 +58,7 @@ function parseFilters(search: Record<string, unknown>): TransactionFilters {
     tagId: text(search.tagId),
     payeeId: text(search.payeeId),
     groupId: text(search.groupId),
+    trackerId: text(search.trackerId),
     isPlanned:
       search.isPlanned === true || search.isPlanned === 'true'
         ? true

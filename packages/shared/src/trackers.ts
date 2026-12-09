@@ -90,7 +90,10 @@ export interface TrackerRow {
  * only its parts in `ruleCategoryIds` (the tracker's categories with their subcategories), by their share of the
  * base amount.
  */
-export function trackerMemberRows(members: readonly TrackerMember[], ruleCategoryIds: ReadonlySet<string>): TrackerRow[] {
+export function trackerMemberRows(
+  members: readonly TrackerMember[],
+  ruleCategoryIds: ReadonlySet<string>,
+): TrackerRow[] {
   return members.map((member) => {
     if (member.handPicked || member.splits.length === 0) return { type: member.type, refAmount: member.refAmount };
     const shares = allocateRefAmount(member.refAmount, member.amount, member.splits);

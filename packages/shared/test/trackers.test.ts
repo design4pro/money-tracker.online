@@ -19,9 +19,9 @@ describe('trackerFigures', () => {
       rate: null,
     });
     expect(figures.expenses).toBe('15.45');
-    expect(trackerFigures({ rows: [row('expense', '0.1'), row('expense', '0.2')], limit: null, rate: null }).spent).toBe(
-      '0.3',
-    );
+    expect(
+      trackerFigures({ rows: [row('expense', '0.1'), row('expense', '0.2')], limit: null, rate: null }).spent,
+    ).toBe('0.3');
   });
 
   it('lets income lower spent', () => {

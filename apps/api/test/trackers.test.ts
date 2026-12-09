@@ -18,9 +18,11 @@ beforeEach(async () => {
 });
 
 const createAccount = async (client: Client, body: Record<string, unknown> = {}) =>
-  (await client.json<{ id: string }>('/api/accounts', {
-    body: { name: 'Wallet', currencyCode: 'USD', initialBalance: '1000', ...body },
-  })).body.id;
+  (
+    await client.json<{ id: string }>('/api/accounts', {
+      body: { name: 'Wallet', currencyCode: 'USD', initialBalance: '1000', ...body },
+    })
+  ).body.id;
 const category = async (client: Client, name: string, parentId?: string) =>
   (await client.json<{ id: string }>('/api/categories', { body: { name, color: '#ff0000', parentId } })).body.id;
 
@@ -120,22 +122,43 @@ describe('creating and reading a tracker', () => {
 describe('updating and deleting a tracker', () => {
   it('patches fields, categories and the archive flag, and validates the merged tracker', async () => {
     const food = await category(alice, 'Food');
-    const tracker = await made(alice, { autoAdd: true, categoryIds: [food], limit: { amount: '100', currencyCode: 'USD' } });
+    const tracker = await made(alice, {
+      autoAdd: true,
+      categoryIds: [food],
+      limit: { amount: '100', currencyCode: 'USD' },
+    });
 
     const renamed = await alice.json<TrackerDto>(`/api/trackers/${tracker.id}`, {
       method: 'PATCH',
       body: { name: 'Groceries', limit: null, startDate: '2026-01-01' },
     });
-    expect(renamed.body).toMatchObject({ name: 'Groceries', limit: null, startDate: '2026-01-01', categoryIds: [food] });
+    expect(renamed.body).toMatchObject({
+      name: 'Groceries',
+      limit: null,
+      startDate: '2026-01-01',
+      categoryIds: [food],
+    });
 
-    const archived = await alice.json<TrackerDto>(`/api/trackers/${tracker.id}`, { method: 'PATCH', body: { archived: true } });
+    const archived = await alice.json<TrackerDto>(`/api/trackers/${tracker.id}`, {
+      method: 'PATCH',
+      body: { archived: true },
+    });
     expect(archived.body.archived).toBe(true);
-    const back = await alice.json<TrackerDto>(`/api/trackers/${tracker.id}`, { method: 'PATCH', body: { archived: false } });
+    const back = await alice.json<TrackerDto>(`/api/trackers/${tracker.id}`, {
+      method: 'PATCH',
+      body: { archived: false },
+    });
     expect(back.body.archived).toBe(false);
 
-    const noCategories = await alice.json(`/api/trackers/${tracker.id}`, { method: 'PATCH', body: { categoryIds: [] } });
+    const noCategories = await alice.json(`/api/trackers/${tracker.id}`, {
+      method: 'PATCH',
+      body: { categoryIds: [] },
+    });
     expect(noCategories.status).toBe(422);
-    const badRange = await alice.json(`/api/trackers/${tracker.id}`, { method: 'PATCH', body: { endDate: '2025-12-31' } });
+    const badRange = await alice.json(`/api/trackers/${tracker.id}`, {
+      method: 'PATCH',
+      body: { endDate: '2025-12-31' },
+    });
     expect(badRange.status).toBe(422);
     expect((await alice.json(`/api/trackers/${tracker.id}`, { method: 'PATCH', body: {} })).status).toBe(422);
   });
@@ -293,7 +316,12 @@ describe('auto-add trackers', () => {
     await record(alice, account, { categoryId: fun, amount: '16', time: '2026-01-15T00:00:00.000Z' });
     await record(alice, account, { amount: '32', time: '2026-01-15T00:00:00.000Z' });
 
-    const ranged = await made(alice, { autoAdd: true, categoryIds: [food], startDate: '2026-01-10', endDate: '2026-01-20' });
+    const ranged = await made(alice, {
+      autoAdd: true,
+      categoryIds: [food],
+      startDate: '2026-01-10',
+      endDate: '2026-01-20',
+    });
     expect(ranged).toMatchObject({ count: 2, expenses: '3', spent: '3' });
     expect(await members(alice, ranged.id)).toEqual([startEdge, endEdge].sort());
 
@@ -345,7 +373,10 @@ describe('auto-add trackers', () => {
     const tracker = await made(alice, { autoAdd: true, categoryIds: [food] });
 
     expect((await post(alice, tracker.id, 'remove', [tx])).body).toMatchObject({ count: 0, spent: '0' });
-    await alice.json(`/api/transactions/${tx}`, { method: 'PATCH', body: { amount: '7', refAmount: '7', note: 'edited' } });
+    await alice.json(`/api/transactions/${tx}`, {
+      method: 'PATCH',
+      body: { amount: '7', refAmount: '7', note: 'edited' },
+    });
     expect(await read(alice, tracker.id)).toMatchObject({ count: 0, spent: '0' });
     expect(await members(alice, tracker.id)).toEqual([]);
 
@@ -407,7 +438,9 @@ describe('limits and rates', () => {
     await post(alice, eur.id, 'add', [tx]);
     expect(await read(alice, eur.id)).toMatchObject({ usedPercent: null, left: null, rateMissing: true, spent: '110' });
 
-    await storeRates(getDb(env.DB), 'test', [{ baseCode: 'EUR', quoteCode: 'USD', date: '2026-01-01', rate: '1.0875' }]);
+    await storeRates(getDb(env.DB), 'test', [
+      { baseCode: 'EUR', quoteCode: 'USD', date: '2026-01-01', rate: '1.0875' },
+    ]);
     expect(await read(alice, eur.id)).toMatchObject({
       usedPercent: 101.1,
       left: '-1.25',
