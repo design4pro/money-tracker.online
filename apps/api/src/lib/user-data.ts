@@ -27,6 +27,7 @@ export async function exportUserData(db: Db, userId: string) {
     goals,
     groups,
     templates,
+    trackers,
   ] = await Promise.all([
     db.select().from(s.accounts).where(eq(s.accounts.userId, userId)),
     db.select().from(s.categories).where(eq(s.categories.userId, userId)),
@@ -40,6 +41,7 @@ export async function exportUserData(db: Db, userId: string) {
     db.select().from(s.goals).where(eq(s.goals.userId, userId)),
     db.select().from(s.transactionGroups).where(eq(s.transactionGroups.userId, userId)),
     db.select().from(s.transactionTemplates).where(eq(s.transactionTemplates.userId, userId)),
+    db.select().from(s.trackers).where(eq(s.trackers.userId, userId)),
   ]);
   const [recurring, batches, settings, currencies, lineGroups, monthNotes] = await Promise.all([
     db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
@@ -55,8 +57,18 @@ export async function exportUserData(db: Db, userId: string) {
     for (let i = 0; i < ids.length; i += CHUNK) rows.push(...(await read(ids.slice(i, i + CHUNK))));
     return rows;
   };
-  const [balances, transactionTags, templateTags, groupItems, assignments, lineNotes, goalAccounts, batchTransactions] =
-    await Promise.all([
+  const [
+    balances,
+    transactionTags,
+    templateTags,
+    groupItems,
+    assignments,
+    lineNotes,
+    goalAccounts,
+    batchTransactions,
+    trackerCategories,
+    trackerTransactions,
+  ] = await Promise.all([
       through(
         accounts.map((a) => a.id),
         (ids) => db.select().from(s.balances).where(inArray(s.balances.accountId, ids)),
@@ -89,6 +101,14 @@ export async function exportUserData(db: Db, userId: string) {
         batches.map((b) => b.id),
         (ids) => db.select().from(s.importBatchTransactions).where(inArray(s.importBatchTransactions.batchId, ids)),
       ),
+      through(
+        trackers.map((t) => t.id),
+        (ids) => db.select().from(s.trackerCategories).where(inArray(s.trackerCategories.trackerId, ids)),
+      ),
+      through(
+        trackers.map((t) => t.id),
+        (ids) => db.select().from(s.trackerTransactions).where(inArray(s.trackerTransactions.trackerId, ids)),
+      ),
     ]);
 
   return {
@@ -111,6 +131,9 @@ export async function exportUserData(db: Db, userId: string) {
       transactionGroupItems: groupItems,
       transactionTemplates: templates,
       transactionTemplateTags: templateTags,
+      trackers,
+      trackerCategories,
+      trackerTransactions,
       budgetLineGroups: lineGroups,
       budgetLines: lines,
       budgetLineCategories: lineCategories,
@@ -149,6 +172,8 @@ export async function deleteUserData(db: Db, userId: string, email: string): Pro
     // Transactions first: they reference accounts, categories and payees.
     db.delete(s.transactions).where(eq(s.transactions.userId, userId)),
     db.delete(s.transactionGroups).where(eq(s.transactionGroups.userId, userId)),
+    // Tracker categories and links go with their trackers (cascade).
+    db.delete(s.trackers).where(eq(s.trackers.userId, userId)),
     db.delete(s.transactionTemplates).where(eq(s.transactionTemplates.userId, userId)),
     db.delete(s.importBatches).where(eq(s.importBatches.userId, userId)),
     db.delete(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
