@@ -114,3 +114,15 @@ When an agent reports a step only a human can take (dashboard, `wrangler secret 
 - Agents only know what you write in the brief.
 
 Report to the user briefly, in the language they write in: what changed, the PR link, the check results, open questions.
+
+## End-of-turn status line
+
+Whenever you stop (done, waiting on the user, blocked, interrupted), the report says where the work stands and the LAST LINE of the final message is exactly:
+
+`🟧 Status: <one word>. Next: <short next step>.`
+
+Examples: `🟧 Status: Finished. Next: Nothing in this task.` / `🟧 Status: Stopped. Next: Decide if we can start point C or D.` / `🟧 Status: Finished. Next: Continue in fresh session.` / `🟧 Status: Interrupted. Next: Say continue to restore the process.` / `🟧 Status: Working. Next: Wait for the staging deploy of PR 123.`
+
+The line is yours, not a suggestion from the app: name the real next step, never a guess such as "check the release PR". Before it, for work tracked on GitHub, say in a few lines which issue (link) you are on, the stage (grill, spec, tickets, implement, review, merge, post-deploy), what is done (tickets closed, boxes ticked), what remains and what blocks it. Waiting on a background watch or a deploy is `Working`, not `Stopped`: `Stopped` only when a decision or step of the user's is needed, and the line says which.
+
+Once the spec is written and split into tickets, the whole implementation is autonomous (Run to the end): after each merge tick every box that is verifiably done and close the finished ticket, then the spec, as in Progress bookkeeping. A turn must not end with a ticket whose work is merged and boxes unticked or open.
