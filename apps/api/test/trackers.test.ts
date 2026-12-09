@@ -513,6 +513,13 @@ describe('deleting a category', () => {
     expect(renamed.status).toBe(200);
     expect(renamed.body).toMatchObject({ name: 'Renamed', autoAdd: true, categoryIds: [] });
 
+    const inverted = await alice.json(`/api/trackers/${tracker.id}`, {
+      method: 'PATCH',
+      body: { startDate: '2026-02-01', endDate: '2026-01-01' },
+    });
+    expect(inverted.status).toBe(422);
+    expect(inverted.body).toMatchObject({ error: 'start_after_end' });
+
     const again = await alice.json(`/api/trackers/${tracker.id}`, { method: 'PATCH', body: { autoAdd: true } });
     expect(again.status).toBe(422);
     expect(again.body).toMatchObject({ error: 'tracker_needs_category' });

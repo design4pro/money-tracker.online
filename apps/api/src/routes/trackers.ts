@@ -295,9 +295,9 @@ export const trackersRoute = new Hono<AppEnv>()
       };
       // A tracker whose categories were deleted under it stays editable: the category rule is checked only when this
       // request changes it.
-      const problem = trackerProblem(merged);
       const changesRule = body.autoAdd !== undefined || body.categoryIds !== undefined;
-      if (problem && (problem !== 'tracker_needs_category' || changesRule)) throw new Refusal({ error: problem });
+      const problem = trackerProblem(changesRule ? merged : { ...merged, autoAdd: false });
+      if (problem) throw new Refusal({ error: problem });
       if (body.limit) await requireCurrency(db, body.limit.currencyCode);
       const categoryIds = body.categoryIds ? await requireCategories(db, userId, body.categoryIds) : null;
 
