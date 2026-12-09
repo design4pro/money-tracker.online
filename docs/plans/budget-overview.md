@@ -29,7 +29,7 @@ them (DS1).
 - **Notes.** A month note per user and month; a line note per line and month. Trimmed, at most 1000 characters;
   `null` or blank deletes it. Copy previous month copies no notes.
 - **Pace** (ported). `funded = max(0, totals.carriedIn) + max(0, totals.assigned)`; `spentShare = max(0, totals.spent) /
-  funded`, `null` when funded is 0. Day `d` of `n` counts today (UTC) as elapsed, clamped to the month. For the
+  funded`; when funded is 0 it is 100% if anything was spent (upstream) and `null` only when nothing was. Day `d` of `n` counts today (UTC) as elapsed, clamped to the month. For the
   current month only, each funded line's expected share is the **median** over the previous 3 months in which the line
   had net spending above 0 of (spent through day `ceil(d/n × days of that month)` ÷ that month's spending), clamped
   to 0..1, when at least 2 such months exist; otherwise `d/n`. The month's expected share is the funding-weighted mean
@@ -106,7 +106,7 @@ them (DS1).
   the overview's Left equals the table's total Left; save a month note and a line note (badge appears, survives
   reload); **DS1**: a line "Health & fitness" with a carry badge and a note at 375 and 1280 is not truncated
   (`scrollWidth <= clientWidth`) and its badges sit below it; a 120-character name truncates with its `title` while
-  its badges stay whole; light and dark, axe (`a11y.spec.ts` covers `/budget`).
+  its badges stay whole; light and dark, axe (`budget.spec.ts` runs axe on `/budget`).
 
 No outside dependency is added, so there are no refused, failed or hang cases. Before each PR, besides `pnpm check`:
 PR 1 none; PR 2 `pnpm e2e:web budget.spec.ts a11y.spec.ts dashboard-customize.spec.ts` and
