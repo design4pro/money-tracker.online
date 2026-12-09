@@ -122,7 +122,8 @@ export const categoriesRoute = new Hono<AppEnv>()
       );
     }
 
-    // One batch: the transactions and the templates move and the category goes away together, or none of it happens.
+    // One batch: the transactions, the templates and the trackers move and the category goes away together, or none
+    // of it happens. A tracker that follows the category follows the replacement before the cascade drops the old row.
     await c.env.DB.batch([
       c.env.DB.prepare('UPDATE transaction_templates SET category_id = ? WHERE user_id = ? AND category_id = ?').bind(
         replacement?.id ?? null,
@@ -134,6 +135,15 @@ export const categoriesRoute = new Hono<AppEnv>()
         userId,
         existing.id,
       ),
+      ...(replacement
+        ? [
+            c.env.DB.prepare(
+              `INSERT OR IGNORE INTO tracker_categories (tracker_id, category_id)
+               SELECT tc.tracker_id, ? FROM tracker_categories tc JOIN trackers k ON k.id = tc.tracker_id
+               WHERE k.user_id = ? AND tc.category_id = ?`,
+            ).bind(replacement.id, userId, existing.id),
+          ]
+        : []),
       c.env.DB.prepare('DELETE FROM categories WHERE id = ? AND user_id = ?').bind(existing.id, userId),
     ]);
     return c.body(null, 204);

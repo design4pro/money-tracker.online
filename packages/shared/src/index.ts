@@ -100,7 +100,8 @@ export interface TrackerDto {
   over: boolean;
   /** The limit's currency differs from the base currency and no stored rate converts it. */
   rateMissing: boolean;
-  baseCurrencyCode: string;
+  /** Null while the user has no base currency; the limit then counts as entered. */
+  baseCurrencyCode: string | null;
 }
 
 export interface TagDto {
