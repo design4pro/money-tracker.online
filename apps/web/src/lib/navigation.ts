@@ -28,6 +28,12 @@ export const PLANNING_LINKS: (NavLink & { icon: LucideIcon })[] = [
   { to: '/recurring', label: 'Recurring', icon: Repeat },
 ];
 
+/** The pages of the Transactions section, as its section nav names them. */
+export const TRANSACTIONS_LINKS: NavLink[] = [
+  { to: '/transactions', label: 'Transactions' },
+  { to: '/transaction-groups', label: 'Groups' },
+];
+
 /** The sidebar's main navigation and the bottom bar, in that order. */
 export const MAIN_NAV: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -52,12 +58,14 @@ export const SETTINGS_ICON = Settings;
 /** Every destination once, for the command palette ("Go to …"). */
 export const PAGE_LINKS: NavLink[] = [
   ...MAIN_NAV.flatMap((item) => item.children ?? [item]).map(({ to, label }) => ({ to, label })),
+  ...TRANSACTIONS_LINKS.slice(1),
   ...SETTINGS_LINKS.map(({ to, label }) => ({ to, label: to === '/settings' ? 'Settings' : label })),
 ];
 
-/** `to` is the current page or a page below it. `/settings` matches itself only, since its sub-pages have links of their own. */
+/** `to` is the current page or a page below it. `/settings` matches itself only, since its sub-pages have links of their own. `/transactions` is also current on the groups page, its section's second page. */
 export function isPathActive(to: string, pathname: string): boolean {
   if (pathname === to) return true;
+  if (to === '/transactions' && isTransactionGroupsPath(pathname)) return true;
   return to !== '/settings' && pathname.startsWith(`${to}/`);
 }
 
@@ -67,4 +75,8 @@ export function isPlanningPath(pathname: string): boolean {
 
 export function isSettingsPath(pathname: string): boolean {
   return pathname === '/settings' || pathname.startsWith('/settings/');
+}
+
+export function isTransactionGroupsPath(pathname: string): boolean {
+  return pathname === '/transaction-groups' || pathname.startsWith('/transaction-groups/');
 }

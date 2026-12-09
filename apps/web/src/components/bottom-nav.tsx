@@ -1,5 +1,5 @@
 import { Link, useRouterState } from '@tanstack/react-router';
-import { isPathActive, isPlanningPath, MAIN_NAV } from '~/lib/navigation';
+import { isPathActive, isPlanningPath, isTransactionGroupsPath, MAIN_NAV } from '~/lib/navigation';
 import { cn } from '~/lib/utils';
 
 /**
@@ -22,8 +22,11 @@ export function BottomNav() {
             key={label}
             to={to}
             // A section's link is current on every page of the section. The router still marks `aria-current="page"`
-            // on its own page (Budget).
-            aria-current={section && current ? 'true' : undefined}
+            // on its own page (Budget). Transactions is also current on the groups page, which the router does not
+            // count as its own.
+            aria-current={
+              (section || (to === '/transactions' && isTransactionGroupsPath(pathname))) && current ? 'true' : undefined
+            }
             className={cn(
               'flex min-h-12 flex-auto flex-col items-center justify-center gap-0.5 text-xs whitespace-nowrap [&_svg]:size-5',
               current && 'font-semibold text-brand',

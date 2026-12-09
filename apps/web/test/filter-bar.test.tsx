@@ -53,6 +53,21 @@ describe('TransactionFilterBar', () => {
     });
   });
 
+  it('keeps the group the list is scoped to when other filters are applied', async () => {
+    const onApply = vi.fn();
+    render(
+      <TransactionFilterBar
+        accounts={accounts}
+        categories={categories}
+        filters={{ groupId: 'g1' }}
+        onApply={onApply}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText('Search notes'), 'coffee');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ q: 'coffee', groupId: 'g1' }));
+  });
+
   it('shows the category path and resets to no filters', async () => {
     const onApply = vi.fn();
     render(

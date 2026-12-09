@@ -35,6 +35,7 @@ import { groupAccounts, shownAccountIds } from '~/lib/account-groups';
 import {
   isPathActive,
   isPlanningPath,
+  isTransactionGroupsPath,
   isSettingsPath,
   MAIN_NAV,
   SETTINGS_ICON as SettingsIcon,
@@ -236,7 +237,11 @@ export function MainNav({
                     <Link
                       to={item.to}
                       activeOptions={section ? { exact: true } : undefined}
-                      aria-current={section ? 'true' : undefined}
+                      aria-current={
+                        section || (item.to === '/transactions' && isTransactionGroupsPath(pathname))
+                          ? 'true'
+                          : undefined
+                      }
                     >
                       <item.icon aria-hidden="true" />
                       {item.label}

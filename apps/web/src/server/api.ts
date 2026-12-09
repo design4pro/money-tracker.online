@@ -22,6 +22,7 @@ import type {
   TagDto,
   ListSummary,
   TransactionFilters,
+  TransactionGroupDto,
   TransactionPageDto,
 } from '@mt/shared';
 import type { FireDto } from '@mt/shared/fire';
@@ -188,3 +189,11 @@ export const getTransactionSummaryFn = createServerFn({ method: 'GET' })
     const { data } = await apiGet<ListSummary>(`/api/transactions/summary?${transactionSummaryQuery(filters)}`);
     return data ?? null;
   });
+
+/** Every transaction group, newest first; `null` when they cannot be read, which is not the same as having none. */
+export const listTransactionGroupsFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<TransactionGroupDto[] | null> => {
+    const { data } = await apiGet<TransactionGroupDto[]>('/api/transaction-groups');
+    return data;
+  },
+);

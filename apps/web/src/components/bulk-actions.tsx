@@ -1,13 +1,16 @@
 import { useId, useState } from 'react';
+import { AddToGroupDialog } from '~/components/add-to-group-dialog';
 import { FormError } from '~/components/form-error';
+import { ConfirmDialog } from '~/components/row-actions';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
-import { apiSend } from '~/lib/api-client';
+import { ApiError, apiSend } from '~/lib/api-client';
+import { groupRefusalMessage } from '~/lib/transaction-groups';
 import { linkRefusal } from '~/lib/transfers';
 
 import { categoryPath, orderTree } from '@mt/shared';
-import type { CategoryDto, TransactionDto } from '@mt/shared';
+import type { CategoryDto, TransactionDto, TransactionGroupDto } from '@mt/shared';
 
 interface BulkResult {
   processed: number;
@@ -21,11 +24,17 @@ interface Props {
   /** The trash offers Restore and Delete permanently; the list offers Trash and Set category. */
   trashed?: boolean;
   categories: CategoryDto[];
+  /** The user's groups, which "Add to group" offers. */
+  groups?: TransactionGroupDto[];
+  /** The group the list is filtered by: only then "Remove from group" is offered. */
+  groupId?: string;
+  /** Called instead of `onDone` when removing the rows deleted their group, so the page can leave its filter. */
+  onDissolved?: () => void | Promise<void>;
   onDone: () => void | Promise<void>;
 }
 
 /** Actions for the rows ticked in the table. Permanent deletion needs a second, explicit confirmation. */
-export function BulkActions({ ids, rows = [], trashed, categories, onDone }: Props) {
+export function BulkActions({ ids, rows = [], trashed, categories, groups = [], groupId, onDissolved, onDone }: Props) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -33,6 +42,8 @@ export function BulkActions({ ids, rows = [], trashed, categories, onDone }: Pro
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [categoryId, setCategoryId] = useState('');
   const [note, setNote] = useState('');
+  const [addingToGroup, setAddingToGroup] = useState(false);
+  const [confirmingDissolve, setConfirmingDissolve] = useState(false);
 
   async function run(path: string, body: Record<string, unknown>) {
     setError(null);
@@ -52,6 +63,30 @@ export function BulkActions({ ids, rows = [], trashed, categories, onDone }: Pro
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /** Takes the ticked rows out of the filtered group; a group left with fewer than 2 rows is deleted after a confirm. */
+  async function removeFromGroup(force = false) {
+    setError(null);
+    setMessage(null);
+    setPending(true);
+    try {
+      const result = await apiSend<{ dissolved?: true }>('POST', `/api/transaction-groups/${groupId}/remove`, {
+        transactionIds: ids,
+        ...(force ? { force: true } : {}),
+      });
+      setConfirmingDissolve(false);
+      await (result.dissolved ? (onDissolved ?? onDone) : onDone)();
+      setMessage(result.dissolved ? 'Group deleted. Its transactions stay.' : 'Removed from the group.');
+    } catch (e) {
+      if (!force && e instanceof ApiError && e.code === 'group_would_dissolve') setConfirmingDissolve(true);
+      else {
+        setConfirmingDissolve(false);
+        setError(groupRefusalMessage(e));
+      }
     } finally {
       setPending(false);
     }
@@ -185,6 +220,14 @@ export function BulkActions({ ids, rows = [], trashed, categories, onDone }: Pro
             >
               Include in statistics
             </Button>
+            <Button variant="outline" size="sm" disabled={pending} onClick={() => setAddingToGroup(true)}>
+              Add to group
+            </Button>
+            {groupId && (
+              <Button variant="outline" size="sm" disabled={pending} onClick={() => void removeFromGroup()}>
+                Remove from group
+              </Button>
+            )}
             <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-trash', {})}>
               Trash selected
             </Button>
@@ -216,6 +259,26 @@ export function BulkActions({ ids, rows = [], trashed, categories, onDone }: Pro
           {message}
         </p>
       )}
+      <AddToGroupDialog
+        open={addingToGroup}
+        onClose={() => setAddingToGroup(false)}
+        ids={ids}
+        groups={groups}
+        onAdded={async (text) => {
+          await onDone();
+          setMessage(text);
+        }}
+      />
+      <ConfirmDialog
+        open={confirmingDissolve}
+        title={`Delete group "${groups.find((g) => g.id === groupId)?.name ?? ''}"?`}
+        confirmLabel="Delete group"
+        pending={pending}
+        onCancel={() => setConfirmingDissolve(false)}
+        onConfirm={() => void removeFromGroup(true)}
+      >
+        <p>This leaves fewer than 2 transactions, so the group will be deleted. Its transactions stay.</p>
+      </ConfirmDialog>
     </div>
   );
 }
