@@ -7,6 +7,7 @@ import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Skeleton } from '~/components/ui/skeleton';
+import { useDialogEscape } from '~/hooks/use-dialog-escape';
 import { apiGet } from '~/lib/api-client';
 import { formatDate } from '~/lib/format';
 import { shortenNote } from '~/lib/transfers';
@@ -54,6 +55,7 @@ export function OccurrenceMatchPicker({
   onCloseAutoFocus,
   ...props
 }: Props & { day: string | null; onClose: () => void; onCloseAutoFocus: (event: Event) => void }) {
+  const escape = useDialogEscape(onClose);
   // The last day stays on screen while the dialog fades out.
   const [shown, setShown] = useState(day);
   if (day && day !== shown) setShown(day);
@@ -63,6 +65,7 @@ export function OccurrenceMatchPicker({
       <DialogContent
         className="top-[min(10dvh,6rem)] max-h-[calc(100dvh-min(10dvh,6rem)-1rem)] translate-y-0 grid-cols-[minmax(0,1fr)] content-start sm:max-w-xl"
         onCloseAutoFocus={onCloseAutoFocus}
+        {...escape}
       >
         <DialogTitle className="pr-10 font-heading text-lg font-semibold">Match a transaction</DialogTitle>
         <DialogDescription className="wrap-anywhere">
