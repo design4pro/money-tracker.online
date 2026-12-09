@@ -113,7 +113,7 @@ export function budgetPace({
     ? 'over'
     : spentPercent === null || expectedPercent === null
       ? null
-      : spentPercent - expectedPercent > PACE_TOLERANCE
+      : new Big(spentPercent).minus(expectedPercent).gt(PACE_TOLERANCE)
         ? 'ahead'
         : 'ok';
   return {

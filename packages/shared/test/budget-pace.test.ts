@@ -87,6 +87,27 @@ describe('budgetPace', () => {
     expect(at('651')).toBe('ahead');
   });
 
+  it('compares the gap to the tolerance exactly when the expected percent is not round', () => {
+    const usual = {
+      days: 30,
+      spend: [
+        { day: 1, amount: '504' },
+        { day: 29, amount: '496' },
+      ],
+    };
+    const at = (spent: string) =>
+      budgetPace({
+        lines: [line('a', '1000')],
+        totals: totalsOf('1000', spent),
+        month: '2026-06',
+        today: june(15),
+        history: { a: [usual, usual] },
+      });
+    expect(at('654').expectedPercent).toBe(50.4);
+    expect(at('654').state).toBe('ok'); // 65.4 - 50.4 is exactly 15
+    expect(at('655').state).toBe('ahead');
+  });
+
   it('over when nothing remains, whatever the share', () => {
     const pace = budgetPace({
       lines: [line('a', '100')],
