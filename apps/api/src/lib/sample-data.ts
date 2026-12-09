@@ -1,7 +1,14 @@
 import Big from 'big.js';
 
 import { DEFAULT_CATEGORIES } from '@mt/db';
-import { nextOccurrenceAfter, type RecurrenceUnit } from '@mt/shared';
+import {
+  descendantIds,
+  nextOccurrenceAfter,
+  trackerFigures,
+  trackerMemberRows,
+  type RecurrenceUnit,
+  type TrackerMember,
+} from '@mt/shared';
 
 import type { ParsedBackup } from './restore';
 
@@ -600,6 +607,35 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     });
   }
 
+  // A weekend trip, bought in two currencies; a hand-picked tracker holds exactly these rows.
+  const trip = 'Kraków: ';
+  const tripDay = (back: number) => addDays(today, -back);
+  if (cash.balance.lt(150)) await transfer(checking, cash, tripDay(10), 'to', '200.00', 'Cash for Kraków');
+  await post({
+    account: card,
+    type: 'expense',
+    amount: '180.00',
+    day: tripDay(9),
+    category: 'Housing',
+    payee: 'Hotel Lido',
+    note: `${trip}hotel`,
+    paymentType: 'creditCard',
+    tags: ['Vacation'],
+  });
+  await post({
+    account: card,
+    type: 'expense',
+    amount: '95.00',
+    day: tripDay(9),
+    category: 'Transport',
+    payee: 'AirSky',
+    note: `${trip}flight`,
+    paymentType: 'creditCard',
+    tags: ['Vacation'],
+  });
+  await spend(cash, tripDay(8), 'Shopping', 'Local Bazaar', 6000, { note: `${trip}souvenirs`, paymentType: 'cash' });
+  await spend(cash, tripDay(7), 'Transport', 'City Transit', 2400, { note: `${trip}tram tickets`, paymentType: 'cash' });
+
   // Budget: one line per everyday category, assigned for the last two years and the month ahead.
   const groupIds = { Everyday: newId(), Life: newId() };
   for (const [name, id] of Object.entries(groupIds)) add('budgetLineGroups', { id, name });
@@ -638,6 +674,64 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
   goal('New laptop', 'USD', '4500.00', 6, { sharePercent: '10.00' });
   goal('Holiday in Italy', 'EUR', '6000.00', 9, { sharePercent: '20.00' });
 
+  // Trackers: two auto-add ones over the last 30 days, with limits worked out from what they hold so the first sits
+  // near 70% and the second is over, and the trip picked by hand.
+  const categoryNodes = (tables.get('categories') ?? []).map((c) => ({
+    id: c.id as string,
+    parentId: c.parentId as string | null,
+    type: c.type as 'custom' | 'internal',
+  }));
+  const trackerStart = addDays(today, -29);
+  const spentOver = (categoryName: string): Big => {
+    const followed = new Set([cat(categoryName), ...descendantIds(cat(categoryName), categoryNodes)]);
+    const members: TrackerMember[] = [];
+    for (const tx of tables.get('transactions') ?? []) {
+      const day = dayOf(tx.time as Date);
+      if (tx.transferId || tx.isPlanned || tx.excludeFromStats || day < trackerStart || day > today) continue;
+      const parts = (tables.get('transactionSplits') ?? [])
+        .filter((p) => p.transactionId === tx.id)
+        .map((p) => ({ categoryId: p.categoryId as string | null, amount: p.amount as string }));
+      const matches = followed.has(tx.categoryId as string) || parts.some((p) => p.categoryId && followed.has(p.categoryId));
+      if (!matches) continue;
+      members.push({
+        type: tx.type as 'income' | 'expense',
+        amount: tx.amount as string,
+        refAmount: tx.refAmount as string,
+        handPicked: false,
+        splits: parts,
+      });
+    }
+    return new Big(
+      trackerFigures({ rows: trackerMemberRows(members, followed), limit: null, rate: null }).spent,
+    );
+  };
+  const trackerTime = noon(today);
+  const tracker = (name: string, autoAdd: boolean, extra: Row) => {
+    const id = newId();
+    const createdAt = new Date(trackerTime.getTime() + (tables.get('trackers')?.length ?? 0) * 60_000);
+    add('trackers', { id, name, autoAdd, startDate: null, endDate: null, limitAmount: null, limitCurrencyCode: null, archivedAt: null, createdAt, updatedAt: createdAt, ...extra });
+    return id;
+  };
+  const window = { startDate: trackerStart, endDate: today, limitCurrencyCode: SAMPLE_BASE_CURRENCY };
+  const groceriesSpent = spentOver('Groceries');
+  const groceries = tracker('Groceries', true, {
+    ...window,
+    limitAmount: groceriesSpent.div(0.7).round(0, Big.roundUp).toFixed(),
+  });
+  add('trackerCategories', { trackerId: groceries, categoryId: cat('Groceries') });
+  const belowSpend = spentOver('Restaurants').times(0.8).round(0, Big.roundDown);
+  const eatingOut = tracker('Eating out', true, {
+    ...window,
+    limitAmount: (belowSpend.lt(1) ? new Big(1) : belowSpend).toFixed(),
+  });
+  add('trackerCategories', { trackerId: eatingOut, categoryId: cat('Restaurants') });
+  const weekend = tracker('Weekend in Kraków', false, {});
+  for (const tx of tables.get('transactions') ?? []) {
+    if (typeof tx.note === 'string' && tx.note.startsWith(trip)) {
+      add('trackerTransactions', { trackerId: weekend, transactionId: tx.id, excluded: false });
+    }
+  }
+
   for (const { account, row } of accountRows) {
     row.currentBalance = account.balance.toFixed();
     row.refCurrentBalance = account.refBalance.toFixed();
@@ -670,6 +764,9 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     'transactions',
     'transactionTags',
     'transactionSplits',
+    'trackers',
+    'trackerCategories',
+    'trackerTransactions',
     'budgetLineGroups',
     'budgetLines',
     'budgetLineCategories',
