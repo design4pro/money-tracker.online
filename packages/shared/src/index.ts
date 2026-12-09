@@ -74,6 +74,36 @@ export interface TransactionGroupDto {
   summary: ListSummary;
 }
 
+/** A tracker with the figures of its members, in the base currency. */
+export interface TrackerDto {
+  id: string;
+  name: string;
+  autoAdd: boolean;
+  categoryIds: string[];
+  /** `YYYY-MM-DD`, UTC days, both ends inclusive; null is open. */
+  startDate: string | null;
+  endDate: string | null;
+  /** In its own currency; converted at the latest rate for `usedPercent` and `left`. */
+  limit: { amount: string; currencyCode: string } | null;
+  archived: boolean;
+  /** Members outside the trash: what `/transactions?trackerId=` lists. */
+  count: number;
+  /** Decimal strings in the base currency over the counted members (no planned, excluded or transfer rows). */
+  expenses: string;
+  income: string;
+  /** Expenses minus income; negative when income is larger. */
+  spent: string;
+  /** Spent as a percentage of the limit, half up to one decimal; null without a limit or a rate. */
+  usedPercent: number | null;
+  /** The converted limit minus spent (not below 0), signed; null without a limit or a rate. */
+  left: string | null;
+  over: boolean;
+  /** The limit's currency differs from the base currency and no stored rate converts it. */
+  rateMissing: boolean;
+  /** Null while the user has no base currency; the limit then counts as entered. */
+  baseCurrencyCode: string | null;
+}
+
 export interface TagDto {
   id: string;
   name: string;
@@ -355,3 +385,4 @@ export interface TransactionTemplateDto {
   createdAt: string;
   updatedAt: string;
 }
+export * from './trackers';

@@ -30,6 +30,9 @@ const TABLES = [
   { key: 'transactionSplits', table: schema.transactionSplits },
   { key: 'transactionGroups', table: schema.transactionGroups },
   { key: 'transactionGroupItems', table: schema.transactionGroupItems },
+  { key: 'trackers', table: schema.trackers },
+  { key: 'trackerCategories', table: schema.trackerCategories },
+  { key: 'trackerTransactions', table: schema.trackerTransactions },
   { key: 'transactionTemplates', table: schema.transactionTemplates },
   { key: 'transactionTemplateTags', table: schema.transactionTemplateTags },
   // Automations name their categories, tags, payees and accounts by id in JSON, so no foreign key orders them.
@@ -127,6 +130,28 @@ function dropOrphanGroupItems(tables: ParsedBackup['tables']): ParsedBackup['tab
   return tables.map((table) => (table.key === 'transactionGroupItems' ? { ...table, rows: items } : table));
 }
 
+/** Drops tracker categories and links whose tracker, category or transaction the backup does not have. */
+function dropOrphanTrackerLinks(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
+  const idsOf = (key: (typeof TABLES)[number]['key']) => new Set(rowsOf(key).map((row) => row.id));
+  const trackers = idsOf('trackers');
+  const categories = idsOf('categories');
+  const transactions = idsOf('transactions');
+  const kept = {
+    trackerCategories: rowsOf('trackerCategories').filter(
+      (row) => trackers.has(row.trackerId) && categories.has(row.categoryId),
+    ),
+    trackerTransactions: rowsOf('trackerTransactions').filter(
+      (row) => trackers.has(row.trackerId) && transactions.has(row.transactionId),
+    ),
+  };
+  return tables.map((table) =>
+    table.key === 'trackerCategories' || table.key === 'trackerTransactions'
+      ? { ...table, rows: kept[table.key] }
+      : table,
+  );
+}
+
 const pausedReasonSchema = z.strictObject({
   kind: z.literal('missing_reference'),
   refType: z.enum(AUTOMATION_REF_TYPES),
@@ -192,13 +217,15 @@ export function parseBackup(backup: unknown): ParsedBackup {
   }
   return {
     settings: reviveSettings(data.settings),
-    tables: cleanAutomations(
-      dropOrphanGroupItems(
-        clearUnknownMarks(
-          lists.map(({ key, table, rows }) => ({
-            key,
-            rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
-          })),
+    tables: dropOrphanTrackerLinks(
+      cleanAutomations(
+        dropOrphanGroupItems(
+          clearUnknownMarks(
+            lists.map(({ key, table, rows }) => ({
+              key,
+              rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
+            })),
+          ),
         ),
       ),
     ),

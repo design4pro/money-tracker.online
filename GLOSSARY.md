@@ -139,6 +139,30 @@ How much of a month's funding is spent against how much is usually spent by toda
 plus the positive assigned; "usually" is the median share of previous months' spending made by the same day, falling
 back to time elapsed in the month.
 
+## Trackers
+
+**Tracker**:
+Watches spending over an optional date range (UTC days, both ends inclusive) and optionally against a limit in its own
+currency, converted to the base currency at the latest rate when shown. It is either auto-add or holds hand-picked
+transactions, stores no transaction money and never changes a balance. Archived trackers keep their figures.
+_Avoid_: Budget, spending limit
+
+**Auto-add**:
+A tracker mode: every transaction in the tracker's categories, or in one of their subcategories, whose day is inside
+the range is a member, worked out on every read. A split transaction counts only its parts in those categories.
+Removing a member stores an exclusion so auto-add never brings it back; adding it again clears it. Transfer legs never
+auto-add.
+
+**Hand-picked**:
+A transaction the user added to a tracker from the transactions list. The date range does not apply and it counts
+whole, once, whatever its category. A hand-picked income lowers the tracker's spent amount.
+_Avoid_: Manual
+
+**Used (share)**:
+Spent (expenses minus income of the tracker's members, never below 0) as a percentage of the limit, rounded half up to
+one decimal. Above 100% the tracker is over its limit and Left is negative. Without a limit there is no share.
+_Avoid_: Progress, utilization
+
 ## Recurring payments
 
 **Recurring payment**:

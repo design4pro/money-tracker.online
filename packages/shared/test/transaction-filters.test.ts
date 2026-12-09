@@ -13,6 +13,11 @@ describe('transactionQuery', () => {
     expect(query.get('to')).toBe('2026-01-31T23:59:59.999Z');
   });
 
+  it('carries the tracker filter into the list and the summary query', () => {
+    expect(transactionQuery({ trackerId: 't1' }).get('trackerId')).toBe('t1');
+    expect(transactionSummaryQuery({ trackerId: 't1' }).get('trackerId')).toBe('t1');
+  });
+
   it('keeps full timestamps and carries the cursor and the planned flag', () => {
     const query = transactionQuery(
       { from: '2026-01-01T10:00:00.000Z', isPlanned: false, trashed: true },

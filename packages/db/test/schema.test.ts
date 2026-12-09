@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import migration0021 from '../migrations/0021_eager_siren.sql?raw';
 import { normalizeMoney } from '../src/money';
 import * as schema from '../src/schema';
 
@@ -15,6 +16,7 @@ beforeEach(async () => {
     env.DB.prepare('DELETE FROM budget_lines'),
     env.DB.prepare('DELETE FROM budget_line_groups'),
     env.DB.prepare('DELETE FROM transaction_groups'),
+    env.DB.prepare('DELETE FROM trackers'),
     env.DB.prepare('DELETE FROM transaction_templates'),
     env.DB.prepare('DELETE FROM transaction_automations'),
     env.DB.prepare('DELETE FROM tags'),
@@ -241,6 +243,69 @@ describe('transaction groups', () => {
 
     await db.delete(schema.transactionGroups).where(eq(schema.transactionGroups.id, group.id));
     expect(await itemCount()).toBe(0);
+  });
+});
+
+describe('trackers', () => {
+  it('ships a migration that only creates tables and indexes, so it keeps every existing row', () => {
+    const statements = migration0021
+      .split('--> statement-breakpoint')
+      .map((statement) => statement.trim())
+      .filter(Boolean);
+    expect(statements.length).toBeGreaterThan(0);
+    for (const statement of statements) expect(statement).toMatch(/^CREATE (TABLE|INDEX|UNIQUE INDEX) /);
+  });
+
+  async function seed() {
+    const account = await createAccount();
+    const [category] = await db
+      .insert(schema.categories)
+      .values({ userId: 'u1', name: 'Food', color: '#112233' })
+      .returning();
+    const base = {
+      userId: 'u1',
+      accountId: account.id,
+      currencyCode: 'USD',
+      amount: '1',
+      refAmount: '1',
+      type: 'expense' as const,
+      time: new Date('2026-01-02T03:04:05.678Z'),
+    };
+    const [tx] = await db.insert(schema.transactions).values(base).returning();
+    const [tracker] = await db
+      .insert(schema.trackers)
+      .values({ userId: 'u1', name: 'Groceries', autoAdd: true, limitAmount: '100', limitCurrencyCode: 'USD' })
+      .returning();
+    await db.insert(schema.trackerCategories).values({ trackerId: tracker!.id, categoryId: category!.id });
+    await db.insert(schema.trackerTransactions).values({ trackerId: tracker!.id, transactionId: tx!.id });
+    return { tx: tx!, tracker: tracker!, category: category! };
+  }
+  const links = async () => ({
+    categories: (await db.select().from(schema.trackerCategories)).length,
+    transactions: (await db.select().from(schema.trackerTransactions)).length,
+  });
+
+  it('stores a tracker with its defaults', async () => {
+    const { tracker } = await seed();
+    expect(tracker).toMatchObject({ autoAdd: true, startDate: null, endDate: null, archivedAt: null });
+    const [link] = await db.select().from(schema.trackerTransactions);
+    expect(link!.excluded).toBe(false);
+  });
+
+  it('drops its links and categories with the tracker, and keeps the transaction', async () => {
+    const { tx, tracker } = await seed();
+    await db.delete(schema.trackers).where(eq(schema.trackers.id, tracker.id));
+    expect(await links()).toEqual({ categories: 0, transactions: 0 });
+    expect(await db.select().from(schema.transactions).where(eq(schema.transactions.id, tx.id))).toHaveLength(1);
+  });
+
+  it('drops the link of a deleted transaction and the rule of a deleted category', async () => {
+    const { tx, category, tracker } = await seed();
+    await db.delete(schema.transactions).where(eq(schema.transactions.id, tx.id));
+    expect(await links()).toEqual({ categories: 1, transactions: 0 });
+    await db.delete(schema.categories).where(eq(schema.categories.id, category.id));
+    expect(await links()).toEqual({ categories: 0, transactions: 0 });
+    expect(await db.select().from(schema.trackers).where(eq(schema.trackers.id, tracker.id))).toHaveLength(1);
   });
 });
 

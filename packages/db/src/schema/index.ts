@@ -16,3 +16,4 @@ export * from './demo';
 export * from './transaction-groups';
 export * from './transaction-automations';
 export * from './transaction-templates';
+export * from './trackers';
