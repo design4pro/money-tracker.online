@@ -83,12 +83,14 @@ user at a fixed day and captures the dashboard at 1280 px and 375 px, light and 
 
 ### End-to-end tests
 
-`E2E_PORT=<port> pnpm -F @mt/web e2e e2e/<name>.spec.ts` runs Playwright against its own `vite dev` on `<port>` (it
-migrates the local D1 first); leave out the spec paths to run the whole suite. Install the browser once with
-`pnpm -F @mt/web exec playwright install chromium`, or point `PLAYWRIGHT_CHROMIUM_PATH` at an existing Chromium.
+`pnpm e2e:web e2e/<name>.spec.ts` runs Playwright against its own `vite dev` on a free port it takes for the worktree (it
+migrates the local D1 first); leave out the spec paths to run the whole suite, and add Playwright options such as
+`--workers=2`. `pnpm e2e:site` does the same for the site, and `pnpm e2e:web:burn-in <spec...>` repeats each spec 5 times
+without retries, as CI's burn-in job does. `pnpm setup:worktree` in a fresh worktree installs the dependencies, copies
+`.dev.vars` and installs the browser (`pnpm -F @mt/web exec playwright install chromium`); or point `PLAYWRIGHT_CHROMIUM_PATH` at an existing Chromium.
 Needs `apps/api/.dev.vars` (see above) with `http://localhost:<port>` in `TRUSTED_ORIGINS`, or sign-in fails with
-"Invalid origin". `node .claude/skills/dev-port/dev-port.mjs <role>` prints a free port and adds it there, copying
-`.dev.vars` from the example first when it is missing.
+"Invalid origin". The e2e scripts get the port from `pnpm -s dev:port <role>`, which prints a free port and adds it there,
+copying `.dev.vars` from the example first when it is missing; run it yourself for `vite dev`.
 
 Outside CI the Playwright config refuses to start without `E2E_PORT`, on 5173 or 4321 (the dev servers' ports), or from
 the main checkout rather than a git worktree (`E2E_ALLOW_MAIN_CHECKOUT=1` overrides that). In CI (`CI` set to anything
@@ -304,7 +306,7 @@ Astro 7 with the Cloudflare adapter and React components copied from shadcn/ui (
 
 ```sh
 pnpm -F @mt/site dev
-E2E_PORT=<port> pnpm -F @mt/site e2e e2e/<name>.spec.ts   # Playwright with axe (WCAG 2.2 AA, light and dark)
+pnpm e2e:site e2e/<name>.spec.ts   # Playwright with axe (WCAG 2.2 AA, light and dark)
 ```
 
 The demo section, the "View live demo" buttons and the footer's "Live demo" link are built only with `PUBLIC_DEMO_ENABLED=true` (off by default). The link goes to the production app's `/demo`, which works while the production API has `DEMO_ENABLED` set to `true` (`apps/api/wrangler.jsonc`, the kill switch of `POST /api/demo`). To show the link, set the repository variable `SITE_DEMO_ENABLED` to `true` and run the production deploy again; when the API's demo is switched off, switch the link off the same way. Staging stays off, because the staging site links to the production app. `pnpm -F @mt/site e2e` tests both builds.

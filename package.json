@@ -6,11 +6,16 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "e2e:web": "node scripts/e2e.mjs web",
+    "e2e:site": "node scripts/e2e.mjs site",
+    "e2e:web:burn-in": "node scripts/e2e.mjs web --burn-in",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --disable-nested-config",
     "test:ci": "node --test scripts/ci/*.test.mjs",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:ci"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:ci",
+    "setup:worktree": "node scripts/setup-worktree.mjs",
+    "dev:port": "node .claude/skills/dev-port/dev-port.mjs"
   },
   "devDependencies": {
     "oxfmt": "latest",
