@@ -136,7 +136,7 @@ is never the only carrier. Names are the last text to truncate (DS1).
   the transactions; push it over → the three texts, not only colour; hand-pick from `/transactions` with "Add to
   tracker", the chip and list show them, "Remove from tracker" survives reload; filters; **DS1**: a 120-character
   name truncates with its `title` while its badges stay whole, "Eating out" with both badges is whole at 375 and
-  1280; sidebar and bottom bar; light and dark, axe (add `/trackers` to `a11y.spec.ts`).
+  1280; sidebar and bottom bar; light and dark, axe (in `apps/web/e2e/trackers.spec.ts`, not `a11y.spec.ts`: CI burn-in repeats changed specs 5x within 15 minutes).
 
 No outside dependency is added, so there are no refused, failed or hang cases. Before each PR, besides `pnpm check`:
 PR 1 `pnpm e2e:web import-export.spec.ts delete-account.spec.ts sample-data.spec.ts`; PR 2 `pnpm e2e:web
