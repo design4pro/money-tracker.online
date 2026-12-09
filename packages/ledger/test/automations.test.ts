@@ -86,7 +86,11 @@ describe('conditions', () => {
   });
 
   it('compares an amount exactly, inclusive at both bounds', () => {
-    const amount = (operator: 'gte' | 'lte' | 'between' | 'equals', min?: string, max?: string): AutomationCondition => ({
+    const amount = (
+      operator: 'gte' | 'lte' | 'between' | 'equals',
+      min?: string,
+      max?: string,
+    ): AutomationCondition => ({
       field: 'amount',
       operator,
       value: { ...(min !== undefined && { min }), ...(max !== undefined && { max }) },
@@ -196,9 +200,9 @@ describe('actions', () => {
     const note = apply([{ type: 'set_note', mode: 'append', value: 'b'.repeat(100) }], row({ note: long })).row.note!;
     expect(note).toHaveLength(2048);
     expect(note.endsWith('b'.repeat(7))).toBe(true);
-    expect(apply([{ type: 'set_note', mode: 'prepend', value: 'b'.repeat(100) }], row({ note: long })).row.note).toHaveLength(
-      2048,
-    );
+    expect(
+      apply([{ type: 'set_note', mode: 'prepend', value: 'b'.repeat(100) }], row({ note: long })).row.note,
+    ).toHaveLength(2048);
   });
 
   it('excludes a row from statistics, and skips one that is already out', () => {
@@ -229,9 +233,10 @@ describe('which automation wins', () => {
     const a = byNote('a', 'fuel', [setCategory('cat1')], 0);
     const b = byNote('b', 'fuel', [setCategory('cat2')], 1);
     expect(runAutomations(input, [b, a], everything)).toMatchObject({ firedId: 'a', row: { categoryId: 'cat1' } });
-    expect(
-      runAutomations(input, [{ ...a, position: 2 }, b], everything),
-    ).toMatchObject({ firedId: 'b', row: { categoryId: 'cat2' } });
+    expect(runAutomations(input, [{ ...a, position: 2 }, b], everything)).toMatchObject({
+      firedId: 'b',
+      row: { categoryId: 'cat2' },
+    });
   });
 
   it('breaks a tie of positions by id', () => {
@@ -264,7 +269,10 @@ describe('which automation wins', () => {
     const input = row({ note: 'fuel', tagIds: ['tag1'] });
     const first = byNote('a', 'fuel', [{ type: 'add_tags', tagIds: ['tag1'] }], 0);
     const second = byNote('b', 'fuel', [setCategory()], 1);
-    expect(runAutomations(input, [first, second], everything)).toMatchObject({ firedId: 'a', row: { categoryId: null } });
+    expect(runAutomations(input, [first, second], everything)).toMatchObject({
+      firedId: 'a',
+      row: { categoryId: null },
+    });
   });
 
   it('falls through when the row is already excluded', () => {
@@ -298,12 +306,12 @@ describe('a deleted reference', () => {
     expect(pauses(fuel('a', [{ type: 'set_payee', payeeId: 'gone' }], 0))).toEqual([
       { automationId: 'a', refType: 'payee', refId: 'gone' },
     ]);
-    expect(
-      pauses(fuel('a', [setCategory()], 0, [{ field: 'account', operator: 'not_in', value: ['gone'] }])),
-    ).toEqual([{ automationId: 'a', refType: 'account', refId: 'gone' }]);
-    expect(
-      pauses(fuel('a', [setCategory()], 0, [{ field: 'payee', operator: 'not_in', value: ['gone'] }])),
-    ).toEqual([{ automationId: 'a', refType: 'payee', refId: 'gone' }]);
+    expect(pauses(fuel('a', [setCategory()], 0, [{ field: 'account', operator: 'not_in', value: ['gone'] }]))).toEqual([
+      { automationId: 'a', refType: 'account', refId: 'gone' },
+    ]);
+    expect(pauses(fuel('a', [setCategory()], 0, [{ field: 'payee', operator: 'not_in', value: ['gone'] }]))).toEqual([
+      { automationId: 'a', refType: 'payee', refId: 'gone' },
+    ]);
   });
 
   it('leaves an automation that does not match alone, whatever it names', () => {

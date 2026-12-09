@@ -30,6 +30,8 @@ const TABLES = [
   { key: 'transactionGroupItems', table: schema.transactionGroupItems },
   { key: 'transactionTemplates', table: schema.transactionTemplates },
   { key: 'transactionTemplateTags', table: schema.transactionTemplateTags },
+  // Automations name their categories, tags, payees and accounts by id in JSON, so no foreign key orders them.
+  { key: 'transactionAutomations', table: schema.transactionAutomations },
   { key: 'budgetLineGroups', table: schema.budgetLineGroups },
   { key: 'budgetLines', table: schema.budgetLines },
   { key: 'budgetLineCategories', table: schema.budgetLineCategories },

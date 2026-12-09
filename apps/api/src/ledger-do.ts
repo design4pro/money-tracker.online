@@ -190,7 +190,14 @@ export class LedgerDO extends DurableObject<Bindings> {
         automations.exists,
       );
       const { categoryId, payeeId, tagIds, note, excludeFromStats } = run.row;
-      const id = await createTransaction(this.env.DB, { ...write, categoryId, payeeId, tagIds, note, excludeFromStats });
+      const id = await createTransaction(this.env.DB, {
+        ...write,
+        categoryId,
+        payeeId,
+        tagIds,
+        note,
+        excludeFromStats,
+      });
       await settleAutomations(this.env.DB, userId, [run]);
       return id;
     });

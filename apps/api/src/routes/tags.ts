@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { schema } from '@mt/db';
 
 import type { AppEnv } from '../env';
+import { pauseNaming } from '../lib/automations';
 import { getDb } from '../lib/db';
 import { validate } from '../lib/validation';
 
@@ -60,11 +61,18 @@ export const tagsRoute = new Hono<AppEnv>()
   })
   /** Deleting a tag removes it from every transaction (cascade); the transactions stay. */
   .delete('/tags/:id', async (c) => {
-    const deleted = await getDb(c.env.DB)
-      .delete(schema.tags)
-      .where(and(eq(schema.tags.id, c.req.param('id')), eq(schema.tags.userId, c.get('userId'))))
-      .returning({ id: schema.tags.id });
-    return deleted.length ? c.body(null, 204) : c.json({ error: 'NotFoundError' }, 404);
+    const userId = c.get('userId');
+    const [tag] = await getDb(c.env.DB)
+      .select({ id: schema.tags.id, name: schema.tags.name })
+      .from(schema.tags)
+      .where(and(eq(schema.tags.id, c.req.param('id')), eq(schema.tags.userId, userId)));
+    if (!tag) return c.json({ error: 'NotFoundError' }, 404);
+    // The automations that name the tag are paused in the batch that deletes it.
+    await c.env.DB.batch([
+      pauseNaming(c.env.DB, userId, { refType: 'tag', refId: tag.id, label: tag.name }),
+      c.env.DB.prepare('DELETE FROM tags WHERE id = ? AND user_id = ?').bind(tag.id, userId),
+    ]);
+    return c.body(null, 204);
   })
   /** Replaces the tags of a transaction as a whole. */
   .put('/transactions/:id/tags', validate('json', setTagsBody), async (c) => {

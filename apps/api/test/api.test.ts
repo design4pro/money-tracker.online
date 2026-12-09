@@ -3147,6 +3147,17 @@ describe('backup and account deletion', () => {
         tagIds: [tag.id],
       },
     });
+    await client.json('/api/transaction-automations', {
+      body: {
+        name: `Automation ${note}`,
+        conditions: { match: 'all', items: [{ field: 'note', operator: 'contains_any', value: [note] }] },
+        actions: [
+          { type: 'set_category', categoryId: food.id },
+          { type: 'add_tags', tagIds: [tag.id] },
+          { type: 'set_payee', payeeId: shop.id },
+        ],
+      },
+    });
     const budgetGroup = (await client.json('/api/budget/groups', { body: { name: `Group ${note}` } })).body;
     const line = (
       await client.json('/api/budget/lines', {
@@ -3182,6 +3193,10 @@ describe('backup and account deletion', () => {
     expect(data.transactionTags).toHaveLength(1);
     expect(data.transactionTemplates.map((t: any) => [t.name, t.amount])).toEqual([['Template a', '4.5']]);
     expect(data.transactionTemplateTags).toHaveLength(1);
+    expect(data.transactionAutomations.map((a: any) => [a.name, a.position, a.matchCount])).toEqual([
+      ['Automation a', 0, 0],
+    ]);
+    expect(JSON.parse(data.transactionAutomations[0].actions)).toHaveLength(3);
     expect(data.payeeAliases.map((p: any) => p.alias)).toEqual(['s-a']);
     expect(data.budgetLines.map((l: any) => l.name)).toEqual(['Line a']);
     expect(data.budgetAssignments).toHaveLength(1);
@@ -3214,6 +3229,7 @@ describe('backup and account deletion', () => {
       'transaction_splits',
       'tags',
       'transaction_templates',
+      'transaction_automations',
       'payees',
       'payee_aliases',
       'categories',
@@ -3249,6 +3265,7 @@ describe('backup and account deletion', () => {
     expect(backup.data.transactionSplits).toHaveLength(2);
     expect(backup.data.transactionTemplates).toHaveLength(1);
     expect(backup.data.transactionTemplateTags).toHaveLength(1);
+    expect(backup.data.transactionAutomations).toHaveLength(1);
     expect(backup.data.budgetLineGroups).toHaveLength(1);
     expect(backup.data.budgetLines[0].groupId).toBe(backup.data.budgetLineGroups[0].id);
     expect(backup.data.budgetMonthNotes).toHaveLength(1);

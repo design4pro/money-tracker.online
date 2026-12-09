@@ -3,7 +3,14 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import type { AutomationPause, AutomationRule, AutomationRun, ExistingRefs } from '@mt/ledger';
-import { automationActionsSchema, automationConditionsSchema, type AutomationPausedReason } from '@mt/shared';
+import {
+  automationActionsSchema,
+  automationConditionsSchema,
+  type AutomationAction,
+  type AutomationConditions,
+  type AutomationPausedReason,
+  type AutomationRefType,
+} from '@mt/shared';
 
 import type { Db } from './db';
 
@@ -24,8 +31,109 @@ async function existing(
   const rows = await db
     .select({ id: table.id })
     .from(table)
-    .where(and(eq(table.userId, userId), sql`${table.id} IN (SELECT value FROM json_each(${JSON.stringify([...ids])}))`));
+    .where(
+      and(eq(table.userId, userId), sql`${table.id} IN (SELECT value FROM json_each(${JSON.stringify([...ids])}))`),
+    );
   return new Set(rows.map((row) => row.id));
+}
+
+type Body = { conditions: AutomationConditions; actions: readonly AutomationAction[] };
+
+/** The ids that automations name, by what they are. */
+function namedIds(bodies: readonly Body[]) {
+  const named = {
+    category: new Set<string>(),
+    tag: new Set<string>(),
+    payee: new Set<string>(),
+    account: new Set<string>(),
+  };
+  for (const { conditions, actions } of bodies) {
+    for (const item of conditions.items) {
+      if (item.field === 'payee') item.value.forEach((id) => named.payee.add(id));
+      if (item.field === 'account') item.value.forEach((id) => named.account.add(id));
+    }
+    for (const action of actions) {
+      if (action.type === 'set_category') named.category.add(action.categoryId);
+      if (action.type === 'add_tags') action.tagIds.forEach((id) => named.tag.add(id));
+      if (action.type === 'set_payee') named.payee.add(action.payeeId);
+    }
+  }
+  return named;
+}
+
+/**
+ * The first condition or action of a body that names a record the user does not have (deleted, never theirs or
+ * unknown), as the path the editor marks: `conditions.items[2]` or `actions[0]`.
+ */
+export async function staleReference(db: Db, userId: string, body: Body): Promise<string | undefined> {
+  const named = namedIds([body]);
+  const [categories, tags, payees, accounts] = await Promise.all([
+    existing(db, userId, schema.categories, named.category),
+    existing(db, userId, schema.tags, named.tag),
+    existing(db, userId, schema.payees, named.payee),
+    existing(db, userId, schema.accounts, named.account),
+  ]);
+  const itemIndex = body.conditions.items.findIndex(
+    (item) =>
+      (item.field === 'payee' && !item.value.every((id) => payees.has(id))) ||
+      (item.field === 'account' && !item.value.every((id) => accounts.has(id))),
+  );
+  if (itemIndex >= 0) return `conditions.items[${itemIndex}]`;
+  const actionIndex = body.actions.findIndex(
+    (action) =>
+      (action.type === 'set_category' && !categories.has(action.categoryId)) ||
+      (action.type === 'add_tags' && !action.tagIds.every((id) => tags.has(id))) ||
+      (action.type === 'set_payee' && !payees.has(action.payeeId)),
+  );
+  return actionIndex >= 0 ? `actions[${actionIndex}]` : undefined;
+}
+
+/** SQL that holds for an automation (`?2` is the id) whose body names a record of that kind. */
+const NAMING: Record<AutomationRefType, string> = {
+  category: `EXISTS (SELECT 1 FROM json_each(actions) a
+                     WHERE json_extract(a.value, '$.type') = 'set_category' AND json_extract(a.value, '$.categoryId') = ?2)`,
+  tag: `EXISTS (SELECT 1 FROM json_each(actions) a, json_each(a.value, '$.tagIds') t
+                WHERE json_extract(a.value, '$.type') = 'add_tags' AND t.value = ?2)`,
+  payee: `(EXISTS (SELECT 1 FROM json_each(actions) a
+                   WHERE json_extract(a.value, '$.type') = 'set_payee' AND json_extract(a.value, '$.payeeId') = ?2)
+           OR EXISTS (SELECT 1 FROM json_each(conditions, '$.items') i, json_each(i.value, '$.value') v
+                      WHERE json_extract(i.value, '$.field') = 'payee' AND v.value = ?2))`,
+  account: `EXISTS (SELECT 1 FROM json_each(conditions, '$.items') i, json_each(i.value, '$.value') v
+                   WHERE json_extract(i.value, '$.field') = 'account' AND v.value = ?2)`,
+};
+
+/**
+ * Pauses every automation of the user that names the record about to be deleted: it is switched off and told why,
+ * unless it already says why. Meant for the batch that deletes the record, so the two happen together.
+ */
+export function pauseNaming(
+  d1: D1Database,
+  userId: string,
+  ref: { refType: AutomationRefType; refId: string; label: string },
+): D1PreparedStatement {
+  const reason: AutomationPausedReason = { kind: 'missing_reference', ...ref, at: new Date().toISOString() };
+  return d1
+    .prepare(
+      `UPDATE transaction_automations
+       SET is_enabled = 0, paused_reason = COALESCE(paused_reason, ?3), updated_at = unixepoch('subsec') * 1000
+       WHERE user_id = ?1 AND json_valid(conditions) AND json_valid(actions) AND ${NAMING[ref.refType]}`,
+    )
+    .bind(userId, ref.refId, JSON.stringify(reason));
+}
+
+/** Points the automations that set the category `from` at the category `to` instead; for the batch that deletes `from`. */
+export function repointCategory(d1: D1Database, userId: string, from: string, to: string): D1PreparedStatement {
+  return d1
+    .prepare(
+      `UPDATE transaction_automations
+       SET actions = json_set(actions,
+             '$[' || (SELECT a.key FROM json_each(transaction_automations.actions) a
+                      WHERE json_extract(a.value, '$.type') = 'set_category' AND json_extract(a.value, '$.categoryId') = ?2)
+             || '].categoryId', ?3),
+           updated_at = unixepoch('subsec') * 1000
+       WHERE user_id = ?1 AND json_valid(actions) AND ${NAMING.category}`,
+    )
+    .bind(userId, from, to);
 }
 
 /**
@@ -55,18 +163,7 @@ export async function loadAutomations(db: Db, userId: string): Promise<Automatio
   }
   if (rules.length === 0) return null;
 
-  const named = { category: new Set<string>(), tag: new Set<string>(), payee: new Set<string>(), account: new Set<string>() };
-  for (const rule of rules) {
-    for (const item of rule.conditions.items) {
-      if (item.field === 'payee') item.value.forEach((id) => named.payee.add(id));
-      if (item.field === 'account') item.value.forEach((id) => named.account.add(id));
-    }
-    for (const action of rule.actions) {
-      if (action.type === 'set_category') named.category.add(action.categoryId);
-      if (action.type === 'add_tags') action.tagIds.forEach((id) => named.tag.add(id));
-      if (action.type === 'set_payee') named.payee.add(action.payeeId);
-    }
-  }
+  const named = namedIds(rules);
   const [categories, tags, payees, accounts] = await Promise.all([
     existing(db, userId, schema.categories, named.category),
     existing(db, userId, schema.tags, named.tag),

@@ -27,6 +27,7 @@ import { recurringRoute } from './routes/recurring';
 import { spendingByCategoryRoute } from './routes/spending-by-category';
 import { splitsRoute } from './routes/splits';
 import { tagsRoute } from './routes/tags';
+import { transactionAutomationsRoute } from './routes/transaction-automations';
 import { transactionTemplatesRoute } from './routes/transaction-templates';
 import { transactionsRoute } from './routes/transactions';
 
@@ -63,6 +64,7 @@ api.route('/', transactionsRoute);
 api.route('/', ratesRoute);
 api.route('/', tagsRoute);
 api.route('/', groupsRoute);
+api.route('/', transactionAutomationsRoute);
 api.route('/', transactionTemplatesRoute);
 api.route('/', payeesRoute);
 api.route('/', splitsRoute);
