@@ -84,7 +84,7 @@ the behaviour spec only; the code is new. `routes/transaction-templates.ts` star
   user fails, for another user passes; deleting a tag removes its link; deleting a payee nulls `payee_id`.
 - **Steps 2 to 4** `apps/api/test/transaction-templates.test.ts` (workers pool, the main seam): empty list; create and
   read back every field; amount comes back as a decimal string ("10.10" normalizes to "10.1",
-  "0.30000000000000000001" keeps every digit), zero, negative, non-decimal and an amount without an account are 422; every foreign or unknown reference is 404;
+  "0.300000000000000001" (18 fraction digits, the most `normalizeMoney` accepts) keeps every digit and one with 19 is 422), zero, negative, non-decimal and an amount without an account are 422; every foreign or unknown reference is 404;
   archived account 422; partial update keeps untouched fields, `tagIds: []` clears tags, clearing the account while an
   amount is set is 422; name collision 409 on create and rename, own name accepted; another user's template is 404 on
   read, update and delete and absent from their list. **Past transactions:** create a transaction with the template's
@@ -118,7 +118,8 @@ demo and CSV, MCP tools, payment type and original currency fields.
 - **Amount precision** (`door: two-way`, `confidence: low`, `touches: money`): round a template amount to its account
   currency's decimals half-up (upstream) or store it normalized as typed? Recommended: store it as typed, normalized,
   because `POST /transactions` accepts the same string and rounding here would make a template disagree with a
-  transaction typed by hand. Revisit when transactions get currency-decimal rounding.
+  transaction typed by hand. Revisit when transactions get currency-decimal rounding. **User's answer: "Store as typed
+  (Recommended)"**: normalize with big.js, do not round to the account currency's decimals.
 
 ## Decisions accepted automatically
 

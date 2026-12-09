@@ -3132,7 +3132,19 @@ describe('backup and account deletion', () => {
     });
     const tag = (await client.json('/api/tags', { body: { name: `tag ${note}`, color: '#00ff00' } })).body;
     await client.json(`/api/transactions/${tx.id}/tags`, { method: 'PUT', body: { tagIds: [tag.id] } });
-    await client.json('/api/payees', { body: { name: `Shop ${note}`, aliases: [`s-${note}`] } });
+    const shop = (await client.json('/api/payees', { body: { name: `Shop ${note}`, aliases: [`s-${note}`] } })).body;
+    await client.json('/api/transaction-templates', {
+      body: {
+        name: `Template ${note}`,
+        type: 'expense',
+        accountId: account.id,
+        amount: '4.5',
+        categoryId: food.id,
+        payeeId: shop.id,
+        note,
+        tagIds: [tag.id],
+      },
+    });
     const line = (await client.json('/api/budget/lines', { body: { name: `Line ${note}`, categoryIds: [food.id] } }))
       .body;
     await client.json(`/api/budget/lines/${line.id}/assignments/2026-01`, { method: 'PUT', body: { amount: '50' } });
@@ -3160,6 +3172,8 @@ describe('backup and account deletion', () => {
     expect(data.transactions[0].amount).toBe('10');
     expect(data.transactionSplits).toHaveLength(2);
     expect(data.transactionTags).toHaveLength(1);
+    expect(data.transactionTemplates.map((t: any) => [t.name, t.amount])).toEqual([['Template a', '4.5']]);
+    expect(data.transactionTemplateTags).toHaveLength(1);
     expect(data.payeeAliases.map((p: any) => p.alias)).toEqual(['s-a']);
     expect(data.budgetLines.map((l: any) => l.name)).toEqual(['Line a']);
     expect(data.budgetAssignments).toHaveLength(1);
@@ -3191,6 +3205,7 @@ describe('backup and account deletion', () => {
       'transactions',
       'transaction_splits',
       'tags',
+      'transaction_templates',
       'payees',
       'payee_aliases',
       'categories',
@@ -3206,6 +3221,7 @@ describe('backup and account deletion', () => {
     for (const [table, rows] of [
       ['balances', bobs.balances],
       ['transaction_tags', bobs.transactionTags],
+      ['transaction_template_tags', bobs.transactionTemplateTags],
       ['budget_assignments', bobs.budgetAssignments],
       ['goal_accounts', bobs.goalAccounts],
     ] as const) {
@@ -3223,6 +3239,8 @@ describe('backup and account deletion', () => {
     });
     const backup = (await (await alice.request('/api/export/backup.json')).json()) as any;
     expect(backup.data.transactionSplits).toHaveLength(2);
+    expect(backup.data.transactionTemplates).toHaveLength(1);
+    expect(backup.data.transactionTemplateTags).toHaveLength(1);
     expect(backup.data.settings.preferences).toEqual({ watchedCategoryIds: ['c-a'], dashboardLayout });
     await alice.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
 

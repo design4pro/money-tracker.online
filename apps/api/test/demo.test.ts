@@ -613,12 +613,23 @@ describe('demo removal by the LedgerDO alarm', () => {
       env.DB.prepare(
         "INSERT INTO transaction_group_items (transaction_id, group_id) SELECT id, 'demo-group' FROM transactions WHERE user_id = ? LIMIT 2",
       ).bind(userId),
+      env.DB.prepare(
+        "INSERT INTO transaction_templates (id, user_id, name, type, account_id, amount) SELECT 'demo-template', ?1, 'Coffee run', 'expense', id, '4.5' FROM accounts WHERE user_id = ?1 LIMIT 1",
+      ).bind(userId),
+      env.DB.prepare(
+        "INSERT INTO transaction_template_tags (template_id, tag_id) SELECT 'demo-template', id FROM tags WHERE user_id = ? LIMIT 1",
+      ).bind(userId),
     ]);
     const before = await rowCounts();
     expect(before).toMatchObject({ user: 1, session: 1, passkey: 1 });
     expect(before.transactions).toBeGreaterThan(100);
     expect(before.accounts).toBe(4);
-    expect(before).toMatchObject({ transaction_groups: 1, transaction_group_items: 2 });
+    expect(before).toMatchObject({
+      transaction_groups: 1,
+      transaction_group_items: 2,
+      transaction_templates: 1,
+      transaction_template_tags: 1,
+    });
 
     await setExpiry(stub, Date.now() - 1);
     await untilRemoved(stub, userId);

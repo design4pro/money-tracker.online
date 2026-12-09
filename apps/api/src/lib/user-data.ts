@@ -14,20 +14,33 @@ export const BACKUP_VERSION = 1;
  */
 export async function exportUserData(db: Db, userId: string) {
   const s = schema;
-  const [accounts, categories, transactions, splits, payees, aliases, tags, lines, lineCategories, goals, groups] =
-    await Promise.all([
-      db.select().from(s.accounts).where(eq(s.accounts.userId, userId)),
-      db.select().from(s.categories).where(eq(s.categories.userId, userId)),
-      db.select().from(s.transactions).where(eq(s.transactions.userId, userId)),
-      db.select().from(s.transactionSplits).where(eq(s.transactionSplits.userId, userId)),
-      db.select().from(s.payees).where(eq(s.payees.userId, userId)),
-      db.select().from(s.payeeAliases).where(eq(s.payeeAliases.userId, userId)),
-      db.select().from(s.tags).where(eq(s.tags.userId, userId)),
-      db.select().from(s.budgetLines).where(eq(s.budgetLines.userId, userId)),
-      db.select().from(s.budgetLineCategories).where(eq(s.budgetLineCategories.userId, userId)),
-      db.select().from(s.goals).where(eq(s.goals.userId, userId)),
-      db.select().from(s.transactionGroups).where(eq(s.transactionGroups.userId, userId)),
-    ]);
+  const [
+    accounts,
+    categories,
+    transactions,
+    splits,
+    payees,
+    aliases,
+    tags,
+    lines,
+    lineCategories,
+    goals,
+    groups,
+    templates,
+  ] = await Promise.all([
+    db.select().from(s.accounts).where(eq(s.accounts.userId, userId)),
+    db.select().from(s.categories).where(eq(s.categories.userId, userId)),
+    db.select().from(s.transactions).where(eq(s.transactions.userId, userId)),
+    db.select().from(s.transactionSplits).where(eq(s.transactionSplits.userId, userId)),
+    db.select().from(s.payees).where(eq(s.payees.userId, userId)),
+    db.select().from(s.payeeAliases).where(eq(s.payeeAliases.userId, userId)),
+    db.select().from(s.tags).where(eq(s.tags.userId, userId)),
+    db.select().from(s.budgetLines).where(eq(s.budgetLines.userId, userId)),
+    db.select().from(s.budgetLineCategories).where(eq(s.budgetLineCategories.userId, userId)),
+    db.select().from(s.goals).where(eq(s.goals.userId, userId)),
+    db.select().from(s.transactionGroups).where(eq(s.transactionGroups.userId, userId)),
+    db.select().from(s.transactionTemplates).where(eq(s.transactionTemplates.userId, userId)),
+  ]);
   const [recurring, batches, settings, currencies] = await Promise.all([
     db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
     db.select().from(s.importBatches).where(eq(s.importBatches.userId, userId)),
@@ -40,32 +53,37 @@ export async function exportUserData(db: Db, userId: string) {
     for (let i = 0; i < ids.length; i += CHUNK) rows.push(...(await read(ids.slice(i, i + CHUNK))));
     return rows;
   };
-  const [balances, transactionTags, groupItems, assignments, goalAccounts, batchTransactions] = await Promise.all([
-    through(
-      accounts.map((a) => a.id),
-      (ids) => db.select().from(s.balances).where(inArray(s.balances.accountId, ids)),
-    ),
-    through(
-      tags.map((t) => t.id),
-      (ids) => db.select().from(s.transactionTags).where(inArray(s.transactionTags.tagId, ids)),
-    ),
-    through(
-      groups.map((g) => g.id),
-      (ids) => db.select().from(s.transactionGroupItems).where(inArray(s.transactionGroupItems.groupId, ids)),
-    ),
-    through(
-      lines.map((l) => l.id),
-      (ids) => db.select().from(s.budgetAssignments).where(inArray(s.budgetAssignments.lineId, ids)),
-    ),
-    through(
-      goals.map((g) => g.id),
-      (ids) => db.select().from(s.goalAccounts).where(inArray(s.goalAccounts.goalId, ids)),
-    ),
-    through(
-      batches.map((b) => b.id),
-      (ids) => db.select().from(s.importBatchTransactions).where(inArray(s.importBatchTransactions.batchId, ids)),
-    ),
-  ]);
+  const [balances, transactionTags, templateTags, groupItems, assignments, goalAccounts, batchTransactions] =
+    await Promise.all([
+      through(
+        accounts.map((a) => a.id),
+        (ids) => db.select().from(s.balances).where(inArray(s.balances.accountId, ids)),
+      ),
+      through(
+        tags.map((t) => t.id),
+        (ids) => db.select().from(s.transactionTags).where(inArray(s.transactionTags.tagId, ids)),
+      ),
+      through(
+        templates.map((t) => t.id),
+        (ids) => db.select().from(s.transactionTemplateTags).where(inArray(s.transactionTemplateTags.templateId, ids)),
+      ),
+      through(
+        groups.map((g) => g.id),
+        (ids) => db.select().from(s.transactionGroupItems).where(inArray(s.transactionGroupItems.groupId, ids)),
+      ),
+      through(
+        lines.map((l) => l.id),
+        (ids) => db.select().from(s.budgetAssignments).where(inArray(s.budgetAssignments.lineId, ids)),
+      ),
+      through(
+        goals.map((g) => g.id),
+        (ids) => db.select().from(s.goalAccounts).where(inArray(s.goalAccounts.goalId, ids)),
+      ),
+      through(
+        batches.map((b) => b.id),
+        (ids) => db.select().from(s.importBatchTransactions).where(inArray(s.importBatchTransactions.batchId, ids)),
+      ),
+    ]);
 
   return {
     format: BACKUP_FORMAT,
@@ -85,6 +103,8 @@ export async function exportUserData(db: Db, userId: string) {
       transactionSplits: splits,
       transactionGroups: groups,
       transactionGroupItems: groupItems,
+      transactionTemplates: templates,
+      transactionTemplateTags: templateTags,
       budgetLines: lines,
       budgetLineCategories: lineCategories,
       budgetAssignments: assignments,
@@ -120,6 +140,7 @@ export async function deleteUserData(db: Db, userId: string, email: string): Pro
     // Transactions first: they reference accounts, categories and payees.
     db.delete(s.transactions).where(eq(s.transactions.userId, userId)),
     db.delete(s.transactionGroups).where(eq(s.transactionGroups.userId, userId)),
+    db.delete(s.transactionTemplates).where(eq(s.transactionTemplates.userId, userId)),
     db.delete(s.importBatches).where(eq(s.importBatches.userId, userId)),
     db.delete(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
     db.delete(s.goals).where(eq(s.goals.userId, userId)),

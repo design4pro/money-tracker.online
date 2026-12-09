@@ -350,7 +350,7 @@ export async function deleteRule(env: Bindings, userId: string, ruleId: string):
 
 /**
  * Deletes an account; its rules go with it (cascade), so the same batch first clears the marks of their payments,
- * which may sit on other accounts. Groups left undersized are dissolved after it, as after every permanent delete. Must run inside the user's ledger writer.
+ * which may sit on other accounts, and the account and amount of its templates. Groups left undersized are dissolved after it, as after every permanent delete. Must run inside the user's ledger writer.
  */
 export async function deleteAccountAndRules(env: Bindings, userId: string, accountId: string): Promise<void> {
   const db = getDb(env.DB);
@@ -362,6 +362,11 @@ export async function deleteAccountAndRules(env: Bindings, userId: string, accou
     .where(and(eq(r.accountId, accountId), eq(r.userId, userId)));
   await db.batch([
     clearMarks(db, userId, inArray(schema.transactions.recurringId, rulesOfAccount)),
+    // An amount belongs to its account's currency, so it goes with the account.
+    db
+      .update(schema.transactionTemplates)
+      .set({ accountId: null, amount: null })
+      .where(and(eq(schema.transactionTemplates.accountId, accountId), eq(schema.transactionTemplates.userId, userId))),
     db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId))),
   ]);
   await dissolveUndersizedGroups(env.DB, userId).run();
