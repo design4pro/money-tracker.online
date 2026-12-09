@@ -636,8 +636,9 @@ describe('demo removal by the LedgerDO alarm', () => {
     expect(before).toMatchObject({
       transaction_groups: 1,
       transaction_group_items: 2,
-      tracker_categories: 1,
-      tracker_transactions: 2,
+      // The sample ledger holds 2 category links and 4 picks; the inserts above add 1 and 2.
+      tracker_categories: 3,
+      tracker_transactions: 6,
       transaction_templates: 1,
       transaction_template_tags: 1,
     });
