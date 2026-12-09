@@ -80,6 +80,7 @@ When grilling or spec work starts, `matt` creates and pushes one task branch `<f
 - Branches are cut from `origin/develop` in a worktree under `../money-tracker.online.worktrees/`; PRs go into `develop` (ticket PRs into the integration branch `feat/<slug>`), and merging deploys staging.
 - Release: the automatic `develop` -> `main` PR is merged by a maintainer; production CI deploys.
 - `matt` merges into `develop` and into its own integration branches; agents never merge to `main` and never run manual deploys.
+- Every PR into `develop` gets Auto-fix and auto-merge without a prompt: `matt` binds it to the desktop app's Auto-fix when it opens, turns on auto-merge (`--squash`; `--merge` for a PR that merges `main` into `develop`) at once for trivial PRs and after `reviewer` APPROVE for non-trivial ones, and merges it itself once checks are green. You are not asked to merge, to say when CI is green, or to start the next obvious step. When the release PR conflicts with `develop`, `matt` resolves it through a `chore/` PR.
 - There are no local guardrails (pre-commit or Claude Code hooks). Mechanical rules become lint rules or CI jobs in `.github/workflows/ci.yml`.
 
 ### Labels
