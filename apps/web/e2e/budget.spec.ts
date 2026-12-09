@@ -274,10 +274,9 @@ test("the overview's breakdown adds up to the table's total", async ({ page }) =
   await seedFoodLine(page);
   await openBudget(page);
   const breakdown = page.getByRole('region', { name: 'Breakdown' });
-  await expect(breakdown).toContainText('Assigned');
-  const left = (await breakdown.locator('dd').last().innerText()).trim();
-  expect(left).toBe('USD 20.00');
-  await expect(page.getByRole('row', { name: /^Total/ })).toContainText(left);
+  // Amounts carry a no-break space; the text matchers normalise it.
+  await expect(breakdown.locator('dd').last()).toHaveText('USD 20.00');
+  await expect(page.getByRole('row', { name: /^Total/ })).toContainText('USD 20.00');
   await expect(page.getByRole('region', { name: 'Spending pace' })).toContainText(/Day \d+ of \d+/);
 });
 
