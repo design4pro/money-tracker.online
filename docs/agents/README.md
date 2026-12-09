@@ -76,7 +76,7 @@ When grilling or spec work starts, `matt` creates and pushes one task branch `<f
 
 ### Delivery rules
 
-- Checks: `pnpm check`, plus e2e for UI or API changes (skill `dev-port` gives a free port per worktree).
+- Checks run only through package.json scripts, never a command built on the fly: `pnpm check`, plus e2e for UI or API changes with `pnpm e2e:web <spec...>` and `pnpm e2e:site <spec...>` (each takes a free port per worktree), and `pnpm e2e:web:burn-in <spec...>` for a new or changed web spec (what CI's burn-in job runs). While building: `pnpm -F <pkg> test [file]` and `pnpm -F <pkg> typecheck`. A fresh worktree: `pnpm setup:worktree`. A check with no script gets one in a PR first.
 - Branches are cut from `origin/develop` in a worktree under `../money-tracker.online.worktrees/`; PRs go into `develop` (ticket PRs into the integration branch `feat/<slug>`), and merging deploys staging.
 - Release: the automatic `develop` -> `main` PR is merged by a maintainer; production CI deploys.
 - `matt` merges into `develop` and into its own integration branches; agents never merge to `main` and never run manual deploys.

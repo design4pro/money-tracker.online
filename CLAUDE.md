@@ -3,8 +3,9 @@
 Cloudflare-native port of MoneyMatter (AGPL-3.0). Monorepo: pnpm + Turborepo, TypeScript.
 
 - Layout and setup: `README.md`. Port status: `docs/cloudflare-port/PARITY.md`. Ledger decisions: `spikes/ledger-d1/README.md`. Agent roles and flow: `docs/agents/README.md`. Code judgement rules: `CODING_STANDARDS.md`.
-- Commands: package.json scripts. Check before a PR: `pnpm check` (what CI's check job runs), plus e2e for UI or API changes via the `dev-port` skill.
-- Run checks only through the package.json scripts (`pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm check`, e2e per the `dev-port` skill), never a command built on the fly (`oxfmt --check <files>`, `oxlint <path>`, a direct `vitest` or `tsc` call). If a script fails because the worktree has no `node_modules`, run `pnpm install --frozen-lockfile` there and run the same script again. If a check you need has no script, add the script in a PR and use that.
+- Commands: package.json scripts. Check before a PR: `pnpm check` (what CI's check job runs), plus e2e for UI or API changes (`pnpm e2e:web`, `pnpm e2e:site`).
+- Run checks only through the package.json scripts (`pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm check`, the scoped scripts below), never a command built on the fly (`oxfmt --check <files>`, `oxlint <path>`, a direct `vitest` or `tsc` call). If a script fails because the worktree has no `node_modules`, run `pnpm install --frozen-lockfile` there and run the same script again. If a check you need has no script, add the script in a PR and use that.
+- Scoped scripts: `pnpm e2e:web <spec...>`, `pnpm e2e:site <spec...>` (each takes a free port per worktree), `pnpm e2e:web:burn-in <spec...>` (what CI's burn-in job runs), `pnpm -F @mt/web e2e:trace <trace.zip>`, `pnpm -F <pkg> test [file]`, `pnpm -F <pkg> typecheck`, `pnpm -F @mt/web db:migrate` (local D1), `pnpm -s dev:port <role>`, `pnpm setup:worktree` (a fresh worktree).
 - Reply in the language the user writes in. Repo files, commits, PR bodies and comments are in English. Personal preferences go in a git-ignored `CLAUDE.local.md`.
 - Never read or print `.dev.vars`, `.env*` or credentials.
 - Comments describe the current code, not its history.

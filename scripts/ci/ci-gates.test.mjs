@@ -114,8 +114,9 @@ function burnIn({ base = [], change = [], remove = [] }) {
   }
 }
 
-const playwright = ['-F', '@mt/web', 'e2e'];
-const repeat = ['--repeat-each=5', '--retries=0'];
+// The step hands the changed spec files to the `e2e:web:burn-in` script, which escapes them and adds the repeat flags
+// (scripts/ci/e2e-args.test.mjs).
+const burnInScriptName = 'e2e:web:burn-in';
 
 test('the burn-in repeats the spec files the pull request changes, and no spec that only imports a changed file', () => {
   const run = burnIn({
@@ -124,7 +125,7 @@ test('the burn-in repeats the spec files the pull request changes, and no spec t
   });
   assert.deepEqual(run, {
     status: 0,
-    args: [...playwright, '/e2e/new\\.spec\\.ts$', '/e2e/tags\\.spec\\.ts$', ...repeat],
+    args: [burnInScriptName, 'apps/web/e2e/new.spec.ts', 'apps/web/e2e/tags.spec.ts'],
   });
 });
 
@@ -142,7 +143,7 @@ test('a deleted spec is not passed, and a renamed one is passed under its new na
   assert.deepEqual(burnIn({ base: deleted, remove: [deleted[0]] }), { status: 0, args: null });
   assert.deepEqual(burnIn({ base: deleted, remove: deleted, change: ['apps/web/e2e/renamed.spec.ts'] }), {
     status: 0,
-    args: [...playwright, '/e2e/renamed\\.spec\\.ts$', ...repeat],
+    args: [burnInScriptName, 'apps/web/e2e/renamed.spec.ts'],
   });
 });
 
@@ -150,6 +151,6 @@ test('a spec file name reaches Playwright as one literal argument, never as shel
   const run = burnIn({ change: ['apps/web/e2e/a (1) $(touch pwned);[x]+.spec.ts'] });
   assert.deepEqual(run, {
     status: 0,
-    args: [...playwright, '/e2e/a \\(1\\) \\$\\(touch pwned\\);\\[x\\]\\+\\.spec\\.ts$', ...repeat],
+    args: [burnInScriptName, 'apps/web/e2e/a (1) $(touch pwned);[x]+.spec.ts'],
   });
 });
