@@ -151,3 +151,58 @@ describe('BulkActions groups', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Some of these transactions are not in this group.');
   });
 });
+
+describe('BulkActions trackers', () => {
+  beforeEach(() => apiSend.mockReset());
+
+  const tracker = (id: string, name: string, archived = false) =>
+    ({ id, name, archived, autoAdd: false }) as unknown as import('@mt/shared').TrackerDto;
+
+  it('hand-picks the ticked rows into a tracker, offering only the trackers not archived', async () => {
+    apiSend.mockResolvedValue({ processed: 2 });
+    const onDone = vi.fn();
+    render(
+      <BulkActions
+        ids={['tx-1', 'tx-2']}
+        categories={[]}
+        trackers={[tracker('t1', 'Trip'), tracker('t2', 'Old', true), tracker('t3', 'Groceries')]}
+        onDone={onDone}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Add to tracker' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add to tracker' });
+    const select = within(dialog).getByLabelText('Tracker');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Trip', 'Groceries']);
+    await userEvent.selectOptions(select, 't3');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add to tracker' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/trackers/t3/add', { transactionIds: ['tx-1', 'tx-2'] });
+    expect(await screen.findByRole('status')).toHaveTextContent('Added to the tracker "Groceries".');
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('explains a transfer refusal inside the dialog', async () => {
+    apiSend.mockRejectedValueOnce(new ApiError('Request failed (422)', 422, 'transfer_not_allowed'));
+    render(<BulkActions ids={['tx-1']} categories={[]} trackers={[tracker('t1', 'Trip')]} onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add to tracker' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add to tracker' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add to tracker' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Transfers cannot be added to a tracker. Untick them and try again.',
+    );
+  });
+
+  it('offers Remove from tracker only while the list is filtered by a tracker, and sends it', async () => {
+    apiSend.mockResolvedValue({ processed: 1 });
+    const trackers = [tracker('t1', 'Trip')];
+    const { rerender } = render(<BulkActions ids={['tx-1']} categories={[]} trackers={trackers} onDone={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Remove from tracker' })).not.toBeInTheDocument();
+    rerender(<BulkActions ids={['tx-1']} categories={[]} trackers={trackers} trackerId="t1" onDone={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove from tracker' }));
+    expect(apiSend).toHaveBeenCalledWith('POST', '/api/trackers/t1/remove', { transactionIds: ['tx-1'] });
+    expect(await screen.findByRole('status')).toHaveTextContent('Removed from the tracker.');
+  });
+});

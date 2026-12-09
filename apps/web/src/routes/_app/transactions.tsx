@@ -12,6 +12,7 @@ import { useNewTransaction } from '~/components/new-transaction-dialog';
 import { ConfirmDialog } from '~/components/row-actions';
 import { SectionNav } from '~/components/section-nav';
 import { SplitsEditor } from '~/components/splits-editor';
+import { TrackerFigures } from '~/components/tracker-figures';
 import { TransactionFilterBar } from '~/components/transaction-filter-bar';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
@@ -31,6 +32,7 @@ import {
   listRecurringFn,
   listTagsFn,
   listTransactionGroupsFn,
+  listTrackersFn,
   listTransactionsFn,
 } from '~/server/api';
 
@@ -72,7 +74,7 @@ export const Route = createFileRoute('/_app/transactions')({
   validateSearch: (search: Record<string, unknown>): TransactionFilters => parseFilters(search),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [accounts, categories, tags, payees, recurringPayments, groups, page, summary, baseCurrencyCode] =
+    const [accounts, categories, tags, payees, recurringPayments, groups, trackers, page, summary, baseCurrencyCode] =
       await Promise.all([
         listAccountsFn(),
         listCategoriesFn(),
@@ -81,6 +83,8 @@ export const Route = createFileRoute('/_app/transactions')({
         listRecurringFn(),
         // The groups name the badges, the filter chip and the Add to group choices; the list works without them.
         listTransactionGroupsFn().then((list) => list ?? []),
+        // The trackers name the filter chip and the Add to tracker choices, and give a tracker's own figures.
+        listTrackersFn().then((list) => list ?? []),
         listTransactionsFn({ data: deps }),
         // The trash has no totals.
         deps.trashed ? null : getTransactionSummaryFn({ data: deps }),
@@ -98,6 +102,7 @@ export const Route = createFileRoute('/_app/transactions')({
       payees,
       recurringPayments,
       groups,
+      trackers,
       page,
       summary,
       baseCurrencyCode,
@@ -109,8 +114,19 @@ export const Route = createFileRoute('/_app/transactions')({
 });
 
 function TransactionsPage() {
-  const { accounts, categories, tags, payees, recurringPayments, groups, page, summary, baseCurrencyCode, loadedAt } =
-    Route.useLoaderData();
+  const {
+    accounts,
+    categories,
+    tags,
+    payees,
+    recurringPayments,
+    groups,
+    trackers,
+    page,
+    summary,
+    baseCurrencyCode,
+    loadedAt,
+  } = Route.useLoaderData();
   const filters = Route.useSearch();
   const { trashed } = filters;
   const navigate = Route.useNavigate();
@@ -138,7 +154,8 @@ function TransactionsPage() {
     [loadedItems, selected, filters, categories],
   );
 
-  const chips = describeFilters(filters, { accounts, categories, tags, payees, groups });
+  const chips = describeFilters(filters, { accounts, categories, tags, payees, groups, trackers });
+  const tracker = filters.trackerId ? trackers.find((t) => t.id === filters.trackerId) : undefined;
 
   const applyFilters = (next: TransactionFilters) => navigate({ search: next });
 
@@ -259,9 +276,12 @@ function TransactionsPage() {
             categories={categories}
             groups={groups}
             groupId={filters.groupId}
+            trackers={trackers}
+            trackerId={filters.trackerId}
             onDissolved={() => navigate({ search: { ...filters, groupId: undefined } })}
             onDone={refresh}
           />
+          {!trashed && tracker && <TrackerFigures tracker={tracker} />}
           {!trashed && baseCurrencyCode && (selectionSummary ?? summary) && (
             <ListSummaryLine
               summary={(selectionSummary ?? summary)!}

@@ -3,7 +3,15 @@ import { Button } from '~/components/ui/button';
 import { formatDate } from '~/lib/format';
 
 import { categoryPath } from '@mt/shared';
-import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionFilters, TransactionGroupDto } from '@mt/shared';
+import type {
+  AccountDto,
+  CategoryDto,
+  PayeeDto,
+  TagDto,
+  TrackerDto,
+  TransactionFilters,
+  TransactionGroupDto,
+} from '@mt/shared';
 
 type FilterKey = Exclude<keyof TransactionFilters, 'trashed' | 'cursor'>;
 
@@ -16,6 +24,7 @@ export function describeFilters(
     tags: TagDto[];
     payees: PayeeDto[];
     groups?: TransactionGroupDto[];
+    trackers?: TrackerDto[];
   },
 ): { key: FilterKey; text: string }[] {
   const find = <T extends { id: string; name: string }>(list: T[], id: string) =>
@@ -30,6 +39,9 @@ export function describeFilters(
   if (filters.tagId) chips.push({ key: 'tagId', text: `Tag: ${find(names.tags, filters.tagId)}` });
   if (filters.payeeId) chips.push({ key: 'payeeId', text: `Payee: ${find(names.payees, filters.payeeId)}` });
   if (filters.groupId) chips.push({ key: 'groupId', text: `Group: ${find(names.groups ?? [], filters.groupId)}` });
+  if (filters.trackerId) {
+    chips.push({ key: 'trackerId', text: `Tracker: ${find(names.trackers ?? [], filters.trackerId)}` });
+  }
   if (filters.from) chips.push({ key: 'from', text: `From ${formatDate(filters.from)}` });
   if (filters.to) chips.push({ key: 'to', text: `To ${formatDate(filters.to)}` });
   if (filters.minAmount) chips.push({ key: 'minAmount', text: `At least ${filters.minAmount}` });
