@@ -614,6 +614,15 @@ describe('demo removal by the LedgerDO alarm', () => {
         "INSERT INTO transaction_group_items (transaction_id, group_id) SELECT id, 'demo-group' FROM transactions WHERE user_id = ? LIMIT 2",
       ).bind(userId),
       env.DB.prepare(
+        "INSERT INTO trackers (id, user_id, name, auto_add) VALUES ('demo-tracker', ?, 'Groceries', 1)",
+      ).bind(userId),
+      env.DB.prepare(
+        "INSERT INTO tracker_categories (tracker_id, category_id) SELECT 'demo-tracker', id FROM categories WHERE user_id = ? LIMIT 1",
+      ).bind(userId),
+      env.DB.prepare(
+        "INSERT INTO tracker_transactions (tracker_id, transaction_id) SELECT 'demo-tracker', id FROM transactions WHERE user_id = ? LIMIT 2",
+      ).bind(userId),
+      env.DB.prepare(
         "INSERT INTO transaction_templates (id, user_id, name, type, account_id, amount) SELECT 'demo-template', ?1, 'Coffee run', 'expense', id, '4.5' FROM accounts WHERE user_id = ?1 LIMIT 1",
       ).bind(userId),
       env.DB.prepare(
@@ -630,6 +639,9 @@ describe('demo removal by the LedgerDO alarm', () => {
     expect(before).toMatchObject({
       transaction_groups: 1,
       transaction_group_items: 2,
+      // The sample ledger holds 2 category links and 4 picks; the inserts above add 1 and 2.
+      tracker_categories: 3,
+      tracker_transactions: 6,
       transaction_templates: 1,
       transaction_template_tags: 1,
       transaction_automations: 1,

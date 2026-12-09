@@ -123,8 +123,9 @@ export const categoriesRoute = new Hono<AppEnv>()
       );
     }
 
-    // One batch: the transactions, templates and automations move and the category goes away together, or none of it
-    // happens. An automation follows a replacement and is paused when there is none.
+    // One batch: the transactions, templates, automations and trackers move and the category goes away together, or
+    // none of it happens. An automation follows a replacement and is paused when there is none; a tracker that follows
+    // the category follows the replacement before the cascade drops the old row.
     await c.env.DB.batch([
       replacement
         ? repointCategory(c.env.DB, userId, existing.id, replacement.id)
@@ -139,6 +140,15 @@ export const categoriesRoute = new Hono<AppEnv>()
         userId,
         existing.id,
       ),
+      ...(replacement
+        ? [
+            c.env.DB.prepare(
+              `INSERT OR IGNORE INTO tracker_categories (tracker_id, category_id)
+               SELECT tc.tracker_id, ? FROM tracker_categories tc JOIN trackers k ON k.id = tc.tracker_id
+               WHERE k.user_id = ? AND tc.category_id = ?`,
+            ).bind(replacement.id, userId, existing.id),
+          ]
+        : []),
       c.env.DB.prepare('DELETE FROM categories WHERE id = ? AND user_id = ?').bind(existing.id, userId),
     ]);
     return c.body(null, 204);

@@ -10,6 +10,7 @@ import { updateTransferBody } from '@mt/shared/transfers';
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
 import { splitsByTransaction } from '../lib/splits';
+import { trackerMemberFilter } from '../lib/tracker-members';
 import { readTransferDto } from '../lib/transfers';
 import { isoDateTime, moneyString, validate } from '../lib/validation';
 
@@ -95,6 +96,8 @@ const listQuery = z.object({
   payeeId: z.string().optional(),
   /** Only the members of this transaction group. */
   groupId: z.string().optional(),
+  /** Only the members of this tracker. */
+  trackerId: z.string().optional(),
   isPlanned: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** Cursor from the previous page's `nextCursor`. */
@@ -215,6 +218,7 @@ async function listFilter(
             .where(eq(schema.transactionGroupItems.groupId, query.groupId)),
         )
       : undefined,
+    query.trackerId ? await trackerMemberFilter(db, userId, query.trackerId) : undefined,
     query.trashed === 'true' ? isNotNull(t.deletedAt) : isNull(t.deletedAt),
   );
   return { where, categoryIds };

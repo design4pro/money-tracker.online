@@ -52,7 +52,7 @@ Amounts: TEXT decimal + big.js.
 | Budgets                                           | In progress | P2       |
 | Goals                                             | In progress | P2       |
 | Recurring payments (subscriptions, bills)         | In progress | P1       |
-| Trackers                                          | Missing     | P2       |
+| Trackers                                          | In progress | P2       |
 | Analytics and dashboard                           | In progress | P1       |
 | Vehicles, loans (investments and venture are cut) | Missing     | P2       |
 | Import and export, backup                         | In progress | P2       |
@@ -224,9 +224,9 @@ A rule's occurrences are not stored: their days come from the schedule, and an o
 
 Upstream: spending limits with lines and categories, sync rules, smart scan, suggestions.
 
-| Feature                        | Status  | Priority / effort | Dependencies and notes |
-| ------------------------------ | ------- | ----------------- | ---------------------- |
-| Trackers with limits and usage | Missing | P2 / L            | Depends on categories  |
+| Feature                                                                  | Status      | Priority / effort | Dependencies and notes                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------ | ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trackers: auto-add by category or hand-picked, date range, limit, used % | In progress | P2 / L            | API done (`routes/trackers.ts`, `lib/tracker-members.ts`, `packages/shared/src/trackers.ts`, migration 0021; membership is computed on every read, hand-picks and removals are stored; backup, restore, account deletion and the sample ledger cover it); the Trackers page and "Add to tracker" in the transactions list are in PR 2 |
 
 ## 11. Analytics and dashboard
 

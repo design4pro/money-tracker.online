@@ -316,6 +316,7 @@ const pages: { [P in Page]: Mailed<P> } = {
     tagId: id,
     payeeId: id,
     groupId: id,
+    trackerId: id,
     trashed: true,
     isPlanned: false,
     type: 'expense',

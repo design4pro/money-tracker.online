@@ -3168,6 +3168,16 @@ describe('backup and account deletion', () => {
     await client.json('/api/budget/notes/2026-01', { method: 'PUT', body: { note: `Month ${note}` } });
     await client.json(`/api/budget/lines/${line.id}/notes/2026-01`, { method: 'PUT', body: { note: `Line ${note}` } });
     await client.json('/api/goals', { body: { name: `Goal ${note}`, currencyCode: 'USD', targetAmount: '100' } });
+    const auto = (
+      await client.json('/api/trackers', { body: { name: `Auto ${note}`, autoAdd: true, categoryIds: [food.id] } })
+    ).body;
+    await client.json(`/api/trackers/${auto.id}/remove`, { body: { transactionIds: [tx.id] } });
+    const picked = (
+      await client.json('/api/trackers', {
+        body: { name: `Picked ${note}`, limit: { amount: '20', currencyCode: 'EUR' }, startDate: '2026-01-01' },
+      })
+    ).body;
+    await client.json(`/api/trackers/${picked.id}/add`, { body: { transactionIds: [tx.id] } });
   }
 
   it('exports only the caller’s data as a downloadable JSON backup', async () => {
@@ -3201,6 +3211,12 @@ describe('backup and account deletion', () => {
     expect(data.budgetLines.map((l: any) => l.name)).toEqual(['Line a']);
     expect(data.budgetAssignments).toHaveLength(1);
     expect(data.goals.map((g: any) => g.name)).toEqual(['Goal a']);
+    expect(data.trackers.map((t: any) => [t.name, t.autoAdd, t.limitAmount, t.limitCurrencyCode]).sort()).toEqual([
+      ['Auto a', true, null, null],
+      ['Picked a', false, '20', 'EUR'],
+    ]);
+    expect(data.trackerCategories).toHaveLength(1);
+    expect(data.trackerTransactions.map((t: any) => t.excluded).sort()).toEqual([false, true]);
     expect(data.settings.preferences).toEqual({ watchedCategoryIds: ['c-a'], dashboardLayout });
     expect((await SELF.fetch('https://api.example.com/api/export/backup.json')).status).toBe(401);
   }, 20_000);
@@ -3235,6 +3251,7 @@ describe('backup and account deletion', () => {
       'categories',
       'budget_lines',
       'goals',
+      'trackers',
     ]) {
       expect(await count(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`, alice.userId), table).toBe(0);
     }
@@ -3248,6 +3265,8 @@ describe('backup and account deletion', () => {
       ['transaction_template_tags', bobs.transactionTemplateTags],
       ['budget_assignments', bobs.budgetAssignments],
       ['goal_accounts', bobs.goalAccounts],
+      ['tracker_categories', bobs.trackerCategories],
+      ['tracker_transactions', bobs.trackerTransactions],
     ] as const) {
       expect(await count(`SELECT COUNT(*) AS n FROM ${table}`), table).toBe(rows.length);
     }
@@ -3297,6 +3316,35 @@ describe('backup and account deletion', () => {
     const january = (await again.json('/api/budget?month=2026-01')).body;
     expect(january.note).toBe('Month a');
     expect(january.lines[0]).toMatchObject({ note: 'Line a', groupId: january.groups[0].id });
+  }, 30_000);
+
+  it('restores a backup from before trackers, and drops tracker links to rows the file lacks', async () => {
+    await fill(alice, 'a');
+    const backup = (await (await alice.request('/api/export/backup.json')).json()) as any;
+    const older = { ...backup.data };
+    for (const key of ['trackers', 'trackerCategories', 'trackerTransactions']) delete older[key];
+    await alice.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
+    const again = await signUp('alice@example.com');
+    expect((await again.json('/api/import/backup', { body: { ...backup, data: older } })).status).toBe(201);
+    expect((await again.json('/api/trackers')).body).toEqual([]);
+    await again.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
+
+    // A link to a tracker, transaction or category the file does not hold is dropped, not a failed restore.
+    const tracker = backup.data.trackers[0].id;
+    const partial = {
+      ...backup.data,
+      trackerCategories: [...backup.data.trackerCategories, { trackerId: tracker, categoryId: 'ghost' }],
+      trackerTransactions: [
+        ...backup.data.trackerTransactions,
+        { trackerId: tracker, transactionId: 'ghost', excluded: false },
+        { trackerId: 'ghost', transactionId: backup.data.transactions[0].id, excluded: false },
+      ],
+    };
+    const third = await signUp('alice@example.com');
+    expect((await third.json('/api/import/backup', { body: { ...backup, data: partial } })).status).toBe(201);
+    const after = (await (await third.request('/api/export/backup.json')).json()) as any;
+    expect(after.data.trackerCategories).toHaveLength(backup.data.trackerCategories.length);
+    expect(after.data.trackerTransactions).toHaveLength(backup.data.trackerTransactions.length);
   }, 30_000);
 
   it('restores a backup from before groups and notes', async () => {
