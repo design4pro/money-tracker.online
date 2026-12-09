@@ -36,6 +36,7 @@ import { Route as AppSettingsDataRouteImport } from './routes/_app/settings/data
 import { Route as AppSettingsPayeesRouteImport } from './routes/_app/settings/payees'
 import { Route as AppSettingsSignInRouteImport } from './routes/_app/settings/sign-in'
 import { Route as AppSettingsTagsRouteImport } from './routes/_app/settings/tags'
+import { Route as AppSettingsTemplatesRouteImport } from './routes/_app/settings/templates'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -171,6 +172,11 @@ const AppSettingsTagsRoute = AppSettingsTagsRouteImport.update({
   path: '/tags',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsTemplatesRoute = AppSettingsTemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -198,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/settings/payees': typeof AppSettingsPayeesRoute
   '/settings/sign-in': typeof AppSettingsSignInRoute
   '/settings/tags': typeof AppSettingsTagsRoute
+  '/settings/templates': typeof AppSettingsTemplatesRoute
   '/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -225,6 +232,7 @@ export interface FileRoutesByTo {
   '/settings/payees': typeof AppSettingsPayeesRoute
   '/settings/sign-in': typeof AppSettingsSignInRoute
   '/settings/tags': typeof AppSettingsTagsRoute
+  '/settings/templates': typeof AppSettingsTemplatesRoute
   '/settings': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesById {
@@ -255,6 +263,7 @@ export interface FileRoutesById {
   '/_app/settings/payees': typeof AppSettingsPayeesRoute
   '/_app/settings/sign-in': typeof AppSettingsSignInRoute
   '/_app/settings/tags': typeof AppSettingsTagsRoute
+  '/_app/settings/templates': typeof AppSettingsTemplatesRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRouteTypes {
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/settings/payees'
     | '/settings/sign-in'
     | '/settings/tags'
+    | '/settings/templates'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -312,6 +322,7 @@ export interface FileRouteTypes {
     | '/settings/payees'
     | '/settings/sign-in'
     | '/settings/tags'
+    | '/settings/templates'
     | '/settings'
   id:
     | '__root__'
@@ -341,6 +352,7 @@ export interface FileRouteTypes {
     | '/_app/settings/payees'
     | '/_app/settings/sign-in'
     | '/_app/settings/tags'
+    | '/_app/settings/templates'
     | '/_app/settings/'
   fileRoutesById: FileRoutesById
 }
@@ -545,6 +557,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsTagsRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/settings/templates': {
+      id: '/_app/settings/templates'
+      path: '/templates'
+      fullPath: '/settings/templates'
+      preLoaderRoute: typeof AppSettingsTemplatesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
   }
 }
 
@@ -554,6 +573,7 @@ interface AppSettingsRouteChildren {
   AppSettingsPayeesRoute: typeof AppSettingsPayeesRoute
   AppSettingsSignInRoute: typeof AppSettingsSignInRoute
   AppSettingsTagsRoute: typeof AppSettingsTagsRoute
+  AppSettingsTemplatesRoute: typeof AppSettingsTemplatesRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
 }
 
@@ -563,6 +583,7 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsPayeesRoute: AppSettingsPayeesRoute,
   AppSettingsSignInRoute: AppSettingsSignInRoute,
   AppSettingsTagsRoute: AppSettingsTagsRoute,
+  AppSettingsTemplatesRoute: AppSettingsTemplatesRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
 }
 

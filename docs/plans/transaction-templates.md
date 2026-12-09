@@ -5,6 +5,8 @@ category and account delete paths. Two PRs: **PR 1** API and migration (steps 1 
 from `feat/transaction-templates-ui` cut from `origin/develop` after PR 1 merges. Remote D1 migration is the user's
 action.
 
+**Status: done.** PR 1 (API) and PR 2 (UI) are built; the remote D1 migration is the user's action.
+
 ## Goal
 
 In the New transaction dialog the user picks a saved template and the form fills with its account, type, amount,
@@ -66,7 +68,7 @@ the behaviour spec only; the code is new. `routes/transaction-templates.ts` star
 5. **Form values.** `apps/web/src/lib/transaction-templates.ts`: pure `readTransactionForm(formData)` (also used by
    `handleSubmit`), `templateToFormValues(template, choices)` (the dropping rules above) and
    `formToTemplateBody(values)`. `TransactionForm` gains `initial?: TransactionFormValues` (create mode) and
-   `onSaveAsTemplate?(values)`; the dialog remounts it with a new `key` when a template is applied.
+   `formRef` (the dialog reads the current values from the form element for "Save as template…" and "Update"); the dialog remounts it with a new `key` when a template is applied.
 6. **Dialog.** `server/api.ts` `listTransactionTemplatesFn`, loaded in the `_app` shell loader with tags and payees,
    passed into `NewTransactionProvider`. Above the form a "Templates" `DropdownMenu`: one item per template (applies
    it), then "Save as template…" and, once one is applied, "Update "{name}"". Save opens a nested `FormDialog` (Name,

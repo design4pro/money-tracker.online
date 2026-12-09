@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
@@ -10,6 +10,7 @@ import { Switch } from '~/components/ui/switch';
 import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
 import { localToday } from '~/lib/local-date';
+import { readTransactionForm, type TransactionFormValues } from '~/lib/transaction-templates';
 import { cn } from '~/lib/utils';
 
 import {
@@ -32,6 +33,10 @@ interface Props {
   transaction?: TransactionDto;
   /** Account preselected in create mode. */
   defaultAccountId?: string;
+  /** Field values to start the form with in create mode, such as those of an applied template. */
+  initial?: TransactionFormValues;
+  /** Gives a host the form element, to read its current values (see `readTransactionForm`). */
+  formRef?: RefObject<HTMLFormElement | null>;
   onDone: () => void | Promise<void>;
   onCancel?: () => void;
   /** Renders only the form, for a host (such as a dialog) that supplies the frame and the title. */
@@ -53,6 +58,8 @@ export function TransactionForm({
   payees = [],
   transaction,
   defaultAccountId,
+  initial,
+  formRef,
   onDone,
   onCancel,
   bare = false,
@@ -66,7 +73,7 @@ export function TransactionForm({
   const [planned, setPlanned] = useState(transaction?.isPlanned ?? false);
   const [excluded, setExcluded] = useState(transaction?.excludeFromStats ?? false);
   const [selectedAccountId, setSelectedAccountId] = useState(
-    transaction?.accountId ?? defaultAccountId ?? accounts[0]?.id,
+    transaction?.accountId ?? initial?.accountId ?? defaultAccountId ?? accounts[0]?.id,
   );
 
   // The edit form appears on demand, so focus moves into it (WCAG 2.4.3).
@@ -78,16 +85,7 @@ export function TransactionForm({
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(event.currentTarget);
-    const date = String(data.get('date'));
-    const categoryId = String(data.get('categoryId')) || null;
-    const accountId = String(data.get('accountId'));
-    const tagIds = data.getAll('tagId').map(String);
-    const payeeId = String(data.get('payeeId') ?? '') || null;
-    const fields = {
-      type: String(data.get('type')),
-      amount: String(data.get('amount')).trim(),
-      note: String(data.get('note')).trim() || null,
-    };
+    const { date, categoryId, accountId, tagIds, payeeId, ...fields } = readTransactionForm(data);
     setError(null);
     setPending(true);
     try {
@@ -146,6 +144,7 @@ export function TransactionForm({
   const form = (
     // In a dialog three columns at most, so dates and account names stay readable; on a page card six fit.
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
       className={cn('grid gap-4 sm:grid-cols-2', bare ? 'lg:grid-cols-3' : 'lg:grid-cols-6')}
     >
@@ -172,7 +171,7 @@ export function TransactionForm({
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-type`}>Type</FieldLabel>
-        <NativeSelect id={`${id}-type`} name="type" defaultValue={transaction?.type ?? 'expense'}>
+        <NativeSelect id={`${id}-type`} name="type" defaultValue={transaction?.type ?? initial?.type ?? 'expense'}>
           <NativeSelectOption value="expense">Expense</NativeSelectOption>
           <NativeSelectOption value="income">Income</NativeSelectOption>
         </NativeSelect>
@@ -184,7 +183,7 @@ export function TransactionForm({
           name="amount"
           inputMode="decimal"
           required
-          defaultValue={transaction?.amount}
+          defaultValue={transaction?.amount ?? initial?.amount}
           readOnly={divided}
           aria-describedby={divided ? `${id}-amount-hint` : undefined}
           ref={amountField}
@@ -202,12 +201,16 @@ export function TransactionForm({
           name="date"
           type="date"
           required
-          defaultValue={transaction?.time.slice(0, 10) ?? today ?? ''}
+          defaultValue={transaction?.time.slice(0, 10) ?? initial?.date ?? today ?? ''}
         />
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-category`}>Category</FieldLabel>
-        <NativeSelect id={`${id}-category`} name="categoryId" defaultValue={transaction?.categoryId ?? ''}>
+        <NativeSelect
+          id={`${id}-category`}
+          name="categoryId"
+          defaultValue={transaction?.categoryId ?? initial?.categoryId ?? ''}
+        >
           <NativeSelectOption value="">No category</NativeSelectOption>
           {selectable.map((category) => (
             <NativeSelectOption key={category.id} value={category.id}>
@@ -218,12 +221,12 @@ export function TransactionForm({
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-note`}>Note</FieldLabel>
-        <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transaction?.note ?? ''} />
+        <Input id={`${id}-note`} name="note" maxLength={2048} defaultValue={transaction?.note ?? initial?.note ?? ''} />
       </Field>
       {payees.length > 0 && (
         <Field>
           <FieldLabel htmlFor={`${id}-payee`}>Payee</FieldLabel>
-          <NativeSelect id={`${id}-payee`} name="payeeId" defaultValue={transaction?.payeeId ?? ''}>
+          <NativeSelect id={`${id}-payee`} name="payeeId" defaultValue={transaction?.payeeId ?? initial?.payeeId ?? ''}>
             <NativeSelectOption value="">No payee</NativeSelectOption>
             {payees.map((payee) => (
               <NativeSelectOption key={payee.id} value={payee.id}>
@@ -238,7 +241,11 @@ export function TransactionForm({
           <legend className="mb-1 text-sm font-medium">Tags</legend>
           {tags.map((tag) => (
             <label key={tag.id} className="flex items-center gap-2 text-sm">
-              <Checkbox name="tagId" value={tag.id} defaultChecked={transaction?.tagIds.includes(tag.id) ?? false} />
+              <Checkbox
+                name="tagId"
+                value={tag.id}
+                defaultChecked={(transaction?.tagIds ?? initial?.tagIds)?.includes(tag.id) ?? false}
+              />
               {tag.name}
             </label>
           ))}

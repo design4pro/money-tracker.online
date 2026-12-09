@@ -306,6 +306,7 @@ const pages: { [P in Page]: Mailed<P> } = {
   '/settings/payees': {},
   '/settings/sign-in': {},
   '/settings/tags': {},
+  '/settings/templates': {},
   '/tags': {},
   '/transaction-groups': {},
   '/transactions': {

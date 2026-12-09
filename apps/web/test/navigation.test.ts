@@ -37,6 +37,7 @@ describe('navigation', () => {
       ['/settings/categories', 'Categories'],
       ['/settings/tags', 'Tags'],
       ['/settings/payees', 'Payees'],
+      ['/settings/templates', 'Templates'],
       ['/settings/data', 'Import and export'],
       ['/settings/sign-in', 'Sign-in'],
     ]);

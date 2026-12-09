@@ -29,6 +29,7 @@ const PAGES: Record<string, Params> = {
   '/settings/payees': {},
   '/settings/sign-in': {},
   '/settings/tags': {},
+  '/settings/templates': {},
   '/tags': {},
   '/transaction-groups': {},
   '/transactions': {
