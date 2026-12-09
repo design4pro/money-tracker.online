@@ -155,23 +155,15 @@ prompt, a Dashboard widget, a detail page with statistics, MCP tools, trackers i
   in the delete's batch, and the API test guards it. Any later area holding categories (lines, automations) must do
   the same.
 
-## Open decisions
-
-1. **Page path** (`door: two-way`, `confidence: high`, `touches: web routes, nav`). `/trackers` (Planning siblings
-   are `/budget`, `/goals`, `/recurring`) or upstream's `/planned/trackers` as E4 names. Recommendation: `/trackers`;
-   moving all Planning pages under `/planned/` is a separate change with redirects.
-2. **Auto-add computed live, not synced links** (`door: one-way`, `confidence: high`, `touches: D1 schema`). Upstream
-   stores rule links and syncs them on visit and by cron, with a cleanup switch. Recommendation: live membership plus
-   stored hand-picks and exclusions, as above: no cron, no drift, cleanup always on.
-3. **Splits** (`door: two-way`, `confidence: low`, `touches: money calculation`). Upstream counts a split
-   transaction whole when any part matches. Recommendation: matching parts only for auto-add (as statistics and
-   budgets), whole for hand-picked.
-4. **Subcategories** (`door: two-way`, `confidence: low`, `touches: money calculation`). Upstream matches a
-   subcategory only when listed. Recommendation: descendants count, as budget lines, so a parent tracks its children.
-5. **Limit currency on a base currency change** (`door: one-way`, `confidence: low`, `touches: D1 schema, money`).
-   Store the limit's currency and convert at the latest rate (above), or keep limits in the base currency and add
-   them to the `base_currency_locked_by_budget` count and `clearBudgetAmounts` in `LedgerDO`. Recommendation: store
-   the currency; nothing is lost and the base currency change stays untouched.
-6. **Hand-picked income** (`door: two-way`, `confidence: low`, `touches: money calculation`). Uncategorized income is
-   not a refund in statistics (PARITY section 11). Recommendation: a hand-picked income lowers spent whatever its
-   category (upstream; the user chose it, e.g. a friend paying back a trip).
+- **Page path** (was open decision 1, auto-accepted, two-way, high confidence): `/trackers`, next to `/budget`, `/goals`
+  and `/recurring`. Matters for PR 2.
+- **Auto-add storage** (was open decision 2, user): "Live + stored picks". Auto-add is computed live on every read;
+  only hand-picked and removed transactions are stored.
+- **Splits and subcategories** (was open decisions 3 and 4, user): "Parts + parent". Auto-add counts only the split
+  parts in the tracker's categories; a subcategory counts through its parent, as budget lines do; hand-picked
+  transactions count whole.
+- **Limit when the base currency changes** (was open decision 5, user): "Own currency + convert". The limit is stored
+  with its own currency and converted at the latest rate when shown; `LedgerDO` and the base currency change stay
+  untouched.
+- **Hand-picked income** (was open decision 6, user): "Yes, as upstream". A hand-picked income lowers the tracker's
+  used amount whatever its category; statistics elsewhere still do not count uncategorized income as a refund.
