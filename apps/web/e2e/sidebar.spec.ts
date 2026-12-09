@@ -97,6 +97,11 @@ test('on a filtered Transactions page the account row is the current page and Tr
   const transactions = main.getByRole('link', { name: 'Transactions' });
   await accounts.getByRole('link', { name: /Wallet/ }).click();
   await expect(page).toHaveURL(/accountId=/);
+  // The page's own section nav is rendered before anything is counted, so the count below cannot pass early.
+  const section = page.getByRole('navigation', { name: 'Transactions' });
+  const sectionTransactions = section.getByRole('link', { name: 'Transactions' });
+  await expect(sectionTransactions).toBeVisible();
+  await expect(sectionTransactions).toHaveAttribute('aria-current', 'true');
   await expect(accounts.getByRole('link', { name: /Wallet/ })).toHaveAttribute('aria-current', 'page');
   await expect(accounts.getByRole('link', { name: /Wallet/ })).toHaveAttribute('data-active', 'true');
   await expect(transactions).toHaveAttribute('aria-current', 'true');
@@ -118,6 +123,7 @@ test('on a filtered Transactions page the account row is the current page and Tr
 
   await transactions.click();
   await expect(page).not.toHaveURL(/accountId=/);
+  await expect(sectionTransactions).toHaveAttribute('aria-current', 'page');
   await expect(transactions).toHaveAttribute('aria-current', 'page');
   await expect(transactions).toHaveAttribute('data-active', 'true');
   await expect(accounts.locator('[aria-current]')).toHaveCount(0);
