@@ -6,6 +6,7 @@ import { positiveAmount, signedAmount, utcDay, type TransactionType } from './am
 import { rebuildBalances } from './balances';
 import { casBalances, ledgerStats, readAccount, withCasPair, withCasSet } from './cas';
 import { ConcurrencyError, ConflictError, NotFoundError, ValidationError } from './errors';
+import { dissolveUndersizedGroups } from './groups';
 
 const MAX_ATTEMPTS = 50;
 
@@ -687,12 +688,14 @@ export async function deleteTrashedTransfer(db: D1Database, p: { userId: string;
   if (legs.some((leg) => leg.deleted_at === null)) {
     throw new ConflictError('only a transfer in the trash can be deleted');
   }
-  await db
-    .prepare(
-      `DELETE FROM transactions
-       WHERE transfer_id = ? AND user_id = ? AND deleted_at IS NOT NULL
-         AND NOT EXISTS (SELECT 1 FROM transactions WHERE transfer_id = ? AND user_id = ? AND deleted_at IS NULL)`,
-    )
-    .bind(p.transferId, p.userId, p.transferId, p.userId)
-    .run();
+  await db.batch([
+    db
+      .prepare(
+        `DELETE FROM transactions
+         WHERE transfer_id = ? AND user_id = ? AND deleted_at IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM transactions WHERE transfer_id = ? AND user_id = ? AND deleted_at IS NULL)`,
+      )
+      .bind(p.transferId, p.userId, p.transferId, p.userId),
+    dissolveUndersizedGroups(db, p.userId),
+  ]);
 }
