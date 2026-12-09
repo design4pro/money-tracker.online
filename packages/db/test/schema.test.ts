@@ -16,6 +16,7 @@ beforeEach(async () => {
     env.DB.prepare('DELETE FROM budget_line_groups'),
     env.DB.prepare('DELETE FROM transaction_groups'),
     env.DB.prepare('DELETE FROM transaction_templates'),
+    env.DB.prepare('DELETE FROM transaction_automations'),
     env.DB.prepare('DELETE FROM tags'),
     env.DB.prepare('DELETE FROM payees'),
     env.DB.prepare('DELETE FROM balances'),
@@ -340,5 +341,44 @@ describe('budget line groups and notes', () => {
 
     await db.delete(schema.budgetLines).where(eq(schema.budgetLines.id, line.id));
     expect(await db.select().from(schema.budgetLineNotes)).toHaveLength(0);
+  });
+});
+
+describe('transaction automations', () => {
+  const insertAutomation = (extra: Partial<typeof schema.transactionAutomations.$inferInsert> = {}) =>
+    db
+      .insert(schema.transactionAutomations)
+      .values({
+        userId: 'u1',
+        name: 'Fuel',
+        position: 0,
+        conditions: '{"match":"all","items":[]}',
+        actions: '[]',
+        ...extra,
+      })
+      .returning()
+      .then(([row]) => row!);
+
+  it('applies with the defaults of a new, enabled automation that never fired', async () => {
+    const row = await insertAutomation();
+
+    expect(row).toMatchObject({ isEnabled: true, matchCount: 0, lastMatchedAt: null, pausedReason: null });
+    expect(row.id).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it('refuses a negative position and a negative match count', async () => {
+    await expect(insertAutomation({ position: -1 })).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('CHECK constraint failed') },
+    });
+    await expect(insertAutomation({ matchCount: -1 })).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('CHECK constraint failed') },
+    });
+  });
+
+  it('allows two automations at one position, so a delete or a race leaves nothing to collide with', async () => {
+    await insertAutomation({ name: 'a', position: 3 });
+    await insertAutomation({ name: 'b', position: 3 });
+
+    expect(await db.select().from(schema.transactionAutomations)).toHaveLength(2);
   });
 });
