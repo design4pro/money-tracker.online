@@ -32,6 +32,7 @@ export const PLANNING_LINKS: (NavLink & { icon: LucideIcon })[] = [
 export const TRANSACTIONS_LINKS: NavLink[] = [
   { to: '/transactions', label: 'Transactions' },
   { to: '/transaction-groups', label: 'Groups' },
+  { to: '/transactions/automations', label: 'Automations' },
 ];
 
 /** The sidebar's main navigation and the bottom bar, in that order. */
@@ -63,7 +64,7 @@ export const PAGE_LINKS: NavLink[] = [
   ...SETTINGS_LINKS.map(({ to, label }) => ({ to, label: to === '/settings' ? 'Settings' : label })),
 ];
 
-/** `to` is the current page or a page below it. `/settings` matches itself only, since its sub-pages have links of their own. `/transactions` is also current on the groups page, its section's second page. */
+/** `to` is the current page or a page below it. `/settings` matches itself only, since its sub-pages have links of their own. `/transactions` is also current on the groups and automations pages, its section's other pages. */
 export function isPathActive(to: string, pathname: string): boolean {
   if (pathname === to) return true;
   if (to === '/transactions' && isTransactionGroupsPath(pathname)) return true;
@@ -80,4 +81,13 @@ export function isSettingsPath(pathname: string): boolean {
 
 export function isTransactionGroupsPath(pathname: string): boolean {
   return pathname === '/transaction-groups' || pathname.startsWith('/transaction-groups/');
+}
+
+/** A page of the Transactions section that the router does not count as the `/transactions` link's own. */
+export function isTransactionsSubPath(pathname: string): boolean {
+  return (
+    isTransactionGroupsPath(pathname) ||
+    pathname === '/transactions/automations' ||
+    pathname.startsWith('/transactions/automations/')
+  );
 }

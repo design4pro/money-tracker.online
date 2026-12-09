@@ -23,6 +23,7 @@ import type {
   ListSummary,
   TransactionFilters,
   TransactionGroupDto,
+  TransactionAutomationDto,
   TransactionTemplateDto,
   TransactionPageDto,
 } from '@mt/shared';
@@ -93,6 +94,14 @@ export const listTransactionTemplatesFn = createServerFn({ method: 'GET' }).hand
   async (): Promise<TransactionTemplateDto[]> => {
     const { data } = await apiGet<TransactionTemplateDto[]>('/api/transaction-templates');
     return data ?? [];
+  },
+);
+
+/** `null` when the list could not be read, which is not the same as having none. */
+export const listTransactionAutomationsFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<TransactionAutomationDto[] | null> => {
+    const { data } = await apiGet<TransactionAutomationDto[]>('/api/transaction-automations');
+    return data;
   },
 );
 

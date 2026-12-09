@@ -4,7 +4,7 @@ Branch `feat/d6-automations` from `origin/develop`, PRs into `develop`. Opus: a 
 `LedgerDO` write path. **PR 1** migration, engine, hook and API (steps 1 to 5); **PR 2** UI (steps 6 to 8), from
 `feat/d6-automations-ui` cut from `origin/develop` after PR 1 merges. The remote D1 migration is the user's action.
 
-**Status: PR 1 built (steps 1 to 5); PR 2 (UI) not started.** User decisions: 1 as recommended (CSV import always, `POST /transactions` only with `applyAutomations: true`, which the form does not send); 2 as recommended (one table, JSON bodies, kept consistent by the delete paths).
+**Status: built (PR 1 steps 1 to 5, merged; PR 2 UI steps 6 to 8 done).** User decisions: 1 as recommended (CSV import always, `POST /transactions` only with `applyAutomations: true`, which the form does not send); 2 as recommended (one table, JSON bodies, kept consistent by the delete paths).
 
 ## Goal
 

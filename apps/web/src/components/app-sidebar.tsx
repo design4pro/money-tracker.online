@@ -35,7 +35,7 @@ import { groupAccounts, shownAccountIds } from '~/lib/account-groups';
 import {
   isPathActive,
   isPlanningPath,
-  isTransactionGroupsPath,
+  isTransactionsSubPath,
   isSettingsPath,
   MAIN_NAV,
   SETTINGS_ICON as SettingsIcon,
@@ -219,6 +219,7 @@ export function MainNav({
                 return <PlanningItem key={item.label} item={item} pathname={pathname} initialOpen={planningOpen} />;
               }
               const section = onAccount && item.to === '/transactions';
+              const subPage = item.to === '/transactions' && isTransactionsSubPath(pathname);
               return (
                 <SidebarMenuItem key={item.to}>
                   <SidebarMenuButton
@@ -236,12 +237,8 @@ export function MainNav({
                         `aria-current="true"` instead of setting "page". */}
                     <Link
                       to={item.to}
-                      activeOptions={section ? { exact: true } : undefined}
-                      aria-current={
-                        section || (item.to === '/transactions' && isTransactionGroupsPath(pathname))
-                          ? 'true'
-                          : undefined
-                      }
+                      activeOptions={section || subPage ? { exact: true } : undefined}
+                      aria-current={section || subPage ? 'true' : undefined}
                     >
                       <item.icon aria-hidden="true" />
                       {item.label}

@@ -1,5 +1,5 @@
 import { Link, useRouterState } from '@tanstack/react-router';
-import { isPathActive, isPlanningPath, isTransactionGroupsPath, MAIN_NAV } from '~/lib/navigation';
+import { isPathActive, isPlanningPath, isTransactionsSubPath, MAIN_NAV } from '~/lib/navigation';
 import { cn } from '~/lib/utils';
 
 /**
@@ -16,17 +16,17 @@ export function BottomNav() {
     >
       {MAIN_NAV.map(({ to, label, icon: Icon, children }) => {
         const section = Boolean(children);
+        const subPage = to === '/transactions' && isTransactionsSubPath(pathname);
         const current = section ? isPlanningPath(pathname) : isPathActive(to, pathname);
         return (
           <Link
             key={label}
             to={to}
             // A section's link is current on every page of the section. The router still marks `aria-current="page"`
-            // on its own page (Budget). Transactions is also current on the groups page, which the router does not
+            // on its own page (Budget). Transactions is also current on the groups and automations pages, which the router does not
             // count as its own.
-            aria-current={
-              (section || (to === '/transactions' && isTransactionGroupsPath(pathname))) && current ? 'true' : undefined
-            }
+            activeOptions={subPage ? { exact: true } : undefined}
+            aria-current={(section || subPage) && current ? 'true' : undefined}
             className={cn(
               'flex min-h-12 flex-auto flex-col items-center justify-center gap-0.5 text-xs whitespace-nowrap [&_svg]:size-5',
               current && 'font-semibold text-brand',
