@@ -1,4 +1,5 @@
 import type { BudgetCarryMode } from './budgets';
+import type { ListSummary } from './list-summary';
 /** Contract shared by the API, web and mobile apps. */
 export interface HealthResponse {
   status: 'ok';
@@ -55,6 +56,21 @@ export interface TransactionDto {
   occurrenceDate: string | null;
   /** Empty unless the transaction is divided between categories. */
   splits: SplitDto[];
+  /** The transaction group the row belongs to, if any. */
+  groupId: string | null;
+}
+
+/** A named set of transactions; its figures cover the members that are not in the trash. */
+export interface TransactionGroupDto {
+  id: string;
+  name: string;
+  note: string | null;
+  createdAt: string;
+  /** Time of the oldest and the newest live member, ISO 8601; null when no member is live. */
+  dateFrom: string | null;
+  dateTo: string | null;
+  /** The List summary of the live members: what the totals line of `/transactions?groupId=` shows. */
+  summary: ListSummary;
 }
 
 export interface TagDto {

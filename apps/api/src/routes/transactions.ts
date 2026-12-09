@@ -87,6 +87,8 @@ const listQuery = z.object({
   /** Only transactions carrying this tag. */
   tagId: z.string().optional(),
   payeeId: z.string().optional(),
+  /** Only the members of this transaction group. */
+  groupId: z.string().optional(),
   isPlanned: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** Cursor from the previous page's `nextCursor`. */
@@ -121,8 +123,15 @@ async function readTransactionDto(db: Db, userId: string, id: string) {
     .from(t)
     .where(and(eq(t.id, id), eq(t.userId, userId)));
   if (!row) throw new NotFoundError(`transaction ${id}`);
-  const [tagIds, splits] = await Promise.all([tagIdsByTransaction(db, [id]), splitsByTransaction(db, [id])]);
-  return { ...row, tagIds: tagIds.get(id) ?? [], splits: splits.get(id) ?? [] };
+  const [tagIds, splits, [item]] = await Promise.all([
+    tagIdsByTransaction(db, [id]),
+    splitsByTransaction(db, [id]),
+    db
+      .select({ groupId: schema.transactionGroupItems.groupId })
+      .from(schema.transactionGroupItems)
+      .where(eq(schema.transactionGroupItems.transactionId, id)),
+  ]);
+  return { ...row, tagIds: tagIds.get(id) ?? [], splits: splits.get(id) ?? [], groupId: item?.groupId ?? null };
 }
 
 /** Escapes `%`, `_` and the escape character so user text matches literally in a LIKE pattern. */
@@ -191,6 +200,15 @@ async function listFilter(
             .where(eq(schema.transactionTags.tagId, query.tagId)),
         )
       : undefined,
+    query.groupId
+      ? inArray(
+          t.id,
+          db
+            .select({ id: schema.transactionGroupItems.transactionId })
+            .from(schema.transactionGroupItems)
+            .where(eq(schema.transactionGroupItems.groupId, query.groupId)),
+        )
+      : undefined,
     query.trashed === 'true' ? isNotNull(t.deletedAt) : isNull(t.deletedAt),
   );
   return { where, categoryIds };
@@ -217,6 +235,8 @@ export const transactionsRoute = new Hono<AppEnv>()
         transferCurrencyCode: sql<string | null>`(SELECT other.currency_code FROM transactions AS other
           WHERE other.transfer_id = "transactions"."transfer_id" AND other.user_id = "transactions"."user_id"
           AND other.id <> "transactions"."id" LIMIT 1)`,
+        groupId: sql<string | null>`(SELECT group_id FROM transaction_group_items
+          WHERE transaction_id = "transactions"."id")`,
       })
       .from(t)
       .where(and(where, cursorCondition))
