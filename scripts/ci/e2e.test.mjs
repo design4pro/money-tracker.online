@@ -59,12 +59,19 @@ test('the burn-in flag adds the repeat and no retries, the way the CI job runs i
   assert.deepEqual(result.calls, ['-F', '@mt/web', 'e2e', '/e2e/a\\.spec\\.ts$', '--repeat-each=5', '--retries=0']);
 });
 
-test('outside CI the script takes a free port from dev-port and passes it as E2E_PORT', () => {
-  const result = run(['web', 'e2e/a.spec.ts'], { E2E_ROLE: 'reviewer' });
-  assert.equal(result.status, 0);
-  assert.match(result.port, /^519\d$/);
-  const zero = run(['web', 'e2e/a.spec.ts'], { CI: '0', E2E_ROLE: 'reviewer' });
-  assert.match(zero.port, /^519\d$/);
+test('outside CI the script takes a port from the dev-port script and passes it as E2E_PORT', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'e2e-port-'));
+  try {
+    // The stub prints its arguments after a fixed port, so the role and a kept E2E_PORT show in the output.
+    const devPort = join(dir, 'dev-port.mjs');
+    writeFileSync(devPort, "console.log(['5123', ...process.argv.slice(2)].join(' '));\n");
+    const env = { E2E_DEV_PORT_SCRIPT: devPort, E2E_ROLE: 'reviewer' };
+    assert.equal(run(['web', 'e2e/a.spec.ts'], env).port, '5123 reviewer');
+    assert.equal(run(['web', 'e2e/a.spec.ts'], { ...env, CI: '0' }).port, '5123 reviewer');
+    assert.equal(run(['web', 'e2e/a.spec.ts'], { ...env, E2E_PORT: '5199' }).port, '5123 reviewer 5199');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('the site run uses the site package', () => {
