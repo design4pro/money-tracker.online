@@ -47,7 +47,8 @@ export async function loadRules(db: Db, userId: string, trackerId?: string): Pro
 /**
  * The members of the user's trackers (or of one) as `(tracker_id, transaction_id, picked)` rows, trashed ones
  * included: a hand-picked link that is not excluded, or, for an auto-add tracker, a transaction (not a transfer leg,
- * no link of its own) in a followed category, or with a split in one, whose UTC day is inside the range.
+ * no link of its own) whose UTC day is inside the range and that is in a followed category, or, when it is split,
+ * has a part in one (the split replaces its own category; see `autoAddMatches` in @mt/shared).
  */
 export function memberQuery(userId: string, trackerId: string | undefined, rulesJson: string): SQL {
   const only = trackerId ? sql`AND k.id = ${trackerId}` : sql``;
@@ -62,8 +63,9 @@ export function memberQuery(userId: string, trackerId: string | undefined, rules
       AND (k.start_date IS NULL OR t.time >= CAST(strftime('%s', k.start_date) AS INTEGER) * 1000)
       AND (k.end_date IS NULL OR t.time < (CAST(strftime('%s', k.end_date) AS INTEGER) + 86400) * 1000)
       AND NOT EXISTS (SELECT 1 FROM tracker_transactions l WHERE l.tracker_id = k.id AND l.transaction_id = t.id)
-      AND (t.category_id IN (SELECT json_extract(e.value, '$[1]') FROM json_each(${rulesJson}) e
-                             WHERE json_extract(e.value, '$[0]') = k.id)
+      AND ((NOT EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = t.id)
+            AND t.category_id IN (SELECT json_extract(e.value, '$[1]') FROM json_each(${rulesJson}) e
+                                  WHERE json_extract(e.value, '$[0]') = k.id))
            OR EXISTS (SELECT 1 FROM transaction_splits s
                       JOIN json_each(${rulesJson}) e ON json_extract(e.value, '$[1]') = s.category_id
                         AND json_extract(e.value, '$[0]') = k.id

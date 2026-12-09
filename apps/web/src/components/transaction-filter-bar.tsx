@@ -43,7 +43,7 @@ export function TransactionFilterBar({ accounts, categories, tags = [], payees =
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // The group is not a field of this form; applying other filters keeps the list scoped to it.
+    // The group and the tracker are not fields of this form; applying other filters keeps the list scoped to them.
     onApply({
       ...readFilters(new FormData(event.currentTarget), filters.trashed),
       groupId: filters.groupId,

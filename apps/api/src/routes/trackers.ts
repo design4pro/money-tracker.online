@@ -293,8 +293,11 @@ export const trackersRoute = new Hono<AppEnv>()
         startDate: body.startDate !== undefined ? body.startDate : existing.start_date,
         endDate: body.endDate !== undefined ? body.endDate : existing.end_date,
       };
+      // A tracker whose categories were deleted under it stays editable: the category rule is checked only when this
+      // request changes it.
       const problem = trackerProblem(merged);
-      if (problem) throw new Refusal({ error: problem });
+      const changesRule = body.autoAdd !== undefined || body.categoryIds !== undefined;
+      if (problem && (problem !== 'tracker_needs_category' || changesRule)) throw new Refusal({ error: problem });
       if (body.limit) await requireCurrency(db, body.limit.currencyCode);
       const categoryIds = body.categoryIds ? await requireCategories(db, userId, body.categoryIds) : null;
 

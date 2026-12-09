@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  autoAddMatches,
   trackerBody,
   trackerFigures,
   trackerMemberRows,
@@ -161,5 +162,21 @@ describe('tracker bodies', () => {
     expect(trackerTransactionsBody.safeParse({ transactionIds: [] }).success).toBe(false);
     expect(trackerTransactionsBody.safeParse({ transactionIds: Array(101).fill('a') }).success).toBe(false);
     expect(trackerTransactionsBody.safeParse({ transactionIds: ['a'] }).success).toBe(true);
+  });
+});
+
+describe('autoAddMatches', () => {
+  const followed = new Set(['food', 'groceries']);
+
+  it('matches a transaction without splits through its own category', () => {
+    expect(autoAddMatches('groceries', [], followed)).toBe(true);
+    expect(autoAddMatches('fun', [], followed)).toBe(false);
+    expect(autoAddMatches(null, [], followed)).toBe(false);
+  });
+
+  it('matches a split transaction only through its parts, not its own category', () => {
+    expect(autoAddMatches('food', ['fun', 'transport'], followed)).toBe(false);
+    expect(autoAddMatches('fun', ['fun', 'groceries'], followed)).toBe(true);
+    expect(autoAddMatches('food', [null], followed)).toBe(false);
   });
 });

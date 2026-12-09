@@ -2,6 +2,7 @@ import Big from 'big.js';
 
 import { DEFAULT_CATEGORIES } from '@mt/db';
 import {
+  autoAddMatches,
   descendantIds,
   nextOccurrenceAfter,
   trackerFigures,
@@ -688,15 +689,31 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
   const spentOver = (categoryName: string): Big => {
     const followed = new Set([cat(categoryName), ...descendantIds(cat(categoryName), categoryNodes)]);
     const members: TrackerMember[] = [];
+    const hiddenAccounts = new Set(
+      (tables.get('accounts') ?? []).filter((a) => a.excludeFromStats).map((a) => a.id as string),
+    );
     for (const tx of tables.get('transactions') ?? []) {
       const day = dayOf(tx.time as Date);
-      if (tx.transferId || tx.isPlanned || tx.excludeFromStats || day < trackerStart || day > today) continue;
+      if (
+        tx.transferId ||
+        tx.isPlanned ||
+        tx.excludeFromStats ||
+        tx.deletedAt ||
+        hiddenAccounts.has(tx.accountId as string)
+      )
+        continue;
+      if (day < trackerStart || day > today) continue;
       const parts = (tables.get('transactionSplits') ?? [])
         .filter((p) => p.transactionId === tx.id)
         .map((p) => ({ categoryId: p.categoryId as string | null, amount: p.amount as string }));
-      const matches =
-        followed.has(tx.categoryId as string) || parts.some((p) => p.categoryId && followed.has(p.categoryId));
-      if (!matches) continue;
+      if (
+        !autoAddMatches(
+          tx.categoryId as string | null,
+          parts.map((p) => p.categoryId),
+          followed,
+        )
+      )
+        continue;
       members.push({
         type: tx.type as 'income' | 'expense',
         amount: tx.amount as string,

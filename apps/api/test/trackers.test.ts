@@ -367,6 +367,23 @@ describe('auto-add trackers', () => {
     expect(await members(alice, tracker.id)).toEqual([split]);
   });
 
+  it('does not count a split transaction through its own category when no part matches', async () => {
+    const food = await category(alice, 'Food');
+    const fun = await category(alice, 'Fun');
+    const transport = await category(alice, 'Transport');
+    const account = await createAccount(alice);
+    const split = await record(alice, account, { categoryId: food, amount: '100' });
+    await setSplits(alice, split, [
+      { categoryId: fun, amount: '70' },
+      { categoryId: transport, amount: '30' },
+    ]);
+
+    const tracker = await made(alice, { autoAdd: true, categoryIds: [food] });
+
+    expect(tracker).toMatchObject({ count: 0, spent: '0' });
+    expect(await members(alice, tracker.id)).toEqual([]);
+  });
+
   it('keeps a removed transaction out after later matching edits, and add brings it back', async () => {
     const food = await category(alice, 'Food');
     const account = await createAccount(alice);
@@ -485,6 +502,22 @@ describe('deleting a category', () => {
     const tracker = await made(alice, { autoAdd: true, categoryIds: [food, meals] });
     await alice.request(`/api/categories/${food}?replaceWith=${meals}`, { method: 'DELETE' });
     expect((await read(alice, tracker.id)).categoryIds).toEqual([meals]);
+  });
+
+  it('lets an auto-add tracker without categories be renamed, but not switched to auto-add again', async () => {
+    const food = await category(alice, 'Food');
+    const tracker = await made(alice, { autoAdd: true, categoryIds: [food] });
+    await alice.request(`/api/categories/${food}?replaceWith=none`, { method: 'DELETE' });
+
+    const renamed = await alice.json(`/api/trackers/${tracker.id}`, { method: 'PATCH', body: { name: 'Renamed' } });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ name: 'Renamed', autoAdd: true, categoryIds: [] });
+
+    const again = await alice.json(`/api/trackers/${tracker.id}`, { method: 'PATCH', body: { autoAdd: true } });
+    expect(again.status).toBe(422);
+    expect(again.body).toMatchObject({ error: 'tracker_needs_category' });
+    const empty = await alice.json(`/api/trackers/${tracker.id}`, { method: 'PATCH', body: { categoryIds: [] } });
+    expect(empty.status).toBe(422);
   });
 
   it('drops the rule with none, and the tracker still loads and matches nothing', async () => {

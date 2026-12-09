@@ -67,6 +67,20 @@ export function trackerProblem(tracker: {
   return null;
 }
 
+/**
+ * Whether an auto-add tracker follows a transaction: a split transaction through its parts only (the split replaces
+ * its own category), any other through its own category. `followed` is the tracker's categories with their subtree.
+ * `memberQuery` (apps/api) states the same rule in SQL.
+ */
+export function autoAddMatches(
+  categoryId: string | null,
+  splitCategoryIds: readonly (string | null)[],
+  followed: ReadonlySet<string>,
+): boolean {
+  if (splitCategoryIds.length > 0) return splitCategoryIds.some((id) => id !== null && followed.has(id));
+  return categoryId !== null && followed.has(categoryId);
+}
+
 /** A transaction that belongs to a tracker, as far as its figures need. */
 export interface TrackerMember {
   type: 'income' | 'expense';

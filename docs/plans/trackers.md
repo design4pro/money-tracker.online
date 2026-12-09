@@ -24,10 +24,12 @@ is never the only carrier. Names are the last text to truncate (DS1).
 - **Tracker.** Name trimmed, 1 to 200 (duplicates allowed, as upstream). Optional `startDate` and `endDate`
   (`YYYY-MM-DD`, inclusive, UTC days like the budget's months; `startDate <= endDate` or 422). Optional limit: a
   positive decimal with its currency (the base currency when set). `autoAdd` with at least one category (422
-  `tracker_needs_category` otherwise). Archived trackers keep their figures and list last.
+  `tracker_needs_category` otherwise; on a PATCH only checked when the request sends `autoAdd` or `categoryIds`, so a
+  tracker left without categories by a category delete can still be renamed). Archived trackers keep their figures and list last.
 - **Members.** A transaction is a member when (a) it is **hand-picked** (a link row, not excluded; the date range does
-  not apply), or (b) the tracker auto-adds and the transaction, or one of its splits, is in a tracker category **or a
-  descendant of one** (as budget lines), its day is inside the range (open ends unbounded), and it is not excluded.
+  not apply), or (b) the tracker auto-adds and the transaction (when it has no splits) or one of its splits (when it has
+  them: the split replaces the transaction's own category) is in a tracker category **or a descendant of one** (as
+  budget lines), its day is inside the range (open ends unbounded), and it is not excluded.
   **Removing** a member stores an exclusion (`excluded = 1`) so auto-add never brings it back; adding it again clears
   the exclusion. Transfer legs cannot be added (422 `transfer_not_allowed`) and never auto-add. Membership is
   computed live on every read: no sync job, no cron.
