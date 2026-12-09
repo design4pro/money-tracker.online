@@ -109,7 +109,12 @@ async function readTemplate(db: Db, userId: string, id: string): Promise<Transac
 
 /** Replaces the tags of a template; skipped when the template is gone, so a racing delete cannot trip a foreign key. */
 const setTagStatements = (d1: D1Database, userId: string, id: string, tagIds: readonly string[]) => [
-  d1.prepare('DELETE FROM transaction_template_tags WHERE template_id = ?').bind(id),
+  d1
+    .prepare(
+      `DELETE FROM transaction_template_tags
+       WHERE template_id = ?1 AND EXISTS (SELECT 1 FROM transaction_templates WHERE id = ?1 AND user_id = ?2)`,
+    )
+    .bind(id, userId),
   d1
     .prepare(
       `INSERT INTO transaction_template_tags (template_id, tag_id)

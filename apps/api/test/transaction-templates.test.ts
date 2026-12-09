@@ -118,7 +118,7 @@ describe('listing and creating', () => {
     expect((await made(alice, { name: 'b', accountId, amount: '0.300000000000000001' })).amount).toBe(
       '0.300000000000000001',
     );
-    expect((await create(alice, { name: 'c', accountId, amount: '0.30000000000000000001' })).status).toBe(422);
+    expect((await create(alice, { name: 'c', accountId, amount: '0.3000000000000000001' })).status).toBe(422);
   });
 
   it('refuses an amount that is zero, negative, not a decimal, or has no account', async () => {
