@@ -55,6 +55,7 @@ function stubApi(items: OccurrenceDto[], answer: { status?: number; body: unknow
   const gets: string[] = [];
   const posts: { path: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    if (path === '/api/recurring/candidates') return Response.json([]);
     if (init?.method !== 'POST') {
       gets.push(path);
       const before = new URL(path, 'http://x').searchParams.get('before');

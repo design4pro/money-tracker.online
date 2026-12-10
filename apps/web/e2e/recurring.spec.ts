@@ -547,3 +547,47 @@ test('a USD plan paid from a PLN account is recorded at the previewed amount', a
   await navigateTo(page, 'Transactions');
   await expect(page.getByRole('row', { name: /Streaming/ })).toContainText(previewed);
 });
+
+test('a suggestion found in the history is dismissed, and another is added from the prefilled form', async ({
+  page,
+}) => {
+  const { client } = await seed(page, false);
+  const [account] = await client.get<[{ id: string }]>('/api/accounts');
+  // Two monthly series, on the 10th of each of the last four months.
+  const now = new Date();
+  for (let monthsAgo = 4; monthsAgo >= 1; monthsAgo--) {
+    const time = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 10, 12)).toISOString();
+    for (const [note, amount] of [
+      ['Netflix', '15.99'],
+      ['City gym', '40'],
+    ]) {
+      await client.send('POST', '/api/transactions', { accountId: account.id, type: 'expense', amount, note, time });
+    }
+  }
+  await page.setViewportSize({ width: 320, height: 800 });
+  await openRecurring(page);
+  const suggestions = page.getByRole('region', { name: 'Suggested recurring payments' });
+  await expect(suggestions.getByRole('row', { name: /City gym/ })).toContainText('Every month · Seen 4 times');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // By keyboard.
+  await suggestions.getByRole('button', { name: 'Dismiss suggestion City gym' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(suggestions.getByRole('row', { name: /City gym/ })).toHaveCount(0);
+
+  await suggestions.getByRole('button', { name: 'Add suggestion Netflix' }).click();
+  await expect(page.getByLabel('Payment name')).toHaveValue('Netflix');
+  await expect(page.getByLabel('Payment name')).toBeFocused();
+  await expect(page.getByLabel('Payment amount')).toHaveValue(/^15\.99/);
+  await expect(page.getByLabel('Kind')).toHaveValue('subscription');
+  await page.getByRole('button', { name: 'Add payment' }).click();
+
+  const rules = page.getByRole('table', { name: 'Recurring payments', exact: true });
+  await expect(rules.getByRole('row', { name: /^Netflix/ })).toBeVisible();
+  await expect(suggestions).toHaveCount(0);
+  // Neither comes back.
+  await openRecurring(page);
+  await expect(rules).toBeVisible();
+  await expect(suggestions).toHaveCount(0);
+});
