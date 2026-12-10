@@ -31,8 +31,24 @@ const gateScript = gate
   .map((line) => line.slice(10))
   .join('\n');
 
-function e2e({ event = 'pull_request', app = 'true', web = 'success', site = 'success', burnIn = 'success' } = {}) {
-  const env = { ...process.env, CHANGES: 'success', EVENT: event, APP: app, WEB: web, SITE: site, BURN_IN: burnIn };
+function e2e({
+  event = 'pull_request',
+  base = 'develop',
+  app = 'true',
+  web = 'success',
+  site = 'success',
+  burnIn = 'success',
+} = {}) {
+  const env = {
+    ...process.env,
+    CHANGES: 'success',
+    EVENT: event,
+    BASE: base,
+    APP: app,
+    WEB: web,
+    SITE: site,
+    BURN_IN: burnIn,
+  };
   return spawnSync('bash', ['-e', '-c', gateScript], { env, encoding: 'utf8' }).status;
 }
 
@@ -40,6 +56,7 @@ test('the e2e check waits for the burn-in job and reads its result', () => {
   assert.match(gate, /needs: \[changes, e2e-web, e2e-web-burn-in, e2e-site\]/);
   assert.match(gate, /BURN_IN: \$\{\{ needs\.e2e-web-burn-in\.result \}\}/);
   assert.match(gate, /EVENT: \$\{\{ github\.event_name \}\}/);
+  assert.match(gate, /BASE: \$\{\{ github\.base_ref \}\}/);
 });
 
 test('on a pull request that changes the app, the burn-in job must succeed', () => {
@@ -51,6 +68,20 @@ test('a skipped burn-in passes on a push and on a pull request that leaves the a
   assert.equal(e2e({ event: 'push', burnIn: 'skipped' }), 0);
   assert.equal(e2e({ app: 'false', web: 'skipped', site: 'skipped', burnIn: 'skipped' }), 0);
   assert.equal(e2e({ event: 'push', web: 'failure', burnIn: 'skipped' }), 1);
+});
+
+test('the burn-in job skips a pull request into main', () => {
+  assert.match(
+    job('e2e-web-burn-in'),
+    /\n {4}if: github\.event_name == 'pull_request' && github\.base_ref != 'main' && needs\.changes\.outputs\.app == 'true'\n/,
+  );
+});
+
+test('on a pull request into main the burn-in job must have skipped, and the other e2e jobs still count', () => {
+  assert.equal(e2e({ base: 'main', burnIn: 'skipped' }), 0);
+  for (const burnIn of ['success', 'failure', 'cancelled']) assert.equal(e2e({ base: 'main', burnIn }), 1, burnIn);
+  assert.equal(e2e({ base: 'main', web: 'failure', burnIn: 'skipped' }), 1);
+  assert.equal(e2e({ base: 'main', site: 'skipped', burnIn: 'skipped' }), 1);
 });
 
 // Runs the burn-in step in a throwaway repository: `base` is committed, then `change` is applied on top, and a stub
