@@ -16,6 +16,7 @@ import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
 import { assertOwnCategory } from '../lib/ownership';
 import { parseRecordBody } from '../lib/record-body';
+import { variableAmountConflict } from '../lib/recurring';
 import { toRecurringDtos } from '../lib/recurring-dto';
 import { moneyString, validate } from '../lib/validation';
 
@@ -33,6 +34,7 @@ const createBody = z
     type: z.enum(schema.TRANSACTION_TYPES),
     kind: z.enum(RECURRING_KINDS).default(DEFAULT_RECURRING_KIND),
     amount: positiveMoney,
+    variableAmount: z.boolean().default(false),
     note: z.string().max(2048).nullish(),
     unit: z.enum(RECURRENCE_UNITS),
     interval: z.number().int().min(1).max(MAX_INTERVAL).default(1),
@@ -41,7 +43,11 @@ const createBody = z
     autoRecord: z.boolean().default(false),
   })
   .refine((b) => !b.endDate || b.endDate >= b.startDate, { message: 'endDate must not be before startDate' })
-  .refine((b) => b.kind !== 'installment' || b.endDate, { message: INSTALLMENT_NEEDS_END_DATE, path: ['endDate'] });
+  .refine((b) => b.kind !== 'installment' || b.endDate, { message: INSTALLMENT_NEEDS_END_DATE, path: ['endDate'] })
+  .superRefine((b, ctx) => {
+    const conflict = variableAmountConflict(b);
+    if (conflict) ctx.addIssue({ code: 'custom', message: conflict.message, path: [conflict.field] });
+  });
 
 /** The schedule (`unit`, `interval`, `startDate`) and the account are fixed once a rule exists. */
 const patchBody = z
@@ -50,6 +56,7 @@ const patchBody = z
     kind: z.enum(RECURRING_KINDS),
     categoryId: z.string().min(1).nullable(),
     amount: positiveMoney,
+    variableAmount: z.boolean(),
     note: z.string().max(2048).nullable(),
     endDate: day.nullable(),
     autoRecord: z.boolean(),

@@ -590,6 +590,7 @@ describe('DashboardView', () => {
       autoRecord: false,
       status: 'active',
       paymentCount: 0,
+      variableAmount: false,
       occurrenceTotal: null,
       kind: 'subscription',
     },

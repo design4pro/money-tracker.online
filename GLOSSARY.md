@@ -186,6 +186,12 @@ have an end date, and its number of payments is the number of occurrences from i
 skipped occurrence uses one of them up.
 _Avoid_: Instalment, loan, installment (for one occurrence of the plan)
 
+**Estimated amount**:
+The amount of a recurring payment whose real amount differs from one occurrence to the next, such as an electricity
+bill: what the user expects to pay or receive, until they record an occurrence at the real amount. Only a bill or an
+installment can have one, and it is never recorded automatically.
+_Avoid_: Variable price, approximate amount, forecast (for the amount itself)
+
 **Occurrence**:
 One day on which a recurring payment is due, as its schedule says. The next occurrence is the earliest one the user has
 not yet recorded, matched or skipped; it is due, or overdue once its day has passed. An occurrence is paid while a

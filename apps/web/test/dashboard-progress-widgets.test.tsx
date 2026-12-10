@@ -109,6 +109,7 @@ describe('RecurringWidget', () => {
     autoRecord: false,
     status: 'active',
     paymentCount: 0,
+    variableAmount: false,
     occurrenceTotal: null,
     kind: 'subscription',
     ...over,
