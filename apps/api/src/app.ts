@@ -5,7 +5,7 @@ import type { HealthResponse } from '@mt/shared';
 
 import type { AppEnv } from './env';
 import { errorHandler } from './lib/errors';
-import { handleOAuthCallback } from './lib/oauth-deadline';
+import { handleOAuthCallback } from './lib/oauth-callback';
 import { authFeaturesFor, authFor, requireSession, trustedOrigins } from './middleware/auth';
 import { accountDataRoute } from './routes/account-data';
 import { accountsRoute } from './routes/accounts';

@@ -123,6 +123,22 @@ describe('OAuth callback with a provider that answers in time', () => {
   });
 });
 
+describe('OAuth callback with a provider that fails', () => {
+  it.each([
+    ['refuses the code', async () => Response.json({ error: 'bad_verification_code' }, { status: 400 })],
+    ['cannot be reached', async () => Promise.reject(new TypeError('network error'))],
+  ])("answers at once with Better Auth's own error when it %s", async (_case, provider) => {
+    const flow = await startFlow('/sign-in/social', { callbackURL: '/accounts', errorCallbackURL: '/login' });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(provider);
+
+    const res = await call(flow.path, { cookie: flow.cookie });
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toMatch(/^\/login\?error=(?!provider_timeout)/);
+    expect(cookiesOf(res)).not.toMatch(/session_token=[^;]+/);
+  });
+});
+
 describe('auth requests other than the callback', () => {
   it('have no deadline, even while they wait on the provider', async () => {
     const flow = await startFlow('/sign-in/social', { callbackURL: '/accounts' });
