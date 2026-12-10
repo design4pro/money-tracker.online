@@ -3,6 +3,8 @@ const MINUTE_MS = 60_000;
 /** Why a control is disabled in a demo; the demo guard of the API refuses the same actions with 403 `demo_restricted`. */
 export const DEMO_REFUSAL = {
   addPasskey: 'Adding a passkey is not available in the demo.',
+  setPassword: 'Setting a password is not available in the demo.',
+  changePassword: 'Changing the password is not available in the demo.',
   restore: 'Restoring a backup is not available in the demo.',
   deleteAccount: 'Deleting the account is not available in the demo. The demo and its data are removed when it ends.',
 } as const;

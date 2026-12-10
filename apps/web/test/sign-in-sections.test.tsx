@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('~/lib/auth-client', () => ({ authClient: {} }));
-// The other three have no content yet, so each stands in as a marker to show where it goes.
+// The other three stand in as markers to show where each goes.
 vi.mock('~/components/password-section', () => ({ PasswordSection: () => <h2>Password</h2> }));
 vi.mock('~/components/providers-section', () => ({ ProvidersSection: () => <h2>Google and GitHub</h2> }));
 vi.mock('~/components/sessions-section', () => ({ SessionsSection: () => <h2>Where you're signed in</h2> }));

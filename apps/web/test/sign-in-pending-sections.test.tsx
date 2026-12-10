@@ -5,12 +5,12 @@ vi.mock('~/lib/auth-client', () => ({ authClient: {} }));
 
 import { SignInSections } from '~/components/sign-in-sections';
 
-describe('the Sign-in sections that have no content yet', () => {
-  it('render nothing, so Passkeys is the only one', () => {
+describe('the Sign-in sections', () => {
+  it('show Password and Passkeys, and nothing for the two that have no content yet', () => {
     render(
       <SignInSections
         features={null}
-        accounts={null}
+        accounts={[]}
         passkeys={[]}
         demo={false}
         onChanged={vi.fn()}
@@ -18,7 +18,7 @@ describe('the Sign-in sections that have no content yet', () => {
       />,
     );
 
-    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Passkeys']);
+    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Password', 'Passkeys']);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
