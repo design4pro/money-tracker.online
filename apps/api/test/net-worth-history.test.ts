@@ -129,7 +129,7 @@ describe('GET /analytics/net-worth-history', () => {
     expect(await values(Q1)).toEqual(['200', '200', '200']);
   });
 
-  it('counts ref amounts and a split once, and leaves out planned, trashed and excluded money', async () => {
+  it('counts ref amounts and a split once, and leaves out planned and trashed rows and excluded accounts', async () => {
     const usd = await createAccount();
     const eur = await createAccount({
       name: 'Euro',
@@ -155,6 +155,12 @@ describe('GET /analytics/net-worth-history', () => {
     expect((await alice.json(`/api/transactions/${trashed.id}/trash`, { method: 'POST' })).status).toBeLessThan(300);
     await spend(usd.id, '2', '2026-01-10', { isPlanned: true });
     await spend(hidden.id, '4', '2026-01-10');
+    // Left out of statistics, but the money did leave the account, so net worth has it, as the balance history does.
+    const excluded = await spend(usd.id, '3', '2026-01-10');
+    const marked = await alice.json('/api/transactions/bulk-update', {
+      body: { ids: [excluded.id], excludeFromStats: true },
+    });
+    expect(marked.status).toBe(200);
     const transfer = await alice.json('/api/transfers', {
       body: {
         fromAccountId: usd.id,
@@ -167,8 +173,8 @@ describe('GET /analytics/net-worth-history', () => {
     });
     expect(transfer.status).toBe(201);
 
-    // 100 + 60, less 12 and 20; the transfer moves 8 between two counted accounts.
-    expect(await values('from=2026-01-01&to=2026-01-31&granularity=month')).toEqual(['128']);
+    // 100 + 60, less 12, 20 and 3; the transfer moves 8 between two counted accounts.
+    expect(await values('from=2026-01-01&to=2026-01-31&granularity=month')).toEqual(['125']);
   });
 
   it('has no percentage when the first point is 0', async () => {
@@ -198,12 +204,14 @@ describe('GET /analytics/net-worth-history', () => {
   });
 
   it('takes 500 points, counted after the range is capped at today', async () => {
+    await createAccount();
     // 500 years ending this year, and far into the future.
     const first = Number(dayOffset(0).slice(0, 4)) - 499;
 
     const body = await netWorthHistory(`from=${first}-01-01&to=9999-12-31&granularity=year`);
 
     expect(body.points).toHaveLength(500);
+    expect(body.points.at(-1)!.netWorth).toBe('100');
   });
 
   it('makes as many D1 queries for 60 points as for 2', async () => {

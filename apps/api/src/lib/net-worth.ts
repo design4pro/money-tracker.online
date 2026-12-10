@@ -37,10 +37,41 @@ export interface DailyNetWorth {
 }
 
 /**
- * Total base-currency balance of the accounts at the end of every day from `from` to `to` (`YYYY-MM-DD`), in one
- * sweep over each account's sorted balance rows. An account counts on a day with its latest balance on or before
- * it, or its initial balance from the day it was created when it has no row yet; before that it is not counted.
- * `opening` is the same total at the end of the day before `from`.
+ * The total at the end of each of `days` (ascending), in one sweep over each account's sorted balance rows, so the
+ * cost grows with the days asked for and not with the time between them.
+ */
+function totalsOn(
+  accounts: readonly WorthAccount[],
+  balances: readonly WorthBalance[],
+  days: readonly string[],
+  subtractCreditLimits: boolean,
+): Big[] {
+  const totals = days.map(() => new Big(0));
+  const byAccount = new Map<string, WorthBalance[]>();
+  for (const row of balances) {
+    const rows = byAccount.get(row.accountId);
+    if (rows) rows.push(row);
+    else byAccount.set(row.accountId, [row]);
+  }
+  for (const account of accounts) {
+    const rows = (byAccount.get(account.id) ?? []).sort((a, b) => a.date.localeCompare(b.date));
+    const created = account.createdAt.toISOString().slice(0, 10);
+    let next = 0;
+    let latest: string | undefined;
+    days.forEach((day, i) => {
+      while (next < rows.length && rows[next]!.date <= day) latest = rows[next++]!.amount;
+      const current = latest ?? (created <= day ? account.refInitialBalance : undefined);
+      if (current === undefined) return;
+      totals[i] = totals[i]!.plus(ownFundsBalance(current, account.refCreditLimit, subtractCreditLimits));
+    });
+  }
+  return totals;
+}
+
+/**
+ * Total base-currency balance of the accounts at the end of every day from `from` to `to` (`YYYY-MM-DD`). An account
+ * counts on a day with its latest balance on or before it, or its initial balance from the day it was created when it
+ * has no row yet; before that it is not counted. `opening` is the same total at the end of the day before `from`.
  *
  * With `subtractCreditLimits`, a counted account with a limit above 0 adds its balance less that limit (its own
  * funds). The limit is the current one on every day.
@@ -54,54 +85,20 @@ export function dailyNetWorth(
 ): DailyNetWorth {
   const dates: string[] = [];
   for (let day = from; day <= to; day = shiftDay(day, 1)) dates.push(day);
-  const before = shiftDay(from, -1);
-  let opening = new Big(0);
-  const totals = dates.map(() => new Big(0));
-
-  const byAccount = new Map<string, WorthBalance[]>();
-  for (const row of balances) {
-    if (row.date > to) continue;
-    const rows = byAccount.get(row.accountId);
-    if (rows) rows.push(row);
-    else byAccount.set(row.accountId, [row]);
-  }
-  for (const account of accounts) {
-    const rows = (byAccount.get(account.id) ?? []).sort((a, b) => a.date.localeCompare(b.date));
-    const created = account.createdAt.toISOString().slice(0, 10);
-    let next = 0;
-    let current: string | undefined;
-    // Moves to the end of `day`: the latest row on or before it, else the initial balance once the account exists.
-    const advance = (day: string) => {
-      while (next < rows.length && rows[next]!.date <= day) current = rows[next++]!.amount;
-      if (current === undefined && created <= day) current = account.refInitialBalance;
-      return current === undefined
-        ? undefined
-        : new Big(ownFundsBalance(current, account.refCreditLimit, subtractCreditLimits));
-    };
-    const start = advance(before);
-    if (start) opening = opening.plus(start);
-    dates.forEach((day, i) => {
-      const value = advance(day);
-      if (value) totals[i] = totals[i]!.plus(value);
-    });
-  }
-  return { opening: opening.toFixed(), days: dates.map((date, i) => ({ date, balance: totals[i]!.toFixed() })) };
+  const [opening, ...totals] = totalsOn(accounts, balances, [shiftDay(from, -1), ...dates], subtractCreditLimits);
+  return { opening: opening!.toFixed(), days: dates.map((date, i) => ({ date, balance: totals[i]!.toFixed() })) };
 }
 
-/**
- * Total base-currency balance of the accounts at the end of each given day (any order): `dailyNetWorth` read at
- * those days.
- */
+/** Total base-currency balance of the accounts at the end of each given day (any order), by `dailyNetWorth`'s rules. */
 export function netWorthAt(
   accounts: readonly WorthAccount[],
   balances: readonly WorthBalance[],
   days: readonly string[],
   subtractCreditLimits = false,
 ): string[] {
-  if (days.length === 0) return [];
   const sorted = [...days].sort();
-  const { days: series } = dailyNetWorth(accounts, balances, sorted[0]!, sorted.at(-1)!, subtractCreditLimits);
-  const byDate = new Map(series.map((point) => [point.date, point.balance]));
+  const totals = totalsOn(accounts, balances, sorted, subtractCreditLimits);
+  const byDate = new Map(sorted.map((day, i) => [day, totals[i]!.toFixed()]));
   return days.map((day) => byDate.get(day)!);
 }
 
