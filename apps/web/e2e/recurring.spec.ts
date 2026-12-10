@@ -473,6 +473,8 @@ test('an installment is added by its number of payments, which cannot drop below
   await page.getByLabel('Number of payments').fill('12');
   await page.getByRole('button', { name: 'Add payment' }).click();
   await expect(rentRow(page)).toContainText('31 Jan 2026');
+  await expect(rentRow(page)).toContainText('Installment');
+  await expect(rentRow(page)).toContainText('0 of 12 paid');
   const [rule] = await client.get<[{ id: string }]>('/api/recurring');
   expect(rule).toMatchObject({ kind: 'installment', endDate: '2026-12-31', occurrenceTotal: 12 });
 
@@ -483,6 +485,27 @@ test('an installment is added by its number of payments, which cannot drop below
   const payments = page.getByLabel('Number of payments');
   await expect(payments).toHaveValue('12');
   await expect(payments).toHaveAttribute('min', '2');
+});
+
+test('the kind filter narrows both lists and fits a 320px screen', async ({ page }) => {
+  await seed(page, true);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await openRecurring(page);
+  const filter = page.getByRole('radiogroup', { name: 'Show recurring payments' });
+  const upcoming = page.getByRole('table', { name: 'Upcoming recurring payments' });
+
+  // Rent is a subscription, the default kind.
+  await filter.getByRole('radio', { name: 'Bills' }).click();
+  await expect(page.getByText('No bills.')).toBeVisible();
+  await expect(upcoming).toHaveCount(0);
+  await expect(page.getByText(/Nothing is due/)).toHaveCount(0);
+  await filter.getByRole('radio', { name: 'Subscriptions' }).click();
+  await expect(rentRow(page)).toBeVisible();
+  await expect(upcoming.getByRole('row', { name: /Rent/ }).first()).toContainText('Subscription');
+
+  const last = await filter.getByRole('radio', { name: 'Installments' }).boundingBox();
+  expect(last!.x + last!.width).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test('a variable bill is recorded at the amount typed over its estimate', async ({ page }) => {
