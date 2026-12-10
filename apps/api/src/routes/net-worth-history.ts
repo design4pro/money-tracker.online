@@ -15,12 +15,13 @@ import {
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
-import { netWorthAt } from '../lib/net-worth';
+import { netWorthSplitAt } from '../lib/net-worth';
 import { validate } from '../lib/validation';
 
 /**
  * Net worth at the end of each bucket of a report range that ends no later than today, over the accounts counted in
- * statistics. Read from the balance history, so each point is the balance history's total of that day.
+ * statistics, split into assets and liabilities. Read from the balance history, so each point is the balance history's
+ * total of that day. A range of today alone answers today's split as its one point.
  */
 export const netWorthHistoryRoute = new Hono<AppEnv>().get(
   '/analytics/net-worth-history',
@@ -47,6 +48,7 @@ export const netWorthHistoryRoute = new Hono<AppEnv>().get(
       db
         .select({
           id: schema.accounts.id,
+          category: schema.accounts.category,
           refInitialBalance: schema.accounts.refInitialBalance,
           refCreditLimit: schema.accounts.refCreditLimit,
           createdAt: schema.accounts.createdAt,
@@ -61,16 +63,16 @@ export const netWorthHistoryRoute = new Hono<AppEnv>().get(
     ]);
 
     const dates = reportBuckets({ from, to }, granularity).map((bucket) => bucket.periodEnd);
-    const worth = netWorthAt(accounts, balances, dates, settings[0]?.subtractCreditLimits ?? false);
-    const first = new Big(worth[0] ?? 0);
-    const last = new Big(worth.at(-1) ?? 0);
+    const worth = netWorthSplitAt(accounts, balances, dates, settings[0]?.subtractCreditLimits ?? false);
+    const first = new Big(worth[0]?.netWorth ?? 0);
+    const last = new Big(worth.at(-1)?.netWorth ?? 0);
 
     const body: NetWorthHistoryDto = {
       from,
       to,
       granularity,
       currencyCode: settings[0]?.code ?? null,
-      points: dates.map((date, i) => ({ date, netWorth: worth[i]! })),
+      points: dates.map((date, i) => ({ date, ...worth[i]! })),
       change: last.minus(first).toFixed(),
       changePercent: wholePercentChange(last, first),
     };
