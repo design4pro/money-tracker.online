@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { checkInvariant } from '@mt/ledger';
-import type { RecurringCandidateDto } from '@mt/shared';
+import type { RecurringCandidateDto, RecurringPaymentDto } from '@mt/shared';
 
 import { getDb } from '../src/lib/db';
 import { storeSampleRates } from '../src/lib/sample-rates';
@@ -18,16 +18,6 @@ async function sampleUser() {
   const user = await signUp('alice@example.com');
   expect(await env.LEDGER.getByName(user.userId).seedSampleData({ today: TODAY, seed: 1 })).toEqual({ ok: true });
   return user;
-}
-
-interface RuleDto {
-  name: string;
-  kind: string;
-  variableAmount: boolean;
-  currencyCode: string;
-  accountId: string;
-  occurrenceTotal: number | null;
-  refAmount: string | null;
 }
 
 describe('recurring payments of a fresh sample ledger', () => {
@@ -49,7 +39,7 @@ describe('recurring payments of a fresh sample ledger', () => {
   it('lists a variable bill, an installment of 12 and a rule in euros, with balances intact', async () => {
     const alice = await sampleUser();
 
-    const rules = (await alice.json<RuleDto[]>('/api/recurring')).body;
+    const rules = (await alice.json<RecurringPaymentDto[]>('/api/recurring')).body;
     const byName = Object.fromEntries(rules.map((r) => [r.name, r]));
     const accounts = (await alice.json<{ id: string; currencyCode: string }[]>('/api/accounts')).body;
 

@@ -146,8 +146,8 @@ interface Rule {
 /**
  * The sample ledger as a restore document (the `ParsedBackup` that `restoreStatements` applies): base USD, accounts in
  * USD, PLN and EUR, 36 months of transactions with transfers, splits, planned and excluded rows, a budget, goals,
- * recurring payments (among them a variable bill, an installment and one in euros), a monthly internet bill that no
- * recurring payment covers, so it is suggested as one, and preferences. Pure apart from `newId` and `convert`: amounts are decimal strings built with
+ * preferences, recurring payments (among them a variable bill, an installment and one in euros) and a monthly internet
+ * bill that no recurring payment covers, so it is suggested as one. Pure apart from `newId` and `convert`: amounts are decimal strings built with
  * big.js and every date is relative to `today`.
  */
 export async function buildSampleBackup(options: SampleDataOptions): Promise<ParsedBackup> {
@@ -480,8 +480,8 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     const reached = (d: number) => d <= last;
     const randomDay = () => dayIn(rng.int(1, last));
 
-    // A variable rule's payments are written with their own amounts below.
-    for (const r of rules.filter((x) => !x.variableAmount)) {
+    // The electricity payments each have their own amount and are written below.
+    for (const r of rules.filter((x) => x !== electricity)) {
       for (const day of r.occurrences.filter((d) => d.startsWith(first.slice(0, 7)))) {
         await post({
           account: r.account,
@@ -499,7 +499,7 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     }
 
     if (reached(12))
-      await spend(checking, dayIn(12), 'Utilities', 'Bright Energy', rng.int(7000, 13000), {
+      await spend(electricity.account, dayIn(12), electricity.category, electricity.payee, rng.int(7000, 13000), {
         note: electricity.name,
         paymentType: electricity.paymentType,
         recurring: { id: electricity.id, date: dayIn(12) },

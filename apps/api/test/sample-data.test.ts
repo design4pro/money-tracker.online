@@ -203,7 +203,7 @@ describe('buildSampleBackup', () => {
     expect(preferences.fire?.birthYear).toBeGreaterThan(1900);
   });
 
-  it('has a variable bill, an installment under way, a rule in another currency and a group no rule covers', async () => {
+  it('has a variable bill, an installment under way, a rule in another currency and a candidate', async () => {
     const backup = await build();
     const rules = Object.fromEntries(rows(backup, 'recurringPayments').map((r) => [r.name, r]));
     const transactions = rows(backup, 'transactions');
