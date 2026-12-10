@@ -5,7 +5,7 @@ import { percentOf } from './budget-pace';
 import { reportRangeQuery, type ReportGranularity } from './report-range';
 
 /** The accounts a report is narrowed to, comma separated; accounts that do not count in statistics add nothing. */
-const accountIds = z
+export const accountIds = z
   .string()
   .transform((value) => {
     const ids = value.split(',').filter(Boolean);

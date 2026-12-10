@@ -155,6 +155,8 @@ export const CASH_FLOW_CAP: ReportCap = { granularities: REPORT_GRANULARITIES, m
 export const NET_WORTH_HISTORY_CAP: ReportCap = { granularities: WEEK_OR_COARSER, maxBuckets: 500 };
 /** The report has no buckets of its own, so it takes any range up to 500 calendar years, like cash flow by year. */
 export const SPENDING_BY_CATEGORY_CAP: ReportCap = { granularities: ['year'], maxBuckets: 500 };
+/** Like spending by category: no buckets, any range up to 500 calendar years. */
+export const MONEY_FLOW_CAP: ReportCap = SPENDING_BY_CATEGORY_CAP;
 /** A bucket is one column. */
 export const PIVOT_CAP: ReportCap = { granularities: WEEK_OR_COARSER, maxBuckets: 120 };
 
