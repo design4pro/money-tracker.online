@@ -115,6 +115,7 @@ describe('Amount varies in the recurring payment form', () => {
 function stubApi(answer: { status?: number; body: unknown } = { body: { recorded: 1 } }) {
   const posts: { path: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    if (path === '/api/recurring/candidates') return Response.json([]);
     if (init?.method !== 'POST') {
       const next = { day: '2026-02-01', status: 'next', payment: null };
       return Response.json({ items: [{ ...next, expected: { amount: '40', currencyCode: 'USD' } }], nextBefore: null });

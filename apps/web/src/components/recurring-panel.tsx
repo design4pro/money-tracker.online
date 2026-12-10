@@ -15,6 +15,7 @@ import {
   type RecurringCreateBody,
   type RecurringPatchBody,
 } from '~/components/recurring-form';
+import { RecurringSuggestions } from '~/components/recurring-suggestions';
 import { ConfirmDialog, RowActions, type RowAction } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
 import { Label } from '~/components/ui/label';
@@ -27,7 +28,7 @@ import { formatDate } from '~/lib/format';
 import { scheduleText } from '~/lib/recurrence-text';
 import { addDays, isOverdue, overdueBefore, upcomingOccurrences } from '~/lib/upcoming';
 
-import type { AccountDto, CategoryDto, RecurringKind, RecurringPaymentDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, RecurringCandidateDto, RecurringKind, RecurringPaymentDto } from '@mt/shared';
 
 interface Props {
   rules: RecurringPaymentDto[];
@@ -96,6 +97,8 @@ export function RecurringPanel({ rules, accounts, categories, currencies, onChan
   const id = useId();
   const today = useLocalToday();
   const [editing, setEditing] = useState<RecurringPaymentDto | null>(null);
+  /** The suggestion the form for a new rule is filled from. */
+  const [suggested, setSuggested] = useState<RecurringCandidateDto | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [listingId, setListingId] = useState<string | null>(null);
   // The occurrence whose amount is being entered, as it was when Record was chosen, so a reload does not change the
@@ -158,9 +161,12 @@ export function RecurringPanel({ rules, accounts, categories, currencies, onChan
   function handleSubmit(body: RecurringCreateBody | RecurringPatchBody, reset: () => void) {
     void run(
       () =>
-        editing ? apiSend('PATCH', `/api/recurring/${editing.id}`, body) : apiSend('POST', '/api/recurring', body),
+        editing
+          ? apiSend('PATCH', `/api/recurring/${editing.id}`, body)
+          : apiSend('POST', '/api/recurring', { ...body, candidateSignature: suggested?.signature }),
       () => {
         setEditing(null);
+        setSuggested(null);
         reset();
       },
     );
@@ -172,14 +178,21 @@ export function RecurringPanel({ rules, accounts, categories, currencies, onChan
         <p className="mb-6 text-muted-foreground">Add an account first to schedule payments.</p>
       ) : (
         <RecurringForm
+          // The form reads its initial values when it mounts.
+          key={suggested?.signature ?? 'blank'}
           rule={editing}
+          initialValues={suggested ? { ...suggested, kind: 'subscription' } : undefined}
           accounts={accounts}
           categories={categories}
           currencies={currencies}
           pending={pending}
           error={error}
           onSubmit={handleSubmit}
-          onCancel={() => setEditing(null)}
+          onCancel={() => {
+            setEditing(null);
+            setSuggested(null);
+            setError(null);
+          }}
         />
       )}
 
@@ -412,6 +425,19 @@ export function RecurringPanel({ rules, accounts, categories, currencies, onChan
             </TableBody>
           </Table>
         </div>
+      )}
+
+      {accounts.length > 0 && (
+        <RecurringSuggestions
+          rules={rules}
+          accounts={accounts}
+          onAdd={(candidate) => {
+            setEditing(null);
+            setError(null);
+            setSuggested(candidate);
+          }}
+          onDismissed={(signature) => setSuggested((current) => (current?.signature === signature ? null : current))}
+        />
       )}
     </>
   );

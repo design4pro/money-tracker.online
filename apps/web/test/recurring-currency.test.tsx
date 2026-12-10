@@ -69,7 +69,9 @@ describe('the amount of a USD rule on a PLN account', () => {
   });
 
   it('is in USD in the Occurrences dialog', async () => {
-    vi.stubGlobal('fetch', async () => Response.json({ items: [], nextBefore: null }));
+    vi.stubGlobal('fetch', async (path: string) =>
+      Response.json(path === '/api/recurring/candidates' ? [] : { items: [], nextBefore: null }),
+    );
     render(<RecurringPanel rules={[streaming]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'More actions for recurring payment Streaming' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Occurrences' }));

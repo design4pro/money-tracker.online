@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecurringWidget } from '~/components/dashboard/recurring-widget';
 import { RecurringPanel } from '~/components/recurring-panel';
 import { addDays } from '~/lib/upcoming';
@@ -48,6 +48,12 @@ const laptop: RecurringPaymentDto = {
 function renderPanel(rules: RecurringPaymentDto[]) {
   render(<RecurringPanel rules={rules} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
 }
+
+beforeEach(() => {
+  // The panel asks for suggested recurring payments; there are none here.
+  vi.stubGlobal('fetch', async () => Response.json([]));
+});
+afterEach(() => vi.unstubAllGlobals());
 
 const rulesTable = () => within(screen.getByRole('table', { name: 'Recurring payments' }));
 const upcomingTable = () => within(screen.getByRole('table', { name: 'Upcoming recurring payments' }));

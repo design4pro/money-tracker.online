@@ -154,10 +154,12 @@ export function RecurringForm({
   const paid = rule?.paymentCount ?? 0;
   const minPayments = Math.max(1, Math.min(paid, rule?.occurrenceTotal ?? paid));
 
-  // The form is reused for editing, so focus moves into it when a rule is picked (WCAG 2.4.3).
+  // The form is reused for editing and filled from a suggestion, so focus moves into it when either is picked
+  // (WCAG 2.4.3).
+  const prefilled = initialValues !== undefined;
   useEffect(() => {
-    if (rule) nameField.current?.focus();
-  }, [rule]);
+    if (rule || prefilled) nameField.current?.focus();
+  }, [rule, prefilled]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -398,7 +400,7 @@ export function RecurringForm({
             <Button type="submit" variant="outline" disabled={pending}>
               {rule ? 'Save payment' : 'Add payment'}
             </Button>
-            {rule && (
+            {(rule || prefilled) && (
               <Button type="button" variant="outline" onClick={onCancel}>
                 Cancel
               </Button>
