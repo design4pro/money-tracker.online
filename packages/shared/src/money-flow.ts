@@ -129,6 +129,7 @@ export function buildMoneyFlow(
   const sides = netSides(rows, categories);
   const entries = (side: Side): Entry[] =>
     [...sides[side]]
+      .filter(([, value]) => value.gt(0))
       .map(([categoryId, value]) => ({
         id: `${side}:${categoryId ?? 'uncategorized'}`,
         kind: side,

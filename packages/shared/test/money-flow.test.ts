@@ -154,6 +154,23 @@ describe('buildMoneyFlow', () => {
     });
   });
 
+  it('leaves out a side whose rows without a category add up to 0', () => {
+    const flow = buildMoneyFlow([income('salary', '100'), income(null, '0'), expense(null, '0')], categories);
+
+    expect(flow.nodes.map((node) => node.id)).toEqual(['source:work', 'hub', 'saved']);
+    expect(flow.links).toEqual([
+      { source: 'source:work', target: 'hub', amount: '100' },
+      { source: 'hub', target: 'saved', amount: '100' },
+    ]);
+  });
+
+  it('has no nodes and no links when everything adds up to 0', () => {
+    expect(buildMoneyFlow([income(null, '0'), expense(null, '0')], categories)).toMatchObject({
+      nodes: [],
+      links: [],
+    });
+  });
+
   describe('folding into Other', () => {
     /** Root categories named after their amount, all on one side. */
     const flowOf = (type: MoneyFlowRow['type'], ...values: number[]) => {
