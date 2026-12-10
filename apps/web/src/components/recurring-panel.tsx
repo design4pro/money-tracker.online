@@ -3,18 +3,25 @@ import { useId, useState } from 'react';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { OccurrencesDialog } from '~/components/occurrences-dialog';
 import { RecordAmountDialog, type AmountToRecord } from '~/components/record-amount-dialog';
-import { RecurringForm, type RecurringCreateBody, type RecurringPatchBody } from '~/components/recurring-form';
+import {
+  KIND_LABELS,
+  RecurringForm,
+  type RecurringCreateBody,
+  type RecurringPatchBody,
+} from '~/components/recurring-form';
 import { ConfirmDialog, RowActions, type RowAction } from '~/components/row-actions';
+import { Badge } from '~/components/ui/badge';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
 import { useLocalToday } from '~/hooks/use-local-today';
 import { ApiError, apiSend } from '~/lib/api-client';
 import { formatDate } from '~/lib/format';
 import { scheduleText } from '~/lib/recurrence-text';
 import { addDays, isOverdue, overdueBefore, upcomingOccurrences } from '~/lib/upcoming';
 
-import type { AccountDto, CategoryDto, RecurringPaymentDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, RecurringKind, RecurringPaymentDto } from '@mt/shared';
 
 interface Props {
   rules: RecurringPaymentDto[];
@@ -31,11 +38,49 @@ interface Props {
 
 const HORIZONS = [30, 90, 365] as const;
 
+type KindFilter = 'all' | RecurringKind;
+
+const FILTER_LABELS: Record<KindFilter, string> = {
+  all: 'All',
+  subscription: 'Subscriptions',
+  bill: 'Bills',
+  installment: 'Installments',
+};
+
 /** What deleting a rule does to the transactions that pay it. */
 function keptText(count: number): string {
   return count === 1
     ? 'Its 1 recorded or matched transaction is kept.'
     : `Its ${count} recorded or matched transactions are kept.`;
+}
+
+// A row's second line: the badge keeps its whole width and the caption truncates first. With less than 6rem left
+// beside the badge, the caption goes to a line of its own.
+const DETAILS_LINE = 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5';
+const DETAILS_CAPTION = 'min-w-24 flex-1 basis-0 truncate text-caption text-muted-foreground';
+
+function KindBadge({ kind }: { kind: RecurringKind }) {
+  return (
+    <Badge variant="outline" className="py-0">
+      {KIND_LABELS[kind]}
+    </Badge>
+  );
+}
+
+/** How far an installment is: the payments made of those planned, and whether any is still to come. */
+function InstallmentProgress({ rule }: { rule: RecurringPaymentDto }) {
+  if (rule.kind !== 'installment' || rule.occurrenceTotal === null) return null;
+  return (
+    <span className="shrink-0 text-caption tabular-nums">
+      {rule.paymentCount} of {rule.occurrenceTotal} paid
+      {rule.nextDate === null && (
+        <>
+          {' · '}
+          <span className="font-medium">Finished</span>
+        </>
+      )}
+    </span>
+  );
 }
 
 /** Adds, edits, records, skips, pauses and deletes recurring payments, and lists their occurrences. */
@@ -50,6 +95,9 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [horizon, setHorizon] = useState<(typeof HORIZONS)[number]>(30);
+  const [kind, setKind] = useState<KindFilter>('all');
+  // The rules both tables list. The dialogs look rules up among all of them.
+  const shownRules = kind === 'all' ? rules : rules.filter((rule) => rule.kind === kind);
   const accountNames = new Map(accounts.map((a) => [a.id, a]));
   const confirmingRule = rules.find((rule) => rule.id === confirming);
   // Overdue labels follow the user's local date, so the rules table and the upcoming list agree with the form's
@@ -125,6 +173,25 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
         />
       )}
 
+      {rules.length > 0 && (
+        // Above both tables, as it narrows both. All four fit a 320px screen with the tighter padding.
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          aria-label="Show recurring payments"
+          className="mb-4"
+          value={kind}
+          // Pressing the chosen one again would leave nothing chosen.
+          onValueChange={(value) => value && setKind(value as KindFilter)}
+        >
+          {(Object.keys(FILTER_LABELS) as KindFilter[]).map((key) => (
+            <ToggleGroupItem key={key} value={key} className="px-2 sm:px-3">
+              {FILTER_LABELS[key]}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      )}
+
       {rules.length > 0 && upcomingFrom !== undefined && (
         // The heading, the "Show the next" picker and the table stop together at 64rem, so the picker stays by the
         // table on a wide screen. The section is the container the table's columns respond to.
@@ -155,7 +222,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
               </div>
             </div>
             <UpcomingTable
-              occurrences={upcomingOccurrences(rules, overdueFrom, addDays(upcomingFrom, horizon))}
+              occurrences={upcomingOccurrences(shownRules, overdueFrom, addDays(upcomingFrom, horizon))}
               accounts={accountNames}
               horizon={horizon}
             />
@@ -202,6 +269,8 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
 
       {rules.length === 0 ? (
         <p className="py-6 text-muted-foreground">No recurring payments yet.</p>
+      ) : shownRules.length === 0 ? (
+        <p className="py-6 text-muted-foreground">No {FILTER_LABELS[kind].toLowerCase()}.</p>
       ) : (
         // The columns follow the table's own width, not the window's, so the sidebar's width counts. Below 48rem the
         // schedule goes and the row's actions fold into one "…" menu; below 36rem the next date moves under the
@@ -227,7 +296,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rules.map((rule) => {
+              {shownRules.map((rule) => {
                 const account = accountNames.get(rule.accountId);
                 const active = rule.status === 'active';
                 const overdue = isOverdue(rule, overdueFrom);
@@ -270,10 +339,14 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
                       <span className="block truncate font-medium" title={rule.name}>
                         {rule.name}
                       </span>
-                      <span className="block truncate text-caption text-muted-foreground">
-                        {account?.name}
-                        {rule.autoRecord && ', automatic'}
-                        {!active && ', paused'}
+                      <span className={DETAILS_LINE}>
+                        <KindBadge kind={rule.kind} />
+                        <InstallmentProgress rule={rule} />
+                        <span className={DETAILS_CAPTION}>
+                          {account?.name}
+                          {rule.autoRecord && ', automatic'}
+                          {!active && ', paused'}
+                        </span>
                       </span>
                       {/* Below a 36rem table the next date moves under the name. */}
                       <span className="block text-caption text-muted-foreground @xl:hidden">
@@ -385,8 +458,11 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
                 <span className="block truncate" title={rule.name}>
                   {rule.name}
                 </span>
-                <span className="block truncate text-caption text-muted-foreground" title={account?.name}>
-                  {account?.name}
+                <span className={DETAILS_LINE}>
+                  <KindBadge kind={rule.kind} />
+                  <span className={DETAILS_CAPTION} title={account?.name}>
+                    {account?.name}
+                  </span>
                 </span>
               </TableCell>
               <TableCell className="text-right @max-[24rem]:col-start-2 @max-[24rem]:row-start-1 @max-[24rem]:p-0 @3xl:@max-5xl:pr-24">

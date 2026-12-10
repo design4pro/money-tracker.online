@@ -19,7 +19,7 @@ import {
 } from '@mt/shared';
 import type { AccountDto, CategoryDto, Recurrence, RecurringKind, RecurringPaymentDto } from '@mt/shared';
 
-const KIND_LABELS: Record<RecurringKind, string> = {
+export const KIND_LABELS: Record<RecurringKind, string> = {
   subscription: 'Subscription',
   bill: 'Bill',
   installment: 'Installment',
