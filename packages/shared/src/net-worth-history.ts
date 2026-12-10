@@ -1,5 +1,6 @@
 import Big from 'big.js';
 
+import type { AccountCategory } from './accounts';
 import { percentOf } from './budget-pace';
 import type { ReportGranularity } from './report-range';
 
@@ -8,6 +9,12 @@ export interface NetWorthPointDto {
   date: string;
   /** Net worth at the end of that day, a decimal string in the base currency. */
   netWorth: string;
+  /** The own funds of the accounts, loans aside, that are at or above 0 that day. `assets + liabilities = netWorth`. */
+  assets: string;
+  /** The own funds of the loan accounts and of the accounts below 0 that day; negative when money is owed. */
+  liabilities: string;
+  /** The own funds per account category, both sides netted; only categories with an account on that day. */
+  byCategory: Partial<Record<AccountCategory, string>>;
 }
 
 /** GET /api/analytics/net-worth-history */

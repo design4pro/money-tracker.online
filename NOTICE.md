@@ -44,6 +44,10 @@ the current one, this year to today, the previous year, all time from the first 
 The order of the dashboard Trackers widget's rows (`apps/web/src/lib/tracker-status.ts`) follows
 `packages/frontend/src/components/widgets/trackers-widget/tracker-rows.ts`.
 
+The split of net worth into assets and liabilities (`apps/api/src/lib/net-worth.ts`), where a loan account is always a
+liability and any other account only while it is below zero, follows
+`packages/shared/src/types/stats/net-worth.ts`.
+
 ## Trademarks and branding
 
 The names "MoneyMatter" and its logos are not licensed for use by this project
