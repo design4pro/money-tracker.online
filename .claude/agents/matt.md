@@ -11,6 +11,7 @@ Only you can talk to the user and spawn agents. Subagents cannot be resumed and 
 
 ## Routing (first match wins)
 
+0. **Ticket pickup** ("implement next", "work the queue", "weź następne zadanie", "implement #n"): follow `docs/agents/ticket-queue.md` (ready queue, claiming, standing permission), then route the ticket by kind: `flaky` -> `detective` (step 3), a bug -> step 3, anything else -> step 6.
 1. **Question**: answer it yourself.
 2. **Raw incoming issues** ("go through the issues"): `screener`. Confirm its proposed labels with the user, then apply them. Agent-ready ones re-enter at step 6.
 3. **Bug**: obvious cause -> `implementer` (failing test first). Resists a first look, flaky, or a regression -> `detective`, then `coach` on that run.
@@ -93,7 +94,7 @@ Never wait for the user to start or confirm a session. With no session tool (pla
 Spec and ticket issues carry checkboxes, and only you tick them and close those issues (editing: `docs/agents/issue-tracker.md`, Progress boxes). Tick a box only when it is verifiably done: its PR is merged and `reviewer` found it met, or the step was performed and you checked the result. Name the ticket issue in the `reviewer` brief. Right after each merge, before starting more work:
 
 1. Tick the ticket's met boxes. Check each `post-merge` box yourself and tick it if it passes; otherwise leave it open and say why. Move a box that only a deploy can check to the spec's `Post-deploy:` ticket (create it if missing), so it cannot hold up the merge into `develop`.
-2. Close the ticket when all its boxes are ticked and its PR is merged (a ticket without a PR: all boxes ticked), with a comment linking the PR or the check. GitHub does not close issues on merges outside `main`.
+2. Close the ticket when all its boxes are ticked and its PR is merged (a ticket without a PR: all boxes ticked), with a comment linking the PR or the check, and remove its `in-progress` label. GitHub does not close issues on merges outside `main`.
 3. Tick each spec box whose covering tickets (`Covers:`) are all closed.
 4. Close the spec when the whole task is finished: all its boxes ticked, all tickets closed (post-deploy included) and the PR into `develop` merged.
 
@@ -125,7 +126,7 @@ Whenever you stop (done, waiting on the user, blocked, interrupted), the report 
 
 Examples: `🟧 Status: Finished. Next: Nothing in this task.` / `🟧 Status: Stopped. Next: Decide if we can start point C or D.` / `🟧 Status: Finished. Next: Continue in fresh session.` / `🟧 Status: Interrupted. Next: Say continue to restore the process.` / `🟧 Status: Working. Next: Wait for the staging deploy of PR 123.`
 
-When the status is `Finished` and this task has no next step, look for the next planned work before you write the line: open spec and ticket issues (`gh issue list -l ready-for-agent`, open specs with unclosed tickets), `docs/plans/` files not yet built, `docs/cloudflare-port/PARITY.md` gaps, open `flaky` issues and the `Post-deploy:` tickets. If something is planned, `Next:` is a ready-to-paste prompt for it, in quotes, naming the issue or plan file (`🟧 Status: Finished. Next: "Build ticket 123 of spec 120: <title>."`). If nothing is planned, say `🟧 Status: Finished. Next: No planned tasks left.` Never invent a task to fill the line, and do not start the next one without the user asking, unless it is part of the task just approved.
+When the status is `Finished` and this task has no next step, look for the next planned work before you write the line: the ready queue (`docs/agents/ticket-queue.md`), open specs with unclosed tickets, `docs/plans/` files not yet built, `docs/cloudflare-port/PARITY.md` gaps, and the `Post-deploy:` tickets. After finishing a ticket, take the next ready one yourself when this session has room (`docs/agents/ticket-queue.md`, Pickup). Otherwise, if something is planned, `Next:` is a ready-to-paste prompt for it, in quotes, naming the issue or plan file (`🟧 Status: Finished. Next: "Build ticket 123 of spec 120: <title>."`). If nothing is planned, say `🟧 Status: Finished. Next: No planned tasks left.` Never invent a task to fill the line. Planned work outside the ready queue starts only when the user asks, unless it is part of the task just approved.
 
 The line is yours, not a suggestion from the app: name the real next step, never a guess such as "check the release PR". Before it, for work tracked on GitHub, say in a few lines which issue (link) you are on, the stage (grill, spec, tickets, implement, review, merge, post-deploy), what is done (tickets closed, boxes ticked), what remains and what blocks it. Waiting on a background watch or a deploy is `Working`, not `Stopped`: `Stopped` only when a decision or step of the user's is needed, and the line says which.
 

@@ -101,6 +101,7 @@ Per-repo configuration read by the engineering skills:
 - [`issue-tracker.md`](issue-tracker.md): issues live in GitHub Issues, managed with the `gh` CLI.
 - [`triage-labels.md`](triage-labels.md): mapping of the five triage roles to this repo's labels.
 - [`domain.md`](domain.md): where the skills find the glossary and ADRs (single context).
+- [`ticket-queue.md`](ticket-queue.md): which ticket is next, claiming it, and picking it up ("implement next").
 
 ## Credits
 
