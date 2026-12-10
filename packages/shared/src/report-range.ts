@@ -153,6 +153,8 @@ const WEEK_OR_COARSER = ['week', 'month', 'quarter', 'year'] as const;
 export const CASH_FLOW_CAP: ReportCap = { granularities: REPORT_GRANULARITIES, maxBuckets: 500, maxDailyBuckets: 366 };
 /** A bucket is one point. The report also ends its range today (`capReportRange`). */
 export const NET_WORTH_HISTORY_CAP: ReportCap = { granularities: WEEK_OR_COARSER, maxBuckets: 500 };
+/** The report has no buckets of its own, so it takes any range up to 500 calendar years, like cash flow by year. */
+export const SPENDING_BY_CATEGORY_CAP: ReportCap = { granularities: ['year'], maxBuckets: 500 };
 /** A bucket is one column. */
 export const PIVOT_CAP: ReportCap = { granularities: WEEK_OR_COARSER, maxBuckets: 120 };
 
