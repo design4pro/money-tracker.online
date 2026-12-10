@@ -6,6 +6,7 @@ import { money } from '../money';
 import { accounts } from './accounts';
 import { categories } from './categories';
 import { createdAt, id } from './common';
+import { currencies } from './currencies';
 import { TRANSACTION_TYPES } from './transactions';
 
 export const RECURRING_STATUSES = ['active', 'paused'] as const;
@@ -26,8 +27,10 @@ export const recurringPayments = sqliteTable(
     categoryId: text('category_id').references(() => categories.id, { onDelete: 'set null' }),
     type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
     kind: text('kind', { enum: RECURRING_KINDS }).notNull().default(DEFAULT_RECURRING_KIND),
-    /** Unsigned, in the account's currency. An estimate when `variableAmount` is true. */
+    /** Unsigned, in `currencyCode`. An estimate when `variableAmount` is true. */
     amount: money('amount').notNull(),
+    /** Null means the account's currency. */
+    currencyCode: text('currency_code').references(() => currencies.code),
     variableAmount: integer('variable_amount', { mode: 'boolean' }).notNull().default(false),
     note: text('note'),
     unit: text('unit', { enum: RECURRENCE_UNITS }).notNull(),

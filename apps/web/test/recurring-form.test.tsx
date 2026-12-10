@@ -84,6 +84,7 @@ describe('RecurringForm request bodies', () => {
     status: 'active',
     paymentCount: 0,
     variableAmount: false,
+    currencyCode: 'USD',
     occurrenceTotal: null,
   };
 
@@ -185,6 +186,7 @@ describe('RecurringForm for an installment', () => {
     status: 'active',
     paymentCount: 3,
     variableAmount: false,
+    currencyCode: 'USD',
     occurrenceTotal: 12,
   };
 

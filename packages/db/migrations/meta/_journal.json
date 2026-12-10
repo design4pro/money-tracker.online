@@ -169,6 +169,13 @@
       "when": 1796911243765,
       "tag": "0023_wonderful_darkhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796913982683,
+      "tag": "0024_overconfident_triathlon",
+      "breakpoints": true
     }
   ]
 }

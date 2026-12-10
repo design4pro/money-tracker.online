@@ -1599,6 +1599,7 @@ describe('RecurringPanel', () => {
     status: 'active' as const,
     paymentCount: 0,
     variableAmount: false,
+    currencyCode: 'USD',
     occurrenceTotal: null,
     kind: 'subscription' as const,
   };

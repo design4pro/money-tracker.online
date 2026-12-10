@@ -16,7 +16,7 @@ import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
 import { assertOwnCategory } from '../lib/ownership';
 import { parseRecordBody } from '../lib/record-body';
-import { variableAmountConflict } from '../lib/recurring';
+import { assertKnownCurrency, variableAmountConflict } from '../lib/recurring';
 import { toRecurringDtos } from '../lib/recurring-dto';
 import { moneyString, validate } from '../lib/validation';
 
@@ -34,6 +34,8 @@ const createBody = z
     type: z.enum(schema.TRANSACTION_TYPES),
     kind: z.enum(RECURRING_KINDS).default(DEFAULT_RECURRING_KIND),
     amount: positiveMoney,
+    /** Without one the rule is in its account's currency. */
+    currencyCode: z.string().min(1).max(10).optional(),
     variableAmount: z.boolean().default(false),
     note: z.string().max(2048).nullish(),
     unit: z.enum(RECURRENCE_UNITS),
@@ -56,6 +58,7 @@ const patchBody = z
     kind: z.enum(RECURRING_KINDS),
     categoryId: z.string().min(1).nullable(),
     amount: positiveMoney,
+    currencyCode: createBody.shape.currencyCode.unwrap(),
     variableAmount: z.boolean(),
     note: z.string().max(2048).nullable(),
     endDate: day.nullable(),
@@ -63,7 +66,12 @@ const patchBody = z
     status: z.enum(schema.RECURRING_STATUSES),
   })
   .partial()
-  .refine((b) => Object.keys(b).length > 0, { message: 'nothing to update' });
+  .refine((b) => Object.keys(b).length > 0, { message: 'nothing to update' })
+  // An amount means nothing without its currency, so a new currency never reinterprets the stored number.
+  .refine((b) => b.currencyCode === undefined || b.amount !== undefined, {
+    message: 'send amount together with currencyCode',
+    path: ['amount'],
+  });
 
 const notFound = { error: 'NotFoundError' } as const;
 
@@ -89,6 +97,7 @@ export const recurringRoute = new Hono<AppEnv>()
       .where(and(eq(schema.accounts.id, body.accountId), eq(schema.accounts.userId, userId)));
     if (!account) return c.json({ error: 'NotFoundError', message: 'unknown account' }, 404);
     await assertOwnCategory(db, userId, body.categoryId);
+    await assertKnownCurrency(db, body.currencyCode);
 
     const [row] = await db
       .insert(schema.recurringPayments)
