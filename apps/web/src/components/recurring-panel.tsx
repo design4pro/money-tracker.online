@@ -1,14 +1,9 @@
 import { CircleCheck, ListChecks, Pause, Pencil, Play, SkipForward, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { FormError } from '~/components/form-error';
+import { useId, useState } from 'react';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { OccurrencesDialog } from '~/components/occurrences-dialog';
+import { RecurringForm, type RecurringCreateBody, type RecurringPatchBody } from '~/components/recurring-form';
 import { ConfirmDialog, RowActions, type RowAction } from '~/components/row-actions';
-import { Button } from '~/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { Checkbox } from '~/components/ui/checkbox';
-import { Field, FieldLabel } from '~/components/ui/field';
-import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
@@ -18,7 +13,6 @@ import { formatDate } from '~/lib/format';
 import { scheduleText } from '~/lib/recurrence-text';
 import { addDays, isOverdue, overdueBefore, upcomingOccurrences } from '~/lib/upcoming';
 
-import { categoryPath, RECURRENCE_UNITS } from '@mt/shared';
 import type { AccountDto, CategoryDto, RecurringPaymentDto } from '@mt/shared';
 
 interface Props {
@@ -47,7 +41,6 @@ function keptText(count: number): string {
 export function RecurringPanel({ rules, accounts, categories, onChanged, loadedOn }: Props) {
   const id = useId();
   const today = useLocalToday();
-  const nameField = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<RecurringPaymentDto | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [listingId, setListingId] = useState<string | null>(null);
@@ -55,7 +48,6 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
   const [pending, setPending] = useState(false);
   const [horizon, setHorizon] = useState<(typeof HORIZONS)[number]>(30);
   const accountNames = new Map(accounts.map((a) => [a.id, a]));
-  const selectable = categories.filter((c) => c.type === 'custom' && !c.archived);
   const confirmingRule = rules.find((rule) => rule.id === confirming);
   // Overdue labels follow the user's local date, so the rules table and the upcoming list agree with the form's
   // default first date. While that date is unknown, a date before the day before `loadedOn` is labelled, as it is
@@ -63,11 +55,6 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
   // list stacks the label under the date and grows, so the server render already labels most overdue rows.
   const overdueFrom = overdueBefore(today, loadedOn);
   const upcomingFrom = today ?? loadedOn;
-
-  // The form is reused for editing, so focus moves into it when a rule is picked (WCAG 2.4.3).
-  useEffect(() => {
-    if (editing) nameField.current?.focus();
-  }, [editing]);
 
   async function run(call: () => Promise<unknown>, after?: () => void) {
     setError(null);
@@ -83,33 +70,13 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const text = (name: string) => String(data.get(name) ?? '').trim();
-    const shared = {
-      name: text('name'),
-      amount: text('amount'),
-      endDate: text('endDate') || null,
-      autoRecord: data.get('autoRecord') === 'on',
-    };
+  function handleSubmit(body: RecurringCreateBody | RecurringPatchBody, reset: () => void) {
     void run(
       () =>
-        editing
-          ? apiSend('PATCH', `/api/recurring/${editing.id}`, shared)
-          : apiSend('POST', '/api/recurring', {
-              ...shared,
-              accountId: text('accountId'),
-              categoryId: text('categoryId') || null,
-              type: text('type'),
-              unit: text('unit'),
-              interval: Number(text('interval')),
-              startDate: text('startDate'),
-            }),
+        editing ? apiSend('PATCH', `/api/recurring/${editing.id}`, body) : apiSend('POST', '/api/recurring', body),
       () => {
         setEditing(null);
-        form.reset();
+        reset();
       },
     );
   }
@@ -119,140 +86,15 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
       {accounts.length === 0 ? (
         <p className="mb-6 text-muted-foreground">Add an account first to schedule payments.</p>
       ) : (
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle role="heading" aria-level={2} className="text-lg">
-              {editing ? `Edit recurring payment ${editing.name}` : 'Add recurring payment'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              key={editing?.id ?? 'new'}
-              onSubmit={handleSubmit}
-              className="grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-4"
-            >
-              <Field>
-                <FieldLabel htmlFor={`${id}-name`}>Payment name</FieldLabel>
-                <Input
-                  id={`${id}-name`}
-                  name="name"
-                  ref={nameField}
-                  required
-                  maxLength={200}
-                  defaultValue={editing?.name ?? ''}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${id}-amount`}>Payment amount</FieldLabel>
-                <Input
-                  id={`${id}-amount`}
-                  name="amount"
-                  inputMode="decimal"
-                  required
-                  defaultValue={editing?.amount ?? ''}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${id}-account`}>Pay from account</FieldLabel>
-                <NativeSelect
-                  id={`${id}-account`}
-                  name="accountId"
-                  disabled={!!editing}
-                  defaultValue={editing?.accountId ?? accounts[0]?.id}
-                >
-                  {accounts.map((account) => (
-                    <NativeSelectOption key={account.id} value={account.id}>
-                      {account.name} ({account.currencyCode})
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${id}-type`}>Payment type</FieldLabel>
-                <NativeSelect
-                  id={`${id}-type`}
-                  name="type"
-                  disabled={!!editing}
-                  defaultValue={editing?.type ?? 'expense'}
-                >
-                  <NativeSelectOption value="expense">Expense</NativeSelectOption>
-                  <NativeSelectOption value="income">Income</NativeSelectOption>
-                </NativeSelect>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${id}-interval`}>Repeat every</FieldLabel>
-                <Input
-                  id={`${id}-interval`}
-                  name="interval"
-                  type="number"
-                  min={1}
-                  max={366}
-                  required
-                  disabled={!!editing}
-                  defaultValue={editing?.interval ?? 1}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${id}-unit`}>Repeat unit</FieldLabel>
-                <NativeSelect
-                  id={`${id}-unit`}
-                  name="unit"
-                  disabled={!!editing}
-                  defaultValue={editing?.unit ?? 'month'}
-                >
-                  {RECURRENCE_UNITS.map((unit) => (
-                    <NativeSelectOption key={unit} value={unit}>
-                      {unit}(s)
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${id}-start`}>First payment date</FieldLabel>
-                <Input
-                  id={`${id}-start`}
-                  name="startDate"
-                  type="date"
-                  required
-                  disabled={!!editing}
-                  defaultValue={editing?.startDate ?? today ?? ''}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${id}-end`}>Last payment date</FieldLabel>
-                <Input id={`${id}-end`} name="endDate" type="date" defaultValue={editing?.endDate ?? ''} />
-              </Field>
-              {selectable.length > 0 && !editing && (
-                <Field>
-                  <FieldLabel htmlFor={`${id}-category`}>Payment category</FieldLabel>
-                  <NativeSelect id={`${id}-category`} name="categoryId" defaultValue="">
-                    <NativeSelectOption value="">No category</NativeSelectOption>
-                    {selectable.map((category) => (
-                      <NativeSelectOption key={category.id} value={category.id}>
-                        {categoryPath(category.id, categories)}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </Field>
-              )}
-              <label className="flex items-center gap-2 self-end pb-2 text-sm pointer-coarse:min-h-11 pointer-coarse:pb-0">
-                <Checkbox name="autoRecord" defaultChecked={editing?.autoRecord ?? false} />
-                Record automatically when due
-              </label>
-              <div className="flex items-end gap-2">
-                <Button type="submit" variant="outline" disabled={pending}>
-                  {editing ? 'Save payment' : 'Add payment'}
-                </Button>
-                {editing && (
-                  <Button type="button" variant="outline" onClick={() => setEditing(null)}>
-                    Cancel
-                  </Button>
-                )}
-              </div>
-            </form>
-            <FormError message={error} />
-          </CardContent>
-        </Card>
+        <RecurringForm
+          rule={editing}
+          accounts={accounts}
+          categories={categories}
+          pending={pending}
+          error={error}
+          onSubmit={handleSubmit}
+          onCancel={() => setEditing(null)}
+        />
       )}
 
       {rules.length > 0 && upcomingFrom !== undefined && (
