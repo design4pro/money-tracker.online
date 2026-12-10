@@ -25,7 +25,7 @@ export function SignInSections({ features, accounts, passkeys, demo, onChanged, 
       ) : (
         <SectionError title="Passkeys" what="Your passkeys" onRetry={onChanged} />
       )}
-      <SessionsSection />
+      <SessionsSection onChanged={onChanged} />
     </div>
   );
 }
