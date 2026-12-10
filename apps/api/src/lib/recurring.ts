@@ -312,7 +312,9 @@ function assertInstallmentEnds(rule: Rule, patch: RulePatch): void {
 }
 
 /** Why a rule cannot have a variable amount, and the field to name in the refusal; null when nothing is wrong. */
-export function variableAmountConflict(rule: Pick<Rule, 'variableAmount' | 'kind' | 'autoRecord'>) {
+export function variableAmountConflict(
+  rule: Pick<Rule, 'variableAmount' | 'kind' | 'autoRecord'>,
+): { field: keyof RulePatch; message: string } | null {
   if (!rule.variableAmount) return null;
   if (rule.kind === 'subscription') {
     return {
