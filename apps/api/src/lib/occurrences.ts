@@ -58,7 +58,7 @@ export async function toOccurrenceDtos(
   return Promise.all(
     days.map(async (day): Promise<OccurrenceDto> => {
       const payment = paidBy.get(day) ?? null;
-      const amount = payment ? null : await amounts.on(day);
+      const amount = payment ? null : await amounts.expectedOn(day);
       return {
         day,
         status: payment ? 'paid' : day === rule.nextDate ? 'next' : 'not_paid',

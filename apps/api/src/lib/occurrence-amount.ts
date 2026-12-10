@@ -41,5 +41,5 @@ export async function occurrenceAmounts(
   const foreign = rule.currencyCode && rule.currencyCode !== code ? [rule.currencyCode] : [];
   const scope = foreign.length > 0 ? await rateScope(db, userId, isDemo) : {};
   const rates = await rateTable(db, foreign, code, scope);
-  return { account, on: (day: string) => expectedOccurrenceAmount(rule, account, day, rates) };
+  return { account, expectedOn: (day: string) => expectedOccurrenceAmount(rule, account, day, rates) };
 }

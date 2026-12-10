@@ -175,7 +175,8 @@ function OccurrenceList({
       const { nextDate } = recurringPayment;
       // Recording or matching the next occurrence moves the rule on, so the one after joins the top of the list.
       if (nextDate && items[0] && nextDate > items[0].day) {
-        // The answer says what this row expects only for a rule in the account's currency: its amount.
+        // The answer has no `expected` for this row. It is the amount for a rule in the account's currency; a
+        // converted one is not known here.
         const expected =
           recurringPayment.currencyCode === currency
             ? { amount: recurringPayment.amount, currencyCode: currency }

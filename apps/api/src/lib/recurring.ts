@@ -82,9 +82,9 @@ async function createOccurrenceTransaction(
   const db = getDb(env.DB);
   const { userId, accountId } = rule;
   const time = new Date(`${day}T12:00:00.000Z`);
-  const { account, on } = await occurrenceAmounts(db, userId, rule);
+  const { account, expectedOn } = await occurrenceAmounts(db, userId, rule);
   if (entered) assertFitsCurrency(entered, account);
-  const amount = entered ?? (await on(day));
+  const amount = entered ?? (await expectedOn(day));
   // Only a conversion can come up empty, so the rule has a currency of its own.
   if (amount === null) throw new NoOccurrenceRateError(rule.currencyCode!, day);
   const currencyCode = account.code;
