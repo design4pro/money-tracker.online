@@ -11,6 +11,7 @@ import { Toggle } from '~/components/ui/toggle';
 import { formatChangePercent } from '~/lib/format';
 import {
   columnChange,
+  figureIn,
   heatScale,
   MEASURE_LABELS,
   nextSort,
@@ -99,7 +100,8 @@ export function PivotReport({
     link.href = url;
     link.download = `${view.measure}-by-${view.rows}-${range.from}-to-${range.to}.csv`;
     link.click();
-    URL.revokeObjectURL(url);
+    // After the click has started the download, which some browsers do only once this task ends.
+    setTimeout(() => URL.revokeObjectURL(url));
   }
 
   /** A column's heading: a button that sorts the rows by it. */
@@ -172,8 +174,7 @@ export function PivotReport({
 
   /** A row's cell in a period or in the total column. */
   function cell(row: PivotRowDto, column: string, content: (shaded: boolean) => ReactNode, className?: string) {
-    const amount = column === TOTAL_COLUMN ? row.total : row.values[column]!;
-    const level = scales?.get(column)?.(amount) ?? 0;
+    const level = scales?.get(column)?.(figureIn(row, column)!) ?? 0;
     return (
       <TableCell key={column} data-heat={level || undefined} className={cn(className, HEAT[level])}>
         {content(level > 0)}

@@ -98,7 +98,7 @@ export function nextSort(sort: PivotSort | undefined, column: string): PivotSort
 }
 
 /** A row's figure in a column; undefined when the report has no such column. */
-const figureIn = (row: PivotRowDto, column: string): string | undefined =>
+export const figureIn = (row: PivotRowDto, column: string): string | undefined =>
   column === TOTAL_COLUMN ? row.total : row.values[column];
 
 /**
