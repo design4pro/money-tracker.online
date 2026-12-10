@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 describe('PasswordSection for a user with a password', () => {
-  it('changes it, then clears the form and says so', async () => {
+  it('changes it, signing out other sessions, then clears the form and says so', async () => {
     renderSection();
     await fill('Current password', 'correct horse battery');
     await fill('New password', 'staple battery horse');
@@ -41,6 +41,7 @@ describe('PasswordSection for a user with a password', () => {
     expect(changePassword).toHaveBeenCalledWith({
       currentPassword: 'correct horse battery',
       newPassword: 'staple battery horse',
+      revokeOtherSessions: true,
     });
     expect(screen.getByRole('status')).toHaveTextContent('Your password was changed.');
     expect(screen.getByLabelText('Current password')).toHaveValue('');

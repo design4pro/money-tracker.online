@@ -54,7 +54,12 @@ export function PasswordSection({ accounts, demo, onChanged }: Props) {
     setPending(true);
     try {
       const { error: failure } = hasPassword
-        ? await authClient.changePassword({ currentPassword: String(values.get('currentPassword')), newPassword })
+        ? await authClient.changePassword({
+            currentPassword: String(values.get('currentPassword')),
+            newPassword,
+            // Whoever else is signed in loses access; the server gives this browser a new session.
+            revokeOtherSessions: true,
+          })
         : await authClient.$fetch('/password/set', { method: 'POST', body: { newPassword } });
       const code = (failure as { code?: string } | null)?.code;
       if (failure) setError((code && REFUSALS[code]) || SAVE_FAILED);
