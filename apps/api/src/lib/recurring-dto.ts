@@ -1,7 +1,7 @@
 import { and, count, eq, inArray, isNull } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
-import type { RecurringPaymentDto } from '@mt/shared';
+import { occurrenceCount, type RecurringPaymentDto } from '@mt/shared';
 
 import type { Db } from './db';
 import { refConverter } from './ref-amount';
@@ -46,6 +46,7 @@ const toDto = (row: Row, refAmount: string | null, paymentCount: number): Recurr
   autoRecord: row.autoRecord,
   status: row.status,
   paymentCount,
+  occurrenceTotal: occurrenceCount(row, row.endDate),
 });
 
 /**

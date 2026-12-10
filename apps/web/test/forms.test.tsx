@@ -1598,6 +1598,7 @@ describe('RecurringPanel', () => {
     autoRecord: false,
     status: 'active' as const,
     paymentCount: 0,
+    occurrenceTotal: null,
   };
   beforeEach(() => vi.clearAllMocks());
 

@@ -436,6 +436,7 @@ describe('upcomingOccurrences', () => {
     autoRecord: false,
     status: 'active',
     paymentCount: 0,
+    occurrenceTotal: null,
     ...over,
   });
 
@@ -504,6 +505,7 @@ describe('isOverdue', () => {
     autoRecord: false,
     status: 'active',
     paymentCount: 0,
+    occurrenceTotal: null,
     ...over,
   });
 

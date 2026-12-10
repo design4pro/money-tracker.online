@@ -36,6 +36,7 @@ const rent = (paymentCount: number): RecurringPaymentDto => ({
   autoRecord: false,
   status: 'active',
   paymentCount,
+  occurrenceTotal: null,
 });
 
 async function openDelete(paymentCount: number) {
