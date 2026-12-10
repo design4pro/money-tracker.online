@@ -1,10 +1,11 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 
 import type { HealthResponse } from '@mt/shared';
 
 import type { AppEnv } from './env';
 import { errorHandler } from './lib/errors';
+import { handleOAuthCallback } from './lib/oauth-deadline';
 import { authFeaturesFor, authFor, requireSession, trustedOrigins } from './middleware/auth';
 import { accountDataRoute } from './routes/account-data';
 import { accountsRoute } from './routes/accounts';
@@ -46,10 +47,10 @@ app.use('/api/*', (c, next) =>
   cors({ origin: trustedOrigins(c.env), credentials: true, allowHeaders: ['content-type'] })(c, next),
 );
 
-// Better Auth owns everything under /api/auth.
-app.on(['GET', 'POST'], '/api/auth/*', (c) =>
-  authFor(c.env, (promise) => c.executionCtx.waitUntil(promise)).handler(c.req.raw),
-);
+// Better Auth owns everything under /api/auth. A callback waits on Google or GitHub, so it has a deadline.
+const requestAuth = (c: Context<AppEnv>) => authFor(c.env, (promise) => c.executionCtx.waitUntil(promise));
+app.on(['GET', 'POST'], '/api/auth/callback/*', (c) => handleOAuthCallback(c.req.raw, requestAuth(c), c.env.BASE_URL));
+app.on(['GET', 'POST'], '/api/auth/*', (c) => requestAuth(c).handler(c.req.raw));
 // Public: the sign-in screen needs it before there is a session.
 app.get('/api/auth-features', (c) => c.json(authFeaturesFor(c.env)));
 // Public: one click starts a demo account, so there is no session to require.
