@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
-import { MONTH_PATTERN, monthBounds, monthsEndingAt, type MonthFlowDto, type OverviewDto } from '@mt/shared';
+import { MONTH_PATTERN, monthsEndingAt, type MonthFlowDto, type OverviewDto } from '@mt/shared';
 
 import type { AppEnv } from '../env';
 import { netByCategory } from '../lib/category-spending';
@@ -59,7 +59,7 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
   // The last day of each trend month, to read the balance history at; a month still running ends today.
   const today = new Date().toISOString().slice(0, 10);
   const monthEnds = trendMonths.map((m) => {
-    const lastDay = new Date(monthBounds(m).end.getTime() - 1).toISOString().slice(0, 10);
+    const lastDay = monthDays(m, m).to;
     return lastDay < today ? lastDay : today;
   });
   const subtractCreditLimits = settings[0]?.subtractCreditLimits ?? false;

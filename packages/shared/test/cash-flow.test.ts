@@ -26,6 +26,10 @@ describe('cashFlowQuery', () => {
     expect(cashFlowQuery.parse(range).accountIds).toBeUndefined();
   });
 
+  it.each(['', ','])('reads accountIds "%s", which names no account, as no filter', (accountIds) => {
+    expect(cashFlowQuery.parse({ ...range, accountIds }).accountIds).toBeUndefined();
+  });
+
   it('keeps the rule that from is not after to', () => {
     expect(cashFlowQuery.safeParse({ ...range, from: '2026-02-01' }).success).toBe(false);
   });

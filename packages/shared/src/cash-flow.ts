@@ -7,7 +7,10 @@ import { reportRangeQuery, type ReportGranularity } from './report-range';
 /** The accounts a report is narrowed to, comma separated; accounts that do not count in statistics add nothing. */
 const accountIds = z
   .string()
-  .transform((value) => value.split(',').filter(Boolean))
+  .transform((value) => {
+    const ids = value.split(',').filter(Boolean);
+    return ids.length > 0 ? ids : undefined;
+  })
   .optional();
 
 export const cashFlowQuery = reportRangeQuery.safeExtend({ accountIds });

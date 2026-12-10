@@ -26,7 +26,7 @@ interface Flow {
 
 const noFlow = (): Flow => ({ income: new Big(0), expense: new Big(0) });
 
-/** Income and expense per UTC day, so that summing a bucket does not walk every row again. */
+/** Income and expense per UTC day, so that summing a bucket walks the days, not every row. */
 function flowByDay(rows: CountedRow[]) {
   const days = new Map<string, Flow>();
   for (const row of rows) {
