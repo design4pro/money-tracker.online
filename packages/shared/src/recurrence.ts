@@ -1,4 +1,8 @@
 export const RECURRENCE_UNITS = ['day', 'week', 'month', 'year'] as const;
+
+/** What a recurring payment is for. It applies to income and expense alike. */
+export const RECURRING_KINDS = ['subscription', 'bill', 'installment'] as const;
+export type RecurringKind = (typeof RECURRING_KINDS)[number];
 export type RecurrenceUnit = (typeof RECURRENCE_UNITS)[number];
 
 export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

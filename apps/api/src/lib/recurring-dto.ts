@@ -35,6 +35,7 @@ const toDto = (row: Row, refAmount: string | null, paymentCount: number): Recurr
   accountId: row.accountId,
   categoryId: row.categoryId,
   type: row.type,
+  kind: row.kind,
   amount: row.amount,
   refAmount,
   note: row.note,

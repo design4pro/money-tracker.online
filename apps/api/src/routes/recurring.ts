@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
-import { isValidDay, RECURRENCE_UNITS } from '@mt/shared';
+import { isValidDay, RECURRENCE_UNITS, RECURRING_KINDS } from '@mt/shared';
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
@@ -24,6 +24,7 @@ const createBody = z
     accountId: z.string().min(1),
     categoryId: z.string().min(1).nullish(),
     type: z.enum(schema.TRANSACTION_TYPES),
+    kind: z.enum(RECURRING_KINDS).default('subscription'),
     amount: positiveMoney,
     note: z.string().max(2048).nullish(),
     unit: z.enum(RECURRENCE_UNITS),
@@ -38,6 +39,7 @@ const createBody = z
 const patchBody = z
   .object({
     name: createBody.shape.name,
+    kind: z.enum(RECURRING_KINDS),
     categoryId: z.string().min(1).nullable(),
     amount: positiveMoney,
     note: z.string().max(2048).nullable(),

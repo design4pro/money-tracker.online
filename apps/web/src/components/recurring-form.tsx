@@ -8,17 +8,33 @@ import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { useLocalToday } from '~/hooks/use-local-today';
 
-import { categoryPath, RECURRENCE_UNITS } from '@mt/shared';
-import type { AccountDto, CategoryDto, RecurringPaymentDto } from '@mt/shared';
+import { categoryPath, RECURRENCE_UNITS, RECURRING_KINDS } from '@mt/shared';
+import type { AccountDto, CategoryDto, RecurringKind, RecurringPaymentDto } from '@mt/shared';
+
+const KIND_LABELS: Record<RecurringKind, string> = {
+  subscription: 'Subscription',
+  bill: 'Bill',
+  installment: 'Installment',
+};
 
 /** The body of `POST /api/recurring` as the form sends it. */
 export type RecurringCreateBody = Pick<
   RecurringPaymentDto,
-  'name' | 'amount' | 'endDate' | 'autoRecord' | 'accountId' | 'categoryId' | 'type' | 'unit' | 'interval' | 'startDate'
+  | 'name'
+  | 'kind'
+  | 'amount'
+  | 'endDate'
+  | 'autoRecord'
+  | 'accountId'
+  | 'categoryId'
+  | 'type'
+  | 'unit'
+  | 'interval'
+  | 'startDate'
 >;
 
 /** The body of `PATCH /api/recurring/:id`: the fields of a rule that can change. */
-export type RecurringPatchBody = Pick<RecurringCreateBody, 'name' | 'amount' | 'endDate' | 'autoRecord'>;
+export type RecurringPatchBody = Pick<RecurringCreateBody, 'name' | 'kind' | 'amount' | 'endDate' | 'autoRecord'>;
 
 interface Props {
   /** The rule being edited; without one the form creates a rule. */
@@ -63,6 +79,7 @@ export function RecurringForm({
     const text = (name: string) => String(data.get(name) ?? '').trim();
     const shared = {
       name: text('name'),
+      kind: text('kind') as RecurringKind,
       amount: text('amount'),
       endDate: text('endDate') || null,
       autoRecord: data.get('autoRecord') === 'on',
@@ -131,6 +148,16 @@ export function RecurringForm({
             <NativeSelect id={`${id}-type`} name="type" disabled={!!rule} defaultValue={values.type ?? 'expense'}>
               <NativeSelectOption value="expense">Expense</NativeSelectOption>
               <NativeSelectOption value="income">Income</NativeSelectOption>
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-kind`}>Kind</FieldLabel>
+            <NativeSelect id={`${id}-kind`} name="kind" defaultValue={values.kind ?? 'subscription'}>
+              {RECURRING_KINDS.map((kind) => (
+                <NativeSelectOption key={kind} value={kind}>
+                  {KIND_LABELS[kind]}
+                </NativeSelectOption>
+              ))}
             </NativeSelect>
           </Field>
           <Field>

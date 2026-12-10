@@ -1599,6 +1599,7 @@ describe('RecurringPanel', () => {
     status: 'active' as const,
     paymentCount: 0,
     occurrenceTotal: null,
+    kind: 'subscription' as const,
   };
   beforeEach(() => vi.clearAllMocks());
 
@@ -1762,7 +1763,7 @@ describe('RecurringPanel', () => {
     expect(screen.queryByRole('button', { name: 'Record recurring payment Rent' })).not.toBeInTheDocument();
   });
 
-  it('edits only the amount, name, end date and automation of an existing rule', async () => {
+  it('edits only the amount, name, kind, end date and automation of an existing rule', async () => {
     apiSend.mockResolvedValue({});
     render(<RecurringPanel rules={[rule]} accounts={[account]} categories={[]} onChanged={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'More actions for recurring payment Rent' }));
@@ -1773,6 +1774,7 @@ describe('RecurringPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
     expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/recurring/r1', {
       name: 'Rent',
+      kind: 'subscription',
       amount: '850',
       endDate: null,
       autoRecord: false,

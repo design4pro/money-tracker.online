@@ -42,6 +42,7 @@ test('a recurring payment is added through the form and listed as overdue among 
   await expect(page.getByText('No recurring payments yet.')).toBeVisible();
   await page.getByLabel('Payment name').fill('Rent');
   await page.getByLabel('Payment amount').fill('120');
+  await page.getByLabel('Kind').selectOption('Bill');
   await page.getByLabel('First payment date').fill('2026-01-31');
   await page.getByRole('button', { name: 'Add payment' }).click();
   const row = rentRow(page);
@@ -52,6 +53,10 @@ test('a recurring payment is added through the form and listed as overdue among 
   await expect(
     page.getByRole('table', { name: 'Upcoming recurring payments' }).getByRole('row', { name: /Rent/ }).first(),
   ).toContainText('31 Jan 2026');
+  // The chosen kind was stored.
+  await rowAction(page, 'recurring payment Rent', 'Edit');
+  await expect(page.getByRole('heading', { name: 'Edit recurring payment Rent' })).toBeVisible();
+  await expect(page.getByLabel('Kind')).toHaveValue('bill');
 });
 
 test('a recurring payment is recorded as a transaction and moves to the next date, and Skip next skips one', async ({

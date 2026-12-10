@@ -252,7 +252,7 @@ function clearMarks(db: Db, userId: string, which: SQL) {
 
 /** The fields of a rule that can be edited; only the given ones change. */
 export type RulePatch = Partial<
-  Pick<Rule, 'name' | 'categoryId' | 'amount' | 'note' | 'endDate' | 'autoRecord' | 'status'>
+  Pick<Rule, 'name' | 'kind' | 'categoryId' | 'amount' | 'note' | 'endDate' | 'autoRecord' | 'status'>
 >;
 
 /**
