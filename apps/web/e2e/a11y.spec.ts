@@ -200,6 +200,12 @@ const pages: {
     label: 'analytics',
     extra: (page) => expectChartsOutOfTabOrder(page, 2),
   },
+  {
+    path: '/analytics/net-worth',
+    heading: 'Analytics',
+    label: 'analytics net worth',
+    extra: (page) => expectChartsOutOfTabOrder(page, 1),
+  },
 ];
 
 /** The User navigation: in the sidebar on a desktop, in the opened sheet on a phone. */
