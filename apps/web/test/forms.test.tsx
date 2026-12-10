@@ -1778,6 +1778,7 @@ describe('RecurringPanel', () => {
       name: 'Rent',
       kind: 'subscription',
       amount: '850',
+      variableAmount: false,
       endDate: null,
       autoRecord: false,
     });

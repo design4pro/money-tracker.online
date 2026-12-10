@@ -2,13 +2,14 @@ import { CircleCheck, ListChecks, Pause, Pencil, Play, SkipForward, Trash2 } fro
 import { useId, useState } from 'react';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { OccurrencesDialog } from '~/components/occurrences-dialog';
+import { RecordAmountDialog, type AmountToRecord } from '~/components/record-amount-dialog';
 import { RecurringForm, type RecurringCreateBody, type RecurringPatchBody } from '~/components/recurring-form';
 import { ConfirmDialog, RowActions, type RowAction } from '~/components/row-actions';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { useLocalToday } from '~/hooks/use-local-today';
-import { apiSend } from '~/lib/api-client';
+import { ApiError, apiSend } from '~/lib/api-client';
 import { formatDate } from '~/lib/format';
 import { scheduleText } from '~/lib/recurrence-text';
 import { addDays, isOverdue, overdueBefore, upcomingOccurrences } from '~/lib/upcoming';
@@ -44,6 +45,8 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
   const [editing, setEditing] = useState<RecurringPaymentDto | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [listingId, setListingId] = useState<string | null>(null);
+  // The variable rule being recorded, as it was when Record was chosen, so a reload does not change the dialog.
+  const [recording, setRecording] = useState<(AmountToRecord & { ruleId: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [horizon, setHorizon] = useState<(typeof HORIZONS)[number]>(30);
@@ -67,6 +70,31 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
     } finally {
       setPending(false);
+    }
+  }
+
+  /**
+   * Records the occurrence the dialog names at the entered amount. It is asked for by its day, so the amount cannot
+   * land on a later one if the rule has moved on since the dialog opened.
+   */
+  async function recordEntered({ ruleId, day }: { ruleId: string; day: string }, amount: string) {
+    try {
+      await apiSend('POST', `/api/recurring/${ruleId}/occurrences/${day}/record`, { amount });
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 409) throw e;
+      void reload();
+      return 'This payment was already recorded, so nothing was added.';
+    }
+    setRecording(null);
+    void reload();
+  }
+
+  /** Reloads the page behind a dialog; what goes wrong is not the dialog's to show. */
+  async function reload() {
+    try {
+      await onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
     }
   }
 
@@ -143,6 +171,12 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
         // The dialog's rows come from each action's answer, so it does not wait for the page behind to reload: its
         // row actions ignore clicks while one is pending.
         onChanged={() => void onChanged()}
+      />
+
+      <RecordAmountDialog
+        target={recording}
+        onRecord={(amount) => recordEntered(recording!, amount)}
+        onClose={() => setRecording(null)}
       />
 
       <ConfirmDialog
@@ -273,7 +307,19 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
                                 label: 'Record',
                                 icon: CircleCheck,
                                 disabled: pending,
-                                onSelect: () => void run(() => apiSend('POST', `/api/recurring/${rule.id}/record`)),
+                                onSelect: () => {
+                                  if (!rule.variableAmount) {
+                                    void run(() => apiSend('POST', `/api/recurring/${rule.id}/record`));
+                                    return;
+                                  }
+                                  setRecording({
+                                    ruleId: rule.id,
+                                    name: rule.name,
+                                    day: rule.nextDate!,
+                                    amount: rule.amount,
+                                    currency: account?.currencyCode ?? 'USD',
+                                  });
+                                },
                               }
                             : { label: 'Edit', icon: Pencil, onSelect: () => setEditing(rule) }
                         }
@@ -348,6 +394,7 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
                   flow={rule.type === 'income' ? 'in' : 'out'}
                   fit={AMOUNT_BOX}
                 />
+                {rule.variableAmount && <span className="block text-caption text-muted-foreground">Estimated</span>}
               </TableCell>
             </TableRow>
           );

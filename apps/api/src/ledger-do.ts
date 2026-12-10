@@ -208,7 +208,10 @@ export class LedgerDO extends DurableObject<Bindings> {
   }
 
   /** Records a recurring payment's next occurrences (see `recordOccurrences`). */
-  recordRecurring(ruleId: string, opts: { limit: number; through?: string; amount?: string }): Promise<number> {
+  recordRecurring(
+    ruleId: string,
+    opts: { limit: number; through?: string; amount?: string; auto?: boolean },
+  ): Promise<number> {
     return this.#serial(() => recordOccurrences(this.env, this.#userId(), ruleId, opts));
   }
 
