@@ -13,10 +13,14 @@ const DAY_OR_INSTANT = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z)?$
 const AMOUNT = /^\d{1,15}(\.\d{1,8})?$/;
 const BOOLEAN = /^(true|false)$/;
 
+/** The report range of an Analytics tab. */
+const REPORT: Params = { month: MONTH, from: DAY, to: DAY, granularity: /^(week|month|quarter|year)$/ };
+
 const PAGES: Record<string, Params> = {
   '/': {},
   '/accounts': { add: /^true$/ },
-  '/analytics': { month: MONTH, from: DAY, to: DAY, granularity: /^(week|month|quarter|year)$/ },
+  '/analytics': REPORT,
+  '/analytics/net-worth': REPORT,
   '/budget': { month: MONTH },
   '/categories': {},
   '/dashboard': { month: MONTH, months: /^12$/, account: ID },
