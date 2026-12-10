@@ -85,7 +85,7 @@ describe('the analytics measurement', () => {
         [name, 'all time'],
       ]),
     );
-    // A longer range costs more rows, never more queries.
+    // A longer range never costs more queries.
     for (const name of names) {
       const [short, long] = figures.filter((figure) => figure.endpoint === name);
       expect(long!.queries, name).toBe(short!.queries);
