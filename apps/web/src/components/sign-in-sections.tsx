@@ -6,15 +6,19 @@ import { SessionsSection } from '~/components/sessions-section';
 import { DEMO_REFUSAL } from '~/lib/demo';
 import type { SignInSectionProps, SignInSettings } from '~/lib/sign-in-settings';
 
-type Props = SignInSettings & SignInSectionProps;
+type Props = SignInSettings &
+  SignInSectionProps & {
+    /** The user's address, which a connected provider account shares. */
+    email: string;
+  };
 
 /** The sections of the Sign-in page, in order. Each one stands on its own data. */
-export function SignInSections({ features, accounts, passkeys, demo, onChanged, onSignInAgain }: Props) {
+export function SignInSections({ features, accounts, passkeys, email, demo, onChanged, onSignInAgain }: Props) {
   const shared = { demo, onChanged, onSignInAgain };
   return (
     <div className="grid gap-6">
       <PasswordSection accounts={accounts} {...shared} />
-      <ProvidersSection features={features} accounts={accounts} {...shared} />
+      <ProvidersSection features={features} accounts={accounts} email={email} {...shared} />
       {passkeys ? (
         <PasskeysPanel
           passkeys={passkeys}

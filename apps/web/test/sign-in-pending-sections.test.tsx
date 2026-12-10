@@ -6,12 +6,13 @@ vi.mock('~/lib/auth-client', () => ({ authClient: {} }));
 import { SignInSections } from '~/components/sign-in-sections';
 
 describe('the Sign-in sections', () => {
-  it('show Password and Passkeys, and nothing for the two that have no content yet', () => {
+  it('show Password and Passkeys when no provider is configured, and nothing for the section without content', () => {
     render(
       <SignInSections
-        features={null}
+        features={{ emailVerification: false, google: false, github: false }}
         accounts={[]}
         passkeys={[]}
+        email="ada@example.com"
         demo={false}
         onChanged={vi.fn()}
         onSignInAgain={vi.fn()}
