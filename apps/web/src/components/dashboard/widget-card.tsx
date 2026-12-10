@@ -56,7 +56,7 @@ export function WidgetLink({
   search,
   label,
 }: {
-  to: '/accounts' | '/transactions' | '/analytics' | '/recurring' | '/budget' | '/goals';
+  to: '/accounts' | '/transactions' | '/analytics' | '/recurring' | '/budget' | '/goals' | '/trackers';
   search?: { month: string };
   label: string;
 }) {

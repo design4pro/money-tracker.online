@@ -12,7 +12,7 @@ export function WidgetEmpty({
 }: {
   children: ReactNode;
   link?: {
-    to: '/accounts' | '/transactions' | '/recurring' | '/budget' | '/goals';
+    to: '/accounts' | '/transactions' | '/recurring' | '/budget' | '/goals' | '/trackers';
     search?: { month: string };
     label: string;
   };
@@ -42,7 +42,7 @@ export function WidgetMore({
 }: {
   count: number;
   page: string;
-  to: '/recurring' | '/budget' | '/goals';
+  to: '/recurring' | '/budget' | '/goals' | '/trackers';
   search?: { month: string };
 }) {
   if (count <= 0) return null;
