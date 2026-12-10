@@ -8,7 +8,7 @@ import type { CountedRow } from './stats';
 const monthOf = (time: Date) => time.toISOString().slice(0, 7);
 
 /**
- * Net spending per category for the rows of one month: expenses minus income that carries a category, never below
+ * Net spending per category over the rows of a month or a report range: expenses minus income that carries a category, never below
  * 0. Income without a category (a salary) is not a refund and is skipped. Both the Analytics overview and the
  * category widgets read their figures from here, so they agree.
  */
