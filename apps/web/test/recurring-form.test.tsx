@@ -82,6 +82,7 @@ describe('RecurringForm request bodies', () => {
     autoRecord: false,
     status: 'active',
     paymentCount: 0,
+    variableAmount: false,
     occurrenceTotal: null,
   };
 
@@ -180,6 +181,7 @@ describe('RecurringForm for an installment', () => {
     autoRecord: false,
     status: 'active',
     paymentCount: 3,
+    variableAmount: false,
     occurrenceTotal: 12,
   };
 

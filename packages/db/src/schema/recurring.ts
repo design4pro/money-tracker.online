@@ -26,8 +26,9 @@ export const recurringPayments = sqliteTable(
     categoryId: text('category_id').references(() => categories.id, { onDelete: 'set null' }),
     type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
     kind: text('kind', { enum: RECURRING_KINDS }).notNull().default(DEFAULT_RECURRING_KIND),
-    /** Unsigned, in the account's currency. */
+    /** Unsigned, in the account's currency. An estimate when `variableAmount` is true. */
     amount: money('amount').notNull(),
+    variableAmount: integer('variable_amount', { mode: 'boolean' }).notNull().default(false),
     note: text('note'),
     unit: text('unit', { enum: RECURRENCE_UNITS }).notNull(),
     interval: integer('interval').notNull().default(1),

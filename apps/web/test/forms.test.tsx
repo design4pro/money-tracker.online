@@ -1598,6 +1598,7 @@ describe('RecurringPanel', () => {
     autoRecord: false,
     status: 'active' as const,
     paymentCount: 0,
+    variableAmount: false,
     occurrenceTotal: null,
     kind: 'subscription' as const,
   };

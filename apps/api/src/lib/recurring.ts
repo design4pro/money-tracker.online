@@ -274,7 +274,10 @@ function clearMarks(db: Db, userId: string, which: SQL) {
 
 /** The fields of a rule that can be edited; only the given ones change. */
 export type RulePatch = Partial<
-  Pick<Rule, 'name' | 'kind' | 'categoryId' | 'amount' | 'note' | 'endDate' | 'autoRecord' | 'status'>
+  Pick<
+    Rule,
+    'name' | 'kind' | 'categoryId' | 'amount' | 'variableAmount' | 'note' | 'endDate' | 'autoRecord' | 'status'
+  >
 >;
 
 /**
@@ -308,6 +311,36 @@ function assertInstallmentEnds(rule: Rule, patch: RulePatch): void {
   if (kind === 'installment' && !endDate) throw new ValidationError(INSTALLMENT_NEEDS_END_DATE);
 }
 
+/** Why a rule cannot have a variable amount, and the field to name in the refusal; null when nothing is wrong. */
+export function variableAmountConflict(
+  rule: Pick<Rule, 'variableAmount' | 'kind' | 'autoRecord'>,
+): { field: keyof RulePatch; message: string } | null {
+  if (!rule.variableAmount) return null;
+  if (rule.kind === 'subscription') {
+    return {
+      field: 'variableAmount',
+      message: 'a subscription has a fixed price: turn off variableAmount or change kind',
+    };
+  }
+  if (rule.autoRecord) {
+    return {
+      field: 'autoRecord',
+      message: 'a variable amount cannot be recorded automatically: turn off autoRecord or variableAmount',
+    };
+  }
+  return null;
+}
+
+/**
+ * Refuses a patch that would leave a variable amount on a rule that cannot have one. A patch that touches none of the
+ * three fields passes.
+ */
+function assertVariableAmountAllowed(rule: Rule, patch: RulePatch): void {
+  if (patch.variableAmount === undefined && patch.kind === undefined && patch.autoRecord === undefined) return;
+  const conflict = variableAmountConflict({ ...rule, ...patch });
+  if (conflict) throw new ValidationError(conflict.message);
+}
+
 /**
  * Edits a rule and returns it. Moving the end date before a paid occurrence is refused; an accepted end date ends the
  * rule when the next occurrence falls after it. Moving an ended rule's end date later, or clearing it, gives it a next
@@ -327,6 +360,7 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
     throw new ValidationError('endDate must not be before startDate');
   }
   assertInstallmentEnds(rule, patch);
+  assertVariableAmountAllowed(rule, patch);
   // The rule's transactions whose occurrence falls after the end date, if the patch moves it to another day.
   const afterEndDate =
     patch.endDate && patch.endDate !== rule.endDate
@@ -424,11 +458,16 @@ export async function deleteAccountAndRules(env: Bindings, userId: string, accou
 export async function recordDueRecurring(env: Bindings, today: string): Promise<number> {
   const t = schema.recurringPayments;
   const due = await getDb(env.DB)
-    .select({ id: t.id, userId: t.userId })
+    .select({ id: t.id, userId: t.userId, variableAmount: t.variableAmount })
     .from(t)
     .where(and(eq(t.status, 'active'), eq(t.autoRecord, true), isNotNull(t.nextDate), lte(t.nextDate, today)));
   let recorded = 0;
   for (const rule of due) {
+    // The API refuses this pair; a row written around it must not have its estimate booked as the real amount.
+    if (rule.variableAmount) {
+      console.warn(`recurring payment ${rule.id} skipped: a variable amount cannot be auto-recorded`);
+      continue;
+    }
     try {
       recorded += await env.LEDGER.getByName(rule.userId).recordRecurring(rule.id, {
         limit: MAX_CATCH_UP,
