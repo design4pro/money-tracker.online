@@ -1,4 +1,4 @@
-import { findProvider, noAnswerMessage, type ProviderId } from '~/lib/providers';
+import { findProvider, noAnswerMessage, type Provider } from '~/lib/providers';
 
 /** The provider the user left for: the redirect back from it carries only an error code. */
 const CLICKED_KEY = 'mt.connecting-provider';
@@ -16,7 +16,7 @@ const MESSAGES: Record<string, (name: string, email: string) => string | null> =
 
 export const connectFailedMessage = (name: string) => `Couldn't connect ${name}. Try again.`;
 
-export function rememberConnecting(provider: ProviderId) {
+export function rememberConnecting(provider: Provider['id']) {
   try {
     sessionStorage.setItem(CLICKED_KEY, provider);
   } catch {
@@ -24,9 +24,12 @@ export function rememberConnecting(provider: ProviderId) {
   }
 }
 
-function recallConnecting() {
+/** Reads the remembered provider once, so it never names the provider of a later failure. */
+function takeConnecting() {
   try {
-    return sessionStorage.getItem(CLICKED_KEY);
+    const provider = sessionStorage.getItem(CLICKED_KEY);
+    sessionStorage.removeItem(CLICKED_KEY);
+    return provider;
   } catch {
     return null;
   }
@@ -40,7 +43,8 @@ export function takeConnectError(email: string): string | null {
   const url = new URL(window.location.href);
   const code = url.searchParams.get('error');
   if (code === null) return null;
-  const provider = findProvider(url.searchParams.get('provider')) ?? findProvider(recallConnecting());
+  const clicked = takeConnecting();
+  const provider = findProvider(url.searchParams.get('provider')) ?? findProvider(clicked);
   const name = provider?.name ?? 'Google or GitHub';
 
   for (const key of ['error', 'error_description', 'provider']) url.searchParams.delete(key);

@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/com
 import { authClient } from '~/lib/auth-client';
 import { connectFailedMessage, rememberConnecting, takeConnectError } from '~/lib/connect-error';
 import { DEMO_REFUSAL } from '~/lib/demo';
-import { PROVIDERS, type ProviderId } from '~/lib/providers';
+import { PROVIDERS, type Provider } from '~/lib/providers';
 import type { SignInSectionProps } from '~/lib/sign-in-settings';
 
 import type { AuthFeaturesDto, SignInAccountDto } from '@mt/shared';
@@ -44,7 +44,7 @@ export function ProvidersSection({ features, accounts, email, demo, onChanged }:
     return <SectionError title={TITLE} what="Your Google and GitHub connections" onRetry={onChanged} />;
   }
 
-  async function connect(provider: { id: ProviderId; name: string }) {
+  async function connect(provider: Provider) {
     const failed = connectFailedMessage(provider.name);
     setError(null);
     setPending(true);

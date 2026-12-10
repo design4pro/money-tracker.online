@@ -4,7 +4,7 @@ export const PROVIDERS = [
   { id: 'github', name: 'GitHub' },
 ] as const;
 
-export type ProviderId = (typeof PROVIDERS)[number]['id'];
+export type Provider = (typeof PROVIDERS)[number];
 
 /** The provider with this id; `undefined` for anything else, such as a made-up value from an address. */
 export const findProvider = (id: string | null | undefined) => PROVIDERS.find((provider) => provider.id === id);
