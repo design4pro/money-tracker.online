@@ -4,10 +4,11 @@ import { AMOUNT_BOX, AMOUNT_COLUMN, Money, moneyWidthEm } from '~/components/mon
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { DISPLAY_LOCALE } from '~/lib/format';
 import { monthLabel } from '~/lib/months';
+import { GRANULARITY_LABELS } from '~/lib/report-range';
 import { barPercent, largest } from '~/lib/shares';
 import { cn } from '~/lib/utils';
 
-import type { OverviewDto } from '@mt/shared';
+import type { OverviewDto, ReportGranularity } from '@mt/shared';
 
 /**
  * A bar whose meaning is always written next to it; the bar itself is decoration for sighted users. The track is
@@ -76,16 +77,17 @@ function AmountBox({ children, className, slot }: { children: ReactNode; classNa
 export function CashFlowTable({
   rows,
   currency,
-  period = 'Month',
+  granularity = 'month',
   bars = false,
 }: {
   /** Oldest first. */
   rows: CashFlowRow[];
   currency: string;
-  /** What one row covers, as the first column names it. */
-  period?: 'Week' | 'Month' | 'Quarter' | 'Year';
+  /** What one row covers. */
+  granularity?: ReportGranularity;
   bars?: boolean;
 }) {
+  const period = GRANULARITY_LABELS[granularity];
   const max = largest(rows.flatMap((row) => [row.income, row.expense]));
   const hidden = useAmountsHidden();
   // In's box in the two-line list: as wide as the widest In of these periods would print, at most 10rem. It reads the
@@ -95,13 +97,13 @@ export function CashFlowTable({
 
   return (
     // The columns have fixed widths (table-fixed), so showing or hiding amounts moves nothing. Amounts get 11rem,
-    // room for 11 digits at the 12px floor of `fit`. The month takes the free width, or 9rem once the bars show (from
-    // 62.5rem) and take it instead. Below 41.5rem not even the month and three amounts fit, so the table becomes a list and the column names stay for screen readers only. From 25rem each month
-    // takes two lines: the month and Net, then In and Out, each amount in a box after its label (In's box as wide as
-    // the widest In, at most 10rem, right after its label; Net's and Out's 10rem at the row's right edge). Below 25rem
-    // two boxes no longer fit side by side, so each month takes four lines: the month, then In, Out and Net, one
-    // amount a line. The table stops at 72rem, so on a wide screen the bars (at most about 19rem) stay next to their
-    // figures.
+    // room for 11 digits at the 12px floor of `fit`. The period takes the free width, or 9rem once the bars show (from
+    // 62.5rem) and take it instead. Below 41.5rem not even the period and three amounts fit, so the table becomes a
+    // list and the column names stay for screen readers only. From 25rem each period takes two lines: its name and
+    // Net, then In and Out, each amount in a box after its label (In's box as wide as the widest In, at most 10rem,
+    // right after its label; Net's and Out's 10rem at the row's right edge). Below 25rem two boxes no longer fit side
+    // by side, so each period takes four lines: its name, then In, Out and Net, one amount a line. The table stops at
+    // 72rem, so on a wide screen the bars (at most about 19rem) stay next to their figures.
     <Table
       aria-label={`Income and expenses by ${period.toLowerCase()}`}
       className="table-fixed max-w-6xl @max-[41.5rem]:block"

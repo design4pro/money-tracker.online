@@ -20,6 +20,7 @@ import type {
   PasskeyDto,
   PayeeDto,
   RecurringPaymentDto,
+  ReportRangeQuery,
   SpendingByCategoryDto,
   TagDto,
   TrackerDto,
@@ -150,7 +151,7 @@ export const getAnalyticsContextFn = createServerFn({ method: 'GET' }).handler(
 
 /** Income and expenses per period of a report range; null when it could not be loaded. */
 export const getCashFlowFn = createServerFn({ method: 'GET' })
-  .validator((input: { from: string; to: string; granularity: string }) => input)
+  .validator((input: ReportRangeQuery) => input)
   .handler(async ({ data: input }): Promise<CashFlowDto | null> => {
     const query = new URLSearchParams({ from: input.from, to: input.to, granularity: input.granularity });
     const { data } = await apiGet<CashFlowDto>(`/api/analytics/cash-flow?${query}`);

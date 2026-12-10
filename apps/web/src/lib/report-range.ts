@@ -8,12 +8,22 @@ import {
   reportRangeProblem,
   reportRangeQuery,
   type CashFlowDto,
+  type ReportGranularity,
   type ReportRange,
 } from '@mt/shared';
 
 /** The groupings the Analytics page offers, finest first. */
 export const GRANULARITIES = ['week', 'month', 'quarter', 'year'] as const;
 export type Granularity = (typeof GRANULARITIES)[number];
+
+/** Every grouping a report can have, as the page names it. */
+export const GRANULARITY_LABELS: Record<ReportGranularity, string> = {
+  day: 'Day',
+  week: 'Week',
+  month: 'Month',
+  quarter: 'Quarter',
+  year: 'Year',
+};
 
 /** The Analytics URL: a report range and its grouping, or the `month` of an old link. */
 export interface ReportSearch {

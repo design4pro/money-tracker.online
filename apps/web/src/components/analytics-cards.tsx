@@ -16,14 +16,9 @@ export function categoryName(categories: CategoryDto[]) {
   return (categoryId: string | null) => (categoryId ? categoryPath(categoryId, categories) : 'No category');
 }
 
-/** The grouping as the table's first column names it. */
-const PERIOD = { day: 'Day', week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' } as const;
-
 /** Income and expenses per period of a report range: a chart, then the same figures as a table. */
 export function CashFlowCard({ cashFlow }: { cashFlow: CashFlowDto }) {
   const currency = cashFlow.currencyCode ?? '';
-  // The Analytics page offers no grouping by day.
-  const period = PERIOD[cashFlow.granularity] as Exclude<(typeof PERIOD)[keyof typeof PERIOD], 'Day'>;
   const periods = labelPeriods(cashFlow);
 
   return (
@@ -39,10 +34,10 @@ export function CashFlowCard({ cashFlow }: { cashFlow: CashFlowDto }) {
         <TrendChart
           periods={periods.map((p) => ({ ...p, label: p.axisLabel }))}
           currency={currency}
-          label={`Income and expenses by ${period.toLowerCase()} chart`}
+          label={`Income and expenses by ${cashFlow.granularity} chart`}
           className="md:h-72"
         />
-        <CashFlowTable rows={periods} currency={currency} period={period} bars />
+        <CashFlowTable rows={periods} currency={currency} granularity={cashFlow.granularity} bars />
       </CardContent>
     </Card>
   );

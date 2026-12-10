@@ -12,6 +12,7 @@ import {
   fitGranularity,
   formatRange,
   GRANULARITIES,
+  GRANULARITY_LABELS,
   granularityProblem,
   matchPreset,
   presetRange,
@@ -22,13 +23,6 @@ import {
 } from '~/lib/report-range';
 
 import type { ReportRange } from '@mt/shared';
-
-const GRANULARITY_LABELS: Record<Granularity, string> = {
-  week: 'Week',
-  month: 'Month',
-  quarter: 'Quarter',
-  year: 'Year',
-};
 
 /** The calendar works in local dates; a report day is its year, month and date, whatever the time zone. */
 function toDate(day: string): Date {
