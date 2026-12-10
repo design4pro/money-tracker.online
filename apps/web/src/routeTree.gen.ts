@@ -27,6 +27,8 @@ import { Route as AppPayeesRouteImport } from './routes/_app/payees'
 import { Route as AppRecurringRouteImport } from './routes/_app/recurring'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTagsRouteImport } from './routes/_app/tags'
+import { Route as AppTrackersRouteImport } from './routes/_app/trackers'
+import { Route as AppTransactionGroupsRouteImport } from './routes/_app/transaction-groups'
 import { Route as AppTransactionsRouteImport } from './routes/_app/transactions'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
@@ -35,6 +37,8 @@ import { Route as AppSettingsDataRouteImport } from './routes/_app/settings/data
 import { Route as AppSettingsPayeesRouteImport } from './routes/_app/settings/payees'
 import { Route as AppSettingsSignInRouteImport } from './routes/_app/settings/sign-in'
 import { Route as AppSettingsTagsRouteImport } from './routes/_app/settings/tags'
+import { Route as AppSettingsTemplatesRouteImport } from './routes/_app/settings/templates'
+import { Route as AppTransactionsAutomationsRouteImport } from './routes/_app/transactions_.automations'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -125,6 +129,16 @@ const AppTagsRoute = AppTagsRouteImport.update({
   path: '/tags',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTrackersRoute = AppTrackersRouteImport.update({
+  id: '/trackers',
+  path: '/trackers',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTransactionGroupsRoute = AppTransactionGroupsRouteImport.update({
+  id: '/transaction-groups',
+  path: '/transaction-groups',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTransactionsRoute = AppTransactionsRouteImport.update({
   id: '/transactions',
   path: '/transactions',
@@ -165,6 +179,17 @@ const AppSettingsTagsRoute = AppSettingsTagsRouteImport.update({
   path: '/tags',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsTemplatesRoute = AppSettingsTemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppTransactionsAutomationsRoute =
+  AppTransactionsAutomationsRouteImport.update({
+    id: '/transactions_/automations',
+    path: '/transactions/automations',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -184,6 +209,8 @@ export interface FileRoutesByFullPath {
   '/recurring': typeof AppRecurringRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/tags': typeof AppTagsRoute
+  '/trackers': typeof AppTrackersRoute
+  '/transaction-groups': typeof AppTransactionGroupsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
   '/settings/categories': typeof AppSettingsCategoriesRoute
@@ -191,6 +218,8 @@ export interface FileRoutesByFullPath {
   '/settings/payees': typeof AppSettingsPayeesRoute
   '/settings/sign-in': typeof AppSettingsSignInRoute
   '/settings/tags': typeof AppSettingsTagsRoute
+  '/settings/templates': typeof AppSettingsTemplatesRoute
+  '/transactions/automations': typeof AppTransactionsAutomationsRoute
   '/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -210,6 +239,8 @@ export interface FileRoutesByTo {
   '/payees': typeof AppPayeesRoute
   '/recurring': typeof AppRecurringRoute
   '/tags': typeof AppTagsRoute
+  '/trackers': typeof AppTrackersRoute
+  '/transaction-groups': typeof AppTransactionGroupsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
   '/settings/categories': typeof AppSettingsCategoriesRoute
@@ -217,6 +248,8 @@ export interface FileRoutesByTo {
   '/settings/payees': typeof AppSettingsPayeesRoute
   '/settings/sign-in': typeof AppSettingsSignInRoute
   '/settings/tags': typeof AppSettingsTagsRoute
+  '/settings/templates': typeof AppSettingsTemplatesRoute
+  '/transactions/automations': typeof AppTransactionsAutomationsRoute
   '/settings': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesById {
@@ -239,6 +272,8 @@ export interface FileRoutesById {
   '/_app/recurring': typeof AppRecurringRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/tags': typeof AppTagsRoute
+  '/_app/trackers': typeof AppTrackersRoute
+  '/_app/transaction-groups': typeof AppTransactionGroupsRoute
   '/_app/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
   '/_app/settings/categories': typeof AppSettingsCategoriesRoute
@@ -246,6 +281,8 @@ export interface FileRoutesById {
   '/_app/settings/payees': typeof AppSettingsPayeesRoute
   '/_app/settings/sign-in': typeof AppSettingsSignInRoute
   '/_app/settings/tags': typeof AppSettingsTagsRoute
+  '/_app/settings/templates': typeof AppSettingsTemplatesRoute
+  '/_app/transactions_/automations': typeof AppTransactionsAutomationsRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRouteTypes {
@@ -268,6 +305,8 @@ export interface FileRouteTypes {
     | '/recurring'
     | '/settings'
     | '/tags'
+    | '/trackers'
+    | '/transaction-groups'
     | '/transactions'
     | '/api/$'
     | '/settings/categories'
@@ -275,6 +314,8 @@ export interface FileRouteTypes {
     | '/settings/payees'
     | '/settings/sign-in'
     | '/settings/tags'
+    | '/settings/templates'
+    | '/transactions/automations'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -294,6 +335,8 @@ export interface FileRouteTypes {
     | '/payees'
     | '/recurring'
     | '/tags'
+    | '/trackers'
+    | '/transaction-groups'
     | '/transactions'
     | '/api/$'
     | '/settings/categories'
@@ -301,6 +344,8 @@ export interface FileRouteTypes {
     | '/settings/payees'
     | '/settings/sign-in'
     | '/settings/tags'
+    | '/settings/templates'
+    | '/transactions/automations'
     | '/settings'
   id:
     | '__root__'
@@ -322,6 +367,8 @@ export interface FileRouteTypes {
     | '/_app/recurring'
     | '/_app/settings'
     | '/_app/tags'
+    | '/_app/trackers'
+    | '/_app/transaction-groups'
     | '/_app/transactions'
     | '/api/$'
     | '/_app/settings/categories'
@@ -329,6 +376,8 @@ export interface FileRouteTypes {
     | '/_app/settings/payees'
     | '/_app/settings/sign-in'
     | '/_app/settings/tags'
+    | '/_app/settings/templates'
+    | '/_app/transactions_/automations'
     | '/_app/settings/'
   fileRoutesById: FileRoutesById
 }
@@ -470,6 +519,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTagsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/trackers': {
+      id: '/_app/trackers'
+      path: '/trackers'
+      fullPath: '/trackers'
+      preLoaderRoute: typeof AppTrackersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/transaction-groups': {
+      id: '/_app/transaction-groups'
+      path: '/transaction-groups'
+      fullPath: '/transaction-groups'
+      preLoaderRoute: typeof AppTransactionGroupsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/transactions': {
       id: '/_app/transactions'
       path: '/transactions'
@@ -526,6 +589,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsTagsRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/settings/templates': {
+      id: '/_app/settings/templates'
+      path: '/templates'
+      fullPath: '/settings/templates'
+      preLoaderRoute: typeof AppSettingsTemplatesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/transactions_/automations': {
+      id: '/_app/transactions_/automations'
+      path: '/transactions/automations'
+      fullPath: '/transactions/automations'
+      preLoaderRoute: typeof AppTransactionsAutomationsRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -535,6 +612,7 @@ interface AppSettingsRouteChildren {
   AppSettingsPayeesRoute: typeof AppSettingsPayeesRoute
   AppSettingsSignInRoute: typeof AppSettingsSignInRoute
   AppSettingsTagsRoute: typeof AppSettingsTagsRoute
+  AppSettingsTemplatesRoute: typeof AppSettingsTemplatesRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
 }
 
@@ -544,6 +622,7 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsPayeesRoute: AppSettingsPayeesRoute,
   AppSettingsSignInRoute: AppSettingsSignInRoute,
   AppSettingsTagsRoute: AppSettingsTagsRoute,
+  AppSettingsTemplatesRoute: AppSettingsTemplatesRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
 }
 
@@ -564,7 +643,10 @@ interface AppRouteChildren {
   AppRecurringRoute: typeof AppRecurringRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppTagsRoute: typeof AppTagsRoute
+  AppTrackersRoute: typeof AppTrackersRoute
+  AppTransactionGroupsRoute: typeof AppTransactionGroupsRoute
   AppTransactionsRoute: typeof AppTransactionsRoute
+  AppTransactionsAutomationsRoute: typeof AppTransactionsAutomationsRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -580,7 +662,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppRecurringRoute: AppRecurringRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppTagsRoute: AppTagsRoute,
+  AppTrackersRoute: AppTrackersRoute,
+  AppTransactionGroupsRoute: AppTransactionGroupsRoute,
   AppTransactionsRoute: AppTransactionsRoute,
+  AppTransactionsAutomationsRoute: AppTransactionsAutomationsRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

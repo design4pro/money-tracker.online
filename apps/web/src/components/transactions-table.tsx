@@ -1,4 +1,5 @@
-import { Clock, EyeOff, Pencil, Repeat, RotateCcw, Trash2, Unlink } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { Clock, EyeOff, Folder, Pencil, Repeat, RotateCcw, Trash2, Unlink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { AMOUNT_COLUMN, Money } from '~/components/money';
@@ -21,6 +22,7 @@ import {
   type RecurringPaymentDto,
   type TagDto,
   type TransactionFilters,
+  type TransactionGroupDto,
   type TransactionPageDto,
 } from '@mt/shared';
 
@@ -90,6 +92,8 @@ interface Props {
   payees?: PayeeDto[];
   /** Names the recurring payment on each row that pays one of its occurrences. */
   recurringPayments?: RecurringPaymentDto[];
+  /** Names the group of each row that is in one. */
+  groups?: TransactionGroupDto[];
   initialPage: TransactionPageDto;
   /** The filters `initialPage` was loaded with; further pages are loaded with the same ones. */
   filters?: TransactionFilters;
@@ -126,6 +130,7 @@ export function TransactionsTable({
   tags = [],
   payees = [],
   recurringPayments = [],
+  groups = [],
   initialPage,
   filters = {},
   onEdit,
@@ -146,6 +151,7 @@ export function TransactionsTable({
   const categoryNames = new Map(categories.map((category) => [category.id, categoryPath(category.id, categories)]));
   const payeeNames = new Map(payees.map((payee) => [payee.id, payee.name]));
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
+  const groupNames = new Map(groups.map((group) => [group.id, group.name]));
   const recurringNames = new Map(recurringPayments.map((payment) => [payment.id, payment.name]));
   const selectable = items.filter((t) => !t.transferId);
   useEffect(() => onItemsChange?.(items), [items, onItemsChange]);
@@ -237,6 +243,11 @@ export function TransactionsTable({
                     day: transaction.occurrenceDate,
                   }
                 : null;
+            // The group's name stays out of the row while the list is already that group's.
+            const groupName =
+              transaction.groupId && transaction.groupId !== filters.groupId
+                ? (groupNames.get(transaction.groupId) ?? 'Group')
+                : null;
             const actions: RowAction[] = [];
             if (onUnlink && transaction.transferId)
               actions.push({ label: 'Unlink', icon: Unlink, onSelect: () => onUnlink(transaction) });
@@ -294,7 +305,7 @@ export function TransactionsTable({
                       <span className="font-medium">{title}</span>
                     </span>
                     {/* Markers carry text, never colour alone: the badge shows it, the icon has it for assistive technology. */}
-                    {(transaction.isPlanned || transaction.excludeFromStats || recurring) && (
+                    {(transaction.isPlanned || transaction.excludeFromStats || recurring || groupName) && (
                       <span className="flex max-w-full shrink-0 flex-wrap items-center gap-x-2">
                         {transaction.isPlanned && (
                           <Badge variant="outline">
@@ -307,6 +318,25 @@ export function TransactionsTable({
                             <EyeOff aria-hidden className="size-4" />
                             <span className="sr-only">Excluded from statistics</span>
                           </span>
+                        )}
+                        {groupName && (
+                          // The name takes the badge's spare width and truncates, so the title keeps its room; the link's `after:` is a
+                          // 44px tap area on touch that does not make the row taller.
+                          <Badge
+                            variant="outline"
+                            className="relative max-w-40 min-w-0 justify-start overflow-visible after:absolute after:top-1/2 after:left-1/2 after:h-6 after:w-full after:min-w-6 after:-translate-x-1/2 after:-translate-y-1/2 pointer-coarse:after:h-11 pointer-coarse:after:min-w-11"
+                            asChild
+                          >
+                            <Link
+                              to="/transactions"
+                              search={{ groupId: transaction.groupId ?? undefined }}
+                              title={groupName}
+                            >
+                              <Folder aria-hidden className="shrink-0" />
+                              <span className="sr-only">Group: </span>
+                              <span className="truncate">{groupName}</span>
+                            </Link>
+                          </Badge>
                         )}
                         {recurring && <RecurringMarker {...recurring} className={LIST_HIDDEN} />}
                       </span>

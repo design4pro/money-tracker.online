@@ -66,7 +66,9 @@ On-ramps that merge onto the main flow:
 
 ### Autonomy and progress
 
-You approve the work once, by answering the question rounds (or by asking for work already decided). `matt` then runs spec, tickets, implementers, reviews, fixes and merges without further confirmation. For a large spec build it may also start extra sessions itself (`.claude/agents/matt.md`, Extra sessions). It stops only for escalated decisions you have not answered, deleting data or resources, and human-only steps; it never pushes to `main`, `develop` or `staging`, merges into `main` or deploys manually.
+You approve the work once, by answering the question rounds (or by asking for work already decided). `matt` then runs spec, tickets, implementers, reviews, fixes and merges without further confirmation. For a large spec build it may also start extra sessions itself (`.claude/agents/matt.md`, Extra sessions). It stops only for escalated decisions you have not answered, deleting data or resources, and human-only steps; it never pushes to `main`, `develop` or `staging` or deploys manually, and merges into `main` only through the release PR.
+
+Every `matt` report ends with a status line, `🟧 Status: <one word>. Next: <short next step>.`, preceded by the issue, stage, what is done and what remains; when `Finished` with nothing left in the task, `Next:` is a ready-to-paste prompt for the next planned task, or `No planned tasks left` (`.claude/agents/matt.md`, End-of-turn status line).
 
 Spec and ticket issues carry checkboxes. After each merge, whoever merged, `matt` ticks the verified ticket boxes, closes finished tickets and ticks the matching spec boxes; the spec closes when the whole task is finished, post-deploy tickets included.
 
@@ -76,10 +78,12 @@ When grilling or spec work starts, `matt` creates and pushes one task branch `<f
 
 ### Delivery rules
 
-- Checks: `pnpm check`, plus e2e for UI or API changes (skill `dev-port` gives a free port per worktree).
+- Checks run only through package.json scripts, never a command built on the fly: `pnpm check`, plus e2e for UI or API changes with `pnpm e2e:web <spec...>` and `pnpm e2e:site <spec...>` (each takes a free port per worktree), and `pnpm e2e:web:burn-in <spec...>` for a new or changed web spec (what CI's burn-in job runs). While building: `pnpm -F <pkg> test [file]` and `pnpm -F <pkg> typecheck`. A fresh worktree: `pnpm setup:worktree`. A check with no script gets one in a PR first.
 - Branches are cut from `origin/develop` in a worktree under `../money-tracker.online.worktrees/`; PRs go into `develop` (ticket PRs into the integration branch `feat/<slug>`), and merging deploys staging.
-- Release: the automatic `develop` -> `main` PR is merged by a maintainer; production CI deploys.
-- `matt` merges into `develop` and into its own integration branches; agents never merge to `main` and never run manual deploys.
+- Release: `matt` merges the automatic `develop` -> `main` PR (merge commit) once its required checks and the staging deploy of its head are green; production CI deploys.
+- `matt` merges into `develop` and into its own integration branches; the release PR is the only way anything it merges reaches `main`, and agents never run manual deploys.
+- Every PR into `develop` carries the labels `auto-fix` and `auto-merge` from creation (agents open it with `gh pr create --label auto-fix --label auto-merge`; the release PR is the exception), and you do not monitor CI, merge PRs, tick boxes or close issues: `matt` does, with a background watch on each open PR.
+- Every PR into `develop` gets Auto-fix and auto-merge without a prompt: `matt` binds it to the desktop app's Auto-fix when it opens, turns on auto-merge (`--squash`; `--merge` for a PR that merges `main` into `develop`) at once for trivial PRs and after `reviewer` APPROVE for non-trivial ones, and merges it itself once checks are green. You are not asked to merge, to say when CI is green, or to start the next obvious step. When the release PR conflicts with `develop`, `matt` resolves it through a `chore/` PR.
 - There are no local guardrails (pre-commit or Claude Code hooks). Mechanical rules become lint rules or CI jobs in `.github/workflows/ci.yml`.
 
 ### Labels
@@ -97,6 +101,7 @@ Per-repo configuration read by the engineering skills:
 - [`issue-tracker.md`](issue-tracker.md): issues live in GitHub Issues, managed with the `gh` CLI.
 - [`triage-labels.md`](triage-labels.md): mapping of the five triage roles to this repo's labels.
 - [`domain.md`](domain.md): where the skills find the glossary and ADRs (single context).
+- [`ticket-queue.md`](ticket-queue.md): which ticket is next, claiming it, and picking it up ("implement next").
 
 ## Credits
 

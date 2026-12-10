@@ -42,12 +42,13 @@ export function resolveE2EPort({ pkg, ciPort, env = process.env, repoRoot = REPO
   const raw = env.E2E_PORT?.trim();
   if (isCI(env)) return Number(raw || ciPort);
 
+  const script = pkg === '@mt/web' ? 'pnpm e2e:web' : 'pnpm e2e:site';
   const usage = [
-    `Run e2e on your own port from your own worktree: E2E_PORT=<port> pnpm -F ${pkg} e2e e2e/<name>.spec.ts`,
+    `Run e2e from your own worktree with \`${script} e2e/<name>.spec.ts\`, which picks a free port itself; to choose one: E2E_PORT=<port> ${script} e2e/<name>.spec.ts`,
     ...(pkg === '@mt/web'
       ? [
           'http://localhost:<port> must be in TRUSTED_ORIGINS in apps/api/.dev.vars, or Better Auth answers "Invalid origin";',
-          '`node .claude/skills/dev-port/dev-port.mjs <role>` picks a free port and adds it there.',
+          '`pnpm -s dev:port <role>` picks a free port and adds it there.',
         ]
       : []),
   ].join('\n');

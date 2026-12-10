@@ -6,6 +6,7 @@ import { schema } from '@mt/db';
 import { parentProblem } from '@mt/shared';
 
 import type { AppEnv } from '../env';
+import { pauseNaming, repointCategory } from '../lib/automations';
 import { getDb, type Db } from '../lib/db';
 import { validate } from '../lib/validation';
 
@@ -122,13 +123,32 @@ export const categoriesRoute = new Hono<AppEnv>()
       );
     }
 
-    // One batch: the transactions move and the category goes away together, or neither happens.
+    // One batch: the transactions, templates, automations and trackers move and the category goes away together, or
+    // none of it happens. An automation follows a replacement and is paused when there is none; a tracker that follows
+    // the category follows the replacement before the cascade drops the old row.
     await c.env.DB.batch([
+      replacement
+        ? repointCategory(c.env.DB, userId, existing.id, replacement.id)
+        : pauseNaming(c.env.DB, userId, { refType: 'category', refId: existing.id, label: existing.name }),
+      c.env.DB.prepare('UPDATE transaction_templates SET category_id = ? WHERE user_id = ? AND category_id = ?').bind(
+        replacement?.id ?? null,
+        userId,
+        existing.id,
+      ),
       c.env.DB.prepare('UPDATE transactions SET category_id = ? WHERE user_id = ? AND category_id = ?').bind(
         replacement?.id ?? null,
         userId,
         existing.id,
       ),
+      ...(replacement
+        ? [
+            c.env.DB.prepare(
+              `INSERT OR IGNORE INTO tracker_categories (tracker_id, category_id)
+               SELECT tc.tracker_id, ? FROM tracker_categories tc JOIN trackers k ON k.id = tc.tracker_id
+               WHERE k.user_id = ? AND tc.category_id = ?`,
+            ).bind(replacement.id, userId, existing.id),
+          ]
+        : []),
       c.env.DB.prepare('DELETE FROM categories WHERE id = ? AND user_id = ?').bind(existing.id, userId),
     ]);
     return c.body(null, 204);

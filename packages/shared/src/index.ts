@@ -1,4 +1,6 @@
+import type { BudgetPaceDto } from './budget-pace';
 import type { BudgetCarryMode } from './budgets';
+import type { ListSummary } from './list-summary';
 /** Contract shared by the API, web and mobile apps. */
 export interface HealthResponse {
   status: 'ok';
@@ -55,6 +57,51 @@ export interface TransactionDto {
   occurrenceDate: string | null;
   /** Empty unless the transaction is divided between categories. */
   splits: SplitDto[];
+  /** The transaction group the row belongs to, if any. */
+  groupId: string | null;
+}
+
+/** A named set of transactions; its figures cover the members that are not in the trash. */
+export interface TransactionGroupDto {
+  id: string;
+  name: string;
+  note: string | null;
+  createdAt: string;
+  /** Time of the oldest and the newest live member, ISO 8601; null when no member is live. */
+  dateFrom: string | null;
+  dateTo: string | null;
+  /** The List summary of the live members: what the totals line of `/transactions?groupId=` shows. */
+  summary: ListSummary;
+}
+
+/** A tracker with the figures of its members, in the base currency. */
+export interface TrackerDto {
+  id: string;
+  name: string;
+  autoAdd: boolean;
+  categoryIds: string[];
+  /** `YYYY-MM-DD`, UTC days, both ends inclusive; null is open. */
+  startDate: string | null;
+  endDate: string | null;
+  /** In its own currency; converted at the latest rate for `usedPercent` and `left`. */
+  limit: { amount: string; currencyCode: string } | null;
+  archived: boolean;
+  /** Members outside the trash: what `/transactions?trackerId=` lists. */
+  count: number;
+  /** Decimal strings in the base currency over the counted members (no planned, excluded or transfer rows). */
+  expenses: string;
+  income: string;
+  /** Expenses minus income; negative when income is larger. */
+  spent: string;
+  /** Spent as a percentage of the limit, half up to one decimal; null without a limit or a rate. */
+  usedPercent: number | null;
+  /** The converted limit minus spent (not below 0), signed; null without a limit or a rate. */
+  left: string | null;
+  over: boolean;
+  /** The limit's currency differs from the base currency and no stored rate converts it. */
+  rateMissing: boolean;
+  /** Null while the user has no base currency; the limit then counts as entered. */
+  baseCurrencyCode: string | null;
 }
 
 export interface TagDto {
@@ -79,6 +126,10 @@ export interface BudgetLineDto {
   categoryIds: string[];
   /** What of a month's leftover moves on: nothing, a surplus only (`floor`), or a surplus and an overspend. */
   carry: BudgetCarryMode;
+  /** The line's group; `null` when ungrouped. */
+  groupId: string | null;
+  /** The line's note for the month; `null` when there is none. */
+  note: string | null;
   /**
    * Decimal strings in the base currency. `spent` is expenses minus refunds (income) in the line's categories;
    * `remaining` is `assigned` plus `carriedIn` minus `spent`.
@@ -89,13 +140,32 @@ export interface BudgetLineDto {
   remaining: string;
 }
 
+export interface BudgetTotalsDto {
+  assigned: string;
+  carriedIn: string;
+  spent: string;
+  remaining: string;
+}
+
+export interface BudgetGroupDto {
+  id: string;
+  name: string;
+  /** The sums of the group's lines. */
+  totals: BudgetTotalsDto;
+}
+
 export interface BudgetDto {
   month: string;
   currencyCode: string | null;
   lines: BudgetLineDto[];
+  /** Groups in creation order; ungrouped lines (`groupId` null) are not in any of them. */
+  groups: BudgetGroupDto[];
+  /** The month's note; `null` when there is none. */
+  note: string | null;
+  pace: BudgetPaceDto;
   /** Spending in categories that no line claims. */
   unbudgeted: string;
-  totals: { assigned: string; carriedIn: string; spent: string; remaining: string };
+  totals: BudgetTotalsDto;
 }
 
 export interface GoalAccountDto {
@@ -283,10 +353,12 @@ export interface SettingsDto {
 export * from './category-tree';
 export * from './transaction-filters';
 export * from './accounts';
+export * from './budget-pace';
 export * from './budgets';
 export * from './recurrence';
 export * from './csv';
 export * from './list-summary';
+export * from './automations';
 // Types only: the zod schema lives behind `@mt/shared/transfers`, so the web bundle does not pull in zod.
 export type { TransferDto, UpdateTransferBody } from './transfers';
 export type { CategoryMonthlyDto, CategorySpendingDto, SpendingByCategoryDto } from './category-spending';
@@ -295,3 +367,22 @@ export type { OccurrenceActionDto, OccurrenceDto, OccurrencePageDto } from './oc
 
 /** The longest name a user can type, and the longest a new user is stored with. */
 export const USER_NAME_MAX_LENGTH = 100;
+
+/**
+ * Saved field values that fill the New transaction form; a copy, not linked to any transaction. `amount` is a decimal
+ * string in the currency of `accountId` and is null whenever the account is.
+ */
+export interface TransactionTemplateDto {
+  id: string;
+  name: string;
+  type: 'income' | 'expense';
+  accountId: string | null;
+  amount: string | null;
+  categoryId: string | null;
+  payeeId: string | null;
+  note: string | null;
+  tagIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+export * from './trackers';

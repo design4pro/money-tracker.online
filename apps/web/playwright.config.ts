@@ -31,7 +31,7 @@ export default defineConfig({
       },
     },
     // Opt-in, so the default run (and CI, which installs Chromium only) stays on Chromium:
-    // `E2E_FIREFOX=1 E2E_PORT=<port> pnpm -F @mt/web e2e --project firefox` (no `--`), after
+    // `E2E_FIREFOX=1 pnpm e2e:web --project=firefox`, after
     // `playwright install firefox` or with PLAYWRIGHT_FIREFOX_PATH set to a Firefox build Playwright can drive.
     ...(process.env.E2E_FIREFOX
       ? [

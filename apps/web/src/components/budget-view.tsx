@@ -1,23 +1,26 @@
-import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Copy, FolderPlus, Pencil, Plus, StickyNote, Trash2 } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { ConfirmDialog, RowActions } from '~/components/row-actions';
+import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { Textarea } from '~/components/ui/textarea';
 import { ApiError, apiSend } from '~/lib/api-client';
-import { amountForInput } from '~/lib/format';
-import { shiftMonth } from '~/lib/months';
+import { budgetSections, type SectionHeader } from '~/lib/budget-groups';
+import { amountForInput, formatCount } from '~/lib/format';
+import { monthLabel, shiftMonth } from '~/lib/months';
 import { cn } from '~/lib/utils';
 
-import { categoryPath, orderTree } from '@mt/shared';
-import type { BudgetDto, BudgetLineDto, CategoryDto } from '@mt/shared';
+import { BUDGET_NOTE_MAX, categoryPath, orderTree } from '@mt/shared';
+import type { BudgetDto, BudgetGroupDto, BudgetLineDto, BudgetTotalsDto, CategoryDto } from '@mt/shared';
 
 interface Props {
   budget: BudgetDto;
@@ -30,6 +33,12 @@ const CARRY_LABELS = {
   none: 'Nothing',
   floor: 'Unspent amount only',
   signed: 'Unspent and overspent amount',
+} as const;
+
+/** The badge of a line that carries its leftover into the next month; a line that carries nothing has none. */
+const CARRY_BADGES = {
+  floor: 'Carries unspent',
+  signed: 'Carries unspent and overspent',
 } as const;
 
 /**
@@ -175,6 +184,175 @@ function AssignedField({ line, currency }: { line: BudgetLineDto; currency: stri
   );
 }
 
+/** The four figures of a row that adds lines up (a group's subtotal, the month's total), in the lines' columns. */
+function TotalsCells({ totals, currency }: { totals: BudgetTotalsDto; currency: string }) {
+  return (
+    <>
+      <TableCell className={LIST.assigned}>
+        <AssignedFigure>
+          <ListLabel>Assigned</ListLabel>
+          <Money amount={totals.assigned} currency={currency} fit={AMOUNT_BOX} />
+        </AssignedFigure>
+      </TableCell>
+      <TableCell className={cn('text-right', LIST.carried)}>
+        <ListLabel>Carried in</ListLabel>
+        <Money amount={totals.carriedIn} currency={currency} fit={AMOUNT_BOX} />
+      </TableCell>
+      <TableCell className={cn('text-right', LIST.spent)}>
+        <ListLabel>Spent</ListLabel>
+        <Money amount={totals.spent} currency={currency} fit={AMOUNT_BOX} />
+      </TableCell>
+      <TableCell className={cn('text-right', LIST.remaining)}>
+        <ListLabel>Left</ListLabel>
+        <Money amount={totals.remaining} currency={currency} fit={AMOUNT_BOX} />
+      </TableCell>
+    </>
+  );
+}
+
+/**
+ * The first row of a group's section: the group's name as the header of its rows (`scope="rowgroup"`) and its
+ * subtotals in the lines' columns; in the list layout a statement, like a line. A group has Rename and Delete; "No
+ * group" has no actions.
+ */
+function SectionHeaderRow({
+  header,
+  currency,
+  onRename,
+  onDelete,
+}: {
+  header: SectionHeader;
+  currency: string;
+  onRename: (group: BudgetGroupDto) => void;
+  onDelete: (group: BudgetGroupDto) => void;
+}) {
+  const { group } = header;
+  return (
+    <TableRow data-slot="group-row" className={cn(LIST.row, 'font-medium')}>
+      <TableHead scope="rowgroup" className={cn('h-auto', LIST.name)}>
+        <span className="block truncate font-heading text-base font-semibold" title={header.name}>
+          {header.name}
+        </span>
+      </TableHead>
+      <TotalsCells totals={header.totals} currency={currency} />
+      {group ? (
+        <TableCell className={cn('py-1', LIST.actions)}>
+          <RowActions
+            name={`group ${group.name}`}
+            primary={{ label: 'Rename', icon: Pencil, onSelect: () => onRename(group) }}
+            items={[{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => onDelete(group) }]}
+            collapse
+          />
+        </TableCell>
+      ) : (
+        <ActionsSpacer />
+      )}
+    </TableRow>
+  );
+}
+
+/** In the list layout this keeps the "…" button's height, so a row without actions starts as tall as a line's. */
+function ActionsSpacer() {
+  return (
+    <TableCell className={LIST.actions} aria-hidden="true">
+      <span className="hidden size-9 pointer-coarse:size-11 @max-[63rem]:block" />
+    </TableCell>
+  );
+}
+
+/**
+ * A line's name and what describes it (DS1). The name has the first line to itself and truncates only when it is
+ * longer than the row (its `title` whole). The badges (carry, note) and the categories caption share the second line:
+ * the badges never shrink, and the caption takes what they leave, truncating first; with less than 6rem left it moves
+ * to a line of its own.
+ */
+function LineName({ line, categories }: { line: BudgetLineDto; categories: string }) {
+  const carry = line.carry === 'none' ? null : CARRY_BADGES[line.carry];
+  return (
+    <>
+      <span className="block truncate font-medium" title={line.name}>
+        {line.name}
+      </span>
+      {(carry || line.note || categories) && (
+        <span data-slot="line-details" className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          {carry && (
+            <Badge variant="secondary" className="font-normal">
+              {carry}
+            </Badge>
+          )}
+          {line.note && (
+            <Badge variant="outline" className="font-normal" title={line.note}>
+              <StickyNote aria-hidden="true" />
+              Note
+            </Badge>
+          )}
+          {categories && (
+            <span className="min-w-24 flex-[1_1_0%] truncate text-caption text-muted-foreground" title={categories}>
+              {categories}
+            </span>
+          )}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** The note of a line for a month: a field with its count; an empty note deletes it. */
+function LineNoteForm({
+  line,
+  error,
+  pending,
+  onSubmit,
+  onCancel,
+}: {
+  line: BudgetLineDto;
+  error: string | null;
+  pending: boolean;
+  onSubmit: (note: string) => void;
+  onCancel: () => void;
+}) {
+  const id = useId();
+  const [draft, setDraft] = useState(line.note ?? '');
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(draft);
+      }}
+      className="grid gap-4"
+    >
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-note`}>Note</Label>
+        <Textarea
+          id={`${id}-note`}
+          name="note"
+          maxLength={BUDGET_NOTE_MAX}
+          rows={4}
+          aria-describedby={`${id}-hint`}
+          className="max-h-64 min-h-24"
+          value={draft}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+        />
+        <p id={`${id}-hint`} className="flex justify-between gap-3 text-caption text-muted-foreground">
+          <span>Leave it empty to remove the note.</span>
+          <span className="tabular-nums">
+            {formatCount(draft.length)}/{formatCount(BUDGET_NOTE_MAX)}
+          </span>
+        </p>
+      </div>
+      <FormError message={error} />
+      <div className="flex flex-wrap gap-2 pt-2">
+        <Button type="submit" disabled={pending}>
+          Save note
+        </Button>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** A month of the budget: assign amounts to lines, see what is spent and left, add, edit and delete lines. */
 export function BudgetView({ budget, categories, onChanged }: Props) {
   // While amounts are hidden, "Assigned" shows the masked amount instead of its field; showing amounts brings it back.
@@ -184,16 +362,32 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
   const [editing, setEditing] = useState<BudgetLineDto | null>(null);
   const [adding, setAdding] = useState(false);
   const [confirming, setConfirming] = useState<BudgetLineDto | null>(null);
+  // The group form: `'new'` adds a group, a group renames it.
+  const [groupForm, setGroupForm] = useState<BudgetGroupDto | 'new' | null>(null);
+  const [confirmingGroup, setConfirmingGroup] = useState<BudgetGroupDto | null>(null);
+  const [noteLine, setNoteLine] = useState<BudgetLineDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const currency = budget.currencyCode ?? '';
+  const month = monthLabel(budget.month);
   const selectable = orderTree(categories.filter((c) => c.type === 'custom')).map(({ item }) => item);
   const formOpen = adding || editing !== null;
+  const dialogOpen = formOpen || confirming !== null || groupForm !== null || confirmingGroup !== null || !!noteLine;
 
   function closeForm() {
     setAdding(false);
     setEditing(null);
+    setError(null);
+  }
+
+  function closeGroupForm() {
+    setGroupForm(null);
+    setError(null);
+  }
+
+  function closeNote() {
+    setNoteLine(null);
     setError(null);
   }
 
@@ -242,6 +436,8 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
       name: String(data.get('name')).trim(),
       categoryIds: data.getAll('categoryId').map(String),
       carry: String(data.get('carry')),
+      // The field is there only when a group exists; without it a new line is ungrouped and an edit keeps its group.
+      ...(data.has('groupId') ? { groupId: String(data.get('groupId')) || null } : {}),
     };
     void run(
       () =>
@@ -252,6 +448,18 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
         form.reset();
         closeForm();
       },
+    );
+  }
+
+  function handleGroupSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body = { name: String(new FormData(event.currentTarget).get('name')).trim() };
+    void run(
+      () =>
+        groupForm && groupForm !== 'new'
+          ? apiSend('PATCH', `/api/budget/groups/${groupForm.id}`, body)
+          : apiSend('POST', '/api/budget/groups', body),
+      () => setGroupForm(null),
     );
   }
 
@@ -282,6 +490,10 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
           <Plus aria-hidden="true" />
           Add line
         </Button>
+        <Button type="button" variant="outline" onClick={() => setGroupForm('new')}>
+          <FolderPlus aria-hidden="true" />
+          Add group
+        </Button>
         <Button type="button" variant="outline" disabled={pending} onClick={() => void copyFromPreviousMonth()}>
           <Copy aria-hidden="true" />
           Copy previous month
@@ -293,7 +505,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
         )}
       </div>
       {/* Errors of the line form and of a delete show inside their dialogs; the rest show here. */}
-      {!formOpen && !confirming && <FormError message={error} />}
+      {!dialogOpen && <FormError message={error} />}
 
       <FormDialog open={formOpen} onClose={closeForm} title={editing ? `Edit line ${editing.name}` : 'Add budget line'}>
         <form key={editing?.id ?? 'new'} onSubmit={handleLineSubmit} className="grid gap-4">
@@ -318,6 +530,19 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
               ))}
             </NativeSelect>
           </div>
+          {budget.groups.length > 0 && (
+            <div className="grid gap-2">
+              <Label htmlFor={`${id}-group`}>Group</Label>
+              <NativeSelect id={`${id}-group`} name="groupId" defaultValue={editing?.groupId ?? ''}>
+                <NativeSelectOption value="">No group</NativeSelectOption>
+                {budget.groups.map((group) => (
+                  <NativeSelectOption key={group.id} value={group.id}>
+                    {group.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
           {selectable.length > 0 && (
             <fieldset className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
               <legend className="mb-2 text-sm font-medium">Categories counted in this line</legend>
@@ -364,7 +589,83 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
         }}
       />
 
-      {budget.lines.length === 0 ? (
+      <FormDialog
+        open={groupForm !== null}
+        onClose={closeGroupForm}
+        title={groupForm && groupForm !== 'new' ? `Rename group ${groupForm.name}` : 'Add group'}
+      >
+        <form
+          key={groupForm && groupForm !== 'new' ? groupForm.id : 'new'}
+          onSubmit={handleGroupSubmit}
+          className="grid gap-4"
+        >
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-group-name`}>Group name</Label>
+            <Input
+              id={`${id}-group-name`}
+              name="name"
+              required
+              maxLength={200}
+              defaultValue={groupForm && groupForm !== 'new' ? groupForm.name : ''}
+            />
+          </div>
+          <FormError message={error} />
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Button type="submit" disabled={pending}>
+              {groupForm && groupForm !== 'new' ? 'Save group' : 'Add group'}
+            </Button>
+            <Button type="button" variant="outline" onClick={closeGroupForm}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </FormDialog>
+
+      <ConfirmDialog
+        open={confirmingGroup !== null}
+        title={`Delete group ${confirmingGroup?.name ?? ''}?`}
+        confirmLabel="Delete group"
+        pending={pending}
+        error={confirmingGroup ? error : null}
+        onCancel={() => {
+          setConfirmingGroup(null);
+          setError(null);
+        }}
+        onConfirm={() => {
+          if (!confirmingGroup) return;
+          void run(
+            () => apiSend('DELETE', `/api/budget/groups/${confirmingGroup.id}`),
+            () => setConfirmingGroup(null),
+          );
+        }}
+      >
+        Its lines stay, without a group.
+      </ConfirmDialog>
+
+      <FormDialog
+        open={noteLine !== null}
+        onClose={closeNote}
+        title={`Note for ${month}`}
+        description={noteLine ? `Line ${noteLine.name}` : undefined}
+      >
+        {noteLine && (
+          <LineNoteForm
+            key={noteLine.id}
+            line={noteLine}
+            error={error}
+            pending={pending}
+            onCancel={closeNote}
+            onSubmit={(note) =>
+              void run(
+                () => apiSend('PUT', `/api/budget/lines/${noteLine.id}/notes/${budget.month}`, { note }),
+                () => setNoteLine(null),
+              )
+            }
+          />
+        )}
+      </FormDialog>
+
+      {budget.lines.length === 0 && budget.groups.length === 0 ? (
         <p className="py-6 text-muted-foreground">No budget lines yet.</p>
       ) : (
         <div className="@container">
@@ -382,134 +683,131 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
                   Spent
                 </TableHead>
                 <TableHead scope="col" className={`${AMOUNT_COLUMN} text-right`}>
-                  Remaining
+                  Left
                 </TableHead>
                 <TableHead scope="col" className="w-22">
                   <span className="sr-only">Actions</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody className="@max-[63rem]:block">
-              {budget.lines.map((line) => (
-                <TableRow key={line.id} className={LIST.row}>
-                  <TableCell className={LIST.name}>
-                    <span className="block truncate font-medium" title={line.name}>
-                      {line.name}
-                    </span>
-                    {line.categoryIds.length > 0 && (
-                      <span className="block truncate text-caption text-muted-foreground" title={names(line)}>
-                        {names(line)}
-                      </span>
+            {budgetSections(budget).map(({ key, header, lines }) => (
+              <TableBody key={key} className="@max-[63rem]:block">
+                {header && (
+                  <SectionHeaderRow
+                    header={header}
+                    currency={currency}
+                    onRename={(group) => {
+                      setError(null);
+                      setGroupForm(group);
+                    }}
+                    onDelete={(group) => {
+                      setError(null);
+                      setConfirmingGroup(group);
+                    }}
+                  />
+                )}
+                {lines.map((line) => (
+                  <TableRow key={line.id} className={LIST.row}>
+                    <TableCell className={LIST.name}>
+                      <LineName line={line} categories={names(line)} />
+                    </TableCell>
+                    {amountsHidden ? (
+                      // The dots end at the cell's right edge, like the total. The line is as tall as the
+                      // field (36px, 44px on touch), so the rows below it stay where they were.
+                      <TableCell className={cn(LIST.assigned, 'leading-9 pointer-coarse:leading-11')}>
+                        <AssignedFigure wraps>
+                          <ListLabel className={STACKED}>Assigned</ListLabel>
+                          <Money amount={line.assigned} currency={currency} fit={AMOUNT_BOX} className="ml-auto" />
+                        </AssignedFigure>
+                      </TableCell>
+                    ) : (
+                      <TableCell className={LIST.assigned}>
+                        <form
+                          noValidate
+                          onSubmit={(event) => handleAssign(event, line)}
+                          className="flex items-center gap-2 @min-[63rem]:justify-end @max-[20.5rem]:flex-wrap @max-[20.5rem]:gap-y-1"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn('mr-auto hidden text-sm text-muted-foreground @max-[63rem]:inline', STACKED)}
+                          >
+                            Assigned
+                          </span>
+                          <AssignedField line={line} currency={currency} />
+                          <Button
+                            type="submit"
+                            variant="outline"
+                            size="sm"
+                            className="px-2.5"
+                            disabled={pending}
+                            aria-label={`Set ${line.name}`}
+                          >
+                            Set
+                          </Button>
+                        </form>
+                      </TableCell>
                     )}
-                  </TableCell>
-                  {amountsHidden ? (
-                    // The dots end at the cell's right edge, like the total. The line is as tall as the
-                    // field (36px, 44px on touch), so the rows below it stay where they were.
-                    <TableCell className={cn(LIST.assigned, 'leading-9 pointer-coarse:leading-11')}>
-                      <AssignedFigure wraps>
-                        <ListLabel className={STACKED}>Assigned</ListLabel>
-                        <Money amount={line.assigned} currency={currency} fit={AMOUNT_BOX} className="ml-auto" />
-                      </AssignedFigure>
+                    <TableCell className={cn('text-right', LIST.carried)}>
+                      <ListLabel>Carried in</ListLabel>
+                      <Money amount={line.carriedIn} currency={currency} fit={AMOUNT_BOX} />
                     </TableCell>
-                  ) : (
-                    <TableCell className={LIST.assigned}>
-                      <form
-                        noValidate
-                        onSubmit={(event) => handleAssign(event, line)}
-                        className="flex items-center gap-2 @min-[63rem]:justify-end @max-[20.5rem]:flex-wrap @max-[20.5rem]:gap-y-1"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={cn('mr-auto hidden text-sm text-muted-foreground @max-[63rem]:inline', STACKED)}
-                        >
-                          Assigned
-                        </span>
-                        <AssignedField line={line} currency={currency} />
-                        <Button
-                          type="submit"
-                          variant="outline"
-                          size="sm"
-                          className="px-2.5"
-                          disabled={pending}
-                          aria-label={`Set ${line.name}`}
-                        >
-                          Set
-                        </Button>
-                      </form>
+                    <TableCell className={cn('text-right', LIST.spent)}>
+                      <ListLabel>Spent</ListLabel>
+                      <Money amount={line.spent} currency={currency} fit={AMOUNT_BOX} />
                     </TableCell>
-                  )}
-                  <TableCell className={cn('text-right', LIST.carried)}>
-                    <ListLabel>Carried in</ListLabel>
-                    <Money amount={line.carriedIn} currency={currency} fit={AMOUNT_BOX} />
-                  </TableCell>
-                  <TableCell className={cn('text-right', LIST.spent)}>
-                    <ListLabel>Spent</ListLabel>
-                    <Money amount={line.spent} currency={currency} fit={AMOUNT_BOX} />
-                  </TableCell>
-                  <TableCell className={cn('text-right font-medium', LIST.remaining)}>
-                    <ListLabel>Left</ListLabel>
-                    {/*
-                      In the table the minus and the danger colour say it; the list spells it out, before the amount, so
-                      the amount ends where it would without the word. While amounts are hidden the word goes too, so an
-                      overspent line looks like any other. The box is as wide as the line less its label.
-                    */}
-                    <span className="block @max-[63rem]:flex @max-[63rem]:min-w-0 @max-[63rem]:flex-1 @max-[63rem]:items-baseline @max-[63rem]:justify-end @max-[63rem]:gap-2">
-                      {!amountsHidden && line.remaining.startsWith('-') && (
-                        <span className="hidden text-sm leading-none font-normal text-destructive @max-[63rem]:inline">
-                          overspent
-                        </span>
-                      )}
-                      <Money amount={line.remaining} currency={currency} fit={AMOUNT_BOX} />
-                    </span>
-                  </TableCell>
-                  <TableCell className={cn('py-1', LIST.actions)}>
-                    <RowActions
-                      name={`line ${line.name}`}
-                      primary={{ label: 'Edit', icon: Pencil, onSelect: () => setEditing(line) }}
-                      items={[
-                        {
-                          label: 'Delete',
-                          icon: Trash2,
-                          destructive: true,
-                          onSelect: () => {
-                            setError(null);
-                            setConfirming(line);
+                    <TableCell className={cn('text-right font-medium', LIST.remaining)}>
+                      <ListLabel>Left</ListLabel>
+                      {/*
+                        In the table the minus and the danger colour say it; the list spells it out, before the amount, so
+                        the amount ends where it would without the word. While amounts are hidden the word goes too, so an
+                        overspent line looks like any other. The box is as wide as the line less its label.
+                      */}
+                      <span className="block @max-[63rem]:flex @max-[63rem]:min-w-0 @max-[63rem]:flex-1 @max-[63rem]:items-baseline @max-[63rem]:justify-end @max-[63rem]:gap-2">
+                        {!amountsHidden && line.remaining.startsWith('-') && (
+                          <span className="hidden text-sm leading-none font-normal text-destructive @max-[63rem]:inline">
+                            overspent
+                          </span>
+                        )}
+                        <Money amount={line.remaining} currency={currency} fit={AMOUNT_BOX} />
+                      </span>
+                    </TableCell>
+                    <TableCell className={cn('py-1', LIST.actions)}>
+                      <RowActions
+                        name={`line ${line.name}`}
+                        primary={{ label: 'Edit', icon: Pencil, onSelect: () => setEditing(line) }}
+                        items={[
+                          {
+                            label: `Note for ${month}`,
+                            icon: StickyNote,
+                            onSelect: () => {
+                              setError(null);
+                              setNoteLine(line);
+                            },
                           },
-                        },
-                      ]}
-                      collapse
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
+                          {
+                            label: 'Delete',
+                            icon: Trash2,
+                            destructive: true,
+                            onSelect: () => {
+                              setError(null);
+                              setConfirming(line);
+                            },
+                          },
+                        ]}
+                        collapse
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            ))}
             <TableFooter className="@max-[63rem]:block">
               <TableRow className={LIST.row}>
                 <TableHead scope="row" className={cn('h-auto', LIST.name)}>
                   Total
                 </TableHead>
-                <TableCell className={LIST.assigned}>
-                  <AssignedFigure>
-                    <ListLabel>Assigned</ListLabel>
-                    <Money amount={budget.totals.assigned} currency={currency} fit={AMOUNT_BOX} />
-                  </AssignedFigure>
-                </TableCell>
-                <TableCell className={cn('text-right', LIST.carried)}>
-                  <ListLabel>Carried in</ListLabel>
-                  <Money amount={budget.totals.carriedIn} currency={currency} fit={AMOUNT_BOX} />
-                </TableCell>
-                <TableCell className={cn('text-right', LIST.spent)}>
-                  <ListLabel>Spent</ListLabel>
-                  <Money amount={budget.totals.spent} currency={currency} fit={AMOUNT_BOX} />
-                </TableCell>
-                <TableCell className={cn('text-right', LIST.remaining)}>
-                  <ListLabel>Left</ListLabel>
-                  <Money amount={budget.totals.remaining} currency={currency} fit={AMOUNT_BOX} />
-                </TableCell>
-                {/* In the list layout this keeps the "…" button's height, so the total's first line is as tall as a row's. */}
-                <TableCell className={LIST.actions} aria-hidden="true">
-                  <span className="hidden size-9 pointer-coarse:size-11 @max-[63rem]:block" />
-                </TableCell>
+                <TotalsCells totals={budget.totals} currency={currency} />
+                <ActionsSpacer />
               </TableRow>
             </TableFooter>
           </Table>

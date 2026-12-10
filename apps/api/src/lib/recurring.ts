@@ -1,10 +1,18 @@
 import { and, count, eq, gt, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
-import { ConcurrencyError, ConflictError, createTransaction, NotFoundError, ValidationError } from '@mt/ledger';
+import {
+  ConcurrencyError,
+  ConflictError,
+  createTransaction,
+  dissolveUndersizedGroups,
+  NotFoundError,
+  ValidationError,
+} from '@mt/ledger';
 import { isOccurrence, newestOccurrenceDay, nextOccurrenceAfter } from '@mt/shared';
 
 import type { Bindings } from '../env';
+import { pauseNaming } from './automations';
 import { getDb, type Db } from './db';
 import { toOccurrenceDtos } from './occurrences';
 import { assertOwnCategory } from './ownership';
@@ -343,7 +351,7 @@ export async function deleteRule(env: Bindings, userId: string, ruleId: string):
 
 /**
  * Deletes an account; its rules go with it (cascade), so the same batch first clears the marks of their payments,
- * which may sit on other accounts. Must run inside the user's ledger writer.
+ * which may sit on other accounts, and the account and amount of its templates. Groups left undersized are dissolved after it, as after every permanent delete. Must run inside the user's ledger writer.
  */
 export async function deleteAccountAndRules(env: Bindings, userId: string, accountId: string): Promise<void> {
   const db = getDb(env.DB);
@@ -353,10 +361,30 @@ export async function deleteAccountAndRules(env: Bindings, userId: string, accou
     .select({ id: r.id })
     .from(r)
     .where(and(eq(r.accountId, accountId), eq(r.userId, userId)));
-  await db.batch([
-    clearMarks(db, userId, inArray(schema.transactions.recurringId, rulesOfAccount)),
-    db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId))),
+  const [account] = await db
+    .select({ name: a.name })
+    .from(a)
+    .where(and(eq(a.id, accountId), eq(a.userId, userId)));
+  const prepare = (query: { toSQL(): { sql: string; params: unknown[] } }) => {
+    const { sql, params } = query.toSQL();
+    return env.DB.prepare(sql).bind(...params);
+  };
+  await env.DB.batch([
+    // Automations that name the account are paused; a delete of an account that is already gone pauses nothing.
+    ...(account ? [pauseNaming(env.DB, userId, { refType: 'account', refId: accountId, label: account.name })] : []),
+    prepare(clearMarks(db, userId, inArray(schema.transactions.recurringId, rulesOfAccount))),
+    // An amount belongs to its account's currency, so it goes with the account.
+    prepare(
+      db
+        .update(schema.transactionTemplates)
+        .set({ accountId: null, amount: null })
+        .where(
+          and(eq(schema.transactionTemplates.accountId, accountId), eq(schema.transactionTemplates.userId, userId)),
+        ),
+    ),
+    prepare(db.delete(a).where(and(eq(a.id, accountId), eq(a.userId, userId)))),
   ]);
+  await dissolveUndersizedGroups(env.DB, userId).run();
 }
 
 /** Cron entry point: asks each user's ledger writer to record what its auto-record rules owe up to `today`. */

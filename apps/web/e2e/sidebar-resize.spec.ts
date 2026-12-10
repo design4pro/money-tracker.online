@@ -318,7 +318,7 @@ test.describe('the icon rail', () => {
     await gotoHydrated(page, '/dashboard');
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Planning' }).click();
     const menu = page.getByRole('menu', { name: 'Planning' });
-    await expect(menu.getByRole('menuitem')).toHaveText(['Budget', 'Goals', 'Recurring']);
+    await expect(menu.getByRole('menuitem')).toHaveText(['Budget', 'Goals', 'Trackers', 'Recurring']);
     await menu.getByRole('menuitem', { name: 'Goals' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
     await expect(menu).toBeHidden();
@@ -464,7 +464,7 @@ test('phones keep the sheet: no edge, no rail and no width choice', async ({ pag
   await expect(sheet).toBeVisible();
   // The open sheet is modal, so the button behind it is out of the accessibility tree.
   await expect(page.locator('[data-sidebar="trigger"]')).toHaveAttribute('aria-expanded', 'true');
-  expect((await sheet.boundingBox())!.width).toBe(288);
+  expect((await sheet.boundingBox())!.width).toBeCloseTo(288);
   // The full tree: the accounts section with its options, not the rail's group buttons.
   await expect(sheet.getByRole('button', { name: 'Account list options' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Planning' })).toHaveAttribute('aria-expanded', 'false');

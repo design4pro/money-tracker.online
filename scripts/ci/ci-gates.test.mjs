@@ -31,8 +31,24 @@ const gateScript = gate
   .map((line) => line.slice(10))
   .join('\n');
 
-function e2e({ event = 'pull_request', app = 'true', web = 'success', site = 'success', burnIn = 'success' } = {}) {
-  const env = { ...process.env, CHANGES: 'success', EVENT: event, APP: app, WEB: web, SITE: site, BURN_IN: burnIn };
+function e2e({
+  event = 'pull_request',
+  base = 'develop',
+  app = 'true',
+  web = 'success',
+  site = 'success',
+  burnIn = 'success',
+} = {}) {
+  const env = {
+    ...process.env,
+    CHANGES: 'success',
+    EVENT: event,
+    BASE: base,
+    APP: app,
+    WEB: web,
+    SITE: site,
+    BURN_IN: burnIn,
+  };
   return spawnSync('bash', ['-e', '-c', gateScript], { env, encoding: 'utf8' }).status;
 }
 
@@ -40,6 +56,7 @@ test('the e2e check waits for the burn-in job and reads its result', () => {
   assert.match(gate, /needs: \[changes, e2e-web, e2e-web-burn-in, e2e-site\]/);
   assert.match(gate, /BURN_IN: \$\{\{ needs\.e2e-web-burn-in\.result \}\}/);
   assert.match(gate, /EVENT: \$\{\{ github\.event_name \}\}/);
+  assert.match(gate, /BASE: \$\{\{ github\.base_ref \}\}/);
 });
 
 test('on a pull request that changes the app, the burn-in job must succeed', () => {
@@ -51,6 +68,20 @@ test('a skipped burn-in passes on a push and on a pull request that leaves the a
   assert.equal(e2e({ event: 'push', burnIn: 'skipped' }), 0);
   assert.equal(e2e({ app: 'false', web: 'skipped', site: 'skipped', burnIn: 'skipped' }), 0);
   assert.equal(e2e({ event: 'push', web: 'failure', burnIn: 'skipped' }), 1);
+});
+
+test('the burn-in job skips a pull request into main', () => {
+  assert.match(
+    job('e2e-web-burn-in'),
+    /\n {4}if: github\.event_name == 'pull_request' && github\.base_ref != 'main' && needs\.changes\.outputs\.app == 'true'\n/,
+  );
+});
+
+test('on a pull request into main the burn-in job must have skipped, and the other e2e jobs still count', () => {
+  assert.equal(e2e({ base: 'main', burnIn: 'skipped' }), 0);
+  for (const burnIn of ['success', 'failure', 'cancelled']) assert.equal(e2e({ base: 'main', burnIn }), 1, burnIn);
+  assert.equal(e2e({ base: 'main', web: 'failure', burnIn: 'skipped' }), 1);
+  assert.equal(e2e({ base: 'main', site: 'skipped', burnIn: 'skipped' }), 1);
 });
 
 // Runs the burn-in step in a throwaway repository: `base` is committed, then `change` is applied on top, and a stub
@@ -114,8 +145,9 @@ function burnIn({ base = [], change = [], remove = [] }) {
   }
 }
 
-const playwright = ['-F', '@mt/web', 'e2e'];
-const repeat = ['--repeat-each=5', '--retries=0'];
+// The step hands the changed spec files to the `e2e:web:burn-in` script, which escapes them and adds the repeat flags
+// (scripts/ci/e2e-args.test.mjs).
+const burnInScriptName = 'e2e:web:burn-in';
 
 test('the burn-in repeats the spec files the pull request changes, and no spec that only imports a changed file', () => {
   const run = burnIn({
@@ -124,7 +156,7 @@ test('the burn-in repeats the spec files the pull request changes, and no spec t
   });
   assert.deepEqual(run, {
     status: 0,
-    args: [...playwright, '/e2e/new\\.spec\\.ts$', '/e2e/tags\\.spec\\.ts$', ...repeat],
+    args: [burnInScriptName, 'apps/web/e2e/new.spec.ts', 'apps/web/e2e/tags.spec.ts'],
   });
 });
 
@@ -142,7 +174,7 @@ test('a deleted spec is not passed, and a renamed one is passed under its new na
   assert.deepEqual(burnIn({ base: deleted, remove: [deleted[0]] }), { status: 0, args: null });
   assert.deepEqual(burnIn({ base: deleted, remove: deleted, change: ['apps/web/e2e/renamed.spec.ts'] }), {
     status: 0,
-    args: [...playwright, '/e2e/renamed\\.spec\\.ts$', ...repeat],
+    args: [burnInScriptName, 'apps/web/e2e/renamed.spec.ts'],
   });
 });
 
@@ -150,6 +182,6 @@ test('a spec file name reaches Playwright as one literal argument, never as shel
   const run = burnIn({ change: ['apps/web/e2e/a (1) $(touch pwned);[x]+.spec.ts'] });
   assert.deepEqual(run, {
     status: 0,
-    args: [...playwright, '/e2e/a \\(1\\) \\$\\(touch pwned\\);\\[x\\]\\+\\.spec\\.ts$', ...repeat],
+    args: [burnInScriptName, 'apps/web/e2e/a (1) $(touch pwned);[x]+.spec.ts'],
   });
 });

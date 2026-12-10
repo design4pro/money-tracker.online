@@ -17,3 +17,16 @@ The `flaky` label marks a test that went red, then green with no code change, lo
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+
+## Queue labels
+
+These order and gate the [ticket queue](ticket-queue.md).
+
+| Label                                   | Meaning                                                                                 |
+| --------------------------------------- | --------------------------------------------------------------------------------------- |
+| `spec`                                  | Spec issue; its sub-issues are the tickets. Never built directly from the queue         |
+| `in-progress`                           | Claimed by a session that is working on it                                              |
+| `priority: critical\|high\|medium\|low` | Queue order. Specs and tickets carry one; `medium` by default                           |
+| `risk: high`                            | Money amounts, the ledger or `LedgerDO`, D1 schema or auth; review deeply. Tickets only |
+| `risk: medium`                          | Ordinary change with tests. Tickets only                                                |
+| `risk: low`                             | Isolated change, low blast radius. Tickets only                                         |

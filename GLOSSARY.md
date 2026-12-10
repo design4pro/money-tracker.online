@@ -97,6 +97,72 @@ _Avoid_: Merchant, counterparty
 **Tag**:
 A free label; a transaction carries any number of tags, independent of its category.
 
+**Transaction template**:
+Saved field values (account, type, amount, category, payee, note, tags) that fill the New transaction form. A copy: it is
+not linked to any transaction, so changing or deleting it never changes a past transaction. Names are unique per user.
+_Avoid_: Preset, shortcut
+
+**Transaction group**:
+A named set of transactions that belong together (a trip, a renovation), with an optional note. A transaction is in at
+most one group, and a group holds 2 to 500 transactions. Adding or removing one leg of a transfer moves both legs.
+A group changes no amount, balance or statistic and stores no money; its net is the list summary of its members that
+are not in the trash. Deleting a group never deletes its transactions. Trashed members stay in the group and come
+back on restore; a permanent delete takes the transaction out, and a group left with fewer than 2 transactions is
+deleted.
+_Avoid_: Folder, collection
+
+**Automation**:
+An ordered rule for new transactions: when one matches its conditions (note, payee, account, amount, type, day of the
+month), its actions set the category, payee or note, add tags or exclude it from statistics. Automations run in order
+and the first one that changes the row wins; one that changes nothing falls through. It runs only on imports and on
+API writes that ask for it, never on a transaction the user enters in the form or on an edit. An automation that names
+a category, tag, payee or account that was deleted is paused, not deleted.
+_Avoid_: Rule
+
+## Budget
+
+**Budget line**:
+A spending limit for a set of categories, with an amount assigned per month in the base currency. Its Left is
+Carried in + Assigned − Spent; what carries into the next month depends on its carry mode.
+
+**Line group**:
+A named set of budget lines (Bills, Everyday) with a subtotal. A line is in at most one group; deleting a group keeps
+its lines, ungrouped. A group stores no money.
+_Avoid_: Envelope, folder
+
+**Budget note**:
+Text of at most 1000 characters for a month, or for one line in one month. Blank deletes it. Copying a month's
+assignments copies no notes.
+
+**Spending pace**:
+How much of a month's funding is spent against how much is usually spent by today. Funding is the positive carried in
+plus the positive assigned; "usually" is the median share of previous months' spending made by the same day, falling
+back to time elapsed in the month.
+
+## Trackers
+
+**Tracker**:
+Watches spending over an optional date range (UTC days, both ends inclusive) and optionally against a limit in its own
+currency, converted to the base currency at the latest rate when shown. It is either auto-add or holds hand-picked
+transactions, stores no transaction money and never changes a balance. Archived trackers keep their figures.
+_Avoid_: Budget, spending limit
+
+**Auto-add**:
+A tracker mode: every transaction in the tracker's categories, or in one of their subcategories, whose day is inside
+the range is a member, worked out on every read. A split transaction counts only its parts in those categories.
+Removing a member stores an exclusion so auto-add never brings it back; adding it again clears it. Transfer legs never
+auto-add.
+
+**Hand-picked**:
+A transaction the user added to a tracker from the transactions list. The date range does not apply and it counts
+whole, once, whatever its category. A hand-picked income lowers the tracker's spent amount.
+_Avoid_: Manual
+
+**Used (share)**:
+Spent (expenses minus income of the tracker's members, never below 0) as a percentage of the limit, rounded half up to
+one decimal. Above 100% the tracker is over its limit and Left is negative. Without a limit there is no share.
+_Avoid_: Progress, utilization
+
 ## Recurring payments
 
 **Recurring payment**:

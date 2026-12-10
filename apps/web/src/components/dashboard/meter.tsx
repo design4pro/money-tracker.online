@@ -3,7 +3,7 @@ import { Progress } from '~/components/ui/progress';
 import { formatPercent } from '~/lib/format';
 import { cn } from '~/lib/utils';
 
-export type MeterTone = 'brand' | 'income' | 'warning' | 'expense';
+export type MeterTone = 'brand' | 'income' | 'warning' | 'expense' | 'neutral';
 
 /** The indicator's colour per tone. Literal class names, so Tailwind finds them; brand keeps the shadcn indicator. */
 const TONE: Record<MeterTone, string> = {
@@ -11,6 +11,8 @@ const TONE: Record<MeterTone, string> = {
   income: '*:data-[slot=progress-indicator]:bg-chart-income',
   warning: '*:data-[slot=progress-indicator]:bg-chart-warning',
   expense: '*:data-[slot=progress-indicator]:bg-chart-expense',
+  // A target or a comparison, such as the share of a month usually spent by today.
+  neutral: '*:data-[slot=progress-indicator]:bg-chart-neutral',
 };
 
 /**

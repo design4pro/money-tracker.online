@@ -1,8 +1,10 @@
 import { eq, getTableColumns, type Table } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
+import { z } from 'zod';
 
 import { schema } from '@mt/db';
 import { abortUnless, whenLedgerEmpty } from '@mt/ledger';
+import { AUTOMATION_REF_TYPES, automationActionsSchema, automationConditionsSchema } from '@mt/shared';
 import { cleanPreferences } from '@mt/shared/preferences';
 
 import { getDb } from './db';
@@ -26,9 +28,21 @@ const TABLES = [
   { key: 'transactions', table: schema.transactions },
   { key: 'transactionTags', table: schema.transactionTags },
   { key: 'transactionSplits', table: schema.transactionSplits },
+  { key: 'transactionGroups', table: schema.transactionGroups },
+  { key: 'transactionGroupItems', table: schema.transactionGroupItems },
+  { key: 'trackers', table: schema.trackers },
+  { key: 'trackerCategories', table: schema.trackerCategories },
+  { key: 'trackerTransactions', table: schema.trackerTransactions },
+  { key: 'transactionTemplates', table: schema.transactionTemplates },
+  { key: 'transactionTemplateTags', table: schema.transactionTemplateTags },
+  // Automations name their categories, tags, payees and accounts by id in JSON, so no foreign key orders them.
+  { key: 'transactionAutomations', table: schema.transactionAutomations },
+  { key: 'budgetLineGroups', table: schema.budgetLineGroups },
   { key: 'budgetLines', table: schema.budgetLines },
   { key: 'budgetLineCategories', table: schema.budgetLineCategories },
   { key: 'budgetAssignments', table: schema.budgetAssignments },
+  { key: 'budgetMonthNotes', table: schema.budgetMonthNotes },
+  { key: 'budgetLineNotes', table: schema.budgetLineNotes },
   { key: 'goals', table: schema.goals },
   { key: 'goalAccounts', table: schema.goalAccounts },
   { key: 'recurringPayments', table: schema.recurringPayments },
@@ -105,6 +119,81 @@ function clearUnknownMarks(tables: ParsedBackup['tables']): ParsedBackup['tables
   return tables.map((table) => (table.key === 'transactions' ? { ...table, rows: transactions } : table));
 }
 
+/** Drops group items whose transaction or group the backup does not have, so a restore never trips a foreign key. */
+function dropOrphanGroupItems(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
+  const transactions = new Set(rowsOf('transactions').map((row) => row.id));
+  const groups = new Set(rowsOf('transactionGroups').map((row) => row.id));
+  const items = rowsOf('transactionGroupItems').filter(
+    (row) => transactions.has(row.transactionId) && groups.has(row.groupId),
+  );
+  return tables.map((table) => (table.key === 'transactionGroupItems' ? { ...table, rows: items } : table));
+}
+
+/** Drops tracker categories and links whose tracker, category or transaction the backup does not have. */
+function dropOrphanTrackerLinks(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
+  const idsOf = (key: (typeof TABLES)[number]['key']) => new Set(rowsOf(key).map((row) => row.id));
+  const trackers = idsOf('trackers');
+  const categories = idsOf('categories');
+  const transactions = idsOf('transactions');
+  const kept = {
+    trackerCategories: rowsOf('trackerCategories').filter(
+      (row) => trackers.has(row.trackerId) && categories.has(row.categoryId),
+    ),
+    trackerTransactions: rowsOf('trackerTransactions').filter(
+      (row) => trackers.has(row.trackerId) && transactions.has(row.transactionId),
+    ),
+  };
+  return tables.map((table) =>
+    table.key === 'trackerCategories' || table.key === 'trackerTransactions'
+      ? { ...table, rows: kept[table.key] }
+      : table,
+  );
+}
+
+const pausedReasonSchema = z.strictObject({
+  kind: z.literal('missing_reference'),
+  refType: z.enum(AUTOMATION_REF_TYPES),
+  refId: z.string().min(1),
+  label: z.string(),
+  at: z.string(),
+});
+
+/** True when the column holds JSON text that the schema accepts. */
+function holds(schema: z.ZodType, text: unknown): boolean {
+  if (typeof text !== 'string') return false;
+  try {
+    return schema.safeParse(JSON.parse(text)).success;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Automations are read back without being checked again, so a restore drops the ones whose conditions or actions
+ * are not valid and clears a pause reason that is not, rather than rejecting the backup (as ADR-0005 does for
+ * preferences).
+ */
+function cleanAutomations(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  return tables.map((table) =>
+    table.key === 'transactionAutomations'
+      ? {
+          ...table,
+          rows: table.rows
+            .filter(
+              (row) => holds(automationConditionsSchema, row.conditions) && holds(automationActionsSchema, row.actions),
+            )
+            .map((row) =>
+              row.pausedReason == null || holds(pausedReasonSchema, row.pausedReason)
+                ? row
+                : { ...row, pausedReason: null },
+            ),
+        }
+      : table,
+  );
+}
+
 /** Checks the shape of a backup file and revives its rows. Pure: it reads nothing and writes nothing. */
 export function parseBackup(backup: unknown): ParsedBackup {
   const file = backup as { format?: unknown; version?: unknown; data?: Record<string, unknown> };
@@ -128,11 +217,17 @@ export function parseBackup(backup: unknown): ParsedBackup {
   }
   return {
     settings: reviveSettings(data.settings),
-    tables: clearUnknownMarks(
-      lists.map(({ key, table, rows }) => ({
-        key,
-        rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
-      })),
+    tables: dropOrphanTrackerLinks(
+      cleanAutomations(
+        dropOrphanGroupItems(
+          clearUnknownMarks(
+            lists.map(({ key, table, rows }) => ({
+              key,
+              rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
+            })),
+          ),
+        ),
+      ),
     ),
   };
 }

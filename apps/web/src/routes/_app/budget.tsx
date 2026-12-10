@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
+import { BudgetOverview } from '~/components/budget-overview';
 import { BudgetView } from '~/components/budget-view';
 import { MonthNav } from '~/components/month-nav';
 import { PageDataError } from '~/components/route-status';
@@ -48,6 +49,7 @@ function BudgetPage() {
         <h1 className="text-2xl">Budget</h1>
         <MonthNav to="/budget" month={budget.month} />
       </div>
+      <BudgetOverview budget={budget} onChanged={() => router.invalidate({ sync: true })} />
       <BudgetView budget={budget} categories={categories} onChanged={() => router.invalidate({ sync: true })} />
     </>
   );

@@ -10,7 +10,9 @@ import { useAmountsHidden } from '~/components/hide-amounts';
 import { ListSummaryLine, summaryOfSelected } from '~/components/list-summary';
 import { useNewTransaction } from '~/components/new-transaction-dialog';
 import { ConfirmDialog } from '~/components/row-actions';
+import { SectionNav } from '~/components/section-nav';
 import { SplitsEditor } from '~/components/splits-editor';
+import { TrackerFigures } from '~/components/tracker-figures';
 import { TransactionFilterBar } from '~/components/transaction-filter-bar';
 import { TransactionForm } from '~/components/transaction-form';
 import { TransactionsTable } from '~/components/transactions-table';
@@ -19,6 +21,7 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { useUnlinkTransfer } from '~/components/unlink-transfer-dialog';
 import { apiSend } from '~/lib/api-client';
+import { TRANSACTIONS_LINKS } from '~/lib/navigation';
 import { deleteTransferTitle, listedAsCrossCurrency } from '~/lib/transfers';
 import {
   getSettingsFn,
@@ -28,6 +31,8 @@ import {
   listPayeesFn,
   listRecurringFn,
   listTagsFn,
+  listTransactionGroupsFn,
+  listTrackersFn,
   listTransactionsFn,
 } from '~/server/api';
 
@@ -54,6 +59,8 @@ function parseFilters(search: Record<string, unknown>): TransactionFilters {
     q: text(search.q),
     tagId: text(search.tagId),
     payeeId: text(search.payeeId),
+    groupId: text(search.groupId),
+    trackerId: text(search.trackerId),
     isPlanned:
       search.isPlanned === true || search.isPlanned === 'true'
         ? true
@@ -67,21 +74,26 @@ export const Route = createFileRoute('/_app/transactions')({
   validateSearch: (search: Record<string, unknown>): TransactionFilters => parseFilters(search),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [accounts, categories, tags, payees, recurringPayments, page, summary, baseCurrencyCode] = await Promise.all([
-      listAccountsFn(),
-      listCategoriesFn(),
-      listTagsFn(),
-      listPayeesFn(),
-      listRecurringFn(),
-      listTransactionsFn({ data: deps }),
-      // The trash has no totals.
-      deps.trashed ? null : getTransactionSummaryFn({ data: deps }),
-      // Without a base currency there is nothing to total in.
-      getSettingsFn().then(
-        (settings) => settings.baseCurrencyCode,
-        () => null,
-      ),
-    ]);
+    const [accounts, categories, tags, payees, recurringPayments, groups, trackers, page, summary, baseCurrencyCode] =
+      await Promise.all([
+        listAccountsFn(),
+        listCategoriesFn(),
+        listTagsFn(),
+        listPayeesFn(),
+        listRecurringFn(),
+        // The groups name the badges, the filter chip and the Add to group choices; the list works without them.
+        listTransactionGroupsFn().then((list) => list ?? []),
+        // The trackers name the filter chip and the Add to tracker choices, and give a tracker's own figures.
+        listTrackersFn().then((list) => list ?? []),
+        listTransactionsFn({ data: deps }),
+        // The trash has no totals.
+        deps.trashed ? null : getTransactionSummaryFn({ data: deps }),
+        // Without a base currency there is nothing to total in.
+        getSettingsFn().then(
+          (settings) => settings.baseCurrencyCode,
+          () => null,
+        ),
+      ]);
     // `loadedAt` resets the table's "load more" state whenever the data is reloaded.
     return {
       accounts,
@@ -89,6 +101,8 @@ export const Route = createFileRoute('/_app/transactions')({
       tags,
       payees,
       recurringPayments,
+      groups,
+      trackers,
       page,
       summary,
       baseCurrencyCode,
@@ -100,8 +114,19 @@ export const Route = createFileRoute('/_app/transactions')({
 });
 
 function TransactionsPage() {
-  const { accounts, categories, tags, payees, recurringPayments, page, summary, baseCurrencyCode, loadedAt } =
-    Route.useLoaderData();
+  const {
+    accounts,
+    categories,
+    tags,
+    payees,
+    recurringPayments,
+    groups,
+    trackers,
+    page,
+    summary,
+    baseCurrencyCode,
+    loadedAt,
+  } = Route.useLoaderData();
   const filters = Route.useSearch();
   const { trashed } = filters;
   const navigate = Route.useNavigate();
@@ -129,7 +154,8 @@ function TransactionsPage() {
     [loadedItems, selected, filters, categories],
   );
 
-  const chips = describeFilters(filters, { accounts, categories, tags, payees });
+  const chips = describeFilters(filters, { accounts, categories, tags, payees, groups, trackers });
+  const tracker = filters.trackerId ? trackers.find((t) => t.id === filters.trackerId) : undefined;
 
   const applyFilters = (next: TransactionFilters) => navigate({ search: next });
 
@@ -187,6 +213,11 @@ function TransactionsPage() {
 
   return (
     <>
+      <SectionNav
+        label="Transactions"
+        links={TRANSACTIONS_LINKS}
+        sectionOnly={filters.accountId ? '/transactions' : undefined}
+      />
       <div className="mb-4 flex items-center justify-between gap-4">
         <h1 className="text-2xl">{trashed ? 'Trash' : 'Transactions'}</h1>
         <Button variant="ghost" size="sm" className="-mr-3" asChild>
@@ -243,8 +274,14 @@ function TransactionsPage() {
             rows={loadedItems.filter((item) => selected.has(item.id))}
             trashed={trashed}
             categories={categories}
+            groups={groups}
+            groupId={filters.groupId}
+            trackers={trackers}
+            trackerId={filters.trackerId}
+            onDissolved={() => navigate({ search: { ...filters, groupId: undefined } })}
             onDone={refresh}
           />
+          {!trashed && tracker && <TrackerFigures tracker={tracker} />}
           {!trashed && baseCurrencyCode && (selectionSummary ?? summary) && (
             <ListSummaryLine
               summary={(selectionSummary ?? summary)!}
@@ -260,6 +297,7 @@ function TransactionsPage() {
             tags={tags}
             payees={payees}
             recurringPayments={recurringPayments}
+            groups={groups}
             initialPage={page}
             onItemsChange={setLoadedItems}
             filters={filters}

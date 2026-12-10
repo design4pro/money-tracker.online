@@ -10,6 +10,7 @@ import { updateTransferBody } from '@mt/shared/transfers';
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
 import { splitsByTransaction } from '../lib/splits';
+import { trackerMemberFilter } from '../lib/tracker-members';
 import { readTransferDto } from '../lib/transfers';
 import { isoDateTime, moneyString, validate } from '../lib/validation';
 
@@ -39,6 +40,12 @@ const createBody = z.object({
 
 /** Every field is optional; a different `accountId` moves the transaction to that account. */
 const updateBody = createBody.partial();
+
+/**
+ * Runs the user's automations on the new row. Off unless asked: a row the user types is never overridden, so the app's
+ * form does not send it; a client that creates transactions in bulk or on its own may.
+ */
+const postBody = createBody.extend({ applyAutomations: z.boolean().optional() });
 
 const idsBody = z.object({ ids: z.array(z.string().min(1)).min(1).max(MAX_BULK_IDS) });
 
@@ -87,6 +94,10 @@ const listQuery = z.object({
   /** Only transactions carrying this tag. */
   tagId: z.string().optional(),
   payeeId: z.string().optional(),
+  /** Only the members of this transaction group. */
+  groupId: z.string().optional(),
+  /** Only the members of this tracker. */
+  trackerId: z.string().optional(),
   isPlanned: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** Cursor from the previous page's `nextCursor`. */
@@ -121,8 +132,15 @@ async function readTransactionDto(db: Db, userId: string, id: string) {
     .from(t)
     .where(and(eq(t.id, id), eq(t.userId, userId)));
   if (!row) throw new NotFoundError(`transaction ${id}`);
-  const [tagIds, splits] = await Promise.all([tagIdsByTransaction(db, [id]), splitsByTransaction(db, [id])]);
-  return { ...row, tagIds: tagIds.get(id) ?? [], splits: splits.get(id) ?? [] };
+  const [tagIds, splits, [item]] = await Promise.all([
+    tagIdsByTransaction(db, [id]),
+    splitsByTransaction(db, [id]),
+    db
+      .select({ groupId: schema.transactionGroupItems.groupId })
+      .from(schema.transactionGroupItems)
+      .where(eq(schema.transactionGroupItems.transactionId, id)),
+  ]);
+  return { ...row, tagIds: tagIds.get(id) ?? [], splits: splits.get(id) ?? [], groupId: item?.groupId ?? null };
 }
 
 /** Escapes `%`, `_` and the escape character so user text matches literally in a LIKE pattern. */
@@ -191,6 +209,16 @@ async function listFilter(
             .where(eq(schema.transactionTags.tagId, query.tagId)),
         )
       : undefined,
+    query.groupId
+      ? inArray(
+          t.id,
+          db
+            .select({ id: schema.transactionGroupItems.transactionId })
+            .from(schema.transactionGroupItems)
+            .where(eq(schema.transactionGroupItems.groupId, query.groupId)),
+        )
+      : undefined,
+    query.trackerId ? await trackerMemberFilter(db, userId, query.trackerId) : undefined,
     query.trashed === 'true' ? isNotNull(t.deletedAt) : isNull(t.deletedAt),
   );
   return { where, categoryIds };
@@ -217,6 +245,8 @@ export const transactionsRoute = new Hono<AppEnv>()
         transferCurrencyCode: sql<string | null>`(SELECT other.currency_code FROM transactions AS other
           WHERE other.transfer_id = "transactions"."transfer_id" AND other.user_id = "transactions"."user_id"
           AND other.id <> "transactions"."id" LIMIT 1)`,
+        groupId: sql<string | null>`(SELECT group_id FROM transaction_group_items
+          WHERE transaction_id = "transactions"."id")`,
       })
       .from(t)
       .where(and(where, cursorCondition))
@@ -276,7 +306,7 @@ export const transactionsRoute = new Hono<AppEnv>()
    * One request saves the row, its payee and its tags. `LedgerDO` checks ownership and, without `refAmount`, prices the
    * amount inside its write queue, so a concurrent revaluation cannot leave a value in the old base currency.
    */
-  .post('/transactions', validate('json', createBody), async (c) => {
+  .post('/transactions', validate('json', postBody), async (c) => {
     const userId = c.get('userId');
     const { tagIds, ...body } = c.req.valid('json');
     const id = await c.env.LEDGER.getByName(userId).createTransaction({

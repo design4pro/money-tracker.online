@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@mt/db": "workspace:*",
+    "@mt/shared": "workspace:*",
     "big.js": "^7.0.1"
   },
   "devDependencies": {

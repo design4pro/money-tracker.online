@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { schema } from '@mt/db';
 
 import type { AppEnv } from '../env';
+import { pauseNaming } from '../lib/automations';
 import { getDb } from '../lib/db';
 import { validate } from '../lib/validation';
 
@@ -85,11 +86,18 @@ export const payeesRoute = new Hono<AppEnv>()
   })
   /** Deleting a payee drops its aliases (cascade) and clears it from transactions, which stay. */
   .delete('/payees/:id', async (c) => {
-    const deleted = await getDb(c.env.DB)
-      .delete(schema.payees)
-      .where(and(eq(schema.payees.id, c.req.param('id')), eq(schema.payees.userId, c.get('userId'))))
-      .returning({ id: schema.payees.id });
-    return deleted.length ? c.body(null, 204) : c.json({ error: 'NotFoundError' }, 404);
+    const userId = c.get('userId');
+    const [payee] = await getDb(c.env.DB)
+      .select({ id: schema.payees.id, name: schema.payees.name })
+      .from(schema.payees)
+      .where(and(eq(schema.payees.id, c.req.param('id')), eq(schema.payees.userId, userId)));
+    if (!payee) return c.json({ error: 'NotFoundError' }, 404);
+    // The automations that name the payee are paused in the batch that deletes it.
+    await c.env.DB.batch([
+      pauseNaming(c.env.DB, userId, { refType: 'payee', refId: payee.id, label: payee.name }),
+      c.env.DB.prepare('DELETE FROM payees WHERE id = ? AND user_id = ?').bind(payee.id, userId),
+    ]);
+    return c.body(null, 204);
   })
   /** Replaces the aliases of a payee as a whole. */
   .put('/payees/:id/aliases', validate('json', setAliasesBody), async (c) => {

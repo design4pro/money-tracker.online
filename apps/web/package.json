@@ -13,7 +13,8 @@
     "db:migrate": "wrangler d1 migrations apply money-tracker --local --persist-to .wrangler/state --config ../api/wrangler.jsonc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:trace": "playwright show-trace"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.29",

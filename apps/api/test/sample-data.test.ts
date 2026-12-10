@@ -171,6 +171,19 @@ describe('buildSampleBackup', () => {
     expect(rows(backup, 'budgetLineCategories').every((l) => categoryIds.has(l.categoryId))).toBe(true);
     const months = rows(backup, 'budgetAssignments').map((a) => a.month);
     expect(months).toContain('2026-12');
+    const groups = rows(backup, 'budgetLineGroups');
+    expect(groups.map((g) => g.name)).toEqual(['Everyday', 'Life']);
+    const lineGroups = Object.fromEntries(
+      rows(backup, 'budgetLines').map((l) => [l.name, groups.find((g) => g.id === l.groupId)?.name]),
+    );
+    expect(lineGroups).toEqual({
+      Groceries: 'Everyday',
+      'Eating out': 'Everyday',
+      Transport: 'Everyday',
+      Fun: 'Life',
+      Shopping: 'Life',
+    });
+    expect(rows(backup, 'budgetMonthNotes')).toEqual([{ month: '2026-12', note: expect.any(String) }]);
 
     expect(rows(backup, 'goals').length).toBeGreaterThanOrEqual(2);
     const goalAccounts = rows(backup, 'goalAccounts');
@@ -188,6 +201,57 @@ describe('buildSampleBackup', () => {
     const preferences = readPreferences(backup.settings?.preferences as string);
     expect(preferences.watchedCategoryIds!.every((id) => categoryIds.has(id))).toBe(true);
     expect(preferences.fire?.birthYear).toBeGreaterThan(1900);
+  });
+
+  it('sets up two auto-add trackers over the last 30 days, one over its limit, and a hand-picked trip', async () => {
+    const backup = await build();
+    const trackers = rows(backup, 'trackers');
+    expect(trackers.map((t) => [t.name, t.autoAdd])).toEqual([
+      ['Groceries', true],
+      ['Eating out', true],
+      ['Weekend in Kraków', false],
+    ]);
+    const byName = Object.fromEntries(trackers.map((t) => [t.name, t]));
+    const categoryByName = new Map(rows(backup, 'categories').map((c) => [c.name, c.id]));
+    expect(rows(backup, 'trackerCategories')).toEqual([
+      { trackerId: byName.Groceries.id, categoryId: categoryByName.get('Groceries') },
+      { trackerId: byName['Eating out'].id, categoryId: categoryByName.get('Restaurants') },
+    ]);
+
+    // A hand sum of the base amounts in the window: a split transaction counts its share in the category.
+    const spentIn = (categoryName: string) => {
+      const category = categoryByName.get(categoryName);
+      const splits = rows(backup, 'transactionSplits');
+      let total = new Big(0);
+      for (const tx of rows(backup, 'transactions')) {
+        const day = (tx.time as Date).toISOString().slice(0, 10);
+        if (tx.transferId || tx.isPlanned || tx.excludeFromStats || day < '2026-11-07' || day > TODAY) continue;
+        const sign = tx.type === 'income' ? -1 : 1;
+        const parts = splits.filter((p) => p.transactionId === tx.id);
+        if (parts.length === 0 && tx.categoryId === category) total = total.plus(new Big(tx.refAmount).times(sign));
+        for (const part of parts.filter((p) => p.categoryId === category)) {
+          total = total.plus(new Big(tx.refAmount).times(part.amount).div(tx.amount).times(sign));
+        }
+      }
+      return total;
+    };
+    for (const [name, category] of [
+      ['Groceries', 'Groceries'],
+      ['Eating out', 'Restaurants'],
+    ] as const) {
+      expect(byName[name]).toMatchObject({ startDate: '2026-11-07', endDate: TODAY, limitCurrencyCode: 'USD' });
+      const share = spentIn(category).div(byName[name].limitAmount);
+      if (name === 'Groceries') expect([share.gte(0.68), share.lte(0.71)]).toEqual([true, true]);
+      else expect(share.gt(1)).toBe(true);
+    }
+
+    expect(byName['Weekend in Kraków']).toMatchObject({ startDate: null, endDate: null, limitAmount: null });
+    const picked = rows(backup, 'trackerTransactions');
+    expect(picked.every((l) => l.trackerId === byName['Weekend in Kraków'].id && l.excluded !== true)).toBe(true);
+    const trip = rows(backup, 'transactions').filter((t) => picked.some((l) => l.transactionId === t.id));
+    expect(trip).toHaveLength(4);
+    expect(new Set(trip.map((t) => t.currencyCode))).toEqual(new Set(['PLN', 'EUR']));
+    expect(trip.every((t) => !t.isPlanned && !t.transferId)).toBe(true);
   });
 
   it('refuses to build when a currency has no rate', async () => {

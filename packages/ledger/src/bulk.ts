@@ -1,4 +1,5 @@
 import { NotFoundError, ValidationError } from './errors';
+import { dissolveUndersizedGroups } from './groups';
 import { restoreTransaction, trashTransaction } from './transactions';
 
 export interface BulkResult {
@@ -41,28 +42,32 @@ export async function deleteTrashedTransactions(
 ): Promise<BulkResult> {
   if (p.ids.length === 0) return { processed: 0, skipped: [] };
   const marks = p.ids.map(() => '?').join(', ');
-  const { results } = await db
-    .prepare(
-      `DELETE FROM transactions
-       WHERE user_id = ? AND deleted_at IS NOT NULL AND transfer_id IS NULL AND id IN (${marks})
-       RETURNING id`,
-    )
-    .bind(p.userId, ...p.ids)
-    .all<{ id: string }>();
+  const [{ results }] = (await db.batch<{ id: string }>([
+    db
+      .prepare(
+        `DELETE FROM transactions
+         WHERE user_id = ? AND deleted_at IS NOT NULL AND transfer_id IS NULL AND id IN (${marks})
+         RETURNING id`,
+      )
+      .bind(p.userId, ...p.ids),
+    dissolveUndersizedGroups(db, p.userId),
+  ])) as [D1Result<{ id: string }>, unknown];
   const deleted = new Set(results.map((r) => r.id));
   return { processed: deleted.size, skipped: p.ids.filter((id) => !deleted.has(id)) };
 }
 
 /** Deletes the user's rows that have been in the trash since before `olderThan`. Returns how many. */
 export async function purgeTrash(db: D1Database, p: { userId: string; olderThan: Date }): Promise<number> {
-  const { results } = await db
-    .prepare(
-      `DELETE FROM transactions
-       WHERE user_id = ? AND deleted_at IS NOT NULL AND deleted_at < ?
-       RETURNING id`,
-    )
-    .bind(p.userId, p.olderThan.getTime())
-    .all<{ id: string }>();
+  const [{ results }] = (await db.batch<{ id: string }>([
+    db
+      .prepare(
+        `DELETE FROM transactions
+         WHERE user_id = ? AND deleted_at IS NOT NULL AND deleted_at < ?
+         RETURNING id`,
+      )
+      .bind(p.userId, p.olderThan.getTime()),
+    dissolveUndersizedGroups(db, p.userId),
+  ])) as [D1Result<{ id: string }>, unknown];
   return results.length;
 }
 

@@ -41,3 +41,14 @@ export async function assertOwnTags(db: Db, userId: string, tagIds: readonly str
     .where(and(eq(t.userId, userId), sql`${t.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`));
   if (owned.length !== ids.length) throw new NotFoundError('tag');
 }
+
+/** An account id sent by a client must belong to the same user. Returns its status, so a caller can refuse an archived one. */
+export async function assertOwnAccount(db: Db, userId: string, accountId: string): Promise<'active' | 'archived'> {
+  const a = schema.accounts;
+  const [row] = await db
+    .select({ status: a.status })
+    .from(a)
+    .where(and(eq(a.id, accountId), eq(a.userId, userId)));
+  if (!row) throw new NotFoundError(`account ${accountId}`);
+  return row.status;
+}

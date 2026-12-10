@@ -20,8 +20,12 @@ import type {
   RecurringPaymentDto,
   SpendingByCategoryDto,
   TagDto,
+  TrackerDto,
   ListSummary,
   TransactionFilters,
+  TransactionGroupDto,
+  TransactionAutomationDto,
+  TransactionTemplateDto,
   TransactionPageDto,
 } from '@mt/shared';
 import type { FireDto } from '@mt/shared/fire';
@@ -86,6 +90,21 @@ export const listPayeesFn = createServerFn({ method: 'GET' }).handler(async (): 
   const { data } = await apiGet<PayeeDto[]>('/api/payees');
   return data ?? [];
 });
+
+export const listTransactionTemplatesFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<TransactionTemplateDto[]> => {
+    const { data } = await apiGet<TransactionTemplateDto[]>('/api/transaction-templates');
+    return data ?? [];
+  },
+);
+
+/** `null` when the list could not be read, which is not the same as having none. */
+export const listTransactionAutomationsFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<TransactionAutomationDto[] | null> => {
+    const { data } = await apiGet<TransactionAutomationDto[]>('/api/transaction-automations');
+    return data;
+  },
+);
 
 export const getBudgetFn = createServerFn({ method: 'GET' })
   .validator((input: { month?: string }) => input)
@@ -188,3 +207,17 @@ export const getTransactionSummaryFn = createServerFn({ method: 'GET' })
     const { data } = await apiGet<ListSummary>(`/api/transactions/summary?${transactionSummaryQuery(filters)}`);
     return data ?? null;
   });
+
+/** Every transaction group, newest first; `null` when they cannot be read, which is not the same as having none. */
+export const listTransactionGroupsFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<TransactionGroupDto[] | null> => {
+    const { data } = await apiGet<TransactionGroupDto[]>('/api/transaction-groups');
+    return data;
+  },
+);
+
+/** Every tracker with its figures, oldest first; `null` when they cannot be read, which is not the same as having none. */
+export const listTrackersFn = createServerFn({ method: 'GET' }).handler(async (): Promise<TrackerDto[] | null> => {
+  const { data } = await apiGet<TrackerDto[]>('/api/trackers');
+  return data;
+});

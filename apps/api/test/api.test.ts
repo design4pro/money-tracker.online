@@ -2165,6 +2165,8 @@ describe('budget', () => {
         name: 'Groceries',
         categoryIds: [food.id],
         carry: 'none',
+        groupId: null,
+        note: null,
         assigned: '200',
         carriedIn: '0',
         spent: '35.5',
@@ -2212,7 +2214,7 @@ describe('budget', () => {
     const created = (await alice.json('/api/budget/lines', { body: { name: 'Food', categoryIds: [food.id] } })).body;
     expect(created.carry).toBe('none');
     const patched = await alice.json(`/api/budget/lines/${created.id}`, { method: 'PATCH', body: { carry: 'signed' } });
-    expect(patched.body).toEqual({ id: created.id, name: 'Food', carry: 'signed' });
+    expect(patched.body).toEqual({ id: created.id, name: 'Food', carry: 'signed', groupId: null });
     const after = (await budget(alice)).lines[0];
     expect(after).toMatchObject({ name: 'Food', carry: 'signed', categoryIds: [food.id] });
     expect(
@@ -2293,7 +2295,7 @@ describe('budget', () => {
       method: 'PATCH',
       body: { name: 'Renamed', categoryIds: [fun.id] },
     });
-    expect(moved.body).toEqual({ id: a.id, name: 'Renamed', carry: 'none' });
+    expect(moved.body).toEqual({ id: a.id, name: 'Renamed', carry: 'none', groupId: null });
     expect((await line(alice, 'B', [food.id])).status).toBe(201);
     expect((await budget(alice)).lines.map((l: any) => [l.name, l.categoryIds])).toEqual([
       ['Renamed', [fun.id]],
@@ -3132,11 +3134,50 @@ describe('backup and account deletion', () => {
     });
     const tag = (await client.json('/api/tags', { body: { name: `tag ${note}`, color: '#00ff00' } })).body;
     await client.json(`/api/transactions/${tx.id}/tags`, { method: 'PUT', body: { tagIds: [tag.id] } });
-    await client.json('/api/payees', { body: { name: `Shop ${note}`, aliases: [`s-${note}`] } });
-    const line = (await client.json('/api/budget/lines', { body: { name: `Line ${note}`, categoryIds: [food.id] } }))
-      .body;
+    const shop = (await client.json('/api/payees', { body: { name: `Shop ${note}`, aliases: [`s-${note}`] } })).body;
+    await client.json('/api/transaction-templates', {
+      body: {
+        name: `Template ${note}`,
+        type: 'expense',
+        accountId: account.id,
+        amount: '4.5',
+        categoryId: food.id,
+        payeeId: shop.id,
+        note,
+        tagIds: [tag.id],
+      },
+    });
+    await client.json('/api/transaction-automations', {
+      body: {
+        name: `Automation ${note}`,
+        conditions: { match: 'all', items: [{ field: 'note', operator: 'contains_any', value: [note] }] },
+        actions: [
+          { type: 'set_category', categoryId: food.id },
+          { type: 'add_tags', tagIds: [tag.id] },
+          { type: 'set_payee', payeeId: shop.id },
+        ],
+      },
+    });
+    const budgetGroup = (await client.json('/api/budget/groups', { body: { name: `Group ${note}` } })).body;
+    const line = (
+      await client.json('/api/budget/lines', {
+        body: { name: `Line ${note}`, categoryIds: [food.id], groupId: budgetGroup.id },
+      })
+    ).body;
     await client.json(`/api/budget/lines/${line.id}/assignments/2026-01`, { method: 'PUT', body: { amount: '50' } });
+    await client.json('/api/budget/notes/2026-01', { method: 'PUT', body: { note: `Month ${note}` } });
+    await client.json(`/api/budget/lines/${line.id}/notes/2026-01`, { method: 'PUT', body: { note: `Line ${note}` } });
     await client.json('/api/goals', { body: { name: `Goal ${note}`, currencyCode: 'USD', targetAmount: '100' } });
+    const auto = (
+      await client.json('/api/trackers', { body: { name: `Auto ${note}`, autoAdd: true, categoryIds: [food.id] } })
+    ).body;
+    await client.json(`/api/trackers/${auto.id}/remove`, { body: { transactionIds: [tx.id] } });
+    const picked = (
+      await client.json('/api/trackers', {
+        body: { name: `Picked ${note}`, limit: { amount: '20', currencyCode: 'EUR' }, startDate: '2026-01-01' },
+      })
+    ).body;
+    await client.json(`/api/trackers/${picked.id}/add`, { body: { transactionIds: [tx.id] } });
   }
 
   it('exports only the caller’s data as a downloadable JSON backup', async () => {
@@ -3160,10 +3201,22 @@ describe('backup and account deletion', () => {
     expect(data.transactions[0].amount).toBe('10');
     expect(data.transactionSplits).toHaveLength(2);
     expect(data.transactionTags).toHaveLength(1);
+    expect(data.transactionTemplates.map((t: any) => [t.name, t.amount])).toEqual([['Template a', '4.5']]);
+    expect(data.transactionTemplateTags).toHaveLength(1);
+    expect(data.transactionAutomations.map((a: any) => [a.name, a.position, a.matchCount])).toEqual([
+      ['Automation a', 0, 0],
+    ]);
+    expect(JSON.parse(data.transactionAutomations[0].actions)).toHaveLength(3);
     expect(data.payeeAliases.map((p: any) => p.alias)).toEqual(['s-a']);
     expect(data.budgetLines.map((l: any) => l.name)).toEqual(['Line a']);
     expect(data.budgetAssignments).toHaveLength(1);
     expect(data.goals.map((g: any) => g.name)).toEqual(['Goal a']);
+    expect(data.trackers.map((t: any) => [t.name, t.autoAdd, t.limitAmount, t.limitCurrencyCode]).sort()).toEqual([
+      ['Auto a', true, null, null],
+      ['Picked a', false, '20', 'EUR'],
+    ]);
+    expect(data.trackerCategories).toHaveLength(1);
+    expect(data.trackerTransactions.map((t: any) => t.excluded).sort()).toEqual([false, true]);
     expect(data.settings.preferences).toEqual({ watchedCategoryIds: ['c-a'], dashboardLayout });
     expect((await SELF.fetch('https://api.example.com/api/export/backup.json')).status).toBe(401);
   }, 20_000);
@@ -3191,11 +3244,14 @@ describe('backup and account deletion', () => {
       'transactions',
       'transaction_splits',
       'tags',
+      'transaction_templates',
+      'transaction_automations',
       'payees',
       'payee_aliases',
       'categories',
       'budget_lines',
       'goals',
+      'trackers',
     ]) {
       expect(await count(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`, alice.userId), table).toBe(0);
     }
@@ -3206,8 +3262,11 @@ describe('backup and account deletion', () => {
     for (const [table, rows] of [
       ['balances', bobs.balances],
       ['transaction_tags', bobs.transactionTags],
+      ['transaction_template_tags', bobs.transactionTemplateTags],
       ['budget_assignments', bobs.budgetAssignments],
       ['goal_accounts', bobs.goalAccounts],
+      ['tracker_categories', bobs.trackerCategories],
+      ['tracker_transactions', bobs.trackerTransactions],
     ] as const) {
       expect(await count(`SELECT COUNT(*) AS n FROM ${table}`), table).toBe(rows.length);
     }
@@ -3223,6 +3282,13 @@ describe('backup and account deletion', () => {
     });
     const backup = (await (await alice.request('/api/export/backup.json')).json()) as any;
     expect(backup.data.transactionSplits).toHaveLength(2);
+    expect(backup.data.transactionTemplates).toHaveLength(1);
+    expect(backup.data.transactionTemplateTags).toHaveLength(1);
+    expect(backup.data.transactionAutomations).toHaveLength(1);
+    expect(backup.data.budgetLineGroups).toHaveLength(1);
+    expect(backup.data.budgetLines[0].groupId).toBe(backup.data.budgetLineGroups[0].id);
+    expect(backup.data.budgetMonthNotes).toHaveLength(1);
+    expect(backup.data.budgetLineNotes).toHaveLength(1);
     expect(backup.data.settings.preferences).toEqual({ watchedCategoryIds: ['c-a'], dashboardLayout });
     await alice.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
 
@@ -3247,6 +3313,73 @@ describe('backup and account deletion', () => {
     // Statistics work on the restored splits.
     const march = (await again.json('/api/analytics/overview?month=2026-01')).body;
     expect(march.totals.expense).toBe('10');
+    const january = (await again.json('/api/budget?month=2026-01')).body;
+    expect(january.note).toBe('Month a');
+    expect(january.lines[0]).toMatchObject({ note: 'Line a', groupId: january.groups[0].id });
+  }, 30_000);
+
+  it('restores a backup from before trackers, and drops tracker links to rows the file lacks', async () => {
+    await fill(alice, 'a');
+    const backup = (await (await alice.request('/api/export/backup.json')).json()) as any;
+    const older = { ...backup.data };
+    for (const key of ['trackers', 'trackerCategories', 'trackerTransactions']) delete older[key];
+    await alice.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
+    const again = await signUp('alice@example.com');
+    expect((await again.json('/api/import/backup', { body: { ...backup, data: older } })).status).toBe(201);
+    expect((await again.json('/api/trackers')).body).toEqual([]);
+    await again.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
+
+    // A link to a tracker, transaction or category the file does not hold is dropped, not a failed restore.
+    const tracker = backup.data.trackers[0].id;
+    const partial = {
+      ...backup.data,
+      trackerCategories: [...backup.data.trackerCategories, { trackerId: tracker, categoryId: 'ghost' }],
+      trackerTransactions: [
+        ...backup.data.trackerTransactions,
+        { trackerId: tracker, transactionId: 'ghost', excluded: false },
+        { trackerId: 'ghost', transactionId: backup.data.transactions[0].id, excluded: false },
+      ],
+    };
+    const third = await signUp('alice@example.com');
+    expect((await third.json('/api/import/backup', { body: { ...backup, data: partial } })).status).toBe(201);
+    const after = (await (await third.request('/api/export/backup.json')).json()) as any;
+    expect(after.data.trackerCategories).toHaveLength(backup.data.trackerCategories.length);
+    expect(after.data.trackerTransactions).toHaveLength(backup.data.trackerTransactions.length);
+  }, 30_000);
+
+  it('restores a backup from before groups and notes', async () => {
+    await fill(alice, 'a');
+    const backup = (await (await alice.request('/api/export/backup.json')).json()) as any;
+    const older = { ...backup.data };
+    for (const key of ['budgetLineGroups', 'budgetMonthNotes', 'budgetLineNotes']) delete older[key];
+    older.budgetLines = older.budgetLines.map((row: Record<string, unknown>) => ({ ...row, groupId: undefined }));
+    await alice.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
+
+    const again = await signUp('alice@example.com');
+    expect((await again.json('/api/import/backup', { body: { ...backup, data: older } })).status).toBe(201);
+    const january = (await again.json('/api/budget?month=2026-01')).body;
+    expect(january).toMatchObject({ groups: [], note: null });
+    expect(january.lines[0]).toMatchObject({ groupId: null, note: null });
+  }, 30_000);
+
+  it('drops a backup automation with a corrupt body and clears a corrupt pause reason, so the list still reads', async () => {
+    await fill(alice, 'a');
+    const backup = (await (await alice.request('/api/export/backup.json')).json()) as any;
+    const good = backup.data.transactionAutomations[0];
+    const withPause = { ...good, id: 'auto-paused', position: 1, pausedReason: '{"kind":"nope"}' };
+    const badConditions = { ...good, id: 'auto-bad-conditions', position: 2, conditions: 'not json' };
+    const badActions = { ...good, id: 'auto-bad-actions', position: 3, actions: '[{"type":"unknown"}]' };
+    backup.data.transactionAutomations = [good, withPause, badConditions, badActions];
+    await alice.json('/api/account/delete', { body: { confirmEmail: 'alice@example.com' } });
+
+    const again = await signUp('alice@example.com');
+    expect((await again.json('/api/import/backup', { body: backup })).status).toBe(201);
+    const list = await again.json<{ id: string; pausedReason: unknown }[]>('/api/transaction-automations');
+    expect(list.status).toBe(200);
+    expect(list.body.map((a) => [a.id, a.pausedReason])).toEqual([
+      [good.id, null],
+      ['auto-paused', null],
+    ]);
   }, 30_000);
 
   it('refuses a restore into an account with data, a foreign file and a backup whose rows exist elsewhere', async () => {

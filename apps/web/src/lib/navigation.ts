@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   CalendarRange,
   ChartColumn,
+  Gauge,
   LayoutDashboard,
   type LucideIcon,
   PiggyBank,
@@ -25,7 +26,15 @@ export interface NavItem extends NavLink {
 export const PLANNING_LINKS: (NavLink & { icon: LucideIcon })[] = [
   { to: '/budget', label: 'Budget', icon: PiggyBank },
   { to: '/goals', label: 'Goals', icon: Target },
+  { to: '/trackers', label: 'Trackers', icon: Gauge },
   { to: '/recurring', label: 'Recurring', icon: Repeat },
+];
+
+/** The pages of the Transactions section, as its section nav names them. */
+export const TRANSACTIONS_LINKS: NavLink[] = [
+  { to: '/transactions', label: 'Transactions' },
+  { to: '/transaction-groups', label: 'Groups' },
+  { to: '/transactions/automations', label: 'Automations' },
 ];
 
 /** The sidebar's main navigation and the bottom bar, in that order. */
@@ -43,6 +52,7 @@ export const SETTINGS_LINKS: NavLink[] = [
   { to: '/settings/categories', label: 'Categories' },
   { to: '/settings/tags', label: 'Tags' },
   { to: '/settings/payees', label: 'Payees' },
+  { to: '/settings/templates', label: 'Templates' },
   { to: '/settings/data', label: 'Import and export' },
   { to: '/settings/sign-in', label: 'Sign-in' },
 ];
@@ -52,12 +62,14 @@ export const SETTINGS_ICON = Settings;
 /** Every destination once, for the command palette ("Go to …"). */
 export const PAGE_LINKS: NavLink[] = [
   ...MAIN_NAV.flatMap((item) => item.children ?? [item]).map(({ to, label }) => ({ to, label })),
+  ...TRANSACTIONS_LINKS.slice(1),
   ...SETTINGS_LINKS.map(({ to, label }) => ({ to, label: to === '/settings' ? 'Settings' : label })),
 ];
 
-/** `to` is the current page or a page below it. `/settings` matches itself only, since its sub-pages have links of their own. */
+/** `to` is the current page or a page below it. `/settings` matches itself only, since its sub-pages have links of their own. `/transactions` is also current on the groups and automations pages, its section's other pages. */
 export function isPathActive(to: string, pathname: string): boolean {
   if (pathname === to) return true;
+  if (to === '/transactions' && isTransactionGroupsPath(pathname)) return true;
   return to !== '/settings' && pathname.startsWith(`${to}/`);
 }
 
@@ -67,4 +79,17 @@ export function isPlanningPath(pathname: string): boolean {
 
 export function isSettingsPath(pathname: string): boolean {
   return pathname === '/settings' || pathname.startsWith('/settings/');
+}
+
+export function isTransactionGroupsPath(pathname: string): boolean {
+  return pathname === '/transaction-groups' || pathname.startsWith('/transaction-groups/');
+}
+
+/** A page of the Transactions section that the router does not count as the `/transactions` link's own. */
+export function isTransactionsSubPath(pathname: string): boolean {
+  return (
+    isTransactionGroupsPath(pathname) ||
+    pathname === '/transactions/automations' ||
+    pathname.startsWith('/transactions/automations/')
+  );
 }

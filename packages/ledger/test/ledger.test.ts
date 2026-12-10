@@ -71,6 +71,7 @@ const buy = (accountId: string, amount: string, when = day('2026-01-10'), extra 
 
 beforeEach(async () => {
   await db.batch([
+    db.prepare('DELETE FROM transaction_groups'),
     db.prepare('DELETE FROM balances'),
     db.prepare('DELETE FROM transactions'),
     db.prepare('DELETE FROM payees'),
@@ -1829,5 +1830,94 @@ describe('importTransactions', () => {
     await seedAccount('a', { user: 'other' });
     await expect(run([row('a', '1')])).rejects.toBeInstanceOf(NotFoundError);
     expect(await count('transactions')).toBe(0);
+  });
+});
+
+describe('groups left too small by a permanent delete', () => {
+  const OTHER = 'u2';
+  const group = (id: string, user: string, members: readonly string[]) =>
+    db.batch([
+      db.prepare("INSERT INTO transaction_groups (id, user_id, name) VALUES (?, ?, 'trip')").bind(id, user),
+      ...members.map((m) =>
+        db.prepare('INSERT INTO transaction_group_items (transaction_id, group_id) VALUES (?, ?)').bind(m, id),
+      ),
+    ]);
+  const groupIds = async () =>
+    (await db.prepare('SELECT id FROM transaction_groups ORDER BY id').all<{ id: string }>()).results.map((r) => r.id);
+  const trashAll = (ids: readonly string[]) => trashTransactions(db, { userId: USER, ids });
+
+  beforeEach(async () => {
+    await seedAccount('a');
+    await seedAccount('o', { user: OTHER });
+  });
+
+  it('deleteTrashedTransactions dissolves a group down to 1 member, keeps one with 2 (a trashed one counts)', async () => {
+    const [x1, x2, y1, y2, y3] = [
+      await buy('a', '1'),
+      await buy('a', '2'),
+      await buy('a', '3'),
+      await buy('a', '4'),
+      await buy('a', '5'),
+    ];
+    await group('g-small', USER, [x1!, x2!]);
+    await group('g-big', USER, [y1!, y2!, y3!]);
+    await trashAll([x1!, y1!]);
+
+    await deleteTrashedTransactions(db, { userId: USER, ids: [x1!, y1!] });
+
+    expect(await groupIds()).toEqual(['g-big']);
+    const items = await db.prepare('SELECT COUNT(*) n FROM transaction_group_items').first<{ n: number }>();
+    expect(items!.n).toBe(2);
+    const survivor = await db
+      .prepare('SELECT COUNT(*) n FROM transactions WHERE id = ?')
+      .bind(x2!)
+      .first<{ n: number }>();
+    expect(survivor!.n).toBe(1);
+  });
+
+  it('purgeTrash dissolves a group left with 1 member', async () => {
+    const [x1, x2] = [await buy('a', '1'), await buy('a', '2')];
+    await group('g', USER, [x1!, x2!]);
+    await trashAll([x1!]);
+
+    expect(await purgeTrash(db, { userId: USER, olderThan: new Date(Date.now() + 1000) })).toBe(1);
+    expect(await groupIds()).toEqual([]);
+  });
+
+  it('deleteTrashedTransfer dissolves a group that held a leg', async () => {
+    await seedAccount('b', { initial: '0' });
+    const { transferId, fromTransactionId } = await createTransfer(db, {
+      userId: USER,
+      fromAccountId: 'a',
+      toAccountId: 'b',
+      fromAmount: '30',
+      toAmount: '30',
+      refAmount: '30',
+      time: day('2026-01-10'),
+    });
+    const other = await buy('a', '1');
+    await group('g', USER, [fromTransactionId, other!]);
+    await setTransferTrashed(db, { userId: USER, transferId, trashed: true });
+
+    await deleteTrashedTransfer(db, { userId: USER, transferId });
+    expect(await groupIds()).toEqual([]);
+  });
+
+  it("never touches another user's groups", async () => {
+    const [x1, x2] = [await buy('a', '1'), await buy('a', '2')];
+    const stray = await createTransaction(db, {
+      userId: OTHER,
+      accountId: 'o',
+      type: 'expense',
+      amount: '1',
+      refAmount: '1',
+      time: day('2026-01-10'),
+    });
+    await group('g-mine', USER, [x1!, x2!]);
+    await group('g-theirs', OTHER, [stray!]);
+    await trashAll([x1!]);
+
+    await purgeTrash(db, { userId: USER, olderThan: new Date(Date.now() + 1000) });
+    expect(await groupIds()).toEqual(['g-theirs']);
   });
 });

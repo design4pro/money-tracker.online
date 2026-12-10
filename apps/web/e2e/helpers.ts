@@ -143,6 +143,7 @@ type PageName =
   | 'Transactions'
   | 'Budget'
   | 'Goals'
+  | 'Trackers'
   | 'Recurring'
   | 'Analytics'
   | 'Settings'
@@ -152,7 +153,7 @@ type PageName =
   | 'Import and export'
   | 'Sign-in';
 
-const PLANNING_PAGES: PageName[] = ['Budget', 'Goals', 'Recurring'];
+const PLANNING_PAGES: PageName[] = ['Budget', 'Goals', 'Trackers', 'Recurring'];
 const SETTINGS_PAGES: PageName[] = ['Categories', 'Tags', 'Payees', 'Import and export', 'Sign-in'];
 
 /**
