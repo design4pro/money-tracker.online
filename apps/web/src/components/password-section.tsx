@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Refusal } from '~/components/refusal';
 import { SectionError } from '~/components/section-error';
+import { SignInAgainDialog } from '~/components/sign-in-again-dialog';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldLabel } from '~/components/ui/field';
@@ -28,12 +29,13 @@ const REFUSALS: Record<string, string> = {
 };
 
 /** Changes the user's password, or sets the first one for a user who signs in with Google or GitHub only. */
-export function PasswordSection({ accounts, demo, onChanged }: Props) {
+export function PasswordSection({ accounts, demo, onChanged, onSignInAgain }: Props) {
   const id = useId();
   const [alreadySet, setAlreadySet] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
 
   if (!accounts) return <SectionError title="Password" what="Your password settings" onRetry={onChanged} />;
 
@@ -57,6 +59,10 @@ export function PasswordSection({ accounts, demo, onChanged }: Props) {
         ? await authClient.changePassword({ currentPassword: String(values.get('currentPassword')), newPassword })
         : await authClient.$fetch('/password/set', { method: 'POST', body: { newPassword } });
       const code = (failure as { code?: string } | null)?.code;
+      if (code === 'SESSION_NOT_FRESH') {
+        setStale(true);
+        return;
+      }
       if (failure) setError((code && REFUSALS[code]) || SAVE_FAILED);
       else {
         form.reset();
@@ -114,6 +120,14 @@ export function PasswordSection({ accounts, demo, onChanged }: Props) {
           {refusal && <Refusal id={`${id}-refusal`}>{refusal}</Refusal>}
         </form>
       </CardContent>
+
+      <SignInAgainDialog
+        open={stale}
+        onClose={() => setStale(false)}
+        title="Sign in again to set a password"
+        description="Setting a password needs a sign-in from the last 24 hours. Sign in again and you will come back to this page."
+        onSignInAgain={onSignInAgain}
+      />
     </Card>
   );
 }
