@@ -1,6 +1,6 @@
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-import { RECURRENCE_UNITS, RECURRING_KINDS } from '@mt/shared';
+import { DEFAULT_RECURRING_KIND, RECURRENCE_UNITS, RECURRING_KINDS } from '@mt/shared';
 
 import { money } from '../money';
 import { accounts } from './accounts';
@@ -25,7 +25,7 @@ export const recurringPayments = sqliteTable(
       .references(() => accounts.id, { onDelete: 'cascade' }),
     categoryId: text('category_id').references(() => categories.id, { onDelete: 'set null' }),
     type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
-    kind: text('kind', { enum: RECURRING_KINDS }).notNull().default('subscription'),
+    kind: text('kind', { enum: RECURRING_KINDS }).notNull().default(DEFAULT_RECURRING_KIND),
     /** Unsigned, in the account's currency. */
     amount: money('amount').notNull(),
     note: text('note'),

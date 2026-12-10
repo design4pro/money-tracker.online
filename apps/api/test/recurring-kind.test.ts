@@ -75,7 +75,7 @@ describe('kind of a recurring payment', () => {
     expect(skipped.body.kind).toBe('bill');
   });
 
-  it('reads a rule written without a kind, as before the migration, as subscription', async () => {
+  it('reads a row inserted without a kind as subscription', async () => {
     await env.DB.prepare(
       `INSERT INTO recurring_payments (id, user_id, name, account_id, type, amount, unit, interval, start_date, next_date, created_at)
        VALUES ('old', ?, 'Rent', ?, 'expense', '40', 'month', 1, '2026-01-31', '2026-01-31', 0)`,

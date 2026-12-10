@@ -8,7 +8,7 @@ import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { useLocalToday } from '~/hooks/use-local-today';
 
-import { categoryPath, RECURRENCE_UNITS, RECURRING_KINDS } from '@mt/shared';
+import { categoryPath, DEFAULT_RECURRING_KIND, RECURRENCE_UNITS, RECURRING_KINDS } from '@mt/shared';
 import type { AccountDto, CategoryDto, RecurringKind, RecurringPaymentDto } from '@mt/shared';
 
 const KIND_LABELS: Record<RecurringKind, string> = {
@@ -152,7 +152,7 @@ export function RecurringForm({
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-kind`}>Kind</FieldLabel>
-            <NativeSelect id={`${id}-kind`} name="kind" defaultValue={values.kind ?? 'subscription'}>
+            <NativeSelect id={`${id}-kind`} name="kind" defaultValue={values.kind ?? DEFAULT_RECURRING_KIND}>
               {RECURRING_KINDS.map((kind) => (
                 <NativeSelectOption key={kind} value={kind}>
                   {KIND_LABELS[kind]}
