@@ -12,6 +12,7 @@ import { resetMailLink, verificationMailLink } from './mail-links';
 import { passkeyAccountName } from './passkey-account-name';
 import { passkeyName } from './passkey-name';
 import { passkeyNotice } from './passkey-notice';
+import { signInMethods, type SocialProvider } from './sign-in-methods';
 import { truncateUserName, userName } from './user-name';
 
 export interface OAuthCredentials {
@@ -88,6 +89,11 @@ export function createAuth(config: AuthConfig) {
     expiresInMinutes: LINK_LIFETIME_SECONDS / 60,
   });
 
+  const socialProviders = {
+    ...(config.google && { google: config.google }),
+    ...(config.github && { github: config.github }),
+  };
+
   return betterAuth({
     database: drizzleAdapter(drizzle(config.db, { schema }), { provider: 'sqlite', schema }),
     secret: config.secret,
@@ -113,10 +119,7 @@ export function createAuth(config: AuthConfig) {
           deliver(user.email, renderVerifyEmail(linkProps(verificationMailLink(url)))),
       },
     }),
-    socialProviders: {
-      ...(config.google && { google: config.google }),
-      ...(config.github && { github: config.github }),
-    },
+    socialProviders,
     user: {
       // Written by the demo plugin only: `input: false` refuses it from sign-up and from update-user.
       additionalFields: { demoExpiresAt: { type: 'date', required: false, input: false } },
@@ -134,6 +137,7 @@ export function createAuth(config: AuthConfig) {
       }),
       passkeyAccountName(),
       passkeyName(),
+      signInMethods(new Set(Object.keys(socialProviders) as SocialProvider[])),
       passkeyNotice((user, added) =>
         deliver(
           user.email,

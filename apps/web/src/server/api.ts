@@ -10,6 +10,7 @@ import type {
   CategoryMonthlyDto,
   SessionUserDto,
   SettingsDto,
+  SignInAccountDto,
   BudgetDto,
   GoalDto,
   ImportBatchDto,
@@ -52,6 +53,14 @@ export const listPasskeysFn = createServerFn({ method: 'GET' }).handler(async ()
   return data;
 });
 
+/** The user's password and social sign-ins; `null` when they could not be read. */
+export const listSignInAccountsFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<SignInAccountDto[] | null> => {
+    const { data } = await apiGet<SignInAccountDto[]>('/api/auth/list-accounts');
+    return data;
+  },
+);
+
 export const listAccountsFn = createServerFn({ method: 'GET' }).handler(async (): Promise<AccountDto[]> => {
   const { data } = await apiGet<AccountDto[]>('/api/accounts');
   return data ?? [];
@@ -69,11 +78,13 @@ export const listCategoriesFn = createServerFn({ method: 'GET' }).handler(async 
   return data ?? [];
 });
 
-/** Public: tells the sign-in screen which optional sign-in methods the API has configured. */
-export const getAuthFeaturesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<AuthFeaturesDto> => {
-  const { data } = await apiGet<AuthFeaturesDto>('/api/auth-features');
-  return data ?? { emailVerification: false, google: false, github: false };
-});
+/** Public: which optional sign-in methods the API has configured; `null` when that could not be read. */
+export const getAuthFeaturesFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<AuthFeaturesDto | null> => {
+    const { data } = await apiGet<AuthFeaturesDto>('/api/auth-features');
+    return data;
+  },
+);
 
 /** Public: the Turnstile site key `/demo` renders the check with; `null` while the demo is off. */
 export const getDemoSiteKeyFn = createServerFn({ method: 'GET' }).handler(async (): Promise<string | null> => {

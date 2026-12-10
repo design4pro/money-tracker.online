@@ -319,6 +319,15 @@ export interface CategoryDto {
   parentId: string | null;
 }
 
+/** A way a user signs in, as Better Auth's `/list-accounts` returns it. */
+export interface SignInAccountDto {
+  id: string;
+  /** `credential` for the password, else the social provider, such as `google`. */
+  providerId: string;
+  /** The user's id at the provider. */
+  accountId: string;
+}
+
 /** Optional sign-in methods the API has configured. */
 export interface AuthFeaturesDto {
   /** Email is configured: sign-up needs a verified address and passwords can be reset by mail. */

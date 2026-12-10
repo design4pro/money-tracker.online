@@ -29,7 +29,8 @@ export const Route = createFileRoute('/login')({
   beforeLoad: async ({ search }) => {
     if (await getSessionFn()) throw redirect({ to: safeRedirectPath(search.redirect) });
   },
-  loader: () => getAuthFeaturesFn(),
+  // Unreadable features offer only what every deployment has: email and password.
+  loader: async () => (await getAuthFeaturesFn()) ?? { emailVerification: false, google: false, github: false },
   head: () => ({ meta: [{ title: 'Sign in - money-tracker.online' }] }),
   component: LoginPage,
 });
