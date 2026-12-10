@@ -295,7 +295,7 @@ Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pi
 
 - **Categorical** `chart-1` to `chart-6`, always in this order: `#4290F0`, `#F5B647` (dark `#EEB720`), `#E8649D`, `#8D58EE`, `#50C3B6`, `#D37536`.
   - Use them for series that mean nothing on their own, such as categories and accounts.
-  - The 7th series and later are grouped into "Other" (`chart-other`: `#CBCBCB`, dark `#878787`). Two categories never share a colour.
+  - The 7th series and later are grouped into "Other" (`chart-other`: `#CBCBCB`, dark `#878787`). Two categories never share a colour. The one exception is Money flow, which names every node and can show 8 categories a side.
 - **Semantic**, for gain, loss and state. Use these whenever the colour means something.
   - `chart-income` `#00A63E`: income, positive.
   - `chart-expense` `#FC574A`: expenses, over a limit.

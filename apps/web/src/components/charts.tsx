@@ -31,7 +31,7 @@ import { MAX_SLICES, type Slice } from '~/lib/shares';
 import { cn } from '~/lib/utils';
 
 /** Categorical chart palette (DESIGN.md, Chart); series 7 and later are grouped into the neutral "other". */
-const SERIES_VAR = (series: number | null) =>
+export const SERIES_VAR = (series: number | null) =>
   series === null ? 'var(--color-chart-other)' : `var(--chart-${series + 1})`;
 
 /** One shape per series plus the last for "other", so neighbouring swatches differ in shape as well as colour. */

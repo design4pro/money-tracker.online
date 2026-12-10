@@ -1,6 +1,8 @@
 import { Sankey, useChartWidth, type SankeyLinkProps, type SankeyNodeProps } from 'recharts';
+import { SERIES_VAR } from '~/components/charts';
 import { Money } from '~/components/money';
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from '~/components/ui/chart';
+import { MAX_SLICES } from '~/lib/shares';
 
 import type { MoneyFlowDto, MoneyFlowNodeDto, MoneyFlowNodeKind } from '@mt/shared';
 
@@ -11,8 +13,6 @@ const KIND_COLORS: Partial<Record<MoneyFlowNodeKind, string>> = {
   other: 'var(--color-chart-other)',
 };
 
-const CATEGORICAL_COLORS = 6;
-
 /**
  * Each node's colour by its id. Categories take the categorical colours in order, each side from the first; the 7th and
  * later of a side are the neutral "other" colour, so no two categories of a side share a categorical one.
@@ -22,15 +22,15 @@ export function moneyFlowColors(nodes: readonly MoneyFlowNodeDto[]): Map<string,
   return new Map(
     nodes.map(({ id, kind }) => {
       if (kind !== 'source' && kind !== 'expense') return [id, KIND_COLORS[kind]!];
-      const series = (used[kind] += 1);
-      return [id, series > CATEGORICAL_COLORS ? 'var(--color-chart-other)' : `var(--chart-${series})`];
+      const series = used[kind]++;
+      return [id, SERIES_VAR(series < MAX_SLICES ? series : null)];
     }),
   );
 }
 
 const CONFIG = {} satisfies ChartConfig;
 
-/** What the chart draws: a node or a link, with the decimal string its figure is printed from. */
+/** A node as the chart draws it, with the decimal string its figure is printed from. */
 interface ChartNode {
   name: string;
   amount: string;
@@ -88,7 +88,11 @@ export function MoneyFlowChart({ moneyFlow, currency }: { moneyFlow: MoneyFlowDt
               formatter={(_value, name, item) => (
                 <span className="flex w-full justify-between gap-4">
                   <span>{name}</span>
-                  <Money amount={(item.payload as { amount: string }).amount} currency={currency} />
+                  {/* A Sankey tooltip item wraps the node or link it names in a `payload` of its own. */}
+                  <Money
+                    amount={(item.payload as { payload: { amount: string } }).payload.amount}
+                    currency={currency}
+                  />
                 </span>
               )}
               hideLabel

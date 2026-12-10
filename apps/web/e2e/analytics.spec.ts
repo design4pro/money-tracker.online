@@ -216,7 +216,7 @@ test("this month's figures equal the dashboard's Cash flow widget", async ({ pag
   await expect(widget).toContainText(net);
 });
 
-const moneyFlow = (page: Page) => page.getByRole('region', { name: 'Money flow' });
+const moneyFlow = (page: Page) => page.getByRole('region', { name: 'Money flow', exact: true });
 
 test('the money flow shows where the income of the range went, as a diagram and a table', async ({ page }) => {
   const { from, to } = lastMonths(1);
@@ -225,16 +225,11 @@ test('the money flow shows where the income of the range went, as a diagram and 
   const chart = moneyFlow(page).getByRole('img', { name: 'Money flow chart' });
   await expect(chart.locator('.recharts-sankey-node')).toHaveCount(4);
   await expect(chart.locator('.recharts-sankey-link')).toHaveCount(3);
-  // A10: the total and Saved in the income colour, the categories in the first categorical colour of their side.
+  // The total and Saved are in the income colour, the categories in the first categorical colour of their side.
   const fills = await chart
     .locator('.recharts-sankey-node')
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('fill')));
-  expect(fills).toEqual([
-    'var(--chart-1)',
-    'var(--color-chart-income)',
-    'var(--chart-1)',
-    'var(--color-chart-income)',
-  ]);
+  expect(fills).toEqual(['var(--chart-1)', 'var(--color-chart-income)', 'var(--chart-1)', 'var(--color-chart-income)']);
 
   const figures = moneyFlow(page).getByRole('table', { name: 'Money flow figures' });
   await expect(figures.getByRole('row', { name: /Uncategorized income/ })).toContainText(/100%\s*USD\s500\.00/);
@@ -266,14 +261,24 @@ test('hidden amounts hide every figure, the chart tooltips included', async ({ p
   await expect(moneyFlow(page).getByRole('row', { name: /Saved/ })).toContainText('••••');
   await expect(main).not.toContainText(amount);
 
-  // A node of the money flow, then a link: each has its own tooltip.
-  for (const mark of ['.recharts-sankey-node', '.recharts-sankey-link']) {
-    await moneyFlow(page).locator(mark).last().hover();
-    const flowTooltip = moneyFlow(page).locator('.recharts-tooltip-wrapper');
-    await expect(flowTooltip, mark).toContainText('Saved');
-    await expect(flowTooltip, mark).toContainText('••••');
-    await expect(flowTooltip, mark).not.toContainText(amount);
-  }
+  const flowTooltip = moneyFlow(page).locator('.recharts-tooltip-wrapper');
+  const expectMaskedSaved = async (named: RegExp) => {
+    await expect(flowTooltip).toContainText(named);
+    await expect(flowTooltip).toContainText('••••');
+    await expect(flowTooltip).not.toContainText(amount);
+  };
+  await moneyFlow(page).locator('.recharts-sankey-node').last().hover();
+  await expectMaskedSaved(/^Saved/);
+  // The link into Saved. The pointer goes to the middle of its curve: a link is a stroke, so its box has no area to
+  // aim `hover` at.
+  const link = moneyFlow(page).locator('.recharts-sankey-link').last();
+  await link.scrollIntoViewIfNeeded();
+  const middle = await link.evaluate((path: SVGPathElement) => {
+    const point = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM()!);
+    return { x: point.x, y: point.y };
+  });
+  await page.mouse.move(middle.x, middle.y);
+  await expectMaskedSaved(/^Total - Saved/);
 
   await page.locator('.recharts-bar-rectangle').last().hover();
   const tooltip = page.locator('.recharts-tooltip-wrapper').first();

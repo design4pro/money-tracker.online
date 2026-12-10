@@ -12,11 +12,11 @@ export const Route = createFileRoute('/_app/analytics/')({
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const range = resolveReportRange(deps, new Date().toISOString().slice(0, 10));
-    const days = { from: range.from, to: range.to };
+    const dates = { from: range.from, to: range.to };
     const [cashFlow, spending, moneyFlow, categories] = await Promise.all([
       getCashFlowFn({ data: range }),
-      getSpendingByCategoryRangeFn({ data: days }),
-      getMoneyFlowFn({ data: days }),
+      getSpendingByCategoryRangeFn({ data: dates }),
+      getMoneyFlowFn({ data: dates }),
       listCategoriesFn(),
     ]);
     return { cashFlow, spending, moneyFlow, categories };
