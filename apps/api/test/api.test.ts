@@ -49,6 +49,7 @@ describe('authentication', () => {
       '/api/recurring',
       '/api/analytics/overview',
       '/api/analytics/balance-history',
+      '/api/analytics/earliest-date',
       '/api/export/transactions.csv',
       '/api/import/batches',
       '/api/rates?base=USD&quote=EUR',

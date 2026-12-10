@@ -386,3 +386,4 @@ export interface TransactionTemplateDto {
   updatedAt: string;
 }
 export * from './trackers';
+export * from './report-range';

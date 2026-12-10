@@ -244,6 +244,15 @@ The income, expense and net worth figures the app reports, in the base currency:
 transfers and not excluded from statistics, on accounts that are not excluded from statistics.
 _Avoid_: Stats (in user-facing text), analytics (for the figures themselves)
 
+**Report range**:
+The days an analytics report covers, in UTC, both ends included, grouped by day, week (ISO, from Monday), month,
+quarter or year.
+_Avoid_: Period
+
+**Previous range**:
+The range a report compares with: the same number of whole months immediately before when the report range is whole
+months, otherwise the same number of days immediately before.
+
 **List summary**:
 The count, income, expense, net and transfers of the transactions a list shows, or of the rows ticked in it, in the
 base currency. It describes the list, so planned and excluded transactions count when the list shows them; a transfer

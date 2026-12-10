@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, lt, notInArray } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull, lt, notInArray } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import { allocateRefAmount } from '@mt/shared';
@@ -13,10 +13,51 @@ export interface CountedRow {
 }
 
 /**
- * The transactions that count in statistics and budgets for a time range (start inclusive, end exclusive): real,
- * non-transfer money movement. Planned and trashed rows, rows marked "exclude from stats" and rows of accounts
- * marked "exclude from stats" are left out. Amounts are in the base currency. A transaction with splits is
- * returned as one row per split, each carrying the split's category and its share of the amount.
+ * The user's transactions that count in statistics and budgets: real, non-transfer money movement. Planned and trashed
+ * rows, rows marked "exclude from stats" and rows of accounts marked "exclude from stats" are left out.
+ */
+function isCounted(db: Db, userId: string) {
+  const t = schema.transactions;
+  return and(
+    eq(t.userId, userId),
+    isNull(t.deletedAt),
+    isNull(t.transferId),
+    eq(t.isPlanned, false),
+    eq(t.excludeFromStats, false),
+    notInArray(
+      t.accountId,
+      db
+        .select({ id: schema.accounts.id })
+        .from(schema.accounts)
+        .where(and(eq(schema.accounts.userId, userId), eq(schema.accounts.excludeFromStats, true))),
+    ),
+  );
+}
+
+/**
+ * Where the user's statistics begin: the time of their earliest counted transaction or the creation time of their
+ * earliest account counted in statistics, whichever is first; null when they have neither.
+ */
+export async function earliestStatisticsTime(db: Db, userId: string): Promise<Date | null> {
+  const t = schema.transactions;
+  const a = schema.accounts;
+  const [[transaction], [account]] = await Promise.all([
+    db.select({ time: t.time }).from(t).where(isCounted(db, userId)).orderBy(asc(t.time)).limit(1),
+    db
+      .select({ time: a.createdAt })
+      .from(a)
+      .where(and(eq(a.userId, userId), eq(a.excludeFromStats, false)))
+      .orderBy(asc(a.createdAt))
+      .limit(1),
+  ]);
+  const [first] = [transaction, account].flatMap((row) => (row ? [row.time] : [])).sort((x, y) => +x - +y);
+  return first ?? null;
+}
+
+/**
+ * The counted transactions (`isCounted`) of a time range (start inclusive, end exclusive). Amounts are in the base
+ * currency. A transaction with splits is returned as one row per split, each carrying the split's category and its
+ * share of the amount.
  */
 export async function countedTransactions(db: Db, userId: string, start: Date, end: Date): Promise<CountedRow[]> {
   const t = schema.transactions;
@@ -36,24 +77,7 @@ export async function countedTransactions(db: Db, userId: string, start: Date, e
     })
     .from(t)
     .leftJoin(s, eq(s.transactionId, t.id))
-    .where(
-      and(
-        eq(t.userId, userId),
-        isNull(t.deletedAt),
-        isNull(t.transferId),
-        eq(t.isPlanned, false),
-        eq(t.excludeFromStats, false),
-        notInArray(
-          t.accountId,
-          db
-            .select({ id: schema.accounts.id })
-            .from(schema.accounts)
-            .where(and(eq(schema.accounts.userId, userId), eq(schema.accounts.excludeFromStats, true))),
-        ),
-        gte(t.time, start),
-        lt(t.time, end),
-      ),
-    );
+    .where(and(isCounted(db, userId), gte(t.time, start), lt(t.time, end)));
 
   const result: CountedRow[] = [];
   const splitRows = new Map<string, (typeof rows)[number][]>();
