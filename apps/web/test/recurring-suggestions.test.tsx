@@ -172,6 +172,19 @@ describe('suggested recurring payments', () => {
     expect(screen.getByLabelText('Payment name')).toHaveValue('');
   });
 
+  it('keeps the suggestion’s currency when its account has another one', async () => {
+    const fetch = stubApi([json([candidate()])], () => json({}, 201));
+    const zloty = { ...savings, currencyCode: 'PLN' };
+    render(<RecurringPanel rules={[]} accounts={[account, zloty]} categories={[food]} onChanged={vi.fn()} />);
+
+    await userEvent.click(await add('Netflix'));
+
+    expect(screen.getByLabelText('Pay from account')).toHaveValue('a2');
+    expect(screen.getByLabelText('Currency')).toHaveValue('USD');
+    await userEvent.click(screen.getByRole('button', { name: 'Add payment' }));
+    expect(sent(fetch, '/api/recurring')).toMatchObject({ accountId: 'a2', currencyCode: 'USD' });
+  });
+
   it('empties the form on Cancel, and what is added next carries no signature', async () => {
     const fetch = stubApi([json([candidate()])], () => json({}, 201));
     render(<Page />);
