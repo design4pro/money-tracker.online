@@ -175,7 +175,12 @@ function OccurrenceList({
       const { nextDate } = recurringPayment;
       // Recording or matching the next occurrence moves the rule on, so the one after joins the top of the list.
       if (nextDate && items[0] && nextDate > items[0].day) {
-        items.unshift({ day: nextDate, status: 'next', payment: null });
+        // The answer says what this row expects only for a rule in the account's currency: its amount.
+        const expected =
+          recurringPayment.currencyCode === currency
+            ? { amount: recurringPayment.amount, currencyCode: currency }
+            : null;
+        items.unshift({ day: nextDate, status: 'next', payment: null, expected });
       }
       return { ...current, items };
     });
@@ -393,7 +398,16 @@ function OccurrenceList({
         }}
       />
       <RecordAmountDialog
-        target={entering ? { name: rule.name, day: entering, amount: rule.amount, currency } : null}
+        target={
+          entering
+            ? {
+                name: rule.name,
+                day: entering,
+                amount: items.find((item) => item.day === entering)?.expected?.amount ?? '',
+                currency,
+              }
+            : null
+        }
         onRecord={(amount) => recordEntered(entering!, amount)}
         onClose={() => setEntering(null)}
         onCloseAutoFocus={focusPaidRow}
