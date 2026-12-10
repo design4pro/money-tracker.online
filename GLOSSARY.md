@@ -364,7 +364,8 @@ the user deletes it there.
 _Avoid_: Security key (one kind of device that can hold a passkey), WebAuthn credential (in user-facing text)
 
 **Recent sign-in**:
-A sign-in within the last 24 hours. Adding a passkey needs one; a user whose sign-in is older signs in again first.
+A sign-in within the last 24 hours. Adding a passkey and setting a password need one; a user whose sign-in is older
+signs in again first.
 Staying signed in does not make a sign-in recent.
 _Avoid_: Fresh session (in user-facing text), re-authentication
 
