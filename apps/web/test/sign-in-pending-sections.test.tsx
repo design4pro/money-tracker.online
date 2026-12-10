@@ -6,7 +6,7 @@ vi.mock('~/lib/auth-client', () => ({ authClient: {} }));
 import { SignInSections } from '~/components/sign-in-sections';
 
 describe('the Sign-in sections', () => {
-  it('show Password and Passkeys when no provider is configured, and nothing for the section without content', () => {
+  it('show Password, Passkeys and where the user is signed in when no provider is configured', () => {
     render(
       <SignInSections
         features={{ emailVerification: false, google: false, github: false }}
@@ -19,7 +19,11 @@ describe('the Sign-in sections', () => {
       />,
     );
 
-    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Password', 'Passkeys']);
+    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+      'Password',
+      'Passkeys',
+      "Where you're signed in",
+    ]);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
