@@ -160,7 +160,8 @@ test('a custom range picked in the calendar updates the URL and the figures, and
 });
 
 test('a grouping with too many periods for the range is disabled, and its tooltip says why', async ({ page }) => {
-  await gotoHydrated(page, `/analytics?from=2000-01-01&to=${today}`);
+  // By year, so the long range renders few rows and hydrates as fast as any other.
+  await gotoHydrated(page, `/analytics?from=2000-01-01&to=${today}&granularity=year`);
 
   const week = grouping(page, 'Week');
   await expect(week).toHaveAttribute('aria-disabled', 'true');
@@ -168,8 +169,8 @@ test('a grouping with too many periods for the range is disabled, and its toolti
   await expect(page.getByRole('tooltip')).toContainText('This range has more than 500 weeks.');
   // `force`: Playwright waits for an `aria-disabled` control to be enabled.
   await week.click({ force: true });
-  await expect(grouping(page, 'Month')).toBeChecked();
-  expect(new URL(page.url()).searchParams.has('granularity')).toBe(false);
+  await expect(grouping(page, 'Year')).toBeChecked();
+  expect(new URL(page.url()).searchParams.get('granularity')).toBe('year');
 });
 
 test('hidden amounts hide every figure, the chart tooltip included', async ({ page }) => {
