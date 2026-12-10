@@ -45,6 +45,8 @@ export interface DetectCandidatesOptions {
   today: string;
   /** Decimal places of each currency the rows use, by code. */
   currencyDecimals: Readonly<Record<string, number>>;
+  /** True for a candidate to leave out; an excluded one takes no place among those returned. */
+  exclude?: (candidate: RecurringCandidateDto) => boolean;
 }
 
 const MIN_OCCURRENCES = 3;
@@ -187,7 +189,7 @@ function toCandidate(signature: string, group: CandidateRow[], currencyDecimals:
 /** The repeating groups among `rows`, the most confident first. */
 export function detectRecurringCandidates(
   rows: readonly CandidateRow[],
-  { today, currencyDecimals }: DetectCandidatesOptions,
+  { today, currencyDecimals, exclude }: DetectCandidatesOptions,
 ): RecurringCandidateDto[] {
   const groups = new Map<string, CandidateRow[]>();
   for (const row of rows.filter((r) => r.date <= today).sort(oldestFirst)) {
@@ -202,6 +204,7 @@ export function detectRecurringCandidates(
   return [...groups]
     .filter(([, group]) => group.length >= MIN_OCCURRENCES)
     .flatMap(([signature, group]) => toCandidate(signature, group, currencyDecimals) ?? [])
+    .filter(({ candidate }) => !exclude?.(candidate))
     .sort((a, b) => b.score - a.score || a.candidate.signature.localeCompare(b.candidate.signature))
     .slice(0, MAX_CANDIDATES)
     .map(({ candidate }) => candidate);

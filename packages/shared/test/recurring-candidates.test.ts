@@ -304,6 +304,16 @@ describe('detectRecurringCandidates: candidate fields', () => {
     expect(found).toHaveLength(50);
     expect(found[0]!.accountId).toBe('strong');
   });
+
+  it('drops excluded candidates before keeping the top 50', () => {
+    const strong = Array.from({ length: 50 }, (_, i) => rows(every(30, 8), { accountId: `strong-${i}` })).flat();
+    const weak = rows(monthly(3), { accountId: 'weak' });
+    const found = detectRecurringCandidates([...strong, ...weak], {
+      ...options,
+      exclude: (candidate) => candidate.accountId.startsWith('strong-'),
+    });
+    expect(found.map((c) => c.accountId)).toEqual(['weak']);
+  });
 });
 
 describe('matchesRecurringName', () => {
