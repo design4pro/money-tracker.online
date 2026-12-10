@@ -47,6 +47,20 @@ describe('SessionsSection', () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it('still reports success when only the reload afterwards fails', async () => {
+    const { onChanged } = renderSection();
+    onChanged.mockRejectedValue(new TypeError('Failed to fetch'));
+    await open();
+    await confirm();
+
+    expect(onChanged).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('All other sessions were signed out.');
+
+    await open();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it.each([
     ['the server refuses', () => revokeOtherSessions.mockResolvedValue({ error: { status: 500 } })],
     ['the request fails', () => revokeOtherSessions.mockRejectedValue(new TypeError('Failed to fetch'))],

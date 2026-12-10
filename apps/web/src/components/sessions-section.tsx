@@ -27,13 +27,18 @@ export function SessionsSection({ onChanged }: Pick<SignInSectionProps, 'onChang
         setError(FAILED);
         return;
       }
-      close();
-      setDone('All other sessions were signed out.');
-      await onChanged();
     } catch {
       setError(FAILED);
+      return;
     } finally {
       setPending(false);
+    }
+    close();
+    setDone('All other sessions were signed out.');
+    try {
+      await onChanged();
+    } catch {
+      // The sessions are already signed out and nothing in this section depends on the reload.
     }
   }
 
@@ -54,6 +59,7 @@ export function SessionsSection({ onChanged }: Pick<SignInSectionProps, 'onChang
             variant="outline"
             onClick={() => {
               setDone(null);
+              setError(null);
               setAsking(true);
             }}
           >
