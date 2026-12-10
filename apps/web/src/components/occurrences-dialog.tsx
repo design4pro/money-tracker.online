@@ -139,21 +139,29 @@ function OccurrenceList({
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
   const currency = accounts.find((account) => account.id === rule.accountId)?.currencyCode ?? rule.currencyCode;
 
+  /**
+   * The number of the last load started. Only that load's answer is shown: an earlier one may have been read before
+   * a change the later one already shows. Development runs the mount effect twice, which starts two loads at once.
+   */
+  const lastLoad = useRef(0);
   const load = useCallback(
     async (before: string | null, limit?: number) => {
+      const loadNumber = ++lastLoad.current;
+      const isLast = () => loadNumber === lastLoad.current;
       setPending(true);
       setError(null);
       try {
         const query = before ? `?before=${before}` : limit ? `?limit=${limit}` : '';
         const next = await apiGet<OccurrencePageDto>(`/api/recurring/${rule.id}/occurrences${query}`);
+        if (!isLast()) return;
         if (before && !next.nextBefore) focusDay.current = next.items[0]?.day ?? null;
         setPage((current) =>
           before && current ? { items: [...current.items, ...next.items], nextBefore: next.nextBefore } : next,
         );
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'The occurrences could not be loaded.');
+        if (isLast()) setError(e instanceof Error ? e.message : 'The occurrences could not be loaded.');
       } finally {
-        setPending(false);
+        if (isLast()) setPending(false);
       }
     },
     [rule.id],
