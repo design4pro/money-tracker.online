@@ -591,6 +591,7 @@ describe('DashboardView', () => {
       status: 'active',
       paymentCount: 0,
       occurrenceTotal: null,
+      kind: 'subscription',
     },
   ];
   const card: AccountDto = {

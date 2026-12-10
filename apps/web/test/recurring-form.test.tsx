@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RecurringForm } from '~/components/recurring-form';
@@ -22,6 +22,7 @@ describe('RecurringForm with initial values for a new rule', () => {
     accountId: 'a2',
     categoryId: 'c1',
     type: 'income' as const,
+    kind: 'bill' as const,
     unit: 'week' as const,
     interval: 4,
     startDate: '2026-03-05',
@@ -37,6 +38,7 @@ describe('RecurringForm with initial values for a new rule', () => {
     expect(screen.getByLabelText('Payment amount')).toHaveValue('12.99');
     expect(screen.getByLabelText('Pay from account')).toHaveValue('a2');
     expect(screen.getByLabelText('Payment type')).toHaveValue('income');
+    expect(screen.getByLabelText('Kind')).toHaveValue('bill');
     expect(screen.getByLabelText('Repeat every')).toHaveValue(4);
     expect(screen.getByLabelText('Repeat unit')).toHaveValue('week');
     expect(screen.getByLabelText('First payment date')).toHaveValue('2026-03-05');
@@ -68,6 +70,7 @@ describe('RecurringForm request bodies', () => {
     accountId: 'a2',
     categoryId: null,
     type: 'expense',
+    kind: 'bill',
     amount: '800',
     refAmount: '800',
     note: null,
@@ -98,13 +101,40 @@ describe('RecurringForm request bodies', () => {
       accountId: 'a1',
       categoryId: null,
       type: 'expense',
+      kind: 'subscription',
       unit: 'month',
       interval: 1,
       startDate: '2026-04-01',
     });
   });
 
-  it('patches only the name, amount, end date and automation, with the name field focused', async () => {
+  it('offers the three kinds, Subscription first, and sends the chosen one', async () => {
+    const onSubmit = vi.fn();
+    render(<RecurringForm {...props} onSubmit={onSubmit} />);
+    const kind = screen.getByLabelText('Kind');
+    expect(kind).toHaveValue('subscription');
+    expect(
+      within(kind)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Subscription', 'Bill', 'Installment']);
+    await userEvent.type(screen.getByLabelText('Payment name'), 'Laptop');
+    await userEvent.type(screen.getByLabelText('Payment amount'), '100');
+    await userEvent.selectOptions(kind, 'Installment');
+    await userEvent.click(screen.getByRole('button', { name: 'Add payment' }));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ kind: 'installment' });
+  });
+
+  it('shows the stored kind when editing and sends a changed one', async () => {
+    const onSubmit = vi.fn();
+    render(<RecurringForm {...props} rule={rule} onSubmit={onSubmit} />);
+    expect(screen.getByLabelText('Kind')).toHaveValue('bill');
+    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'Subscription');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ kind: 'subscription' });
+  });
+
+  it('patches only the name, kind, amount, end date and automation, with the name field focused', async () => {
     const onSubmit = vi.fn();
     render(<RecurringForm {...props} rule={rule} onSubmit={onSubmit} />);
     expect(screen.getByRole('heading', { name: 'Edit recurring payment Rent' })).toBeInTheDocument();
@@ -114,6 +144,7 @@ describe('RecurringForm request bodies', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
     expect(onSubmit.mock.calls[0]![0]).toStrictEqual({
       name: 'Rent',
+      kind: 'bill',
       amount: '800',
       endDate: '2026-12-01',
       autoRecord: true,

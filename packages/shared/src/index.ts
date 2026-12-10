@@ -1,6 +1,7 @@
 import type { BudgetPaceDto } from './budget-pace';
 import type { BudgetCarryMode } from './budgets';
 import type { ListSummary } from './list-summary';
+import type { RecurringKind } from './recurrence';
 /** Contract shared by the API, web and mobile apps. */
 export interface HealthResponse {
   status: 'ok';
@@ -204,6 +205,7 @@ export interface RecurringPaymentDto {
   accountId: string;
   categoryId: string | null;
   type: 'income' | 'expense';
+  kind: RecurringKind;
   /** Unsigned decimal in the account's currency. */
   amount: string;
   /**

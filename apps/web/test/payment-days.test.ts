@@ -22,6 +22,7 @@ const rule = (over: Partial<RecurringPaymentDto> = {}): RecurringPaymentDto => (
   status: 'active',
   paymentCount: 0,
   occurrenceTotal: null,
+  kind: 'subscription',
   ...over,
 });
 

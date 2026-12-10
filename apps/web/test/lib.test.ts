@@ -437,6 +437,7 @@ describe('upcomingOccurrences', () => {
     status: 'active',
     paymentCount: 0,
     occurrenceTotal: null,
+    kind: 'subscription',
     ...over,
   });
 
@@ -506,6 +507,7 @@ describe('isOverdue', () => {
     status: 'active',
     paymentCount: 0,
     occurrenceTotal: null,
+    kind: 'subscription',
     ...over,
   });
 

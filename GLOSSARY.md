@@ -173,7 +173,12 @@ automatic recording; its occurrences can still be recorded, matched, unmatched a
 It has ended once it has no next occurrence within its end date. Moving the end date of an ended one later, or clearing
 it, restarts it: its next occurrence is the first one from today (UTC) after the old end date that is not paid. Nothing
 is recorded for the days in between.
-_Avoid_: Subscription (as the general term), recurring rule (in user-facing text)
+_Avoid_: Subscription (as the general term; it is only one kind), recurring rule (in user-facing text)
+
+**Kind (of a recurring payment)**:
+What a recurring payment is for: a subscription, a bill or an installment. Every recurring payment, income or expense,
+has exactly one; it is a subscription unless the user says otherwise, and the user can change it later.
+_Avoid_: Type (that word means income or expense), category
 
 **Occurrence**:
 One day on which a recurring payment is due, as its schedule says. The next occurrence is the earliest one the user has
