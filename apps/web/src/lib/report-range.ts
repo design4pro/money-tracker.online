@@ -130,12 +130,15 @@ const shortMonth = new Intl.DateTimeFormat(DISPLAY_LOCALE, { month: 'short', tim
  * A report's periods with the name each has in a table (`label`) and the shorter one on a chart axis (`axisLabel`).
  * A month's axis name takes its year once there are more than 12, so no two read the same.
  */
-export function labelPeriods({
+export function labelPeriods<Period>({
   from,
   to,
   granularity,
   periods,
-}: Pick<CashFlowDto, 'from' | 'to' | 'granularity' | 'periods'>) {
+}: Pick<CashFlowDto, 'from' | 'to' | 'granularity'> & {
+  /** One per bucket of the range, oldest first. */
+  periods: Period[];
+}) {
   const buckets = reportBuckets({ from, to }, granularity);
   return periods.map((period, i) => {
     const { key, label } = buckets[i]!;

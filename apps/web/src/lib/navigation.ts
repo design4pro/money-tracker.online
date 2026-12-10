@@ -47,7 +47,10 @@ export const MAIN_NAV: NavItem[] = [
 ];
 
 /** The tabs of the Analytics page, each a page of its own. */
-export const ANALYTICS_TABS: NavLink[] = [{ to: '/analytics', label: 'Cash flow' }];
+export const ANALYTICS_TABS: NavLink[] = [
+  { to: '/analytics', label: 'Cash flow' },
+  { to: '/analytics/net-worth', label: 'Net worth' },
+];
 
 /** The Settings sub-pages, as the section nav names them. */
 export const SETTINGS_LINKS: NavLink[] = [
