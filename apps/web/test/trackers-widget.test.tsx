@@ -75,6 +75,13 @@ describe('TrackersWidget', () => {
     expect(trip).not.toHaveTextContent('Ended');
   });
 
+  it('counts the trackers it leaves out in a link to the Trackers page', async () => {
+    const many = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) => tracker(name));
+    await page(<TrackersWidget trackers={[...many, tracker('Old', { archived: true })]} loadedOn="2026-03-10" />);
+    expect(rows()).toHaveLength(5);
+    expect(within(widget()).getByRole('link', { name: '2 more on Trackers' })).toHaveAttribute('href', '/trackers');
+  });
+
   it('links "View all" to the Trackers page', async () => {
     await page(<TrackersWidget trackers={TRACKERS} loadedOn="2026-03-10" />);
     expect(within(widget()).getByRole('link', { name: 'View all' })).toHaveAttribute('href', '/trackers');

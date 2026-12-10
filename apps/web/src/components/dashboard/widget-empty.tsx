@@ -42,7 +42,7 @@ export function WidgetMore({
 }: {
   count: number;
   page: string;
-  to: '/recurring' | '/budget' | '/goals';
+  to: '/recurring' | '/budget' | '/goals' | '/trackers';
   search?: { month: string };
 }) {
   if (count <= 0) return null;

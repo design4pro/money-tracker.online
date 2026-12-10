@@ -92,7 +92,7 @@ export function filterTrackers<T extends Pick<TrackerDto, 'autoAdd'>>(trackers: 
   return trackers.filter((tracker) => tracker.autoAdd === (kind === 'auto'));
 }
 
-/** 0 with a Used share, 1 with a limit whose share is unknown (no rate), 2 without a limit. */
+/** 0 with a Used share, 1 with a limit but no share (such as with no exchange rate), 2 without a limit. */
 const shareRank = ({ limit, usedPercent }: Pick<TrackerDto, 'limit' | 'usedPercent'>) =>
   !limit ? 2 : usedPercent === null ? 1 : 0;
 
