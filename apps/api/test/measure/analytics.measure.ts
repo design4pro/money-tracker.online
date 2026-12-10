@@ -1,4 +1,4 @@
-import { it } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { signUp } from '../helpers';
 import { ENDPOINTS } from './endpoints';
@@ -15,6 +15,7 @@ it('analytics cost on a large ledger', async () => {
 
   const figures = await measureEndpoints(client, ENDPOINTS, { years: LARGE_LEDGER.years, runs: RUNS });
 
+  expect(figures).toHaveLength(ENDPOINTS.length * 2);
   const { transactions, years, accounts, categories } = LARGE_LEDGER;
   console.log(
     [
@@ -26,6 +27,8 @@ it('analytics cost on a large ledger', async () => {
       ...figures.map(
         (f) => `| ${f.endpoint} | ${f.range} | ${f.rowsRead} | ${f.queries} | ${f.wallMs} | \`${f.path}\` |`,
       ),
+      '',
+      ...ENDPOINTS.flatMap((e) => (e.note ? [`- ${e.name}: ${e.note}`] : [])),
     ].join('\n'),
   );
 });

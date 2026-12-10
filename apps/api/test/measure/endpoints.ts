@@ -9,12 +9,20 @@ export interface Endpoint {
   name: string;
   /** The path under `/api` that asks for the range, or for as much of it as the endpoint accepts. */
   path: (range: Range) => string;
+  /** Printed under the figures when the endpoint cannot be asked for the whole range. */
+  note?: string;
 }
 
-/** What `pnpm measure:analytics` measures: one line per endpoint. */
+/** What `pnpm measure:analytics` measures: add an endpoint with one entry here. */
 export const ENDPOINTS: Endpoint[] = [
-  // At most 24 months.
-  { name: 'overview', path: (r) => `/analytics/overview?month=${r.to.slice(0, 7)}&months=${Math.min(r.months, 24)}` },
-  // Takes one month (compared with the one before), whatever the range.
-  { name: 'spending-by-category (month)', path: (r) => `/analytics/spending-by-category?month=${r.to.slice(0, 7)}` },
+  {
+    name: 'overview',
+    path: (r) => `/analytics/overview?month=${r.to.slice(0, 7)}&months=${Math.min(r.months, 24)}`,
+    note: 'takes at most 24 months, so its "all time" is the last 24.',
+  },
+  {
+    name: 'spending-by-category (month)',
+    path: (r) => `/analytics/spending-by-category?month=${r.to.slice(0, 7)}`,
+    note: 'takes one month (compared with the one before), so both ranges send the same request.',
+  },
 ];

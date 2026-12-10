@@ -41,8 +41,9 @@ async function now(): Promise<number> {
 
 /**
  * Asks every endpoint for the last 12 months and for all time (`years` of history), as the signed-in client. Rows read
- * and queries come from one metered request, the session lookup included. Wall time comes from separate unmetered
- * requests, after one to warm up.
+ * and queries come from one metered request, the session lookup included; only the Worker's own D1 binding is metered,
+ * so whatever a route reads inside `LedgerDO` is not counted. Wall time comes from separate unmetered requests, after
+ * one to warm up.
  */
 export async function measureEndpoints(
   client: Client,
