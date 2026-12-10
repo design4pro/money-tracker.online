@@ -91,7 +91,7 @@ describe('changing the password', () => {
     const auth = client();
     const cookie = await auth.signUp(EMAIL);
     const other = cookiesOf(await auth.call('/sign-in/email', { body: { email: EMAIL, password: PASSWORD } }));
-    const sessionOf = async (cookie: string) => (await auth.call('/get-session', { cookie })).json();
+    const sessionOf = async (sent: string) => (await auth.call('/get-session', { cookie: sent })).json();
     expect(await sessionOf(other)).toMatchObject({ user: { email: EMAIL } });
 
     const change = await auth.call('/change-password', {
