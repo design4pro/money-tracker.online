@@ -260,12 +260,12 @@ Merging deploys environment `staging`. Never push directly to `main` or `develop
 Worktrees live outside the checkout: `../money-tracker.online.worktrees/<branch-slug>`.
 
 After a successful push-triggered "Deploy staging" run on `develop`, `release-pr.yml` creates or updates one
-`develop` -> `main` release PR with the commits since main and staging-run evidence. The automation skips runs whose SHA is no longer develop and records the deployed SHA. Branch movement can still race the final API write; a maintainer checks that evidence against the release head before merging. Enable **Settings -> Actions -> General -> Workflow permissions -> Allow GitHub Actions to create
+`develop` -> `main` release PR with the commits since main and staging-run evidence. The automation skips runs whose SHA is no longer develop and records the deployed SHA. Branch movement can still race the final API write; whoever merges checks that evidence against the release head first. Enable **Settings -> Actions -> General -> Workflow permissions -> Allow GitHub Actions to create
 and approve pull requests**; creation fails with a clear error otherwise.
 `GITHUB_TOKEN`-created PRs do not fire `pull_request` workflows: `ci.yml` and `source-branch.yml` also run on pushes to
 `develop`, providing the main ruleset's exact `check`, `e2e`, `source-branch` contexts on that head SHA.
 `source-branch` rejects any PR into main not from this repository's develop.
-Only a maintainer merges the release, with a merge commit (no squash/rebase); that push deploys production.
+The lead agent or a maintainer merges the release, with a merge commit (no squash/rebase), once its required checks and the staging deploy of its head are green; that push deploys production.
 
 ### Retired branch and environment policy
 
