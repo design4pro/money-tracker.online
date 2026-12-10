@@ -102,3 +102,8 @@ test('the account name stops at 100 characters, in the form and on the server', 
   expect(response.status()).toBe(400);
   expect(await response.json()).toMatchObject({ message: 'A name has at most 100 characters.' });
 });
+
+test('a provider that did not answer is named on the login page', async ({ page }) => {
+  await gotoHydrated(page, '/login?error=provider_timeout&provider=github');
+  await expect(page.getByRole('alert')).toHaveText("GitHub didn't answer. Try again.");
+});
