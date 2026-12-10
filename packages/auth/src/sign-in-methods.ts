@@ -1,5 +1,5 @@
 import type { BetterAuthPlugin } from 'better-auth';
-import { createAuthEndpoint, sensitiveSessionMiddleware, setPassword } from 'better-auth/api';
+import { createAuthEndpoint, freshSessionMiddleware, sensitiveSessionMiddleware, setPassword } from 'better-auth/api';
 
 /** A social provider this app can offer. */
 export type SocialProvider = 'google' | 'github';
@@ -14,10 +14,11 @@ export const signInMethods = (providers: ReadonlySet<SocialProvider>) =>
     options: { providers },
     endpoints: {
       // Better Auth's `setPassword` is server-only, so this is its HTTP route. The length checks and the
-      // `PASSWORD_ALREADY_SET` refusal are its own.
+      // `PASSWORD_ALREADY_SET` refusal are its own. A first password has no current one to check, so it needs a recent
+      // sign-in: a stolen older session cannot add one and keep access.
       setFirstPassword: createAuthEndpoint(
         '/password/set',
-        { method: 'POST', use: [sensitiveSessionMiddleware] },
+        { method: 'POST', use: [sensitiveSessionMiddleware, freshSessionMiddleware] },
         async (ctx) => ctx.json(await setPassword({ body: ctx.body, headers: ctx.headers!, context: ctx.context })),
       ),
     },

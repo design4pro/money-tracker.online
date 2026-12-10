@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,10 +12,17 @@ const GITHUB = { id: '2', providerId: 'github', accountId: '42' };
 
 function renderSection(props: Partial<Parameters<typeof PasswordSection>[0]> = {}) {
   const onChanged = vi.fn();
+  const onSignInAgain = vi.fn();
   render(
-    <PasswordSection accounts={[CREDENTIAL]} demo={false} onChanged={onChanged} onSignInAgain={vi.fn()} {...props} />,
+    <PasswordSection
+      accounts={[CREDENTIAL]}
+      demo={false}
+      onChanged={onChanged}
+      onSignInAgain={onSignInAgain}
+      {...props}
+    />,
   );
-  return { onChanged };
+  return { onChanged, onSignInAgain };
 }
 
 async function fill(label: string, value: string) {
@@ -92,6 +99,21 @@ describe('PasswordSection for a user without a password', () => {
     });
     expect(screen.getByRole('status')).toHaveTextContent('Your password is set.');
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('asks the user to sign in again when the sign-in is not recent', async () => {
+    post.mockResolvedValue({ error: { code: 'SESSION_NOT_FRESH', status: 403 } });
+    const { onChanged, onSignInAgain } = renderSection({ accounts: [GITHUB] });
+    await fill('New password', 'staple battery horse');
+    await fill('Confirm new password', 'staple battery horse');
+    await submit('Set password');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in again to set a password' });
+    expect(dialog).toHaveTextContent('Setting a password needs a sign-in from the last 24 hours.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(onChanged).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sign in again' }));
+    expect(onSignInAgain).toHaveBeenCalled();
   });
 
   it('refuses two passwords that differ, without calling the server', async () => {
