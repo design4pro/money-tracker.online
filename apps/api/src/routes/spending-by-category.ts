@@ -4,7 +4,6 @@ import { Hono } from 'hono';
 
 import { schema } from '@mt/db';
 import {
-  monthBounds,
   monthsEndingAt,
   type CategoryMonthlyDto,
   type CategorySpendingDto,
@@ -16,7 +15,7 @@ import { readPreferences } from '@mt/shared/preferences';
 import type { AppEnv } from '../env';
 import { monthlyNet, rollUp, topRoots } from '../lib/category-spending';
 import { getDb } from '../lib/db';
-import { countedTransactions } from '../lib/stats';
+import { countedTransactions, monthDays } from '../lib/stats';
 import { validate } from '../lib/validation';
 
 /** How many root categories the watchlist shows when the user has not chosen any. */
@@ -41,7 +40,7 @@ export const spendingByCategoryRoute = new Hono<AppEnv>()
 
     const [currencyCode, rows] = await Promise.all([
       baseCurrency(db, userId),
-      countedTransactions(db, userId, monthBounds(previousMonth).start, monthBounds(month).end),
+      countedTransactions(db, userId, monthDays(previousMonth, month)),
     ]);
     const net = monthlyNet(rows, [previousMonth, month]);
     const current = net.get(month)!;
@@ -77,7 +76,7 @@ export const spendingByCategoryRoute = new Hono<AppEnv>()
 
     const [{ code: currencyCode, preferences }, rows, categories] = await Promise.all([
       userSettings(db, userId),
-      countedTransactions(db, userId, monthBounds(window[0]!).start, monthBounds(month).end),
+      countedTransactions(db, userId, monthDays(window[0]!, month)),
       db
         .select({
           id: schema.categories.id,
