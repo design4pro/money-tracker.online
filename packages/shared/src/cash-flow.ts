@@ -1,19 +1,9 @@
 import Big from 'big.js';
-import { z } from 'zod';
 
 import { percentOf } from './budget-pace';
-import { reportRangeQuery, type ReportGranularity } from './report-range';
+import { accountIdsParam, reportRangeQuery, type ReportGranularity } from './report-range';
 
-/** The accounts a report is narrowed to, comma separated; accounts that do not count in statistics add nothing. */
-const accountIds = z
-  .string()
-  .transform((value) => {
-    const ids = value.split(',').filter(Boolean);
-    return ids.length > 0 ? ids : undefined;
-  })
-  .optional();
-
-export const cashFlowQuery = reportRangeQuery.safeExtend({ accountIds });
+export const cashFlowQuery = reportRangeQuery.safeExtend({ accountIds: accountIdsParam });
 
 /** Income and expense are gross; amounts are decimal strings in the base currency. */
 export interface CashFlowAmounts {

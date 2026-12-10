@@ -28,6 +28,10 @@ billing and UI rewrite) are recorded in the git history of this repository.
 The report range buckets (`packages/shared/src/report-range.ts`: ISO weeks, bucket keys and labels, first and last
 bucket clamped to the range) follow MoneyMatter's stats reports.
 
+The money flow builder (`packages/shared/src/money-flow.ts`: root categories, the rest of a side and anything under
+1 % of it folded into Other, a single leftover kept as it is, a shortfall shown as coming from savings) follows
+`packages/frontend/src/pages/analytics/subpages/cash-flow/utils/build-money-flow.ts`.
+
 The Analytics range presets (`apps/web/src/lib/report-range.ts`: last 3, 6 and 12 months as whole months ending with
 the current one, this year to today, the previous year, all time from the first day with figures) follow
 `packages/frontend/src/pages/analytics/subpages/cash-flow/components/period-selector.vue`.
