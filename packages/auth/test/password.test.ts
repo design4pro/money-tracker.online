@@ -86,4 +86,22 @@ describe('changing the password', () => {
     expect(change.status).toBe(400);
     expect(await change.json()).toMatchObject({ code: 'INVALID_PASSWORD' });
   });
+
+  it('can sign out every other session and keep the caller signed in', async () => {
+    const auth = client();
+    const cookie = await auth.signUp(EMAIL);
+    const other = cookiesOf(await auth.call('/sign-in/email', { body: { email: EMAIL, password: PASSWORD } }));
+    const sessionOf = async (sent: string) => (await auth.call('/get-session', { cookie: sent })).json();
+    expect(await sessionOf(other)).toMatchObject({ user: { email: EMAIL } });
+
+    const change = await auth.call('/change-password', {
+      cookie,
+      body: { currentPassword: PASSWORD, newPassword: NEW_PASSWORD, revokeOtherSessions: true },
+    });
+    expect(change.status).toBe(200);
+
+    // The caller's session is replaced: the response carries the cookie of the new one.
+    expect(await sessionOf(cookiesOf(change))).toMatchObject({ user: { email: EMAIL } });
+    expect(await sessionOf(other)).toBeNull();
+  });
 });
