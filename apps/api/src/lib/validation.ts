@@ -1,4 +1,5 @@
 import { zValidator } from '@hono/zod-validator';
+import Big from 'big.js';
 import type { ValidationTargets } from 'hono';
 import { z } from 'zod';
 
@@ -21,6 +22,11 @@ export const moneyString = z.string().refine(
 export const nonNegativeMoney = moneyString.transform(normalizeMoney).refine((value) => !value.startsWith('-'), {
   message: 'must not be negative',
 });
+
+/** A money string above zero, in canonical form. */
+export const positiveAmount = moneyString
+  .transform(normalizeMoney)
+  .refine((value) => new Big(value).gt(0), { message: 'must be greater than zero' });
 
 export const isoDateTime = z.iso.datetime().transform((value) => new Date(value));
 

@@ -15,6 +15,7 @@ import {
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
 import { assertOwnCategory } from '../lib/ownership';
+import { parseRecordBody } from '../lib/record-body';
 import { toRecurringDtos } from '../lib/recurring-dto';
 import { moneyString, validate } from '../lib/validation';
 
@@ -100,9 +101,11 @@ export const recurringRoute = new Hono<AppEnv>()
     await c.env.LEDGER.getByName(c.get('userId')).deleteRecurring(c.req.param('id'));
     return c.body(null, 204);
   })
-  /** Records the next occurrence now, whenever it falls, and moves on to the one after. */
+  /** Records the next occurrence now, whenever it falls, at the entered amount if any, and moves on to the one after. */
   .post('/recurring/:id/record', async (c) => {
     const userId = c.get('userId');
+    const body = await parseRecordBody(c.req);
+    if (!body.success) return c.json({ error: 'validation_error', issues: body.error.issues }, 422);
     const t = schema.recurringPayments;
     const [rule] = await getDb(c.env.DB)
       .select()
@@ -110,7 +113,10 @@ export const recurringRoute = new Hono<AppEnv>()
       .where(and(eq(t.id, c.req.param('id')), eq(t.userId, userId)));
     if (!rule) return c.json(notFound, 404);
     if (!rule.nextDate) return c.json({ error: 'nothing_to_record' }, 409);
-    const recorded = await c.env.LEDGER.getByName(userId).recordRecurring(rule.id, { limit: 1 });
+    const recorded = await c.env.LEDGER.getByName(userId).recordRecurring(rule.id, {
+      limit: 1,
+      amount: body.data.amount,
+    });
     return c.json({ recorded });
   })
   /** Moves past the next occurrence without recording it. */

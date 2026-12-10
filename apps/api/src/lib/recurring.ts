@@ -1,3 +1,4 @@
+import Big from 'big.js';
 import { and, count, eq, gt, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
@@ -30,21 +31,34 @@ export function advance(rule: Rule, date: string): string | null {
 
 const isDuplicate = (error: unknown) => String((error as { cause?: unknown })?.cause ?? error).includes('UNIQUE');
 
+/** Refuses an amount with more decimal places than the currency has, so what is booked is what was entered. */
+async function assertFitsCurrency(db: Db, amount: string, currencyCode: string): Promise<void> {
+  const c = schema.currencies;
+  const [currency] = await db.select({ decimals: c.decimals }).from(c).where(eq(c.code, currencyCode));
+  const decimals = currency?.decimals ?? 2;
+  if (!new Big(amount).round(decimals).eq(amount)) {
+    throw new ValidationError(`amount has more decimal places than ${currencyCode} allows (${decimals})`);
+  }
+}
+
 /**
  * The transaction an occurrence asks for: on `day` at 12:00 UTC, with the rule's account, category, amount and note
- * (its name without one), priced at that day's rate and marked as the occurrence's payment.
+ * (its name without one), priced at that day's rate and marked as the occurrence's payment. An entered `amount`, in the
+ * account's currency, takes the place of the rule's.
  */
 async function createOccurrenceTransaction(
   env: Bindings,
   rule: Rule,
   day: string,
-  opts?: Parameters<typeof computeRefAmount>[2],
+  { amount: entered, ...pricing }: { amount?: string } & Parameters<typeof computeRefAmount>[2] = {},
 ): Promise<void> {
   const db = getDb(env.DB);
-  const { userId, accountId, amount } = rule;
+  const { userId, accountId } = rule;
+  const amount = entered ?? rule.amount;
   const time = new Date(`${day}T12:00:00.000Z`);
   const currencyCode = await accountCurrency(db, userId, accountId);
-  const refAmount = await computeRefAmount(db, { userId, currencyCode, amount, time }, opts);
+  if (entered) await assertFitsCurrency(db, entered, currencyCode);
+  const refAmount = await computeRefAmount(db, { userId, currencyCode, amount, time }, pricing);
   await createTransaction(env.DB, {
     userId,
     accountId,
@@ -80,13 +94,20 @@ async function findOccurrence(db: Db, userId: string, ruleId: string, day: strin
 
 /**
  * Records the occurrence of a rule on `day`: the next one, which moves the rule on, or an earlier one that is not paid,
- * which does not. Answers the rule. Must run inside the user's ledger writer.
+ * which does not. It is recorded at `amount` if one is given. Answers the rule. Must run inside the user's ledger
+ * writer.
  */
-export async function recordOccurrence(env: Bindings, userId: string, ruleId: string, day: string): Promise<Rule> {
+export async function recordOccurrence(
+  env: Bindings,
+  userId: string,
+  ruleId: string,
+  day: string,
+  amount?: string,
+): Promise<Rule> {
   const db = getDb(env.DB);
   const { rule, payment } = await findOccurrence(db, userId, ruleId, day);
   if (payment) throw new ConflictError('this occurrence already has a payment; unmatch it first');
-  await createOccurrenceTransaction(env, rule, day, { acceptsRefAmount: false });
+  await createOccurrenceTransaction(env, rule, day, { amount, acceptsRefAmount: false });
   return moveCursorPast(db, rule, day);
 }
 
@@ -183,13 +204,14 @@ export async function unmatchOccurrence(env: Bindings, userId: string, ruleId: s
  * Records the rule's next occurrences as transactions, oldest first, and moves `nextDate` past each one.
  * Stops at `limit` occurrences, at `through` (a day, inclusive) or when the rule ends. Must run inside the user's
  * ledger writer. An occurrence that is already recorded (a run that died after the insert) is not recorded twice:
- * the unique index on the transaction rejects it and the rule just moves on. Returns how many were recorded.
+ * the unique index on the transaction rejects it and the rule just moves on. A given `amount` replaces the rule's on
+ * what is recorded. Returns how many were recorded.
  */
 export async function recordOccurrences(
   env: Bindings,
   userId: string,
   ruleId: string,
-  opts: { limit: number; through?: string },
+  opts: { limit: number; through?: string; amount?: string },
 ): Promise<number> {
   const db = getDb(env.DB);
   let recorded = 0;
@@ -202,7 +224,7 @@ export async function recordOccurrences(
     if (!rule || !date || (opts.through && date > opts.through)) break;
 
     try {
-      await createOccurrenceTransaction(env, rule, date);
+      await createOccurrenceTransaction(env, rule, date, { amount: opts.amount });
       recorded += 1;
     } catch (error) {
       if (!isDuplicate(error)) throw error;
