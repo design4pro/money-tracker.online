@@ -180,52 +180,6 @@ export function FireRing({
   );
 }
 
-/**
- * Spending structure. The ring is a Recharts pie; the legend beside it names every slice with its percent and
- * amount, so no information rests on colour. Each swatch also differs in shape. The ring takes no keyboard focus
- * (no accessibility layer, no tab stop on the pie): the legend carries the same figures.
- */
-export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]; currency: string }) {
-  return (
-    <div className="flex flex-wrap items-center gap-6">
-      <SpendingRing slices={slices} />
-      {/*
-        A row's shape follows the legend's width, never the amounts. Below 21rem: the swatch, the name and the
-        percentage on the first line, the amount under the name. From 21rem: one line, the amount last in a 10rem box.
-        Either way the amount's box is as wide whether amounts show or are hidden, so "••••" moves no percentage, and
-        an 11-digit amount fits at 12px or more.
-      */}
-      <ul
-        className="@container/legend grid max-w-md min-w-0 flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm"
-        aria-label="Spending structure"
-      >
-        {slices.map((slice) => (
-          <li
-            key={slice.key}
-            className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto] items-center gap-x-2 @min-[21rem]/legend:grid-cols-[0.75rem_minmax(0,1fr)_auto_10rem]"
-          >
-            <ChartSwatch series={slice.series} />
-            {/*
-              One line with "…" from 768px, where a pointer can show the full name in the title tooltip. Below that
-              (touch, no tooltip) the name gets two lines, so long names stay readable.
-            */}
-            <span
-              className="min-w-0 truncate max-md:line-clamp-2 max-md:whitespace-normal max-md:wrap-break-word"
-              title={slice.label}
-            >
-              {slice.label}
-            </span>
-            <span className="text-right tabular-nums text-muted-foreground">{shareText(slice)}</span>
-            <span className="@container col-span-2 col-start-2 min-w-0 @min-[21rem]/legend:col-span-1 @min-[21rem]/legend:col-start-4 @min-[21rem]/legend:text-right">
-              <Money amount={slice.amount} currency={currency} fit="100cqi" />
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 const TREND_CONFIG = {
   income: { label: 'Income', color: 'var(--color-chart-income)' },
   expense: { label: 'Expenses (hatched)', color: 'var(--color-chart-expense)' },
