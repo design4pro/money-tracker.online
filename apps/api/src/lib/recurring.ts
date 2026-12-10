@@ -9,7 +9,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '@mt/ledger';
-import { isOccurrence, newestOccurrenceDay, nextOccurrenceAfter } from '@mt/shared';
+import { isOccurrence, newestOccurrenceDay, nextOccurrenceAfter, INSTALLMENT_NEEDS_END_DATE } from '@mt/shared';
 
 import type { Bindings } from '../env';
 import { pauseNaming } from './automations';
@@ -277,6 +277,16 @@ async function restartDate(db: Db, rule: Rule, endDate: string | null): Promise<
 }
 
 /**
+ * Refuses a patch that would leave an installment without an end date. A patch that touches neither the kind nor the
+ * end date passes.
+ */
+function assertInstallmentEnds(rule: Rule, patch: RulePatch): void {
+  if (patch.kind === undefined && patch.endDate === undefined) return;
+  const { kind, endDate } = { ...rule, ...patch };
+  if (kind === 'installment' && !endDate) throw new ValidationError(INSTALLMENT_NEEDS_END_DATE);
+}
+
+/**
  * Edits a rule and returns it. Moving the end date before a paid occurrence is refused; an accepted end date ends the
  * rule when the next occurrence falls after it. Moving an ended rule's end date later, or clearing it, gives it a next
  * occurrence again (see `restartDate`) and records nothing. Must run inside the user's ledger writer.
@@ -294,6 +304,7 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
   if (patch.endDate && patch.endDate < rule.startDate) {
     throw new ValidationError('endDate must not be before startDate');
   }
+  assertInstallmentEnds(rule, patch);
   // The rule's transactions whose occurrence falls after the end date, if the patch moves it to another day.
   const afterEndDate =
     patch.endDate && patch.endDate !== rule.endDate

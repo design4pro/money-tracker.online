@@ -5,6 +5,8 @@ export type RecurrenceUnit = (typeof RECURRENCE_UNITS)[number];
 export const RECURRING_KINDS = ['subscription', 'bill', 'installment'] as const;
 export type RecurringKind = (typeof RECURRING_KINDS)[number];
 export const DEFAULT_RECURRING_KIND: RecurringKind = 'subscription';
+/** An installment is a finite plan, so it cannot be without an end date. */
+export const INSTALLMENT_NEEDS_END_DATE = 'an installment needs an end date';
 
 export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 

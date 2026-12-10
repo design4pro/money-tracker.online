@@ -180,6 +180,12 @@ What a recurring payment is for: a subscription, a bill or an installment. Every
 has exactly one; it is a subscription unless the user says otherwise, and the user can change it later.
 _Avoid_: Type (that word means income or expense), category
 
+**Installment**:
+A recurring payment of the installment kind: a plan with a set number of payments, such as 12 for a laptop. It must
+have an end date, and its number of payments is the number of occurrences from its start date to that end date, so a
+skipped occurrence uses one of them up.
+_Avoid_: Instalment, loan, installment (for one occurrence of the plan)
+
 **Occurrence**:
 One day on which a recurring payment is due, as its schedule says. The next occurrence is the earliest one the user has
 not yet recorded, matched or skipped; it is due, or overdue once its day has passed. An occurrence is paid while a

@@ -1,21 +1,58 @@
-import { useEffect, useId, useRef, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Checkbox } from '~/components/ui/checkbox';
-import { Field, FieldLabel } from '~/components/ui/field';
+import { Field, FieldError, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { useLocalToday } from '~/hooks/use-local-today';
 
-import { categoryPath, DEFAULT_RECURRING_KIND, RECURRENCE_UNITS, RECURRING_KINDS } from '@mt/shared';
-import type { AccountDto, CategoryDto, RecurringKind, RecurringPaymentDto } from '@mt/shared';
+import {
+  categoryPath,
+  DEFAULT_RECURRING_KIND,
+  isValidDay,
+  occurrenceAt,
+  occurrenceCount,
+  RECURRENCE_UNITS,
+  RECURRING_KINDS,
+} from '@mt/shared';
+import type { AccountDto, CategoryDto, Recurrence, RecurringKind, RecurringPaymentDto } from '@mt/shared';
 
 const KIND_LABELS: Record<RecurringKind, string> = {
   subscription: 'Subscription',
   bill: 'Bill',
   installment: 'Installment',
 };
+
+/**
+ * The API's refusal of an installment's end date in the words of its number of payments, or null when the error is about
+ * something else.
+ */
+function paymentsRefusal(error: string): string | null {
+  const paidAfter = /^(\d+) occurrences? after this date/.exec(error)?.[1];
+  if (paidAfter) {
+    const one = paidAfter === '1';
+    return `${paidAfter} ${one ? 'payment is' : 'payments are'} recorded after the last of these. Enter a higher number, or unmatch ${one ? 'it' : 'them'} first.`;
+  }
+  return /end ?date/i.test(error) ? error.replace(/^endDate: /, '') : null;
+}
+
+/** The day of the `count`-th payment, or null when it is past what a date can say. */
+function lastPaymentDay(schedule: Recurrence, count: number): string | null {
+  try {
+    const day = occurrenceAt(schedule, count - 1);
+    return isValidDay(day) ? day : null;
+  } catch {
+    // `toISOString` throws for a time past the range of `Date`.
+    return null;
+  }
+}
+
+/** The number of payments the stored or prefilled end date makes, if the values say enough to count them. */
+function paymentTotal({ startDate, unit, interval = 1, endDate }: Partial<RecurringCreateBody>): number | null {
+  return startDate && endDate ? occurrenceCount({ startDate, unit: unit ?? 'month', interval }, endDate) : null;
+}
 
 /** The body of `POST /api/recurring` as the form sends it. */
 export type RecurringCreateBody = Pick<
@@ -66,6 +103,21 @@ export function RecurringForm({
   const nameField = useRef<HTMLInputElement>(null);
   const values: Partial<RecurringCreateBody> = rule ?? initialValues ?? {};
   const selectable = categories.filter((c) => c.type === 'custom' && !c.archived);
+  const initialKind = values.kind ?? DEFAULT_RECURRING_KIND;
+  const storedTotal = rule ? rule.occurrenceTotal : paymentTotal(values);
+
+  // The kind decides which fields show; the number of payments can be too large to turn into a date. Both start over
+  // when the form moves to another rule.
+  const formKey = rule?.id ?? 'new';
+  const blank = { formKey, kind: initialKind, tooMany: false };
+  const [state, setState] = useState(blank);
+  if (state.formKey !== formKey) setState(blank);
+  const installment = state.kind === 'installment';
+  const refusal = installment && error ? paymentsRefusal(error) : null;
+  const paymentsError = state.tooMany ? 'Too many payments for this schedule.' : refusal;
+  // A payment linked to the rule can sit after its end date, so the paid count alone could exceed the stored number.
+  const paid = rule?.paymentCount ?? 0;
+  const minPayments = Math.max(1, Math.min(paid, rule?.occurrenceTotal ?? paid));
 
   // The form is reused for editing, so focus moves into it when a rule is picked (WCAG 2.4.3).
   useEffect(() => {
@@ -77,11 +129,35 @@ export function RecurringForm({
     const form = event.currentTarget;
     const data = new FormData(form);
     const text = (name: string) => String(data.get(name) ?? '').trim();
+    let endDate = text('endDate') || null;
+    if (installment) {
+      const count = Number(text('payments'));
+      // An unchanged number keeps the stored date, which may fall between two payments.
+      if (rule?.endDate && count === rule.occurrenceTotal) {
+        endDate = rule.endDate;
+      } else {
+        // A rule's schedule is fixed and its fields are disabled, so the form data does not carry them.
+        endDate = lastPaymentDay(
+          rule ?? {
+            startDate: text('startDate'),
+            unit: text('unit') as RecurringCreateBody['unit'],
+            interval: Number(text('interval')),
+          },
+          count,
+        );
+        if (!endDate) {
+          setState({ ...state, tooMany: true });
+          (form.elements.namedItem('payments') as HTMLInputElement).focus();
+          return;
+        }
+      }
+    }
+    setState({ ...state, tooMany: false });
     const shared = {
       name: text('name'),
       kind: text('kind') as RecurringKind,
       amount: text('amount'),
-      endDate: text('endDate') || null,
+      endDate,
       autoRecord: data.get('autoRecord') === 'on',
     };
     onSubmit(
@@ -109,8 +185,9 @@ export function RecurringForm({
       </CardHeader>
       <CardContent>
         <form
-          key={rule?.id ?? 'new'}
+          key={formKey}
           onSubmit={handleSubmit}
+          onReset={() => setState(blank)}
           className="grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           <Field>
@@ -152,7 +229,12 @@ export function RecurringForm({
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-kind`}>Kind</FieldLabel>
-            <NativeSelect id={`${id}-kind`} name="kind" defaultValue={values.kind ?? DEFAULT_RECURRING_KIND}>
+            <NativeSelect
+              id={`${id}-kind`}
+              name="kind"
+              defaultValue={initialKind}
+              onChange={(event) => setState({ ...state, kind: event.target.value as RecurringKind, tooMany: false })}
+            >
               {RECURRING_KINDS.map((kind) => (
                 <NativeSelectOption key={kind} value={kind}>
                   {KIND_LABELS[kind]}
@@ -194,10 +276,29 @@ export function RecurringForm({
               defaultValue={values.startDate ?? today ?? ''}
             />
           </Field>
-          <Field>
-            <FieldLabel htmlFor={`${id}-end`}>Last payment date</FieldLabel>
-            <Input id={`${id}-end`} name="endDate" type="date" defaultValue={values.endDate ?? ''} />
-          </Field>
+          {installment ? (
+            <Field data-invalid={paymentsError ? true : undefined}>
+              <FieldLabel htmlFor={`${id}-payments`}>Number of payments</FieldLabel>
+              <Input
+                key="payments"
+                id={`${id}-payments`}
+                name="payments"
+                type="number"
+                min={minPayments}
+                onChange={() => state.tooMany && setState({ ...state, tooMany: false })}
+                required
+                defaultValue={storedTotal ?? ''}
+                aria-invalid={paymentsError ? true : undefined}
+                aria-describedby={paymentsError ? `${id}-payments-error` : undefined}
+              />
+              {paymentsError && <FieldError id={`${id}-payments-error`}>{paymentsError}</FieldError>}
+            </Field>
+          ) : (
+            <Field>
+              <FieldLabel htmlFor={`${id}-end`}>Last payment date</FieldLabel>
+              <Input key="end" id={`${id}-end`} name="endDate" type="date" defaultValue={values.endDate ?? ''} />
+            </Field>
+          )}
           {selectable.length > 0 && !rule && (
             <Field>
               <FieldLabel htmlFor={`${id}-category`}>Payment category</FieldLabel>
@@ -226,7 +327,7 @@ export function RecurringForm({
             )}
           </div>
         </form>
-        <FormError message={error} />
+        <FormError message={refusal ? null : error} />
       </CardContent>
     </Card>
   );
