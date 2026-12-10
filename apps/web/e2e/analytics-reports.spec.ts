@@ -183,6 +183,38 @@ test('on a phone the table scrolls sideways in its own area, under a column that
   expect((await name.boundingBox())!.x).toBeCloseTo(before, 0);
 });
 
+for (const width of [375, 700]) {
+  test(`at ${width}px, tabbing back left never hides a focused figure under the first column`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await gotoHydrated(page, `/analytics/reports?${QUARTER}`);
+    const viewport = page.locator('#main [data-slot="scroll-area-viewport"]').filter({ has: table(page) });
+    const links = row(page, 'Pets').getByRole('link');
+    await viewport.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+    await links.last().focus();
+
+    for (const index of [2, 1, 0]) {
+      await page.keyboard.press('Shift+Tab');
+      await expect(links.nth(index)).toBeFocused();
+      // Its middle is what is on top there, not the sticky column (WCAG 2.2, 2.4.11).
+      const onTop = await links.nth(index).evaluate((link) => {
+        const box = link.getBoundingClientRect();
+        return link.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      });
+      expect(onTop).toBe(true);
+    }
+  });
+}
+
+test('a note says why a figure can differ from its transaction list', async ({ page }) => {
+  await gotoHydrated(page, `/analytics/reports?${QUARTER}`);
+
+  await expect(
+    page.getByText(
+      'A figure can differ from its transaction list. The list may include transactions left out of statistics, and it doesn’t show refunds already subtracted from the figure.',
+    ),
+  ).toBeVisible();
+});
+
 test('hidden amounts hide every figure', async ({ page }) => {
   await gotoHydrated(page, `/analytics/reports?${QUARTER}`);
   await page.getByRole('button', { name: 'Hide amounts' }).click();

@@ -13,7 +13,10 @@ import { cn } from '~/lib/utils';
 import type { CategoryDto, PivotDto, PivotRowDto, ReportRange } from '@mt/shared';
 
 /** The first column stays put while the others scroll under it, so it takes its row's opaque background. */
-const STICKY = 'sticky left-0 z-10 w-36 bg-inherit whitespace-normal wrap-break-word sm:w-52';
+const STICKY = 'sticky left-0 z-10 w-40 bg-inherit whitespace-normal wrap-break-word sm:w-52';
+/** Stops a focused cell from staying hidden under the sticky column: the scroll padding is that column's width. */
+const CLEAR_OF_STICKY =
+  '**:data-[slot=scroll-area-viewport]:scroll-pl-40 sm:**:data-[slot=scroll-area-viewport]:scroll-pl-52';
 /** Zebra and hover as in every table, but opaque, for the sticky column. An expanded row keeps its stripe. */
 const ROW =
   'bg-card even:bg-elevated hover:bg-[color-mix(in_oklab,var(--color-fill)_50%,var(--color-card))] has-aria-expanded:bg-card even:has-aria-expanded:bg-elevated';
@@ -87,12 +90,12 @@ export function PivotReport({
         ) : (
           <>
             {/* The scroll area does the scrolling, so the table's own container lets it. */}
-            <ScrollArea className="**:data-[slot=table-container]:overflow-visible">
-              {/* Fixed widths: the names (at least 9rem) and 11rem (`AMOUNT_COLUMN`) for each period and the total. */}
+            <ScrollArea className={cn('**:data-[slot=table-container]:overflow-visible', CLEAR_OF_STICKY)}>
+              {/* Fixed widths: the names (at least 10rem) and 11rem (`AMOUNT_COLUMN`) for each period and the total. */}
               <Table
                 aria-label={title}
                 className="table-fixed"
-                style={{ minWidth: `${9 + 11 * (columns.length + 1)}rem` }}
+                style={{ minWidth: `${10 + 11 * (columns.length + 1)}rem` }}
               >
                 <TableHeader>
                   <TableRow className="bg-card">
@@ -117,7 +120,7 @@ export function PivotReport({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="-ml-2 h-auto min-h-8 max-w-full justify-start px-2 text-left font-semibold whitespace-normal pointer-coarse:min-h-11"
+                            className="-ml-2 h-auto min-h-8 max-w-full justify-start px-2 text-left font-semibold whitespace-normal max-sm:gap-1 max-sm:has-[>svg]:px-1 pointer-coarse:min-h-11"
                             aria-expanded={expanded.has(row.id)}
                             onClick={() => toggle(row.id)}
                           >
@@ -159,6 +162,10 @@ export function PivotReport({
               </Table>
               <ScrollBar orientation="horizontal" />
             </ScrollArea>
+            <p className="text-sm text-muted-foreground">
+              A figure can differ from its transaction list. The list may include transactions left out of statistics,
+              and it doesn’t show refunds already subtracted from the figure.
+            </p>
             {view.rows === 'tag' && (
               <p className="text-sm text-muted-foreground">
                 A transaction with several tags counts under each of them, but only once in the totals.
@@ -174,7 +181,7 @@ export function PivotReport({
 /** A row's name, with its category or tag colour beside it. */
 function RowName({ row }: { row: PivotRowDto }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-2">
+    <span className="inline-flex min-w-0 items-center gap-1.5 sm:gap-2">
       {row.color && (
         <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
       )}
