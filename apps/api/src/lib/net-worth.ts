@@ -1,5 +1,7 @@
 import Big from 'big.js';
 
+import type { AccountCategory, NetWorthPointDto } from '@mt/shared';
+
 export interface WorthAccount {
   id: string;
   /** The base-currency balance before the first real transaction. */
@@ -37,16 +39,16 @@ export interface DailyNetWorth {
 }
 
 /**
- * The total at the end of each of `days` (ascending), in one sweep over each account's sorted balance rows, so the
- * cost grows with the days asked for and not with the time between them.
+ * Calls `count` with the own funds of every account that counts on each of `days` (ascending), in one sweep over each
+ * account's sorted balance rows, so the cost grows with the days asked for and not with the time between them.
  */
-function totalsOn(
-  accounts: readonly WorthAccount[],
+function eachWorthOn<Account extends WorthAccount>(
+  accounts: readonly Account[],
   balances: readonly WorthBalance[],
   days: readonly string[],
   subtractCreditLimits: boolean,
-): Big[] {
-  const totals = days.map(() => new Big(0));
+  count: (dayIndex: number, account: Account, funds: string) => void,
+): void {
   const byAccount = new Map<string, WorthBalance[]>();
   for (const row of balances) {
     const rows = byAccount.get(row.accountId);
@@ -62,10 +64,53 @@ function totalsOn(
       while (next < rows.length && rows[next]!.date <= day) latest = rows[next++]!.amount;
       const current = latest ?? (created <= day ? account.refInitialBalance : undefined);
       if (current === undefined) return;
-      totals[i] = totals[i]!.plus(ownFundsBalance(current, account.refCreditLimit, subtractCreditLimits));
+      count(i, account, ownFundsBalance(current, account.refCreditLimit, subtractCreditLimits));
     });
   }
+}
+
+/** The total at the end of each of `days` (ascending). */
+function totalsOn(
+  accounts: readonly WorthAccount[],
+  balances: readonly WorthBalance[],
+  days: readonly string[],
+  subtractCreditLimits: boolean,
+): Big[] {
+  const totals = days.map(() => new Big(0));
+  eachWorthOn(accounts, balances, days, subtractCreditLimits, (i, _, funds) => {
+    totals[i] = totals[i]!.plus(funds);
+  });
   return totals;
+}
+
+/**
+ * Net worth at the end of each of `days` (ascending), by `dailyNetWorth`'s rules, split into assets and liabilities
+ * and by account category. On each day a loan account is a liability whatever its own funds are; any other account is
+ * a liability when they are below 0 and an asset otherwise.
+ */
+export function netWorthSplitAt(
+  accounts: readonly (WorthAccount & { category: AccountCategory })[],
+  balances: readonly WorthBalance[],
+  days: readonly string[],
+  subtractCreditLimits = false,
+): Omit<NetWorthPointDto, 'date'>[] {
+  const splits = days.map(() => ({
+    assets: new Big(0),
+    liabilities: new Big(0),
+    byCategory: new Map<AccountCategory, Big>(),
+  }));
+  eachWorthOn(accounts, balances, days, subtractCreditLimits, (i, { category }, funds) => {
+    const split = splits[i]!;
+    const side = category === 'loan' || new Big(funds).lt(0) ? 'liabilities' : 'assets';
+    split[side] = split[side].plus(funds);
+    split.byCategory.set(category, (split.byCategory.get(category) ?? new Big(0)).plus(funds));
+  });
+  return splits.map(({ assets, liabilities, byCategory }) => ({
+    netWorth: assets.plus(liabilities).toFixed(),
+    assets: assets.toFixed(),
+    liabilities: liabilities.toFixed(),
+    byCategory: Object.fromEntries([...byCategory].map(([category, amount]) => [category, amount.toFixed()])),
+  }));
 }
 
 /**

@@ -30,6 +30,12 @@ The sum of the own funds of the accounts counted in statistics, each at its bala
 be higher than its share of the net worth.
 _Avoid_: Total balance
 
+**Assets** / **Liabilities**:
+The two sides of net worth on a day. A loan account is always a liability; any other account counted in statistics is
+a liability when its own funds are below 0 that day and an asset otherwise. Assets plus liabilities, which are negative
+when money is owed, make up net worth.
+_Avoid_: Debt (for liabilities as a whole)
+
 **Ledger**:
 Everything that makes up a user's balances: their accounts and transactions, kept consistent as one whole.
 
