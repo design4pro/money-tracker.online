@@ -9,7 +9,7 @@ import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { useLocalToday } from '~/hooks/use-local-today';
-import { apiSend } from '~/lib/api-client';
+import { ApiError, apiSend } from '~/lib/api-client';
 import { formatDate } from '~/lib/format';
 import { scheduleText } from '~/lib/recurrence-text';
 import { addDays, isOverdue, overdueBefore, upcomingOccurrences } from '~/lib/upcoming';
@@ -73,12 +73,29 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
     }
   }
 
-  async function recordEntered(ruleId: string, amount: string) {
-    const { recorded } = await apiSend<{ recorded: number }>('POST', `/api/recurring/${ruleId}/record`, { amount });
-    if (recorded > 0) setRecording(null);
-    // The payment is settled either way, so a failed reload is not the dialog's to show.
-    void run(async () => {});
-    if (recorded === 0) return 'This payment was already recorded, so nothing was added.';
+  /**
+   * Records the occurrence the dialog names at the entered amount. It is asked for by its day, so the amount cannot
+   * land on a later one if the rule has moved on since the dialog opened.
+   */
+  async function recordEntered({ ruleId, day }: { ruleId: string; day: string }, amount: string) {
+    try {
+      await apiSend('POST', `/api/recurring/${ruleId}/occurrences/${day}/record`, { amount });
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 409) throw e;
+      void reload();
+      return 'This payment was already recorded, so nothing was added.';
+    }
+    setRecording(null);
+    void reload();
+  }
+
+  /** Reloads the page behind a dialog; what goes wrong is not the dialog's to show. */
+  async function reload() {
+    try {
+      await onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    }
   }
 
   function handleSubmit(body: RecurringCreateBody | RecurringPatchBody, reset: () => void) {
@@ -158,7 +175,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
 
       <RecordAmountDialog
         target={recording}
-        onRecord={(amount) => recordEntered(recording!.ruleId, amount)}
+        onRecord={(amount) => recordEntered(recording!, amount)}
         onClose={() => setRecording(null)}
       />
 

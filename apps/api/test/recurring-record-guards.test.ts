@@ -63,6 +63,17 @@ describe('recording when the next occurrence already has its transaction', () =>
     expect(await rule(id)).toMatchObject({ nextDate: '2026-02-28', paymentCount: 1 });
   });
 
+  it('refuses it by its day with an entered amount, and moves the rule to the occurrence after', async () => {
+    const id = await createRule();
+    await leaveNextOccurrencePaid(id);
+
+    const res = await alice.json(`/api/recurring/${id}/occurrences/2026-01-31/record`, { body: { amount: '55' } });
+
+    expect(res.status).toBe(409);
+    expect(await transactions()).toMatchObject([{ amount: '40' }]);
+    expect(await rule(id)).toMatchObject({ nextDate: '2026-02-28', paymentCount: 1 });
+  });
+
   it('still records the occurrence after when no amount is entered', async () => {
     const id = await createRule();
     await leaveNextOccurrencePaid(id);

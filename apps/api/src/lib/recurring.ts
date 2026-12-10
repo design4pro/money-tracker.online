@@ -94,8 +94,9 @@ async function findOccurrence(db: Db, userId: string, ruleId: string, day: strin
 
 /**
  * Records the occurrence of a rule on `day`: the next one, which moves the rule on, or an earlier one that is not paid,
- * which does not. It is recorded at `amount` if one is given. Answers the rule. Must run inside the user's ledger
- * writer.
+ * which does not. It is recorded at `amount` if one is given. One that is already paid is refused; if it is still the
+ * next one (a run that died after the insert), the rule moves on first. Answers the rule. Must run inside the user's
+ * ledger writer.
  */
 export async function recordOccurrence(
   env: Bindings,
@@ -106,7 +107,10 @@ export async function recordOccurrence(
 ): Promise<Rule> {
   const db = getDb(env.DB);
   const { rule, payment } = await findOccurrence(db, userId, ruleId, day);
-  if (payment) throw new ConflictError('this occurrence already has a payment; unmatch it first');
+  if (payment) {
+    await moveCursorPast(db, rule, day);
+    throw new ConflictError('this occurrence already has a payment; unmatch it first');
+  }
   await createOccurrenceTransaction(env, rule, day, { amount, acceptsRefAmount: false });
   return moveCursorPast(db, rule, day);
 }

@@ -89,6 +89,20 @@ describe('Amount varies in the recurring payment form', () => {
     expect(varies()).toBeDisabled();
   });
 
+  it('does not come back ticked next to auto-record after a turn as a subscription', async () => {
+    render(<RecurringForm {...formProps} initialValues={{ kind: 'bill' }} onSubmit={vi.fn()} />);
+    await userEvent.click(varies());
+    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'subscription');
+    await userEvent.click(automatic());
+    expect(automatic()).not.toHaveAttribute('aria-describedby');
+    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'bill');
+
+    expect(automatic()).toBeChecked();
+    expect(varies()).not.toBeChecked();
+    expect(varies()).toBeDisabled();
+    expect(varies()).toHaveAccessibleDescription('A varying amount cannot be recorded automatically.');
+  });
+
   it('shows the API’s refusal of the pair under the form', () => {
     const error = 'a variable amount cannot be recorded automatically: turn off autoRecord or variableAmount';
     render(<RecurringForm {...formProps} rule={power} error={error} onSubmit={vi.fn()} />);
@@ -138,7 +152,8 @@ describe('Record on a variable rule', () => {
     await userEvent.keyboard('55.20{Enter}');
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(posts).toEqual([{ path: '/api/recurring/r1/record', body: { amount: '55.20' } }]);
+    // The day the dialog names is the one recorded, even if the rule has moved on since it opened.
+    expect(posts).toEqual([{ path: '/api/recurring/r1/occurrences/2026-02-01/record', body: { amount: '55.20' } }]);
     expect(onChanged).toHaveBeenCalled();
     await waitFor(() => expect(recordButton()).toHaveFocus());
   });
@@ -164,7 +179,7 @@ describe('Record on a variable rule', () => {
   });
 
   it('says so when the payment was already recorded, and cannot be sent again', async () => {
-    stubApi({ body: { recorded: 0 } });
+    stubApi({ status: 409, body: { error: 'ConflictError', message: 'this occurrence already has a payment' } });
     const onChanged = renderPanel(power);
     await userEvent.click(recordButton());
     await userEvent.click(within(recordDialog()).getByRole('button', { name: 'Record payment' }));

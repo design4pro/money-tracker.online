@@ -128,7 +128,9 @@ export function RecurringForm({
   // A subscription has a fixed price, so only the other kinds can have a varying amount.
   const variableAmount = state.kind !== 'subscription' && state.varies;
   // Each box is disabled while the other is ticked. A stored rule with both stays editable, so one can be unticked.
-  const exclusive = variableAmount !== state.auto;
+  const variesBlocked = state.auto && !variableAmount;
+  const autoBlocked = variableAmount && !state.auto;
+  const blockedReason = state.kind !== 'subscription' && (variesBlocked || autoBlocked) ? `${id}-exclusive` : undefined;
   const refusal = installment && error ? paymentsRefusal(error) : null;
   const paymentsError = state.tooMany ? 'Too many payments for this schedule.' : refusal;
   // A payment linked to the rule can sit after its end date, so the paid count alone could exceed the stored number.
@@ -250,7 +252,11 @@ export function RecurringForm({
               id={`${id}-kind`}
               name="kind"
               defaultValue={initialKind}
-              onChange={(event) => setState({ ...state, kind: event.target.value as RecurringKind, tooMany: false })}
+              onChange={(event) => {
+                const kind = event.target.value as RecurringKind;
+                // A subscription drops the tick, so it cannot come back next to an auto-record chosen meanwhile.
+                setState({ ...state, kind, varies: kind !== 'subscription' && state.varies, tooMany: false });
+              }}
             >
               {RECURRING_KINDS.map((kind) => (
                 <NativeSelectOption key={kind} value={kind}>
@@ -333,8 +339,8 @@ export function RecurringForm({
             <label className={CHECKBOX_LABEL}>
               <Checkbox
                 checked={state.varies}
-                disabled={exclusive && state.auto}
-                aria-describedby={exclusive ? `${id}-exclusive` : undefined}
+                disabled={variesBlocked}
+                aria-describedby={variesBlocked ? blockedReason : undefined}
                 onCheckedChange={(checked) => setState({ ...state, varies: checked === true })}
               />
               Amount varies
@@ -343,14 +349,14 @@ export function RecurringForm({
           <label className={CHECKBOX_LABEL}>
             <Checkbox
               checked={state.auto}
-              disabled={exclusive && variableAmount}
-              aria-describedby={exclusive ? `${id}-exclusive` : undefined}
+              disabled={autoBlocked}
+              aria-describedby={autoBlocked ? blockedReason : undefined}
               onCheckedChange={(checked) => setState({ ...state, auto: checked === true })}
             />
             Record automatically when due
           </label>
-          {exclusive && state.kind !== 'subscription' && (
-            <p id={`${id}-exclusive`} className="self-end pb-2 text-sm text-muted-foreground">
+          {blockedReason && (
+            <p id={blockedReason} className="self-end pb-2 text-sm text-muted-foreground">
               A varying amount cannot be recorded automatically.
             </p>
           )}
