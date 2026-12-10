@@ -462,3 +462,25 @@ test('the picker fits a phone with long names and loads 50 transactions at a tim
     });
   }
 });
+
+test('an installment is added by its number of payments, which cannot drop below those paid', async ({ page }) => {
+  const { client } = await seed(page, false);
+  await openRecurring(page);
+  await page.getByLabel('Payment name').fill('Rent');
+  await page.getByLabel('Payment amount').fill('120');
+  await page.getByLabel('Kind').selectOption('Installment');
+  await page.getByLabel('First payment date').fill('2026-01-31');
+  await page.getByLabel('Number of payments').fill('12');
+  await page.getByRole('button', { name: 'Add payment' }).click();
+  await expect(rentRow(page)).toContainText('31 Jan 2026');
+  const [rule] = await client.get<[{ id: string }]>('/api/recurring');
+  expect(rule).toMatchObject({ kind: 'installment', endDate: '2026-12-31', occurrenceTotal: 12 });
+
+  await client.send('POST', `/api/recurring/${rule.id}/record`);
+  await client.send('POST', `/api/recurring/${rule.id}/record`);
+  await openRecurring(page);
+  await rowAction(page, 'recurring payment Rent', 'Edit');
+  const payments = page.getByLabel('Number of payments');
+  await expect(payments).toHaveValue('12');
+  await expect(payments).toHaveAttribute('min', '2');
+});

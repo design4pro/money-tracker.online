@@ -4,7 +4,13 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
-import { DEFAULT_RECURRING_KIND, isValidDay, RECURRENCE_UNITS, RECURRING_KINDS } from '@mt/shared';
+import {
+  DEFAULT_RECURRING_KIND,
+  INSTALLMENT_NEEDS_END_DATE,
+  isValidDay,
+  RECURRENCE_UNITS,
+  RECURRING_KINDS,
+} from '@mt/shared';
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
@@ -33,7 +39,8 @@ const createBody = z
     endDate: day.nullish(),
     autoRecord: z.boolean().default(false),
   })
-  .refine((b) => !b.endDate || b.endDate >= b.startDate, { message: 'endDate must not be before startDate' });
+  .refine((b) => !b.endDate || b.endDate >= b.startDate, { message: 'endDate must not be before startDate' })
+  .refine((b) => b.kind !== 'installment' || b.endDate, { message: INSTALLMENT_NEEDS_END_DATE, path: ['endDate'] });
 
 /** The schedule (`unit`, `interval`, `startDate`) and the account are fixed once a rule exists. */
 const patchBody = z
