@@ -259,18 +259,36 @@ describe('RecurringForm for an installment', () => {
     expect(screen.getByLabelText('Number of payments')).toHaveAccessibleDescription(
       'Too many payments for this schedule.',
     );
+    expect(screen.getByLabelText('Number of payments')).toHaveFocus();
+    await userEvent.type(screen.getByLabelText('Number of payments'), '{Backspace}');
+    expect(screen.getByLabelText('Number of payments')).not.toHaveAccessibleDescription();
   });
 
   it.each([
-    'endDate: an installment needs an end date',
-    '1 occurrence after this date has a payment; unmatch it first',
-    '2 occurrences after this date have payments; unmatch them first',
-  ])('shows the refusal "%s" next to the number', (error) => {
+    ['endDate: an installment needs an end date', 'an installment needs an end date'],
+    ['an installment needs an end date', 'an installment needs an end date'],
+    [
+      '1 occurrence after this date has a payment; unmatch it first',
+      '1 payment is recorded after the last of these. Enter a higher number, or unmatch it first.',
+    ],
+    [
+      '2 occurrences after this date have payments; unmatch them first',
+      '2 payments are recorded after the last of these. Enter a higher number, or unmatch them first.',
+    ],
+  ])('shows the refusal "%s" next to the number', (error, shown) => {
     render(<RecurringForm {...props} rule={rule} error={error} onSubmit={vi.fn()} />);
     const field = screen.getByLabelText('Number of payments');
-    expect(field).toHaveAccessibleDescription(error);
+    expect(field).toHaveAccessibleDescription(shown);
     expect(field).toBeInvalid();
     expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('saves a rule with more payments linked to it than its end date allows for', async () => {
+    const onSubmit = vi.fn();
+    render(<RecurringForm {...props} rule={{ ...rule, paymentCount: 13 }} onSubmit={onSubmit} />);
+    expect(screen.getByLabelText('Number of payments')).toHaveAttribute('min', '12');
+    await save();
+    expect(onSubmit).toHaveBeenCalled();
   });
 
   it('shows an error about something else under the form', () => {

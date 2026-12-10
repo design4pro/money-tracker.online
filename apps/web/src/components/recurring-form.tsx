@@ -25,8 +25,18 @@ const KIND_LABELS: Record<RecurringKind, string> = {
   installment: 'Installment',
 };
 
-/** The API's refusals of an end date, which an installment's form shows next to its number of payments. */
-const END_DATE_REFUSAL = /end ?date|after this date/i;
+/**
+ * The API's refusal of an installment's end date in the words of its number of payments, or null when the error is about
+ * something else.
+ */
+function paymentsRefusal(error: string): string | null {
+  const paidAfter = /^(\d+) occurrences? after this date/.exec(error)?.[1];
+  if (paidAfter) {
+    const one = paidAfter === '1';
+    return `${paidAfter} ${one ? 'payment is' : 'payments are'} recorded after the last of these. Enter a higher number, or unmatch ${one ? 'it' : 'them'} first.`;
+  }
+  return /end ?date/i.test(error) ? error.replace(/^endDate: /, '') : null;
+}
 
 /** The day of the `count`-th payment, or null when it is past what a date can say. */
 function lastPaymentDay(schedule: Recurrence, count: number): string | null {
@@ -103,8 +113,11 @@ export function RecurringForm({
   const [state, setState] = useState(blank);
   if (state.formKey !== formKey) setState(blank);
   const installment = state.kind === 'installment';
-  const endRefusal = installment && error && END_DATE_REFUSAL.test(error) ? error : null;
-  const paymentsError = state.tooMany ? 'Too many payments for this schedule.' : endRefusal;
+  const refusal = installment && error ? paymentsRefusal(error) : null;
+  const paymentsError = state.tooMany ? 'Too many payments for this schedule.' : refusal;
+  // A payment linked to the rule can sit after its end date, so the paid count alone could exceed the stored number.
+  const paid = rule?.paymentCount ?? 0;
+  const minPayments = Math.max(1, Math.min(paid, rule?.occurrenceTotal ?? paid));
 
   // The form is reused for editing, so focus moves into it when a rule is picked (WCAG 2.4.3).
   useEffect(() => {
@@ -134,6 +147,7 @@ export function RecurringForm({
         );
         if (!endDate) {
           setState({ ...state, tooMany: true });
+          (form.elements.namedItem('payments') as HTMLInputElement).focus();
           return;
         }
       }
@@ -270,7 +284,8 @@ export function RecurringForm({
                 id={`${id}-payments`}
                 name="payments"
                 type="number"
-                min={Math.max(1, rule?.paymentCount ?? 0)}
+                min={minPayments}
+                onChange={() => state.tooMany && setState({ ...state, tooMany: false })}
                 required
                 defaultValue={storedTotal ?? ''}
                 aria-invalid={paymentsError ? true : undefined}
@@ -312,7 +327,7 @@ export function RecurringForm({
             )}
           </div>
         </form>
-        <FormError message={endRefusal ? null : error} />
+        <FormError message={refusal ? null : error} />
       </CardContent>
     </Card>
   );
