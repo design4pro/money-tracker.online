@@ -102,7 +102,7 @@ describe.each([
     await open();
 
     const field = await amountField();
-    expect(field).toHaveValue('161.2');
+    expect(field).toHaveValue('161.20');
     expect(field).toHaveFocus();
     expect(field).toHaveAccessibleDescription('Converted at the rate of 1 Feb 2026.');
     expect(posts).toEqual([]);
@@ -110,7 +110,7 @@ describe.each([
     await submit();
 
     await waitFor(() =>
-      expect(posts).toEqual([{ path: '/api/recurring/r1/occurrences/2026-02-01/record', body: { amount: '161.2' } }]),
+      expect(posts).toEqual([{ path: '/api/recurring/r1/occurrences/2026-02-01/record', body: { amount: '161.20' } }]),
     );
   });
 
@@ -168,7 +168,17 @@ describe('the record dialog of a rule in another currency', () => {
 
     await recordOccurrence('1 Mar 2026');
 
-    expect(await amountField()).toHaveValue('158.4');
+    expect(await amountField()).toHaveValue('158.40');
+  });
+
+  it('does not blame a missing rate when the occurrence has been paid meanwhile', async () => {
+    stubApi([paid]);
+    renderPanel();
+    await fromRulesTable();
+
+    const field = await amountField();
+    expect(field).toHaveValue('');
+    expect(field).not.toHaveAccessibleDescription();
   });
 
   it('is not opened for a fixed rule in its account’s currency, which records in one click', async () => {

@@ -1,5 +1,6 @@
 import { CircleCheck, ListChecks, Pause, Pencil, Play, SkipForward, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
+import type { CurrencyOption } from '~/components/account-form';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { OccurrencesDialog } from '~/components/occurrences-dialog';
 import {
@@ -8,12 +9,7 @@ import {
   RecordAmountDialog,
   type AmountToRecord,
 } from '~/components/record-amount-dialog';
-import {
-  RecurringForm,
-  type CurrencyOption,
-  type RecurringCreateBody,
-  type RecurringPatchBody,
-} from '~/components/recurring-form';
+import { RecurringForm, type RecurringCreateBody, type RecurringPatchBody } from '~/components/recurring-form';
 import { ConfirmDialog, RowActions, type RowAction } from '~/components/row-actions';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';

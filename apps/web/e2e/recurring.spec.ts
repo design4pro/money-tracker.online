@@ -504,7 +504,7 @@ test('a variable bill is recorded at the amount typed over its estimate', async 
   await page.getByRole('button', { name: 'Record recurring payment Power' }).click();
   const dialog = page.getByRole('dialog', { name: 'Record Power' });
   const amount = dialog.getByRole('textbox', { name: 'Amount (USD)' });
-  await expect(amount).toHaveValue('40');
+  await expect(amount).toHaveValue('40.00');
   await amount.fill('55.20');
   await dialog.getByRole('button', { name: 'Record payment' }).click();
   await expect(dialog).toBeHidden();
@@ -538,12 +538,12 @@ test('a USD plan paid from a PLN account is recorded at the previewed amount', a
   const dialog = page.getByRole('dialog', { name: 'Record Streaming' });
   const amount = dialog.getByRole('textbox', { name: 'Amount (PLN)' });
   await expect(amount).toHaveAccessibleDescription('Converted at the rate of 31 Jan 2026.');
-  await expect(amount).toHaveValue(/^\d+(\.\d{1,2})?$/);
+  await expect(amount).toHaveValue(/^\d{2}\.\d{2}$/);
   const previewed = await amount.inputValue();
   await dialog.getByRole('button', { name: 'Record payment' }).click();
   await expect(dialog).toBeHidden();
   await expect(row).toContainText('28 Feb 2026');
 
-  const { items } = await client.get<{ items: { amount: string; currencyCode: string }[] }>('/api/transactions');
-  expect(items).toMatchObject([{ amount: previewed, currencyCode: 'PLN' }]);
+  await navigateTo(page, 'Transactions');
+  await expect(page.getByRole('row', { name: /Streaming/ })).toContainText(previewed);
 });

@@ -6,7 +6,7 @@ import { Field, FieldDescription, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { Skeleton } from '~/components/ui/skeleton';
 import { apiGet } from '~/lib/api-client';
-import { formatDate } from '~/lib/format';
+import { amountForInput, formatDate } from '~/lib/format';
 import { addDays } from '~/lib/upcoming';
 
 import type { OccurrencePageDto, RecurringPaymentDto } from '@mt/shared';
@@ -93,37 +93,47 @@ interface FormProps {
  */
 function ConvertedAmountForm({ target, onRecord }: FormProps) {
   const { ruleId, day } = target;
-  const [preview, setPreview] = useState<{ amount: string; note: string } | null>(null);
+  const [preview, setPreview] = useState<{ amount: string; note?: string } | null>(null);
 
   useEffect(() => {
-    let closed = false;
+    let cancelled = false;
     async function load() {
       let loaded;
       try {
         // The newest occurrence before the day after is the one on `day`.
         const path = `/api/recurring/${ruleId}/occurrences?before=${addDays(day, 1)}&limit=1`;
         const { items } = await apiGet<OccurrencePageDto>(path);
-        const expected = items.find((item) => item.day === day)?.expected;
-        loaded = expected
-          ? { amount: expected.amount, note: `Converted at the rate of ${formatDate(day)}.` }
-          : { amount: '', note: `No exchange rate is stored for ${formatDate(day)}. Enter the amount.` };
+        const occurrence = items.find((item) => item.day === day);
+        if (occurrence?.expected) {
+          loaded = { amount: occurrence.expected.amount, note: `Converted at the rate of ${formatDate(day)}.` };
+        } else if (occurrence?.payment) {
+          // Paid since the list was read: there is nothing to preview, and recording says so.
+          loaded = { amount: '' };
+        } else {
+          loaded = { amount: '', note: `No exchange rate is stored for ${formatDate(day)}. Enter the amount.` };
+        }
       } catch {
         loaded = { amount: '', note: 'The converted amount could not be loaded. Enter the amount.' };
       }
-      if (!closed) setPreview(loaded);
+      if (!cancelled) setPreview(loaded);
     }
     void load();
     return () => {
-      closed = true;
+      cancelled = true;
     };
   }, [ruleId, day]);
 
   if (!preview) {
     return (
-      <div role="status" aria-busy="true" className="grid gap-2">
+      // The label, the field, the note and the button, so the dialog keeps its size when they arrive.
+      <div role="status" aria-busy="true" className="grid gap-4">
         <span className="sr-only">Loading the amount…</span>
-        <Skeleton className="h-9" />
-        <Skeleton className="h-9 w-36" />
+        <div className="grid gap-3">
+          <Skeleton className="h-5 w-28" />
+          <Skeleton className="h-9 pointer-coarse:h-11" />
+          <Skeleton className="h-5 w-56 max-w-full" />
+        </div>
+        <Skeleton className="h-9 w-36 pointer-coarse:h-11" />
       </div>
     );
   }
@@ -183,7 +193,7 @@ function AmountForm({
           name="amount"
           inputMode="decimal"
           required
-          defaultValue={initial}
+          defaultValue={amountForInput(initial, target.currency)}
           aria-describedby={note ? `${id}-note` : undefined}
         />
         {note && <FieldDescription id={`${id}-note`}>{note}</FieldDescription>}

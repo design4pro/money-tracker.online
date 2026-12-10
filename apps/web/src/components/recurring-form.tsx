@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import type { CurrencyOption } from '~/components/account-form';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
@@ -80,11 +81,6 @@ export type RecurringPatchBody = Pick<
   'name' | 'kind' | 'amount' | 'variableAmount' | 'endDate' | 'autoRecord'
 > &
   Partial<Pick<RecurringCreateBody, 'currencyCode'>>;
-
-export interface CurrencyOption {
-  code: string;
-  name: string;
-}
 
 interface Props {
   /** The rule being edited; without one the form creates a rule. */
