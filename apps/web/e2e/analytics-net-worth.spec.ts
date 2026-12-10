@@ -136,3 +136,92 @@ test('the tab has no sideways scroll on a phone', async ({ page }) => {
   await expect(points(page).first()).toContainText('USD 1,390.00');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test.describe('assets and liabilities', () => {
+  let owing: Cookie[] = [];
+
+  /** USD, a Wallet with 1,000 and a loan of 400, both opened today: assets 1,000, liabilities −400, net worth 600. */
+  test.beforeAll(async ({ browser }) => {
+    ({ cookies: owing } = await sharedUser(browser, async (client) => {
+      await setBaseCurrency(client);
+      await createAccount(client, 'Wallet', '1000');
+      await createAccount(client, 'Car loan', '-400', { category: 'loan' });
+    }));
+  });
+
+  test.beforeEach(async ({ context }) => {
+    await context.clearCookies();
+    await context.addCookies(owing);
+  });
+
+  const lines = (page: Page) => chart(page).locator('.recharts-line');
+  const series = (page: Page, name: string) =>
+    page.getByRole('toolbar', { name: 'Also show on the chart' }).getByRole('button', { name });
+
+  test('they are two more lines, each switched on and off, with their columns in the table', async ({ page }) => {
+    await gotoHydrated(page, `/analytics/net-worth?${SINCE_JULY}`);
+    const table = page.getByRole('table', { name: 'Net worth by month' });
+
+    await expect(table.getByRole('columnheader')).toHaveText(['Date', 'Net worth', 'Assets', 'Liabilities']);
+    await expect(points(page).first().getByRole('cell')).toHaveText([
+      /USD\s600\.00$/,
+      /USD\s1,000\.00$/,
+      /−USD\s400\.00$/,
+    ]);
+    await expect(lines(page)).toHaveCount(3);
+
+    await series(page, 'Assets').click();
+    await expect(series(page, 'Assets')).toHaveAttribute('aria-pressed', 'false');
+    await expect(lines(page)).toHaveCount(2);
+    await series(page, 'Liabilities').click();
+    await expect(lines(page)).toHaveCount(1);
+    // Net worth has no switch, and the table keeps every figure.
+    await expect(series(page, 'Net worth')).toHaveCount(0);
+    await expect(table.getByRole('columnheader')).toHaveCount(4);
+
+    await series(page, 'Assets').click();
+    await expect(lines(page)).toHaveCount(2);
+  });
+
+  test('hidden amounts hide them in the table and the chart tooltip', async ({ page }) => {
+    await gotoHydrated(page, `/analytics/net-worth?${SINCE_JULY}`);
+    await page.getByRole('button', { name: 'Hide amounts' }).click();
+
+    const figure = /[A-Z]{3}\s\d/;
+    await expect(points(page).first().getByText('••••')).toHaveCount(3);
+    await expect(page.locator('#main')).not.toContainText(figure);
+
+    await chart(page).hover();
+    const tooltip = page.locator('.recharts-tooltip-wrapper');
+    await expect(tooltip).toContainText('Assets');
+    await expect(tooltip).toContainText('Liabilities');
+    await expect(tooltip.getByText('••••')).toHaveCount(3);
+    await expect(tooltip).not.toContainText(figure);
+  });
+
+  test('the chart narrows with the window', async ({ page }) => {
+    await gotoHydrated(page, `/analytics/net-worth?${SINCE_JULY}`);
+    await expect(lines(page)).toHaveCount(3);
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect
+      .poll(async () => {
+        const box = (await chart(page).boundingBox())!;
+        return box.x + box.width;
+      })
+      .toBeLessThanOrEqual(320);
+  });
+
+  test('every figure fits a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await gotoHydrated(page, `/analytics/net-worth?${SINCE_JULY}`);
+
+    const amounts = points(page).first().locator('[data-slot="money"]');
+    await expect(amounts).toHaveText([/USD\s600\.00/, /USD\s1,000\.00/, /−USD\s400\.00/]);
+    for (const amount of await amounts.all()) {
+      await amount.scrollIntoViewIfNeeded();
+      await expect(amount).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+});
