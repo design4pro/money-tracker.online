@@ -47,7 +47,7 @@ describe('buildMoneyFlow', () => {
       deficit: '0',
       nodes: [
         { id: 'source:work', kind: 'source', categoryId: 'work', label: 'Work', amount: '1300', shareOfIncome: 100 },
-        { id: 'hub', kind: 'hub', categoryId: null, label: 'Income', amount: '1300', shareOfIncome: 100 },
+        { id: 'hub', kind: 'hub', categoryId: null, label: 'Total', amount: '1300', shareOfIncome: 100 },
         {
           id: 'expense:housing',
           kind: 'expense',
@@ -78,7 +78,7 @@ describe('buildMoneyFlow', () => {
     expect(flow.nodes.map((node) => [node.id, node.kind, node.label, node.amount, node.shareOfIncome])).toEqual([
       ['source:work', 'source', 'Work', '100', 100],
       ['deficit', 'deficit', 'From savings', '150', 150],
-      ['hub', 'hub', 'Income', '250', 250],
+      ['hub', 'hub', 'Total', '250', 250],
       ['expense:housing', 'expense', 'Housing', '250', 250],
     ]);
     expect(flow.links).toEqual([
@@ -128,7 +128,7 @@ describe('buildMoneyFlow', () => {
 
     expect(flow.nodes.map((node) => [node.id, node.categoryId, node.label, node.amount])).toEqual([
       ['source:uncategorized', null, 'Uncategorized income', '100'],
-      ['hub', null, 'Income', '100'],
+      ['hub', null, 'Total', '100'],
       ['expense:uncategorized', null, 'Uncategorized', '30'],
       ['saved', null, 'Saved', '70'],
     ]);

@@ -103,7 +103,7 @@ describe('GET /analytics/money-flow', () => {
           amount: '1000',
           shareOfIncome: 100,
         },
-        { id: 'hub', kind: 'hub', categoryId: null, label: 'Income', amount: '1000', shareOfIncome: 100 },
+        { id: 'hub', kind: 'hub', categoryId: null, label: 'Total', amount: '1000', shareOfIncome: 100 },
         {
           id: `expense:${food.id}`,
           kind: 'expense',
@@ -136,9 +136,13 @@ describe('GET /analytics/money-flow', () => {
     await spend(id, '100.1', { categoryId: food.id });
     await earn(id, '0.2', { categoryId: food.id });
     await spend(id, '3');
+    // Left out by `accountIds`.
+    const other = await createAccount(alice, { name: 'Other' });
+    await spend(other.id, '64');
 
-    const flow = await moneyFlow();
-    const cashFlow = await alice.json<CashFlowDto>(`/api/analytics/cash-flow?${MARCH}&granularity=month`);
+    const query = `${MARCH}&accountIds=${id}`;
+    const flow = await moneyFlow(query);
+    const cashFlow = await alice.json<CashFlowDto>(`/api/analytics/cash-flow?${query}&granularity=month`);
 
     expect(sum(flow, 'source', 'deficit').toFixed()).toBe(sum(flow, 'expense', 'saved').toFixed());
     expect(new Big(flow.saved).minus(flow.deficit).toFixed()).toBe(cashFlow.body.totals.net);

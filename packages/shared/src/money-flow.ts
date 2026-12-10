@@ -3,12 +3,11 @@ import Big from 'big.js';
 import { z } from 'zod';
 
 import { percentOf } from './budget-pace';
-import { accountIds } from './cash-flow';
 import { ancestorIds, type CategoryNode } from './category-tree';
-import { MONEY_FLOW_CAP, reportRangeProblem } from './report-range';
+import { accountIdsParam, MONEY_FLOW_CAP, reportRangeProblem } from './report-range';
 
 export const moneyFlowQuery = z
-  .object({ from: z.iso.date(), to: z.iso.date(), accountIds })
+  .object({ from: z.iso.date(), to: z.iso.date(), accountIds: accountIdsParam })
   .refine((query) => query.from <= query.to, { message: 'from must not be after to', path: ['from'] })
   .refine((query) => !reportRangeProblem(query, 'year', MONEY_FLOW_CAP), {
     message: `the range must not cover more than ${MONEY_FLOW_CAP.maxBuckets} calendar years`,
@@ -24,15 +23,6 @@ export interface MoneyFlowRow {
 
 export type MoneyFlowNodeKind = 'source' | 'hub' | 'expense' | 'saved' | 'deficit' | 'other';
 
-/** A category inside an Other node. */
-export interface MoneyFlowFoldedDto {
-  /** Null for rows without a category. */
-  categoryId: string | null;
-  label: string;
-  amount: string;
-  shareOfIncome: number | null;
-}
-
 export interface MoneyFlowNodeDto {
   id: string;
   kind: MoneyFlowNodeKind;
@@ -46,6 +36,9 @@ export interface MoneyFlowNodeDto {
   folded?: MoneyFlowFoldedDto[];
 }
 
+/** A category inside an Other node; `categoryId` is null for rows without a category. */
+export type MoneyFlowFoldedDto = Pick<MoneyFlowNodeDto, 'categoryId' | 'label' | 'amount' | 'shareOfIncome'>;
+
 export interface MoneyFlowLinkDto {
   source: string;
   target: string;
@@ -53,6 +46,7 @@ export interface MoneyFlowLinkDto {
 }
 
 export interface MoneyFlowFigures {
+  /** The sum of the sources and of the expense nodes. Refunds are netted off both, unlike in cash flow's gross totals. */
   income: string;
   expense: string;
   saved: string;
@@ -159,7 +153,7 @@ export function buildMoneyFlow(
   const outflows = fold('expense', expenses);
   if (saved.gt(0)) outflows.push({ id: 'saved', kind: 'saved', categoryId: null, label: 'Saved', value: saved });
   const through = total(inflows);
-  const hub: Entry = { id: HUB_ID, kind: 'hub', categoryId: null, label: 'Income', value: through };
+  const hub: Entry = { id: HUB_ID, kind: 'hub', categoryId: null, label: 'Total', value: through };
 
   const figures = (value: Big) => ({
     amount: value.toFixed(),

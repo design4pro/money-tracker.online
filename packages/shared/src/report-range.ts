@@ -10,6 +10,15 @@ export interface ReportRange {
   to: string;
 }
 
+/** The accounts a report is narrowed to, comma separated; accounts that do not count in statistics add nothing. */
+export const accountIdsParam = z
+  .string()
+  .transform((value) => {
+    const ids = value.split(',').filter(Boolean);
+    return ids.length > 0 ? ids : undefined;
+  })
+  .optional();
+
 /** The query every report over a range takes; each report then applies its own cap (`reportRangeProblem`). */
 export const reportRangeQuery = z
   .object({
