@@ -8,7 +8,7 @@ import { isValidDay, occurrencesBefore, type OccurrenceActionDto, type Occurrenc
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
 import { toOccurrenceDtos } from '../lib/occurrences';
-import { enteredAmount } from '../lib/record-body';
+import { parseRecordBody } from '../lib/record-body';
 import { toRecurringDtos } from '../lib/recurring-dto';
 import { validate } from '../lib/validation';
 
@@ -52,8 +52,9 @@ export const occurrencesRoute = new Hono<AppEnv>()
   })
   .post('/recurring/:id/occurrences/:day/record', async (c) => {
     const { id, day } = c.req.param();
-    const amount = await enteredAmount(c.req);
-    const rule = await c.env.LEDGER.getByName(c.get('userId')).recordOccurrence(id, day, amount);
+    const body = await parseRecordBody(c.req);
+    if (!body.success) return c.json({ error: 'validation_error', issues: body.error.issues }, 422);
+    const rule = await c.env.LEDGER.getByName(c.get('userId')).recordOccurrence(id, day, body.data.amount);
     return c.json(await actionAnswer(c, rule, day));
   })
   .post('/recurring/:id/occurrences/:day/match', validate('json', matchBody), async (c) => {
