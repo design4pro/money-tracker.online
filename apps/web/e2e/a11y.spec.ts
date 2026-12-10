@@ -207,6 +207,7 @@ const pages: {
     label: 'analytics net worth',
     extra: (page) => expectChartsOutOfTabOrder(page, 1),
   },
+  { path: '/analytics/reports?rows=subcategory', heading: 'Analytics', label: 'analytics reports' },
 ];
 
 /** The User navigation: in the sidebar on a desktop, in the opened sheet on a phone. */

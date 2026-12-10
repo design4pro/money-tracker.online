@@ -50,6 +50,7 @@ export const MAIN_NAV: NavItem[] = [
 export const ANALYTICS_TABS: NavLink[] = [
   { to: '/analytics', label: 'Cash flow' },
   { to: '/analytics/net-worth', label: 'Net worth' },
+  { to: '/analytics/reports', label: 'Reports' },
 ];
 
 /** The Settings sub-pages, as the section nav names them. */

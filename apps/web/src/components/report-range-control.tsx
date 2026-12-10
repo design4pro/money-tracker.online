@@ -52,9 +52,14 @@ export function ReportRangeControl({
   const preset = matchPreset(range, today, earliestDate);
 
   function show({ from, to }: ReportRange, granularity: Granularity = range.granularity) {
-    const search = { from, to, granularity: fitGranularity({ from, to }, granularity) ?? 'year' };
+    const chosen = { from, to, granularity: fitGranularity({ from, to }, granularity) ?? 'year' };
+    // The tab's own params stay; the `month` of an old link goes.
     // The page stays where it is, so the control keeps its place on screen with the focus on it.
-    void navigate({ to: '.', search, resetScroll: false });
+    void navigate({
+      to: '.',
+      search: (previous) => ({ ...previous, ...chosen, month: undefined }),
+      resetScroll: false,
+    });
   }
 
   return (

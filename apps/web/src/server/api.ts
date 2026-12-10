@@ -17,6 +17,9 @@ import type {
   CashFlowDto,
   MoneyFlowDto,
   NetWorthHistoryDto,
+  PivotDto,
+  PivotMeasure,
+  PivotRowDimension,
   EarliestDateDto,
   OverviewDto,
   PasskeyDto,
@@ -42,9 +45,13 @@ import { PREFERENCE_DEFAULTS, type PreferencesDto } from '@mt/shared/preferences
 const API_ORIGIN = 'https://api.internal';
 
 /** Calls the API Worker on behalf of the signed-in visitor by forwarding their cookie. */
-async function apiGet<T>(path: string): Promise<{ status: number; data: T | null }> {
+async function apiFetch(path: string): Promise<Response> {
   const cookie = getRequestHeaders().get('cookie');
-  const res = await env.API.fetch(`${API_ORIGIN}${path}`, { headers: cookie ? { cookie } : {} });
+  return env.API.fetch(`${API_ORIGIN}${path}`, { headers: cookie ? { cookie } : {} });
+}
+
+async function apiGet<T>(path: string): Promise<{ status: number; data: T | null }> {
+  const res = await apiFetch(path);
   return { status: res.status, data: res.ok ? ((await res.json()) as T) : null };
 }
 
@@ -178,6 +185,21 @@ export const getNetWorthHistoryFn = createServerFn({ method: 'GET' })
     const query = new URLSearchParams({ from: input.from, to: input.to, granularity: input.granularity });
     const { data } = await apiGet<NetWorthHistoryDto>(`/api/analytics/net-worth-history?${query}`);
     return data;
+  });
+
+/**
+ * The pivot report, or why the API refuses the query (422, such as more columns than a report has); null when it could
+ * not be loaded.
+ */
+export const getPivotFn = createServerFn({ method: 'GET' })
+  .validator((input: ReportRangeQuery & { rows: PivotRowDimension; measure: PivotMeasure }) => input)
+  .handler(async ({ data: input }): Promise<{ pivot: PivotDto } | { problem: string } | null> => {
+    const { from, to, granularity, rows, measure } = input;
+    const res = await apiFetch(`/api/analytics/pivot?${new URLSearchParams({ from, to, granularity, rows, measure })}`);
+    if (res.ok) return { pivot: (await res.json()) as PivotDto };
+    if (res.status !== 422) return null;
+    const { issues } = (await res.json()) as { issues?: { message: string }[] };
+    return issues?.[0] ? { problem: issues[0].message } : null;
   });
 
 /** The month's spending per category beside the month before's; null when it could not be loaded. */
