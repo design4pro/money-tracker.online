@@ -256,6 +256,10 @@ months, otherwise the same number of days immediately before.
 **Savings rate**:
 Net (income minus expenses from statistics) as a share of income over a report range; none when there is no income.
 
+**Money flow**:
+Where a report range's income went: from income sources through spending categories to what was saved, or from savings
+when spending was larger. Refunds reduce their category's spending.
+
 **List summary**:
 The count, income, expense, net and transfers of the transactions a list shows, or of the rows ticked in it, in the
 base currency. It describes the list, so planned and excluded transactions count when the list shows them; a transfer
