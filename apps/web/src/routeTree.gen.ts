@@ -33,6 +33,7 @@ import { Route as AppTransactionsRouteImport } from './routes/_app/transactions'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as AppAnalyticsIndexRouteImport } from './routes/_app/analytics/index'
 import { Route as AppAnalyticsNetWorthRouteImport } from './routes/_app/analytics/net-worth'
+import { Route as AppAnalyticsReportsRouteImport } from './routes/_app/analytics/reports'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsCategoriesRouteImport } from './routes/_app/settings/categories'
 import { Route as AppSettingsDataRouteImport } from './routes/_app/settings/data'
@@ -161,6 +162,11 @@ const AppAnalyticsNetWorthRoute = AppAnalyticsNetWorthRouteImport.update({
   path: '/net-worth',
   getParentRoute: () => AppAnalyticsRoute,
 } as any)
+const AppAnalyticsReportsRoute = AppAnalyticsReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AppAnalyticsRoute,
+} as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -226,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
   '/analytics/net-worth': typeof AppAnalyticsNetWorthRoute
+  '/analytics/reports': typeof AppAnalyticsReportsRoute
   '/settings/categories': typeof AppSettingsCategoriesRoute
   '/settings/data': typeof AppSettingsDataRoute
   '/settings/payees': typeof AppSettingsPayeesRoute
@@ -257,6 +264,7 @@ export interface FileRoutesByTo {
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
   '/analytics/net-worth': typeof AppAnalyticsNetWorthRoute
+  '/analytics/reports': typeof AppAnalyticsReportsRoute
   '/settings/categories': typeof AppSettingsCategoriesRoute
   '/settings/data': typeof AppSettingsDataRoute
   '/settings/payees': typeof AppSettingsPayeesRoute
@@ -292,6 +300,7 @@ export interface FileRoutesById {
   '/_app/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
   '/_app/analytics/net-worth': typeof AppAnalyticsNetWorthRoute
+  '/_app/analytics/reports': typeof AppAnalyticsReportsRoute
   '/_app/settings/categories': typeof AppSettingsCategoriesRoute
   '/_app/settings/data': typeof AppSettingsDataRoute
   '/_app/settings/payees': typeof AppSettingsPayeesRoute
@@ -327,6 +336,7 @@ export interface FileRouteTypes {
     | '/transactions'
     | '/api/$'
     | '/analytics/net-worth'
+    | '/analytics/reports'
     | '/settings/categories'
     | '/settings/data'
     | '/settings/payees'
@@ -358,6 +368,7 @@ export interface FileRouteTypes {
     | '/transactions'
     | '/api/$'
     | '/analytics/net-worth'
+    | '/analytics/reports'
     | '/settings/categories'
     | '/settings/data'
     | '/settings/payees'
@@ -392,6 +403,7 @@ export interface FileRouteTypes {
     | '/_app/transactions'
     | '/api/$'
     | '/_app/analytics/net-worth'
+    | '/_app/analytics/reports'
     | '/_app/settings/categories'
     | '/_app/settings/data'
     | '/_app/settings/payees'
@@ -583,6 +595,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAnalyticsNetWorthRouteImport
       parentRoute: typeof AppAnalyticsRoute
     }
+    '/_app/analytics/reports': {
+      id: '/_app/analytics/reports'
+      path: '/reports'
+      fullPath: '/analytics/reports'
+      preLoaderRoute: typeof AppAnalyticsReportsRouteImport
+      parentRoute: typeof AppAnalyticsRoute
+    }
     '/_app/settings/': {
       id: '/_app/settings/'
       path: '/'
@@ -644,11 +663,13 @@ declare module '@tanstack/react-router' {
 
 interface AppAnalyticsRouteChildren {
   AppAnalyticsNetWorthRoute: typeof AppAnalyticsNetWorthRoute
+  AppAnalyticsReportsRoute: typeof AppAnalyticsReportsRoute
   AppAnalyticsIndexRoute: typeof AppAnalyticsIndexRoute
 }
 
 const AppAnalyticsRouteChildren: AppAnalyticsRouteChildren = {
   AppAnalyticsNetWorthRoute: AppAnalyticsNetWorthRoute,
+  AppAnalyticsReportsRoute: AppAnalyticsReportsRoute,
   AppAnalyticsIndexRoute: AppAnalyticsIndexRoute,
 }
 
