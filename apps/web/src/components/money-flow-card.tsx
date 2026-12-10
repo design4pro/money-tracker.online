@@ -1,9 +1,9 @@
+import { shareText } from '~/components/charts';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { MoneyFlowChart, moneyFlowColors } from '~/components/money-flow-chart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { formatRange } from '~/lib/report-range';
-import { shareText } from '~/lib/shares';
 import { cn } from '~/lib/utils';
 
 import type { MoneyFlowDto, MoneyFlowFoldedDto, MoneyFlowNodeDto } from '@mt/shared';

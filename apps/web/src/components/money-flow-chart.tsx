@@ -60,7 +60,7 @@ export function MoneyFlowChart({ moneyFlow, currency }: { moneyFlow: MoneyFlowDt
     return {
       source,
       target,
-      // oxlint-disable-next-line mt/money-no-float -- sizes the link; the figure shown comes from `amount`, the decimal string
+      // A number only to size the link; the figure shown comes from `amount`, the decimal string.
       value: Number(link.amount),
       amount: link.amount,
       // A link has the colour of its end that is not the total.
