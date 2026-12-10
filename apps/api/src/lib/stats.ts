@@ -34,11 +34,24 @@ function isCounted(db: Db, userId: string) {
   );
 }
 
-/** The time of the user's earliest counted transaction, or null when none counts. */
-export async function earliestCountedTime(db: Db, userId: string): Promise<Date | null> {
+/**
+ * Where the user's statistics begin: the time of their earliest counted transaction or the creation time of their
+ * earliest account counted in statistics, whichever is first; null when they have neither.
+ */
+export async function earliestStatisticsTime(db: Db, userId: string): Promise<Date | null> {
   const t = schema.transactions;
-  const [first] = await db.select({ time: t.time }).from(t).where(isCounted(db, userId)).orderBy(asc(t.time)).limit(1);
-  return first?.time ?? null;
+  const a = schema.accounts;
+  const [[transaction], [account]] = await Promise.all([
+    db.select({ time: t.time }).from(t).where(isCounted(db, userId)).orderBy(asc(t.time)).limit(1),
+    db
+      .select({ time: a.createdAt })
+      .from(a)
+      .where(and(eq(a.userId, userId), eq(a.excludeFromStats, false)))
+      .orderBy(asc(a.createdAt))
+      .limit(1),
+  ]);
+  const [first] = [transaction, account].flatMap((row) => (row ? [row.time] : [])).sort((x, y) => +x - +y);
+  return first ?? null;
 }
 
 /**
