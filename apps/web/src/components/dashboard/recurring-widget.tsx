@@ -34,7 +34,8 @@ const NARROW_CELL = '@max-[28rem]:p-0';
 
 /**
  * Recurring: what goes out in the next 30 days, as a headline, a strip of what goes out per day and a table of the
- * payments, overdue ones first. "Today" is the reader's local date once it is known, the load day (UTC) before that,
+ * payments, overdue ones first. A payment's amount is in its own currency; the headline, the strip and the rest row
+ * add up in the base currency. "Today" is the reader's local date once it is known, the load day (UTC) before that,
  * as on the Recurring page; "due soon" waits for the local date, so the server render and hydration agree.
  */
 export function RecurringWidget({
@@ -167,17 +168,7 @@ function RecurringBody({
                 <TableCell
                   className={`text-right align-top ${NARROW_CELL} @max-[28rem]:col-start-2 @max-[28rem]:row-start-1`}
                 >
-                  {rule.refAmount !== null ? (
-                    <Money amount={rule.refAmount} currency={currency} flow={flow} fit={AMOUNT_BOX} />
-                  ) : account ? (
-                    <Money amount={rule.amount} currency={account.currencyCode} flow={flow} fit={AMOUNT_BOX} />
-                  ) : (
-                    // No rate and no account: the amount's currency is unknown, so no amount is shown.
-                    <>
-                      <span aria-hidden="true">—</span>
-                      <span className="sr-only">amount unknown</span>
-                    </>
-                  )}
+                  <Money amount={rule.amount} currency={rule.currencyCode} flow={flow} fit={AMOUNT_BOX} />
                   {rule.variableAmount && <span className="block text-caption text-muted-foreground">Estimated</span>}
                 </TableCell>
               </TableRow>

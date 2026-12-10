@@ -19,6 +19,7 @@ describe('RecurringForm with initial values for a new rule', () => {
   const initialValues = {
     name: 'Netflix',
     amount: '12.99',
+    currencyCode: 'EUR',
     accountId: 'a2',
     categoryId: 'c1',
     type: 'income' as const,
@@ -99,6 +100,7 @@ describe('RecurringForm request bodies', () => {
     expect(onSubmit.mock.calls[0]![0]).toStrictEqual({
       name: 'Gym',
       amount: '29.99',
+      currencyCode: 'USD',
       variableAmount: false,
       endDate: null,
       autoRecord: false,

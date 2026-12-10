@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FormError } from '~/components/form-error';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { OccurrenceMatchPicker } from '~/components/occurrence-match-picker';
-import { RecordAmountDialog } from '~/components/record-amount-dialog';
+import { amountToRecord, asksForAmount, RecordAmountDialog } from '~/components/record-amount-dialog';
 import { RowActions } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
@@ -59,7 +59,19 @@ export function OccurrencesDialog({
         <DialogTitle className="pr-10 font-heading text-lg font-semibold wrap-anywhere">
           Occurrences of {shown?.name}
         </DialogTitle>
-        <DialogDescription>{shown && scheduleText(shown)}</DialogDescription>
+        <DialogDescription>
+          {shown && (
+            <>
+              {scheduleText(shown)} ·{' '}
+              <Money
+                amount={shown.amount}
+                currency={shown.currencyCode}
+                flow={shown.type === 'income' ? 'in' : 'out'}
+              />
+              {shown.variableAmount && ' (estimated)'}
+            </>
+          )}
+        </DialogDescription>
         {shown && (
           <OccurrenceList
             key={shown.id}
@@ -118,14 +130,14 @@ function OccurrenceList({
   const focusDay = useRef<string | null>(null);
   /** The day the match picker is open for. */
   const [matching, setMatching] = useState<string | null>(null);
-  /** The day whose amount is being entered, for a rule whose amount varies. */
+  /** The day whose amount is being entered, for a rule that asks for it. */
   const [entering, setEntering] = useState<string | null>(null);
   /** The day a dialog over the list just paid, whose row takes focus as that dialog closes. */
   const paidInDialog = useRef<string | null>(null);
   const rows = useRef<HTMLTableSectionElement>(null);
   const returnFocus = useReturnFocus(matching !== null);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
-  const currency = accounts.find((account) => account.id === rule.accountId)?.currencyCode ?? 'USD';
+  const currency = accounts.find((account) => account.id === rule.accountId)?.currencyCode ?? rule.currencyCode;
 
   const load = useCallback(
     async (before: string | null, limit?: number) => {
@@ -175,13 +187,8 @@ function OccurrenceList({
       const { nextDate } = recurringPayment;
       // Recording or matching the next occurrence moves the rule on, so the one after joins the top of the list.
       if (nextDate && items[0] && nextDate > items[0].day) {
-        // The answer has no `expected` for this row. It is the amount for a rule in the account's currency; a
-        // converted one is not known here.
-        const expected =
-          recurringPayment.currencyCode === currency
-            ? { amount: recurringPayment.amount, currencyCode: currency }
-            : null;
-        items.unshift({ day: nextDate, status: 'next', payment: null, expected });
+        // The answer has no `expected` for this row; the record dialog asks for it when it needs it.
+        items.unshift({ day: nextDate, status: 'next', payment: null, expected: null });
       }
       return { ...current, items };
     });
@@ -345,7 +352,7 @@ function OccurrenceList({
                             label: 'Record',
                             icon: CircleCheck,
                             onSelect: () => {
-                              if (!rule.variableAmount) {
+                              if (!asksForAmount(rule, currency)) {
                                 void change(day, 'record');
                                 return;
                               }
@@ -399,16 +406,7 @@ function OccurrenceList({
         }}
       />
       <RecordAmountDialog
-        target={
-          entering
-            ? {
-                name: rule.name,
-                day: entering,
-                amount: items.find((item) => item.day === entering)?.expected?.amount ?? '',
-                currency,
-              }
-            : null
-        }
+        target={entering ? amountToRecord(rule, currency, entering) : null}
         onRecord={(amount) => recordEntered(entering!, amount)}
         onClose={() => setEntering(null)}
         onCloseAutoFocus={focusPaidRow}

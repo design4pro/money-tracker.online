@@ -62,6 +62,7 @@ export type RecurringCreateBody = Pick<
   | 'name'
   | 'kind'
   | 'amount'
+  | 'currencyCode'
   | 'variableAmount'
   | 'endDate'
   | 'autoRecord'
@@ -73,11 +74,17 @@ export type RecurringCreateBody = Pick<
   | 'startDate'
 >;
 
-/** The body of `PATCH /api/recurring/:id`: the fields of a rule that can change. */
+/** The body of `PATCH /api/recurring/:id`: the fields of a rule that can change. A currency is sent only when changed. */
 export type RecurringPatchBody = Pick<
   RecurringCreateBody,
   'name' | 'kind' | 'amount' | 'variableAmount' | 'endDate' | 'autoRecord'
->;
+> &
+  Partial<Pick<RecurringCreateBody, 'currencyCode'>>;
+
+export interface CurrencyOption {
+  code: string;
+  name: string;
+}
 
 interface Props {
   /** The rule being edited; without one the form creates a rule. */
@@ -85,6 +92,8 @@ interface Props {
   /** Values the fields of a new rule start with. They are read when the form mounts, so change its `key` to refill. */
   initialValues?: Partial<RecurringCreateBody>;
   accounts: AccountDto[];
+  /** The currencies to offer. The accounts' and the rule's own are listed even when missing here. */
+  currencies?: CurrencyOption[];
   categories: CategoryDto[];
   pending: boolean;
   error: string | null;
@@ -98,6 +107,7 @@ export function RecurringForm({
   rule,
   initialValues,
   accounts,
+  currencies = [],
   categories,
   pending,
   error,
@@ -113,18 +123,29 @@ export function RecurringForm({
   const storedTotal = rule ? rule.occurrenceTotal : paymentTotal(values);
 
   // The kind decides which fields show; the number of payments can be too large to turn into a date; a varying amount
-  // and auto-record exclude each other. All start over when the form moves to another rule.
+  // and auto-record exclude each other; the currency follows the account until one is chosen. All start over when the
+  // form moves to another rule.
   const formKey = rule?.id ?? 'new';
   const blank = {
     formKey,
     kind: initialKind,
     tooMany: false,
+    accountId: values.accountId ?? accounts[0]?.id,
+    currency: values.currencyCode ?? null,
     varies: values.variableAmount ?? false,
     auto: values.autoRecord ?? false,
   };
   const [state, setState] = useState(blank);
   if (state.formKey !== formKey) setState(blank);
   const installment = state.kind === 'installment';
+  const currency = state.currency ?? accounts.find((account) => account.id === state.accountId)?.currencyCode ?? '';
+  const listed = new Set(currencies.map((option) => option.code));
+  const unlisted = [...accounts.map((account) => account.currencyCode), currency].filter(
+    (code) => code && !listed.has(code),
+  );
+  const currencyOptions = [...currencies, ...[...new Set(unlisted)].map((code) => ({ code, name: undefined }))].sort(
+    (a, b) => a.code.localeCompare(b.code),
+  );
   // A subscription has a fixed price, so only the other kinds can have a varying amount.
   const variableAmount = state.kind !== 'subscription' && state.varies;
   // Each box is disabled while the other is ticked. A stored rule with both stays editable, so one can be unticked.
@@ -181,9 +202,11 @@ export function RecurringForm({
     };
     onSubmit(
       rule
-        ? shared
+        ? // The API takes a currency only together with the amount, which `shared` always carries.
+          { ...shared, ...(currency !== rule.currencyCode && { currencyCode: currency }) }
         : {
             ...shared,
+            currencyCode: currency,
             accountId: text('accountId'),
             categoryId: text('categoryId') || null,
             type: text('type') as RecurringCreateBody['type'],
@@ -225,12 +248,27 @@ export function RecurringForm({
             <Input id={`${id}-amount`} name="amount" inputMode="decimal" required defaultValue={values.amount ?? ''} />
           </Field>
           <Field>
+            <FieldLabel htmlFor={`${id}-currency`}>Currency</FieldLabel>
+            <NativeSelect
+              id={`${id}-currency`}
+              value={currency}
+              onChange={(event) => setState({ ...state, currency: event.target.value })}
+            >
+              {currencyOptions.map(({ code, name }) => (
+                <NativeSelectOption key={code} value={code}>
+                  {name ? `${code} - ${name}` : code}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field>
             <FieldLabel htmlFor={`${id}-account`}>Pay from account</FieldLabel>
             <NativeSelect
               id={`${id}-account`}
               name="accountId"
               disabled={!!rule}
               defaultValue={values.accountId ?? accounts[0]?.id}
+              onChange={(event) => setState({ ...state, accountId: event.target.value })}
             >
               {accounts.map((account) => (
                 <NativeSelectOption key={account.id} value={account.id}>
