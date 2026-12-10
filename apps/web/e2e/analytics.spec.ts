@@ -173,20 +173,65 @@ test('a grouping with too many periods for the range is disabled, and its toolti
   expect(new URL(page.url()).searchParams.get('granularity')).toBe('year');
 });
 
+const summary = (page: Page) => page.getByRole('region', { name: 'Summary' });
+/** A summary figure: its value, then its change against the previous range. */
+const figure = (page: Page, name: string) => summary(page).locator(`dt:text-is("${name}") ~ dd`);
+const expenses = (page: Page) => page.getByRole('region', { name: 'Expenses structure' });
+
+test('the summary and the Expenses structure compare the range with the previous one', async ({ page }) => {
+  // July last year against June, which had the 70 expense.
+  await gotoHydrated(page, `/analytics?from=${day(year - 1, 6, 1)}&to=${day(year - 1, 6, 31)}`);
+
+  await expect(summary(page)).toContainText(`vs 1 Jun ${year - 1} – 30 Jun ${year - 1}`);
+  await expect(figure(page, 'Income')).toHaveText([/USD\s0\.00/, 'no previous data']);
+  await expect(figure(page, 'Expenses')).toHaveText([/USD\s0\.00/, '−100%']);
+  await expect(figure(page, 'Net')).toHaveText([/USD\s0\.00/, '+100%']);
+  await expect(figure(page, 'Savings rate')).toHaveText(['—no income', 'no previous data']);
+  await expect(expenses(page)).toContainText('No spending in this range.');
+
+  await choosePreset(page, 'This month');
+  await expect(figure(page, 'Income')).toHaveText([/USD\s500\.00/, 'no previous data']);
+  await expect(figure(page, 'Savings rate')).toHaveText(['92%', 'no previous data']);
+  const table = expenses(page).getByRole('table', { name: 'Spending by category' });
+  await expect(table.getByRole('row', { name: /No category/ })).toContainText(/100%.*New.*USD\s40\.00/);
+  await expect(expenses(page).getByRole('img', { name: 'Spending structure chart' })).toBeVisible();
+});
+
+test("this month's figures equal the dashboard's Cash flow widget", async ({ page }) => {
+  const { from, to } = lastMonths(1);
+  await gotoHydrated(page, `/analytics?from=${from}&to=${to}`);
+  const value = async (name: string) => (await figure(page, name).first().innerText()).trim();
+  const [income, spent, net, rate] = [
+    await value('Income'),
+    await value('Expenses'),
+    await value('Net'),
+    await value('Savings rate'),
+  ];
+
+  await gotoHydrated(page, '/dashboard');
+  const widget = page.getByRole('region', { name: 'Cash flow', exact: true });
+  await expect(widget.locator('dt:text-is("Income") + dd')).toHaveText(income);
+  await expect(widget.locator('dt:text-is("Expenses") + dd')).toHaveText(spent);
+  await expect(widget.locator('dt:text-is("Saved") + dd')).toHaveText(rate);
+  await expect(widget).toContainText(net);
+});
+
 test('hidden amounts hide every figure, the chart tooltip included', async ({ page }) => {
   await gotoHydrated(page, '/analytics');
   await page.getByRole('button', { name: 'Hide amounts' }).click();
 
-  const figure = /[A-Z]{3}\s\d/;
+  const amount = /[A-Z]{3}\s\d/;
   const main = page.locator('#main');
   await expect(row(page, monthName(year, month))).toContainText('••••');
-  await expect(main).not.toContainText(figure);
+  await expect(summary(page)).toContainText('••••');
+  await expect(expenses(page).getByRole('row', { name: /No category/ })).toContainText('••••');
+  await expect(main).not.toContainText(amount);
 
   await page.locator('.recharts-bar-rectangle').last().hover();
   const tooltip = page.locator('.recharts-tooltip-wrapper').first();
   await expect(tooltip).toContainText('Income');
   await expect(tooltip).toContainText('••••');
-  await expect(tooltip).not.toContainText(figure);
+  await expect(tooltip).not.toContainText(amount);
 });
 
 test('an API error shows the page error state', async ({ page }) => {

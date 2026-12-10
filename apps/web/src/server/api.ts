@@ -21,8 +21,10 @@ import type {
   PasskeyDto,
   PayeeDto,
   RecurringPaymentDto,
+  ReportRange,
   ReportRangeQuery,
   SpendingByCategoryDto,
+  SpendingByCategoryRangeDto,
   TagDto,
   TrackerDto,
   ListSummary,
@@ -175,6 +177,15 @@ export const getSpendingByCategoryFn = createServerFn({ method: 'GET' })
     const { data } = await apiGet<SpendingByCategoryDto>(
       `/api/analytics/spending-by-category${input.month ? `?month=${input.month}` : ''}`,
     );
+    return data;
+  });
+
+/** A report range's spending per category beside its previous range's; null when it could not be loaded. */
+export const getSpendingByCategoryRangeFn = createServerFn({ method: 'GET' })
+  .validator((input: ReportRange) => input)
+  .handler(async ({ data: input }): Promise<SpendingByCategoryRangeDto | null> => {
+    const query = new URLSearchParams({ from: input.from, to: input.to });
+    const { data } = await apiGet<SpendingByCategoryRangeDto>(`/api/analytics/spending-by-category?${query}`);
     return data;
   });
 
