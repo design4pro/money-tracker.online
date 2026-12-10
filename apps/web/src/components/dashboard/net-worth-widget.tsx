@@ -26,10 +26,13 @@ const LIST = '@max-[21rem]:p-0';
 export function ChangeBadge({
   percent,
   tone = 'gain',
+  format = formatChangePercent,
   className,
 }: {
   percent: number | 'new';
   tone?: 'gain' | 'cost';
+  /** How the change reads, when it is not in percent (percentage points). */
+  format?: (change: number) => string;
   className?: string;
 }) {
   if (percent === 'new') {
@@ -45,7 +48,7 @@ export function ChangeBadge({
     <Badge variant={variant} className={cn('tabular-nums', className)}>
       {percent > 0 && <ArrowUpRight aria-hidden="true" />}
       {percent < 0 && <ArrowDownRight aria-hidden="true" />}
-      {formatChangePercent(percent)}
+      {format(percent)}
     </Badge>
   );
 }
