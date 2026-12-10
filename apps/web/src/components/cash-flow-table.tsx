@@ -51,7 +51,7 @@ const MONTH_LINE =
 const MONTH_DETAIL = `${MONTH_LINE} @max-[41.5rem]:text-caption @max-[41.5rem]:text-muted-foreground`;
 
 /** The name of a figure, shown only in the list layouts, where the header row is hidden. */
-function LineLabel({ children }: { children: string }) {
+export function LineLabel({ children }: { children: string }) {
   return <span className="hidden text-muted-foreground @max-[41.5rem]:inline">{children}</span>;
 }
 
