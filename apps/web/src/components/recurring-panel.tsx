@@ -2,6 +2,7 @@ import { CircleCheck, ListChecks, Pause, Pencil, Play, SkipForward, Trash2 } fro
 import { useId, useState } from 'react';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { OccurrencesDialog } from '~/components/occurrences-dialog';
+import { RecordAmountDialog, type AmountToRecord } from '~/components/record-amount-dialog';
 import { RecurringForm, type RecurringCreateBody, type RecurringPatchBody } from '~/components/recurring-form';
 import { ConfirmDialog, RowActions, type RowAction } from '~/components/row-actions';
 import { Label } from '~/components/ui/label';
@@ -44,6 +45,8 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
   const [editing, setEditing] = useState<RecurringPaymentDto | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [listingId, setListingId] = useState<string | null>(null);
+  // The variable rule being recorded, as it was when Record was chosen, so a reload does not change the dialog.
+  const [recording, setRecording] = useState<(AmountToRecord & { ruleId: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [horizon, setHorizon] = useState<(typeof HORIZONS)[number]>(30);
@@ -68,6 +71,14 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
     } finally {
       setPending(false);
     }
+  }
+
+  async function recordEntered(ruleId: string, amount: string) {
+    const { recorded } = await apiSend<{ recorded: number }>('POST', `/api/recurring/${ruleId}/record`, { amount });
+    if (recorded > 0) setRecording(null);
+    // The payment is settled either way, so a failed reload is not the dialog's to show.
+    void run(async () => {});
+    if (recorded === 0) return 'This payment was already recorded, so nothing was added.';
   }
 
   function handleSubmit(body: RecurringCreateBody | RecurringPatchBody, reset: () => void) {
@@ -143,6 +154,12 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
         // The dialog's rows come from each action's answer, so it does not wait for the page behind to reload: its
         // row actions ignore clicks while one is pending.
         onChanged={() => void onChanged()}
+      />
+
+      <RecordAmountDialog
+        target={recording}
+        onRecord={(amount) => recordEntered(recording!.ruleId, amount)}
+        onClose={() => setRecording(null)}
       />
 
       <ConfirmDialog
@@ -273,7 +290,19 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
                                 label: 'Record',
                                 icon: CircleCheck,
                                 disabled: pending,
-                                onSelect: () => void run(() => apiSend('POST', `/api/recurring/${rule.id}/record`)),
+                                onSelect: () => {
+                                  if (!rule.variableAmount) {
+                                    void run(() => apiSend('POST', `/api/recurring/${rule.id}/record`));
+                                    return;
+                                  }
+                                  setRecording({
+                                    ruleId: rule.id,
+                                    name: rule.name,
+                                    day: rule.nextDate!,
+                                    amount: rule.amount,
+                                    currency: account?.currencyCode ?? 'USD',
+                                  });
+                                },
                               }
                             : { label: 'Edit', icon: Pencil, onSelect: () => setEditing(rule) }
                         }
@@ -348,6 +377,7 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
                   flow={rule.type === 'income' ? 'in' : 'out'}
                   fit={AMOUNT_BOX}
                 />
+                {rule.variableAmount && <span className="block text-caption text-muted-foreground">Estimated</span>}
               </TableCell>
             </TableRow>
           );

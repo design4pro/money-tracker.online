@@ -178,6 +178,7 @@ function RecurringBody({
                       <span className="sr-only">amount unknown</span>
                     </>
                   )}
+                  {rule.variableAmount && <span className="block text-caption text-muted-foreground">Estimated</span>}
                 </TableCell>
               </TableRow>
             );

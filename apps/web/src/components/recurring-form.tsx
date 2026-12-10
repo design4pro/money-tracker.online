@@ -54,12 +54,15 @@ function paymentTotal({ startDate, unit, interval = 1, endDate }: Partial<Recurr
   return startDate && endDate ? occurrenceCount({ startDate, unit: unit ?? 'month', interval }, endDate) : null;
 }
 
+const CHECKBOX_LABEL = 'flex items-center gap-2 self-end pb-2 text-sm pointer-coarse:min-h-11 pointer-coarse:pb-0';
+
 /** The body of `POST /api/recurring` as the form sends it. */
 export type RecurringCreateBody = Pick<
   RecurringPaymentDto,
   | 'name'
   | 'kind'
   | 'amount'
+  | 'variableAmount'
   | 'endDate'
   | 'autoRecord'
   | 'accountId'
@@ -71,7 +74,10 @@ export type RecurringCreateBody = Pick<
 >;
 
 /** The body of `PATCH /api/recurring/:id`: the fields of a rule that can change. */
-export type RecurringPatchBody = Pick<RecurringCreateBody, 'name' | 'kind' | 'amount' | 'endDate' | 'autoRecord'>;
+export type RecurringPatchBody = Pick<
+  RecurringCreateBody,
+  'name' | 'kind' | 'amount' | 'variableAmount' | 'endDate' | 'autoRecord'
+>;
 
 interface Props {
   /** The rule being edited; without one the form creates a rule. */
@@ -106,13 +112,23 @@ export function RecurringForm({
   const initialKind = values.kind ?? DEFAULT_RECURRING_KIND;
   const storedTotal = rule ? rule.occurrenceTotal : paymentTotal(values);
 
-  // The kind decides which fields show; the number of payments can be too large to turn into a date. Both start over
-  // when the form moves to another rule.
+  // The kind decides which fields show; the number of payments can be too large to turn into a date; a varying amount
+  // and auto-record exclude each other. All start over when the form moves to another rule.
   const formKey = rule?.id ?? 'new';
-  const blank = { formKey, kind: initialKind, tooMany: false };
+  const blank = {
+    formKey,
+    kind: initialKind,
+    tooMany: false,
+    varies: values.variableAmount ?? false,
+    auto: values.autoRecord ?? false,
+  };
   const [state, setState] = useState(blank);
   if (state.formKey !== formKey) setState(blank);
   const installment = state.kind === 'installment';
+  // A subscription has a fixed price, so only the other kinds can have a varying amount.
+  const variableAmount = state.kind !== 'subscription' && state.varies;
+  // Each box is disabled while the other is ticked. A stored rule with both stays editable, so one can be unticked.
+  const exclusive = variableAmount !== state.auto;
   const refusal = installment && error ? paymentsRefusal(error) : null;
   const paymentsError = state.tooMany ? 'Too many payments for this schedule.' : refusal;
   // A payment linked to the rule can sit after its end date, so the paid count alone could exceed the stored number.
@@ -157,8 +173,9 @@ export function RecurringForm({
       name: text('name'),
       kind: text('kind') as RecurringKind,
       amount: text('amount'),
+      variableAmount,
       endDate,
-      autoRecord: data.get('autoRecord') === 'on',
+      autoRecord: state.auto,
     };
     onSubmit(
       rule
@@ -202,7 +219,7 @@ export function RecurringForm({
             />
           </Field>
           <Field>
-            <FieldLabel htmlFor={`${id}-amount`}>Payment amount</FieldLabel>
+            <FieldLabel htmlFor={`${id}-amount`}>{variableAmount ? 'Estimated amount' : 'Payment amount'}</FieldLabel>
             <Input id={`${id}-amount`} name="amount" inputMode="decimal" required defaultValue={values.amount ?? ''} />
           </Field>
           <Field>
@@ -312,10 +329,31 @@ export function RecurringForm({
               </NativeSelect>
             </Field>
           )}
-          <label className="flex items-center gap-2 self-end pb-2 text-sm pointer-coarse:min-h-11 pointer-coarse:pb-0">
-            <Checkbox name="autoRecord" defaultChecked={values.autoRecord ?? false} />
+          {state.kind !== 'subscription' && (
+            <label className={CHECKBOX_LABEL}>
+              <Checkbox
+                checked={state.varies}
+                disabled={exclusive && state.auto}
+                aria-describedby={exclusive ? `${id}-exclusive` : undefined}
+                onCheckedChange={(checked) => setState({ ...state, varies: checked === true })}
+              />
+              Amount varies
+            </label>
+          )}
+          <label className={CHECKBOX_LABEL}>
+            <Checkbox
+              checked={state.auto}
+              disabled={exclusive && variableAmount}
+              aria-describedby={exclusive ? `${id}-exclusive` : undefined}
+              onCheckedChange={(checked) => setState({ ...state, auto: checked === true })}
+            />
             Record automatically when due
           </label>
+          {exclusive && state.kind !== 'subscription' && (
+            <p id={`${id}-exclusive`} className="self-end pb-2 text-sm text-muted-foreground">
+              A varying amount cannot be recorded automatically.
+            </p>
+          )}
           <div className="flex items-end gap-2">
             <Button type="submit" variant="outline" disabled={pending}>
               {rule ? 'Save payment' : 'Add payment'}

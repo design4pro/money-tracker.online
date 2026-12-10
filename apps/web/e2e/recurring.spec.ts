@@ -484,3 +484,32 @@ test('an installment is added by its number of payments, which cannot drop below
   await expect(payments).toHaveValue('12');
   await expect(payments).toHaveAttribute('min', '2');
 });
+
+test('a variable bill is recorded at the amount typed over its estimate', async ({ page }) => {
+  await seed(page, false);
+  await openRecurring(page);
+  await page.getByLabel('Payment name').fill('Power');
+  await page.getByLabel('Kind').selectOption('Bill');
+  await page.getByRole('checkbox', { name: 'Amount varies' }).check();
+  await expect(page.getByRole('checkbox', { name: 'Record automatically when due' })).toBeDisabled();
+  await page.getByLabel('Estimated amount').fill('40');
+  await page.getByLabel('First payment date').fill('2026-01-31');
+  await page.getByRole('button', { name: 'Add payment' }).click();
+  const row = page.getByRole('table', { name: 'Recurring payments' }).getByRole('row', { name: /^Power/ });
+  await expect(row).toContainText('31 Jan 2026');
+  await expect(
+    page.getByRole('table', { name: 'Upcoming recurring payments' }).getByRole('row', { name: /Power/ }).first(),
+  ).toContainText('Estimated');
+
+  await page.getByRole('button', { name: 'Record recurring payment Power' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Record Power' });
+  const amount = dialog.getByRole('textbox', { name: 'Amount (USD)' });
+  await expect(amount).toHaveValue('40');
+  await amount.fill('55.20');
+  await dialog.getByRole('button', { name: 'Record payment' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText('28 Feb 2026');
+
+  await navigateTo(page, 'Transactions');
+  await expect(page.getByRole('row', { name: /Power/ })).toContainText('55.20');
+});

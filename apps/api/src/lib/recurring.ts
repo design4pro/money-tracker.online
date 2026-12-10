@@ -205,13 +205,14 @@ export async function unmatchOccurrence(env: Bindings, userId: string, ruleId: s
  * Stops at `limit` occurrences, at `through` (a day, inclusive) or when the rule ends. Must run inside the user's
  * ledger writer. An occurrence that is already recorded (a run that died after the insert) is not recorded twice:
  * the unique index on the transaction rejects it and the rule just moves on. A given `amount` replaces the rule's on
- * what is recorded. Returns how many were recorded.
+ * what is recorded; it was entered for that one occurrence, so if that is already recorded the run ends there. With
+ * `auto` it stops unless the rule, as it stands now, is one to record automatically. Returns how many were recorded.
  */
 export async function recordOccurrences(
   env: Bindings,
   userId: string,
   ruleId: string,
-  opts: { limit: number; through?: string; amount?: string },
+  opts: { limit: number; through?: string; amount?: string; auto?: boolean },
 ): Promise<number> {
   const db = getDb(env.DB);
   let recorded = 0;
@@ -222,17 +223,21 @@ export async function recordOccurrences(
       .where(and(eq(schema.recurringPayments.id, ruleId), eq(schema.recurringPayments.userId, userId)));
     const date = rule?.nextDate;
     if (!rule || !date || (opts.through && date > opts.through)) break;
+    if (opts.auto && (!rule.autoRecord || rule.variableAmount || rule.status !== 'active')) break;
 
+    let alreadyRecorded = false;
     try {
-      await createOccurrenceTransaction(env, rule, date, { amount: opts.amount });
+      await createOccurrenceTransaction(env, rule, date, { amount: opts.amount, acceptsRefAmount: false });
       recorded += 1;
     } catch (error) {
       if (!isDuplicate(error)) throw error;
+      alreadyRecorded = true;
     }
     await db
       .update(schema.recurringPayments)
       .set({ nextDate: advance(rule, date) })
       .where(eq(schema.recurringPayments.id, rule.id));
+    if (alreadyRecorded && opts.amount) break;
   }
   return recorded;
 }
@@ -472,6 +477,7 @@ export async function recordDueRecurring(env: Bindings, today: string): Promise<
       recorded += await env.LEDGER.getByName(rule.userId).recordRecurring(rule.id, {
         limit: MAX_CATCH_UP,
         through: today,
+        auto: true,
       });
     } catch (error) {
       // One broken rule (for example a deleted-account edge) must not stop the others; it is retried tomorrow.
