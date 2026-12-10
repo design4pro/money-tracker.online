@@ -70,14 +70,26 @@ describe('the analytics measurement', () => {
 
     const figures = await measureEndpoints(client, ENDPOINTS, { years: SMALL.years, runs: 1 });
 
-    expect(figures.map(({ endpoint, range }) => [endpoint, range])).toEqual([
-      ['overview', '12 months'],
-      ['overview', 'all time'],
-      ['spending-by-category (month)', '12 months'],
-      ['spending-by-category (month)', 'all time'],
-      ['pivot (tags by month)', '12 months'],
-      ['pivot (tags by month)', 'all time'],
-    ]);
+    const names = [
+      'overview',
+      'spending-by-category (month)',
+      'spending-by-category (range)',
+      'cash flow (by month)',
+      'money flow',
+      'net worth history (by month)',
+      'pivot (tags by month)',
+    ];
+    expect(figures.map(({ endpoint, range }) => [endpoint, range])).toEqual(
+      names.flatMap((name) => [
+        [name, '12 months'],
+        [name, 'all time'],
+      ]),
+    );
+    // A longer range costs more rows, never more queries.
+    for (const name of names) {
+      const [short, long] = figures.filter((figure) => figure.endpoint === name);
+      expect(long!.queries, name).toBe(short!.queries);
+    }
     const [year, all] = figures;
     // The overview takes at most 24 months, so that is what "all time" can ask it for.
     expect(year!.path).toMatch(/months=12$/);
@@ -85,7 +97,6 @@ describe('the analytics measurement', () => {
     // 120 rows a year: the longer range reads more of them with the same queries.
     expect(year!.rowsRead).toBeGreaterThan(120);
     expect(all!.rowsRead).toBeGreaterThan(year!.rowsRead + 100);
-    expect(all!.queries).toBe(year!.queries);
     for (const figure of figures) expect(figure.wallMs).toBeGreaterThan(0);
   });
 

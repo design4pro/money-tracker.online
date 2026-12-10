@@ -26,6 +26,23 @@ export const ENDPOINTS: Endpoint[] = [
     note: 'takes one month (compared with the one before), so both ranges send the same request.',
   },
   {
+    name: 'spending-by-category (range)',
+    path: (r) => `/analytics/spending-by-category?from=${r.from}&to=${r.to}`,
+  },
+  {
+    name: 'cash flow (by month)',
+    path: (r) => `/analytics/cash-flow?from=${r.from}&to=${r.to}&granularity=month`,
+  },
+  {
+    name: 'money flow',
+    path: (r) => `/analytics/money-flow?from=${r.from}&to=${r.to}`,
+  },
+  {
+    name: 'net worth history (by month)',
+    path: (r) => `/analytics/net-worth-history?from=${r.from}&to=${r.to}&granularity=month`,
+    note: 'a point is a running balance, so it reads the balance history from its start whatever the range.',
+  },
+  {
     name: 'pivot (tags by month)',
     path: (r) => `/analytics/pivot?from=${r.from}&to=${r.to}&granularity=month&rows=tag&measure=expense`,
   },
