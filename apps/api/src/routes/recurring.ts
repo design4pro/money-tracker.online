@@ -17,11 +17,16 @@ import { getDb } from '../lib/db';
 import { assertOwnCategory } from '../lib/ownership';
 import { parseRecordBody } from '../lib/record-body';
 import { assertKnownCurrency, variableAmountConflict } from '../lib/recurring';
+import { acceptCandidate, dismissCandidate, loadRecurringCandidates } from '../lib/recurring-candidates';
 import { toRecurringDtos } from '../lib/recurring-dto';
 import { moneyString, validate } from '../lib/validation';
 
 /** Longest step a rule may take, so a typo cannot push the next date out of range. */
 const MAX_INTERVAL = 366;
+
+/** A candidate's signature as the list gave it: it holds a whole transaction note. */
+const candidateSignature = z.string().min(1).max(10_000);
+const dismissBody = z.object({ signature: candidateSignature });
 
 const day = z.string().refine(isValidDay, 'must be a real date as YYYY-MM-DD');
 const positiveMoney = moneyString.refine((v) => Big(v).gt(0), 'must be greater than zero');
@@ -43,6 +48,8 @@ const createBody = z
     startDate: day,
     endDate: day.nullish(),
     autoRecord: z.boolean().default(false),
+    /** Set when the rule is made from a suggestion, which is then not offered again. */
+    candidateSignature: candidateSignature.optional(),
   })
   .refine((b) => !b.endDate || b.endDate >= b.startDate, { message: 'endDate must not be before startDate' })
   .refine((b) => b.kind !== 'installment' || b.endDate, { message: INSTALLMENT_NEEDS_END_DATE, path: ['endDate'] })
@@ -87,10 +94,19 @@ export const recurringRoute = new Hono<AppEnv>()
       .orderBy(sql`${t.nextDate} IS NULL`, asc(t.nextDate), asc(t.name), asc(t.id));
     return c.json(await toRecurringDtos(db, c.get('userId'), c.get('isDemo'), rows));
   })
+  /** Suggested recurring payments, found in the transaction history on each request. */
+  .get('/recurring/candidates', async (c) => {
+    const today = new Date().toISOString().slice(0, 10);
+    return c.json(await loadRecurringCandidates(getDb(c.env.DB), c.get('userId'), today));
+  })
+  .post('/recurring/candidates/dismiss', validate('json', dismissBody), async (c) => {
+    await dismissCandidate(getDb(c.env.DB), c.get('userId'), c.req.valid('json').signature);
+    return c.body(null, 204);
+  })
   .post('/recurring', validate('json', createBody), async (c) => {
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
-    const body = c.req.valid('json');
+    const { candidateSignature, ...body } = c.req.valid('json');
     const [account] = await db
       .select({ id: schema.accounts.id })
       .from(schema.accounts)
@@ -99,10 +115,14 @@ export const recurringRoute = new Hono<AppEnv>()
     await assertOwnCategory(db, userId, body.categoryId);
     await assertKnownCurrency(db, body.currencyCode);
 
-    const [row] = await db
+    const insert = db
       .insert(schema.recurringPayments)
       .values({ ...body, userId, nextDate: body.startDate })
       .returning();
+    // One batch, so a suggestion is resolved exactly when its rule exists.
+    const [row] = candidateSignature
+      ? (await db.batch([insert, acceptCandidate(db, userId, candidateSignature)]))[0]
+      : await insert;
     const [dto] = await toRecurringDtos(db, userId, c.get('isDemo'), [row!]);
     return c.json(dto!, 201);
   })
