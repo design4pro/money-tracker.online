@@ -48,7 +48,7 @@ const createBody = z
     startDate: day,
     endDate: day.nullish(),
     autoRecord: z.boolean().default(false),
-    /** Set when the rule is made from a suggestion, which is then not offered again. */
+    /** Set when the rule is made from a candidate, which is then not offered again. */
     candidateSignature: candidateSignature.optional(),
   })
   .refine((b) => !b.endDate || b.endDate >= b.startDate, { message: 'endDate must not be before startDate' })
@@ -119,7 +119,7 @@ export const recurringRoute = new Hono<AppEnv>()
       .insert(schema.recurringPayments)
       .values({ ...body, userId, nextDate: body.startDate })
       .returning();
-    // One batch, so a suggestion is resolved exactly when its rule exists.
+    // One batch, so a candidate is accepted exactly when its rule exists.
     const [row] = candidateSignature
       ? (await db.batch([insert, acceptCandidate(db, userId, candidateSignature)]))[0]
       : await insert;
