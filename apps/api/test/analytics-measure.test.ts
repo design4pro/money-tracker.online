@@ -75,6 +75,8 @@ describe('the analytics measurement', () => {
       ['overview', 'all time'],
       ['spending-by-category (month)', '12 months'],
       ['spending-by-category (month)', 'all time'],
+      ['pivot (tags by month)', '12 months'],
+      ['pivot (tags by month)', 'all time'],
     ]);
     const [year, all] = figures;
     // The overview takes at most 24 months, so that is what "all time" can ask it for.

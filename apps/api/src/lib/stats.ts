@@ -108,7 +108,7 @@ export async function countedTransactions(
 
   const result: CountedRow[] = [];
   const splitRows = new Map<string, (typeof rows)[number][]>();
-  const shared = ({ time, type, payeeId, tagIds }: (typeof rows)[number]) => ({
+  const transactionFields = ({ time, type, payeeId, tagIds }: (typeof rows)[number]) => ({
     time,
     type,
     payeeId,
@@ -116,7 +116,7 @@ export async function countedTransactions(
   });
   for (const row of rows) {
     if (row.isSplit === null) {
-      result.push({ ...shared(row), categoryId: row.categoryId, refAmount: row.refAmount });
+      result.push({ ...transactionFields(row), categoryId: row.categoryId, refAmount: row.refAmount });
     } else {
       splitRows.set(row.id, [...(splitRows.get(row.id) ?? []), row]);
     }
@@ -126,7 +126,9 @@ export async function countedTransactions(
     const first = ordered[0]!;
     const parts = ordered.map((row) => ({ categoryId: row.splitCategoryId, amount: row.splitAmount! }));
     const shares = allocateRefAmount(first.refAmount, first.amount, parts);
-    parts.forEach((part, i) => result.push({ ...shared(first), categoryId: part.categoryId, refAmount: shares[i]! }));
+    parts.forEach((part, i) =>
+      result.push({ ...transactionFields(first), categoryId: part.categoryId, refAmount: shares[i]! }),
+    );
   }
   return result;
 }
