@@ -92,28 +92,32 @@ interface FormProps {
  * for as the dialog opens, so it holds for an occurrence that has only just become the next one.
  */
 function ConvertedAmountForm({ target, onRecord }: FormProps) {
-  const { ruleId, day } = target;
+  const { ruleId, day, currency } = target;
   const [preview, setPreview] = useState<{ amount: string; note?: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
+      const unloaded = 'The converted amount could not be loaded. Enter the amount.';
       let loaded;
       try {
         // The newest occurrence before the day after is the one on `day`.
         const path = `/api/recurring/${ruleId}/occurrences?before=${addDays(day, 1)}&limit=1`;
         const { items } = await apiGet<OccurrencePageDto>(path);
         const occurrence = items.find((item) => item.day === day);
-        if (occurrence?.expected) {
+        if (occurrence?.expected?.currencyCode === currency) {
           loaded = { amount: occurrence.expected.amount, note: `Converted at the rate of ${formatDate(day)}.` };
         } else if (occurrence?.payment) {
           // Paid since the list was read: there is nothing to preview, and recording says so.
           loaded = { amount: '' };
+        } else if (occurrence?.expected) {
+          // In another currency than the one the field is in, so it cannot fill it.
+          loaded = { amount: '', note: unloaded };
         } else {
           loaded = { amount: '', note: `No exchange rate is stored for ${formatDate(day)}. Enter the amount.` };
         }
       } catch {
-        loaded = { amount: '', note: 'The converted amount could not be loaded. Enter the amount.' };
+        loaded = { amount: '', note: unloaded };
       }
       if (!cancelled) setPreview(loaded);
     }
@@ -121,7 +125,7 @@ function ConvertedAmountForm({ target, onRecord }: FormProps) {
     return () => {
       cancelled = true;
     };
-  }, [ruleId, day]);
+  }, [ruleId, day, currency]);
 
   if (!preview) {
     return (

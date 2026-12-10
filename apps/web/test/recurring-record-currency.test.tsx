@@ -171,6 +171,16 @@ describe('the record dialog of a rule in another currency', () => {
     expect(await amountField()).toHaveValue('158.40');
   });
 
+  it('starts empty when the expected amount is not in the account’s currency', async () => {
+    stubApi([due('2026-02-01', { amount: '40', currencyCode: 'USD' })]);
+    renderPanel();
+    await fromRulesTable();
+
+    const field = await amountField();
+    expect(field).toHaveValue('');
+    expect(field).toHaveAccessibleDescription('The converted amount could not be loaded. Enter the amount.');
+  });
+
   it('does not blame a missing rate when the occurrence has been paid meanwhile', async () => {
     stubApi([paid]);
     renderPanel();
