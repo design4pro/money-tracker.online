@@ -8,6 +8,7 @@ import {
   trackerFigures,
   trackerMemberRows,
   type RecurrenceUnit,
+  type RecurringKind,
   type TrackerMember,
 } from '@mt/shared';
 
@@ -134,12 +135,19 @@ interface Rule {
   startDate: string;
   autoRecord: boolean;
   paymentType: string;
+  kind: RecurringKind;
+  /** Null means the account's currency. */
+  currencyCode: string | null;
+  /** The amount is an estimate: each payment has its own. */
+  variableAmount: boolean;
+  endDate: string | null;
 }
 
 /**
  * The sample ledger as a restore document (the `ParsedBackup` that `restoreStatements` applies): base USD, accounts in
  * USD, PLN and EUR, 36 months of transactions with transfers, splits, planned and excluded rows, a budget, goals,
- * recurring payments and preferences. Pure apart from `newId` and `convert`: amounts are decimal strings built with
+ * recurring payments (among them a variable bill, an installment and one in euros), a monthly internet bill that no
+ * recurring payment covers, so it is suggested as one, and preferences. Pure apart from `newId` and `convert`: amounts are decimal strings built with
  * big.js and every date is relative to `today`.
  */
 export async function buildSampleBackup(options: SampleDataOptions): Promise<ParsedBackup> {
@@ -172,6 +180,7 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     dayOfMonth: number,
     autoRecord: boolean,
     paymentType: string,
+    extra: Partial<Pick<Rule, 'kind' | 'currencyCode' | 'variableAmount' | 'startDate' | 'endDate'>> = {},
   ): Rule => ({
     id: '',
     occurrences: [],
@@ -186,6 +195,11 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     startDate: `${firstDay.slice(0, 8)}${pad(dayOfMonth)}`,
     autoRecord,
     paymentType,
+    kind: 'subscription',
+    currencyCode: null,
+    variableAmount: false,
+    endDate: null,
+    ...extra,
   });
   const price = async (currencyCode: string, amount: string, day: string): Promise<string> => {
     const value = await convert({ currencyCode, amount, time: noon(day) });
@@ -244,6 +258,7 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     ['Local Bazaar', []],
     ['Pharmacy Plus', []],
     ['Roadside Insure', []],
+    ['SkyVault', []],
   ];
   for (const [name, aliases] of payees) {
     const id = newId();
@@ -385,7 +400,31 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
   };
 
   // Recurring payments: each occurrence up to today is recorded in its month, the rule waits on the next one.
+  const electricity = rule(
+    'Electricity',
+    checking,
+    'Utilities',
+    'Bright Energy',
+    'expense',
+    '100.00',
+    'month',
+    12,
+    false,
+    'bankTransfer',
+    { kind: 'bill', variableAmount: true },
+  );
+  // Twelve monthly payments, the first one eight months back.
+  const phoneStart = addMonths(`${today.slice(0, 8)}24`, -8);
   const rules: Rule[] = [
+    electricity,
+    rule('New phone', checking, 'Shopping', 'Pixel Store', 'expense', '45.00', 'month', 24, false, 'debitCard', {
+      kind: 'installment',
+      startDate: phoneStart,
+      endDate: addMonths(phoneStart, 11),
+    }),
+    rule('Cloud storage', checking, 'Subscriptions', 'SkyVault', 'expense', '9.99', 'month', 22, false, 'debitCard', {
+      currencyCode: 'EUR',
+    }),
     rule('Salary', checking, 'Salary', 'Northwind Ltd', 'income', '4600.00', 'month', 1, true, 'bankTransfer'),
     rule('Rent', checking, 'Rent', 'Maple Street Estates', 'expense', '1450.00', 'month', 3, true, 'bankTransfer'),
     rule('Gym', checking, 'Health', 'FitClub', 'expense', '39.00', 'month', 15, false, 'debitCard'),
@@ -407,7 +446,7 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     r.id = newId();
     for (let day: string | null = r.startDate; day && day <= today;) {
       r.occurrences.push(day);
-      r.nextDate = nextOccurrenceAfter({ startDate: r.startDate, unit: r.unit, interval: 1 }, day, null);
+      r.nextDate = nextOccurrenceAfter({ startDate: r.startDate, unit: r.unit, interval: 1 }, day, r.endDate);
       day = r.nextDate;
     }
     add('recurringPayments', {
@@ -416,12 +455,15 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
       accountId: r.account.id,
       categoryId: cat(r.category),
       type: r.type,
+      kind: r.kind,
       amount: r.amount,
+      currencyCode: r.currencyCode,
+      variableAmount: r.variableAmount,
       note: null,
       unit: r.unit,
       interval: 1,
       startDate: r.startDate,
-      endDate: null,
+      endDate: r.endDate,
       nextDate: r.nextDate,
       autoRecord: r.autoRecord,
       status: 'active',
@@ -438,12 +480,14 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     const reached = (d: number) => d <= last;
     const randomDay = () => dayIn(rng.int(1, last));
 
-    for (const r of rules) {
+    // A variable rule's payments are written with their own amounts below.
+    for (const r of rules.filter((x) => !x.variableAmount)) {
       for (const day of r.occurrences.filter((d) => d.startsWith(first.slice(0, 7)))) {
         await post({
           account: r.account,
           type: r.type,
-          amount: r.amount,
+          // A rule in another currency is only paid from a base currency account, so its price is the account's amount.
+          amount: r.currencyCode ? await price(r.currencyCode, r.amount, day) : r.amount,
           day,
           category: r.category,
           payee: r.payee,
@@ -456,9 +500,15 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
 
     if (reached(12))
       await spend(checking, dayIn(12), 'Utilities', 'Bright Energy', rng.int(7000, 13000), {
+        note: electricity.name,
+        paymentType: electricity.paymentType,
+        recurring: { id: electricity.id, date: dayIn(12) },
+      });
+    if (reached(18))
+      await spend(checking, dayIn(18), 'Utilities', 'FiberNet', 4900, {
+        note: 'FiberNet internet',
         paymentType: 'bankTransfer',
       });
-    if (reached(18)) await spend(checking, dayIn(18), 'Utilities', 'FiberNet', 4900, { paymentType: 'bankTransfer' });
     for (let i = rng.int(6, 8); i > 0; i -= 1) {
       await spend(
         checking,

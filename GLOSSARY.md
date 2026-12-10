@@ -209,7 +209,9 @@ _Avoid_: Period transaction
 **Record (an occurrence)**:
 To create the transaction an occurrence asks for, on the occurrence's day and at the recurring payment's amount, or at
 an amount the user enters in the account's currency: the next occurrence, by hand or automatically once it is due, or
-an earlier one that is not paid, by hand. An entered amount changes that transaction only, not the recurring payment.
+an earlier one that is not paid, by hand. The amount of a recurring payment in another currency than its account's is
+converted into the account's currency at the rate of the occurrence's day; without a rate, only an entered amount can be
+recorded. An entered amount changes that transaction only, not the recurring payment.
 
 **Match (a transaction to an occurrence)**:
 To make an existing real transaction of the recurring payment's type the payment of the next occurrence or of an
