@@ -1,15 +1,12 @@
 import { z } from 'zod';
 
 import { MONTH_PATTERN } from './budgets';
-import { reportBucketCount, type ReportRange } from './report-range';
+import { reportRangeProblem, SPENDING_BY_CATEGORY_CAP, type ReportRange } from './report-range';
 
 const currentMonth = () => new Date().toISOString().slice(0, 7);
 
 const monthText = z.string().regex(MONTH_PATTERN, 'must be YYYY-MM');
 const month = monthText.default(currentMonth);
-
-/** The most calendar years a range may touch: the longest range any report takes (500 buckets by year). */
-const MAX_RANGE_YEARS = 500;
 
 /** One month (the current one by default), or the days of a report range from `from` to `to`. */
 export const spendingByCategoryQuery = z
@@ -25,8 +22,8 @@ export const spendingByCategoryQuery = z
     if (from === undefined) return refuse('from', 'from is required with to');
     if (to === undefined) return refuse('to', 'to is required with from');
     if (from > to) return refuse('from', 'from must not be after to');
-    if (reportBucketCount({ from, to }, 'year') > MAX_RANGE_YEARS) {
-      return refuse('to', `the range must not cover more than ${MAX_RANGE_YEARS} calendar years`);
+    if (reportRangeProblem({ from, to }, 'year', SPENDING_BY_CATEGORY_CAP)) {
+      return refuse('to', `the range must not cover more than ${SPENDING_BY_CATEGORY_CAP.maxBuckets} calendar years`);
     }
     return { from, to };
   });
