@@ -78,9 +78,9 @@ describe('GET /analytics/net-worth-history', () => {
       granularity: 'month',
       currencyCode: 'USD',
       points: [
-        { date: '2026-01-31', netWorth: '150' },
-        { date: '2026-02-28', netWorth: '119.9' },
-        { date: '2026-03-20', netWorth: '225' },
+        { date: '2026-01-31', netWorth: '150', assets: '150', liabilities: '0', byCategory: { general: '150' } },
+        { date: '2026-02-28', netWorth: '119.9', assets: '119.9', liabilities: '0', byCategory: { general: '119.9' } },
+        { date: '2026-03-20', netWorth: '225', assets: '225', liabilities: '0', byCategory: { general: '225' } },
       ],
       change: '75',
       changePercent: 50,
@@ -106,6 +106,84 @@ describe('GET /analytics/net-worth-history', () => {
     }
     const overview = (await alice.json<OverviewDto>('/api/analytics/overview')).body;
     expect(body.points.at(-1)!.netWorth).toBe(overview.netWorth);
+  });
+
+  it('splits each point into assets, liabilities and account categories, a loan always a liability', async () => {
+    await createAccount({ category: 'current-account', initialBalance: '100.10', refInitialBalance: '100.10' });
+    const second = await createAccount({ name: 'Joint', category: 'current-account' });
+    const card = await createAccount({
+      name: 'Card',
+      category: 'credit-card',
+      initialBalance: '0',
+      refInitialBalance: '0',
+    });
+    const loan = await createAccount({
+      name: 'Loan',
+      category: 'loan',
+      initialBalance: '-500',
+      refInitialBalance: '-500',
+    });
+    await spend(second.id, '130', '2026-02-10');
+    await spend(card.id, '0.20', '2026-03-10');
+    // Paid off past zero: a loan stays on the liability side.
+    await earn(loan.id, '520', '2026-03-10');
+
+    expect((await netWorthHistory(Q1)).points).toEqual([
+      {
+        date: '2026-01-31',
+        netWorth: '-299.9',
+        assets: '200.1',
+        liabilities: '-500',
+        byCategory: { 'current-account': '200.1', 'credit-card': '0', loan: '-500' },
+      },
+      {
+        date: '2026-02-28',
+        netWorth: '-429.9',
+        assets: '100.1',
+        liabilities: '-530',
+        byCategory: { 'current-account': '70.1', 'credit-card': '0', loan: '-500' },
+      },
+      {
+        date: '2026-03-31',
+        netWorth: '89.9',
+        assets: '100.1',
+        liabilities: '-10.2',
+        byCategory: { 'current-account': '70.1', 'credit-card': '-0.2', loan: '20' },
+      },
+    ]);
+  });
+
+  it('moves an overdrawn account to the liabilities on the day it goes below 0', async () => {
+    const { id } = await createAccount();
+    await spend(id, '100', '2026-03-09');
+    await spend(id, '0.01', '2026-03-10');
+    const sides = async (day: string) => {
+      const [point] = (await netWorthHistory(`from=${day}&to=${day}&granularity=week`)).points;
+      return [point!.assets, point!.liabilities, point!.netWorth];
+    };
+
+    expect(await sides('2026-03-08')).toEqual(['100', '0', '100']);
+    expect(await sides('2026-03-09')).toEqual(['0', '0', '0']);
+    expect(await sides('2026-03-10')).toEqual(['0', '-0.01', '-0.01']);
+  });
+
+  it('splits on own funds, so the credit-limit setting applies first', async () => {
+    await createAccount({
+      category: 'credit-card',
+      initialBalance: '700',
+      refInitialBalance: '700',
+      creditLimit: '1000',
+    });
+    const today = `from=${dayOffset(0)}&to=${dayOffset(0)}&granularity=week`;
+    expect((await netWorthHistory(today)).points).toEqual([
+      { date: dayOffset(0), netWorth: '700', assets: '700', liabilities: '0', byCategory: { 'credit-card': '700' } },
+    ]);
+
+    await alice.json('/api/settings', { method: 'PATCH', body: { includeCreditLimitInStats: true } });
+
+    expect((await netWorthHistory(today)).points).toEqual([
+      { date: dayOffset(0), netWorth: '-300', assets: '0', liabilities: '-300', byCategory: { 'credit-card': '-300' } },
+    ]);
   });
 
   it('counts an account from the day it was created', async () => {
@@ -174,7 +252,9 @@ describe('GET /analytics/net-worth-history', () => {
     expect(transfer.status).toBe(201);
 
     // 100 + 60, less 12, 20 and 3; the transfer moves 8 between two counted accounts.
-    expect(await values('from=2026-01-01&to=2026-01-31&granularity=month')).toEqual(['125']);
+    expect((await netWorthHistory('from=2026-01-01&to=2026-01-31&granularity=month')).points).toEqual([
+      { date: '2026-01-31', netWorth: '125', assets: '125', liabilities: '0', byCategory: { general: '125' } },
+    ]);
   });
 
   it('has no percentage when the first point is 0', async () => {
@@ -191,7 +271,15 @@ describe('GET /analytics/net-worth-history', () => {
 
     const body = await netWorthHistory(Q1, bob);
 
-    expect(body.points.map((p) => p.netWorth)).toEqual(['0', '0', '0']);
+    expect(body.points).toEqual(
+      ['2026-01-31', '2026-02-28', '2026-03-31'].map((date) => ({
+        date,
+        netWorth: '0',
+        assets: '0',
+        liabilities: '0',
+        byCategory: {},
+      })),
+    );
     expect(body).toMatchObject({ change: '0', changePercent: null });
   });
 
