@@ -37,6 +37,10 @@ parent per root with its children, split shares on category rows and whole trans
 transaction counted under each of its tags, residual rows, empty rows left out, largest total first) follow
 `packages/backend/src/services/stats/get-pivot/`.
 
+The pivot table's views (`apps/web/src/lib/pivot-report.ts`: sorting with subcategories kept under their parent, a
+heatmap measured against the largest top-level row of each column, the change against the previous column) follow
+`packages/frontend/src/pages/analytics/subpages/pivot-report/composables/pivot-derivations.ts`.
+
 The Analytics range presets (`apps/web/src/lib/report-range.ts`: last 3, 6 and 12 months as whole months ending with
 the current one, this year to today, the previous year, all time from the first day with figures) follow
 `packages/frontend/src/pages/analytics/subpages/cash-flow/components/period-selector.vue`.

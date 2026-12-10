@@ -307,6 +307,8 @@ Chart colours are Kumo's chart palettes (https://kumo-ui.com/charts/colors/). Pi
 - **Sequential** `chart-seq-1` to `chart-seq-5`, from low to high. Use it for heatmaps such as spending by day.
   - Light: `#E1EAF4 → #8EBCF6 → #4290F0 → #0E58B4 → #03254F`.
   - Dark: `#03254F → #0E58B4 → #4290F0 → #A6BFDD → #E1EAF4`, so high values are bright on a dark card.
+  - Text on a step takes its `text-on-seq-1` to `text-on-seq-5` token: near-black (`#0A0A0A`) on steps 1 to 3 and white on 4 and 5 in light mode; white on 1 and 2 and near-black on 3 to 5 in dark mode. `tokens.test.ts` holds each to 4.5:1.
+  - **Pivot heatmap** (Analytics, Reports tab, off until asked for): each figure's cell takes a step by its size against the largest top-level row of its column, in fifths; zero stays unshaded, and so does the totals row. The figure stays printed, and a focused link in a shaded cell gets the card colour behind it. Hidden amounts remove the shading, since it tells the sizes apart.
 - **Contrast:**
   - In dark mode every categorical and semantic colour reaches 3:1 on `base`.
   - In light mode four values are below 3:1 on white, on purpose: `chart-2` `#F5B647` (1.8:1), `chart-5` `#50C3B6` (2.1:1), `chart-other` and `chart-disabled` `#CBCBCB` (1.6:1) and `chart-neutral` `#B9D6FF` (1.5:1). A chart whose marks have no text twin (the Recurring strip) uses none of them.
@@ -601,7 +603,7 @@ A page that can filter its list has an outline "Filters" button with a count bad
   - The choice is saved in `mt_sidebar` (`ha`), so the server renders the masked state on first paint.
 - **Marketing site:** sample amounts use the same format ("−EUR 48.20", "+EUR 3,200.00"), in Inter with tabular figures. The hero's sample card is only as tall as its rows and sits centred beside the text at 768px and wider.
 
-**The Whole Mask Rule.** A hidden amount hides its figure, sign, currency and colour together. Masking happens only in `Money` (and in transfer names), so an amount printed any other way would leak. `test/amount-output.test.ts` keeps `formatMoney` and `toLocaleString` out of components and a `formatter` on every chart tooltip.
+**The Whole Mask Rule.** A hidden amount hides its figure, sign, currency and colour together, and the pivot report's shading and change from the previous column, which compare amounts. Masking happens only in `Money` (and in transfer names), so an amount printed any other way would leak. `test/amount-output.test.ts` keeps `formatMoney` and `toLocaleString` out of components and a `formatter` on every chart tooltip.
 
 ### Dates, percents and counts
 
