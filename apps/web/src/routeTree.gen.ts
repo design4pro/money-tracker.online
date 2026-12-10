@@ -32,6 +32,7 @@ import { Route as AppTransactionGroupsRouteImport } from './routes/_app/transact
 import { Route as AppTransactionsRouteImport } from './routes/_app/transactions'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as AppAnalyticsIndexRouteImport } from './routes/_app/analytics/index'
+import { Route as AppAnalyticsNetWorthRouteImport } from './routes/_app/analytics/net-worth'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsCategoriesRouteImport } from './routes/_app/settings/categories'
 import { Route as AppSettingsDataRouteImport } from './routes/_app/settings/data'
@@ -155,6 +156,11 @@ const AppAnalyticsIndexRoute = AppAnalyticsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppAnalyticsRoute,
 } as any)
+const AppAnalyticsNetWorthRoute = AppAnalyticsNetWorthRouteImport.update({
+  id: '/net-worth',
+  path: '/net-worth',
+  getParentRoute: () => AppAnalyticsRoute,
+} as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -219,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/transaction-groups': typeof AppTransactionGroupsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
+  '/analytics/net-worth': typeof AppAnalyticsNetWorthRoute
   '/settings/categories': typeof AppSettingsCategoriesRoute
   '/settings/data': typeof AppSettingsDataRoute
   '/settings/payees': typeof AppSettingsPayeesRoute
@@ -249,6 +256,7 @@ export interface FileRoutesByTo {
   '/transaction-groups': typeof AppTransactionGroupsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
+  '/analytics/net-worth': typeof AppAnalyticsNetWorthRoute
   '/settings/categories': typeof AppSettingsCategoriesRoute
   '/settings/data': typeof AppSettingsDataRoute
   '/settings/payees': typeof AppSettingsPayeesRoute
@@ -283,6 +291,7 @@ export interface FileRoutesById {
   '/_app/transaction-groups': typeof AppTransactionGroupsRoute
   '/_app/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
+  '/_app/analytics/net-worth': typeof AppAnalyticsNetWorthRoute
   '/_app/settings/categories': typeof AppSettingsCategoriesRoute
   '/_app/settings/data': typeof AppSettingsDataRoute
   '/_app/settings/payees': typeof AppSettingsPayeesRoute
@@ -317,6 +326,7 @@ export interface FileRouteTypes {
     | '/transaction-groups'
     | '/transactions'
     | '/api/$'
+    | '/analytics/net-worth'
     | '/settings/categories'
     | '/settings/data'
     | '/settings/payees'
@@ -347,6 +357,7 @@ export interface FileRouteTypes {
     | '/transaction-groups'
     | '/transactions'
     | '/api/$'
+    | '/analytics/net-worth'
     | '/settings/categories'
     | '/settings/data'
     | '/settings/payees'
@@ -380,6 +391,7 @@ export interface FileRouteTypes {
     | '/_app/transaction-groups'
     | '/_app/transactions'
     | '/api/$'
+    | '/_app/analytics/net-worth'
     | '/_app/settings/categories'
     | '/_app/settings/data'
     | '/_app/settings/payees'
@@ -564,6 +576,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAnalyticsIndexRouteImport
       parentRoute: typeof AppAnalyticsRoute
     }
+    '/_app/analytics/net-worth': {
+      id: '/_app/analytics/net-worth'
+      path: '/net-worth'
+      fullPath: '/analytics/net-worth'
+      preLoaderRoute: typeof AppAnalyticsNetWorthRouteImport
+      parentRoute: typeof AppAnalyticsRoute
+    }
     '/_app/settings/': {
       id: '/_app/settings/'
       path: '/'
@@ -624,10 +643,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppAnalyticsRouteChildren {
+  AppAnalyticsNetWorthRoute: typeof AppAnalyticsNetWorthRoute
   AppAnalyticsIndexRoute: typeof AppAnalyticsIndexRoute
 }
 
 const AppAnalyticsRouteChildren: AppAnalyticsRouteChildren = {
+  AppAnalyticsNetWorthRoute: AppAnalyticsNetWorthRoute,
   AppAnalyticsIndexRoute: AppAnalyticsIndexRoute,
 }
 
