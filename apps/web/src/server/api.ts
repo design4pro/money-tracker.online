@@ -15,6 +15,7 @@ import type {
   ImportBatchDto,
   BalanceHistoryDto,
   CashFlowDto,
+  NetWorthHistoryDto,
   EarliestDateDto,
   OverviewDto,
   PasskeyDto,
@@ -157,6 +158,15 @@ export const getCashFlowFn = createServerFn({ method: 'GET' })
   .handler(async ({ data: input }): Promise<CashFlowDto | null> => {
     const query = new URLSearchParams({ from: input.from, to: input.to, granularity: input.granularity });
     const { data } = await apiGet<CashFlowDto>(`/api/analytics/cash-flow?${query}`);
+    return data;
+  });
+
+/** Net worth at the end of each period of a report range; null when it could not be loaded. */
+export const getNetWorthHistoryFn = createServerFn({ method: 'GET' })
+  .validator((input: ReportRangeQuery) => input)
+  .handler(async ({ data: input }): Promise<NetWorthHistoryDto | null> => {
+    const query = new URLSearchParams({ from: input.from, to: input.to, granularity: input.granularity });
+    const { data } = await apiGet<NetWorthHistoryDto>(`/api/analytics/net-worth-history?${query}`);
     return data;
   });
 
