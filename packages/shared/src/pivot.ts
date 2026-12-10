@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-import { cashFlowQuery } from './cash-flow';
-import { reportRangeQuery, type ReportBucket } from './report-range';
+import { accountIdsParam, reportRangeQuery, type ReportBucket } from './report-range';
 
 export const PIVOT_ROW_DIMENSIONS = ['category', 'subcategory', 'payee', 'tag'] as const;
 export type PivotRowDimension = (typeof PIVOT_ROW_DIMENSIONS)[number];
@@ -13,7 +12,7 @@ export type PivotMeasure = (typeof PIVOT_MEASURES)[number];
 export const pivotQuery = reportRangeQuery.safeExtend({
   rows: z.enum(PIVOT_ROW_DIMENSIONS),
   measure: z.enum(PIVOT_MEASURES),
-  accountIds: cashFlowQuery.shape.accountIds,
+  accountIds: accountIdsParam,
 });
 
 export interface PivotRowDto {

@@ -256,6 +256,10 @@ months, otherwise the same number of days immediately before.
 **Savings rate**:
 Net (income minus expenses from statistics) as a share of income over a report range; none when there is no income.
 
+**Money flow**:
+Where a report range's income went: from income sources through spending categories to what was saved, or from savings
+when spending was larger. Refunds reduce their category's spending.
+
 **Pivot report**:
 A table of income or expenses from statistics by category, subcategory, payee or tag (rows) and by week, month,
 quarter or year (columns).

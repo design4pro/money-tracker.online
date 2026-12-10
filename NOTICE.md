@@ -28,6 +28,10 @@ billing and UI rewrite) are recorded in the git history of this repository.
 The report range buckets (`packages/shared/src/report-range.ts`: ISO weeks, bucket keys and labels, first and last
 bucket clamped to the range) follow MoneyMatter's stats reports.
 
+The money flow builder (`packages/shared/src/money-flow.ts`: root categories, the rest of a side and anything under
+1 % of it folded into Other, a single leftover kept as it is, a shortfall shown as coming from savings) follows
+`packages/frontend/src/pages/analytics/subpages/cash-flow/utils/build-money-flow.ts`.
+
 The pivot report rows (`apps/api/src/lib/pivot.ts`: category rows rolled up to their root, subcategory rows as a
 parent per root with its children, split shares on category rows and whole transactions on payee and tag rows, a
 transaction counted under each of its tags, residual rows, empty rows left out, largest total first) follow
