@@ -21,6 +21,7 @@ const power: RecurringPaymentDto = {
   kind: 'bill',
   amount: '40',
   refAmount: '40',
+  currencyCode: 'USD',
   note: null,
   unit: 'month',
   interval: 1,
