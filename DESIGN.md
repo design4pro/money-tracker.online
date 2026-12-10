@@ -707,6 +707,8 @@ A plain card is `base` with a 1px `line` ring and `shadow-xs`.
 - **Section nav (Settings, Planning)**
   - A wrapping row of ghost `sm` links above the page heading. Hover is `fill` at 50%. The current link (`aria-current="page"`) is `fill`, medium. On Transactions filtered to an account, the Transactions link has `aria-current="true"` with the same `fill`, since the account row is the current page.
   - Not shadcn `Tabs`, because each item is its own page. Not a segmented track, because it must wrap.
+- **Analytics tabs**
+  - shadcn `Tabs` whose triggers are links, under the heading and the report range they share: the tabs are views of one report range, each with its own URL. The range control is a preset `Select`, a button with the dates that opens a range `Calendar`, and a Week/Month/Quarter/Year `ToggleGroup`; a grouping the range is too long for stays focusable, is muted and says why in a tooltip.
 - **Bottom navigation** (below 768px)
   - The same five destinations as the sidebar's Main. Planning opens Budget.
   - A flex row of `flex-auto` items, at least 48px tall, above the safe area.

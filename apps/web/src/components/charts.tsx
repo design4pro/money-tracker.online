@@ -249,22 +249,26 @@ export function trendTooltipFormatter(currency: string) {
 }
 
 /**
- * Income and expenses per month as paired bars; expenses are hatched, so the two series differ by pattern as well
+ * Income and expenses per period as paired bars; expenses are hatched, so the two series differ by pattern as well
  * as colour. Plot values are numbers for geometry only; the tooltip prints the original decimal strings.
  * The table beside the chart holds the same figures, so the chart takes no keyboard focus (no accessibility layer).
  */
 export function TrendChart({
-  months,
+  periods,
   currency,
+  label = 'Income and expenses by month chart',
   className,
 }: {
-  months: { month: string; label: string; income: string; expense: string }[];
+  /** Oldest first; `label` names the period on the axis and in the tooltip. */
+  periods: { label: string; income: string; expense: string }[];
+  /** The chart's accessible name. */
+  label?: string;
   currency: string;
   /** The chart's height; 12rem unless the page gives it more room. */
   className?: string;
 }) {
   // oxlint-disable-next-line mt/money-no-float -- sizes the bars; the figure shown comes from `text`, the decimal string
-  const data = months.map((m) => ({ label: m.label, income: Number(m.income), expense: Number(m.expense), text: m }));
+  const data = periods.map((p) => ({ label: p.label, income: Number(p.income), expense: Number(p.expense), text: p }));
   return (
     <>
       {/* The hatch is defined outside the chart because Recharts draws only its own elements. */}
@@ -276,15 +280,10 @@ export function TrendChart({
           </pattern>
         </defs>
       </svg>
-      <ChartContainer
-        config={TREND_CONFIG}
-        className={cn('h-48 w-full', className)}
-        role="img"
-        aria-label="Income and expenses by month chart"
-      >
+      <ChartContainer config={TREND_CONFIG} className={cn('h-48 w-full', className)} role="img" aria-label={label}>
         <BarChart data={data} accessibilityLayer={false}>
           <CartesianGrid vertical={false} />
-          {/* When labels do not all fit, every second (or third) month shows, evenly spaced from the first. */}
+          {/* When labels do not all fit, every second (or third) period shows, evenly spaced from the first. */}
           <XAxis dataKey="label" tickLine={false} axisLine={false} interval="equidistantPreserveStart" />
           <ChartTooltip content={<ChartTooltipContent formatter={trendTooltipFormatter(currency)} />} />
           <ChartLegend

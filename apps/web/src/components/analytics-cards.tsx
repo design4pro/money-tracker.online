@@ -1,45 +1,43 @@
-import { Bar, CashFlowTable, chartMonths } from '~/components/cash-flow-table';
+import { Bar, CashFlowTable } from '~/components/cash-flow-table';
 import { SpendingStructure, TrendChart } from '~/components/charts';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { monthLabel } from '~/lib/months';
+import { formatRange, labelPeriods } from '~/lib/report-range';
 import { barPercent, toSlices } from '~/lib/shares';
 import { cn } from '~/lib/utils';
 
 import { categoryPath } from '@mt/shared';
-import type { CategoryDto, OverviewDto } from '@mt/shared';
+import type { CashFlowDto, CategoryDto, OverviewDto } from '@mt/shared';
 
 /** Category names by id, with "No category" for spending without one. */
 export function categoryName(categories: CategoryDto[]) {
   return (categoryId: string | null) => (categoryId ? categoryPath(categoryId, categories) : 'No category');
 }
 
-/** Income and expenses of the overview's months: a chart, then the same figures as a table. */
-export function CashFlowCard({
-  overview,
-  title,
-  className,
-  chartClassName,
-}: {
-  overview: OverviewDto;
-  title: string;
-  className?: string;
-  /** Passed to the chart, to give it more height where the card spans the page. */
-  chartClassName?: string;
-}) {
-  const currency = overview.currencyCode ?? '';
+/** Income and expenses per period of a report range: a chart, then the same figures as a table. */
+export function CashFlowCard({ cashFlow }: { cashFlow: CashFlowDto }) {
+  const currency = cashFlow.currencyCode ?? '';
+  const periods = labelPeriods(cashFlow);
 
   return (
-    <Card variant="layer" aria-labelledby="trend" className={cn('min-w-0', className)}>
+    <Card variant="layer" aria-labelledby="cash-flow-title" className="min-w-0">
       <CardHeader>
-        <CardTitle role="heading" aria-level={2} id="trend" className="text-lg">
-          {title}
+        <CardTitle role="heading" aria-level={2} id="cash-flow-title" className="text-lg">
+          Cash flow
         </CardTitle>
+        <CardDescription>{formatRange(cashFlow)}</CardDescription>
       </CardHeader>
       <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
-        <TrendChart months={chartMonths(overview.trend)} currency={currency} className={chartClassName} />
-        <CashFlowTable overview={overview} currency={currency} worthAndBars />
+        {/* The card spans the page, so the chart gets more height to keep its bars from looking flat. */}
+        <TrendChart
+          periods={periods.map((p) => ({ ...p, label: p.axisLabel }))}
+          currency={currency}
+          label={`Income and expenses by ${cashFlow.granularity} chart`}
+          className="md:h-72"
+        />
+        <CashFlowTable rows={periods} currency={currency} granularity={cashFlow.granularity} bars />
       </CardContent>
     </Card>
   );

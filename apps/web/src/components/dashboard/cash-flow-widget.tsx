@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import Big from 'big.js';
-import { CashFlowTable, chartMonths } from '~/components/cash-flow-table';
+import { CashFlowTable, chartMonths, monthRows } from '~/components/cash-flow-table';
 import { TrendChart } from '~/components/charts';
 import { ChangeBadge } from '~/components/dashboard/net-worth-widget';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
@@ -136,8 +136,8 @@ export function CashFlowWidget({ overview, months }: { overview: OverviewDto; mo
           </WidgetEmpty>
         ) : (
           <>
-            <TrendChart months={chartMonths(overview.trend)} currency={currency} className="h-48" />
-            <CashFlowTable overview={overview} currency={currency} worthAndBars={false} />
+            <TrendChart periods={chartMonths(overview.trend)} currency={currency} className="h-48" />
+            <CashFlowTable rows={monthRows(overview.trend)} currency={currency} />
           </>
         )}
       </div>
