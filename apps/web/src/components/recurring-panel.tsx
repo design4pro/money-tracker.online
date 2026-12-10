@@ -312,12 +312,14 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
                                     void run(() => apiSend('POST', `/api/recurring/${rule.id}/record`));
                                     return;
                                   }
+                                  const currency = account?.currencyCode ?? 'USD';
                                   setRecording({
                                     ruleId: rule.id,
                                     name: rule.name,
                                     day: rule.nextDate!,
-                                    amount: rule.amount,
-                                    currency: account?.currencyCode ?? 'USD',
+                                    // The rule's amount is a figure in its own currency, not in the one asked for.
+                                    amount: rule.currencyCode === currency ? rule.amount : '',
+                                    currency,
                                   });
                                 },
                               }

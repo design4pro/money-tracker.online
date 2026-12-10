@@ -118,7 +118,12 @@ describe('GET /recurring/:id/occurrences statuses and rules', () => {
     const trashed = await alice.json(`/api/transactions/${paid.payment!.transactionId}/trash`, { method: 'POST' });
     expect(trashed.status).toBe(204);
 
-    expect((await list(ruleId)).items[1]).toEqual({ day: '2026-01-31', status: 'not_paid', payment: null });
+    expect((await list(ruleId)).items[1]).toEqual({
+      day: '2026-01-31',
+      status: 'not_paid',
+      payment: null,
+      expected: { amount: '40', currencyCode: 'USD' },
+    });
   });
 
   it('lists an ended rule from its last occurrence and a paused one as any other', async () => {
@@ -179,6 +184,7 @@ describe('POST /recurring/:id/occurrences/:day/record', () => {
         amount: '40',
         time: '2026-01-31T12:00:00.000Z',
       },
+      expected: null,
     });
     expect(recurringPayment).toMatchObject({ id: ruleId, nextDate: '2026-02-28', paymentCount: 1 });
     expect(await transaction(occurrence.payment!.transactionId)).toMatchObject({
@@ -304,7 +310,12 @@ describe('POST /recurring/:id/occurrences/:day/unmatch', () => {
     const res = await act('unmatch', ruleId, '2026-01-31');
 
     expect(res.status).toBe(200);
-    expect(res.body.occurrence).toEqual({ day: '2026-01-31', status: 'not_paid', payment: null });
+    expect(res.body.occurrence).toEqual({
+      day: '2026-01-31',
+      status: 'not_paid',
+      payment: null,
+      expected: { amount: '40', currencyCode: 'USD' },
+    });
     expect(res.body.recurringPayment).toMatchObject({ nextDate: '2026-02-28', paymentCount: 0 });
     expect(await transaction(occurrence.payment!.transactionId)).toEqual({
       ...paid,
@@ -393,6 +404,7 @@ describe('POST /recurring/:id/occurrences/:day/match', () => {
         amount: '12',
         time: '2026-02-03T09:00:00.000Z',
       },
+      expected: null,
     });
     expect(recurringPayment).toMatchObject({ id: ruleId, nextDate: '2026-02-28', paymentCount: 1 });
     expect(await transaction(id)).toEqual({

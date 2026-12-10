@@ -116,7 +116,8 @@ function stubApi(answer: { status?: number; body: unknown } = { body: { recorded
   const posts: { path: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
     if (init?.method !== 'POST') {
-      return Response.json({ items: [{ day: '2026-02-01', status: 'next', payment: null }], nextBefore: null });
+      const next = { day: '2026-02-01', status: 'next', payment: null };
+      return Response.json({ items: [{ ...next, expected: { amount: '40', currencyCode: 'USD' } }], nextBefore: null });
     }
     posts.push({ path, body: init.body === undefined ? undefined : JSON.parse(String(init.body)) });
     return Response.json(answer.body, { status: answer.status ?? 200 });

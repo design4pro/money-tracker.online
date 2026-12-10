@@ -15,9 +15,10 @@ import { isOccurrence, newestOccurrenceDay, nextOccurrenceAfter, INSTALLMENT_NEE
 import type { Bindings } from '../env';
 import { pauseNaming } from './automations';
 import { getDb, type Db } from './db';
-import { toOccurrenceDtos } from './occurrences';
+import { occurrenceAmounts } from './occurrence-amount';
+import { paymentsOf } from './occurrences';
 import { assertOwnCategory } from './ownership';
-import { accountCurrency, computeRefAmount } from './ref-amount';
+import { computeRefAmount } from './ref-amount';
 
 /** One run catches up at most this many missed occurrences of a rule; the next run continues. */
 export const MAX_CATCH_UP = 60;
@@ -40,19 +41,37 @@ export async function assertKnownCurrency(db: Db, code: string | null | undefine
 }
 
 /** Refuses an amount with more decimal places than the currency has, so what is booked is what was entered. */
-async function assertFitsCurrency(db: Db, amount: string, currencyCode: string): Promise<void> {
-  const c = schema.currencies;
-  const [currency] = await db.select({ decimals: c.decimals }).from(c).where(eq(c.code, currencyCode));
-  const decimals = currency?.decimals ?? 2;
+function assertFitsCurrency(amount: string, { code, decimals }: { code: string; decimals: number }): void {
   if (!new Big(amount).round(decimals).eq(amount)) {
-    throw new ValidationError(`amount has more decimal places than ${currencyCode} allows (${decimals})`);
+    throw new ValidationError(`amount has more decimal places than ${code} allows (${decimals})`);
   }
+}
+
+/** An occurrence of a rule in another currency cannot be priced in its account's: no rate is stored for its day. */
+class NoOccurrenceRateError extends ValidationError {
+  constructor(
+    readonly currencyCode: string,
+    day: string,
+  ) {
+    super(`No exchange rate for ${currencyCode} on ${day}; enter the amount to record`);
+  }
+}
+
+/** Whether a transaction, in the trash or not, already carries the mark of the occurrence on `day`. */
+async function isRecorded(db: Db, rule: Rule, day: string): Promise<boolean> {
+  const t = schema.transactions;
+  const [row] = await db
+    .select({ id: t.id })
+    .from(t)
+    .where(and(eq(t.recurringId, rule.id), eq(t.occurrenceDate, day), eq(t.userId, rule.userId)));
+  return row !== undefined;
 }
 
 /**
  * The transaction an occurrence asks for: on `day` at 12:00 UTC, with the rule's account, category, amount and note
- * (its name without one), priced at that day's rate and marked as the occurrence's payment. An entered `amount`, in the
- * account's currency, takes the place of the rule's.
+ * (its name without one), priced at that day's rate and marked as the occurrence's payment. The amount of a rule in
+ * another currency is converted into the account's at that day's rate. An entered `amount`, in the account's currency,
+ * takes the place of the rule's.
  */
 async function createOccurrenceTransaction(
   env: Bindings,
@@ -62,10 +81,13 @@ async function createOccurrenceTransaction(
 ): Promise<void> {
   const db = getDb(env.DB);
   const { userId, accountId } = rule;
-  const amount = entered ?? rule.amount;
   const time = new Date(`${day}T12:00:00.000Z`);
-  const currencyCode = await accountCurrency(db, userId, accountId);
-  if (entered) await assertFitsCurrency(db, entered, currencyCode);
+  const { account, expectedOn } = await occurrenceAmounts(db, userId, rule);
+  if (entered) assertFitsCurrency(entered, account);
+  const amount = entered ?? (await expectedOn(day));
+  // Only a conversion can come up empty, so the rule has a currency of its own.
+  if (amount === null) throw new NoOccurrenceRateError(rule.currencyCode!, day);
+  const currencyCode = account.code;
   const refAmount = await computeRefAmount(db, { userId, currencyCode, amount, time }, pricing);
   await createTransaction(env.DB, {
     userId,
@@ -96,8 +118,8 @@ async function findOccurrence(db: Db, userId: string, ruleId: string, day: strin
   if (day > newestOccurrenceDay(rule, new Date().toISOString().slice(0, 10))) {
     throw new ConflictError('this occurrence is after the next one');
   }
-  const [occurrence] = await toOccurrenceDtos(db, userId, rule, [day]);
-  return { rule, payment: occurrence!.payment };
+  const payments = await paymentsOf(db, userId, rule, [day]);
+  return { rule, payment: payments.get(day) ?? null };
 }
 
 /**
@@ -218,7 +240,9 @@ export async function unmatchOccurrence(env: Bindings, userId: string, ruleId: s
  * ledger writer. An occurrence that is already recorded (a run that died after the insert) is not recorded twice:
  * the unique index on the transaction rejects it and the rule just moves on. A given `amount` replaces the rule's on
  * what is recorded; it was entered for that one occurrence, so if that is already recorded the run ends there. With
- * `auto` it stops unless the rule, as it stands now, is one to record automatically. Returns how many were recorded.
+ * `auto` it stops unless the rule, as it stands now, is one to record automatically, and at an occurrence that has no
+ * exchange rate yet, which a later run records; without `auto` that occurrence is refused. Returns how many were
+ * recorded.
  */
 export async function recordOccurrences(
   env: Bindings,
@@ -242,7 +266,12 @@ export async function recordOccurrences(
       await createOccurrenceTransaction(env, rule, date, { amount: opts.amount, acceptsRefAmount: false });
       recorded += 1;
     } catch (error) {
-      if (!isDuplicate(error)) throw error;
+      if (error instanceof NoOccurrenceRateError && !(await isRecorded(db, rule, date))) {
+        if (!opts.auto) throw error;
+        console.warn(`recurring ${rule.id}: no rate for ${error.currencyCode} on ${date}`);
+        break;
+      }
+      if (!(error instanceof NoOccurrenceRateError) && !isDuplicate(error)) throw error;
       alreadyRecorded = true;
     }
     await db
