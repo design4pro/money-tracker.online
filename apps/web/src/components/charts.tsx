@@ -74,46 +74,41 @@ export function SpendingRing({
   slices: Slice<never>[];
   /** The ring's size; 10rem unless the page sets it. */
   className?: string;
-  children?: ReactNode;
+  children: ReactNode;
 }) {
   const config: ChartConfig = Object.fromEntries(
     slices.map((slice) => [slice.key, { label: slice.label, color: SERIES_VAR(slice.series) }]),
   );
-  const ring = (
-    <ChartContainer
-      config={config}
-      className={cn('aspect-square size-40 shrink-0', children ? 'size-full' : className)}
-      role="img"
-      aria-label="Spending structure chart"
-    >
-      {/* With text in its centre the ring has no margin, so its radii are shares of the box's half (96px for 12rem). */}
-      <PieChart accessibilityLayer={false} {...(children ? { margin: { top: 0, right: 0, bottom: 0, left: 0 } } : {})}>
-        <Pie
-          rootTabIndex={-1}
-          // oxlint-disable-next-line mt/money-no-float -- sizes the pie slice; the labels read the decimal string in `amount`
-          data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
-          dataKey="value"
-          nameKey="key"
-          // With text in its centre the ring fills its box (96% of the half, 2 × 92px for a 192px box) and its hole is
-          // 74% of the half (142px across), so "Total" and the centre's 7rem by 2.5rem amount box under it clear the
-          // ring by at least 8px. Without, Recharts' 5px margin and 80% and 60% of what is left.
-          innerRadius={children ? '74%' : '60%'}
-          outerRadius={children ? '96%' : '80%'}
-          stroke="var(--card)"
-          strokeWidth={2}
-          isAnimationActive={false}
-        >
-          {slices.map((slice) => (
-            <Cell key={slice.key} fill={SERIES_VAR(slice.series)} />
-          ))}
-        </Pie>
-      </PieChart>
-    </ChartContainer>
-  );
-  if (!children) return ring;
   return (
     <div className={cn('relative aspect-square size-40 shrink-0', className)}>
-      {ring}
+      <ChartContainer
+        config={config}
+        className="aspect-square size-full shrink-0"
+        role="img"
+        aria-label="Spending structure chart"
+      >
+        {/* The ring has no margin, so its radii are shares of the box's half (96px for 12rem). */}
+        <PieChart accessibilityLayer={false} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+          <Pie
+            rootTabIndex={-1}
+            // oxlint-disable-next-line mt/money-no-float -- sizes the pie slice; the labels read the decimal string in `amount`
+            data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
+            dataKey="value"
+            nameKey="key"
+            // The ring fills its box (96% of the half, 2 × 92px for a 192px box) and its hole is 74% of the half (142px
+            // across), so "Total" and the centre's 7rem by 2.5rem amount box under it clear the ring by at least 8px.
+            innerRadius="74%"
+            outerRadius="96%"
+            stroke="var(--card)"
+            strokeWidth={2}
+            isAnimationActive={false}
+          >
+            {slices.map((slice) => (
+              <Cell key={slice.key} fill={SERIES_VAR(slice.series)} />
+            ))}
+          </Pie>
+        </PieChart>
+      </ChartContainer>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"

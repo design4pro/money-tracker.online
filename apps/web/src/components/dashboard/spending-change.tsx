@@ -2,7 +2,7 @@ import { ChangeBadge } from '~/components/dashboard/net-worth-widget';
 import { spendingChange } from '~/lib/dashboard-figures';
 
 /**
- * How spending compares with the previous month, as a badge: a rise is red (↗), a fall green (↘), and `New` is plain
+ * How spending compares with the previous month or report range, as a badge: a rise is red (↗), a fall green (↘), and `New` is plain
  * when nothing was spent before. With no spending in either month there is nothing to compare: `none` says so ("—"
  * to the eye, "no spending in either month" to a screen reader) and the badge is left out when `none` is false.
  */
