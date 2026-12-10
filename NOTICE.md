@@ -28,6 +28,9 @@ billing and UI rewrite) are recorded in the git history of this repository.
 The report range buckets (`packages/shared/src/report-range.ts`: ISO weeks, bucket keys and labels, first and last
 bucket clamped to the range) follow MoneyMatter's stats reports.
 
+The order of the dashboard Trackers widget's rows (`apps/web/src/lib/tracker-status.ts`) follows
+`packages/frontend/src/components/widgets/trackers-widget/tracker-rows.ts`.
+
 ## Trademarks and branding
 
 The names "MoneyMatter" and its logos are not licensed for use by this project

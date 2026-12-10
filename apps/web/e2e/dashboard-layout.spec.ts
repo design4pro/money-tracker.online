@@ -18,9 +18,9 @@ function daysFromToday(days: number): string {
 }
 
 /**
- * Gives Recurring, Budget, Goals and Credit utilization something to show: a monthly rule of `amount` due in 5 days
- * on `accountId`, a "Food" line (Food & drinks) with `amount` assigned this month, a goal of `amount` with a date, and a
- * credit card at `-amount` of a `limit` limit.
+ * Gives Recurring, Budget, Goals, Credit utilization and Trackers something to show: a monthly rule of `amount` due
+ * in 5 days on `accountId`, a "Food" line (Food & drinks) with `amount` assigned this month, a goal of `amount` with a
+ * date, a credit card at `-amount` of a `limit` limit, and a tracker of Food & drinks limited to `amount`.
  */
 async function seedNewWidgets(client: Api, accountId: string, food: string | undefined, amount: string, limit: string) {
   await client.send('POST', '/api/recurring', {
@@ -48,6 +48,12 @@ async function seedNewWidgets(client: Api, accountId: string, food: string | und
     currencyCode: 'USD',
     initialBalance: `-${amount}`,
     creditLimit: limit,
+  });
+  await client.send('POST', '/api/trackers', {
+    name: 'Eating out',
+    autoAdd: true,
+    categoryIds: [food],
+    limit: { amount, currencyCode: 'USD' },
   });
 }
 
@@ -99,7 +105,8 @@ type Id =
   | 'goals'
   | 'credit-utilization'
   | 'fire'
-  | 'balance-trend';
+  | 'balance-trend'
+  | 'trackers';
 
 const IDS: Id[] = [
   'net-worth',
@@ -113,6 +120,7 @@ const IDS: Id[] = [
   'credit-utilization',
   'fire',
   'balance-trend',
+  'trackers',
 ];
 
 /** Each widget's box, rounded to whole pixels, in the order the widgets come in the page. */
@@ -153,7 +161,7 @@ async function expectLayout(
 ) {
   await page.setViewportSize({ width, height: 900 });
   await gotoHydrated(page, months === 12 ? '/dashboard?months=12' : '/dashboard');
-  await expect(page.locator('[data-widget]')).toHaveCount(11);
+  await expect(page.locator('[data-widget]')).toHaveCount(12);
   const boxes = await widgets(page);
   expect(rows(boxes), `rows at ${width}px`).toEqual(expected);
 
@@ -209,7 +217,7 @@ async function expectNoSidewaysScroll(page: Page, label: string) {
 }
 
 for (const width of [320, 375]) {
-  test(`at ${width}px the eleven widgets stack in one column and the page never scrolls sideways`, async ({ page }) => {
+  test(`at ${width}px the twelve widgets stack in one column and the page never scrolls sideways`, async ({ page }) => {
     await expectLayout(
       page,
       width,
@@ -281,6 +289,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       ['credit-utilization'],
       ['fire'],
       ['balance-trend'],
+      ['trackers'],
     ],
     {
       'net-worth': 2,
@@ -294,6 +303,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       'credit-utilization': 2,
       fire: 2,
       'balance-trend': 2,
+      trackers: 2,
     },
     2,
   ],
@@ -306,6 +316,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       ['goals', 'credit-utilization'],
       ['fire'],
       ['balance-trend'],
+      ['trackers'],
     ],
     {
       'net-worth': 1,
@@ -319,6 +330,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       'credit-utilization': 1,
       fire: 3,
       'balance-trend': 3,
+      trackers: 3,
     },
     3,
   ],
@@ -330,6 +342,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       ['goals', 'credit-utilization'],
       ['fire'],
       ['balance-trend'],
+      ['trackers'],
     ],
     {
       'net-worth': 2,
@@ -343,6 +356,7 @@ const layoutAt: Record<number, [Id[][], Record<Id, number>, number]> = {
       'credit-utilization': 2,
       fire: 4,
       'balance-trend': 4,
+      trackers: 4,
     },
     4,
   ],
@@ -380,7 +394,7 @@ test('at 1280px the grid has two columns, Cash flow beside Latest transactions a
 test('at 1920px the grid has three columns, Expenses structure across two beside Cash flow', async ({ page }) => {
   const { box } = await expectCashFlowBeside(page, 1920, ['net-worth', 'latest-transactions']);
   expectEndTogether(box, '1920px');
-  await expectOwnHeight(page, ['goals', 'credit-utilization', 'balance-trend'], '1920px');
+  await expectOwnHeight(page, ['goals', 'credit-utilization', 'balance-trend', 'trackers'], '1920px');
 });
 
 test('at 2560px the grid has four columns and Expenses structure spans two, its ring beside its table', async ({

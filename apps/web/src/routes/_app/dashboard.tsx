@@ -20,6 +20,7 @@ import {
   listPayeesFn,
   listRecurringFn,
   listTagsFn,
+  listTrackersFn,
   getSettingsFn,
   listTransactionsFn,
 } from '~/server/api';
@@ -44,6 +45,8 @@ export const Route = createFileRoute('/_app/dashboard')({
     }).catch(() => null);
     // The FIRE figures are as of today whatever month shows; a failed call leaves its widget with an error state.
     const fire = getFireFn().catch(() => null);
+    // A failed call leaves the Trackers widget with its error state.
+    const trackers = listTrackersFn().catch(() => null);
     const [
       overview,
       categories,
@@ -103,6 +106,7 @@ export const Route = createFileRoute('/_app/dashboard')({
       preferences,
       balanceHistory: await balanceHistory,
       fire: await fire,
+      trackers: await trackers,
     };
   },
   head: () => ({ meta: [{ title: 'Dashboard - money-tracker.online' }] }),
@@ -127,6 +131,7 @@ function DashboardPage() {
     preferences,
     balanceHistory,
     fire,
+    trackers,
   } = Route.useLoaderData();
   const { months, account } = Route.useSearch();
   const layout = resolveLayout(preferences.dashboardLayout);
@@ -185,6 +190,7 @@ function DashboardPage() {
         balanceHistory={balanceHistory}
         fire={fire}
         account={account}
+        trackers={trackers}
       />
     </>
   );
