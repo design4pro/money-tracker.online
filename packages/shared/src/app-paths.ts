@@ -21,6 +21,7 @@ const PAGES: Record<string, Params> = {
   '/accounts': { add: /^true$/ },
   '/analytics': REPORT,
   '/analytics/net-worth': REPORT,
+  '/analytics/reports': { ...REPORT, rows: /^(category|subcategory|payee|tag)$/, measure: /^(expense|income)$/ },
   '/budget': { month: MONTH },
   '/categories': {},
   '/dashboard': { month: MONTH, months: /^12$/, account: ID },
