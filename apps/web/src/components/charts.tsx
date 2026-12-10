@@ -74,46 +74,41 @@ export function SpendingRing({
   slices: Slice<never>[];
   /** The ring's size; 10rem unless the page sets it. */
   className?: string;
-  children?: ReactNode;
+  children: ReactNode;
 }) {
   const config: ChartConfig = Object.fromEntries(
     slices.map((slice) => [slice.key, { label: slice.label, color: SERIES_VAR(slice.series) }]),
   );
-  const ring = (
-    <ChartContainer
-      config={config}
-      className={cn('aspect-square size-40 shrink-0', children ? 'size-full' : className)}
-      role="img"
-      aria-label="Spending structure chart"
-    >
-      {/* With text in its centre the ring has no margin, so its radii are shares of the box's half (96px for 12rem). */}
-      <PieChart accessibilityLayer={false} {...(children ? { margin: { top: 0, right: 0, bottom: 0, left: 0 } } : {})}>
-        <Pie
-          rootTabIndex={-1}
-          // oxlint-disable-next-line mt/money-no-float -- sizes the pie slice; the labels read the decimal string in `amount`
-          data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
-          dataKey="value"
-          nameKey="key"
-          // With text in its centre the ring fills its box (96% of the half, 2 × 92px for a 192px box) and its hole is
-          // 74% of the half (142px across), so "Total" and the centre's 7rem by 2.5rem amount box under it clear the
-          // ring by at least 8px. Without, Recharts' 5px margin and 80% and 60% of what is left.
-          innerRadius={children ? '74%' : '60%'}
-          outerRadius={children ? '96%' : '80%'}
-          stroke="var(--card)"
-          strokeWidth={2}
-          isAnimationActive={false}
-        >
-          {slices.map((slice) => (
-            <Cell key={slice.key} fill={SERIES_VAR(slice.series)} />
-          ))}
-        </Pie>
-      </PieChart>
-    </ChartContainer>
-  );
-  if (!children) return ring;
   return (
     <div className={cn('relative aspect-square size-40 shrink-0', className)}>
-      {ring}
+      <ChartContainer
+        config={config}
+        className="aspect-square size-full shrink-0"
+        role="img"
+        aria-label="Spending structure chart"
+      >
+        {/* The ring has no margin, so its radii are shares of the box's half (96px for 12rem). */}
+        <PieChart accessibilityLayer={false} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+          <Pie
+            rootTabIndex={-1}
+            // oxlint-disable-next-line mt/money-no-float -- sizes the pie slice; the labels read the decimal string in `amount`
+            data={slices.map((slice) => ({ ...slice, value: Number(slice.amount) }))}
+            dataKey="value"
+            nameKey="key"
+            // The ring fills its box (96% of the half, 2 × 92px for a 192px box) and its hole is 74% of the half (142px
+            // across), so "Total" and the centre's 7rem by 2.5rem amount box under it clear the ring by at least 8px.
+            innerRadius="74%"
+            outerRadius="96%"
+            stroke="var(--card)"
+            strokeWidth={2}
+            isAnimationActive={false}
+          >
+            {slices.map((slice) => (
+              <Cell key={slice.key} fill={SERIES_VAR(slice.series)} />
+            ))}
+          </Pie>
+        </PieChart>
+      </ChartContainer>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
@@ -176,52 +171,6 @@ export function FireRing({
       >
         {children}
       </div>
-    </div>
-  );
-}
-
-/**
- * Spending structure. The ring is a Recharts pie; the legend beside it names every slice with its percent and
- * amount, so no information rests on colour. Each swatch also differs in shape. The ring takes no keyboard focus
- * (no accessibility layer, no tab stop on the pie): the legend carries the same figures.
- */
-export function SpendingStructure({ slices, currency }: { slices: Slice<never>[]; currency: string }) {
-  return (
-    <div className="flex flex-wrap items-center gap-6">
-      <SpendingRing slices={slices} />
-      {/*
-        A row's shape follows the legend's width, never the amounts. Below 21rem: the swatch, the name and the
-        percentage on the first line, the amount under the name. From 21rem: one line, the amount last in a 10rem box.
-        Either way the amount's box is as wide whether amounts show or are hidden, so "••••" moves no percentage, and
-        an 11-digit amount fits at 12px or more.
-      */}
-      <ul
-        className="@container/legend grid max-w-md min-w-0 flex-1 basis-60 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm"
-        aria-label="Spending structure"
-      >
-        {slices.map((slice) => (
-          <li
-            key={slice.key}
-            className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto] items-center gap-x-2 @min-[21rem]/legend:grid-cols-[0.75rem_minmax(0,1fr)_auto_10rem]"
-          >
-            <ChartSwatch series={slice.series} />
-            {/*
-              One line with "…" from 768px, where a pointer can show the full name in the title tooltip. Below that
-              (touch, no tooltip) the name gets two lines, so long names stay readable.
-            */}
-            <span
-              className="min-w-0 truncate max-md:line-clamp-2 max-md:whitespace-normal max-md:wrap-break-word"
-              title={slice.label}
-            >
-              {slice.label}
-            </span>
-            <span className="text-right tabular-nums text-muted-foreground">{shareText(slice)}</span>
-            <span className="@container col-span-2 col-start-2 min-w-0 @min-[21rem]/legend:col-span-1 @min-[21rem]/legend:col-start-4 @min-[21rem]/legend:text-right">
-              <Money amount={slice.amount} currency={currency} fit="100cqi" />
-            </span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
