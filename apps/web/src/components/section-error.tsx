@@ -1,7 +1,5 @@
-import { RotateCw } from 'lucide-react';
-import { useState } from 'react';
+import { RetryButton } from '~/components/retry-button';
 import { Alert, AlertDescription } from '~/components/ui/alert';
-import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 
 interface Props {
@@ -15,17 +13,6 @@ interface Props {
 
 /** Stands in for one section of a page whose data could not be read, while the other sections keep working. */
 export function SectionError({ title, what, onRetry }: Props) {
-  const [retrying, setRetrying] = useState(false);
-
-  async function retry() {
-    setRetrying(true);
-    try {
-      await onRetry();
-    } finally {
-      setRetrying(false);
-    }
-  }
-
   return (
     <Card className="max-w-3xl">
       <CardHeader>
@@ -37,10 +24,7 @@ export function SectionError({ title, what, onRetry }: Props) {
         <Alert variant="destructive">
           <AlertDescription>{what} could not be loaded. Try again in a moment.</AlertDescription>
         </Alert>
-        <Button type="button" variant="outline" onClick={() => void retry()} disabled={retrying}>
-          <RotateCw aria-hidden="true" className={retrying ? 'animate-spin' : undefined} />
-          Try again
-        </Button>
+        <RetryButton onRetry={onRetry} />
       </CardContent>
     </Card>
   );

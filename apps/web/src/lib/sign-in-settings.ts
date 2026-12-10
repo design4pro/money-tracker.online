@@ -7,6 +7,15 @@ export interface SignInSettings {
   passkeys: PasskeyDto[] | null;
 }
 
+/** What every section of the Sign-in page gets besides its data. */
+export interface SignInSectionProps {
+  demo: boolean;
+  /** Reloads the page's data. */
+  onChanged: () => void | Promise<void>;
+  /** Signs the user out and brings them back here after they sign in. */
+  onSignInAgain: () => void | Promise<void>;
+}
+
 type Readers = { [Key in keyof SignInSettings]: () => Promise<SignInSettings[Key]> };
 
 /** A reader that throws, say on a dropped connection, takes down its own section only. */
