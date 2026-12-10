@@ -31,6 +31,14 @@ export function advance(rule: Rule, date: string): string | null {
 
 const isDuplicate = (error: unknown) => String((error as { cause?: unknown })?.cause ?? error).includes('UNIQUE');
 
+/** A currency code sent by a client must be in the currencies table. */
+export async function assertKnownCurrency(db: Db, code: string | null | undefined): Promise<void> {
+  if (!code) return;
+  const c = schema.currencies;
+  const [row] = await db.select({ code: c.code }).from(c).where(eq(c.code, code));
+  if (!row) throw new ValidationError(`unknown currency ${code}`);
+}
+
 /** Refuses an amount with more decimal places than the currency has, so what is booked is what was entered. */
 async function assertFitsCurrency(db: Db, amount: string, currencyCode: string): Promise<void> {
   const c = schema.currencies;
@@ -276,7 +284,16 @@ function clearMarks(db: Db, userId: string, which: SQL) {
 export type RulePatch = Partial<
   Pick<
     Rule,
-    'name' | 'kind' | 'categoryId' | 'amount' | 'variableAmount' | 'note' | 'endDate' | 'autoRecord' | 'status'
+    | 'name'
+    | 'kind'
+    | 'categoryId'
+    | 'amount'
+    | 'currencyCode'
+    | 'variableAmount'
+    | 'note'
+    | 'endDate'
+    | 'autoRecord'
+    | 'status'
   >
 >;
 
@@ -356,6 +373,7 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
     .where(and(eq(r.id, ruleId), eq(r.userId, userId)));
   if (!rule) throw new NotFoundError(`recurring payment ${ruleId}`);
   await assertOwnCategory(db, userId, patch.categoryId);
+  await assertKnownCurrency(db, patch.currencyCode);
   if (patch.endDate && patch.endDate < rule.startDate) {
     throw new ValidationError('endDate must not be before startDate');
   }

@@ -35,6 +35,7 @@ const rent = (paymentCount: number): RecurringPaymentDto => ({
   nextDate: '2026-02-01',
   autoRecord: false,
   variableAmount: false,
+  currencyCode: 'USD',
   status: 'active',
   paymentCount,
   occurrenceTotal: null,

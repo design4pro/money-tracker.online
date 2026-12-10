@@ -206,8 +206,10 @@ export interface RecurringPaymentDto {
   categoryId: string | null;
   type: 'income' | 'expense';
   kind: RecurringKind;
-  /** Unsigned decimal in the account's currency. An estimate when `variableAmount` is true. */
+  /** Unsigned decimal in `currencyCode`. An estimate when `variableAmount` is true. */
   amount: string;
+  /** The rule's own currency, which can differ from the account's. */
+  currencyCode: string;
   /** The real amount differs from one occurrence to the next. Never true for a subscription or with `autoRecord`. */
   variableAmount: boolean;
   /**
