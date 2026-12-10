@@ -14,6 +14,8 @@ import type {
   GoalDto,
   ImportBatchDto,
   BalanceHistoryDto,
+  CashFlowDto,
+  EarliestDateDto,
   OverviewDto,
   PasskeyDto,
   PayeeDto,
@@ -131,6 +133,27 @@ export const getOverviewFn = createServerFn({ method: 'GET' })
     if (input.months) query.set('months', String(input.months));
     const search = query.toString();
     const { data } = await apiGet<OverviewDto>(`/api/analytics/overview${search ? `?${search}` : ''}`);
+    return data;
+  });
+
+/** What every Analytics tab needs besides its report; null when it could not be loaded. */
+export const getAnalyticsContextFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<{ currencyCode: string | null; earliestDate: string | null } | null> => {
+    const [settings, earliest] = await Promise.all([
+      apiGet<SettingsDto>('/api/settings'),
+      apiGet<EarliestDateDto>('/api/analytics/earliest-date'),
+    ]);
+    if (!settings.data || !earliest.data) return null;
+    return { currencyCode: settings.data.baseCurrencyCode, earliestDate: earliest.data.date };
+  },
+);
+
+/** Income and expenses per period of a report range; null when it could not be loaded. */
+export const getCashFlowFn = createServerFn({ method: 'GET' })
+  .validator((input: { from: string; to: string; granularity: string }) => input)
+  .handler(async ({ data: input }): Promise<CashFlowDto | null> => {
+    const query = new URLSearchParams({ from: input.from, to: input.to, granularity: input.granularity });
+    const { data } = await apiGet<CashFlowDto>(`/api/analytics/cash-flow?${query}`);
     return data;
   });
 

@@ -292,7 +292,7 @@ const id = '0123456789abcdef0123456789abcdef';
 const pages: { [P in Page]: Mailed<P> } = {
   '/': {},
   '/accounts': { add: true },
-  '/analytics': { month: '2026-01' },
+  '/analytics': { month: '2026-01', from: '2026-01-01', to: '2026-03-31', granularity: 'week' },
   '/budget': { month: '2026-01' },
   '/categories': {},
   '/dashboard': { month: '2026-01', months: 12, account: id },
