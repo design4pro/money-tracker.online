@@ -252,7 +252,9 @@ describe('GET /analytics/net-worth-history', () => {
     expect(transfer.status).toBe(201);
 
     // 100 + 60, less 12, 20 and 3; the transfer moves 8 between two counted accounts.
-    expect(await values('from=2026-01-01&to=2026-01-31&granularity=month')).toEqual(['125']);
+    expect((await netWorthHistory('from=2026-01-01&to=2026-01-31&granularity=month')).points).toEqual([
+      { date: '2026-01-31', netWorth: '125', assets: '125', liabilities: '0', byCategory: { general: '125' } },
+    ]);
   });
 
   it('has no percentage when the first point is 0', async () => {
@@ -269,10 +271,15 @@ describe('GET /analytics/net-worth-history', () => {
 
     const body = await netWorthHistory(Q1, bob);
 
-    for (const point of body.points) {
-      expect(point).toMatchObject({ netWorth: '0', assets: '0', liabilities: '0', byCategory: {} });
-    }
-    expect(body.points).toHaveLength(3);
+    expect(body.points).toEqual(
+      ['2026-01-31', '2026-02-28', '2026-03-31'].map((date) => ({
+        date,
+        netWorth: '0',
+        assets: '0',
+        liabilities: '0',
+        byCategory: {},
+      })),
+    );
     expect(body).toMatchObject({ change: '0', changePercent: null });
   });
 
