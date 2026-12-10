@@ -388,3 +388,4 @@ export interface TransactionTemplateDto {
   updatedAt: string;
 }
 export * from './trackers';
+export * from './recurring-candidates';
