@@ -55,11 +55,11 @@ describe('CashFlowSummary', () => {
     }
   });
 
-  it('shows "-" for a savings rate without income, and no change for it', async () => {
+  it('shows "—" for a savings rate without income, and no change for it', async () => {
     await render({ ...cashFlow, totals: { income: '0', expense: '600', net: '-600', savingsRate: null } });
 
     const [value, ...change] = figure('Savings rate');
-    expect(value).toBe('-no income');
+    expect(value).toBe('—no income');
     expect(change).toEqual([]);
   });
 

@@ -186,7 +186,7 @@ test('the summary and the Expenses structure compare the range with the previous
   await expect(figure(page, 'Income')).toHaveText([/USD\s0\.00/, 'no previous data']);
   await expect(figure(page, 'Expenses')).toHaveText([/USD\s0\.00/, '−100%']);
   await expect(figure(page, 'Net')).toHaveText([/USD\s0\.00/, '+100%']);
-  await expect(figure(page, 'Savings rate')).toHaveText(['-no income', 'no previous data']);
+  await expect(figure(page, 'Savings rate')).toHaveText(['—no income', 'no previous data']);
   await expect(expenses(page)).toContainText('No spending in this range.');
 
   await choosePreset(page, 'This month');

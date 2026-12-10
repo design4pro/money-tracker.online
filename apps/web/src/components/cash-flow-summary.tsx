@@ -2,8 +2,9 @@ import Big from 'big.js';
 import type { ReactNode } from 'react';
 import { ChangeBadge } from '~/components/dashboard/net-worth-widget';
 import { Money } from '~/components/money';
+import { SavingsRate } from '~/components/savings-rate';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
-import { formatChangePercent, formatPercent } from '~/lib/format';
+import { formatChangePercent } from '~/lib/format';
 import { formatRange } from '~/lib/report-range';
 
 import { wholePercentChange } from '@mt/shared';
@@ -53,18 +54,7 @@ export function CashFlowSummary({ cashFlow }: { cashFlow: CashFlowDto }) {
     },
     {
       label: 'Savings rate',
-      value:
-        rate === null ? (
-          <>
-            <span aria-hidden="true">-</span>
-            <span className="sr-only">no income</span>
-          </>
-        ) : rate < 0 ? (
-          // Spending more than came in: the true minus, as on every other figure.
-          formatChangePercent(rate)
-        ) : (
-          formatPercent(rate)
-        ),
+      value: <SavingsRate rate={rate} />,
       change: rateChange(rate, before.savingsRate),
     },
   ];
