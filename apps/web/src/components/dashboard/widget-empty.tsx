@@ -12,7 +12,7 @@ export function WidgetEmpty({
 }: {
   children: ReactNode;
   link?: {
-    to: '/accounts' | '/transactions' | '/recurring' | '/budget' | '/goals';
+    to: '/accounts' | '/transactions' | '/recurring' | '/budget' | '/goals' | '/trackers';
     search?: { month: string };
     label: string;
   };

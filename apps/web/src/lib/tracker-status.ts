@@ -91,3 +91,27 @@ export function filterTrackers<T extends Pick<TrackerDto, 'autoAdd'>>(trackers: 
   if (kind === 'all') return [...trackers];
   return trackers.filter((tracker) => tracker.autoAdd === (kind === 'auto'));
 }
+
+/** 0 with a Used share, 1 with a limit whose share is unknown (no rate), 2 without a limit. */
+const shareRank = ({ limit, usedPercent }: Pick<TrackerDto, 'limit' | 'usedPercent'>) =>
+  !limit ? 2 : usedPercent === null ? 1 : 0;
+
+/**
+ * The dashboard widget's trackers: those not archived, the ones that have not ended on `today` first, then by Used
+ * share, highest first, those without a limit last, then by name; at most `max`.
+ */
+export function widgetTrackers<
+  T extends Pick<TrackerDto, 'name' | 'archived' | 'startDate' | 'endDate' | 'limit' | 'usedPercent'>,
+>(trackers: readonly T[], today: string, max = 5): T[] {
+  const ended = (tracker: T) => Number(trackerTimeStatus(tracker, today).kind === 'ended');
+  return trackers
+    .filter((tracker) => !tracker.archived)
+    .sort(
+      (a, b) =>
+        ended(a) - ended(b) ||
+        shareRank(a) - shareRank(b) ||
+        (b.usedPercent ?? 0) - (a.usedPercent ?? 0) ||
+        a.name.localeCompare(b.name),
+    )
+    .slice(0, max);
+}
