@@ -23,6 +23,11 @@ marketing site and documentation, including branding and media) were not
 imported. Further changes (Cloudflare port, removal of bank integrations,
 billing and UI rewrite) are recorded in the git history of this repository.
 
+## Ported rules
+
+The report range buckets (`packages/shared/src/report-range.ts`: ISO weeks, bucket keys and labels, first and last
+bucket clamped to the range) follow MoneyMatter's stats reports.
+
 ## Trademarks and branding
 
 The names "MoneyMatter" and its logos are not licensed for use by this project
