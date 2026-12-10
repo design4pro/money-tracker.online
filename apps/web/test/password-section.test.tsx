@@ -32,7 +32,7 @@ beforeEach(() => {
 
 describe('PasswordSection for a user with a password', () => {
   it('changes it, signing out other sessions, then clears the form and says so', async () => {
-    renderSection();
+    const { onChanged } = renderSection();
     await fill('Current password', 'correct horse battery');
     await fill('New password', 'staple battery horse');
     await fill('Confirm new password', 'staple battery horse');
@@ -47,6 +47,8 @@ describe('PasswordSection for a user with a password', () => {
     expect(screen.getByLabelText('Current password')).toHaveValue('');
     expect(screen.getByLabelText('New password')).toHaveValue('');
     expect(screen.getByLabelText('Confirm new password')).toHaveValue('');
+    // The sessions on the page are out of date now.
+    expect(onChanged).toHaveBeenCalled();
   });
 
   it('says that the current password is wrong', async () => {

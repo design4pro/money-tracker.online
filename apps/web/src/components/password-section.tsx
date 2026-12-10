@@ -68,8 +68,8 @@ export function PasswordSection({ accounts, demo, onChanged }: Props) {
         setSaved(hasPassword ? 'Your password was changed.' : 'Your password is set.');
       }
       if (code === 'PASSWORD_ALREADY_SET') setAlreadySet(true);
-      // A first password changes which form this is.
-      if (!hasPassword && (!failure || code === 'PASSWORD_ALREADY_SET')) await onChanged();
+      // A first password changes which form this is, and a changed one ends the other sessions.
+      if (!failure || code === 'PASSWORD_ALREADY_SET') await onChanged();
     } catch {
       setError(SAVE_FAILED);
     } finally {
