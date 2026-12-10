@@ -253,6 +253,9 @@ _Avoid_: Period
 The range a report compares with: the same number of whole months immediately before when the report range is whole
 months, otherwise the same number of days immediately before.
 
+**Savings rate**:
+Net (income minus expenses from statistics) as a share of income over a report range; none when there is no income.
+
 **List summary**:
 The count, income, expense, net and transfers of the transactions a list shows, or of the rows ticked in it, in the
 base currency. It describes the list, so planned and excluded transactions count when the list shows them; a transfer
