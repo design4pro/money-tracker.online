@@ -66,6 +66,15 @@ export function isOccurrence(rule: Recurrence, day: string, endDate: string | nu
 }
 
 /**
+ * How many occurrences fall from the start date to `endDate` (inclusive), or null without an end date. The inverse of
+ * `occurrenceAt`: given the day of `occurrenceAt(rule, n - 1)` it returns `n`.
+ */
+export function occurrenceCount(rule: Recurrence, endDate: string | null): number | null {
+  if (!endDate) return null;
+  return endDate < rule.startDate ? 0 : lastIndexOnOrBefore(rule, endDate) + 1;
+}
+
+/**
  * The day no listed or acted-on occurrence of a rule is after: its next occurrence (`nextDate`), or for an ended rule
  * its end date; an ended rule without an end date has neither, so `today`.
  */

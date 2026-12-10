@@ -222,6 +222,8 @@ export interface RecurringPaymentDto {
   status: 'active' | 'paused';
   /** Transactions not in the trash that were recorded from this rule or matched to it. */
   paymentCount: number;
+  /** Occurrences from the start date to the end date (inclusive); null without an end date. */
+  occurrenceTotal: number | null;
 }
 
 export interface MonthFlowDto {

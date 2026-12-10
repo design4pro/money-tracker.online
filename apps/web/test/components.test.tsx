@@ -590,6 +590,7 @@ describe('DashboardView', () => {
       autoRecord: false,
       status: 'active',
       paymentCount: 0,
+      occurrenceTotal: null,
     },
   ];
   const card: AccountDto = {

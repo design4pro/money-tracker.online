@@ -109,6 +109,7 @@ describe('RecurringWidget', () => {
     autoRecord: false,
     status: 'active',
     paymentCount: 0,
+    occurrenceTotal: null,
     ...over,
   });
   // Today is 10 Mar 2026; the data was loaded on 8 Mar, so the window follows the local date once it is known.

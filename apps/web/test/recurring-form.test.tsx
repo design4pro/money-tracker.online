@@ -79,6 +79,7 @@ describe('RecurringForm request bodies', () => {
     autoRecord: false,
     status: 'active',
     paymentCount: 0,
+    occurrenceTotal: null,
   };
 
   it('creates with every field, text trimmed, an empty category and end date as null', async () => {
