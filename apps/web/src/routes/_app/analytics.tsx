@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
+import { PivotControls } from '~/components/pivot-controls';
 import { ReportRangeControl } from '~/components/report-range-control';
 import { PageDataError } from '~/components/route-status';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
@@ -54,7 +55,10 @@ function AnalyticsLayout() {
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-2xl">Analytics</h1>
-        <ReportRangeControl range={range} today={today} earliestDate={context.earliestDate} />
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === '/analytics/reports' && <PivotControls />}
+          <ReportRangeControl range={range} today={today} earliestDate={context.earliestDate} />
+        </div>
       </div>
       <Tabs value={tab} className="gap-4">
         <TabsList aria-label="Analytics reports">
