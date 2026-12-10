@@ -15,6 +15,7 @@ import type {
   ImportBatchDto,
   BalanceHistoryDto,
   CashFlowDto,
+  MoneyFlowDto,
   NetWorthHistoryDto,
   EarliestDateDto,
   OverviewDto,
@@ -158,6 +159,15 @@ export const getCashFlowFn = createServerFn({ method: 'GET' })
   .handler(async ({ data: input }): Promise<CashFlowDto | null> => {
     const query = new URLSearchParams({ from: input.from, to: input.to, granularity: input.granularity });
     const { data } = await apiGet<CashFlowDto>(`/api/analytics/cash-flow?${query}`);
+    return data;
+  });
+
+/** Where the income of a report range went; null when it could not be loaded. */
+export const getMoneyFlowFn = createServerFn({ method: 'GET' })
+  .validator((input: ReportRange) => input)
+  .handler(async ({ data: input }): Promise<MoneyFlowDto | null> => {
+    const query = new URLSearchParams({ from: input.from, to: input.to });
+    const { data } = await apiGet<MoneyFlowDto>(`/api/analytics/money-flow?${query}`);
     return data;
   });
 

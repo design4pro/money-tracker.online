@@ -1,4 +1,5 @@
 import Big from 'big.js';
+import { formatPercent } from '~/lib/format';
 
 /** Whole percent (0 to 100) of `amount` relative to `max`, for the width of a bar. Both are decimal strings. */
 export function barPercent(amount: string, max: string): number {
@@ -37,3 +38,7 @@ export function toSlices(rows: { key: string; label: string; amount: string }[])
   const other = tail.reduce((sum, row) => sum.plus(row.amount), new Big(0));
   return [...head, { key: 'other', label: 'Other', amount: other.toString(), percent: pct(other), series: null }];
 }
+
+/** A share that rounds to zero but is not zero reads "<0.1%", so a real expense never looks like nothing. */
+export const shareText = ({ percent, amount }: Pick<Slice<never>, 'percent' | 'amount'>) =>
+  percent === 0 && new Big(amount).gt(0) ? `<${formatPercent(0.1)}` : formatPercent(percent);

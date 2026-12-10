@@ -1,7 +1,7 @@
 import Big from 'big.js';
 import type { ReactNode } from 'react';
 import { categoryName } from '~/components/analytics-cards';
-import { ChartSwatch, shareText, SpendingRing } from '~/components/charts';
+import { ChartSwatch, SpendingRing } from '~/components/charts';
 import { SpendingChangeBadge } from '~/components/dashboard/spending-change';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { WidgetEmpty } from '~/components/dashboard/widget-empty';
@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~
 import { sumDecimals } from '~/lib/dashboard-figures';
 import { monthLabel } from '~/lib/months';
 import { formatRange } from '~/lib/report-range';
-import { MAX_SLICES, toSlices } from '~/lib/shares';
+import { MAX_SLICES, shareText, toSlices } from '~/lib/shares';
 
 import type { CategoryDto, OverviewDto, SpendingByCategoryDto, SpendingByCategoryRangeDto } from '@mt/shared';
 
