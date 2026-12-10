@@ -91,7 +91,9 @@ test('a range that starts at 0 has no percentage', async ({ page }) => {
 test('a range that has not started says there are no figures', async ({ page }) => {
   await gotoHydrated(page, `/analytics/net-worth?from=${year + 1}-01-01&to=${year + 1}-12-31`);
 
-  await expect(page.getByText('No net worth to show: this range starts after today.')).toBeVisible();
+  await expect(
+    page.getByText('No net worth to show: this range starts after today. Pick an earlier range.'),
+  ).toBeVisible();
   await expect(page.getByRole('table')).toHaveCount(0);
 });
 

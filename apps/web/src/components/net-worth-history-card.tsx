@@ -26,7 +26,9 @@ export function NetWorthHistoryCard({ history }: { history: NetWorthHistoryDto }
       </CardHeader>
       <CardContent className="@container grid grid-cols-[minmax(0,1fr)] gap-6">
         {points.length === 0 ? (
-          <p className="text-muted-foreground">No net worth to show: this range starts after today.</p>
+          <p className="text-muted-foreground">
+            No net worth to show: this range starts after today. Pick an earlier range.
+          </p>
         ) : (
           <>
             <div role="group" aria-label="Change over the range" className="grid gap-1">
