@@ -256,6 +256,10 @@ months, otherwise the same number of days immediately before.
 **Savings rate**:
 Net (income minus expenses from statistics) as a share of income over a report range; none when there is no income.
 
+**Pivot report**:
+A table of income or expenses from statistics by category, subcategory, payee or tag (rows) and by week, month,
+quarter or year (columns).
+
 **List summary**:
 The count, income, expense, net and transfers of the transactions a list shows, or of the rows ticked in it, in the
 base currency. It describes the list, so planned and excluded transactions count when the list shows them; a transfer
@@ -263,7 +267,7 @@ counts once, as a transfer.
 _Avoid_: Statistics, totals
 
 **Net spending**:
-A category's expenses less its refunds in a month, in the base currency, never below 0. A child category's net spending counts in its parent only on the watchlist; Analytics and the Expenses structure keep one figure per assigned category.
+A category's expenses less its refunds in a month, in the base currency, never below 0. A child category's net spending counts in its parent only on the watchlist and in the pivot report; Analytics and the Expenses structure keep one figure per assigned category.
 _Avoid_: Spending (when refunds matter), expenses
 
 **Watched categories**:

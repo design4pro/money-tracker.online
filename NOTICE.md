@@ -28,6 +28,11 @@ billing and UI rewrite) are recorded in the git history of this repository.
 The report range buckets (`packages/shared/src/report-range.ts`: ISO weeks, bucket keys and labels, first and last
 bucket clamped to the range) follow MoneyMatter's stats reports.
 
+The pivot report rows (`apps/api/src/lib/pivot.ts`: category rows rolled up to their root, subcategory rows as a
+parent per root with its children, split shares on category rows and whole transactions on payee and tag rows, a
+transaction counted under each of its tags, residual rows, empty rows left out, largest total first) follow
+`packages/backend/src/services/stats/get-pivot/`.
+
 The Analytics range presets (`apps/web/src/lib/report-range.ts`: last 3, 6 and 12 months as whole months ending with
 the current one, this year to today, the previous year, all time from the first day with figures) follow
 `packages/frontend/src/pages/analytics/subpages/cash-flow/components/period-selector.vue`.

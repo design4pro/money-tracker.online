@@ -394,3 +394,4 @@ export * from './trackers';
 export * from './report-range';
 export * from './cash-flow';
 export * from './net-worth-history';
+export * from './pivot';

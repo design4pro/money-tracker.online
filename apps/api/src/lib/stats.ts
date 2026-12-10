@@ -10,6 +10,10 @@ export interface CountedRow {
   categoryId: string | null;
   type: 'income' | 'expense';
   refAmount: string;
+  /** The payee and tags belong to the transaction, so each of its split rows carries them. */
+  payeeId: string | null;
+  /** Empty unless the read asks for tags (`withTags`). */
+  tagIds: string[];
 }
 
 /**
@@ -65,15 +69,20 @@ export function monthDays(first: string, last: string): ReportRange {
 /**
  * The counted transactions (`isCounted`) of a range of UTC days, both included, optionally only those of the accounts
  * in `accountIds`. Amounts are in the base currency. A transaction with splits is returned as one row per split, each
- * carrying the split's category and its share of the amount.
+ * carrying the split's category and its share of the amount. Tag ids are read only with `withTags`.
  */
 export async function countedTransactions(
   db: Db,
   userId: string,
   { from, to }: ReportRange,
   accountIds?: string[],
+  { withTags = false } = {},
 ): Promise<CountedRow[]> {
   const t = schema.transactions;
+  const tt = schema.transactionTags;
+  const tagIds = withTags
+    ? sql<string>`(SELECT json_group_array(${tt.tagId}) FROM ${tt} WHERE ${tt.transactionId} = ${t.id})`
+    : sql<string>`'[]'`;
   const end = new Date(startOfDay(to).getTime() + 86_400_000);
   // One JSON parameter, so any number of ids stays under D1's bound-parameter limit.
   const inAccounts = accountIds && sql`${t.accountId} IN (SELECT value FROM json_each(${JSON.stringify(accountIds)}))`;
@@ -83,6 +92,8 @@ export async function countedTransactions(
       id: t.id,
       time: t.time,
       categoryId: t.categoryId,
+      payeeId: t.payeeId,
+      tagIds,
       type: t.type,
       amount: t.amount,
       refAmount: t.refAmount,
@@ -97,9 +108,15 @@ export async function countedTransactions(
 
   const result: CountedRow[] = [];
   const splitRows = new Map<string, (typeof rows)[number][]>();
+  const shared = ({ time, type, payeeId, tagIds }: (typeof rows)[number]) => ({
+    time,
+    type,
+    payeeId,
+    tagIds: JSON.parse(tagIds) as string[],
+  });
   for (const row of rows) {
     if (row.isSplit === null) {
-      result.push({ time: row.time, categoryId: row.categoryId, type: row.type, refAmount: row.refAmount });
+      result.push({ ...shared(row), categoryId: row.categoryId, refAmount: row.refAmount });
     } else {
       splitRows.set(row.id, [...(splitRows.get(row.id) ?? []), row]);
     }
@@ -109,9 +126,7 @@ export async function countedTransactions(
     const first = ordered[0]!;
     const parts = ordered.map((row) => ({ categoryId: row.splitCategoryId, amount: row.splitAmount! }));
     const shares = allocateRefAmount(first.refAmount, first.amount, parts);
-    parts.forEach((part, i) =>
-      result.push({ time: first.time, categoryId: part.categoryId, type: first.type, refAmount: shares[i]! }),
-    );
+    parts.forEach((part, i) => result.push({ ...shared(first), categoryId: part.categoryId, refAmount: shares[i]! }));
   }
   return result;
 }

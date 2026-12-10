@@ -13,16 +13,22 @@ const monthOf = (time: Date) => time.toISOString().slice(0, 7);
  * category widgets read their figures from here, so they agree.
  */
 export function netByCategory(rows: readonly CountedRow[]): Map<string | null, Big> {
+  return netBy(rows, (row) => [row.categoryId]);
+}
+
+/** The same rule, netted per key; a row counts under every key `keysOf` gives it. */
+export function netBy(
+  rows: readonly CountedRow[],
+  keysOf: (row: CountedRow) => readonly (string | null)[],
+): Map<string | null, Big> {
   const net = new Map<string | null, Big>();
   for (const row of rows) {
     if (row.type === 'income' && row.categoryId === null) continue;
     const amount = new Big(row.refAmount);
-    net.set(
-      row.categoryId,
-      (net.get(row.categoryId) ?? new Big(0)).plus(row.type === 'expense' ? amount : amount.times(-1)),
-    );
+    const signed = row.type === 'expense' ? amount : amount.times(-1);
+    for (const key of keysOf(row)) net.set(key, (net.get(key) ?? new Big(0)).plus(signed));
   }
-  for (const [categoryId, amount] of net) if (amount.lt(0)) net.set(categoryId, new Big(0));
+  for (const [key, amount] of net) if (amount.lt(0)) net.set(key, new Big(0));
   return net;
 }
 
