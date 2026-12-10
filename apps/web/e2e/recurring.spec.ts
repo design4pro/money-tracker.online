@@ -498,6 +498,7 @@ test('the kind filter narrows both lists and fits a 320px screen', async ({ page
   await filter.getByRole('radio', { name: 'Bills' }).click();
   await expect(page.getByText('No bills.')).toBeVisible();
   await expect(upcoming).toHaveCount(0);
+  await expect(page.getByText(/Nothing is due/)).toHaveCount(0);
   await filter.getByRole('radio', { name: 'Subscriptions' }).click();
   await expect(rentRow(page)).toBeVisible();
   await expect(upcoming.getByRole('row', { name: /Rent/ }).first()).toContainText('Subscription');

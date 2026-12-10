@@ -192,7 +192,8 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
         </ToggleGroup>
       )}
 
-      {rules.length > 0 && upcomingFrom !== undefined && (
+      {/* A kind with no rules has one empty message, where the rules table would be. */}
+      {shownRules.length > 0 && upcomingFrom !== undefined && (
         // The heading, the "Show the next" picker and the table stop together at 64rem, so the picker stays by the
         // table on a wide screen. The section is the container the table's columns respond to.
         <section aria-labelledby={`${id}-upcoming`} className="mb-6 @container">

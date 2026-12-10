@@ -145,7 +145,9 @@ describe('the kind filter', () => {
     await choose('Installments');
     expect(screen.getByText('No installments.')).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Recurring payments' })).not.toBeInTheDocument();
-    expect(screen.getByText('Nothing is due in the next 30 days.')).toBeInTheDocument();
+    // One empty message, not a second one from Upcoming.
+    expect(screen.queryByRole('heading', { name: 'Upcoming' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is due/)).not.toBeInTheDocument();
     await choose('All');
     expect(listed(rulesTable())).toEqual(['Netflix']);
   });
