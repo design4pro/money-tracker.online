@@ -31,6 +31,20 @@ describe('POST /password/set', () => {
     expect(signIn.status).toBe(200);
   });
 
+  it('needs a sign-in from the last 24 hours', async () => {
+    const auth = client();
+    const cookie = await signedInWithoutPassword(auth);
+    await env.DB.prepare('UPDATE session SET created_at = ?')
+      .bind(Date.now() - 25 * 60 * 60 * 1000)
+      .run();
+
+    const refused = await auth.call('/password/set', { cookie, body: { newPassword: NEW_PASSWORD } });
+
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: 'SESSION_NOT_FRESH' });
+    expect(await (await auth.call('/list-accounts', { cookie })).json()).toEqual([]);
+  });
+
   it('refuses a second password', async () => {
     const auth = client();
     const cookie = await signedInWithoutPassword(auth);
