@@ -94,8 +94,9 @@ async function findOccurrence(db: Db, userId: string, ruleId: string, day: strin
 
 /**
  * Records the occurrence of a rule on `day`: the next one, which moves the rule on, or an earlier one that is not paid,
- * which does not. It is recorded at `amount` if one is given. Answers the rule. Must run inside the user's ledger
- * writer.
+ * which does not. It is recorded at `amount` if one is given. One that is already paid is refused; if it is still the
+ * next one (a run that died after the insert), the rule moves on first. Answers the rule. Must run inside the user's
+ * ledger writer.
  */
 export async function recordOccurrence(
   env: Bindings,
@@ -106,7 +107,10 @@ export async function recordOccurrence(
 ): Promise<Rule> {
   const db = getDb(env.DB);
   const { rule, payment } = await findOccurrence(db, userId, ruleId, day);
-  if (payment) throw new ConflictError('this occurrence already has a payment; unmatch it first');
+  if (payment) {
+    await moveCursorPast(db, rule, day);
+    throw new ConflictError('this occurrence already has a payment; unmatch it first');
+  }
   await createOccurrenceTransaction(env, rule, day, { amount, acceptsRefAmount: false });
   return moveCursorPast(db, rule, day);
 }
@@ -205,13 +209,14 @@ export async function unmatchOccurrence(env: Bindings, userId: string, ruleId: s
  * Stops at `limit` occurrences, at `through` (a day, inclusive) or when the rule ends. Must run inside the user's
  * ledger writer. An occurrence that is already recorded (a run that died after the insert) is not recorded twice:
  * the unique index on the transaction rejects it and the rule just moves on. A given `amount` replaces the rule's on
- * what is recorded. Returns how many were recorded.
+ * what is recorded; it was entered for that one occurrence, so if that is already recorded the run ends there. With
+ * `auto` it stops unless the rule, as it stands now, is one to record automatically. Returns how many were recorded.
  */
 export async function recordOccurrences(
   env: Bindings,
   userId: string,
   ruleId: string,
-  opts: { limit: number; through?: string; amount?: string },
+  opts: { limit: number; through?: string; amount?: string; auto?: boolean },
 ): Promise<number> {
   const db = getDb(env.DB);
   let recorded = 0;
@@ -222,17 +227,21 @@ export async function recordOccurrences(
       .where(and(eq(schema.recurringPayments.id, ruleId), eq(schema.recurringPayments.userId, userId)));
     const date = rule?.nextDate;
     if (!rule || !date || (opts.through && date > opts.through)) break;
+    if (opts.auto && (!rule.autoRecord || rule.variableAmount || rule.status !== 'active')) break;
 
+    let alreadyRecorded = false;
     try {
-      await createOccurrenceTransaction(env, rule, date, { amount: opts.amount });
+      await createOccurrenceTransaction(env, rule, date, { amount: opts.amount, acceptsRefAmount: false });
       recorded += 1;
     } catch (error) {
       if (!isDuplicate(error)) throw error;
+      alreadyRecorded = true;
     }
     await db
       .update(schema.recurringPayments)
       .set({ nextDate: advance(rule, date) })
       .where(eq(schema.recurringPayments.id, rule.id));
+    if (alreadyRecorded && opts.amount) break;
   }
   return recorded;
 }
@@ -472,6 +481,7 @@ export async function recordDueRecurring(env: Bindings, today: string): Promise<
       recorded += await env.LEDGER.getByName(rule.userId).recordRecurring(rule.id, {
         limit: MAX_CATCH_UP,
         through: today,
+        auto: true,
       });
     } catch (error) {
       // One broken rule (for example a deleted-account edge) must not stop the others; it is retried tomorrow.

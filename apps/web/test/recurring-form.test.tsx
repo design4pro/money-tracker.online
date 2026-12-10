@@ -28,6 +28,7 @@ describe('RecurringForm with initial values for a new rule', () => {
     startDate: '2026-03-05',
     endDate: '2026-12-31',
     autoRecord: true,
+    variableAmount: false,
   };
 
   it('shows them in the fields and submits them as shown', async () => {
@@ -97,6 +98,7 @@ describe('RecurringForm request bodies', () => {
     expect(onSubmit.mock.calls[0]![0]).toStrictEqual({
       name: 'Gym',
       amount: '29.99',
+      variableAmount: false,
       endDate: null,
       autoRecord: false,
       accountId: 'a1',
@@ -136,7 +138,7 @@ describe('RecurringForm request bodies', () => {
     expect(onSubmit.mock.calls[0]![0]).toMatchObject({ kind: 'subscription' });
   });
 
-  it('patches only the name, kind, amount, end date and automation, with the name field focused', async () => {
+  it('patches only the name, kind, amount and whether it varies, end date and automation, with the name field focused', async () => {
     const onSubmit = vi.fn();
     render(<RecurringForm {...props} rule={rule} onSubmit={onSubmit} />);
     expect(screen.getByRole('heading', { name: 'Edit recurring payment Rent' })).toBeInTheDocument();
@@ -148,6 +150,7 @@ describe('RecurringForm request bodies', () => {
       name: 'Rent',
       kind: 'bill',
       amount: '800',
+      variableAmount: false,
       endDate: '2026-12-01',
       autoRecord: true,
     });

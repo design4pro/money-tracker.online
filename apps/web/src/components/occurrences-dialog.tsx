@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FormError } from '~/components/form-error';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { OccurrenceMatchPicker } from '~/components/occurrence-match-picker';
+import { RecordAmountDialog } from '~/components/record-amount-dialog';
 import { RowActions } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
@@ -117,11 +118,14 @@ function OccurrenceList({
   const focusDay = useRef<string | null>(null);
   /** The day the match picker is open for. */
   const [matching, setMatching] = useState<string | null>(null);
-  /** The day that was matched, whose row takes focus as the picker closes. */
-  const matched = useRef<string | null>(null);
+  /** The day whose amount is being entered, for a rule whose amount varies. */
+  const [entering, setEntering] = useState<string | null>(null);
+  /** The day a dialog over the list just paid, whose row takes focus as that dialog closes. */
+  const paidInDialog = useRef<string | null>(null);
   const rows = useRef<HTMLTableSectionElement>(null);
   const returnFocus = useReturnFocus(matching !== null);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
+  const currency = accounts.find((account) => account.id === rule.accountId)?.currencyCode ?? 'USD';
 
   const load = useCallback(
     async (before: string | null, limit?: number) => {
@@ -183,19 +187,42 @@ function OccurrenceList({
       show(await apiSend<OccurrenceActionDto>('POST', `/api/recurring/${rule.id}/occurrences/${day}/${action}`));
     });
 
-  /** Makes a transaction the payment of one occurrence; a refusal is thrown to the picker. */
-  async function match(day: string, transactionId: string) {
-    const path = `/api/recurring/${rule.id}/occurrences/${day}/match`;
-    show(await apiSend<OccurrenceActionDto>('POST', path, { transactionId }));
+  /** Shows the answer of an action taken in a dialog over the list; the caller then closes that dialog. */
+  function showPaid(day: string, answer: OccurrenceActionDto) {
+    show(answer);
     setActionError(null);
-    matched.current = day;
-    setMatching(null);
-    // The picker is closing, so what goes wrong from here on is shown in the list.
+    paidInDialog.current = day;
+  }
+
+  /** Reloads the page behind. A dialog is closing, so what goes wrong is shown in the list. */
+  async function reload() {
     try {
       await onChanged();
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
     }
+  }
+
+  function focusPaidRow(event: Event) {
+    if (!paidInDialog.current) return;
+    event.preventDefault();
+    rows.current?.querySelector<HTMLElement>(`[data-day="${paidInDialog.current}"]`)?.focus();
+  }
+
+  /** Makes a transaction the payment of one occurrence; a refusal is thrown to the picker. */
+  async function match(day: string, transactionId: string) {
+    const path = `/api/recurring/${rule.id}/occurrences/${day}/match`;
+    showPaid(day, await apiSend<OccurrenceActionDto>('POST', path, { transactionId }));
+    setMatching(null);
+    await reload();
+  }
+
+  /** Records one occurrence at the entered amount; a refusal is thrown to the dialog. */
+  async function recordEntered(day: string, amount: string) {
+    const path = `/api/recurring/${rule.id}/occurrences/${day}/record`;
+    showPaid(day, await apiSend<OccurrenceActionDto>('POST', path, { amount }));
+    setEntering(null);
+    void reload();
   }
 
   /** Skips the next occurrence and reloads the rows on screen, plus the one that is next now. */
@@ -308,7 +335,18 @@ function OccurrenceList({
                     primary={
                       payment
                         ? { label: 'Unmatch', icon: Undo2, onSelect: () => void change(day, 'unmatch') }
-                        : { label: 'Record', icon: CircleCheck, onSelect: () => void change(day, 'record') }
+                        : {
+                            label: 'Record',
+                            icon: CircleCheck,
+                            onSelect: () => {
+                              if (!rule.variableAmount) {
+                                void change(day, 'record');
+                                return;
+                              }
+                              paidInDialog.current = null;
+                              setEntering(day);
+                            },
+                          }
                     }
                     items={
                       payment
@@ -318,7 +356,7 @@ function OccurrenceList({
                               label: 'Match',
                               icon: ReceiptText,
                               onSelect: () => {
-                                matched.current = null;
+                                paidInDialog.current = null;
                                 setMatching(day);
                               },
                             },
@@ -350,10 +388,15 @@ function OccurrenceList({
         onMatch={match}
         onClose={() => setMatching(null)}
         onCloseAutoFocus={(event) => {
-          if (!matched.current) return returnFocus(event);
-          event.preventDefault();
-          rows.current?.querySelector<HTMLElement>(`[data-day="${matched.current}"]`)?.focus();
+          if (!paidInDialog.current) return returnFocus(event);
+          focusPaidRow(event);
         }}
+      />
+      <RecordAmountDialog
+        target={entering ? { name: rule.name, day: entering, amount: rule.amount, currency } : null}
+        onRecord={(amount) => recordEntered(entering!, amount)}
+        onClose={() => setEntering(null)}
+        onCloseAutoFocus={focusPaidRow}
       />
     </div>
   );
