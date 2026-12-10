@@ -1,7 +1,7 @@
-import { and, asc, eq, gte, isNull, lt, notInArray } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull, lt, notInArray, sql } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
-import { allocateRefAmount } from '@mt/shared';
+import { allocateRefAmount, monthBounds, type ReportRange } from '@mt/shared';
 
 import type { Db } from './db';
 
@@ -54,13 +54,29 @@ export async function earliestStatisticsTime(db: Db, userId: string): Promise<Da
   return first ?? null;
 }
 
+const startOfDay = (day: string) => new Date(`${day}T00:00:00.000Z`);
+
+/** The days from the first of `first` to the last of `last` (both `YYYY-MM`). */
+export function monthDays(first: string, last: string): ReportRange {
+  const lastDay = new Date(monthBounds(last).end.getTime() - 1).toISOString().slice(0, 10);
+  return { from: `${first}-01`, to: lastDay };
+}
+
 /**
- * The counted transactions (`isCounted`) of a time range (start inclusive, end exclusive). Amounts are in the base
- * currency. A transaction with splits is returned as one row per split, each carrying the split's category and its
- * share of the amount.
+ * The counted transactions (`isCounted`) of a range of UTC days, both included, optionally only those of the accounts
+ * in `accountIds`. Amounts are in the base currency. A transaction with splits is returned as one row per split, each
+ * carrying the split's category and its share of the amount.
  */
-export async function countedTransactions(db: Db, userId: string, start: Date, end: Date): Promise<CountedRow[]> {
+export async function countedTransactions(
+  db: Db,
+  userId: string,
+  { from, to }: ReportRange,
+  accountIds?: string[],
+): Promise<CountedRow[]> {
   const t = schema.transactions;
+  const end = new Date(startOfDay(to).getTime() + 86_400_000);
+  // One JSON parameter, so any number of ids stays under D1's bound-parameter limit.
+  const inAccounts = accountIds && sql`${t.accountId} IN (SELECT value FROM json_each(${JSON.stringify(accountIds)}))`;
   const s = schema.transactionSplits;
   const rows = await db
     .select({
@@ -77,7 +93,7 @@ export async function countedTransactions(db: Db, userId: string, start: Date, e
     })
     .from(t)
     .leftJoin(s, eq(s.transactionId, t.id))
-    .where(and(isCounted(db, userId), gte(t.time, start), lt(t.time, end)));
+    .where(and(isCounted(db, userId), gte(t.time, startOfDay(from)), lt(t.time, end), inAccounts));
 
   const result: CountedRow[] = [];
   const splitRows = new Map<string, (typeof rows)[number][]>();

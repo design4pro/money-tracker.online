@@ -3,14 +3,13 @@ import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 
 import { schema } from '@mt/db';
-import { monthBounds } from '@mt/shared';
 import { buildFirePlan, fireSeedMonths, resolveFireAssumptions, type FireDto } from '@mt/shared/fire';
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
 import { accountsWorthOn } from '../lib/net-worth';
 import { getPreferences } from '../lib/preferences';
-import { countedTransactions } from '../lib/stats';
+import { countedTransactions, monthDays } from '../lib/stats';
 
 /**
  * The FIRE plan (ADR-0006): Saved is the net worth at the end of today, the own funds of the accounts counted in
@@ -44,7 +43,7 @@ export const fireRoute = new Hono<AppEnv>().get('/analytics/fire', async (c) => 
       .from(schema.balances)
       .innerJoin(schema.accounts, eq(schema.accounts.id, schema.balances.accountId))
       .where(counted),
-    countedTransactions(db, userId, monthBounds(seed[0]!).start, monthBounds(seed.at(-1)!).end),
+    countedTransactions(db, userId, monthDays(seed[0]!, seed.at(-1)!)),
     getPreferences(db, userId),
   ]);
 
