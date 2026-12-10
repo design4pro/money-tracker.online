@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { api, createAccount, signUpByApi, type Api } from './api';
+import { api, createAccount, seedSampleData, setBaseCurrency, signUpByApi, type Api } from './api';
 import { gotoHydrated, navigateTo, rowAction } from './helpers';
 
 async function openRecurring(page: Page): Promise<void> {
@@ -504,7 +504,7 @@ test('a variable bill is recorded at the amount typed over its estimate', async 
   await page.getByRole('button', { name: 'Record recurring payment Power' }).click();
   const dialog = page.getByRole('dialog', { name: 'Record Power' });
   const amount = dialog.getByRole('textbox', { name: 'Amount (USD)' });
-  await expect(amount).toHaveValue('40');
+  await expect(amount).toHaveValue('40.00');
   await amount.fill('55.20');
   await dialog.getByRole('button', { name: 'Record payment' }).click();
   await expect(dialog).toBeHidden();
@@ -512,4 +512,38 @@ test('a variable bill is recorded at the amount typed over its estimate', async 
 
   await navigateTo(page, 'Transactions');
   await expect(page.getByRole('row', { name: /Power/ })).toContainText('55.20');
+});
+
+test('a USD plan paid from a PLN account is recorded at the previewed amount', async ({ page, browser }) => {
+  // Seeding a ledger, here a throwaway user's, is what stores the fixture exchange rates.
+  const throwaway = await browser.newContext();
+  await signUpByApi(throwaway);
+  await seedSampleData(throwaway);
+  await throwaway.close();
+  await signUpByApi(page);
+  const client = api(page);
+  await setBaseCurrency(client, 'PLN');
+  await createAccount(client, 'Card', '1000', { currencyCode: 'PLN' });
+  await openRecurring(page);
+  await page.getByLabel('Payment name').fill('Streaming');
+  await page.getByLabel('Payment amount').fill('12');
+  await expect(page.getByLabel('Currency')).toHaveValue('PLN');
+  await page.getByLabel('Currency').selectOption('USD');
+  await page.getByLabel('First payment date').fill('2026-01-31');
+  await page.getByRole('button', { name: 'Add payment' }).click();
+  const row = page.getByRole('table', { name: 'Recurring payments' }).getByRole('row', { name: /^Streaming/ });
+  await expect(row).toContainText(/USD\s12\.00/);
+
+  await page.getByRole('button', { name: 'Record recurring payment Streaming' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Record Streaming' });
+  const amount = dialog.getByRole('textbox', { name: 'Amount (PLN)' });
+  await expect(amount).toHaveAccessibleDescription('Converted at the rate of 31 Jan 2026.');
+  await expect(amount).toHaveValue(/^\d{2}\.\d{2}$/);
+  const previewed = await amount.inputValue();
+  await dialog.getByRole('button', { name: 'Record payment' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText('28 Feb 2026');
+
+  await navigateTo(page, 'Transactions');
+  await expect(page.getByRole('row', { name: /Streaming/ })).toContainText(previewed);
 });

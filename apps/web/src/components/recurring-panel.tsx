@@ -1,8 +1,14 @@
 import { CircleCheck, ListChecks, Pause, Pencil, Play, SkipForward, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
+import type { CurrencyOption } from '~/components/account-form';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { OccurrencesDialog } from '~/components/occurrences-dialog';
-import { RecordAmountDialog, type AmountToRecord } from '~/components/record-amount-dialog';
+import {
+  amountToRecord,
+  asksForAmount,
+  RecordAmountDialog,
+  type AmountToRecord,
+} from '~/components/record-amount-dialog';
 import { RecurringForm, type RecurringCreateBody, type RecurringPatchBody } from '~/components/recurring-form';
 import { ConfirmDialog, RowActions, type RowAction } from '~/components/row-actions';
 import { Label } from '~/components/ui/label';
@@ -20,6 +26,8 @@ interface Props {
   rules: RecurringPaymentDto[];
   accounts: AccountDto[];
   categories: CategoryDto[];
+  /** The currencies the form offers. */
+  currencies?: CurrencyOption[];
   onChanged: () => void | Promise<void>;
   /**
    * The day the rules were loaded on, as `YYYY-MM-DD`. The upcoming list counts its days from it while the user's
@@ -39,14 +47,15 @@ function keptText(count: number): string {
 }
 
 /** Adds, edits, records, skips, pauses and deletes recurring payments, and lists their occurrences. */
-export function RecurringPanel({ rules, accounts, categories, onChanged, loadedOn }: Props) {
+export function RecurringPanel({ rules, accounts, categories, currencies, onChanged, loadedOn }: Props) {
   const id = useId();
   const today = useLocalToday();
   const [editing, setEditing] = useState<RecurringPaymentDto | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [listingId, setListingId] = useState<string | null>(null);
-  // The variable rule being recorded, as it was when Record was chosen, so a reload does not change the dialog.
-  const [recording, setRecording] = useState<(AmountToRecord & { ruleId: string }) | null>(null);
+  // The occurrence whose amount is being entered, as it was when Record was chosen, so a reload does not change the
+  // dialog.
+  const [recording, setRecording] = useState<AmountToRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [horizon, setHorizon] = useState<(typeof HORIZONS)[number]>(30);
@@ -118,6 +127,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
           rule={editing}
           accounts={accounts}
           categories={categories}
+          currencies={currencies}
           pending={pending}
           error={error}
           onSubmit={handleSubmit}
@@ -291,7 +301,7 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
                     <TableCell className="text-right [--amount-box:10rem] @max-[24rem]:[--amount-box:7.5rem]">
                       <Money
                         amount={rule.amount}
-                        currency={account?.currencyCode ?? 'USD'}
+                        currency={rule.currencyCode}
                         flow={rule.type === 'income' ? 'in' : 'out'}
                         fit="var(--amount-box)"
                         wrap
@@ -308,19 +318,12 @@ export function RecurringPanel({ rules, accounts, categories, onChanged, loadedO
                                 icon: CircleCheck,
                                 disabled: pending,
                                 onSelect: () => {
-                                  if (!rule.variableAmount) {
+                                  const currency = account?.currencyCode ?? rule.currencyCode;
+                                  if (!asksForAmount(rule, currency)) {
                                     void run(() => apiSend('POST', `/api/recurring/${rule.id}/record`));
                                     return;
                                   }
-                                  const currency = account?.currencyCode ?? 'USD';
-                                  setRecording({
-                                    ruleId: rule.id,
-                                    name: rule.name,
-                                    day: rule.nextDate!,
-                                    // The rule's amount is a figure in its own currency, not in the one asked for.
-                                    amount: rule.currencyCode === currency ? rule.amount : '',
-                                    currency,
-                                  });
+                                  setRecording(amountToRecord(rule, currency, rule.nextDate!));
                                 },
                               }
                             : { label: 'Edit', icon: Pencil, onSelect: () => setEditing(rule) }
@@ -392,7 +395,7 @@ function UpcomingTable({ occurrences, accounts, horizon }: UpcomingProps) {
               <TableCell className="text-right @max-[24rem]:col-start-2 @max-[24rem]:row-start-1 @max-[24rem]:p-0 @3xl:@max-5xl:pr-24">
                 <Money
                   amount={rule.amount}
-                  currency={account?.currencyCode ?? 'USD'}
+                  currency={rule.currencyCode}
                   flow={rule.type === 'income' ? 'in' : 'out'}
                   fit={AMOUNT_BOX}
                 />

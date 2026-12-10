@@ -146,7 +146,7 @@ describe('Record on a variable rule', () => {
     await userEvent.keyboard('{Enter}');
 
     expect(recordDialog()).toHaveAccessibleDescription('Enter the amount paid for 1 Feb 2026.');
-    expect(amountField()).toHaveValue('40');
+    expect(amountField()).toHaveValue('40.00');
     expect(amountField()).toHaveFocus();
     expect(posts).toEqual([]);
 
@@ -211,7 +211,7 @@ describe('Record on a variable rule', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Occurrences' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Record occurrence 1 Feb 2026' }));
 
-    expect(amountField()).toHaveValue('40');
+    expect(amountField()).toHaveValue('40.00');
     await userEvent.clear(amountField());
     await userEvent.type(amountField(), '55{Enter}');
 
