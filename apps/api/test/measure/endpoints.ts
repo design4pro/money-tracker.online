@@ -25,4 +25,8 @@ export const ENDPOINTS: Endpoint[] = [
     path: (r) => `/analytics/spending-by-category?month=${r.to.slice(0, 7)}`,
     note: 'takes one month (compared with the one before), so both ranges send the same request.',
   },
+  {
+    name: 'pivot (tags by month)',
+    path: (r) => `/analytics/pivot?from=${r.from}&to=${r.to}&granularity=month&rows=tag&measure=expense`,
+  },
 ];
