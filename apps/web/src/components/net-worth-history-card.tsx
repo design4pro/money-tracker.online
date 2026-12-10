@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CartesianGrid, Line, LineChart, XAxis } from 'recharts';
+import { LineLabel } from '~/components/cash-flow-table';
 import { ChangeBadge } from '~/components/dashboard/net-worth-widget';
 import { AMOUNT_BOX, AMOUNT_COLUMN, Money } from '~/components/money';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
@@ -110,14 +111,14 @@ export function NetWorthHistoryCard({ history }: { history: NetWorthHistoryDto }
                 {[...points].reverse().map((point) => (
                   <TableRow
                     key={point.date}
-                    className="@max-[41.5rem]:grid @max-[41.5rem]:gap-y-0.5 @max-[41.5rem]:py-2"
+                    className="@max-[41.5rem]:grid @max-[41.5rem]:grid-cols-[minmax(0,1fr)] @max-[41.5rem]:gap-y-0.5 @max-[41.5rem]:px-3 @max-[41.5rem]:py-2"
                   >
                     <TableHead scope="row" className="whitespace-normal @max-[41.5rem]:h-auto @max-[41.5rem]:p-0">
                       {formatDate(point.date)}
                     </TableHead>
                     {SERIES.map((key) => (
                       <TableCell key={key} className={FIGURE_LINE}>
-                        <span className="hidden text-muted-foreground @max-[41.5rem]:inline">{CONFIG[key].label}</span>
+                        <LineLabel>{CONFIG[key].label}</LineLabel>
                         {/* The amount's box keeps its width, so hiding amounts moves nothing in either layout. */}
                         <span className="ml-auto block w-40 shrink-0 text-right">
                           <Money amount={point[key]} currency={currency} fit={AMOUNT_BOX} />
