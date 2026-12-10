@@ -176,6 +176,13 @@
       "when": 1796913982683,
       "tag": "0024_overconfident_triathlon",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796917188519,
+      "tag": "0025_numerous_warhawk",
+      "breakpoints": true
     }
   ]
 }

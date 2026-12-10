@@ -225,6 +225,12 @@ _Avoid_: Unlink (that word belongs to transfers), revert
 **Skip (an occurrence)**:
 To pass over the next occurrence without a payment for it; it is then not paid.
 
+**Candidate**:
+A group of past transactions with a similar note, amount and rhythm on one account that no recurring payment covers,
+offered to the user as a **Suggested recurring payment**. The user adds it as a recurring payment or dismisses it;
+either way it is not offered again. Adding it matches none of the past transactions.
+_Avoid_: Candidate and detected subscription (in user-facing text), suggestion (for the recurring payment made from one)
+
 ## Currencies
 
 **Base currency**:
