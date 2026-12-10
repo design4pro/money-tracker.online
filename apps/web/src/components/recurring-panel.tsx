@@ -362,6 +362,7 @@ export function RecurringPanel({ rules, accounts, categories, currencies, onChan
             setError(null);
             setSuggested(candidate);
           }}
+          onDismissed={(signature) => setSuggested((current) => (current?.signature === signature ? null : current))}
         />
       )}
     </>

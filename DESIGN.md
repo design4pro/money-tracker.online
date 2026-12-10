@@ -495,7 +495,7 @@ State changes (colour, background, shadow) take 100ms (`--default-transition-dur
 
 ### Row actions
 
-Every row that has actions uses `RowActions` (`components/row-actions.tsx`): one icon button for the most common action (Edit, or Record for a recurring payment), then a "…" menu with the rest. Destructive items come last, after a separator, in `text-danger`; their focused background is `danger-tint`.
+A suggested recurring payment is the exception: its two actions answer the suggestion, so both are text buttons ("Suggestion row shape" above). Every other row that has actions uses `RowActions` (`components/row-actions.tsx`): one icon button for the most common action (Edit, or Record for a recurring payment), then a "…" menu with the rest. Destructive items come last, after a separator, in `text-danger`; their focused background is `danger-tint`.
 
 - Accessible names: the icon button is "Edit account Savings"; the menu button is "More actions for account Savings"; menu items are named by their label. A transfer leg's actions act on the whole transfer, so its names say "transfer": "Edit transfer Rainy day", which opens "Edit transfer". A transfer with no note is named by its amount and accounts, the same way as its delete title: "Edit transfer USD 2,340.10 from Main current account to Credit card". It is never named by its id. One helper, `transferName` in `lib/transfers.ts`, names the Edit, More actions and Restore buttons.
 - While amounts are hidden, a transfer named by its amount drops the amount: "Edit transfer from Main current account to Credit card", "Delete the transfer sent from Main current account?".

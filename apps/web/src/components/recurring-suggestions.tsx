@@ -37,10 +37,12 @@ export function RecurringSuggestions({
   rules,
   accounts,
   onAdd,
+  onDismissed,
 }: {
   rules: RecurringPaymentDto[];
   accounts: AccountDto[];
   onAdd: (candidate: RecurringCandidateDto) => void;
+  onDismissed: (signature: string) => void;
 }) {
   const id = useId();
   const [candidates, setCandidates] = useState<RecurringCandidateDto[] | null>(null);
@@ -58,6 +60,7 @@ export function RecurringSuggestions({
   useEffect(() => {
     let stale = false;
     setLoadError(null);
+    setDismissError(null);
     apiGet<RecurringCandidateDto[]>('/api/recurring/candidates').then(
       (loaded) => !stale && setCandidates(loaded),
       (e: unknown) => !stale && setLoadError(message(e)),
@@ -68,7 +71,9 @@ export function RecurringSuggestions({
   }, [rules, attempt]);
 
   useEffect(() => {
-    if (focusNext.current) dismissButtons.current.get(focusNext.current)?.focus();
+    if (focusNext.current === null) return;
+    // With no row left the section is gone, so the page's content takes focus.
+    (dismissButtons.current.get(focusNext.current) ?? document.getElementById('main'))?.focus();
     focusNext.current = null;
   }, [dismissed]);
 
@@ -81,8 +86,9 @@ export function RecurringSuggestions({
       return;
     }
     const at = shown?.findIndex((candidate) => candidate.signature === signature) ?? -1;
-    focusNext.current = (shown?.[at + 1] ?? shown?.[at - 1])?.signature ?? null;
+    focusNext.current = (shown?.[at + 1] ?? shown?.[at - 1])?.signature ?? '';
     setDismissed((current) => new Set(current).add(signature));
+    onDismissed(signature);
   }
 
   if (shown?.length === 0 && !loadError) return null;

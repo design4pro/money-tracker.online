@@ -232,4 +232,40 @@ describe('suggested recurring payments', () => {
 
     expect(screen.getByLabelText('Payment name')).toHaveValue('Netflix');
   });
+
+  it('moves focus to the page once the last suggestion is dismissed', async () => {
+    stubApi([json([candidate()])]);
+    render(
+      <main id="main" tabIndex={-1}>
+        <Page />
+      </main>,
+    );
+
+    await userEvent.click(await dismiss('Netflix'));
+
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+  });
+
+  it('empties the form when the suggestion it holds is dismissed', async () => {
+    stubApi([json([candidate(), gym])]);
+    render(<Page />);
+    await userEvent.click(await add('Netflix'));
+
+    await userEvent.click(await dismiss('Netflix'));
+
+    await waitFor(() => expect(screen.getByLabelText('Payment name')).toHaveValue(''));
+  });
+
+  it('drops the error of a failed dismissal when the list is loaded again', async () => {
+    stubApi([json([candidate()])], () => json({ message: 'boom' }, 500));
+    const { rerender } = render(
+      <RecurringPanel rules={[]} accounts={[account, savings]} categories={[]} onChanged={vi.fn()} />,
+    );
+    await userEvent.click(await dismiss('Netflix'));
+    await screen.findByText('boom');
+
+    rerender(<RecurringPanel rules={[]} accounts={[account, savings]} categories={[]} onChanged={vi.fn()} />);
+
+    await waitFor(() => expect(screen.queryByText('boom')).not.toBeInTheDocument());
+  });
 });

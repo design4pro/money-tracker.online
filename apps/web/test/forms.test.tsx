@@ -1603,7 +1603,11 @@ describe('RecurringPanel', () => {
     occurrenceTotal: null,
     kind: 'subscription' as const,
   };
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // No suggested recurring payments.
+    apiGet.mockResolvedValue([]);
+  });
 
   it('asks for an account first when there is none', () => {
     render(<RecurringPanel rules={[]} accounts={[]} categories={[]} onChanged={vi.fn()} />);
