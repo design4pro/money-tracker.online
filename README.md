@@ -86,7 +86,8 @@ user at a fixed day and captures the dashboard at 1280 px and 375 px, light and 
 `pnpm e2e:web e2e/<name>.spec.ts` runs Playwright against its own `vite dev` on a free port it takes for the worktree (it
 migrates the local D1 first); leave out the spec paths to run the whole suite, and add Playwright options such as
 `--workers=2`. `pnpm e2e:site` does the same for the site, and `pnpm e2e:web:burn-in <spec...>` repeats each spec 5 times
-without retries, as CI's burn-in job does. `pnpm setup:worktree` in a fresh worktree installs the dependencies, copies
+without retries, as CI's burn-in job does on pull requests, except those into `main`. `pnpm setup:worktree` in a fresh
+worktree installs the dependencies, copies
 `.dev.vars` and installs the browser (`pnpm -F @mt/web exec playwright install chromium`); or point `PLAYWRIGHT_CHROMIUM_PATH` at an existing Chromium.
 Needs `apps/api/.dev.vars` (see above) with `http://localhost:<port>` in `TRUSTED_ORIGINS`, or sign-in fails with
 "Invalid origin". The e2e scripts get the port from `pnpm -s dev:port <role>`, which prints a free port and adds it there,
