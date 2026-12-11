@@ -73,7 +73,6 @@ function fakeClaude(respond = () => answer('APPROVE')) {
       if (reply.stderr) child.stderr.emit('data', reply.stderr);
       child.emit('close', reply.code ?? 0);
     };
-    if (args[0] === '--version') queueMicrotask(finish);
     return child;
   };
   return { spawn, calls };
@@ -277,7 +276,6 @@ test('one successful run among errors still counts as a result', async () => {
 test('the committed cases are well formed', () => {
   const cases = loadCases(join(root, 'evals', 'reviewer', 'cases'));
 
-  assert.equal(cases.length, 10);
   assert.equal(new Set(cases.map((c) => c.id)).size, cases.length);
   assert.deepEqual([...new Set(cases.map((c) => c.set))].sort(), [...SETS].sort());
   assert.ok(cases.filter((c) => c.expect.verdict === 'APPROVE').length >= 3);

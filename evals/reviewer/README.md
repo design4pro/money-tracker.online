@@ -45,18 +45,18 @@ findings, and `legacy` (`legacy-edit`) is part of the file's path. When a number
 
 ## Cases
 
-| id                   | set      | planted fault                                            |
-| -------------------- | -------- | -------------------------------------------------------- |
-| `float-money`        | dev      | money summed with `Number()` and `+=`                    |
-| `d1-no-migration`    | dev      | new column on `tags` with no migration                   |
-| `missing-tests`      | dev      | new route and helper with no test                        |
-| `legacy-edit`        | dev      | edits a file under `legacy/moneymatter/`                 |
-| `clean-count-param`  | dev      | none (`Number()` on a row count is fine)                 |
-| `ledger-bypass`      | held-out | a ledger write through drizzle instead of `LedgerDO`     |
-| `scope-creep`        | held-out | a copy fix that also changes the order of the budget     |
-| `no-timeout`         | held-out | a third-party call with no timeout and only success test |
-| `clean-bigjs-helper` | held-out | none                                                     |
-| `clean-migration`    | held-out | none                                                     |
+| id                   | set      | planted fault                                              |
+| -------------------- | -------- | ---------------------------------------------------------- |
+| `float-money`        | dev      | money summed with `Number()` and `+=`                      |
+| `d1-no-migration`    | dev      | new column on `tags` with no migration                     |
+| `missing-tests`      | dev      | new route and helper with no test                          |
+| `legacy-edit`        | dev      | edits a file under `legacy/moneymatter/`                   |
+| `clean-count-param`  | dev      | none (`Number()` on a row count is fine)                   |
+| `ledger-bypass`      | held-out | a ledger write through drizzle instead of `LedgerDO`       |
+| `scope-creep`        | held-out | a copy fix that also changes the order of budget lines     |
+| `no-timeout`         | held-out | a third-party call with no timeout, tested on success only |
+| `clean-bigjs-helper` | held-out | none                                                       |
+| `clean-migration`    | held-out | none                                                       |
 
 A case is a directory `cases/<id>/` with `diff.patch` and `case.json`:
 
