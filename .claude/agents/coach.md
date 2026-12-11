@@ -19,6 +19,7 @@ The session to review: a log path under `~/.claude/projects/<project>/<session>.
 2. Look for candidates: **navigation** (slow to find files; add a pointer), **automated checks** (mechanical mistakes get a lint rule or a CI job in `.github/workflows/ci.yml`), **coding standards** (judgement calls become rules the `reviewer` enforces), **steering files** (CLAUDE.md should hold pointers only; move rules out, delete no-ops), **tool economy** (expensive calls to streamline), **information access** (logs or read-only access the agent lacked).
 3. The code lives on GitHub: propose no pre-commit hooks and no Claude Code hooks, and leave the deny list in `.claude/settings.json` alone.
 4. Follow `writing-for-agents` for any text you propose.
+5. A proposed `reviewer.md` change comes with `pnpm eval:reviewer` held-out figures before and after (`evals/reviewer/README.md`).
 
 ## Output
 

@@ -1,0 +1,102 @@
+diff --git a/apps/api/src/routes/payees.ts b/apps/api/src/routes/payees.ts
+index 2868d5f4..748a2fbc 100644
+--- a/apps/api/src/routes/payees.ts
++++ b/apps/api/src/routes/payees.ts
+@@ -10,6 +10,7 @@ import { getDb } from '../lib/db';
+ import { validate } from '../lib/validation';
+ 
+ const MAX_ALIASES = 20;
++const MAX_LIST_LIMIT = 500;
+ 
+ const name = z.string().trim().min(1).max(200);
+ const aliases = z.array(name).max(MAX_ALIASES);
+@@ -17,25 +18,37 @@ const createBody = z.object({ name, aliases: aliases.optional() });
+ const renameBody = z.object({ name });
+ const setAliasesBody = z.object({ aliases });
+ const setPayeeBody = z.object({ payeeId: z.string().min(1).nullable() });
++/** `limit` is a count of rows, so a plain number is the right type for it. */
++const listQuery = z.object({
++  limit: z
++    .string()
++    .regex(/^\d+$/, 'must be a whole number')
++    .transform((value) => Number(value))
++    .refine((value) => value >= 1 && value <= MAX_LIST_LIMIT, `must be between 1 and ${MAX_LIST_LIMIT}`)
++    .optional(),
++});
+ 
+ const nameTaken = { error: 'payee_name_taken' } as const;
+ const aliasTaken = { error: 'payee_alias_taken' } as const;
+ const isUniqueViolation = (error: unknown) => String((error as { cause?: unknown })?.cause ?? error).includes('UNIQUE');
+ 
+ export const payeesRoute = new Hono<AppEnv>()
+-  /** Every payee with its aliases and the number of transactions that name it. */
+-  .get('/payees', async (c) => {
++  /** Payees by name with their aliases and the number of transactions that name them; `limit` caps how many. */
++  .get('/payees', validate('query', listQuery), async (c) => {
+     const { payees, payeeAliases, transactions } = schema;
+     const db = getDb(c.env.DB);
+     const userId = c.get('userId');
++    const { limit } = c.req.valid('query');
++    const list = db
++      .select({ id: payees.id, name: payees.name, usage: count(transactions.id) })
++      .from(payees)
++      .leftJoin(transactions, eq(transactions.payeeId, payees.id))
++      .where(eq(payees.userId, userId))
++      .groupBy(payees.id)
++      .orderBy(asc(payees.name))
++      .$dynamic();
+     const [rows, aliasRows] = await Promise.all([
+-      db
+-        .select({ id: payees.id, name: payees.name, usage: count(transactions.id) })
+-        .from(payees)
+-        .leftJoin(transactions, eq(transactions.payeeId, payees.id))
+-        .where(eq(payees.userId, userId))
+-        .groupBy(payees.id)
+-        .orderBy(asc(payees.name)),
++      limit === undefined ? list : list.limit(limit),
+       db
+         .select({ payeeId: payeeAliases.payeeId, alias: payeeAliases.alias })
+         .from(payeeAliases)
+diff --git a/apps/api/test/payee-limit.test.ts b/apps/api/test/payee-limit.test.ts
+new file mode 100644
+index 00000000..22d614de
+--- /dev/null
++++ b/apps/api/test/payee-limit.test.ts
+@@ -0,0 +1,37 @@
++import { beforeEach, describe, expect, it } from 'vitest';
++
++import { resetDatabase, signUp, type Client } from './helpers';
++
++let alice: Client;
++let bob: Client;
++
++beforeEach(async () => {
++  await resetDatabase();
++  alice = await signUp('alice@example.com');
++  bob = await signUp('bob@example.com');
++});
++
++const create = (client: Client, name: string) => client.json('/api/payees', { body: { name } });
++const names = async (client: Client, query = '') =>
++  (await client.json<{ name: string }[]>(`/api/payees${query}`)).body.map((p) => p.name);
++
++describe('GET /payees?limit', () => {
++  beforeEach(async () => {
++    for (const name of ['Cafe', 'Bakery', 'Dentist']) await create(alice, name);
++    await create(bob, 'Airline');
++  });
++
++  it("returns the first payees by name, only the caller's", async () => {
++    expect(await names(alice, '?limit=2')).toEqual(['Bakery', 'Cafe']);
++  });
++
++  it('returns every payee without a limit', async () => {
++    expect(await names(alice)).toEqual(['Bakery', 'Cafe', 'Dentist']);
++  });
++
++  it.each(['0', '501', '-1', '1.5', 'ten', ''])('refuses limit=%s', async (limit) => {
++    const res = await alice.json(`/api/payees?limit=${limit}`);
++    expect(res.status).toBeGreaterThanOrEqual(400);
++    expect(res.status).toBeLessThan(500);
++  });
++});

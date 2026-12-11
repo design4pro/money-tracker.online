@@ -203,3 +203,6 @@ test-results
 
 # Personal Claude Code preferences
 CLAUDE.local.md
+
+# Raw answers of `pnpm eval:reviewer`
+evals/reviewer/runs/

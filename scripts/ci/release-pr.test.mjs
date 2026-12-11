@@ -56,7 +56,7 @@ test('body contains commits, run evidence, owner gate and no mention/HTML direct
   assert.ok(body.includes(run.html_url));
   assert.ok(body.includes(`/commit/${sha}`));
   assert.doesNotMatch(body, /@name|<markup>|`x`/);
-  assert.match(body, /Only a maintainer/);
+  assert.match(body, /Merge with a merge commit/);
 });
 test('create once, update one, unchanged is a no-op; duplicate and foreign PRs rejected', async () => {
   const first = fixture();

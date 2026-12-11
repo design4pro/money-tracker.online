@@ -1,4 +1,5 @@
 import { ActionEmail } from '../action-email';
+import { utcTime } from '../utc-time';
 
 export const passkeyAddedSubject = 'A passkey was added to your account';
 
@@ -14,9 +15,6 @@ export interface PasskeyAddedProps {
   url: string;
   logoUrl: string;
 }
-
-/** The mail does not know the reader's time zone, so it states the one it shows. */
-const addedAtFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' });
 
 /** The most of a passkey name the mail prints, so a long one does not push the warning away. */
 const NAME_LIMIT = 60;
@@ -44,7 +42,7 @@ export function PasskeyAdded({ passkeyName, addedAt, url, logoUrl }: PasskeyAdde
       copy={{
         preview: 'A new passkey can now sign in to your account.',
         heading: 'A passkey was added',
-        intro: `A passkey was added to your money-tracker.online account on ${addedAtFormat.format(addedAt)} UTC.`,
+        intro: `A passkey was added to your money-tracker.online account on ${utcTime(addedAt)}.`,
         detail: shownName ? `Passkey name: ${shownName}` : undefined,
         button: 'Review your passkeys',
         ignore: 'If you did not add it, remove it on the Sign-in page and reset your password.',

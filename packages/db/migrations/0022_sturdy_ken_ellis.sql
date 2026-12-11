@@ -1,0 +1,1 @@
+ALTER TABLE `recurring_payments` ADD `kind` text DEFAULT 'subscription' NOT NULL;

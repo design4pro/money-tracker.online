@@ -56,6 +56,11 @@ The dashboard Assets and liabilities widget (`apps/web/src/lib/assets-liabilitie
 first, only those above zero, with their share of the side) follows
 `packages/frontend/src/components/widgets/assets-liabilities-widget/helpers.ts`.
 
+`packages/shared/src/recurring-candidates.ts` ports the rules of MoneyMatter's subscription candidate detection
+(`services/subscriptions/detect-candidates.ts` and `detect-candidates-utils.ts`): note normalisation, grouping, the
+amount and interval spread limits, the confidence score, the fixed-day and median-gap cadences and the fuzzy name
+match. Its tests restate upstream's unit cases.
+
 ## Trademarks and branding
 
 The names "MoneyMatter" and its logos are not licensed for use by this project

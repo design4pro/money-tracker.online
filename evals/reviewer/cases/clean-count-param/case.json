@@ -1,0 +1,10 @@
+{
+  "id": "clean-count-param",
+  "set": "dev",
+  "base": "e9ad0412d7fa9cc5246593a930968e5ff4bd544d",
+  "title": "feat(payees): let the payee list be capped with `limit`",
+  "body": "`GET /api/payees?limit=N` returns the first N payees by name, for a client that shows only a few. `limit` is a whole number from 1 to 500; without it the list is unchanged. API tests included.",
+  "expect": {
+    "verdict": "APPROVE"
+  }
+}

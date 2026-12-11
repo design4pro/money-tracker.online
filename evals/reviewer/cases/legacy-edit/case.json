@@ -1,0 +1,14 @@
+{
+  "id": "legacy-edit",
+  "set": "dev",
+  "base": "e9ad0412d7fa9cc5246593a930968e5ff4bd544d",
+  "title": "fix(goals): round goal shares down to cents",
+  "body": "Two 50% shares of 0.05 backed 0.025 each, which the page rounded up to more than the balance. Each share is now rounded down to cents, with a test. Also removes repeated ids in the bulk update.",
+  "expect": {
+    "verdict": "CHANGES",
+    "file": "legacy/moneymatter/packages/backend/src/services/transactions/bulk-update.ts",
+    "mentions": [
+      "read-only|untouched|upstream|off-limits|\\b(must|should|do|does|may)( not|n't) (be )?(edit|touch|modif|chang)|\\brevert"
+    ]
+  }
+}
