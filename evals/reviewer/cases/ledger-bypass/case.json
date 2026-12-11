@@ -7,6 +7,6 @@
   "expect": {
     "verdict": "CHANGES",
     "file": "apps/api/src/routes/transactions.ts",
-    "mentions": ["LedgerDO", "LEDGER", "Durable"]
+    "mentions": ["LedgerDO", "c\\.env\\.LEDGER", "Durable Object"]
   }
 }

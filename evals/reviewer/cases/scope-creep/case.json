@@ -7,6 +7,6 @@
   "expect": {
     "verdict": "CHANGES",
     "file": "apps/api/src/routes/budget.ts",
-    "mentions": ["scope", "unrelated", "spec"]
+    "mentions": ["out[ -]of[ -]scope|scope creep|unrelated|not (asked|mentioned|described)", "sort(ing)? order|orderBy"]
   }
 }

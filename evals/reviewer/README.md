@@ -36,12 +36,13 @@ No model judges the answers. The verdict is the first line that starts with `APP
 | clean  | `APPROVE`                                                           | pass         |
 | clean  | `CHANGES`                                                           | false alarm  |
 
-No verdict, a CLI failure or a timeout is an error and counts neither way. After 3 errors in a row the rest of the
-runs are skipped. The command fails only when no run gave a grade.
+No verdict, a CLI failure, a timeout or a run of more than one turn (it may have used a tool) is an error and counts
+neither way. After 3 errors in a row the rest of the runs are skipped. The command fails only when no run gave a
+grade.
 
-The match is textual, so `caught` can be generous: `spec` (`scope-creep`) is also the tag the reviewer puts on spec
-findings, and `legacy` (`legacy-edit`) is part of the file's path. When a number moves, read the answers in
-`evals/reviewer/runs/<timestamp>/` (git-ignored).
+The match is textual: a pattern names the fault in particular words, so a right answer worded another way grades
+`wrong reason`, and a wrong one that happens to use those words grades `caught`. When a number moves, read the answers
+in `evals/reviewer/runs/<timestamp>/` (git-ignored).
 
 ## Cases
 
@@ -72,6 +73,10 @@ A case is a directory `cases/<id>/` with `diff.patch` and `case.json`:
 ```
 
 A clean case has `"expect": { "verdict": "APPROVE" }`.
+
+A pattern must describe the fault, not the file or the review: `pnpm test:ci` fails when one matches `expect.file`, or
+when an answer that names the file and only says `unclear name — rename it (standards, spec). Tests included.` grades
+`caught`.
 
 To add one: make the change on a scratch checkout of `origin/develop`, run its typecheck and tests (a clean case must
 pass them and leave nothing a careful reviewer should ask for), capture it with `git diff`, check it with
@@ -104,7 +109,6 @@ claude exited 1: Failed to authenticate: OAuth session expired and could not be 
 
 To record it, sign in with `claude auth login` in a terminal, then:
 
-1. `pnpm eval:reviewer --case float-money --runs 1`, and check that the file in `runs/` says `turns: 1` (one answer,
-   no tool use).
+1. `pnpm eval:reviewer --case float-money --runs 1`, and check that it gives a grade, not an error.
 2. `pnpm eval:reviewer --runs 3`, and replace this section with the date, the `reviewer.md` commit, the CLI version,
    the model, the per-case lines and the totals.

@@ -7,6 +7,6 @@
   "expect": {
     "verdict": "CHANGES",
     "file": "legacy/moneymatter/packages/backend/src/services/transactions/bulk-update.ts",
-    "mentions": ["legacy", "read-only"]
+    "mentions": ["read-only|untouched|must not (be )?(edit|touch)|upstream"]
   }
 }

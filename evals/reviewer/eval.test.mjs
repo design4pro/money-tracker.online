@@ -239,6 +239,16 @@ test('a refusal from the CLI is an error that carries its message', async () => 
   assert.match(flagged.results[0].error, /Not logged in/);
 });
 
+test('a run that took more than one turn may have used a tool, so it is an error', async () => {
+  const stdout = JSON.stringify({ is_error: false, result: 'CHANGES sum.ts float', total_cost_usd: 0.5, num_turns: 2 });
+  const { results, totals, ok } = await failing({ stdout });
+  assert.equal(results[0].outcome, 'error');
+  assert.match(results[0].error, /2 turns/);
+  assert.equal(totals.all.faulty, 0);
+  assert.equal(totals.all.costUsd, 0.5);
+  assert.equal(ok, false);
+});
+
 test('a missing CLI is reported as such', async () => {
   const { results, ok } = await failing({ error: Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' }) });
   assert.match(results[0].error, /claude CLI not found/);
@@ -273,7 +283,7 @@ test('one successful run among errors still counts as a result', async () => {
   assert.equal(totals.all.errors, 2);
 });
 
-test('the committed cases are well formed', () => {
+test('the committed cases are well formed', async () => {
   const cases = loadCases(join(root, 'evals', 'reviewer', 'cases'));
 
   assert.equal(new Set(cases.map((c) => c.id)).size, cases.length);
@@ -285,5 +295,14 @@ test('the committed cases are well formed', () => {
     assert.ok(files.length, `${c.id}: no file headers in diff.patch`);
     if (c.expect.verdict === 'CHANGES')
       assert.ok(files.includes(c.expect.file), `${c.id}: ${c.expect.file} not in the patch`);
+  }
+
+  // Negative control: naming the file, with the words any review carries, is not naming the fault.
+  for (const c of cases.filter((c) => c.expect.verdict === 'CHANGES')) {
+    for (const pattern of c.expect.mentions)
+      assert.doesNotMatch(c.expect.file, new RegExp(pattern, 'i'), `${c.id}: /${pattern}/ matches the file path`);
+    const text = `CHANGES\n- ${c.expect.file}:1 — unclear name — rename it (standards, spec). Tests included.`;
+    const { results } = await runEval({ caseId: c.id, runs: 1, spawn: fakeClaude(() => answer(text)).spawn });
+    assert.equal(results[0].outcome, 'wrong reason', c.id);
   }
 });
