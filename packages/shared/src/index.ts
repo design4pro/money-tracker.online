@@ -40,6 +40,9 @@ export interface TransactionDto {
   currencyCode: string;
   amount: string;
   refAmount: string;
+  /** What was actually paid, in `originalCurrencyCode`; both null when not recorded. Changes no balance or statistic. */
+  originalAmount: string | null;
+  originalCurrencyCode: string | null;
   type: 'income' | 'expense';
   time: string;
   note: string | null;

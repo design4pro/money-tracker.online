@@ -698,6 +698,8 @@ describe('LatestTransactionsWidget', () => {
     isPlanned: false,
     excludeFromStats: false,
     transferId: null,
+    originalAmount: null,
+    originalCurrencyCode: null,
     transferCurrencyCode: null,
     tagIds: [],
     splits: [],

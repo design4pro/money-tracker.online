@@ -93,6 +93,11 @@ amount, date and note and valued from its own amount again. Any transfer can be 
 linked.
 _Avoid_: Split (a split is part of one transaction)
 
+**Original amount**:
+The amount and currency actually paid, noted on a transaction booked in its account's currency (EUR 42.50 on a PLN
+card). Optional, and only a note: it never changes a balance, a base-currency value or a statistic.
+_Avoid_: Foreign amount, original currency (alone), refAmount (that is the base-currency value)
+
 **Split**:
 One part of a transaction assigned to its own category; the splits of a transaction add up to its amount and, while
 they exist, replace the transaction's category.

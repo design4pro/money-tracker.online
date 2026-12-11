@@ -16,6 +16,8 @@ const tx = (id: string, over: Partial<TransactionDto> = {}): TransactionDto => (
   isPlanned: false,
   excludeFromStats: false,
   transferId: null,
+  originalAmount: null,
+  originalCurrencyCode: null,
   transferCurrencyCode: null,
   tagIds: [],
   splits: [],

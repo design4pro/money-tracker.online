@@ -26,6 +26,8 @@ const row = (id: string, overrides: Partial<TransactionDto> = {}): TransactionDt
   note: id,
   time: '2026-03-01T12:00:00.000Z',
   transferId: null,
+  originalAmount: null,
+  originalCurrencyCode: null,
   transferCurrencyCode: null,
   payeeId: null,
   isPlanned: false,

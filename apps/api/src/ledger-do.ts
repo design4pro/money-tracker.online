@@ -55,7 +55,7 @@ import {
 import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
 import { DEMO_KEY, DEMO_REMOVAL_RETRY_MS, logDemo, nextAlarmTime, type DemoRecord } from './lib/demo';
-import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
+import { assertKnownCurrency, assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
 import {
   deleteAccountAndRules,
   deleteRule,
@@ -163,6 +163,7 @@ export class LedgerDO extends DurableObject<Bindings> {
       await assertOwnCategory(db, userId, fields.categoryId);
       await assertOwnPayee(db, userId, fields.payeeId);
       await assertOwnTags(db, userId, fields.tagIds);
+      await assertKnownCurrency(db, fields.originalCurrencyCode);
       const currencyCode = await accountCurrency(db, userId, fields.accountId);
       const refAmount =
         fields.refAmount ??
@@ -507,6 +508,7 @@ export class LedgerDO extends DurableObject<Bindings> {
       await assertOwnCategory(db, userId, input.categoryId);
       await assertOwnPayee(db, userId, input.payeeId);
       await assertOwnTags(db, userId, input.tagIds);
+      await assertKnownCurrency(db, input.originalCurrencyCode);
       if (input.amount !== undefined && (await hasSplits(db, userId, input.id)))
         return { ok: false, error: 'transaction_has_splits' };
       try {
