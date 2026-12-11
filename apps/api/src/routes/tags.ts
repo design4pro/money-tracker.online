@@ -10,7 +10,7 @@ import { getDb } from '../lib/db';
 import { validate } from '../lib/validation';
 
 /** Keeps the `IN (...)` list and the insert within D1's bound-parameter limit. */
-const MAX_TAGS_PER_TRANSACTION = 20;
+export const MAX_TAGS_PER_TRANSACTION = 20;
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #rrggbb color');
 const createBody = z.object({ name: z.string().trim().min(1).max(100), color: color.optional() });

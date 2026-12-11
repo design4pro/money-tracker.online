@@ -211,6 +211,13 @@
       "when": 1797002782012,
       "tag": "0029_thin_monster_badoon",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797004267828,
+      "tag": "0030_next_mikhail_rasputin",
+      "breakpoints": true
     }
   ]
 }
