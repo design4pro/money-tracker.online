@@ -214,6 +214,23 @@ describe('GET /analytics/pivot', () => {
     expect(structure.body.total).toBe('330');
   });
 
+  it('nets the payee column total within each category, so a refund with another payee lowers it', async () => {
+    const wallet = await createAccount();
+    const food = await category('Food');
+    const shop = await payee('Shop');
+    await spend(wallet, '100', JAN, { categoryId: food, payeeId: shop });
+    await earn(wallet, '20', JAN, { categoryId: food });
+
+    const byPayee = await pivot(`${QUARTER}&rows=payee&measure=expense`);
+    const byCategory = await pivot(`${QUARTER}&rows=category&measure=expense`);
+
+    expect(table(byPayee)).toEqual([['Shop', 'flat', '100', '0', '0', '100']]);
+    expect(byPayee.columnTotals).toEqual(cells('80', '0', '0'));
+    expect(byPayee.columnTotals).toEqual(byCategory.columnTotals);
+    expect(byPayee.grandTotal).toBe('80');
+    expect(byPayee.grandTotal).toBe(byCategory.grandTotal);
+  });
+
   it('puts split shares on their categories and the whole transaction on its payee and tags', async () => {
     const wallet = await createAccount();
     const food = await category('Food');

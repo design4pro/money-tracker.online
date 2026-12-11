@@ -94,8 +94,8 @@ const largestFirst = (a: Row, b: Row) => sum(b.cells).cmp(sum(a.cells)) || a.lab
 /**
  * The rows and totals of a pivot table over the counted rows of a range. Rows with nothing in any column are left out.
  * Category rows are root categories and subcategory rows a parent per root with a child for each category below it;
- * net spending is clamped per assigned category before it is added up, so a category or tag column total equals the
- * Expenses structure.
+ * net spending is clamped per assigned category before it is added up, so a column total of any dimension equals the
+ * Expenses structure. Payee and tag rows are each netted per key, so their rows can add up to more than that total.
  */
 export function pivotTable(
   counted: readonly CountedRow[],
@@ -163,9 +163,10 @@ export function pivotTable(
     for (const child of children.sort(largestFirst)) rows.push(toDto(child, group.id, 'child'));
   }
 
-  // A transaction with several tags is in several rows, so tag totals are measured over the transactions themselves.
+  // A transaction with several tags is in several rows, and a refund can sit under another payee than its purchase, so
+  // tag and payee totals are measured over the transactions themselves, netted within each category.
   const totals = columnRows.map((countedRows, i) =>
-    dimension === 'tag'
+    dimension === 'tag' || dimension === 'payee'
       ? (measureBy(countedRows, measure, () => ['all']).get('all') ?? new Big(0))
       : sum(shown.map((group) => group.cells[i]!)),
   );
