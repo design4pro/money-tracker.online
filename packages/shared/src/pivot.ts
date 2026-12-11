@@ -37,7 +37,10 @@ export interface PivotDto {
   currencyCode: string | null;
   columns: ReportBucket[];
   rows: PivotRowDto[];
-  /** The sum of the `flat` and `parent` rows; for tag rows, the measure over every transaction counted once. */
+  /**
+   * The sum of the `flat` and `parent` rows; for payee and tag rows, the measure over every transaction counted once,
+   * netted within each category.
+   */
   columnTotals: Record<string, string>;
   grandTotal: string;
 }
