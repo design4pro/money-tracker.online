@@ -1,4 +1,4 @@
-import { and, asc, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq, exists, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -53,7 +53,7 @@ async function defaultTagIds(db: Db, userId: string, categoryId?: string): Promi
   return result;
 }
 
-/** One category of the user as the routes answer it. */
+/** One category of the user as the routes answer it; undefined when they have no such category. */
 async function categoryWithTags(db: Db, userId: string, categoryId: string) {
   const { categories } = schema;
   const [[row], tagIds] = await Promise.all([
@@ -63,12 +63,39 @@ async function categoryWithTags(db: Db, userId: string, categoryId: string) {
       .where(and(eq(categories.id, categoryId), eq(categories.userId, userId))),
     defaultTagIds(db, userId, categoryId),
   ]);
-  return { ...row!, defaultTagIds: tagIds.get(categoryId) ?? [] };
+  return row && { ...row, defaultTagIds: tagIds.get(categoryId) ?? [] };
 }
 
-/** The insert of a category's default tags; none for an empty list. The ids are distinct and the user's own. */
-const insertTags = (db: Db, categoryId: string, tagIds: string[]): BatchItem<'sqlite'>[] =>
-  tagIds.length ? [db.insert(schema.categoryTags).values(tagIds.map((tagId) => ({ categoryId, tagId })))] : [];
+/**
+ * The insert of a category's default tags; none for an empty list. It takes only the tags and the category the user
+ * still has when the batch runs, so a racing delete cannot trip a foreign key. The ids travel as one JSON parameter.
+ */
+function insertTags(db: Db, userId: string, categoryId: string, tagIds: string[]): BatchItem<'sqlite'>[] {
+  if (tagIds.length === 0) return [];
+  const { categories, categoryTags, tags } = schema;
+  const rows = db
+    .select({ categoryId: categories.id, tagId: tags.id })
+    .from(categories)
+    .innerJoin(tags, eq(tags.userId, categories.userId))
+    .where(
+      and(
+        eq(categories.id, categoryId),
+        eq(categories.userId, userId),
+        sql`${tags.id} IN (SELECT value FROM json_each(${JSON.stringify(tagIds)}))`,
+      ),
+    );
+  return [db.insert(categoryTags).select(rows)];
+}
+
+/** The delete of a category's default tags, if the category is the user's. */
+function deleteTags(db: Db, userId: string, categoryId: string) {
+  const { categories, categoryTags } = schema;
+  const own = db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(and(eq(categories.id, categoryId), eq(categories.userId, userId)));
+  return db.delete(categoryTags).where(and(eq(categoryTags.categoryId, categoryId), exists(own)));
+}
 
 const countTransactions = async (db: Db, userId: string, categoryId: string) => {
   const t = schema.transactions;
@@ -113,7 +140,7 @@ export const categoriesRoute = new Hono<AppEnv>()
         icon: body.icon ?? null,
         parentId: body.parentId ?? null,
       }),
-      ...insertTags(db, id, tagIds),
+      ...insertTags(db, userId, id, tagIds),
     ]);
     return c.json(await categoryWithTags(db, userId, id), 201);
   })
@@ -139,12 +166,12 @@ export const categoriesRoute = new Hono<AppEnv>()
     const writes: BatchItem<'sqlite'>[] = [];
     if (Object.keys(fields).length > 0) writes.push(db.update(schema.categories).set(fields).where(where));
     if (tagIds) {
-      writes.push(db.delete(schema.categoryTags).where(eq(schema.categoryTags.categoryId, existing.id)));
-      writes.push(...insertTags(db, existing.id, tagIds));
+      writes.push(deleteTags(db, userId, existing.id), ...insertTags(db, userId, existing.id, tagIds));
     }
     // The body names at least one field, so there is at least one write.
     await db.batch(writes as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
-    return c.json(await categoryWithTags(db, userId, existing.id));
+    const updated = await categoryWithTags(db, userId, existing.id);
+    return updated ? c.json(updated) : c.json({ error: 'NotFoundError' }, 404);
   })
   .get('/categories/:id/transaction-count', async (c) => {
     const db = getDb(c.env.DB);

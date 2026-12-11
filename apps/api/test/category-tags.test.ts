@@ -116,6 +116,25 @@ describe('category default tags', () => {
   });
 });
 
+describe('a tag deleted while a category is being saved', () => {
+  it('is left out of the defaults, and the rest of the edit is saved', async () => {
+    const car = await tag('Car');
+    const work = await tag('Work');
+    const { body } = await create();
+    // Stands for a delete that lands between the ownership check and the write.
+    await env.DB.exec(
+      `CREATE TRIGGER drop_tag_mid_save AFTER UPDATE ON categories BEGIN DELETE FROM tags WHERE id = '${car}'; END`,
+    );
+    try {
+      const res = await patch(body.id, { name: 'Petrol', tagIds: [car, work] });
+
+      expect(res).toMatchObject({ status: 200, body: { name: 'Petrol', defaultTagIds: [work] } });
+    } finally {
+      await env.DB.exec('DROP TRIGGER drop_tag_mid_save');
+    }
+  });
+});
+
 const rows = async () =>
   (
     await env.DB.prepare('SELECT category_id, tag_id FROM category_tags').all<{ category_id: string; tag_id: string }>()
