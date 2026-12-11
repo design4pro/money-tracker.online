@@ -1,3 +1,4 @@
+import type { AuthContext } from 'better-auth';
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -80,19 +81,37 @@ describe('GET /session/list', () => {
     expect((await list(auth, cookie)).map((session) => session.id)).toEqual([caller!.session.id]);
   });
 
-  it('includes the current session even beyond the number of rows one read returns', async () => {
+  // Better Auth reads 100 rows at most unless told otherwise.
+  it('lists every unexpired session of a user who has more than 100, current first, then by last activity', async () => {
     const auth = client();
     const first = await auth.signUp();
+    await auth.signUp('grace@example.com');
     const caller = await sessionOf(auth, first);
     const { internalAdapter } = await createAuth({ db: env.DB, secret: 'x'.repeat(40), baseURL: APP }).$context;
-    for (let n = 0; n < 100; n++) await internalAdapter.createSession(caller!.user.id);
+    const added: string[] = [];
+    for (let n = 0; n < 120; n++) added.push((await internalAdapter.createSession(caller!.user.id)).id);
     const latest = cookiesOf(
       await auth.call('/sign-in/email', { body: { email: 'ada@example.com', password: PASSWORD } }),
     );
     const asking = await sessionOf(auth, latest);
+    // Each added session was active a second after the one before it, and the first sign-in before all of them. The
+    // one that asks is older still, so only being the current one can put it first.
+    const start = Date.now() - 60 * 60 * 1000;
+    const activeAt = (id: string, at: number) =>
+      env.DB.prepare('UPDATE session SET updated_at = ? WHERE id = ?').bind(at, id);
+    await env.DB.batch([
+      activeAt(asking!.session.id, start - 2000),
+      activeAt(caller!.session.id, start - 1000),
+      ...added.map((id, n) => activeAt(id, start + n * 1000)),
+    ]);
 
     const sessions = await list(auth, latest);
 
+    expect(sessions.map((session) => session.id)).toEqual([
+      asking!.session.id,
+      ...[...added].reverse(),
+      caller!.session.id,
+    ]);
     expect(sessions.filter((session) => session.current).map((session) => session.id)).toEqual([asking!.session.id]);
   });
 
@@ -111,6 +130,34 @@ describe('GET /session/list', () => {
 });
 
 describe('POST /revoke-other-sessions', () => {
+  // This endpoint and `/session/list` use the session table directly: a session delete hook would not run, and a
+  // session kept in secondary storage or in the cookie cache would be missed.
+  it('has no session delete hooks, secondary storage or cookie cache to bypass', async () => {
+    const auth = createAuth({
+      db: env.DB,
+      secret: 'x'.repeat(40),
+      baseURL: APP,
+      email: { send: async () => {} },
+      google: { clientId: 'id', clientSecret: 'secret' },
+      github: { clientId: 'id', clientSecret: 'secret' },
+      ...DEMO,
+    });
+    const context = (await auth.$context) as unknown as AuthContext;
+    // A plugin's database hooks are not merged into the options, so each plugin is asked for its own.
+    const fromPlugins = await Promise.all(
+      (context.options.plugins ?? []).map(async (plugin) => {
+        const init = await plugin.init?.(context);
+        return init?.options?.databaseHooks;
+      }),
+    );
+
+    for (const hooks of [context.options.databaseHooks, ...fromPlugins]) {
+      expect(hooks?.session?.delete).toBeUndefined();
+    }
+    expect(context.options.secondaryStorage).toBeUndefined();
+    expect(context.options.session?.cookieCache?.enabled).toBeFalsy();
+  });
+
   it("keeps only the caller's session, and leaves other users signed in", async () => {
     const auth = client();
     const cookie = await auth.signUp();
@@ -125,6 +172,25 @@ describe('POST /revoke-other-sessions', () => {
     expect(await sessionIdsOf(caller!.user.id)).toEqual([caller!.session.id]);
     expect(await sessionOf(auth, cookie)).not.toBeNull();
     for (const other of others) expect(await sessionOf(auth, other)).toBeNull();
+    expect((await auth.call('/revoke-other-sessions', { cookie: others[0], body: {} })).status).toBe(401);
+    expect(await sessionOf(auth, stranger)).not.toBeNull();
+  });
+
+  // Better Auth reads 100 rows at most unless told otherwise.
+  it('ends every other session of a user who has more than 100', async () => {
+    const auth = client();
+    const cookie = await auth.signUp();
+    const stranger = await auth.signUp('grace@example.com');
+    const caller = await sessionOf(auth, cookie);
+    const { internalAdapter } = await createAuth({ db: env.DB, secret: 'x'.repeat(40), baseURL: APP }).$context;
+    for (let i = 0; i < 120; i++) await internalAdapter.createSession(caller!.user.id);
+    expect(await sessionIdsOf(caller!.user.id)).toHaveLength(121);
+
+    const revoke = await auth.call('/revoke-other-sessions', { cookie, body: {} });
+    expect(revoke.status).toBe(200);
+
+    expect(await sessionIdsOf(caller!.user.id)).toEqual([caller!.session.id]);
+    expect(await sessionOf(auth, cookie)).not.toBeNull();
     expect(await sessionOf(auth, stranger)).not.toBeNull();
   });
 

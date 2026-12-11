@@ -21,9 +21,18 @@ export const signInMethods = (providers: ReadonlySet<SocialProvider>) =>
         { method: 'GET', use: [sensitiveSessionMiddleware] },
         async (ctx) => {
           const { session: current, user } = ctx.context.session;
-          const active = await ctx.context.internalAdapter.listSessions(user.id, { onlyActiveSessions: true });
-          // One read returns a limited number of rows, and the caller's session must be among them.
-          const sessions = active.some(({ id }) => id === current.id) ? active : [current, ...active];
+          // `internalAdapter.listSessions` reads 100 rows at most, so the table is read directly, with no such limit.
+          const sessions = await ctx.context.adapter.findMany<typeof current>({
+            model: 'session',
+            where: [
+              { field: 'userId', value: user.id },
+              { field: 'expiresAt', operator: 'gt', value: new Date() },
+            ],
+            sortBy: { field: 'updatedAt', direction: 'desc' },
+            limit: Number.MAX_SAFE_INTEGER,
+          });
+          // The caller's session goes first; the sort keeps the others in the order they were read.
+          sessions.sort((a, b) => Number(b.id === current.id) - Number(a.id === current.id));
           return ctx.json(
             sessions.map(({ id, userAgent, createdAt, updatedAt, expiresAt }) => ({
               id,
@@ -34,6 +43,24 @@ export const signInMethods = (providers: ReadonlySet<SocialProvider>) =>
               current: id === current.id,
             })),
           );
+        },
+      ),
+      // Replaces Better Auth's endpoint of this name, which reads the sessions before deleting them and gets 100 rows at
+      // most. One delete by user has no such limit. It skips session delete hooks and clears only D1, which is enough
+      // while there are no such hooks, no secondary storage and no cookie cache.
+      revokeOtherSessions: createAuthEndpoint(
+        '/revoke-other-sessions',
+        { method: 'POST', requireHeaders: true, use: [sensitiveSessionMiddleware] },
+        async (ctx) => {
+          const { user, session } = ctx.context.session;
+          await ctx.context.adapter.deleteMany({
+            model: 'session',
+            where: [
+              { field: 'userId', value: user.id },
+              { field: 'token', operator: 'ne', value: session.token },
+            ],
+          });
+          return ctx.json({ status: true });
         },
       ),
       // Better Auth's `setPassword` is server-only, so this is its HTTP route. The length checks and the
