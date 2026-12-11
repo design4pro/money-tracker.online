@@ -22,6 +22,7 @@ const tx = (id: string, over: Partial<TransactionDto> = {}): TransactionDto => (
   tagIds: [],
   splits: [],
   groupId: null,
+  refund: null,
   payeeId: null,
   recurringId: null,
   occurrenceDate: null,

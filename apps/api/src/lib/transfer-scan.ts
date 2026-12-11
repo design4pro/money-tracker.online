@@ -13,7 +13,7 @@ import {
 
 import type { Db } from './db';
 import { CHUNK } from './splits';
-import { isSplitRow, listRowColumns, withTagsAndSplits } from './transaction-rows';
+import { isSplitRow, listRowColumns, withRowDetails } from './transaction-rows';
 import { readDismissalCheck } from './transfer-dismissals';
 
 const t = schema.transactions;
@@ -63,7 +63,7 @@ async function readListRows(db: Db, userId: string, ids: string[]) {
         .where(and(eq(t.userId, userId), inArray(t.id, ids.slice(i, i + IDS_PER_QUERY))))),
     );
   }
-  return new Map((await withTagsAndSplits(db, rows)).map((row) => [row.id, row]));
+  return new Map((await withRowDetails(db, userId, rows)).map((row) => [row.id, row]));
 }
 
 /**

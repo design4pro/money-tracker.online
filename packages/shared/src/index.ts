@@ -63,6 +63,15 @@ export interface TransactionDto {
   splits: SplitDto[];
   /** The transaction group the row belongs to, if any. */
   groupId: string | null;
+  /** What the row's refund links make it; null without links. */
+  refund: RefundMarkDto | null;
+}
+
+/** A refund gives money back to another transaction; a refunded transaction got some back. */
+export interface RefundMarkDto {
+  role: 'refund' | 'refunded';
+  /** On a refunded transaction: the sum of the shares in its own currency; a whole link counts as the refund's amount. */
+  refundedAmount?: string;
 }
 
 /** One transaction (`refundId`) gives back all or part of another (`originalId`). */
@@ -72,6 +81,14 @@ export interface RefundLinkDto {
   refundId: string;
   /** The share, in the refund's currency; null is the whole refund. */
   amount: string | null;
+}
+
+/** A refund link as seen from one of its transactions. */
+export interface TransactionRefundLinkDto extends RefundLinkDto {
+  /** What the link gives back, in the refund's currency: `amount`, or the refund's amount for a whole link. */
+  share: string;
+  /** The transaction on the other side of the link. */
+  counterpart: Pick<TransactionDto, 'id' | 'time' | 'accountId' | 'amount' | 'currencyCode' | 'note'>;
 }
 
 /** A named set of transactions; its figures cover the members that are not in the trash. */

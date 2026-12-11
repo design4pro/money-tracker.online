@@ -704,6 +704,7 @@ describe('LatestTransactionsWidget', () => {
     tagIds: [],
     splits: [],
     groupId: null,
+    refund: null,
     payeeId: null,
     recurringId: null,
     occurrenceDate: null,
