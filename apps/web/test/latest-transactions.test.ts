@@ -153,7 +153,8 @@ describe('latestTransactions', () => {
       [trip],
       3,
     );
-    expect(rows).toEqual([...members, coffee, lunch]);
+    // One member stands for the group, so the rows of a large group are not passed on.
+    expect(rows).toEqual([members[0], coffee, lunch]);
     expect(asked).toEqual(['second', 'third']);
   });
 
@@ -165,6 +166,26 @@ describe('latestTransactions', () => {
       coffee,
       lunch,
     ]);
-    expect(await latestTransactions({ items: members, nextCursor: null }, next, [trip], 3)).toEqual(members);
+    expect(await latestTransactions({ items: members, nextCursor: null }, next, [trip], 3)).toEqual([members[0]]);
+  });
+
+  it('passes on only the rows of the lines it fills, both legs of a transfer included', async () => {
+    const rows = await latestTransactions(
+      { items: [sent, coffee, received, lunch], nextCursor: null },
+      async () => ({ items: [], nextCursor: null }),
+      [],
+      2,
+    );
+    expect(rows).toEqual([sent, coffee, received]);
+  });
+
+  it('keeps the lines it has when a further page cannot be read', async () => {
+    const rows = await latestTransactions(
+      { items: [coffee], nextCursor: 'more' },
+      () => Promise.reject(new Error('offline')),
+      [],
+      3,
+    );
+    expect(rows).toEqual([coffee]);
   });
 });

@@ -83,7 +83,10 @@ export const Route = createFileRoute('/_app/dashboard')({
       // The dashboard layout; a failed call shows the default one.
       getPreferencesFn(),
       // Without them Latest transactions lists every member of a group on its own.
-      listTransactionGroupsFn().then((found) => found ?? []),
+      listTransactionGroupsFn().then(
+        (found) => found ?? [],
+        () => [],
+      ),
     ]);
     const recent = await latestTransactions(
       page,

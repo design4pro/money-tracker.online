@@ -20,8 +20,8 @@ import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionDto, Transac
 
 /**
  * How many lines the widget lists from three dashboard columns, where it sits in the first row beside Net worth and
- * Cash flow; below that it shows `LATEST_NARROW_COUNT`. A transfer and a group are one line each, so the loader passes
- * it more transactions than lines.
+ * Cash flow; below that it shows `LATEST_NARROW_COUNT`. A transfer and a group are one line each, however many
+ * transactions they hold.
  */
 export const LATEST_COUNT = 6;
 export const LATEST_NARROW_COUNT = 5;
