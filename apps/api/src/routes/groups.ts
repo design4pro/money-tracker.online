@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { z } from 'zod';
 
-import { abortUnless, ConflictError, isBatchAbort, NotFoundError, type CasGuard } from '@mt/ledger';
+import { abortUnless, ConflictError, isBatchAbort, MAX_GROUP_SIZE, NotFoundError, type CasGuard } from '@mt/ledger';
 import { summarizeList, type SummaryRow, type TransactionGroupDto } from '@mt/shared';
 
 import type { AppEnv } from '../env';
@@ -11,8 +11,6 @@ import { validate } from '../lib/validation';
 
 /** A request carries at most this many ids: the bulk limit, which keeps the bound parameters few. */
 const MAX_REQUEST_IDS = 100;
-/** A group holds at most this many transactions. */
-const MAX_GROUP_SIZE = 500;
 /** A group needs this many transactions to exist. */
 const MIN_GROUP_SIZE = 2;
 
@@ -63,22 +61,22 @@ async function requireGroup(db: D1Database, userId: string, groupId: string): Pr
  * The requested transactions plus the other leg of every transfer among them. Every id must be one of the user's
  * transactions outside the trash, else `transactions_not_found`.
  */
-async function resolveMembers(db: D1Database, userId: string, requested: readonly string[]): Promise<string[]> {
+async function resolveMembers(db: D1Database, userId: string, requested: readonly string[]) {
   const unique = [...new Set(requested)];
   const { results } = await db
     .prepare(
-      `SELECT id FROM transactions
+      `SELECT id, transfer_id AS transferId FROM transactions
        WHERE user_id = ?1 AND deleted_at IS NULL
          AND (id IN (SELECT value FROM json_each(?2))
               OR transfer_id IN (SELECT transfer_id FROM transactions
                                  WHERE user_id = ?1 AND id IN (SELECT value FROM json_each(?2))))`,
     )
     .bind(userId, json(unique))
-    .all<{ id: string }>();
+    .all<{ id: string; transferId: string | null }>();
   const found = new Set(results.map((r) => r.id));
   const missing = unique.filter((id) => !found.has(id));
   if (missing.length > 0) throw new Refusal(422, { error: 'transactions_not_found', ids: missing });
-  return [...found];
+  return results;
 }
 
 /** Which group each of these transactions is in, as `{ transactionId, groupId, groupName }`. */
@@ -195,7 +193,7 @@ async function checkJoin(
   requested: readonly string[],
   into: { groupId: string | null; size: number },
 ): Promise<string[]> {
-  const memberIds = await resolveMembers(db, userId, requested);
+  const memberIds = (await resolveMembers(db, userId, requested)).map((m) => m.id);
   const taken = await groupsOf(db, userId, memberIds);
   const elsewhere = taken.filter((t) => t.groupId !== into.groupId);
   if (elsewhere.length > 0) throw alreadyInGroup(elsewhere);
@@ -341,11 +339,14 @@ export const groupsRoute = new Hono<AppEnv>()
       await requireGroup(db, userId, groupId);
 
       const check = async () => {
-        const memberIds = await resolveMembers(db, userId, transactionIds);
+        const members = await resolveMembers(db, userId, transactionIds);
+        const memberIds = members.map((m) => m.id);
         const taken = await groupsOf(db, userId, memberIds);
-        if (taken.length < memberIds.length || taken.some((t) => t.groupId !== groupId)) {
-          throw new Refusal(422, { error: 'not_in_group' });
-        }
+        const here = new Set(taken.filter((t) => t.groupId === groupId).map((t) => t.transactionId));
+        // A transfer is in the group when either leg is, so one whose legs are grouped differently can still leave.
+        const keyOf = (m: (typeof members)[number]) => m.transferId ?? m.id;
+        const inGroup = new Set(members.filter((m) => here.has(m.id)).map(keyOf));
+        if (!members.every((m) => inGroup.has(keyOf(m)))) throw new Refusal(422, { error: 'not_in_group' });
         const live = await db
           .prepare(`SELECT ${LIVE_REMAINING_SQL} AS n`)
           .bind(...liveRemainingParams(userId, groupId, memberIds))

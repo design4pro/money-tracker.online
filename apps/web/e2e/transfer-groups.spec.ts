@@ -137,6 +137,35 @@ test('removing the transfer that is the whole group asks first, then deletes the
   expect(await groupsOf(client)).toEqual([]);
 });
 
+test('linking a grouped expense brings the income into the group, and the transfer can leave it', async ({ page }) => {
+  const { client, expenses } = await seed(page);
+  const { id } = await client.send('POST', '/api/transaction-groups', { name: 'Trip', transactionIds: expenses });
+  const savingsId = await createAccount(client, 'Holiday', '0');
+  const incomeId = await createTransaction(client, {
+    accountId: savingsId,
+    type: 'income',
+    amount: '20',
+    note: 'Gamma',
+  });
+  await client.send('POST', '/api/transfers/link', { expenseId: expenses[1], incomeId });
+  await openTransactions(page, `?groupId=${id}`);
+  await expect(page.getByRole('row', { name: /Transfer/ })).toHaveCount(2);
+
+  // The group would be left with Alpha alone, so it asks first.
+  await page
+    .getByRole('button', { name: /More actions for transfer/ })
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name: 'Remove from group' }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete group "Trip"?' })
+    .getByRole('button', { name: 'Delete group' })
+    .click();
+
+  await expect(page.getByRole('status').filter({ hasText: 'Group deleted. Its transactions stay.' })).toBeVisible();
+  expect(await groupsOf(client)).toEqual([]);
+});
+
 test('a transfer row outside a group offers no removal', async ({ page }) => {
   await seed(page);
   await openTransactions(page);

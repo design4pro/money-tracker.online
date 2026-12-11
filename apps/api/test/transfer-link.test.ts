@@ -666,3 +666,118 @@ describe('PATCH /transfers/:transferId on a linked transfer', () => {
     await expectInvariant(wallet.id, savings.id);
   });
 });
+
+describe('linking grouped transactions', () => {
+  let wallet: { id: string };
+  let savings: { id: string };
+
+  beforeEach(async () => {
+    wallet = await createAccount(alice);
+    savings = await createAccount(alice, { name: 'Savings', initialBalance: '0' });
+  });
+
+  const expense = () => record(alice, { accountId: wallet.id });
+  const income = () => record(alice, { accountId: savings.id, type: 'income' });
+  const group = async (name: string, ...transactions: Row[]) => {
+    const res = await alice.json<{ id: string }>('/api/transaction-groups', {
+      body: { name, transactionIds: transactions.map((t) => t.id) },
+    });
+    expect(res.status).toBe(201);
+    return res.body.id;
+  };
+  const groupIds = async () => (await alice.json<{ id: string }[]>('/api/transaction-groups')).body.map((g) => g.id);
+  const members = async (groupId: string) =>
+    (await alice.json<{ items: Row[] }>(`/api/transactions?groupId=${groupId}`)).body.items.map((t) => t.id).sort();
+  const sorted = (...transactions: Row[]) => transactions.map((t) => t.id).sort();
+
+  it.each(['expense', 'income'] as const)(
+    'adds the other leg to the group when only the %s is in one',
+    async (side) => {
+      const sent = await expense();
+      const received = await income();
+      const other = await expense();
+      const trip = await group('Trip', side === 'expense' ? sent : received, other);
+
+      expect((await link(alice, sent.id, received.id)).status).toBe(200);
+
+      expect(await members(trip)).toEqual(sorted(sent, received, other));
+      await expectInvariant(wallet.id, savings.id);
+    },
+  );
+
+  it('takes both legs out of their groups when the groups differ, deleting a group left with 1 transaction', async () => {
+    const sent = await expense();
+    const received = await income();
+    const [a, b, c] = [await expense(), await expense(), await expense()];
+    const kept = await group('Trip', sent, a, b);
+    await group('Move', received, c);
+
+    expect((await link(alice, sent.id, received.id)).status).toBe(200);
+
+    expect(await groupIds()).toEqual([kept]);
+    expect(await members(kept)).toEqual(sorted(a, b));
+    for (const id of [sent.id, received.id, c.id]) expect(await row(alice, id)).toMatchObject({ groupId: null });
+    await expectInvariant(wallet.id, savings.id);
+  });
+
+  it('leaves legs of the same group in it, and legs of no group out', async () => {
+    const [sent, other] = [await expense(), await expense()];
+    const [received, unrelated] = [await income(), await income()];
+    const trip = await group('Trip', sent, received);
+
+    expect((await link(alice, sent.id, received.id)).status).toBe(200);
+    expect((await link(alice, other.id, unrelated.id)).status).toBe(200);
+
+    expect(await groupIds()).toEqual([trip]);
+    expect(await members(trip)).toEqual(sorted(sent, received));
+  });
+
+  /** A linked pair with only the expense in the group, which linking no longer produces but stored data can hold. */
+  const halfGrouped = async (...others: Row[]) => {
+    const [sent, received] = [await expense(), await income()];
+    expect((await link(alice, sent.id, received.id)).status).toBe(200);
+    const groupId = await group('Trip', sent, ...others);
+    await env.DB.prepare('DELETE FROM transaction_group_items WHERE transaction_id = ?').bind(received.id).run();
+    return { sent, received, groupId };
+  };
+  const remove = (groupId: string, ...transactions: Row[]) =>
+    alice.json(`/api/transaction-groups/${groupId}/remove`, {
+      body: { transactionIds: transactions.map((t) => t.id) },
+    });
+
+  it.each(['sent', 'received'] as const)(
+    'removes the grouped leg of a transfer with one leg in the group, asked by the %s leg',
+    async (asked) => {
+      const others = [await expense(), await expense()];
+      const pair = await halfGrouped(...others);
+
+      expect((await remove(pair.groupId, pair[asked])).status).toBe(200);
+
+      expect(await members(pair.groupId)).toEqual(sorted(...others));
+    },
+  );
+
+  it('removes each leg of a transfer from its own group when the legs are in different ones', async () => {
+    const [a, b, c, d] = [await expense(), await expense(), await expense(), await expense()];
+    const { sent, received, groupId } = await halfGrouped(a, b);
+    const second = await group('Move', c, d);
+    await env.DB.prepare('INSERT INTO transaction_group_items (transaction_id, group_id) VALUES (?, ?)')
+      .bind(received.id, second)
+      .run();
+
+    expect((await remove(groupId, sent)).status).toBe(200);
+    expect(await members(second)).toEqual(sorted(received, c, d));
+    expect((await remove(second, received)).status).toBe(200);
+
+    expect(await members(groupId)).toEqual(sorted(a, b));
+    expect(await members(second)).toEqual(sorted(c, d));
+  });
+
+  it('still refuses a transfer with no leg in the group', async () => {
+    const [sent, received] = [await expense(), await income()];
+    expect((await link(alice, sent.id, received.id)).status).toBe(200);
+    const trip = await group('Trip', await expense(), await expense());
+
+    expect(await remove(trip, sent)).toMatchObject({ status: 422, body: { error: 'not_in_group' } });
+  });
+});
