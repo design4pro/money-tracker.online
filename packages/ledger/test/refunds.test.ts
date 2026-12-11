@@ -133,17 +133,32 @@ describe('refundRefusal', () => {
 });
 
 describe('refundEditRefusal', () => {
+  const stored = (...rows: RefundRow[]) => new Map(rows.map((r) => [r.id, r]));
+
   /** The refusal message of editing the purchase from 100 to `fields`, with these links to these refunds. */
   const edit = (fields: Partial<RefundRow>, links: RefundShare[], refunds: RefundRow[]) =>
-    refundEditRefusal(purchase(), purchase('purchase', fields), links, new Map(refunds.map((r) => [r.id, r])))
-      ?.message ?? null;
+    refundEditRefusal(purchase(), purchase('purchase', fields), links, stored(purchase(), ...refunds))?.message ?? null;
+
+  /** The same for the refund `refund` (30 income) edited to `fields`, beside the other stored rows. */
+  const editRefund = (fields: Partial<RefundRow>, links: RefundShare[], others: RefundRow[]) =>
+    refundEditRefusal(refund(), refund('refund', fields), links, stored(refund(), ...others))?.message ?? null;
 
   it('allows any edit of a transaction without links', () => {
-    expect(edit({ type: 'income', amount: '1' }, [], [])).toBeNull();
+    expect(edit({ type: 'income', amount: '1', currencyCode: 'PLN' }, [], [])).toBeNull();
   });
 
   it('refuses a new type', () => {
     expect(edit({ type: 'income' }, [share('purchase', 'refund')], [refund()])).toMatch(/remove its refund links/);
+  });
+
+  it.each(['original', 'refund'] as const)('refuses a new currency on the %s', (side) => {
+    const links = [share('purchase', 'refund')];
+    const message =
+      side === 'original'
+        ? edit({ currencyCode: 'PLN' }, links, [refund()])
+        : editRefund({ currencyCode: 'PLN' }, links, [purchase()]);
+
+    expect(message).toMatch(/currency .* refund links/);
   });
 
   it('adds decimal shares exactly', () => {
@@ -158,5 +173,60 @@ describe('refundEditRefusal', () => {
     expect(
       edit({ amount: '1' }, [share('purchase', 'refund')], [refund('refund', { currencyCode: 'PLN' })]),
     ).toBeNull();
+  });
+
+  it('stops a refund raised above its original', () => {
+    const links = [share('purchase', 'refund')];
+    const others = [purchase(), refund('refund', { amount: '80' })];
+    const raise = (amount: string) =>
+      refundEditRefusal(others[1]!, refund('refund', { amount }), links, stored(...others))?.message ?? null;
+
+    expect(raise('150')).toMatch(/refunded by 150, more than its amount 100/);
+    expect(raise('100')).toBeNull();
+    expect(raise('60')).toBeNull();
+  });
+
+  it('counts the other refunds of the original when a refund is raised', () => {
+    const links = [share('purchase', 'refund'), share('purchase', 'other')];
+    const others = [purchase(), refund('other', { amount: '50' })];
+
+    expect(editRefund({ amount: '50' }, links, others)).toBeNull();
+    expect(editRefund({ amount: '51' }, links, others)).toMatch(/refunded by 101/);
+  });
+
+  it('leaves a partial share as it is when its refund is raised', () => {
+    const links = [share('purchase', 'refund', '40')];
+
+    expect(editRefund({ amount: '500' }, links, [purchase()])).toBeNull();
+  });
+
+  it('checks every original a refund is linked to', () => {
+    const links = [share('purchase', 'refund', '30'), share('small', 'refund', '10')];
+    const others = [purchase(), purchase('small', { amount: '25' })];
+
+    expect(editRefund({ amount: '40' }, links, others)).toBeNull();
+  });
+
+  it('does not count a raised refund in another currency against the original', () => {
+    const links = [share('purchase', 'refund')];
+    const others = [purchase(), refund('refund', { amount: '80', currencyCode: 'PLN' })];
+
+    expect(
+      refundEditRefusal(others[1]!, refund('refund', { amount: '900', currencyCode: 'PLN' }), links, stored(...others)),
+    ).toBeNull();
+  });
+
+  it('does not hold an edit to links that were already over, unless it makes them worse', () => {
+    const links = [share('purchase', 'refund')];
+    const over = (amount: string) =>
+      refundEditRefusal(
+        purchase('purchase', { amount: '10' }),
+        purchase('purchase', { amount }),
+        links,
+        stored(purchase('purchase', { amount: '10' }), refund()),
+      )?.message ?? null;
+
+    expect(over('20')).toBeNull();
+    expect(over('5')).toMatch(/hold 30/);
   });
 });

@@ -178,19 +178,84 @@ describe('PATCH /transactions/:id lowering a refund-linked amount', () => {
   });
 });
 
+describe('PATCH /transactions/:id making an original look refunded by more than it cost', () => {
+  it('stops a refund raised above its original, and lets it go down', async () => {
+    const bought = await purchase('100');
+    const back = await credit('80');
+    await link(bought.id, back.id);
+
+    await expectEditRefused(back.id, { amount: '150' }, /refunded by 150, more than its amount 100/);
+    await expectEdited(back.id, { amount: '60' });
+    await expectEdited(back.id, { amount: '100' });
+    expect((await row(bought.id)).refund).toEqual({ role: 'refunded', refundedAmount: '100' });
+  });
+
+  it('counts the other refunds of the original', async () => {
+    const bought = await purchase('100');
+    const back = await credit('30');
+    await link(bought.id, back.id);
+    await link(bought.id, (await credit('50')).id);
+
+    await expectEditRefused(back.id, { amount: '50.01' }, /refunded by 100\.01/);
+    await expectEdited(back.id, { amount: '50' });
+    expect((await row(bought.id)).refund).toEqual({ role: 'refunded', refundedAmount: '100' });
+  });
+
+  it('stops an original lowered under its refund', async () => {
+    const bought = await purchase('100');
+    await link(bought.id, (await credit('80')).id);
+
+    await expectEditRefused(bought.id, { amount: '70' }, /refund links hold 80/);
+    await expectEdited(bought.id, { amount: '80' });
+    expect((await row(bought.id)).amount).toBe('80');
+  });
+
+  it('holds a partial share to its own amount, whatever its refund grows to', async () => {
+    const bought = await purchase('100');
+    const back = await credit('50');
+    await link(bought.id, back.id, '40');
+
+    await expectEdited(back.id, { amount: '500' });
+    await expectEditRefused(back.id, { amount: '39' }, /refund links hold 40/);
+    expect((await row(back.id)).amount).toBe('500');
+  });
+
+  it.each(['original', 'refund'] as const)('refuses a new currency on the %s of a link', async (side) => {
+    const abroad = await createAccount('Zloty', 'PLN');
+    const bought = await purchase('100');
+    const back = await credit('30');
+    await link(bought.id, back.id);
+    const edited = side === 'original' ? bought : back;
+
+    await expectEditRefused(edited.id, { accountId: abroad, amount: '30' }, /currency .* refund links/);
+    expect((await row(edited.id)).accountId).toBe(wallet);
+  });
+
+  it('leaves rows without links alone', async () => {
+    const abroad = await createAccount('Zloty', 'PLN');
+    const bought = await purchase('100');
+    await link(bought.id, (await credit('80')).id);
+    const other = await credit('10');
+
+    await expectEdited(other.id, { amount: '500' });
+    await expectEdited(other.id, { accountId: abroad, amount: '500' });
+    expect(await row(other.id)).toMatchObject({ accountId: abroad, amount: '500' });
+  });
+});
+
 describe('POST /transactions/bulk-update on refund-linked transactions', () => {
-  it('edits them, as it cannot change a type or an amount', async () => {
+  it('edits them, as it cannot change a type, an amount or a currency', async () => {
     const bought = await purchase();
     const back = await credit();
     await link(bought.id, back.id);
 
     const res = await alice.json('/api/transactions/bulk-update', {
-      body: { ids: [bought.id, back.id], note: 'shoes', type: 'income', amount: '1' },
+      body: { ids: [bought.id, back.id], note: 'shoes', type: 'income', amount: '1', accountId: savings },
     });
 
     expect(res.body).toEqual({ processed: 2, skipped: [] });
-    expect(await row(bought.id)).toMatchObject({ type: 'expense', amount: '100', note: 'shoes' });
-    expect(await row(back.id)).toMatchObject({ type: 'income', amount: '30', note: 'shoes' });
+    expect(await row(bought.id)).toMatchObject({ type: 'expense', amount: '100', accountId: wallet, note: 'shoes' });
+    expect(await row(back.id)).toMatchObject({ type: 'income', amount: '30', accountId: wallet, note: 'shoes' });
   });
 });
 
