@@ -4,6 +4,9 @@ import type { AccountCategory } from './accounts';
 import { percentOf } from './budget-pace';
 import type { ReportGranularity } from './report-range';
 
+/** The two sides of net worth. */
+export type NetWorthSide = 'assets' | 'liabilities';
+
 export interface NetWorthPointDto {
   /** The last day of the bucket that lies inside the range, `YYYY-MM-DD` (UTC). */
   date: string;
@@ -15,6 +18,11 @@ export interface NetWorthPointDto {
   liabilities: string;
   /** The own funds per account category, both sides netted; only categories with an account on that day. */
   byCategory: Partial<Record<AccountCategory, string>>;
+  /**
+   * The same own funds per side, so a category with accounts on both sides keeps both figures: each side's categories
+   * add up to that side's total. Only categories with an account on that side that day.
+   */
+  byCategoryBySide: Record<NetWorthSide, Partial<Record<AccountCategory, string>>>;
 }
 
 /** GET /api/analytics/net-worth-history */

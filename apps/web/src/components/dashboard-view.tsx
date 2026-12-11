@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { AssetsLiabilitiesWidget } from '~/components/dashboard/assets-liabilities-widget';
 import { BalanceTrendWidget } from '~/components/dashboard/balance-trend-widget';
 import { BudgetWidget } from '~/components/dashboard/budget-widget';
 import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
@@ -22,6 +23,7 @@ import type {
   CategoryDto,
   CategoryMonthlyDto,
   GoalDto,
+  NetWorthHistoryDto,
   OverviewDto,
   PayeeDto,
   RecurringPaymentDto,
@@ -56,6 +58,7 @@ export function DashboardView({
   fire = null,
   account,
   trackers = null,
+  netWorthToday = null,
 }: {
   overview: OverviewDto;
   categories: CategoryDto[];
@@ -87,6 +90,8 @@ export function DashboardView({
   account?: string;
   /** Every tracker, for the Trackers widget; null when they could not be loaded. */
   trackers?: TrackerDto[] | null;
+  /** Net worth history of today alone, for Assets and liabilities; null when it could not be loaded. */
+  netWorthToday?: NetWorthHistoryDto | null;
 }) {
   if (accounts.length === 0) {
     return (
@@ -141,6 +146,7 @@ export function DashboardView({
           />
         ),
         trackers: <TrackersWidget trackers={trackers} loadedOn={loadedOn} />,
+        'assets-liabilities': <AssetsLiabilitiesWidget history={netWorthToday} />,
       }}
     </DashboardGrid>
   );

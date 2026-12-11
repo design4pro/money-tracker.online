@@ -90,7 +90,8 @@ test('a layout saved before it shows it at the end, and Customize turns it off a
   const saved = { order: ['budget', ...OLDER_ORDER.filter((id) => id !== 'budget')], hidden: ['goals'] };
   await client.send('PATCH', '/api/settings/preferences', { dashboardLayout: saved });
   await gotoHydrated(page, '/dashboard');
-  await expect.poll(async () => (await shown(page)).at(-1)).toBe('trackers');
+  // It follows the saved widgets, ahead of the widgets added after it.
+  await expect.poll(async () => (await shown(page)).slice(-2)).toEqual(['trackers', 'assets-liabilities']);
   // Showing it writes nothing.
   expect((await client.get<{ dashboardLayout: unknown }>('/api/settings/preferences')).dashboardLayout).toEqual(saved);
 

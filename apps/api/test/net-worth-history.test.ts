@@ -49,6 +49,7 @@ const netWorthHistory = async (query: string, client = alice) => {
 };
 const values = async (query: string) => (await netWorthHistory(query)).points.map((p) => p.netWorth);
 const Q1 = 'from=2026-01-01&to=2026-03-31&granularity=month';
+const onlyAssets = (assets: Record<string, string>) => ({ assets, liabilities: {} });
 
 /** The D1 queries one request makes, and how many points it answers. */
 const queriesOf = async (query: string) => {
@@ -78,9 +79,30 @@ describe('GET /analytics/net-worth-history', () => {
       granularity: 'month',
       currencyCode: 'USD',
       points: [
-        { date: '2026-01-31', netWorth: '150', assets: '150', liabilities: '0', byCategory: { general: '150' } },
-        { date: '2026-02-28', netWorth: '119.9', assets: '119.9', liabilities: '0', byCategory: { general: '119.9' } },
-        { date: '2026-03-20', netWorth: '225', assets: '225', liabilities: '0', byCategory: { general: '225' } },
+        {
+          date: '2026-01-31',
+          netWorth: '150',
+          assets: '150',
+          liabilities: '0',
+          byCategory: { general: '150' },
+          byCategoryBySide: onlyAssets({ general: '150' }),
+        },
+        {
+          date: '2026-02-28',
+          netWorth: '119.9',
+          assets: '119.9',
+          liabilities: '0',
+          byCategory: { general: '119.9' },
+          byCategoryBySide: onlyAssets({ general: '119.9' }),
+        },
+        {
+          date: '2026-03-20',
+          netWorth: '225',
+          assets: '225',
+          liabilities: '0',
+          byCategory: { general: '225' },
+          byCategoryBySide: onlyAssets({ general: '225' }),
+        },
       ],
       change: '75',
       changePercent: 50,
@@ -135,6 +157,10 @@ describe('GET /analytics/net-worth-history', () => {
         assets: '200.1',
         liabilities: '-500',
         byCategory: { 'current-account': '200.1', 'credit-card': '0', loan: '-500' },
+        byCategoryBySide: {
+          assets: { 'current-account': '200.1', 'credit-card': '0' },
+          liabilities: { loan: '-500' },
+        },
       },
       {
         date: '2026-02-28',
@@ -142,6 +168,10 @@ describe('GET /analytics/net-worth-history', () => {
         assets: '100.1',
         liabilities: '-530',
         byCategory: { 'current-account': '70.1', 'credit-card': '0', loan: '-500' },
+        byCategoryBySide: {
+          assets: { 'current-account': '100.1', 'credit-card': '0' },
+          liabilities: { 'current-account': '-30', loan: '-500' },
+        },
       },
       {
         date: '2026-03-31',
@@ -149,8 +179,34 @@ describe('GET /analytics/net-worth-history', () => {
         assets: '100.1',
         liabilities: '-10.2',
         byCategory: { 'current-account': '70.1', 'credit-card': '-0.2', loan: '20' },
+        byCategoryBySide: {
+          assets: { 'current-account': '100.1' },
+          liabilities: { 'current-account': '-30', 'credit-card': '-0.2', loan: '20' },
+        },
       },
     ]);
+  });
+
+  it('gives each side its own account categories, so a category with accounts on both sides is not netted', async () => {
+    const current = { category: 'current-account' };
+    await createAccount({ ...current, initialBalance: '100.10', refInitialBalance: '100.10' });
+    await createAccount({ ...current, name: 'Overdrawn', initialBalance: '-30.05', refInitialBalance: '-30.05' });
+    await createAccount({ name: 'Card', category: 'credit-card', initialBalance: '-0.20', refInitialBalance: '-0.20' });
+    await createAccount({ name: 'Loan', category: 'loan', initialBalance: '20', refInitialBalance: '20' });
+
+    const [point] = (await netWorthHistory('from=2026-01-31&to=2026-01-31&granularity=week')).points;
+
+    expect(point).toEqual({
+      date: '2026-01-31',
+      netWorth: '89.85',
+      assets: '100.1',
+      liabilities: '-10.25',
+      byCategory: { 'current-account': '70.05', 'credit-card': '-0.2', loan: '20' },
+      byCategoryBySide: {
+        assets: { 'current-account': '100.1' },
+        liabilities: { 'current-account': '-30.05', 'credit-card': '-0.2', loan: '20' },
+      },
+    });
   });
 
   it('moves an overdrawn account to the liabilities on the day it goes below 0', async () => {
@@ -176,13 +232,27 @@ describe('GET /analytics/net-worth-history', () => {
     });
     const today = `from=${dayOffset(0)}&to=${dayOffset(0)}&granularity=week`;
     expect((await netWorthHistory(today)).points).toEqual([
-      { date: dayOffset(0), netWorth: '700', assets: '700', liabilities: '0', byCategory: { 'credit-card': '700' } },
+      {
+        date: dayOffset(0),
+        netWorth: '700',
+        assets: '700',
+        liabilities: '0',
+        byCategory: { 'credit-card': '700' },
+        byCategoryBySide: onlyAssets({ 'credit-card': '700' }),
+      },
     ]);
 
     await alice.json('/api/settings', { method: 'PATCH', body: { includeCreditLimitInStats: true } });
 
     expect((await netWorthHistory(today)).points).toEqual([
-      { date: dayOffset(0), netWorth: '-300', assets: '0', liabilities: '-300', byCategory: { 'credit-card': '-300' } },
+      {
+        date: dayOffset(0),
+        netWorth: '-300',
+        assets: '0',
+        liabilities: '-300',
+        byCategory: { 'credit-card': '-300' },
+        byCategoryBySide: { assets: {}, liabilities: { 'credit-card': '-300' } },
+      },
     ]);
   });
 
@@ -253,7 +323,14 @@ describe('GET /analytics/net-worth-history', () => {
 
     // 100 + 60, less 12, 20 and 3; the transfer moves 8 between two counted accounts.
     expect((await netWorthHistory('from=2026-01-01&to=2026-01-31&granularity=month')).points).toEqual([
-      { date: '2026-01-31', netWorth: '125', assets: '125', liabilities: '0', byCategory: { general: '125' } },
+      {
+        date: '2026-01-31',
+        netWorth: '125',
+        assets: '125',
+        liabilities: '0',
+        byCategory: { general: '125' },
+        byCategoryBySide: onlyAssets({ general: '125' }),
+      },
     ]);
   });
 
@@ -278,6 +355,7 @@ describe('GET /analytics/net-worth-history', () => {
         assets: '0',
         liabilities: '0',
         byCategory: {},
+        byCategoryBySide: { assets: {}, liabilities: {} },
       })),
     );
     expect(body).toMatchObject({ change: '0', changePercent: null });
