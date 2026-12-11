@@ -10,7 +10,7 @@ beforeEach(async () => {
   const account = await alice.json('/api/accounts', {
     body: { name: 'Wallet', currencyCode: 'USD', initialBalance: '0' },
   });
-  expect(account.status).toBe(201);
+  if (account.status !== 201) throw new Error(`no account: ${account.status}`);
 });
 
 const createPayee = async (name: string, aliases: string[] = [], client = alice) => {
