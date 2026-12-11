@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { FormError } from '~/components/form-error';
 import { OriginalAmountFields, type OriginalAmountValue } from '~/components/original-amount-fields';
+import { TagCheckboxes } from '~/components/tag-checkboxes';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Checkbox } from '~/components/ui/checkbox';
@@ -10,6 +11,7 @@ import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select'
 import { Switch } from '~/components/ui/switch';
 import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
+import { MAX_TAGS, pickCategory, selectedTagIds, tagSelection, toggleTag } from '~/lib/category-tags';
 import { amountForInput } from '~/lib/format';
 import { localToday } from '~/lib/local-date';
 import { originalPair } from '~/lib/original-amount';
@@ -88,7 +90,12 @@ export function TransactionForm({
     amount: amountForInput(transaction?.originalAmount ?? '', transaction?.originalCurrencyCode ?? ''),
   };
   const [original, setOriginal] = useState(storedOriginal);
+  const startingTagIds = transaction?.tagIds ?? initial?.tagIds ?? [];
+  const [ticks, setTicks] = useState(() => tagSelection(startingTagIds));
   const [originalMissing, setOriginalMissing] = useState<keyof OriginalAmountValue | null>(null);
+  const tagGroup = useRef<HTMLFieldSetElement>(null);
+  const [tagsRefused, setTagsRefused] = useState(false);
+  const excessTags = selectedTagIds(ticks).length - MAX_TAGS;
 
   // The edit form appears on demand, so focus moves into it (WCAG 2.4.3).
   useEffect(() => {
@@ -119,6 +126,11 @@ export function TransactionForm({
       return;
     }
     setError(null);
+    setTagsRefused(tagIds.length > MAX_TAGS);
+    if (tagIds.length > MAX_TAGS) {
+      tagGroup.current?.focus();
+      return;
+    }
     setPending(true);
     try {
       if (transaction) {
@@ -159,6 +171,8 @@ export function TransactionForm({
           ...(pair?.originalAmount && pair),
         });
         form.reset();
+        // After the reset, which makes each checkbox report its first state as a change.
+        setTicks(tagSelection(startingTagIds));
         setPlanned(false);
         setExcluded(false);
         setOriginal({ currency: '', amount: '' });
@@ -249,6 +263,10 @@ export function TransactionForm({
           id={`${id}-category`}
           name="categoryId"
           defaultValue={transaction?.categoryId ?? initial?.categoryId ?? ''}
+          onChange={(event) => {
+            const picked = categories.find((c) => c.id === event.target.value);
+            setTicks((current) => pickCategory(current, picked?.defaultTagIds ?? []));
+          }}
         >
           <NativeSelectOption value="">No category</NativeSelectOption>
           {selectable.map((category) => (
@@ -276,19 +294,20 @@ export function TransactionForm({
         </Field>
       )}
       {tags.length > 0 && (
-        <fieldset className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2">
-          <legend className="mb-1 text-sm font-medium">Tags</legend>
-          {tags.map((tag) => (
-            <label key={tag.id} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                name="tagId"
-                value={tag.id}
-                defaultChecked={(transaction?.tagIds ?? initial?.tagIds)?.includes(tag.id) ?? false}
-              />
-              {tag.name}
-            </label>
-          ))}
-        </fieldset>
+        <TagCheckboxes
+          legend="Tags"
+          name="tagId"
+          tags={tags}
+          selected={selectedTagIds(ticks)}
+          onToggle={(tagId, checked) => setTicks((current) => toggleTag(current, tagId, checked))}
+          ref={tagGroup}
+          error={
+            tagsRefused && excessTags > 0
+              ? `A transaction can have up to ${MAX_TAGS} tags. Untick ${excessTags}.`
+              : null
+          }
+          className="col-span-full"
+        />
       )}
       {currencies.length > 0 && (
         <OriginalAmountFields
