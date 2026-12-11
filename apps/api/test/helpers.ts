@@ -54,6 +54,7 @@ export async function resetDatabase() {
       'transaction_group_items',
       'transaction_groups',
       'transaction_tags',
+      'category_tags',
       'transfer_suggestion_dismissals',
       'refund_links',
       'tags',
