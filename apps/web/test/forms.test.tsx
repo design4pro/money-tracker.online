@@ -369,6 +369,61 @@ describe('TransactionForm tags', () => {
     expect(apiSend).toHaveBeenCalledWith('POST', '/api/transactions', expect.objectContaining({ tagIds: ['t2'] }));
   });
 
+  describe('category default tags', () => {
+    const tagged = [category({ defaultTagIds: ['t1'] }), category({ id: 'c4', name: 'Office', defaultTagIds: ['t2'] })];
+    const box = (name: string) => screen.getByRole('checkbox', { name });
+    const pick = (value: string) => userEvent.selectOptions(screen.getByLabelText('Category'), value);
+
+    it('ticks, swaps and unticks them as the category changes on a new transaction', async () => {
+      apiSend.mockResolvedValue({ id: 'new1' });
+      render(<TransactionForm accounts={[account]} categories={tagged} tags={tags} onDone={vi.fn()} />);
+      await pick('c1');
+      expect(box('Trip')).toBeChecked();
+      expect(box('Work')).not.toBeChecked();
+      await pick('c4');
+      expect(box('Trip')).not.toBeChecked();
+      expect(box('Work')).toBeChecked();
+      await pick('');
+      expect(box('Work')).not.toBeChecked();
+
+      await pick('c4');
+      await userEvent.type(screen.getByLabelText('Amount'), '5');
+      await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+      expect(apiSend).toHaveBeenCalledWith(
+        'POST',
+        '/api/transactions',
+        expect.objectContaining({ categoryId: 'c4', tagIds: ['t2'] }),
+      );
+      // The form is empty again, so the next category starts from no ticks.
+      expect(box('Work')).not.toBeChecked();
+    });
+
+    it('keeps the tags already on an edited transaction', async () => {
+      apiSend.mockResolvedValue({});
+      render(
+        <TransactionForm
+          accounts={[account]}
+          categories={tagged}
+          tags={tags}
+          transaction={{ ...transaction, categoryId: 'c1', tagIds: ['t1'] }}
+          onDone={vi.fn()}
+        />,
+      );
+      await pick('c4');
+      expect(box('Trip')).toBeChecked();
+      expect(box('Work')).toBeChecked();
+      await pick('');
+      expect(box('Trip')).toBeChecked();
+      expect(box('Work')).not.toBeChecked();
+      await pick('c4');
+      await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/transactions/t1', {
+        categoryId: 'c4',
+        tagIds: ['t1', 't2'],
+      });
+    });
+  });
+
   describe('with payees and tags', () => {
     const payees = [
       { id: 'p1', name: 'Shop', usage: 0, aliases: [] },
@@ -765,6 +820,58 @@ describe('CategoriesPanel', () => {
     category({ id: 'x', name: 'Transfer', type: 'internal' }),
     category({ id: 'o', name: 'Old', archived: true }),
   ];
+
+  describe('default tags', () => {
+    const tags = [
+      { id: 't1', name: 'Trip', color: '#ff0000', usage: 0 },
+      { id: 't2', name: 'Work', color: '#00ff00', usage: 0 },
+    ];
+    const picker = () => screen.getByRole('group', { name: 'Default tags' });
+    const box = (name: string) => within(picker()).getByRole('checkbox', { name });
+
+    it('adds a category with the ticked tags and clears the picker', async () => {
+      apiSend.mockResolvedValue({});
+      render(<CategoriesPanel categories={tree} tags={tags} onChanged={vi.fn()} />);
+      await userEvent.type(screen.getByLabelText('Name'), 'Travel');
+      await userEvent.click(box('Trip'));
+      await userEvent.click(screen.getByRole('button', { name: 'Add category' }));
+      expect(apiSend).toHaveBeenCalledWith('POST', '/api/categories', {
+        name: 'Travel',
+        color: '#3b82f6',
+        parentId: null,
+        tagIds: ['t1'],
+      });
+      expect(box('Trip')).not.toBeChecked();
+    });
+
+    it("edits a category's tags, sends nothing when they stay, and returns focus to its row", async () => {
+      apiSend.mockResolvedValue({});
+      const food = [category({ defaultTagIds: ['t1'] })];
+      render(<CategoriesPanel categories={food} tags={tags} onChanged={vi.fn()} />);
+      const edit = () => userEvent.click(screen.getByRole('button', { name: 'Edit category Food' }));
+      const save = () => userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      await edit();
+      expect(box('Trip')).toBeChecked();
+      await save();
+      expect(apiSend).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Edit category Food' })).toHaveFocus();
+
+      await edit();
+      await userEvent.click(box('Trip'));
+      await save();
+      expect(apiSend).toHaveBeenCalledWith('PATCH', '/api/categories/c1', { tagIds: [] });
+
+      await edit();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.getByRole('button', { name: 'Edit category Food' })).toHaveFocus();
+    });
+
+    it('has no picker without tags', () => {
+      render(<CategoriesPanel categories={tree} onChanged={vi.fn()} />);
+      expect(screen.queryByRole('group', { name: 'Default tags' })).not.toBeInTheDocument();
+    });
+  });
 
   it('adds a category under a parent, archives and restores, and leaves internal ones alone', async () => {
     apiSend.mockResolvedValue({});
