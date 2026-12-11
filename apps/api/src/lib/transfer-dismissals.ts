@@ -40,7 +40,7 @@ export async function forgetDismissedPair(db: Db, userId: string, { expenseId, i
 }
 
 /** Tells whether the user has said that an expense and an income are not a transfer. */
-export async function readDismissedPairs(db: Db, userId: string) {
+export async function readDismissalCheck(db: Db, userId: string) {
   const rows = await db.select({ expenseId: d.expenseId, incomeId: d.incomeId }).from(d).where(eq(d.userId, userId));
   const key = (expenseId: string, incomeId: string) => JSON.stringify([expenseId, incomeId]);
   const dismissed = new Set(rows.map((row) => key(row.expenseId, row.incomeId)));

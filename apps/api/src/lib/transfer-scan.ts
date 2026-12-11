@@ -14,7 +14,7 @@ import {
 import type { Db } from './db';
 import { CHUNK } from './splits';
 import { isSplitRow, listRowColumns, withTagsAndSplits } from './transaction-rows';
-import { readDismissedPairs } from './transfer-dismissals';
+import { readDismissalCheck } from './transfer-dismissals';
 
 const t = schema.transactions;
 
@@ -78,7 +78,7 @@ export async function scanTransferPairs(
   const expenses = await readFreeLegs(db, userId, 'expense', from, to);
   const incomes = await readFreeLegs(db, userId, 'income', transferDateWindow(from).from, transferDateWindow(to).to);
 
-  const isDismissed = await readDismissedPairs(db, userId);
+  const isDismissed = await readDismissalCheck(db, userId);
 
   // Both lists are newest first, so each expense's window of incomes starts no earlier in the list than the last one's.
   let first = 0;

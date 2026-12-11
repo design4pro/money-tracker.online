@@ -11,7 +11,7 @@ import {
 
 import type { Db } from './db';
 import { isSplitRow, listRowColumns, withTagsAndSplits } from './transaction-rows';
-import { readDismissedPairs } from './transfer-dismissals';
+import { readDismissalCheck } from './transfer-dismissals';
 
 const t = schema.transactions;
 
@@ -44,7 +44,7 @@ export async function recommendTransferLegs(db: Db, userId: string, transactionI
     .from(t)
     .where(and(eq(t.userId, userId), gte(t.time, window.from), lte(t.time, window.to), ne(t.type, source.type)))
     .orderBy(desc(t.time), desc(t.id));
-  const isDismissed = await readDismissedPairs(db, userId);
+  const isDismissed = await readDismissalCheck(db, userId);
 
   const best = nearby
     .filter((row) => {
