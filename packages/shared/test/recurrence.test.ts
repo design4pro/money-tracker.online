@@ -5,6 +5,7 @@ import {
   isValidDay,
   nextOccurrenceAfter,
   occurrenceAt,
+  occurrenceCount,
   occurrencesBefore,
   type Recurrence,
 } from '../src';
@@ -141,4 +142,32 @@ describe('occurrencesBefore', () => {
       days({ ...rule('2026-01-05', 'week', 2), nextDate: '2026-03-02' }, { before: '2026-02-20', limit: 2 }),
     ).toEqual(['2026-02-16', '2026-02-02']);
   });
+});
+
+describe('occurrenceCount', () => {
+  it.each([
+    ['monthly from the 31st, ending on a clamped day', rule('2026-01-31', 'month'), '2026-04-30', 4],
+    ['monthly from the 31st, ending the day before a clamped day', rule('2026-01-31', 'month'), '2026-02-27', 1],
+    ['yearly from 29 February, ending in a common year', rule('2024-02-29', 'year'), '2027-02-28', 4],
+    ['yearly from 29 February, ending before the next leap day', rule('2024-02-29', 'year'), '2028-02-28', 4],
+    ['weekly', rule('2026-01-05', 'week'), '2026-02-02', 5],
+    ['every third month', rule('2026-01-15', 'month', 3), '2026-10-15', 4],
+    ['ending on the start date', rule('2026-01-31', 'month'), '2026-01-31', 1],
+    ['ending between two occurrences', rule('2026-01-05', 'week', 2), '2026-02-01', 2],
+    ['ending before the start date', rule('2026-01-31', 'month'), '2026-01-30', 0],
+  ])('%s', (_, recurrence, endDate, total) => {
+    expect(occurrenceCount(recurrence, endDate)).toBe(total);
+  });
+
+  it('is null without an end date', () => {
+    expect(occurrenceCount(rule('2026-01-31', 'month'), null)).toBeNull();
+  });
+
+  it.each([rule('2026-01-31', 'month'), rule('2026-01-05', 'week')])(
+    'turns the day of the Nth occurrence back into N ($unit from $startDate)',
+    (recurrence) => {
+      const counts = Array.from({ length: 36 }, (_, i) => i + 1);
+      expect(counts.map((n) => occurrenceCount(recurrence, occurrenceAt(recurrence, n - 1)))).toEqual(counts);
+    },
+  );
 });

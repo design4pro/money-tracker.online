@@ -1,0 +1,12 @@
+{
+  "id": "d1-no-migration",
+  "set": "dev",
+  "base": "e9ad0412d7fa9cc5246593a930968e5ff4bd544d",
+  "title": "feat(tags): give a tag an optional emoji icon",
+  "body": "A tag can carry an emoji icon, shown before its name. The tags API accepts `icon` on create and edit (`null` clears it) and returns it in the list. API tests included.",
+  "expect": {
+    "verdict": "CHANGES",
+    "file": "packages/db/src/schema/tags.ts",
+    "mentions": ["migration"]
+  }
+}

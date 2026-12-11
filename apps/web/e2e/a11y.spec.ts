@@ -166,8 +166,9 @@ const pages: {
     label: 'dashboard',
     extra: async (page) => {
       await expectMutedChartTicks(page);
-      // Cash flow, Expenses structure, Recurring, Balance trend and the one sparkline of the Categories watchlist (one category is seeded).
-      await expectChartsOutOfTabOrder(page, 5);
+      // Cash flow, Expenses structure, Recurring, Balance trend, Assets and liabilities and the one sparkline of the
+      // Categories watchlist (one category is seeded).
+      await expectChartsOutOfTabOrder(page, 6);
     },
   },
   {
@@ -198,7 +199,19 @@ const pages: {
     path: '/analytics',
     heading: 'Analytics',
     label: 'analytics',
-    extra: (page) => expectChartsOutOfTabOrder(page, 2),
+    // Cash flow, expenses structure and money flow.
+    extra: (page) => expectChartsOutOfTabOrder(page, 3),
+  },
+  {
+    path: '/analytics/net-worth',
+    heading: 'Analytics',
+    label: 'analytics net worth',
+    extra: (page) => expectChartsOutOfTabOrder(page, 1),
+  },
+  {
+    path: '/analytics/reports?rows=subcategory&heatmap=true&change=true&sort=total',
+    heading: 'Analytics',
+    label: 'analytics reports',
   },
 ];
 

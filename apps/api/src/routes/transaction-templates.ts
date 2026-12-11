@@ -1,25 +1,20 @@
 // Behaviour follows MoneyMatter's transaction templates (AGPL-3.0, see NOTICE.md).
-import Big from 'big.js';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-import { normalizeMoney, schema } from '@mt/db';
+import { schema } from '@mt/db';
 import type { TransactionTemplateDto } from '@mt/shared';
 
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
 import { assertOwnAccount, assertOwnCategory, assertOwnPayee, assertOwnTags } from '../lib/ownership';
-import { moneyString, validate } from '../lib/validation';
+import { positiveAmount, validate } from '../lib/validation';
 
 /** The note limit of the transaction form. */
 const MAX_NOTE_LENGTH = 2048;
 /** The tag limit of a transaction; it also keeps the link inserts within D1's bound-parameter limit. */
 const MAX_TAGS = 20;
-
-const positiveAmount = moneyString
-  .transform(normalizeMoney)
-  .refine((value) => new Big(value).gt(0), { message: 'must be greater than zero' });
 
 const fields = {
   name: z.string().trim().min(1).max(100),

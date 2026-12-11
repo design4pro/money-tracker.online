@@ -203,6 +203,42 @@ describe('buildSampleBackup', () => {
     expect(preferences.fire?.birthYear).toBeGreaterThan(1900);
   });
 
+  it('has a variable bill, an installment under way, a rule in another currency and a candidate', async () => {
+    const backup = await build();
+    const rules = Object.fromEntries(rows(backup, 'recurringPayments').map((r) => [r.name, r]));
+    const transactions = rows(backup, 'transactions');
+    const paymentsOf = (name: string) => transactions.filter((t) => t.recurringId === rules[name].id);
+    const accountCurrency = new Map(rows(backup, 'accounts').map((a) => [a.id, a.currencyCode]));
+
+    // The bill: never recorded automatically, and its payments differ from the estimate and from each other.
+    expect(rules.Electricity).toMatchObject({ kind: 'bill', variableAmount: true, autoRecord: false });
+    expect(new Set(paymentsOf('Electricity').map((t) => t.amount)).size).toBeGreaterThan(6);
+
+    // The installment: 12 monthly payments from 24 April 2026, of which 24 April to 24 November have passed.
+    expect(rules['New phone']).toMatchObject({
+      kind: 'installment',
+      startDate: '2026-04-24',
+      endDate: '2027-03-24',
+      nextDate: '2026-12-24',
+    });
+    expect(paymentsOf('New phone').map((t) => t.occurrenceDate)).toEqual(
+      ['04', '05', '06', '07', '08', '09', '10', '11'].map((month) => `2026-${month}-24`),
+    );
+
+    // The rule in euros is paid from a dollar account: 9.99 EUR at 1.10 is 10.99 USD.
+    const cloud = rules['Cloud storage'];
+    expect(cloud).toMatchObject({ currencyCode: 'EUR', amount: '9.99' });
+    expect(accountCurrency.get(cloud.accountId)).toBe('USD');
+    expect(paymentsOf('Cloud storage').length).toBeGreaterThan(30);
+    for (const payment of paymentsOf('Cloud storage')) {
+      expect(payment).toMatchObject({ currencyCode: 'USD', amount: '10.99' });
+    }
+
+    const internet = transactions.filter((t) => t.note === 'FiberNet internet');
+    expect(internet.length).toBeGreaterThan(30);
+    expect(internet.every((t) => t.recurringId === null)).toBe(true);
+  });
+
   it('sets up two auto-add trackers over the last 30 days, one over its limit, and a hand-picked trip', async () => {
     const backup = await build();
     const trackers = rows(backup, 'trackers');

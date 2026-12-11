@@ -7,12 +7,13 @@ import { cn } from '~/lib/utils';
  * tallest widget (its month table has a row per month), so from 2 columns it takes the last column and two rows, and
  * the other widgets fill the columns beside it and then the rows below. NW is Net worth, LT Latest transactions, CF
  * Cash flow, ES Expenses structure, CW Categories watchlist, RC Recurring, BU Budget, GO Goals, CU Credit utilization,
- * FI FIRE progress and BT Balance trend:
+ * FI FIRE progress, BT Balance trend, TR Trackers and AL Assets and liabilities:
  *
- * - 1 column: NW / LT / CF / ES / CW / RC / BU / GO / CU / FI / BT.
- * - 2 columns: NW NW / LT CF / ES CF / CW CW / RC BU / GO GO / CU CU / FI FI / BT BT.
- * - 3 columns: NW LT CF / ES ES CF / CW CW CW / RC BU BU / GO GO CU / FI FI FI / BT BT BT.
- * - 4 columns: NW NW LT CF / ES ES RC CF / CW CW BU BU / GO GO CU CU / FI FI FI FI / BT BT BT BT.
+ * - 1 column: NW / LT / CF / ES / CW / RC / BU / GO / CU / FI / BT / TR / AL.
+ * - 2 columns: NW NW / LT CF / ES CF / CW CW / RC BU / GO GO / CU CU / FI FI / BT BT / TR TR / AL AL.
+ * - 3 columns: NW LT CF / ES ES CF / CW CW CW / RC BU BU / GO GO CU / FI FI FI / BT BT BT / TR TR TR / AL AL AL.
+ * - 4 columns: NW NW LT CF / ES ES RC CF / CW CW BU BU / GO GO CU CU / FI FI FI FI / BT BT BT BT / TR TR TR TR /
+ *   AL AL AL AL.
  *
  * A row in the middle of the grid stretches (RC BU), so its cards end together. Expenses structure and, at 4 columns,
  * Recurring sit beside Cash flow and keep their own height (`self-start`), as do the cards of the grid's last row,
@@ -71,9 +72,21 @@ export const DASHBOARD_LAYOUT: { id: DashboardWidgetId; place: string; flow: str
     place: 'self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-3 @min-[120rem]/dashboard:col-span-4',
     flow: 'self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-3 @min-[120rem]/dashboard:col-span-4',
   },
-  // The last row, full width from 2 columns: a chart of every day of the month wants the room.
+  // A full row from 2 columns: a chart of every day of the month wants the room.
   {
     id: 'balance-trend',
+    place: 'self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-3 @min-[120rem]/dashboard:col-span-4',
+    flow: 'self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-3 @min-[120rem]/dashboard:col-span-4',
+  },
+  // A full row from 2 columns, its trackers in two columns.
+  {
+    id: 'trackers',
+    place: 'self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-3 @min-[120rem]/dashboard:col-span-4',
+    flow: 'self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-3 @min-[120rem]/dashboard:col-span-4',
+  },
+  // The last row, full width from 2 columns, its two sides next to each other.
+  {
+    id: 'assets-liabilities',
     place: 'self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-3 @min-[120rem]/dashboard:col-span-4',
     flow: 'self-start @3xl/dashboard:col-span-2 @6xl/dashboard:col-span-3 @min-[120rem]/dashboard:col-span-4',
   },

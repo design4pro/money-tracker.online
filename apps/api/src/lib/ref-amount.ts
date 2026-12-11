@@ -74,7 +74,7 @@ export async function refConverterFor(db: Db, userId: string, currencyCodes: Ite
  * Fixture quotes are visible to demo accounts only. A caller that has the session passes `isDemo`; without it the
  * account is looked up.
  */
-async function rateScope(db: Db, userId: string, isDemo?: boolean): Promise<RateScope> {
+export async function rateScope(db: Db, userId: string, isDemo?: boolean): Promise<RateScope> {
   return { includeSample: isDemo ?? (await isDemoUserId(db, userId)) };
 }
 

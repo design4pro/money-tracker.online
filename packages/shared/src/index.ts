@@ -1,6 +1,7 @@
 import type { BudgetPaceDto } from './budget-pace';
 import type { BudgetCarryMode } from './budgets';
 import type { ListSummary } from './list-summary';
+import type { RecurringKind } from './recurrence';
 /** Contract shared by the API, web and mobile apps. */
 export interface HealthResponse {
   status: 'ok';
@@ -204,8 +205,13 @@ export interface RecurringPaymentDto {
   accountId: string;
   categoryId: string | null;
   type: 'income' | 'expense';
-  /** Unsigned decimal in the account's currency. */
+  kind: RecurringKind;
+  /** Unsigned decimal in `currencyCode`. An estimate when `variableAmount` is true. */
   amount: string;
+  /** The rule's own currency, which can differ from the account's. */
+  currencyCode: string;
+  /** The real amount differs from one occurrence to the next. Never true for a subscription or with `autoRecord`. */
+  variableAmount: boolean;
   /**
    * `amount` in the user's base currency at the newest exchange rate stored on or before the day of the request,
    * rounded to the base currency's decimals. Equal to `amount` without a base currency, null when no rate is stored.
@@ -222,6 +228,8 @@ export interface RecurringPaymentDto {
   status: 'active' | 'paused';
   /** Transactions not in the trash that were recorded from this rule or matched to it. */
   paymentCount: number;
+  /** Occurrences from the start date to the end date (inclusive); null without an end date. */
+  occurrenceTotal: number | null;
 }
 
 export interface MonthFlowDto {
@@ -319,6 +327,28 @@ export interface CategoryDto {
   parentId: string | null;
 }
 
+/** A way a user signs in, as Better Auth's `/list-accounts` returns it. */
+export interface SignInAccountDto {
+  id: string;
+  /** `credential` for the password, else the social provider, such as `google`. */
+  providerId: string;
+  /** The user's id at the provider. */
+  accountId: string;
+}
+
+/** One signed-in browser or device, as `/api/auth/session/list` returns it: never with its token or IP address. */
+export interface SignInSessionDto {
+  id: string;
+  /** What the browser called itself when it signed in; empty or `null` when it sent nothing. */
+  userAgent: string | null;
+  createdAt: string;
+  /** The last activity, refreshed at most once a day. */
+  updatedAt: string;
+  expiresAt: string;
+  /** The session that asked. */
+  current: boolean;
+}
+
 /** Optional sign-in methods the API has configured. */
 export interface AuthFeaturesDto {
   /** Email is configured: sign-up needs a verified address and passwords can be reset by mail. */
@@ -361,7 +391,12 @@ export * from './list-summary';
 export * from './automations';
 // Types only: the zod schema lives behind `@mt/shared/transfers`, so the web bundle does not pull in zod.
 export type { TransferDto, UpdateTransferBody } from './transfers';
-export type { CategoryMonthlyDto, CategorySpendingDto, SpendingByCategoryDto } from './category-spending';
+export type {
+  CategoryMonthlyDto,
+  CategorySpendingDto,
+  SpendingByCategoryDto,
+  SpendingByCategoryRangeDto,
+} from './category-spending';
 export type { BalanceHistoryDto } from './balance-history';
 export type { OccurrenceActionDto, OccurrenceDto, OccurrencePageDto } from './occurrences';
 
@@ -386,3 +421,9 @@ export interface TransactionTemplateDto {
   updatedAt: string;
 }
 export * from './trackers';
+export * from './report-range';
+export * from './cash-flow';
+export * from './net-worth-history';
+export * from './money-flow';
+export * from './pivot';
+export * from './recurring-candidates';

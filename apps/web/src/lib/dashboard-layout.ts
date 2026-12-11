@@ -11,7 +11,9 @@ export type DashboardWidgetId =
   | 'goals'
   | 'credit-utilization'
   | 'fire'
-  | 'balance-trend';
+  | 'balance-trend'
+  | 'trackers'
+  | 'assets-liabilities';
 
 /** Every dashboard widget in the default order, with the title its card shows. */
 export const DASHBOARD_WIDGETS: { id: DashboardWidgetId; title: string }[] = [
@@ -26,6 +28,8 @@ export const DASHBOARD_WIDGETS: { id: DashboardWidgetId; title: string }[] = [
   { id: 'credit-utilization', title: 'Credit utilization' },
   { id: 'fire', title: 'FIRE progress' },
   { id: 'balance-trend', title: 'Balance trend' },
+  { id: 'trackers', title: 'Trackers' },
+  { id: 'assets-liabilities', title: 'Assets and liabilities' },
 ];
 
 /** One widget of a resolved layout: the layout lists every widget, in the order it shows, and whether it shows. */

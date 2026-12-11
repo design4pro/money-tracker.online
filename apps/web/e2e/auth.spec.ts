@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 
 import { gotoHydrated, openSignUp, PASSWORD, signOut, signUp, uniqueEmail } from './helpers';
 
+const ROUTE_LOAD_TIMEOUT = 20_000;
+
 test('an anonymous visitor is sent to the login page and back after signing in', async ({ page }) => {
   await page.goto('/transactions');
   await expect(page).toHaveURL(/\/login\?redirect=%2Ftransactions/);
@@ -88,7 +90,9 @@ test('signing in returns to a filtered page with its search text', async ({ page
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).toHaveURL(/\/transactions\?q=coffee$/);
+  // The router changes the URL only once the target route has loaded. This browser context has not opened
+  // /transactions yet, so under `vite dev` on a loaded machine its route chunk takes longer than the default 5 s.
+  await expect(page).toHaveURL(/\/transactions\?q=coffee$/, { timeout: ROUTE_LOAD_TIMEOUT });
 });
 
 test('the account name stops at 100 characters, in the form and on the server', async ({ page, baseURL }) => {
@@ -101,4 +105,9 @@ test('the account name stops at 100 characters, in the form and on the server', 
   });
   expect(response.status()).toBe(400);
   expect(await response.json()).toMatchObject({ message: 'A name has at most 100 characters.' });
+});
+
+test('a provider that did not answer is named on the login page', async ({ page }) => {
+  await gotoHydrated(page, '/login?error=provider_timeout&provider=github');
+  await expect(page.getByRole('alert')).toHaveText("GitHub didn't answer. Try again.");
 });

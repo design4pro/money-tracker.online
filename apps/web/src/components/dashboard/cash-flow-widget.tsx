@@ -1,14 +1,14 @@
 import { useNavigate } from '@tanstack/react-router';
 import Big from 'big.js';
-import { CashFlowTable, chartMonths } from '~/components/cash-flow-table';
+import { CashFlowTable, chartMonths, monthRows } from '~/components/cash-flow-table';
 import { TrendChart } from '~/components/charts';
 import { ChangeBadge } from '~/components/dashboard/net-worth-widget';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { WidgetEmpty } from '~/components/dashboard/widget-empty';
 import { Money } from '~/components/money';
+import { SavingsRate } from '~/components/savings-rate';
 import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
 import { percentChange, savingsRate } from '~/lib/dashboard-figures';
-import { formatChangePercent, formatPercent } from '~/lib/format';
 import { monthLabel } from '~/lib/months';
 
 import type { OverviewDto } from '@mt/shared';
@@ -114,17 +114,7 @@ export function CashFlowWidget({ overview, months }: { overview: OverviewDto; mo
               <div className={FIGURE}>
                 <dt className="text-sm text-muted-foreground">Saved</dt>
                 <dd className={`${FIGURE_VALUE} tabular-nums`}>
-                  {saved === null ? (
-                    <>
-                      <span aria-hidden="true">—</span>
-                      <span className="sr-only">no income</span>
-                    </>
-                  ) : saved < 0 ? (
-                    // Spending more than came in: the true minus, as on every other figure.
-                    formatChangePercent(saved)
-                  ) : (
-                    formatPercent(saved)
-                  )}
+                  <SavingsRate rate={saved} />
                 </dd>
               </div>
             </dl>
@@ -136,8 +126,8 @@ export function CashFlowWidget({ overview, months }: { overview: OverviewDto; mo
           </WidgetEmpty>
         ) : (
           <>
-            <TrendChart months={chartMonths(overview.trend)} currency={currency} className="h-48" />
-            <CashFlowTable overview={overview} currency={currency} worthAndBars={false} />
+            <TrendChart periods={chartMonths(overview.trend)} currency={currency} className="h-48" />
+            <CashFlowTable rows={monthRows(overview.trend)} currency={currency} />
           </>
         )}
       </div>

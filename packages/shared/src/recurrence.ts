@@ -1,6 +1,13 @@
 export const RECURRENCE_UNITS = ['day', 'week', 'month', 'year'] as const;
 export type RecurrenceUnit = (typeof RECURRENCE_UNITS)[number];
 
+/** What a recurring payment is for. It applies to income and expense alike. */
+export const RECURRING_KINDS = ['subscription', 'bill', 'installment'] as const;
+export type RecurringKind = (typeof RECURRING_KINDS)[number];
+export const DEFAULT_RECURRING_KIND: RecurringKind = 'subscription';
+/** An installment is a finite plan, so it cannot be without an end date. */
+export const INSTALLMENT_NEEDS_END_DATE = 'an installment needs an end date';
+
 export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface Recurrence {
@@ -63,6 +70,15 @@ export function nextOccurrenceAfter(rule: Recurrence, day: string, endDate: stri
 export function isOccurrence(rule: Recurrence, day: string, endDate: string | null): boolean {
   if (!isValidDay(day) || day < rule.startDate || (endDate && day > endDate)) return false;
   return occurrenceAt(rule, lastIndexOnOrBefore(rule, day)) === day;
+}
+
+/**
+ * How many occurrences fall from the start date to `endDate` (inclusive), or null without an end date. The inverse of
+ * `occurrenceAt`: given the day of `occurrenceAt(rule, n - 1)` it returns `n`.
+ */
+export function occurrenceCount(rule: Recurrence, endDate: string | null): number | null {
+  if (!endDate) return null;
+  return endDate < rule.startDate ? 0 : lastIndexOnOrBefore(rule, endDate) + 1;
 }
 
 /**

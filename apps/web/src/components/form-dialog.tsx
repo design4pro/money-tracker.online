@@ -12,8 +12,8 @@ import { cn } from '~/lib/utils';
  * go: it grows downwards, so the fields above a new one stay put.
  * Closing it (Escape, the close button, a click outside) calls `onClose`. On opening, focus goes to the first field,
  * unless the form inside has already moved it (the edit form focuses the amount) or `onOpenAutoFocus` moves it. On closing, focus goes back to
- * what opened it: the button, or for a row menu item, the row's "…" button. If that is gone by then, focus goes to
- * `returnFocus`.
+ * what opened it: the button, or for a row menu item, the row's "…" button. If that is gone or disabled by then, focus
+ * goes to `returnFocus`.
  */
 export function FormDialog({
   open,
@@ -24,6 +24,7 @@ export function FormDialog({
   anchor = 'center',
   returnFocus,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   children,
 }: {
   open: boolean;
@@ -34,15 +35,21 @@ export function FormDialog({
   wide?: boolean;
   /** Where the dialog sits from 768px: centred, or a fixed distance below the top edge (`top`). */
   anchor?: 'center' | 'top';
-  /** Where focus goes on close when the opener is gone, or when nothing had focus as the dialog opened. */
+  /** Where focus goes on close when the opener is gone or disabled, or when nothing had focus as the dialog opened. */
   returnFocus?: RefObject<HTMLElement | null>;
   /** Moves focus somewhere other than the first field when the dialog opens. */
   onOpenAutoFocus?: (event: Event) => void;
+  /** Runs first on closing; calling `preventDefault` there means it moved focus itself. */
+  onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
 }) {
   const mobile = useIsMobile();
   const onOpenChange = (next: boolean) => !next && onClose();
-  const onCloseAutoFocus = useReturnFocus(open, returnFocus);
+  const giveFocusBack = useReturnFocus(open, returnFocus);
+  const handleCloseAutoFocus = (event: Event) => {
+    onCloseAutoFocus?.(event);
+    if (!event.defaultPrevented) giveFocusBack(event);
+  };
   const escape = useDialogEscape(onClose);
 
   if (mobile) {
@@ -52,7 +59,7 @@ export function FormDialog({
           side="bottom"
           className="max-h-[92dvh] gap-0 overflow-y-auto rounded-t-xl px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
           onOpenAutoFocus={onOpenAutoFocus}
-          onCloseAutoFocus={onCloseAutoFocus}
+          onCloseAutoFocus={handleCloseAutoFocus}
           {...escape}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
@@ -72,7 +79,7 @@ export function FormDialog({
           anchor === 'top' && 'top-[min(10dvh,6rem)] max-h-[calc(100dvh-min(10dvh,6rem)-1rem)] translate-y-0',
         )}
         onOpenAutoFocus={onOpenAutoFocus}
-        onCloseAutoFocus={onCloseAutoFocus}
+        onCloseAutoFocus={handleCloseAutoFocus}
         {...escape}
         {...(description ? {} : { 'aria-describedby': undefined })}
       >

@@ -109,6 +109,10 @@ describe('RecurringWidget', () => {
     autoRecord: false,
     status: 'active',
     paymentCount: 0,
+    variableAmount: false,
+    currencyCode: 'USD',
+    occurrenceTotal: null,
+    kind: 'subscription',
     ...over,
   });
   // Today is 10 Mar 2026; the data was loaded on 8 Mar, so the window follows the local date once it is known.
@@ -127,6 +131,7 @@ describe('RecurringWidget', () => {
     rule({
       name: 'Ferry',
       accountId: 'eur',
+      currencyCode: 'EUR',
       amount: '10',
       refAmount: null,
       startDate: '2026-03-20',
@@ -218,11 +223,12 @@ describe('RecurringWidget', () => {
     expect(after.querySelectorAll('[data-slot="badge-slot"]')).toHaveLength(slots.length);
   });
 
-  it('shows no amount for a payment with no exchange rate whose account is gone', async () => {
-    await page(widget([rule({ name: 'Ferry', accountId: 'gone', amount: '10', refAmount: null })]));
+  it('still shows the amount in the rule’s currency when its account is gone', async () => {
+    await page(
+      widget([rule({ name: 'Ferry', accountId: 'gone', currencyCode: 'EUR', amount: '10', refAmount: null })]),
+    );
     const row = screen.getAllByRole('row').find((r) => r.textContent?.includes('Ferry'))!;
-    expect(row).toHaveTextContent('—amount unknown');
-    expect(row).not.toHaveTextContent(/USD|EUR/);
+    expect(row).toHaveTextContent('−EUR 10.00');
     expect(row).toHaveTextContent('no exchange rate');
     expect(row).not.toHaveTextContent('· no exchange rate');
   });

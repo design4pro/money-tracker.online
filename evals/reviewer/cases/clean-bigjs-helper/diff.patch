@@ -1,0 +1,74 @@
+diff --git a/apps/api/src/lib/splits.ts b/apps/api/src/lib/splits.ts
+index 9a6f1d69..c2514ef5 100644
+--- a/apps/api/src/lib/splits.ts
++++ b/apps/api/src/lib/splits.ts
+@@ -1,8 +1,7 @@
+-import Big from 'big.js';
+ import { and, asc, eq, inArray } from 'drizzle-orm';
+ 
+ import { schema } from '@mt/db';
+-import { NotFoundError } from '@mt/ledger';
++import { NotFoundError, sumAmounts } from '@mt/ledger';
+ 
+ import type { Db } from './db';
+ 
+@@ -73,7 +72,7 @@ export async function replaceSplits(
+   if (transaction.transferId) return { ok: false, error: 'transfer_not_splittable' };
+ 
+   if (splits.length) {
+-    const total = splits.reduce((sum, split) => sum.plus(split.amount), new Big(0));
++    const total = sumAmounts(splits.map((split) => split.amount));
+     if (!total.eq(transaction.amount))
+       return { ok: false, error: 'splits_total_mismatch', expected: transaction.amount, actual: total.toFixed() };
+ 
+diff --git a/packages/ledger/src/amounts.ts b/packages/ledger/src/amounts.ts
+index 9ce479c6..85b2bd45 100644
+--- a/packages/ledger/src/amounts.ts
++++ b/packages/ledger/src/amounts.ts
+@@ -24,6 +24,11 @@ export function signedAmount(type: TransactionType, amount: string): Big {
+   return type === 'income' ? value : value.times(-1);
+ }
+ 
++/** The exact sum of decimal amounts; zero for none. */
++export function sumAmounts(amounts: readonly string[]): Big {
++  return amounts.reduce((sum, amount) => sum.plus(amount), new Big(0));
++}
++
+ /** UTC calendar day (YYYY-MM-DD) a balance row belongs to. */
+ export function utcDay(time: Date): string {
+   return time.toISOString().slice(0, 10);
+diff --git a/packages/ledger/src/index.ts b/packages/ledger/src/index.ts
+index 9f2716b4..9034339c 100644
+--- a/packages/ledger/src/index.ts
++++ b/packages/ledger/src/index.ts
+@@ -1,5 +1,6 @@
+ export { applyRevalue, REVALUE_CHUNK_SIZE, type ApplyRevalueInput } from './revalue';
+ export { adjustBalance, type AdjustBalanceInput } from './adjust';
++export { sumAmounts } from './amounts';
+ export {
+   deleteTrashedTransactions,
+   purgeTrash,
+diff --git a/packages/ledger/test/amounts.test.ts b/packages/ledger/test/amounts.test.ts
+new file mode 100644
+index 00000000..5732f2cd
+--- /dev/null
++++ b/packages/ledger/test/amounts.test.ts
+@@ -0,0 +1,18 @@
++import { describe, expect, it } from 'vitest';
++
++import { sumAmounts } from '../src';
++
++describe('sumAmounts', () => {
++  it('adds decimals exactly', () => {
++    expect(sumAmounts(['0.1', '0.2']).toFixed()).toBe('0.3');
++    expect(sumAmounts(['9007199254740993', '0.000000001']).toFixed()).toBe('9007199254740993.000000001');
++  });
++
++  it('keeps the sign of each amount', () => {
++    expect(sumAmounts(['10', '-12.50']).toFixed()).toBe('-2.5');
++  });
++
++  it('is zero for no amounts', () => {
++    expect(sumAmounts([]).toFixed()).toBe('0');
++  });
++});

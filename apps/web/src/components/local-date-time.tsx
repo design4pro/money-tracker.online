@@ -1,5 +1,5 @@
 import { useHydrated } from '~/hooks/use-hydrated';
-import { formatDateTime } from '~/lib/format';
+import { formatDateTime, formatLocalDate } from '~/lib/format';
 
 const HOUR = 3_600_000;
 
@@ -23,16 +23,25 @@ export function useLocalDateTime(value: string): string | null {
  * cell, over the sizers, so the box keeps its width.
  */
 export function LocalDateTime({ value }: { value: string }) {
-  const local = useLocalDateTime(value);
+  return <LocalMoment value={value} format={formatDateTime} />;
+}
+
+/** Like `LocalDateTime`, with the day only ("2 Dec 2026"). */
+export function LocalDate({ value }: { value: string }) {
+  return <LocalMoment value={value} format={formatLocalDate} />;
+}
+
+function LocalMoment({ value, format }: { value: string; format: (value: string, timeZone?: string) => string }) {
+  const hydrated = useHydrated();
   const time = new Date(value).getTime();
   return (
     <time dateTime={value} className="inline-grid tabular-nums">
       {SHIFTS.map((shift) => (
         <span key={shift} aria-hidden="true" className="invisible col-start-1 row-start-1">
-          {Number.isNaN(time) ? value : formatDateTime(new Date(time + shift).toISOString(), 'UTC')}
+          {Number.isNaN(time) ? value : format(new Date(time + shift).toISOString(), 'UTC')}
         </span>
       ))}
-      {local !== null && <span className="col-start-1 row-start-1">{local}</span>}
+      {hydrated && <span className="col-start-1 row-start-1">{format(value)}</span>}
     </time>
   );
 }
