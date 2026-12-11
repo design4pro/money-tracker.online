@@ -216,7 +216,40 @@ test("this month's figures equal the dashboard's Cash flow widget", async ({ pag
   await expect(widget).toContainText(net);
 });
 
-test('hidden amounts hide every figure, the chart tooltip included', async ({ page }) => {
+const moneyFlow = (page: Page) => page.getByRole('region', { name: 'Money flow', exact: true });
+
+test('the money flow shows where the income of the range went, as a diagram and a table', async ({ page }) => {
+  const { from, to } = lastMonths(1);
+  await gotoHydrated(page, `/analytics?from=${from}&to=${to}`);
+
+  const chart = moneyFlow(page).getByRole('img', { name: 'Money flow chart' });
+  await expect(chart.locator('.recharts-sankey-node')).toHaveCount(4);
+  await expect(chart.locator('.recharts-sankey-link')).toHaveCount(3);
+  // The total and Saved are in the income colour, the categories in the first categorical colour of their side.
+  const fills = await chart
+    .locator('.recharts-sankey-node')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('fill')));
+  expect(fills).toEqual(['var(--chart-1)', 'var(--color-chart-income)', 'var(--chart-1)', 'var(--color-chart-income)']);
+
+  const figures = moneyFlow(page).getByRole('table', { name: 'Money flow figures' });
+  await expect(figures.getByRole('row', { name: /Uncategorized income/ })).toContainText(/100%\s*USD\s500\.00/);
+  await expect(figures.getByRole('row', { name: /Total/ })).toContainText(/100%\s*USD\s500\.00/);
+  await expect(figures.getByRole('row', { name: /^Uncategorized(?! income)/ })).toContainText(/8%\s*USD\s40\.00/);
+  await expect(figures.getByRole('row', { name: /Saved/ })).toContainText(/92%\s*USD\s460\.00/);
+
+  await chart.locator('.recharts-sankey-node').last().hover();
+  await expect(moneyFlow(page).locator('.recharts-tooltip-wrapper')).toContainText(/Saved\s*USD\s460\.00/);
+});
+
+test('a range with no money moved shows an empty money flow instead of a blank chart', async ({ page }) => {
+  await gotoHydrated(page, `/analytics?from=${day(year - 1, 6, 1)}&to=${day(year - 1, 6, 31)}`);
+
+  await expect(moneyFlow(page)).toContainText('No money flow in this range.');
+  await expect(moneyFlow(page).getByRole('img')).toHaveCount(0);
+  await expect(moneyFlow(page).getByRole('table')).toHaveCount(0);
+});
+
+test('hidden amounts hide every figure, the chart tooltips included', async ({ page }) => {
   await gotoHydrated(page, '/analytics');
   await page.getByRole('button', { name: 'Hide amounts' }).click();
 
@@ -225,7 +258,27 @@ test('hidden amounts hide every figure, the chart tooltip included', async ({ pa
   await expect(row(page, monthName(year, month))).toContainText('••••');
   await expect(summary(page)).toContainText('••••');
   await expect(expenses(page).getByRole('row', { name: /No category/ })).toContainText('••••');
+  await expect(moneyFlow(page).getByRole('row', { name: /Saved/ })).toContainText('••••');
   await expect(main).not.toContainText(amount);
+
+  const flowTooltip = moneyFlow(page).locator('.recharts-tooltip-wrapper');
+  const expectMaskedSaved = async (named: RegExp) => {
+    await expect(flowTooltip).toContainText(named);
+    await expect(flowTooltip).toContainText('••••');
+    await expect(flowTooltip).not.toContainText(amount);
+  };
+  await moneyFlow(page).locator('.recharts-sankey-node').last().hover();
+  await expectMaskedSaved(/^Saved/);
+  // The link into Saved. The pointer goes to the middle of its curve: a link is a stroke, so its box has no area to
+  // aim `hover` at.
+  const link = moneyFlow(page).locator('.recharts-sankey-link').last();
+  await link.scrollIntoViewIfNeeded();
+  const middle = await link.evaluate((path: SVGPathElement) => {
+    const point = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM()!);
+    return { x: point.x, y: point.y };
+  });
+  await page.mouse.move(middle.x, middle.y);
+  await expectMaskedSaved(/^Total - Saved/);
 
   await page.locator('.recharts-bar-rectangle').last().hover();
   const tooltip = page.locator('.recharts-tooltip-wrapper').first();

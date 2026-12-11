@@ -210,15 +210,21 @@ test.describe('on a desktop', () => {
       await context.addCookies(auth);
     });
 
-    test('the chart tooltip is masked, and the fields stay usable', async ({ page }) => {
+    test('the chart tooltips are masked, and the fields stay usable', async ({ page }) => {
       await gotoHydrated(page, '/analytics');
       await page.getByRole('button', { name: 'Hide amounts' }).click();
 
       // The expense bar: next to the seeded 123,456.78 the income bar is under a pixel tall.
-      await page.locator('.recharts-bar-rectangle').last().hover();
-      const tooltip = page.locator('.recharts-tooltip-wrapper');
+      const cashFlow = page.getByRole('img', { name: 'Income and expenses by month chart' });
+      await cashFlow.locator('.recharts-bar-rectangle').last().hover();
+      const tooltip = cashFlow.locator('.recharts-tooltip-wrapper');
       await expect(tooltip).toContainText('Income');
       await expectMasked(tooltip);
+      // The total's node, the tallest of the money flow: the seeded spending exceeds the income, so no "Saved" node
+      // shares its colour.
+      const moneyFlow = page.getByRole('img', { name: 'Money flow chart' });
+      await moneyFlow.locator('.recharts-sankey-node[fill="var(--color-chart-income)"]').hover();
+      await expectMasked(moneyFlow.locator('.recharts-tooltip-wrapper'));
       await expectMasked(page.locator('#main'));
 
       // On Budget the "Assigned" field gives way to the masked amount.

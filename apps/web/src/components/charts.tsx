@@ -31,12 +31,12 @@ import { MAX_SLICES, type Slice } from '~/lib/shares';
 import { cn } from '~/lib/utils';
 
 /** Categorical chart palette (DESIGN.md, Chart); series 7 and later are grouped into the neutral "other". */
-const SERIES_VAR = (series: number | null) =>
+export const SERIES_VAR = (series: number | null) =>
   series === null ? 'var(--color-chart-other)' : `var(--chart-${series + 1})`;
 
 /** A share that rounds to zero but is not zero reads "<0.1%", so a real expense never looks like nothing. */
-export const shareText = (slice: Slice<never>) =>
-  slice.percent === 0 && new Big(slice.amount).gt(0) ? `<${formatPercent(0.1)}` : formatPercent(slice.percent);
+export const shareText = ({ percent, amount }: Pick<Slice<never>, 'percent' | 'amount'>) =>
+  percent === 0 && new Big(amount).gt(0) ? `<${formatPercent(0.1)}` : formatPercent(percent);
 
 /** One shape per series plus the last for "other", so neighbouring swatches differ in shape as well as colour. */
 const SWATCH_SHAPES = [
