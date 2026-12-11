@@ -11,6 +11,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const oxlintBin = join(repoRoot, 'node_modules/.bin/oxlint');
 
+// A load in an effect with no cleanup; `useState` and friends are left undeclared, as no rule here asks for them.
+const unguardedLoad =
+  'export const C = () => {\n  const [x, setX] = useState(0);\n  useEffect(() => {\n    load().then(setX);\n  }, []);\n  return x;\n};\n';
+
 type Result = { status: number | null; byFile: Map<string, string[]> };
 
 const dirs: string[] = [];
@@ -54,6 +58,7 @@ describe('root config, fixtures that must fire', () => {
       'apps/api/test/sub/health.test.ts': "import { SELF } from 'cloudflare:test';\nexport const s = SELF;\n",
       'apps/api/test/helpers.ts': "import { SELF as s } from 'cloudflare:test';\nexport { s };\n",
       'apps/web/src/lib/k.ts': 'export const f = (router: { invalidate: () => void }) => router.invalidate();\n',
+      'apps/web/src/lib/o.tsx': unguardedLoad,
       'apps/api/test/alarm.test.ts':
         'export const f = async (runDurableObjectAlarm: () => Promise<boolean>) => {\n  await runDurableObjectAlarm();\n};\n',
     });
@@ -73,6 +78,9 @@ describe('root config, fixtures that must fire', () => {
   });
   it('asks for `sync` on router.invalidate() in apps/web/src', () => {
     expect(result.byFile.get('apps/web/src/lib/k.ts')).toEqual(['mt(router-invalidate-sync)']);
+  });
+  it('asks for a cleanup on a load in an effect in apps/web/src', () => {
+    expect(result.byFile.get('apps/web/src/lib/o.tsx')).toEqual(['mt(effect-load-cleanup)']);
   });
   it('asks to check what runDurableObjectAlarm answered in apps/api/test', () => {
     expect(result.byFile.get('apps/api/test/alarm.test.ts')).toEqual(['mt(do-alarm-run-checked)']);
@@ -107,6 +115,7 @@ describe('root config, fixtures that must stay clean', () => {
       'apps/web/src/lib/j.spec.ts': "export const f = (e: Error) => e.message.includes('rate');\n",
       'apps/web/src/lib/l.test.ts': 'export const f = (router: { invalidate: () => void }) => router.invalidate();\n',
       'apps/web/test/m.ts': 'export const f = (router: { invalidate: () => void }) => router.invalidate();\n',
+      'apps/web/test/o.tsx': unguardedLoad,
       'apps/web/test/n.test.ts':
         'export const f = async (runDurableObjectAlarm: () => Promise<boolean>) => {\n  await runDurableObjectAlarm();\n};\n',
     });

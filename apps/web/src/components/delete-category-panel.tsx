@@ -26,11 +26,19 @@ export function DeleteCategoryPanel({ category, categories, onDone, onCancel }: 
   const hasChildren = categories.some((c) => c.parentId === category.id);
 
   useEffect(() => {
+    let stale = false;
     heading.current?.focus();
     apiGet<{ count: number }>(`/api/categories/${category.id}/transaction-count`).then(
-      (result) => setCount(result.count),
-      (e: unknown) => setError(e instanceof Error ? e.message : 'Could not load the number of transactions.'),
+      (result) => {
+        if (!stale) setCount(result.count);
+      },
+      (e: unknown) => {
+        if (!stale) setError(e instanceof Error ? e.message : 'Could not load the number of transactions.');
+      },
     );
+    return () => {
+      stale = true;
+    };
   }, [category.id]);
 
   const replacements = orderTree(categories.filter((c) => c.type === 'custom' && c.id !== category.id));
