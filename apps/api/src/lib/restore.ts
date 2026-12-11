@@ -25,6 +25,7 @@ const TABLES = [
   { key: 'payeeAliases', table: schema.payeeAliases },
   { key: 'payeeIgnoredNames', table: schema.payeeIgnoredNames },
   { key: 'tags', table: schema.tags },
+  { key: 'categoryTags', table: schema.categoryTags },
   { key: 'accounts', table: schema.accounts },
   { key: 'balances', table: schema.balances },
   { key: 'transactions', table: schema.transactions },
@@ -169,14 +170,19 @@ function dropOrphanPairs(tables: ParsedBackup['tables']): ParsedBackup['tables']
   });
 }
 
-/** Drops tracker categories and links whose tracker, category or transaction the backup does not have. */
-function dropOrphanTrackerLinks(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+/**
+ * Drops category tags, tracker categories and tracker links whose category, tag, tracker or transaction the backup does
+ * not have.
+ */
+function dropOrphanLinks(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
   const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
   const idsOf = (key: (typeof TABLES)[number]['key']) => new Set(rowsOf(key).map((row) => row.id));
   const trackers = idsOf('trackers');
   const categories = idsOf('categories');
   const transactions = idsOf('transactions');
+  const tags = idsOf('tags');
   const kept = {
+    categoryTags: rowsOf('categoryTags').filter((row) => categories.has(row.categoryId) && tags.has(row.tagId)),
     trackerCategories: rowsOf('trackerCategories').filter(
       (row) => trackers.has(row.trackerId) && categories.has(row.categoryId),
     ),
@@ -185,7 +191,7 @@ function dropOrphanTrackerLinks(tables: ParsedBackup['tables']): ParsedBackup['t
     ),
   };
   return tables.map((table) =>
-    table.key === 'trackerCategories' || table.key === 'trackerTransactions'
+    table.key === 'categoryTags' || table.key === 'trackerCategories' || table.key === 'trackerTransactions'
       ? { ...table, rows: kept[table.key] }
       : table,
   );
@@ -258,7 +264,7 @@ export function parseBackup(backup: unknown): ParsedBackup {
     settings: reviveSettings(data.settings),
     tables: keyIgnoredNames(
       dropOrphanPairs(
-        dropOrphanTrackerLinks(
+        dropOrphanLinks(
           cleanAutomations(
             dropOrphanGroupItems(
               clearUnknownMarks(
