@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeftRight, Plus, SlidersHorizontal } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActiveFilters, describeFilters } from '~/components/active-filters';
 import { AddToGroupDialog } from '~/components/add-to-group-dialog';
 import { BulkActions } from '~/components/bulk-actions';
 import { useEditTransfer } from '~/components/edit-transfer-dialog';
+import { FindTransferPairDialog } from '~/components/find-transfer-pair-dialog';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
 import { useAmountsHidden } from '~/components/hide-amounts';
@@ -146,6 +147,9 @@ function TransactionsPage() {
   // The transfer leg whose "Add to group…" is open; the API adds the other leg with it.
   const [grouping, setGrouping] = useState<TransactionDto | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // The row whose "Find transfer pair…" is open.
+  const [pairing, setPairing] = useState<TransactionDto | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   // Every row the table has loaded, so the totals of the ticked rows can be computed here.
   const [loadedItems, setLoadedItems] = useState(page.items);
   const addTransaction = useNewTransaction();
@@ -236,7 +240,9 @@ function TransactionsPage() {
         sectionOnly={filters.accountId ? '/transactions' : undefined}
       />
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h1 className="text-2xl">{trashed ? 'Trash' : 'Transactions'}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-2xl">
+          {trashed ? 'Trash' : 'Transactions'}
+        </h1>
         <Button variant="ghost" size="sm" className="-mr-3" asChild>
           <Link to="/transactions" search={{ ...filters, trashed: trashed ? undefined : true }}>
             {trashed ? 'Back to transactions' : 'Show trash'}
@@ -325,6 +331,15 @@ function TransactionsPage() {
             filters={filters}
             onEdit={trashed ? undefined : edit}
             onTrash={trashed ? undefined : (t) => move(t, 'trash')}
+            onFindPair={
+              trashed
+                ? undefined
+                : (t) => {
+                    setError(null);
+                    setMessage(null);
+                    setPairing(t);
+                  }
+            }
             onUnlink={trashed ? undefined : (t) => t.transferId && unlinkTransfer.open(t.transferId)}
             onAddToGroup={
               trashed
@@ -400,6 +415,18 @@ function TransactionsPage() {
       <FormDialog open={transferring} onClose={() => setTransferring(false)} title="Transfer between accounts">
         <TransferForm bare accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
       </FormDialog>
+      <FindTransferPairDialog
+        transaction={pairing}
+        accounts={accounts}
+        onClose={() => setPairing(null)}
+        returnFocus={heading}
+        // The list reloads before the dialog closes, so focus does not return to a row that is about to be replaced.
+        onLinked={async () => {
+          await refresh();
+          setPairing(null);
+          setMessage('Linked as a transfer.');
+        }}
+      />
       <AddToGroupDialog
         open={grouping !== null}
         onClose={() => setGrouping(null)}
