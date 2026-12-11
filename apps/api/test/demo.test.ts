@@ -611,7 +611,7 @@ describe('demo removal by the LedgerDO alarm', () => {
         userId,
       ),
       env.DB.prepare(
-        "INSERT INTO transaction_group_items (transaction_id, group_id) SELECT id, 'demo-group' FROM transactions WHERE user_id = ? LIMIT 2",
+        "INSERT INTO transaction_group_items (transaction_id, group_id) SELECT id, 'demo-group' FROM transactions WHERE user_id = ? AND id NOT IN (SELECT transaction_id FROM transaction_group_items) LIMIT 2",
       ).bind(userId),
       env.DB.prepare(
         "INSERT INTO trackers (id, user_id, name, auto_add) VALUES ('demo-tracker', ?, 'Groceries', 1)",
@@ -637,8 +637,9 @@ describe('demo removal by the LedgerDO alarm', () => {
     expect(before.transactions).toBeGreaterThan(100);
     expect(before.accounts).toBe(4);
     expect(before).toMatchObject({
-      transaction_groups: 1,
-      transaction_group_items: 2,
+      // The sample ledger holds 1 group of 4; the inserts above add 1 group of 2.
+      transaction_groups: 2,
+      transaction_group_items: 6,
       // The sample ledger holds 2 category links and 4 picks; the inserts above add 1 and 2.
       tracker_categories: 3,
       tracker_transactions: 6,
