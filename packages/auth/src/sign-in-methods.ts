@@ -18,6 +18,12 @@ export type SignInEvent =
   | { type: 'password-set' }
   | { type: 'provider-connected'; provider: SocialProvider };
 
+/** The endpoints that store a password, and what each one did when it succeeds. */
+const PASSWORD_EVENTS = new Map<string, 'password-changed' | 'password-set'>([
+  ['/change-password', 'password-changed'],
+  ['/password/set', 'password-set'],
+]);
+
 /**
  * The home of the rules about a user's password, social sign-ins and sessions. `providers` are the ones configured in
  * this deployment: a link to any other provider cannot be used to sign in. `notify` hears of every change that
@@ -59,20 +65,13 @@ export const signInMethods = (
     hooks: {
       after: [
         {
-          matcher: (context) => context.path === '/change-password',
+          matcher: (context) => PASSWORD_EVENTS.has(context.path ?? ''),
           handler: createAuthMiddleware(async (ctx) => {
             const returned = ctx.context.returned;
             if (!returned || isAPIError(returned)) return;
-            notify((returned as { user: { email: string } }).user, { type: 'password-changed' });
-          }),
-        },
-        {
-          matcher: (context) => context.path === '/password/set',
-          handler: createAuthMiddleware(async (ctx) => {
-            const returned = ctx.context.returned;
-            if (!returned || isAPIError(returned)) return;
+            // Set by the session middleware of both endpoints.
             const user = ctx.context.session?.user;
-            if (user) notify(user, { type: 'password-set' });
+            if (user) notify(user, { type: PASSWORD_EVENTS.get(ctx.path)! });
           }),
         },
       ],
