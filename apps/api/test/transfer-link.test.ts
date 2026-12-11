@@ -773,6 +773,43 @@ describe('linking grouped transactions', () => {
     expect(await members(second)).toEqual(sorted(c, d));
   });
 
+  it.each(['sent', 'received'] as const)(
+    'links without changing a full group, and removes the transfer from it asked by the %s leg',
+    async (asked) => {
+      const [sent, other] = [await expense(), await expense()];
+      const received = await income();
+      const trip = await group('Trip', sent, other);
+      // A group holds at most 500 transactions: fill it through SQL.
+      await env.DB.prepare(
+        `INSERT INTO transactions (id, user_id, account_id, currency_code, amount, ref_amount, type, time)
+         SELECT 'bulk' || value, ?, ?, 'USD', '1', '1', 'expense', 0 FROM json_each(?)`,
+      )
+        .bind(alice.userId, wallet.id, JSON.stringify(Array.from({ length: 498 }, (_, i) => i)))
+        .run();
+      await env.DB.prepare(
+        "INSERT INTO transaction_group_items (transaction_id, group_id) SELECT id, ? FROM transactions WHERE id LIKE 'bulk%'",
+      )
+        .bind(trip)
+        .run();
+      const items = async () =>
+        (
+          await env.DB.prepare(
+            'SELECT transaction_id AS id FROM transaction_group_items WHERE group_id = ? ORDER BY transaction_id',
+          )
+            .bind(trip)
+            .all<{ id: string }>()
+        ).results.map((item) => item.id);
+      const full = await items();
+      expect(full).toHaveLength(500);
+
+      expect((await link(alice, sent.id, received.id)).status).toBe(200);
+
+      expect(await items()).toEqual(full);
+      expect((await remove(trip, { sent, received }[asked])).status).toBe(200);
+      expect(await items()).toEqual(full.filter((id) => id !== sent.id));
+    },
+  );
+
   it('still refuses a transfer with no leg in the group', async () => {
     const [sent, received] = [await expense(), await income()];
     expect((await link(alice, sent.id, received.id)).status).toBe(200);
