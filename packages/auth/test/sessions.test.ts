@@ -129,6 +129,19 @@ describe('GET /session/list', () => {
   });
 });
 
+// Better Auth's own list answers with every session's token, so it is off; `/session/list` is the app's list.
+describe('GET /list-sessions', () => {
+  it.each(['/list-sessions', '/list-sessions/', '/list-sessions//', '/list-sessions?x=1', '/list%2Dsessions'])(
+    'answers 404 at %s to a signed-in caller',
+    async (path) => {
+      const auth = client();
+      const cookie = await auth.signUp();
+
+      expect((await auth.call(path, { cookie })).status).toBe(404);
+    },
+  );
+});
+
 describe('POST /session/revoke', () => {
   const signIn = async (auth: ReturnType<typeof client>) =>
     cookiesOf(await auth.call('/sign-in/email', { body: { email: 'ada@example.com', password: PASSWORD } }));
