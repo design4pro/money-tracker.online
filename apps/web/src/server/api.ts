@@ -17,6 +17,7 @@ import type {
   BalanceHistoryDto,
   OverviewDto,
   PasskeyDto,
+  IgnoredPayeeNameDto,
   PayeeDto,
   RecurringPaymentDto,
   SpendingByCategoryDto,
@@ -89,6 +90,13 @@ export const listPayeesFn = createServerFn({ method: 'GET' }).handler(async (): 
   const { data } = await apiGet<PayeeDto[]>('/api/payees');
   return data ?? [];
 });
+
+export const listIgnoredPayeeNamesFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<IgnoredPayeeNameDto[]> => {
+    const { data } = await apiGet<IgnoredPayeeNameDto[]>('/api/payees/ignored-names');
+    return data ?? [];
+  },
+);
 
 export const listTransactionTemplatesFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<TransactionTemplateDto[]> => {

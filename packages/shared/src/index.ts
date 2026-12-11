@@ -158,6 +158,13 @@ export interface PayeeDto {
   usage: number;
 }
 
+/** A name on the user's list of names CSV import never turns into a payee. */
+export interface IgnoredPayeeNameDto {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
 export interface BudgetLineDto {
   id: string;
   name: string;
