@@ -156,6 +156,7 @@ export function RefundsSection({
       <RefundPicker
         open={picking}
         onClose={() => setPicking(false)}
+        returnFocus={addButton}
         transaction={transaction}
         accounts={accounts}
         onLinked={linked}

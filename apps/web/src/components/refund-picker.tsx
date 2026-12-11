@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
 import { TransferSide } from '~/components/transfer-side';
@@ -28,7 +28,12 @@ const message = (e: unknown) => (e instanceof Error ? e.message : 'Something wen
  * Picks the other side of a refund link: the API's recommendations to begin with, any row found by its note once
  * something is typed. Choosing one saves the link; a refusal keeps the picker open and says why.
  */
-export function RefundPicker({ open, onClose, ...props }: Props & { open: boolean; onClose: () => void }) {
+export function RefundPicker({
+  open,
+  onClose,
+  returnFocus,
+  ...props
+}: Props & { open: boolean; onClose: () => void; returnFocus: RefObject<HTMLElement | null> }) {
   const { transaction } = props;
   const note = transaction.note ? `"${shortenNote(transaction.note)}"` : 'this transaction';
   const search = useRef<HTMLInputElement>(null);
@@ -36,6 +41,7 @@ export function RefundPicker({ open, onClose, ...props }: Props & { open: boolea
     <FormDialog
       open={open}
       onClose={onClose}
+      returnFocus={returnFocus}
       anchor="top"
       title={transaction.type === 'income' ? 'This refunds' : 'Add a refund'}
       description={
@@ -56,7 +62,7 @@ function Choices({
   accounts,
   onLinked,
   searchRef,
-}: Props & { searchRef: React.RefObject<HTMLInputElement | null> }) {
+}: Props & { searchRef: RefObject<HTMLInputElement | null> }) {
   const id = useId();
   const income = transaction.type === 'income';
   const [amount, setAmount] = useState('');
