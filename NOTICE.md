@@ -52,6 +52,10 @@ The split of net worth into assets and liabilities (`apps/api/src/lib/net-worth.
 liability and any other account only while it is below zero, follows
 `packages/shared/src/types/stats/net-worth.ts`.
 
+The dashboard Assets and liabilities widget (`apps/web/src/lib/assets-liabilities.ts`: each side's parts listed largest
+first, only those above zero, with their share of the side) follows
+`packages/frontend/src/components/widgets/assets-liabilities-widget/helpers.ts`.
+
 ## Trademarks and branding
 
 The names "MoneyMatter" and its logos are not licensed for use by this project

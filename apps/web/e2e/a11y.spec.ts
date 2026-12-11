@@ -166,8 +166,9 @@ const pages: {
     label: 'dashboard',
     extra: async (page) => {
       await expectMutedChartTicks(page);
-      // Cash flow, Expenses structure, Recurring, Balance trend and the one sparkline of the Categories watchlist (one category is seeded).
-      await expectChartsOutOfTabOrder(page, 5);
+      // Cash flow, Expenses structure, Recurring, Balance trend, Assets and liabilities and the one sparkline of the
+      // Categories watchlist (one category is seeded).
+      await expectChartsOutOfTabOrder(page, 6);
     },
   },
   {
