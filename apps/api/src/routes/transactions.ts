@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { schema } from '@mt/db';
 import { NotFoundError } from '@mt/ledger';
-import { descendantIds, summarizeList } from '@mt/shared';
+import { descendantIds, summarizeList, TRANSFER_SCAN_DEFAULT_DAYS, TRANSFER_SCAN_MAX_DAYS } from '@mt/shared';
 import { updateTransferBody } from '@mt/shared/transfers';
 
 import type { AppEnv } from '../env';
@@ -13,6 +13,7 @@ import { splitsByTransaction } from '../lib/splits';
 import { trackerMemberFilter } from '../lib/tracker-members';
 import { listRowColumns, tagIdsByTransaction, withTagsAndSplits } from '../lib/transaction-rows';
 import { recommendTransferLegs } from '../lib/transfer-recommendations';
+import { scanTransferPairs } from '../lib/transfer-scan';
 import { readTransferDto } from '../lib/transfers';
 import { isoDateTime, moneyString, validate } from '../lib/validation';
 
@@ -81,6 +82,28 @@ const linkTransferBody = z.object({
 const recommendationsQuery = z.object({
   transactionId: z.string().min(1),
 });
+
+const MS_PER_DAY = 86_400_000;
+
+/** `from` and `to` are UTC days, both included. Without `to` the range ends today; without `from` it is the default length. */
+const suggestionsQuery = z
+  .object({
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .transform(({ from, to, ...page }) => {
+    const end = Date.parse(to ?? new Date().toISOString().slice(0, 10));
+    const start = from === undefined ? end - (TRANSFER_SCAN_DEFAULT_DAYS - 1) * MS_PER_DAY : Date.parse(from);
+    return { ...page, from: new Date(start), to: new Date(end + MS_PER_DAY - 1) };
+  })
+  .refine(({ from, to }) => from <= to, { message: '`from` must not be after `to`', path: ['from'] })
+  // `to` is the last instant of its day, so whole days apart round down.
+  .refine(({ from, to }) => Math.floor((to.getTime() - from.getTime()) / MS_PER_DAY) <= TRANSFER_SCAN_MAX_DAYS, {
+    message: `the range must be at most ${TRANSFER_SCAN_MAX_DAYS} days`,
+    path: ['to'],
+  });
 
 const listQuery = z.object({
   accountId: z.string().optional(),
@@ -353,6 +376,10 @@ export const transactionsRoute = new Hono<AppEnv>()
   .get('/transfers/recommendations', validate('query', recommendationsQuery), async (c) => {
     const { transactionId } = c.req.valid('query');
     return c.json(await recommendTransferLegs(getDb(c.env.DB), c.get('userId'), transactionId));
+  })
+  /** Scans a range of days for expense and income pairs that look like transfers, paged by expense. Reads only. */
+  .get('/transfers/suggestions', validate('query', suggestionsQuery), async (c) => {
+    return c.json(await scanTransferPairs(getDb(c.env.DB), c.get('userId'), c.req.valid('query')));
   })
   .get('/transfers/:transferId', async (c) => {
     return c.json(await readTransferDto(getDb(c.env.DB), c.get('userId'), c.req.param('transferId')));
