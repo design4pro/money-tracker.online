@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, type Request } from '@playwright/test';
 
+const HYDRATION_TIMEOUT = 20_000;
+
 export const PASSWORD = 'correct horse battery';
 
 /** Each test gets its own user, so tests are independent and can run in parallel against one database. */
@@ -38,6 +40,11 @@ export function watchHydration(page: Page): string[] {
  * at the load event, but the router fetches the page's modules after it (about 280 requests on `/settings/data` under
  * `vite dev`) and hydrates only once all of them are in, so the wait covers that loading too. A failure says how far
  * the page got.
+ *
+ * The wait has its own budget instead of the 5 s default of `expect`: the first page a cold `vite dev` serves
+ * transforms its modules on demand, which took 2.3 s for the whole first test on an idle machine and 5.4 s with the
+ * CPUs oversubscribed three times over, and a loaded machine slows it further. 20 s is four times the loaded
+ * figure and stays under the 30 s test timeout, so a page that really stalls still fails here with the report below.
  */
 export async function gotoHydrated(page: Page, path: string): Promise<void> {
   const requests = trackRequests(page);
@@ -45,7 +52,7 @@ export async function gotoHydrated(page: Page, path: string): Promise<void> {
     await page.goto(path);
     requests.markLoaded();
     try {
-      await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+      await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true', { timeout: HYDRATION_TIMEOUT });
     } catch (error) {
       throw new Error(`${path} did not hydrate: ${await loadReport(page)}; ${requests.report()}`, { cause: error });
     }
