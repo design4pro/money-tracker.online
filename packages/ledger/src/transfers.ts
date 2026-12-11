@@ -513,6 +513,49 @@ interface LinkCandidate {
   has_splits: number;
 }
 
+/** What decides whether two transactions can be linked as a transfer. */
+export interface LinkSide {
+  id: string;
+  type: TransactionType;
+  accountId: string;
+  isPlanned: boolean;
+  trashed: boolean;
+  hasSplits: boolean;
+  transferId: string | null;
+}
+
+/**
+ * Why the two cannot become the source and target legs of one transfer, or `null` when they can. The one statement of
+ * these rules: `linkTransfer` throws the answer, and transfer recommendations offer only rows it answers `null` for.
+ */
+export function linkRefusal(expense: LinkSide, income: LinkSide): ValidationError | ConflictError | null {
+  if (expense.type !== 'expense' || income.type !== 'income') {
+    return new ValidationError('a transfer links one expense and one income');
+  }
+  if (expense.accountId === income.accountId) return new ValidationError('a transfer needs two different accounts');
+  for (const side of [expense, income]) {
+    if (side.isPlanned)
+      return new ValidationError(`transaction ${side.id} is planned; planned transactions cannot be linked`);
+    if (side.trashed) return new ValidationError(`transaction ${side.id} is in the trash`);
+    if (side.hasSplits)
+      return new ValidationError(`transaction ${side.id} is split; split transactions cannot be linked`);
+  }
+  for (const side of [expense, income]) {
+    if (side.transferId !== null) return new ConflictError(`transaction ${side.id} is already part of a transfer`);
+  }
+  return null;
+}
+
+const linkSide = (row: LinkCandidate): LinkSide => ({
+  id: row.id,
+  type: row.type,
+  accountId: row.account_id,
+  isPlanned: row.is_planned !== 0,
+  trashed: row.deleted_at !== null,
+  hasSplits: row.has_splits !== 0,
+  transferId: row.transfer_id,
+});
+
 /** The expense and the income to link, read fresh and checked: 404, then 422, then 409. */
 async function readLinkRows(
   db: D1Database,
@@ -532,20 +575,8 @@ async function readLinkRows(
   if (!expense) throw new NotFoundError(`transaction ${input.expenseId}`);
   if (!income) throw new NotFoundError(`transaction ${input.incomeId}`);
 
-  if (expense.type !== 'expense' || income.type !== 'income') {
-    throw new ValidationError('a transfer links one expense and one income');
-  }
-  if (expense.account_id === income.account_id) throw new ValidationError('a transfer needs two different accounts');
-  for (const row of [expense, income]) {
-    if (row.is_planned)
-      throw new ValidationError(`transaction ${row.id} is planned; planned transactions cannot be linked`);
-    if (row.deleted_at !== null) throw new ValidationError(`transaction ${row.id} is in the trash`);
-    if (row.has_splits)
-      throw new ValidationError(`transaction ${row.id} is split; split transactions cannot be linked`);
-  }
-  for (const row of [expense, income]) {
-    if (row.transfer_id !== null) throw new ConflictError(`transaction ${row.id} is already part of a transfer`);
-  }
+  const refusal = linkRefusal(linkSide(expense), linkSide(income));
+  if (refusal) throw refusal;
   return { expense, income };
 }
 
