@@ -129,7 +129,7 @@ describe('GET /session/list', () => {
   });
 });
 
-// Better Auth's own list answers with every session's token, so it is off; `/session/list` is the app's list.
+// `createAuth` turns Better Auth's own list off.
 describe('GET /list-sessions', () => {
   it.each(['/list-sessions', '/list-sessions/', '/list-sessions//', '/list-sessions?x=1', '/list%2Dsessions'])(
     'answers 404 at %s to a signed-in caller',
