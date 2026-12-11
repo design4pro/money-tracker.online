@@ -1,5 +1,6 @@
 import Big from 'big.js';
 import { ApiError } from '~/lib/api-client';
+import { formatCount, formatDate } from '~/lib/format';
 
 import type { TransactionGroupDto } from '@mt/shared';
 
@@ -13,6 +14,18 @@ export const GROUP_SORTS: { value: GroupSort; label: string }[] = [
   { value: 'net-desc', label: 'Net, high to low' },
   { value: 'net-asc', label: 'Net, low to high' },
 ];
+
+/** "1 transaction", "12 transactions". */
+export const groupCountText = (count: number) =>
+  `${formatCount(count)} ${count === 1 ? 'transaction' : 'transactions'}`;
+
+/** The first and last day of the live members; one day when they are the same, nothing without a live member. */
+export function groupDatesText(group: TransactionGroupDto): string {
+  if (!group.dateFrom || !group.dateTo) return '–';
+  const from = formatDate(group.dateFrom);
+  const to = formatDate(group.dateTo);
+  return from === to ? from : `${from} – ${to}`;
+}
 
 /** The groups whose name or note contains the query, ignoring case and surrounding spaces. */
 export function filterGroups(groups: TransactionGroupDto[], query: string): TransactionGroupDto[] {

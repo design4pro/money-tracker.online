@@ -25,6 +25,9 @@ async function openGroups(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Transaction groups', level: 1 })).toBeVisible();
 }
 
+/** A filter that keeps every expense and, being more than a date range, lists group members one by one. */
+const MEMBERS = '?type=expense';
+
 const bulk = (page: Page) => page.getByRole('group', { name: 'Actions for selected transactions' });
 
 /** Ticks the rows by note and puts them into a new group through the bulk bar. */
@@ -49,7 +52,9 @@ test('selected rows become a group that the page lists with count and net, and o
   await openTransactions(page);
   await groupRows(page, ['Alpha', 'Beta'], 'Trip', 'Summer');
 
-  // The members carry the group's name as a badge that links to the filter.
+  // The members become one group row; listed one by one, each carries the group's name as a badge that links to it.
+  await expect(page.getByRole('row', { name: /Trip/ })).toContainText('2 transactions');
+  await openTransactions(page, MEMBERS);
   await expect(page.getByRole('row', { name: /Alpha/ }).getByRole('link', { name: /Trip/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Gamma/ }).getByRole('link', { name: /Trip/ })).toHaveCount(0);
 
@@ -133,7 +138,7 @@ test('removing one row of three keeps the group without a confirm', async ({ pag
   await openTransactions(page);
   await groupRows(page, ['Alpha', 'Beta', 'Gamma'], 'Trip');
 
-  await page.getByRole('row', { name: /Alpha/ }).getByRole('link', { name: /Trip/ }).click();
+  await page.getByRole('link', { name: 'Group: Trip' }).click();
   await expect(page.getByRole('button', { name: 'Remove filter: Group: Trip' })).toBeVisible();
   await expect(page.getByRole('row', { name: /Gamma/ })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Select transaction Gamma' }).check();
@@ -176,7 +181,7 @@ test('a row that is in a group cannot join another and the refusal names the gro
   await groupRows(page, ['Alpha', 'Beta'], 'Trip');
   await groupRows(page, ['Gamma', 'Delta'], 'Flat');
 
-  await openTransactions(page);
+  await openTransactions(page, MEMBERS);
   await page.getByRole('checkbox', { name: 'Select transaction Alpha' }).check();
   const dialog = await openDialog(page, bulk(page).getByRole('button', { name: 'Add to group' }), 'Add to group');
   await dialog.getByLabel('Group', { exact: true }).selectOption({ label: 'Flat' });
@@ -311,7 +316,7 @@ test.describe('Touch targets', () => {
       return { height, missed, rowHeight: box.height };
     });
 
-  test('the group badge and the group name link take taps over 44px without making the row taller', async ({
+  test('the group row, the group badge and the group name link take taps over 44px without a taller row', async ({
     page,
   }) => {
     await seed(page, [
@@ -321,6 +326,12 @@ test.describe('Touch targets', () => {
     await openTransactions(page);
     await groupRows(page, ['Alpha', 'Beta'], 'Trip');
 
+    const collapsed = await tapArea(page.getByRole('link', { name: 'Group: Trip' }));
+    expect(collapsed.height).toBeGreaterThanOrEqual(44);
+    expect(collapsed.missed, 'rows of the group row target that a tap misses').toEqual([]);
+    expect(collapsed.rowHeight).toBeLessThan(30);
+
+    await openTransactions(page, MEMBERS);
     const badge = page.getByRole('row', { name: /Alpha/ }).getByRole('link', { name: /Trip/ });
     const inRow = await tapArea(badge);
     expect(inRow.height).toBeGreaterThanOrEqual(44);
