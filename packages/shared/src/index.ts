@@ -33,6 +33,14 @@ export interface SplitDto {
   note: string | null;
 }
 
+/** A currency money can be in, as `GET /currencies` lists it. */
+export interface CurrencyDto {
+  code: string;
+  name: string;
+  /** Number of fractional digits money in this currency is rounded to. */
+  decimals: number;
+}
+
 export interface TransactionDto {
   id: string;
   accountId: string;

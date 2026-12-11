@@ -509,6 +509,16 @@ export function TransactionsTable({
                     wrap
                     className="font-medium @3xl:whitespace-nowrap"
                   />
+                  {transaction.originalAmount && transaction.originalCurrencyCode && (
+                    <span className="block text-caption text-muted-foreground">
+                      <span className="sr-only">Original amount: </span>
+                      <Money
+                        amount={transaction.originalAmount}
+                        currency={transaction.originalCurrencyCode}
+                        fit="var(--amount-box)"
+                      />
+                    </span>
+                  )}
                 </TableCell>
                 {hasActions && (
                   <TableCell className={cn(LIST_CELL, 'py-1', LIST_PLACE.actions[at])}>

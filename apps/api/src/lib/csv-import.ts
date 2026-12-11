@@ -48,7 +48,8 @@ export interface ImportProblem {
   message: string;
 }
 
-const lower = (text: string) => text.trim().toLowerCase();
+/** The form in which names are compared: without surrounding spaces and regardless of case. */
+export const nameKey = (text: string) => text.trim().toLowerCase();
 
 /** `date` is a day (kept at noon UTC like the forms do) or a full ISO timestamp. */
 function parseTime(text: string): Date | null {
@@ -75,7 +76,7 @@ function splitTags(text: string): string[] {
   return text
     .split(';')
     .map((tag) => tag.trim())
-    .filter((tag) => tag !== '' && !seen.has(lower(tag)) && seen.add(lower(tag)));
+    .filter((tag) => tag !== '' && !seen.has(nameKey(tag)) && seen.add(nameKey(tag)));
 }
 
 export interface CsvReading {
@@ -116,7 +117,7 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
   });
   const byLowerName = new Map<string, number>();
   header.forEach((name, index) => {
-    if (!byLowerName.has(lower(name))) byLowerName.set(lower(name), index);
+    if (!byLowerName.has(nameKey(name))) byLowerName.set(nameKey(name), index);
   });
 
   const columns = new Map<CsvImportField, number>();
@@ -150,11 +151,11 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
   const cell = (fields: string[], name: CsvImportField) => unguardCell(fields[columns.get(name) ?? -1] ?? '').trim();
   const paths = ctx.categories.map((c) => ({
     id: c.id,
-    name: lower(c.name),
-    path: lower(categoryPath(c.id, ctx.categories)),
+    name: nameKey(c.name),
+    path: nameKey(categoryPath(c.id, ctx.categories)),
   }));
-  const payeesByName = new Map(ctx.payees.map((p) => [lower(p.name), p.id]));
-  const tagsByName = new Map(ctx.tags.map((t) => [lower(t.name), t.id]));
+  const payeesByName = new Map(ctx.payees.map((p) => [nameKey(p.name), p.id]));
+  const tagsByName = new Map(ctx.tags.map((t) => [nameKey(t.name), t.id]));
   const rows: ImportRow[] = [];
   const problems: ImportProblem[] = [];
 
@@ -165,7 +166,7 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
     const time = parseTime(cell(fields, 'date'));
     if (!time) return fail(`date "${cell(fields, 'date')}" is not YYYY-MM-DD or an ISO timestamp`);
 
-    const type = lower(cell(fields, 'type'));
+    const type = nameKey(cell(fields, 'type'));
     if (type !== 'income' && type !== 'expense')
       return fail(`type "${cell(fields, 'type')}" must be income or expense`);
 
@@ -176,7 +177,7 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
 
     const accountText = cell(fields, 'account');
     const account = pick(
-      ctx.accounts.filter((a) => lower(a.name) === lower(accountText)),
+      ctx.accounts.filter((a) => nameKey(a.name) === nameKey(accountText)),
       'account',
       accountText,
     );
@@ -190,9 +191,9 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
     let categoryId: string | null = null;
     const categoryText = cell(fields, 'category');
     if (categoryText) {
-      const exact = paths.filter((c) => c.path === lower(categoryText));
+      const exact = paths.filter((c) => c.path === nameKey(categoryText));
       const category = pick(
-        exact.length > 0 ? exact : paths.filter((c) => c.name === lower(categoryText)),
+        exact.length > 0 ? exact : paths.filter((c) => c.name === nameKey(categoryText)),
         'category',
         categoryText,
       );
@@ -201,11 +202,11 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
     }
 
     const payeeText = cell(fields, 'payee');
-    const payeeId = payeesByName.get(lower(payeeText)) ?? null;
+    const payeeId = payeesByName.get(nameKey(payeeText)) ?? null;
     const tagIds: string[] = [];
     const newTags: string[] = [];
     for (const tag of splitTags(cell(fields, 'tags'))) {
-      const known = tagsByName.get(lower(tag));
+      const known = tagsByName.get(nameKey(tag));
       if (known) tagIds.push(known);
       else newTags.push(tag);
     }

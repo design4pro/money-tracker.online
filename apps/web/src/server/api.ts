@@ -7,6 +7,7 @@ import type {
   AccountDto,
   AuthFeaturesDto,
   CategoryDto,
+  CurrencyDto,
   CategoryMonthlyDto,
   SessionUserDto,
   SettingsDto,
@@ -57,12 +58,10 @@ export const listAccountsFn = createServerFn({ method: 'GET' }).handler(async ()
   return data ?? [];
 });
 
-export const listCurrenciesFn = createServerFn({ method: 'GET' }).handler(
-  async (): Promise<{ code: string; name: string }[]> => {
-    const { data } = await apiGet<{ code: string; name: string }[]>('/api/currencies');
-    return data ?? [];
-  },
-);
+export const listCurrenciesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<CurrencyDto[]> => {
+  const { data } = await apiGet<CurrencyDto[]>('/api/currencies');
+  return data ?? [];
+});
 
 export const listCategoriesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<CategoryDto[]> => {
   const { data } = await apiGet<CategoryDto[]>('/api/categories');

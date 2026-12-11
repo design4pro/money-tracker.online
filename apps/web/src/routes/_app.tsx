@@ -25,6 +25,7 @@ import {
   getSettingsFn,
   listAccountsFn,
   listCategoriesFn,
+  listCurrenciesFn,
   listPayeesFn,
   listTagsFn,
   listTransactionTemplatesFn,
@@ -68,11 +69,12 @@ export const Route = createFileRoute('/_app')({
     return { user };
   },
   loader: async (): Promise<ShellData> => {
-    const [accounts, categories, tags, payees, templates, settings] = await Promise.all([
+    const [accounts, categories, tags, payees, currencies, templates, settings] = await Promise.all([
       listAccountsFn(),
       listCategoriesFn(),
       listTagsFn(),
       listPayeesFn(),
+      listCurrenciesFn(),
       listTransactionTemplatesFn(),
       // Without it, mixed-currency groups show no total rather than a wrong one, and balances show as they are.
       getSettingsFn().then(
@@ -84,7 +86,7 @@ export const Route = createFileRoute('/_app')({
         () => ({ baseCurrencyCode: null, baseCurrencyChange: null, includeCreditLimit: false }),
       ),
     ]);
-    return { accounts, categories, tags, payees, templates, ...settings, sidebarState: readSidebarState() };
+    return { accounts, categories, tags, payees, currencies, templates, ...settings, sidebarState: readSidebarState() };
   },
   component: AppLayout,
   errorComponent: AppError,
@@ -196,7 +198,7 @@ function Shell({
     </BaseCurrencyChangeProvider>
   );
   if (!data) return <HideAmountsProvider initialHidden={sidebarState.amountsHidden}>{shell}</HideAmountsProvider>;
-  const { accounts, categories, tags, payees, templates } = data;
+  const { accounts, categories, tags, payees, currencies, templates } = data;
   return (
     <HideAmountsProvider initialHidden={sidebarState.amountsHidden}>
       <NewTransactionProvider
@@ -204,6 +206,7 @@ function Shell({
         categories={categories}
         tags={tags}
         payees={payees}
+        currencies={currencies}
         templates={templates}
       >
         {shell}

@@ -33,6 +33,7 @@ import {
   getTransactionSummaryFn,
   listAccountsFn,
   listCategoriesFn,
+  listCurrenciesFn,
   listPayeesFn,
   listRecurringFn,
   listTagsFn,
@@ -79,32 +80,45 @@ export const Route = createFileRoute('/_app/transactions')({
   validateSearch: (search: Record<string, unknown>): TransactionFilters => parseFilters(search),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [accounts, categories, tags, payees, recurringPayments, groups, trackers, page, summary, baseCurrencyCode] =
-      await Promise.all([
-        listAccountsFn(),
-        listCategoriesFn(),
-        listTagsFn(),
-        listPayeesFn(),
-        listRecurringFn(),
-        // The groups name the badges, the filter chip and the Add to group choices; the list works without them.
-        listTransactionGroupsFn().then((list) => list ?? []),
-        // The trackers name the filter chip and the Add to tracker choices, and give a tracker's own figures.
-        listTrackersFn().then((list) => list ?? []),
-        listTransactionsFn({ data: deps }),
-        // The trash has no totals.
-        deps.trashed ? null : getTransactionSummaryFn({ data: deps }),
-        // Without a base currency there is nothing to total in.
-        getSettingsFn().then(
-          (settings) => settings.baseCurrencyCode,
-          () => null,
-        ),
-      ]);
+    const [
+      accounts,
+      categories,
+      tags,
+      payees,
+      currencies,
+      recurringPayments,
+      groups,
+      trackers,
+      page,
+      summary,
+      baseCurrencyCode,
+    ] = await Promise.all([
+      listAccountsFn(),
+      listCategoriesFn(),
+      listTagsFn(),
+      listPayeesFn(),
+      listCurrenciesFn(),
+      listRecurringFn(),
+      // The groups name the badges, the filter chip and the Add to group choices; the list works without them.
+      listTransactionGroupsFn().then((list) => list ?? []),
+      // The trackers name the filter chip and the Add to tracker choices, and give a tracker's own figures.
+      listTrackersFn().then((list) => list ?? []),
+      listTransactionsFn({ data: deps }),
+      // The trash has no totals.
+      deps.trashed ? null : getTransactionSummaryFn({ data: deps }),
+      // Without a base currency there is nothing to total in.
+      getSettingsFn().then(
+        (settings) => settings.baseCurrencyCode,
+        () => null,
+      ),
+    ]);
     // `loadedAt` resets the table's "load more" state whenever the data is reloaded.
     return {
       accounts,
       categories,
       tags,
       payees,
+      currencies,
       recurringPayments,
       groups,
       trackers,
@@ -124,6 +138,7 @@ function TransactionsPage() {
     categories,
     tags,
     payees,
+    currencies,
     recurringPayments,
     groups,
     trackers,
@@ -477,7 +492,13 @@ function TransactionsPage() {
       >
         <p>Both legs are removed. This cannot be undone.</p>
       </ConfirmDialog>
-      <FormDialog open={editing !== null} onClose={() => setEditing(null)} title="Edit transaction" wide>
+      <FormDialog
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title="Edit transaction"
+        wide
+        returnFocus={heading}
+      >
         {editing && (
           <>
             <TransactionForm
@@ -487,8 +508,13 @@ function TransactionsPage() {
               categories={categories}
               tags={tags}
               payees={payees}
+              currencies={currencies}
               transaction={editing}
-              onDone={refresh}
+              // The list reloads before the dialog closes, so focus goes to the heading, not to a replaced row.
+              onDone={async () => {
+                await router.invalidate({ sync: true });
+                setEditing(null);
+              }}
               onCancel={() => setEditing(null)}
             />
             <SplitsEditor key={`splits-${editing.id}`} transaction={editing} categories={categories} onDone={refresh} />
