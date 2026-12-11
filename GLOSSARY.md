@@ -93,6 +93,21 @@ amount, date and note and valued from its own amount again. Any transfer can be 
 linked.
 _Avoid_: Split (a split is part of one transaction)
 
+**Refund link**:
+The record that one transaction gives back all or part of another: an income and an expense, both real and neither a
+transfer leg. A refund can be shared across several originals and an original can have several refunds, but the shares
+never add up to more than the refund, nor, in one currency, to more than the original. A transaction is never on both
+sides, so links form no chains. A link moves no balance, and it stays while either side is in the trash.
+_Avoid_: Link (alone, that word belongs to transfers), match
+
+**Refund**:
+The side of a refund link that gives money back, whole or in shares.
+_Avoid_: Reimbursement, chargeback
+
+**Refunded**:
+Said of the original of a refund link: the transaction that money came back for, in full or in part.
+_Avoid_: Returned, reversed
+
 **Original amount**:
 The amount and currency actually paid, noted on a transaction booked in its account's currency (EUR 42.50 on a PLN
 card). Optional, and only a note: it never changes a balance, a base-currency value or a statistic.
@@ -121,8 +136,9 @@ _Avoid_: Preset, shortcut
 **Transaction group**:
 A named set of transactions that belong together (a trip, a renovation), with an optional note. A transaction is in at
 most one group, and a group holds 2 to 500 transactions. Adding or removing one leg of a transfer moves both legs.
-Linking two transactions into a transfer puts them in the same place: if one is in a group the other joins it (unless
-the group is full), and if they are in different groups both leave them.
+Linking two transactions into a transfer puts them in the same place: if one is in a group the other joins it, and if
+they are in different groups both leave them. When that group is full, the link still succeeds, membership stays as it
+is, and the transfer can still be removed from the group.
 A group changes no amount, balance or statistic and stores no money; its net is the list summary of its members that
 are not in the trash. Deleting a group never deletes its transactions. Trashed members stay in the group and come
 back on restore; a permanent delete takes the transaction out, and a group left with fewer than 2 transactions is

@@ -45,8 +45,8 @@ export async function exportUserData(db: Db, userId: string) {
     db.select().from(s.trackers).where(eq(s.trackers.userId, userId)),
     db.select().from(s.transactionAutomations).where(eq(s.transactionAutomations.userId, userId)),
   ]);
-  const [recurring, resolutions, batches, settings, currencies, lineGroups, monthNotes, dismissals] = await Promise.all(
-    [
+  const [recurring, resolutions, batches, settings, currencies, lineGroups, monthNotes, dismissals, refundLinks] =
+    await Promise.all([
       db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
       db.select().from(s.recurringCandidateResolutions).where(eq(s.recurringCandidateResolutions.userId, userId)),
       db.select().from(s.importBatches).where(eq(s.importBatches.userId, userId)),
@@ -55,8 +55,8 @@ export async function exportUserData(db: Db, userId: string) {
       db.select().from(s.budgetLineGroups).where(eq(s.budgetLineGroups.userId, userId)),
       db.select().from(s.budgetMonthNotes).where(eq(s.budgetMonthNotes.userId, userId)),
       db.select().from(s.transferSuggestionDismissals).where(eq(s.transferSuggestionDismissals.userId, userId)),
-    ],
-  );
+      db.select().from(s.refundLinks).where(eq(s.refundLinks.userId, userId)),
+    ]);
 
   const through = async <T>(ids: string[], read: (chunk: string[]) => Promise<T[]>): Promise<T[]> => {
     const rows: T[] = [];
@@ -134,6 +134,7 @@ export async function exportUserData(db: Db, userId: string) {
       transactionTags,
       transactionSplits: splits,
       transferSuggestionDismissals: dismissals,
+      refundLinks,
       transactionGroups: groups,
       transactionGroupItems: groupItems,
       transactionTemplates: templates,

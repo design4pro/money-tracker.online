@@ -11,6 +11,7 @@ import {
   importTransactions,
   isBatchAbort,
   ledgerStats,
+  linkRefund,
   linkTransfer,
   rebuildBalances,
   runAutomations,
@@ -21,6 +22,7 @@ import {
   setTransferTrashed,
   trashTransaction,
   trashTransactions,
+  unlinkRefund,
   unlinkTransfer,
   PlannedFlipError,
   updateTransaction,
@@ -30,10 +32,11 @@ import {
   type CreateTransferInput,
   type AutomationRun,
   type ImportTransactionRow,
+  type LinkRefundInput,
   type UpdateTransactionInput,
   type UpdateTransferInput,
 } from '@mt/ledger';
-import type { BaseCurrencyChangeDto } from '@mt/shared';
+import type { BaseCurrencyChangeDto, RefundLinkDto } from '@mt/shared';
 
 import type { Bindings } from './env';
 import { createAccount, type CreateAccountInput } from './lib/accounts';
@@ -661,6 +664,15 @@ export class LedgerDO extends DurableObject<Bindings> {
       const { convert } = await refConverter(getDb(this.env.DB), userId);
       return unlinkTransfer(this.env.DB, { userId, transferId, price: convert });
     });
+  }
+
+  /** Links a refund to its original (see `linkRefund`); in the queue, so no edit changes either side meanwhile. */
+  linkRefund(input: WithoutUser<LinkRefundInput>): Promise<RefundLinkDto> {
+    return this.#serial(() => linkRefund(this.env.DB, { ...input, userId: this.#userId() }));
+  }
+
+  unlinkRefund(linkId: string): Promise<void> {
+    return this.#serial(() => unlinkRefund(this.env.DB, { userId: this.#userId(), linkId }));
   }
 
   /** Deletes a trashed transfer for good, both legs together. */

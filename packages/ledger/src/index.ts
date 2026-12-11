@@ -18,6 +18,14 @@ export {
   type ExistingRefs,
 } from './automations';
 export { rebuildBalances } from './balances';
+export {
+  linkRefund,
+  refundRefusal,
+  unlinkRefund,
+  type LinkRefundInput,
+  type RefundRow,
+  type RefundShare,
+} from './refunds';
 export { setTransactionLabels, tagStatements, whenTransactionExists } from './labels';
 export {
   abortUnless,
