@@ -51,6 +51,7 @@ async function openDialog(templates: TransactionTemplateDto[]) {
         categories={categories}
         tags={tags}
         payees={payees}
+        currencies={[]}
         templates={templates}
       >
         <Opener />

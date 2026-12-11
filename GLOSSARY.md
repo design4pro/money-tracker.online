@@ -126,6 +126,11 @@ be changed.
 Who got or gave the money, with optional aliases that name the same payee.
 _Avoid_: Merchant, counterparty
 
+**Ignored payee name**:
+A name on a user's list of names that are never to become a payee through CSV import, such as "CARD PAYMENT". Names are
+compared without regard to case or surrounding spaces. The list does not stop the user creating such a payee by hand.
+_Avoid_: Blocked payee, blacklist
+
 **Tag**:
 A free label; a transaction carries any number of tags, independent of its category.
 

@@ -45,18 +45,29 @@ export async function exportUserData(db: Db, userId: string) {
     db.select().from(s.trackers).where(eq(s.trackers.userId, userId)),
     db.select().from(s.transactionAutomations).where(eq(s.transactionAutomations.userId, userId)),
   ]);
-  const [recurring, resolutions, batches, settings, currencies, lineGroups, monthNotes, dismissals, refundLinks] =
-    await Promise.all([
-      db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
-      db.select().from(s.recurringCandidateResolutions).where(eq(s.recurringCandidateResolutions.userId, userId)),
-      db.select().from(s.importBatches).where(eq(s.importBatches.userId, userId)),
-      db.select().from(s.userSettings).where(eq(s.userSettings.userId, userId)),
-      db.select().from(s.userCurrencies).where(eq(s.userCurrencies.userId, userId)),
-      db.select().from(s.budgetLineGroups).where(eq(s.budgetLineGroups.userId, userId)),
-      db.select().from(s.budgetMonthNotes).where(eq(s.budgetMonthNotes.userId, userId)),
-      db.select().from(s.transferSuggestionDismissals).where(eq(s.transferSuggestionDismissals.userId, userId)),
-      db.select().from(s.refundLinks).where(eq(s.refundLinks.userId, userId)),
-    ]);
+  const [
+    recurring,
+    resolutions,
+    batches,
+    settings,
+    currencies,
+    lineGroups,
+    monthNotes,
+    dismissals,
+    refundLinks,
+    ignoredNames,
+  ] = await Promise.all([
+    db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
+    db.select().from(s.recurringCandidateResolutions).where(eq(s.recurringCandidateResolutions.userId, userId)),
+    db.select().from(s.importBatches).where(eq(s.importBatches.userId, userId)),
+    db.select().from(s.userSettings).where(eq(s.userSettings.userId, userId)),
+    db.select().from(s.userCurrencies).where(eq(s.userCurrencies.userId, userId)),
+    db.select().from(s.budgetLineGroups).where(eq(s.budgetLineGroups.userId, userId)),
+    db.select().from(s.budgetMonthNotes).where(eq(s.budgetMonthNotes.userId, userId)),
+    db.select().from(s.transferSuggestionDismissals).where(eq(s.transferSuggestionDismissals.userId, userId)),
+    db.select().from(s.refundLinks).where(eq(s.refundLinks.userId, userId)),
+    db.select().from(s.payeeIgnoredNames).where(eq(s.payeeIgnoredNames.userId, userId)),
+  ]);
 
   const through = async <T>(ids: string[], read: (chunk: string[]) => Promise<T[]>): Promise<T[]> => {
     const rows: T[] = [];
@@ -129,6 +140,7 @@ export async function exportUserData(db: Db, userId: string) {
       categories,
       payees,
       payeeAliases: aliases,
+      payeeIgnoredNames: ignoredNames,
       tags,
       transactions,
       transactionTags,
@@ -197,6 +209,7 @@ export async function deleteUserData(db: Db, userId: string, email: string): Pro
     db.delete(s.accounts).where(eq(s.accounts.userId, userId)),
     db.delete(s.categories).where(eq(s.categories.userId, userId)),
     db.delete(s.payees).where(eq(s.payees.userId, userId)),
+    db.delete(s.payeeIgnoredNames).where(eq(s.payeeIgnoredNames.userId, userId)),
     db.delete(s.tags).where(eq(s.tags.userId, userId)),
     db.delete(s.userCurrencies).where(eq(s.userCurrencies.userId, userId)),
     db.delete(s.userSettings).where(eq(s.userSettings.userId, userId)),

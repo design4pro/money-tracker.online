@@ -628,6 +628,9 @@ describe('demo removal by the LedgerDO alarm', () => {
       env.DB.prepare(
         "INSERT INTO refund_links (user_id, original_id, refund_id) SELECT ?1, e.id, i.id FROM transactions e, transactions i WHERE e.user_id = ?1 AND e.type = 'expense' AND i.user_id = ?1 AND i.type = 'income' LIMIT 1",
       ).bind(userId),
+      env.DB.prepare("INSERT INTO payee_ignored_names (user_id, name, normalized_name) VALUES (?, 'ATM', 'atm')").bind(
+        userId,
+      ),
       env.DB.prepare(
         "INSERT INTO transaction_templates (id, user_id, name, type, account_id, amount) SELECT 'demo-template', ?1, 'Coffee run', 'expense', id, '4.5' FROM accounts WHERE user_id = ?1 LIMIT 1",
       ).bind(userId),
@@ -651,6 +654,7 @@ describe('demo removal by the LedgerDO alarm', () => {
       tracker_transactions: 6,
       transfer_suggestion_dismissals: 1,
       refund_links: 1,
+      payee_ignored_names: 1,
       transaction_templates: 1,
       transaction_template_tags: 1,
       transaction_automations: 1,
