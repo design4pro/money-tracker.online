@@ -24,6 +24,7 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { useUnlinkTransfer } from '~/components/unlink-transfer-dialog';
 import { apiSend } from '~/lib/api-client';
+import { showsGroupRows } from '~/lib/display-items';
 import { TRANSACTIONS_LINKS } from '~/lib/navigation';
 import { deleteTransferTitle, listedAsCrossCurrency } from '~/lib/transfers';
 import {
@@ -326,6 +327,8 @@ function TransactionsPage() {
             payees={payees}
             recurringPayments={recurringPayments}
             groups={groups}
+            showGroupRows={showsGroupRows(filters)}
+            baseCurrencyCode={baseCurrencyCode}
             initialPage={page}
             onItemsChange={setLoadedItems}
             filters={filters}

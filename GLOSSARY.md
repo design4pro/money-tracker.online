@@ -117,6 +117,13 @@ back on restore; a permanent delete takes the transaction out, and a group left 
 deleted.
 _Avoid_: Folder, collection
 
+**Group row**:
+The one line that stands for a transaction group in the transactions list, in place of its members, where the newest of
+them would be. It shows the group's name, how many transactions the whole group holds, its first and last day and its
+net, and opens the group. It cannot be ticked. Any filter other than the date range, and the trash, list the members
+one by one instead.
+_Avoid_: Collapsed group, summary row
+
 **Automation**:
 An ordered rule for new transactions: when one matches its conditions (note, payee, account, amount, type, day of the
 month), its actions set the category, payee or note, add tags or exclude it from statistics. Automations run in order

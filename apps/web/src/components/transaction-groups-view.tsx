@@ -3,7 +3,8 @@ import { ArrowRight, Pencil, Trash2 } from 'lucide-react';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
-import { AMOUNT_COLUMN, Money } from '~/components/money';
+import { GroupNet } from '~/components/group-net';
+import { AMOUNT_COLUMN } from '~/components/money';
 import { PageDataError } from '~/components/route-status';
 import { ConfirmDialog, RowActions } from '~/components/row-actions';
 import { SectionNav } from '~/components/section-nav';
@@ -13,9 +14,16 @@ import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { apiSend } from '~/lib/api-client';
-import { formatCount, formatDate } from '~/lib/format';
 import { TRANSACTIONS_LINKS } from '~/lib/navigation';
-import { filterGroups, GROUP_SORTS, groupRefusalMessage, sortGroups, type GroupSort } from '~/lib/transaction-groups';
+import {
+  filterGroups,
+  GROUP_SORTS,
+  groupCountText,
+  groupDatesText,
+  groupRefusalMessage,
+  sortGroups,
+  type GroupSort,
+} from '~/lib/transaction-groups';
 import { cn } from '~/lib/utils';
 
 import type { TransactionGroupDto } from '@mt/shared';
@@ -29,17 +37,6 @@ const LIST_ROW =
 const LIST_CELL = '@max-3xl:p-0';
 
 const groupName = (group: TransactionGroupDto) => `group ${group.name}`;
-
-/** "1 transaction", "12 transactions". */
-const countText = (count: number) => `${formatCount(count)} ${count === 1 ? 'transaction' : 'transactions'}`;
-
-/** The first and last day of the live members; one day when they are the same, nothing without a live member. */
-function datesText(group: TransactionGroupDto): string {
-  if (!group.dateFrom || !group.dateTo) return '–';
-  const from = formatDate(group.dateFrom);
-  const to = formatDate(group.dateTo);
-  return from === to ? from : `${from} – ${to}`;
-}
 
 interface ViewProps {
   /** `null` when the groups could not be loaded. */
@@ -179,13 +176,13 @@ export function TransactionGroupsView({ groups, baseCurrencyCode, onChanged }: V
                         )}
                       </TableCell>
                       <TableCell className="text-right tabular-nums @max-3xl:hidden">
-                        {countText(group.summary.count)}
+                        {groupCountText(group.summary.count)}
                       </TableCell>
                       <TableCell
                         className="truncate text-muted-foreground tabular-nums @max-3xl:hidden"
-                        title={datesText(group)}
+                        title={groupDatesText(group)}
                       >
-                        {datesText(group)}
+                        {groupDatesText(group)}
                       </TableCell>
                       <TableCell
                         className={cn(
@@ -193,18 +190,7 @@ export function TransactionGroupsView({ groups, baseCurrencyCode, onChanged }: V
                           'text-right [--amount-box:10rem] @max-3xl:col-start-2 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:self-stretch @max-3xl:[--amount-box:7.5rem]',
                         )}
                       >
-                        {baseCurrencyCode ? (
-                          <Money
-                            amount={group.summary.net}
-                            currency={baseCurrencyCode}
-                            change
-                            fit="var(--amount-box)"
-                            wrap
-                            className="font-medium @3xl:whitespace-nowrap"
-                          />
-                        ) : (
-                          '–'
-                        )}
+                        <GroupNet group={group} currency={baseCurrencyCode} />
                       </TableCell>
                       {/* The list layout's second line: the table has these as its own columns. */}
                       <TableCell
@@ -213,7 +199,7 @@ export function TransactionGroupsView({ groups, baseCurrencyCode, onChanged }: V
                           'hidden text-caption whitespace-normal text-muted-foreground @max-3xl:col-start-1 @max-3xl:row-start-2 @max-3xl:block',
                         )}
                       >
-                        {countText(group.summary.count)} · {datesText(group)}
+                        {groupCountText(group.summary.count)} · {groupDatesText(group)}
                       </TableCell>
                       <TableCell
                         className={cn(LIST_CELL, 'py-1 @max-3xl:col-start-3 @max-3xl:row-span-2 @max-3xl:row-start-1')}

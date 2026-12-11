@@ -49,7 +49,8 @@ async function pickByKeyboard(page: Page, item: string): Promise<void> {
   const trigger = page.getByRole('button', { name: 'More actions for transfer Rainy day' }).first();
   await trigger.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('menu')).toBeVisible();
+  // Opening by keyboard puts focus on the first item.
+  await expect(page.getByRole('menuitem').first()).toBeFocused();
   await pressUntilFocused(page, 'ArrowDown', page.getByRole('menuitem', { name: item, exact: true }));
   await page.keyboard.press('Enter');
 }
@@ -74,7 +75,9 @@ test('a transfer row joins an existing group with both legs, by keyboard', async
   await expect(dialog).toBeHidden();
 
   await expect(page.getByRole('status').filter({ hasText: 'Added to the group "Trip".' })).toBeVisible();
-  await expect(transferRows(page).getByRole('link', { name: /Trip/ })).toHaveCount(2);
+  // Both legs move into the group row.
+  await expect(transferRows(page)).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /Group: Trip/ })).toContainText('3 transactions');
   // Both legs are members next to the two expenses; the group's count takes a transfer once, as every list summary does.
   const [trip] = await groupsOf(client);
   expect(await membersOf(client, trip!.id)).toHaveLength(4);
@@ -91,7 +94,8 @@ test('a transfer row starts a new group that holds both legs', async ({ page }) 
   await dialog.getByRole('button', { name: 'Add to group' }).click();
   await expect(dialog).toBeHidden();
 
-  await expect(transferRows(page).getByRole('link', { name: /Savings moves/ })).toHaveCount(2);
+  await expect(transferRows(page)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Group: Savings moves' })).toBeVisible();
   const [group] = await groupsOf(client);
   expect(await membersOf(client, group!.id)).toHaveLength(2);
 });
