@@ -33,11 +33,10 @@ import {
   type AutomationRun,
   type ImportTransactionRow,
   type LinkRefundInput,
-  type RefundLink,
   type UpdateTransactionInput,
   type UpdateTransferInput,
 } from '@mt/ledger';
-import type { BaseCurrencyChangeDto } from '@mt/shared';
+import type { BaseCurrencyChangeDto, RefundLinkDto } from '@mt/shared';
 
 import type { Bindings } from './env';
 import { createAccount, type CreateAccountInput } from './lib/accounts';
@@ -668,7 +667,7 @@ export class LedgerDO extends DurableObject<Bindings> {
   }
 
   /** Links a refund to its original (see `linkRefund`); in the queue, so no edit changes either side meanwhile. */
-  linkRefund(input: WithoutUser<LinkRefundInput>): Promise<RefundLink> {
+  linkRefund(input: WithoutUser<LinkRefundInput>): Promise<RefundLinkDto> {
     return this.#serial(() => linkRefund(this.env.DB, { ...input, userId: this.#userId() }));
   }
 

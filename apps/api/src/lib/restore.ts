@@ -133,10 +133,13 @@ function dropOrphanGroupItems(tables: ParsedBackup['tables']): ParsedBackup['tab
   return tables.map((table) => (table.key === 'transactionGroupItems' ? { ...table, rows: items } : table));
 }
 
+type DismissalRow = typeof schema.transferSuggestionDismissals.$inferSelect;
+type RefundLinkRow = typeof schema.refundLinks.$inferSelect;
+
 /** The tables whose rows join two transactions, with the columns that name them. */
-const TRANSACTION_PAIRS: Partial<Record<(typeof TABLES)[number]['key'], readonly [string, string]>> = {
-  transferSuggestionDismissals: ['expenseId', 'incomeId'],
-  refundLinks: ['originalId', 'refundId'],
+const TRANSACTION_PAIRS: Partial<Record<(typeof TABLES)[number]['key'], readonly string[]>> = {
+  transferSuggestionDismissals: ['expenseId', 'incomeId'] satisfies (keyof DismissalRow)[],
+  refundLinks: ['originalId', 'refundId'] satisfies (keyof RefundLinkRow)[],
 };
 
 /** Drops dismissed transfer pairs and refund links when the backup does not have both of their transactions. */

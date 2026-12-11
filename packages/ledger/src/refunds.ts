@@ -2,6 +2,7 @@
 import Big from 'big.js';
 
 import { normalizeMoney } from '@mt/db';
+import type { RefundLinkDto } from '@mt/shared';
 
 import type { TransactionType } from './amounts';
 import { ConcurrencyError, ConflictError, NotFoundError, ValidationError } from './errors';
@@ -138,16 +139,12 @@ export interface LinkRefundInput {
   amount?: string | null;
 }
 
-export interface RefundLink extends RefundShare {
-  id: string;
-}
-
 /**
  * Links a refund to its original (see `refundRefusal`). An amount equal to the refund's is stored as the whole
  * refund. The caps are sums of TEXT decimals, which SQL cannot do, so they are checked here and the caller must run
  * this inside the user's ledger queue; the insert still requires both rows to be as they were read. No balance moves.
  */
-export async function linkRefund(db: D1Database, input: LinkRefundInput): Promise<RefundLink> {
+export async function linkRefund(db: D1Database, input: LinkRefundInput): Promise<RefundLinkDto> {
   const { original, refund, rows, links } = await readRefundState(db, input.userId, input.originalId, input.refundId);
   const sent = input.amount == null ? null : normalizeMoney(input.amount);
   const share: RefundShare = {

@@ -23,7 +23,6 @@ export {
   refundRefusal,
   unlinkRefund,
   type LinkRefundInput,
-  type RefundLink,
   type RefundRow,
   type RefundShare,
 } from './refunds';
