@@ -6,6 +6,7 @@ import { categoryName } from '~/components/analytics-cards';
 import { WidgetCard, WidgetLink } from '~/components/dashboard/widget-card';
 import { WidgetEmpty } from '~/components/dashboard/widget-empty';
 import { Money } from '~/components/money';
+import { RefundMarker } from '~/components/refund-marker';
 import { Avatar, AvatarFallback } from '~/components/ui/avatar';
 import { Badge } from '~/components/ui/badge';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '~/components/ui/popover';
@@ -43,12 +44,14 @@ const WIDE_ONLY_ROW = 'hidden @max-[24rem]:hidden @6xl/dashboard:table-row @6xl/
  * the date ("Groceries · 2 Dec 2026"): the label is cut short with "…" and shown whole on hover, the date never. The
  * line is a container (`line`), so the tags take only the room its width leaves the title. Beside named badges the
  * title keeps at least 7.5rem (about 15 characters); below an 18rem line one count badge of about 2.5rem takes their
- * place, so the title keeps the rest. A title longer than its room is cut short with "…".
+ * place, so the title keeps the rest. A title longer than its room is cut short with "…". A marker leads the caption
+ * line and keeps its width; with less than 9rem left beside it, the caption goes to a line of its own.
  */
 function Described({
   avatar,
   title,
   badges,
+  marker,
   caption,
   captionText,
   time,
@@ -56,6 +59,7 @@ function Described({
   avatar: ReactNode;
   title: string;
   badges?: ReactNode;
+  marker?: ReactNode;
   caption: ReactNode;
   /** The caption as plain text, shown whole on hover when "…" cuts it. */
   captionText: string;
@@ -70,13 +74,19 @@ function Described({
         </span>
         {badges}
       </span>
-      <span data-caption="" className="flex min-w-0 text-caption text-muted-foreground">
-        <span className="min-w-0 truncate" title={captionText}>
-          {caption}
-        </span>
-        <span className="shrink-0">
-          {'\u00a0· '}
-          <time dateTime={time}>{formatDate(time)}</time>
+      <span
+        data-caption=""
+        className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-caption text-muted-foreground"
+      >
+        {marker}
+        <span className={cn('flex min-w-0', Boolean(marker) && 'min-w-36 flex-1 basis-0')}>
+          <span className="min-w-0 truncate" title={captionText}>
+            {caption}
+          </span>
+          <span className="shrink-0">
+            {'\u00a0· '}
+            <time dateTime={time}>{formatDate(time)}</time>
+          </span>
         </span>
       </span>
     </span>
@@ -243,6 +253,7 @@ export function LatestTransactionsWidget({
             avatar={<AccountAvatar id={t.payeeId ?? t.categoryId ?? t.id} name={title} className="size-8" />}
             title={title}
             badges={<TagGroup names={tagList} title={title} />}
+            marker={t.refund && <RefundMarker role={t.refund.role} className="py-0" />}
             caption={caption}
             captionText={caption}
             time={t.time}
