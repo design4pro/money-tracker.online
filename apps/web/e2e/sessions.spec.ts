@@ -93,6 +93,8 @@ test('signing out one session signs out that browser only, and this device has n
     await expect(dialog).toBeHidden();
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText('This device');
+    // The row and its button are gone, and this was the last other session.
+    await expect(page.getByRole('button', { name: 'Sign out of all other sessions' })).toBeFocused();
 
     await other.goto('/settings/sign-in');
     await expect(other).toHaveURL(/\/login/);
@@ -102,5 +104,28 @@ test('signing out one session signs out that browser only, and this device has n
   } finally {
     await mac.close();
     await phone.close();
+  }
+});
+
+test('focus moves to "Sign out of all other sessions" when a signed-out row is removed', async ({ page, browser }) => {
+  const email = await signUpByApi(page);
+  const phone = await browser.newContext({ userAgent: IPHONE });
+  const mac = await browser.newContext({ userAgent: MAC });
+  try {
+    for (const context of [phone, mac]) {
+      await api(context).send('POST', '/api/auth/sign-in/email', { email, password: PASSWORD });
+    }
+
+    await gotoHydrated(page, '/settings/sign-in');
+    const rows = page.getByRole('list', { name: 'Sessions' }).getByRole('listitem');
+    await expect(rows).toHaveCount(3);
+    await page.getByRole('button', { name: 'Sign out Safari on iPhone' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Sign out session' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Sign out of all other sessions' })).toBeFocused();
+  } finally {
+    await phone.close();
+    await mac.close();
   }
 });

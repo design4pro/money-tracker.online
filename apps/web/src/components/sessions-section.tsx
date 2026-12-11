@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { LocalDate } from '~/components/local-date-time';
 import { ConfirmDialog } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
@@ -24,6 +24,7 @@ const inListOrder = (a: SignInSessionDto, b: SignInSessionDto) =>
  */
 export function SessionsSection({ sessions, onChanged }: Props) {
   const id = useId();
+  const signOutOthersButton = useRef<HTMLButtonElement>(null);
   const [askingOthers, setAskingOthers] = useState(false);
   const [target, setTarget] = useState<SignInSessionDto | null>(null);
   const [pending, setPending] = useState(false);
@@ -42,28 +43,27 @@ export function SessionsSection({ sessions, onChanged }: Props) {
     open();
   };
 
-  /** A confirmed sign-out: its dialog closes on success and keeps the failure inside itself. */
+  /**
+   * A confirmed sign-out: its dialog closes on success and keeps the failure inside itself. The list is refreshed
+   * first, so a signed-out row is gone by the time the closing dialog decides where focus goes.
+   */
   async function signOut(call: () => Promise<boolean>, succeeded: string, failed: string) {
     setError(null);
     setPending(true);
-    try {
-      if (!(await call())) {
-        setError(failed);
-        return;
-      }
-    } catch {
+    const signedOut = await call().catch(() => false);
+    if (!signedOut) {
+      setPending(false);
       setError(failed);
       return;
-    } finally {
-      setPending(false);
     }
-    close();
-    setDone(succeeded);
     try {
       await onChanged();
     } catch {
       // The sign-out already happened; only the list is out of date until the next visit.
     }
+    setPending(false);
+    close();
+    setDone(succeeded);
   }
 
   const signOutOthers = () =>
@@ -125,7 +125,12 @@ export function SessionsSection({ sessions, onChanged }: Props) {
           ))}
         </ul>
         <div>
-          <Button type="button" variant="outline" onClick={() => openConfirm(() => setAskingOthers(true))}>
+          <Button
+            ref={signOutOthersButton}
+            type="button"
+            variant="outline"
+            onClick={() => openConfirm(() => setAskingOthers(true))}
+          >
             Sign out of all other sessions
           </Button>
         </div>
@@ -141,6 +146,7 @@ export function SessionsSection({ sessions, onChanged }: Props) {
         confirmLabel="Sign out session"
         pending={pending}
         error={error}
+        returnFocus={signOutOthersButton}
         onCancel={close}
         onConfirm={() => target && void signOutOne(target)}
       >
