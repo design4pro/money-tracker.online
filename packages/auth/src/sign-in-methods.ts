@@ -89,6 +89,37 @@ export const signInMethods = (db: D1Database, providers: ReadonlySet<SocialProvi
           );
         },
       ),
+      // Better Auth ends one session by its token, which the browser never gets, so this route takes the id from
+      // `/session/list`. The delete is scoped by user, and another user's id gets the same 404 as one that does not exist.
+      // The current session ends through Sign out only.
+      revokeSignInSession: createAuthEndpoint(
+        '/session/revoke',
+        { method: 'POST', requireHeaders: true, use: [sensitiveSessionMiddleware] },
+        async (ctx) => {
+          const { user, session: current } = ctx.context.session;
+          const id = (ctx.body as { id?: unknown } | undefined)?.id;
+          if (typeof id !== 'string' || !id) {
+            throw new APIError('BAD_REQUEST', { message: 'A session id is required.', code: 'SESSION_ID_REQUIRED' });
+          }
+          if (id === current.id) {
+            throw new APIError('BAD_REQUEST', {
+              message: 'This is your current session. Use Sign out instead.',
+              code: 'CURRENT_SESSION',
+            });
+          }
+          const deleted = await ctx.context.adapter.deleteMany({
+            model: 'session',
+            where: [
+              { field: 'id', value: id },
+              { field: 'userId', value: user.id },
+            ],
+          });
+          if (!deleted) {
+            throw new APIError('NOT_FOUND', { message: 'Session not found.', code: 'SESSION_NOT_FOUND' });
+          }
+          return ctx.json({ status: true });
+        },
+      ),
       // Replaces Better Auth's endpoint of this name, which reads the sessions before deleting them and gets 100 rows at
       // most. One delete by user has no such limit. It skips session delete hooks and clears only D1, which is enough
       // while there are no such hooks, no secondary storage and no cookie cache.

@@ -129,9 +129,106 @@ describe('GET /session/list', () => {
   });
 });
 
+describe('POST /session/revoke', () => {
+  const signIn = async (auth: ReturnType<typeof client>) =>
+    cookiesOf(await auth.call('/sign-in/email', { body: { email: 'ada@example.com', password: PASSWORD } }));
+
+  it('ends another session of the caller, and no other', async () => {
+    const auth = client();
+    const cookie = await auth.signUp();
+    const lost = await signIn(auth);
+    const kept = await signIn(auth);
+    const caller = await sessionOf(auth, cookie);
+    const target = await sessionOf(auth, lost);
+
+    const revoke = await auth.call('/session/revoke', { cookie, body: { id: target!.session.id } });
+    expect(revoke.status).toBe(200);
+
+    expect(await sessionIdsOf(caller!.user.id)).not.toContain(target!.session.id);
+    expect(await sessionOf(auth, lost)).toBeNull();
+    expect(await sessionOf(auth, cookie)).not.toBeNull();
+    expect(await sessionOf(auth, kept)).not.toBeNull();
+  });
+
+  it("refuses the caller's own session with 400", async () => {
+    const auth = client();
+    const cookie = await auth.signUp();
+    const caller = await sessionOf(auth, cookie);
+
+    const revoke = await auth.call('/session/revoke', { cookie, body: { id: caller!.session.id } });
+
+    expect(revoke.status).toBe(400);
+    expect(await sessionOf(auth, cookie)).not.toBeNull();
+  });
+
+  // The same answer for both, so it does not tell whether another user has a session with that id.
+  it("answers 404 for another user's session id, which stays signed in, as for an unknown id", async () => {
+    const auth = client();
+    const cookie = await auth.signUp();
+    const stranger = await auth.signUp('grace@example.com');
+    const theirs = await sessionOf(auth, stranger);
+
+    const answers = [];
+    for (const id of [theirs!.session.id, 'no-such-session']) {
+      const res = await auth.call('/session/revoke', { cookie, body: { id } });
+      answers.push({ status: res.status, body: await res.json() });
+    }
+
+    expect(answers[0]!.status).toBe(404);
+    expect(answers[1]).toEqual(answers[0]);
+    expect(await sessionOf(auth, stranger)).not.toBeNull();
+  });
+
+  it('refuses a body without a session id with 400, and ends nothing', async () => {
+    const auth = client();
+    const cookie = await auth.signUp();
+    await signIn(auth);
+    const caller = await sessionOf(auth, cookie);
+
+    for (const body of [{}, { id: 7 }, { id: '' }]) {
+      expect((await auth.call('/session/revoke', { cookie, body })).status).toBe(400);
+    }
+    expect(await sessionIdsOf(caller!.user.id)).toHaveLength(2);
+  });
+
+  it('works on a sign-in from 25 hours ago', async () => {
+    const auth = client();
+    const cookie = await auth.signUp();
+    const other = await signIn(auth);
+    const target = await sessionOf(auth, other);
+    await env.DB.prepare('UPDATE session SET created_at = created_at - ?')
+      .bind(25 * 60 * 60 * 1000)
+      .run();
+
+    expect((await auth.call('/session/revoke', { cookie, body: { id: target!.session.id } })).status).toBe(200);
+    expect(await sessionOf(auth, other)).toBeNull();
+  });
+
+  it('works in a demo account', async () => {
+    const auth = client(DEMO);
+    const demo = createAuth({ db: env.DB, secret: 'x'.repeat(40), baseURL: APP, ...DEMO });
+    const cookie = cookiesOf(await demo.api.startDemo({ asResponse: true }));
+    const caller = await sessionOf(auth, cookie);
+    // A demo has no password to sign in with again, so the second session is created directly.
+    const other = await (await demo.$context).internalAdapter.createSession(caller!.user.id);
+
+    expect((await auth.call('/session/revoke', { cookie, body: { id: other.id } })).status).toBe(200);
+    expect(await sessionIdsOf(caller!.user.id)).toEqual([caller!.session.id]);
+  });
+
+  it('refuses a visitor who is not signed in, and ends nothing', async () => {
+    const auth = client();
+    const cookie = await auth.signUp();
+    const caller = await sessionOf(auth, cookie);
+
+    expect((await auth.call('/session/revoke', { body: { id: caller!.session.id } })).status).toBe(401);
+    expect(await sessionOf(auth, cookie)).not.toBeNull();
+  });
+});
+
 describe('POST /revoke-other-sessions', () => {
-  // This endpoint and `/session/list` use the session table directly: a session delete hook would not run, and a
-  // session kept in secondary storage or in the cookie cache would be missed.
+  // This endpoint, `/session/revoke` and `/session/list` use the session table directly: a session delete hook would
+  // not run, and a session kept in secondary storage or in the cookie cache would be missed.
   it('has no session delete hooks, secondary storage or cookie cache to bypass', async () => {
     const auth = createAuth({
       db: env.DB,
