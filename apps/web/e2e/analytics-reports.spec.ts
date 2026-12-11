@@ -147,6 +147,11 @@ test('payee rows say that a refund under another payee is subtracted only from t
   await chooseRows(page, 'Payees');
   await expect(amounts(page, 'Acme')).toHaveText(usd('30.00', '0.00', '0.00', '30.00'));
   await expect(note).toBeVisible();
+
+  // Income totals are plain sums of the rows.
+  await page.getByRole('radio', { name: 'Income', exact: true }).click();
+  await expect(amounts(page, 'No payee')).toHaveText(usd('0.00', '0.00', '500.00', '500.00'));
+  await expect(note).toHaveCount(0);
 });
 
 test('a cell opens the transactions behind its figure', async ({ page }) => {

@@ -318,7 +318,7 @@ export function PivotReport({
                 A transaction with several tags counts under each of them, but only once in the totals.
               </p>
             )}
-            {view.rows === 'payee' && (
+            {view.rows === 'payee' && view.measure === 'expense' && (
               <p className="text-sm text-muted-foreground">
                 A refund under a different payee, or with no payee, is subtracted only from the totals.
               </p>
