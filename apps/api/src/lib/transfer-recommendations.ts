@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lte, ne } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import { linkRefusal, type LinkSide } from '@mt/ledger';
@@ -10,14 +10,11 @@ import {
 } from '@mt/shared';
 
 import type { Db } from './db';
-import { listRowColumns, withTagsAndSplits } from './transaction-rows';
+import { isSplitRow, listRowColumns, withTagsAndSplits } from './transaction-rows';
 
 const t = schema.transactions;
 
-const columns = {
-  ...listRowColumns,
-  hasSplits: sql<number>`EXISTS (SELECT 1 FROM transaction_splits WHERE transaction_id = "transactions"."id")`,
-};
+const columns = { ...listRowColumns, hasSplits: isSplitRow };
 
 const linkSide = (row: typeof t.$inferSelect & { hasSplits: number }): LinkSide => ({
   id: row.id,

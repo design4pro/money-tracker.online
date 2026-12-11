@@ -19,6 +19,9 @@ export const listRowColumns = {
     WHERE transaction_id = "transactions"."id")`,
 };
 
+/** Whether the row of the outer query on `transactions` is split. */
+export const isSplitRow = sql<number>`EXISTS (SELECT 1 FROM transaction_splits WHERE transaction_id = "transactions"."id")`;
+
 /** Tag ids per transaction for one page of rows; the ids are looked up in chunks within D1's bound-parameter limit. */
 export async function tagIdsByTransaction(db: Db, ids: string[]): Promise<Map<string, string[]>> {
   const result = new Map<string, string[]>();

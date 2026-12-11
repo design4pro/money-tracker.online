@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte, not } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 import { linkRefusal, type LinkSide } from '@mt/ledger';
@@ -13,9 +13,12 @@ import {
 
 import type { Db } from './db';
 import { CHUNK } from './splits';
-import { listRowColumns, withTagsAndSplits } from './transaction-rows';
+import { isSplitRow, listRowColumns, withTagsAndSplits } from './transaction-rows';
 
 const t = schema.transactions;
+
+/** A chunk of ids, leaving one of D1's bound parameters for the user id. */
+const IDS_PER_QUERY = CHUNK - 1;
 
 /** The user's expenses or incomes of a time range that can be a leg of a new transfer, newest first. */
 async function readFreeLegs(db: Db, userId: string, type: 'expense' | 'income', from: Date, to: Date) {
@@ -38,7 +41,7 @@ async function readFreeLegs(db: Db, userId: string, type: 'expense' | 'income', 
         isNull(t.deletedAt),
         eq(t.isPlanned, false),
         isNull(t.transferId),
-        sql`NOT EXISTS (SELECT 1 FROM transaction_splits WHERE transaction_id = "transactions"."id")`,
+        not(isSplitRow),
       ),
     )
     .orderBy(desc(t.time), desc(t.id));
@@ -51,12 +54,12 @@ async function readFreeLegs(db: Db, userId: string, type: 'expense' | 'income', 
 /** The user's transactions with these ids, as list rows. */
 async function readListRows(db: Db, userId: string, ids: string[]) {
   const rows = [];
-  for (let i = 0; i < ids.length; i += CHUNK - 1) {
+  for (let i = 0; i < ids.length; i += IDS_PER_QUERY) {
     rows.push(
       ...(await db
         .select(listRowColumns)
         .from(t)
-        .where(and(eq(t.userId, userId), inArray(t.id, ids.slice(i, i + CHUNK - 1))))),
+        .where(and(eq(t.userId, userId), inArray(t.id, ids.slice(i, i + IDS_PER_QUERY))))),
     );
   }
   return new Map((await withTagsAndSplits(db, rows)).map((row) => [row.id, row]));
