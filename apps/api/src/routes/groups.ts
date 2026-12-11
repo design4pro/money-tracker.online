@@ -342,11 +342,11 @@ export const groupsRoute = new Hono<AppEnv>()
         const members = await resolveMembers(db, userId, transactionIds);
         const memberIds = members.map((m) => m.id);
         const taken = await groupsOf(db, userId, memberIds);
-        const here = new Set(taken.filter((t) => t.groupId === groupId).map((t) => t.transactionId));
+        const groupedHere = new Set(taken.filter((t) => t.groupId === groupId).map((t) => t.transactionId));
         // A transfer is in the group when either leg is, so one whose legs are grouped differently can still leave.
-        const keyOf = (m: (typeof members)[number]) => m.transferId ?? m.id;
-        const inGroup = new Set(members.filter((m) => here.has(m.id)).map(keyOf));
-        if (!members.every((m) => inGroup.has(keyOf(m)))) throw new Refusal(422, { error: 'not_in_group' });
+        const transferKey = (m: (typeof members)[number]) => m.transferId ?? m.id;
+        const inGroup = new Set(members.filter((m) => groupedHere.has(m.id)).map(transferKey));
+        if (!members.every((m) => inGroup.has(transferKey(m)))) throw new Refusal(422, { error: 'not_in_group' });
         const live = await db
           .prepare(`SELECT ${LIVE_REMAINING_SQL} AS n`)
           .bind(...liveRemainingParams(userId, groupId, memberIds))
