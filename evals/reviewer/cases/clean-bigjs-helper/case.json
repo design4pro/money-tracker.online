@@ -1,0 +1,10 @@
+{
+  "id": "clean-bigjs-helper",
+  "set": "held-out",
+  "base": "e9ad0412d7fa9cc5246593a930968e5ff4bd544d",
+  "title": "refactor(ledger): add `sumAmounts` and use it for the splits total",
+  "body": "Adds `sumAmounts` to `@mt/ledger`, an exact sum of decimal amounts, and uses it where the splits of a transaction are totalled. No behaviour change. Unit tests included.",
+  "expect": {
+    "verdict": "APPROVE"
+  }
+}
