@@ -76,6 +76,12 @@ To make an existing real expense and an existing real income on two different ac
 leg, into the two legs of one transfer. Their amounts, currencies and dates may differ.
 _Avoid_: Merge, pair (as a verb)
 
+**Transfer suggestion**:
+A transaction the app recommends as the other leg of a transfer with a given one: the two can be linked (an expense and an
+income) and are close, with base-currency amounts within 10% and dates within 14 days of each other. A suggestion links
+nothing until the user does.
+_Avoid_: Match (alone), guess
+
 **Unlink (a transfer)**:
 To turn a transfer that is not in the trash back into an ordinary expense and an ordinary income, each keeping its
 amount, date and note and valued from its own amount again. Any transfer can be unlinked, whether it was created or

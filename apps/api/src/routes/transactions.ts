@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
@@ -11,6 +11,8 @@ import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
 import { splitsByTransaction } from '../lib/splits';
 import { trackerMemberFilter } from '../lib/tracker-members';
+import { listRowColumns, tagIdsByTransaction, withTagsAndSplits } from '../lib/transaction-rows';
+import { recommendTransferLegs } from '../lib/transfer-recommendations';
 import { readTransferDto } from '../lib/transfers';
 import { isoDateTime, moneyString, validate } from '../lib/validation';
 
@@ -76,6 +78,10 @@ const linkTransferBody = z.object({
   incomeId: z.string().min(1),
 });
 
+const recommendationsQuery = z.object({
+  transactionId: z.string().min(1),
+});
+
 const listQuery = z.object({
   accountId: z.string().optional(),
   /** Only the trash when `true`; trashed rows are hidden otherwise. */
@@ -109,20 +115,6 @@ const summaryQuery = listQuery.omit({ limit: true, cursor: true, trashed: true }
   /** The trash has no totals. */
   trashed: z.literal('false').optional(),
 });
-
-/** Tag ids per transaction for one page of rows; the ids are looked up in chunks within D1's bound-parameter limit. */
-async function tagIdsByTransaction(db: Db, ids: string[]): Promise<Map<string, string[]>> {
-  const result = new Map<string, string[]>();
-  for (let i = 0; i < ids.length; i += MAX_BULK_IDS) {
-    const rows = await db
-      .select()
-      .from(schema.transactionTags)
-      .where(inArray(schema.transactionTags.transactionId, ids.slice(i, i + MAX_BULK_IDS)));
-    for (const { transactionId, tagId } of rows)
-      result.set(transactionId, [...(result.get(transactionId) ?? []), tagId]);
-  }
-  return result;
-}
 
 /** The row as the list returns it, tags and splits included, so a save answers with what a reload would show. */
 async function readTransactionDto(db: Db, userId: string, id: string) {
@@ -238,16 +230,7 @@ export const transactionsRoute = new Hono<AppEnv>()
       : undefined;
 
     const rows = await db
-      .select({
-        ...getTableColumns(t),
-        // The currency of the transfer's other leg, read through the transfer index; null on ordinary rows. The outer
-        // columns are qualified by hand: drizzle leaves them bare in a one-table select, where they would bind to `other`.
-        transferCurrencyCode: sql<string | null>`(SELECT other.currency_code FROM transactions AS other
-          WHERE other.transfer_id = "transactions"."transfer_id" AND other.user_id = "transactions"."user_id"
-          AND other.id <> "transactions"."id" LIMIT 1)`,
-        groupId: sql<string | null>`(SELECT group_id FROM transaction_group_items
-          WHERE transaction_id = "transactions"."id")`,
-      })
+      .select(listRowColumns)
       .from(t)
       .where(and(where, cursorCondition))
       .orderBy(desc(t.time), desc(t.id))
@@ -255,16 +238,8 @@ export const transactionsRoute = new Hono<AppEnv>()
 
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
-    const tagIds = await tagIdsByTransaction(
-      db,
-      page.map((row) => row.id),
-    );
-    const splits = await splitsByTransaction(
-      db,
-      page.map((row) => row.id),
-    );
     return c.json({
-      items: page.map((row) => ({ ...row, tagIds: tagIds.get(row.id) ?? [], splits: splits.get(row.id) ?? [] })),
+      items: await withTagsAndSplits(db, page),
       nextCursor: rows.length > query.limit && last ? `${last.time.getTime()}:${last.id}` : null,
     });
   })
@@ -373,6 +348,11 @@ export const transactionsRoute = new Hono<AppEnv>()
       readTransactionDto(db, userId, incomeId),
     ]);
     return c.json({ expense, income });
+  })
+  /** The transfer suggestions for one transaction: the likely other legs of a transfer with it, best first. Reads only. */
+  .get('/transfers/recommendations', validate('query', recommendationsQuery), async (c) => {
+    const { transactionId } = c.req.valid('query');
+    return c.json(await recommendTransferLegs(getDb(c.env.DB), c.get('userId'), transactionId));
   })
   .get('/transfers/:transferId', async (c) => {
     return c.json(await readTransferDto(getDb(c.env.DB), c.get('userId'), c.req.param('transferId')));

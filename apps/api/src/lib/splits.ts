@@ -7,7 +7,7 @@ import { NotFoundError } from '@mt/ledger';
 import type { Db } from './db';
 
 /** Keeps the `IN (...)` list within D1's bound-parameter limit. */
-const CHUNK = 100;
+export const CHUNK = 100;
 
 export interface SplitDto {
   id: string;
