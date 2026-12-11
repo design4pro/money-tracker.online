@@ -37,12 +37,14 @@ export async function signInWithGitHub(
 export interface GitHubAnswers {
   id?: number;
   email?: string;
+  /** Whether GitHub has verified the address. */
+  verified?: boolean;
   token?: () => Response | Promise<Response>;
 }
 
 /**
  * Connects GitHub to the signed-in user: starts the link, then answers the provider's callback. The address is
- * verified at GitHub.
+ * verified at GitHub unless the answers say otherwise.
  */
 export async function connectGitHub(
   call: ReturnType<typeof client>['call'],
@@ -52,6 +54,7 @@ export async function connectGitHub(
   const {
     id = 1,
     email = 'ada@example.com',
+    verified = true,
     token = () => Response.json({ access_token: 'test-token', token_type: 'bearer' }),
   } = answers;
   const started = await call('/link-social', {
@@ -64,7 +67,7 @@ export async function connectGitHub(
     const asked = new URL(input instanceof Request ? input.url : input);
     if (asked.pathname === '/login/oauth/access_token') return token();
     if (asked.pathname === '/user') return Response.json({ id, login: 'ada', name: 'Ada', email });
-    if (asked.pathname === '/user/emails') return Response.json([{ email, primary: true, verified: true }]);
+    if (asked.pathname === '/user/emails') return Response.json([{ email, primary: true, verified }]);
     throw new Error(`unexpected request to ${asked.host}`);
   });
   try {
