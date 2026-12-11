@@ -1,5 +1,5 @@
 import { Ellipsis, type LucideIcon } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import { FormError } from '~/components/form-error';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '~/components/ui/dialog';
@@ -112,7 +112,7 @@ function MenuItem({ item, onPick }: { item: RowAction; onPick: () => void }) {
  * Asks before an action that cannot be undone. The confirm button names the action, e.g. "Delete payee".
  * A failed action keeps the dialog open and shows `error` inside it, because the page behind the dialog is hidden.
  * Focus starts on "Cancel", so a stray Enter never confirms. On close, focus goes back to what opened it, as in
- * `FormDialog`.
+ * `FormDialog`; when that is gone, such as the row the action deleted, it goes to `fallbackFocus`.
  */
 export function ConfirmDialog({
   open,
@@ -121,6 +121,7 @@ export function ConfirmDialog({
   confirmLabel,
   pending = false,
   error = null,
+  fallbackFocus,
   onConfirm,
   onCancel,
 }: {
@@ -130,10 +131,11 @@ export function ConfirmDialog({
   confirmLabel: string;
   pending?: boolean;
   error?: string | null;
+  fallbackFocus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const onCloseAutoFocus = useReturnFocus(open);
+  const onCloseAutoFocus = useReturnFocus(open, fallbackFocus);
   const cancel = useRef<HTMLButtonElement>(null);
   const escape = useDialogEscape(onCancel);
   return (

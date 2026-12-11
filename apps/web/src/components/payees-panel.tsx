@@ -1,7 +1,8 @@
-import { Pencil, Trash2 } from 'lucide-react';
+import { Ban, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '~/components/form-error';
 import { ConfirmDialog, RowActions } from '~/components/row-actions';
+import { StatusLine } from '~/components/status-line';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldLabel } from '~/components/ui/field';
@@ -10,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~
 import { parseAliases } from '~/lib/aliases';
 import { ApiError, apiSend } from '~/lib/api-client';
 import { formatCount } from '~/lib/format';
+import { namesToIgnore } from '~/lib/ignored-names';
 
 import type { PayeeDto } from '@mt/shared';
 
@@ -18,15 +20,19 @@ interface Props {
   onChanged: () => void | Promise<void>;
 }
 
-/** Adds, edits and deletes payees and their aliases. Deleting asks in a dialog first because it clears the payee from transactions. */
+/**
+ * Adds, edits and deletes payees and their aliases. Deleting, with or without ignoring the payee's names, asks in a
+ * dialog first because it clears the payee from transactions.
+ */
 export function PayeesPanel({ payees, onChanged }: Props) {
   const id = useId();
   const nameField = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<PayeeDto | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<{ payee: PayeeDto; ignore: boolean } | null>(null);
+  const [outcome, setOutcome] = useState('');
+  const status = useRef<HTMLParagraphElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const confirmingPayee = payees.find((payee) => payee.id === confirming);
 
   // The form is reused for editing, so focus moves into it when a payee is picked (WCAG 2.4.3).
   useEffect(() => {
@@ -38,8 +44,8 @@ export function PayeesPanel({ payees, onChanged }: Props) {
     setPending(true);
     try {
       await call();
-      after?.();
       await onChanged();
+      after?.();
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 409
@@ -51,6 +57,26 @@ export function PayeesPanel({ payees, onChanged }: Props) {
     } finally {
       setPending(false);
     }
+  }
+
+  function confirmDelete(payee: PayeeDto, ignore: boolean) {
+    setOutcome('');
+    void run(
+      () =>
+        ignore
+          ? apiSend('POST', `/api/payees/${payee.id}/delete-and-ignore`)
+          : apiSend('DELETE', `/api/payees/${payee.id}`),
+      () => {
+        setConfirming(null);
+        if (editing?.id === payee.id) setEditing(null);
+        setOutcome(`Deleted ${payee.name}.`);
+      },
+    );
+  }
+
+  function askToDelete(payee: PayeeDto, ignore: boolean) {
+    setError(null);
+    setConfirming({ payee, ignore });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -121,25 +147,40 @@ export function PayeesPanel({ payees, onChanged }: Props) {
       </Card>
 
       <ConfirmDialog
-        open={confirmingPayee !== undefined}
-        title={`Delete payee ${confirmingPayee?.name ?? ''}?`}
-        confirmLabel="Delete payee"
+        open={confirming !== null}
+        title={
+          confirming?.ignore
+            ? `Delete and ignore ${confirming.payee.name}?`
+            : `Delete payee ${confirming?.payee.name ?? ''}?`
+        }
+        confirmLabel={confirming?.ignore ? 'Delete and ignore' : 'Delete payee'}
         pending={pending}
-        error={confirmingPayee ? error : null}
+        error={confirming ? error : null}
+        fallbackFocus={status}
         onCancel={() => {
           setConfirming(null);
           setError(null);
         }}
         onConfirm={() => {
-          if (!confirmingPayee) return;
-          void run(
-            () => apiSend('DELETE', `/api/payees/${confirmingPayee.id}`),
-            () => setConfirming(null),
-          );
+          if (confirming) confirmDelete(confirming.payee, confirming.ignore);
         }}
       >
         <p>Its transactions keep their amounts and lose the payee.</p>
+        {confirming?.ignore && (
+          <>
+            <p>CSV import will never create a payee with these names:</p>
+            <ul aria-label="Names to ignore" className="list-disc pl-5 text-foreground wrap-anywhere">
+              {namesToIgnore(confirming.payee).map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </>
+        )}
       </ConfirmDialog>
+
+      <StatusLine ref={status} className="not-empty:mb-3">
+        {outcome}
+      </StatusLine>
 
       {payees.length === 0 ? (
         <p className="text-muted-foreground">No payees yet.</p>
@@ -184,10 +225,13 @@ export function PayeesPanel({ payees, onChanged }: Props) {
                         label: 'Delete',
                         icon: Trash2,
                         destructive: true,
-                        onSelect: () => {
-                          setError(null);
-                          setConfirming(payee.id);
-                        },
+                        onSelect: () => askToDelete(payee, false),
+                      },
+                      {
+                        label: 'Delete and ignore',
+                        icon: Ban,
+                        destructive: true,
+                        onSelect: () => askToDelete(payee, true),
                       },
                     ]}
                   />
