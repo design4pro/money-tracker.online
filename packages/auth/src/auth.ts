@@ -128,7 +128,7 @@ export function createAuth(config: AuthConfig) {
         allowDifferentEmails: false,
         // A trusted provider would link without having verified the address.
         trustedProviders: [],
-        // The user's last account row stays.
+        // `/unlink-account` is replaced by `signInMethods`, which keeps the last sign-in method whatever this says.
         allowUnlinkingAll: false,
       },
     },
@@ -149,7 +149,7 @@ export function createAuth(config: AuthConfig) {
       }),
       passkeyAccountName(),
       passkeyName(),
-      signInMethods(new Set(Object.keys(socialProviders) as SocialProvider[])),
+      signInMethods(config.db, new Set(Object.keys(socialProviders) as SocialProvider[])),
       passkeyNotice((user, added) =>
         deliver(
           user.email,
