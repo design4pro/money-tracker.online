@@ -41,6 +41,7 @@ const RESTRICTED = new Set([
   '/delete-user/callback',
   '/link-social',
   '/password/set',
+  '/unlink-account',
   '/passkey/generate-register-options',
   '/passkey/verify-registration',
 ]);

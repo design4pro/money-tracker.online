@@ -149,7 +149,7 @@ export function createAuth(config: AuthConfig) {
       }),
       passkeyAccountName(),
       passkeyName(),
-      signInMethods(new Set(Object.keys(socialProviders) as SocialProvider[])),
+      signInMethods(config.db, new Set(Object.keys(socialProviders) as SocialProvider[])),
       passkeyNotice((user, added) =>
         deliver(
           user.email,
