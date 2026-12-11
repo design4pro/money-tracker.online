@@ -184,6 +184,11 @@ test.describe('real demo starts', () => {
     await gotoHydrated(page, '/settings/sign-in');
     await expect(page.getByRole('button', { name: 'Add passkey' })).toBeDisabled();
     await expect(page.getByText('Adding a passkey is not available in the demo.')).toBeVisible();
+    // A demo has no password, so the section offers to set one.
+    await expect(page.getByLabel('New password', { exact: true })).toBeDisabled();
+    await expect(page.getByLabel('Confirm new password')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Set password' })).toBeDisabled();
+    await expect(page.getByText('Setting a password is not available in the demo.')).toBeVisible();
 
     const cookies = await page.context().cookies();
     expect(await stillSignedIn(browser, cookies)).toBe(true);

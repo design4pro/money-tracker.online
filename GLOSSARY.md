@@ -390,9 +390,16 @@ the user deletes it there.
 _Avoid_: Security key (one kind of device that can hold a passkey), WebAuthn credential (in user-facing text)
 
 **Recent sign-in**:
-A sign-in within the last 24 hours. Adding a passkey needs one; a user whose sign-in is older signs in again first.
+A sign-in within the last 24 hours. Adding a passkey, setting a password and disconnecting Google or GitHub need one;
+a user whose sign-in is older signs in again first.
 Staying signed in does not make a sign-in recent.
 _Avoid_: Fresh session (in user-facing text), re-authentication
+
+**Session**:
+One browser or device where a user is signed in. It ends when the user signs out, when it expires, or when the user
+signs it out from Settings > Sign-in. Changing the password ends every other session, and resetting it ends every
+session.
+_Avoid_: Login (as a noun), device (a device can hold several sessions)
 
 ## Demo
 

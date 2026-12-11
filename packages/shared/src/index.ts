@@ -327,6 +327,28 @@ export interface CategoryDto {
   parentId: string | null;
 }
 
+/** A way a user signs in, as Better Auth's `/list-accounts` returns it. */
+export interface SignInAccountDto {
+  id: string;
+  /** `credential` for the password, else the social provider, such as `google`. */
+  providerId: string;
+  /** The user's id at the provider. */
+  accountId: string;
+}
+
+/** One signed-in browser or device, as `/api/auth/session/list` returns it: never with its token or IP address. */
+export interface SignInSessionDto {
+  id: string;
+  /** What the browser called itself when it signed in; empty or `null` when it sent nothing. */
+  userAgent: string | null;
+  createdAt: string;
+  /** The last activity, refreshed at most once a day. */
+  updatedAt: string;
+  expiresAt: string;
+  /** The session that asked. */
+  current: boolean;
+}
+
 /** Optional sign-in methods the API has configured. */
 export interface AuthFeaturesDto {
   /** Email is configured: sign-up needs a verified address and passwords can be reset by mail. */
