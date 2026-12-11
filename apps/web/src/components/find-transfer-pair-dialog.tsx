@@ -1,11 +1,10 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
-import { Money } from '~/components/money';
+import { TransferSide, transferSideName } from '~/components/transfer-side';
 import { Button } from '~/components/ui/button';
 import { Skeleton } from '~/components/ui/skeleton';
 import { apiGet, apiSend } from '~/lib/api-client';
-import { formatDate } from '~/lib/format';
 import { shortenNote } from '~/lib/transfers';
 
 import type { AccountDto, TransactionDto } from '@mt/shared';
@@ -110,33 +109,15 @@ function Candidates({ transaction, accounts, onLinked }: Props & { transaction: 
       <FormError message={linkError} />
       <ul aria-label="Transfer suggestions" className="grid min-w-0 divide-y rounded-lg ring-1 ring-foreground/10">
         {candidates.map((candidate) => {
-          const note = candidate.note ? shortenNote(candidate.note) : 'No note';
           const account = accountNames.get(candidate.accountId) ?? candidate.accountId;
-          const date = formatDate(candidate.time);
           return (
             <li key={candidate.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2.5">
-              <div className="grid min-w-0 gap-0.5">
-                <span className="font-medium wrap-anywhere" title={candidate.note ?? undefined}>
-                  {note}
-                </span>
-                <span className="text-caption text-muted-foreground wrap-anywhere">
-                  <time dateTime={candidate.time} className="whitespace-nowrap">
-                    {date}
-                  </time>{' '}
-                  · {account}
-                </span>
-                <Money
-                  amount={candidate.amount}
-                  currency={candidate.currencyCode}
-                  flow={candidate.type === 'expense' ? 'out' : 'in'}
-                  className="font-medium"
-                />
-              </div>
+              <TransferSide transaction={candidate} account={account} />
               {/* `aria-disabled`, not `disabled`, so the button keeps focus while the pair is linked. */}
               <Button
                 variant="outline"
                 className="aria-disabled:cursor-default aria-disabled:opacity-50"
-                aria-label={`Link ${note}, ${account}, ${date}`}
+                aria-label={`Link ${transferSideName(candidate, account)}`}
                 aria-disabled={pending}
                 onClick={() => void link(candidate)}
               >
