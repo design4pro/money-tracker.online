@@ -34,7 +34,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
   const id = useId();
   const [csv, setCsv] = useState<string | null>(null);
   const [checkedRows, setCheckedRows] = useState<number | null>(null);
-  const [created, setCreated] = useState<PreviewCounts | null>(null);
+  const [preview, setPreview] = useState<PreviewCounts | null>(null);
   const [headers, setHeaders] = useState<string[]>([]);
   const [mapping, setMapping] = useState<CsvColumnMapping>({});
   const [problems, setProblems] = useState<ImportProblemDto[]>([]);
@@ -45,7 +45,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     setCheckedRows(null);
-    setCreated(null);
+    setPreview(null);
     setHeaders([]);
     setMapping({});
     setProblems([]);
@@ -86,7 +86,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
       return header === '' ? rest : { ...rest, [field]: header };
     });
     setCheckedRows(null);
-    setCreated(null);
+    setPreview(null);
   }
 
   function send(dryRun: boolean) {
@@ -101,7 +101,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
       if (dryRun) {
         setCheckedRows(result.rows);
         const { newPayees, newTags, ignoredPayees } = result;
-        setCreated({ newPayees, newTags, ignoredPayees });
+        setPreview({ newPayees, newTags, ignoredPayees });
         showColumns(result);
         return;
       }
@@ -223,12 +223,12 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
           {checkedRows !== null && (
             <p role="status" className="mt-4">
               The file is fine: {checkedRows} transactions are ready to import
-              {created && (created.newPayees > 0 || created.newTags > 0)
-                ? `, creating ${created.newPayees} new payees and ${created.newTags} new tags`
+              {preview && (preview.newPayees > 0 || preview.newTags > 0)
+                ? `, creating ${preview.newPayees} new payees and ${preview.newTags} new tags`
                 : ''}
               .
-              {created && created.ignoredPayees > 0
-                ? ` ${created.ignoredPayees} payee ${created.ignoredPayees === 1 ? 'name' : 'names'} ignored.`
+              {preview && preview.ignoredPayees > 0
+                ? ` ${preview.ignoredPayees} payee ${preview.ignoredPayees === 1 ? 'name' : 'names'} ignored.`
                 : ''}
             </p>
           )}

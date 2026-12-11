@@ -1,3 +1,4 @@
+import Big from 'big.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { resetDatabase, signUp, type Client } from './helpers';
@@ -33,7 +34,7 @@ const importCsv = (csv: string, dryRun = false) => alice.json('/api/import/trans
 /** The payee of each imported row, in the order of the file. */
 const importedPayees = async () => {
   const { body } = await alice.json<{ items: { amount: string; payeeId: string | null }[] }>('/api/transactions');
-  return body.items.sort((a, b) => Number(a.amount) - Number(b.amount)).map((row) => row.payeeId);
+  return body.items.sort((a, b) => new Big(a.amount).cmp(b.amount)).map((row) => row.payeeId);
 };
 
 describe('the payee a name in a CSV file stands for', () => {

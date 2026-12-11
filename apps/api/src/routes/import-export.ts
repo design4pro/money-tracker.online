@@ -107,7 +107,7 @@ export const importExportRoute = new Hono<AppEnv>()
       db.select().from(schema.categories).where(eq(schema.categories.userId, userId)),
       listPayeeSpellings(db, userId),
       db
-        .select({ key: schema.payeeIgnoredNames.normalizedName })
+        .select({ name: schema.payeeIgnoredNames.name })
         .from(schema.payeeIgnoredNames)
         .where(eq(schema.payeeIgnoredNames.userId, userId)),
       db.select({ id: schema.tags.id, name: schema.tags.name }).from(schema.tags).where(eq(schema.tags.userId, userId)),
@@ -115,7 +115,7 @@ export const importExportRoute = new Hono<AppEnv>()
     ]);
     const { rows, problems, ignoredPayees, headers, mapping } = readTransactionCsv(
       body.csv,
-      { accounts, categories, payees, ignoredPayeeNames: ignoredRows.map((row) => row.key), tags: tagRows },
+      { accounts, categories, payees, ignoredPayeeNames: ignoredRows.map((row) => row.name), tags: tagRows },
       body.mapping,
     );
 

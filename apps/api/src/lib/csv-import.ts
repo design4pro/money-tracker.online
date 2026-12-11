@@ -22,7 +22,7 @@ export interface ImportContext {
   categories: (CategoryNode & { name: string })[];
   /** Every name and alias that stands for a payee; of two that match the same text, the earlier one wins. */
   payees: { id: string; spelling: string }[];
-  /** Names that are never turned into a new payee, in the form of `nameKey`. */
+  /** Names that are never turned into a new payee. */
   ignoredPayeeNames: string[];
   tags: { id: string; name: string }[];
 }
@@ -161,7 +161,7 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
   }));
   // Reversed, because a Map keeps the last entry of a key.
   const payeesByName = new Map([...ctx.payees].reverse().map((p) => [nameKey(p.spelling), p.id]));
-  const ignored = new Set(ctx.ignoredPayeeNames);
+  const ignored = new Set(ctx.ignoredPayeeNames.map(nameKey));
   const leftOut = new Set<string>();
   const tagsByName = new Map(ctx.tags.map((t) => [nameKey(t.name), t.id]));
   const rows: ImportRow[] = [];
@@ -210,10 +210,11 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
     }
 
     const payeeText = cell(fields, 'payee');
-    const payeeId = payeesByName.get(nameKey(payeeText)) ?? null;
+    const payeeKey = nameKey(payeeText);
+    const payeeId = payeesByName.get(payeeKey) ?? null;
     let newPayee = payeeText && !payeeId ? payeeText : null;
-    if (newPayee && ignored.has(nameKey(newPayee))) {
-      leftOut.add(nameKey(newPayee));
+    if (newPayee && ignored.has(payeeKey)) {
+      leftOut.add(payeeKey);
       newPayee = null;
     }
     const tagIds: string[] = [];
