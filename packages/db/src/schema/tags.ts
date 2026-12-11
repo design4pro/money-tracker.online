@@ -1,5 +1,6 @@
 import { index, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
+import { categories } from './categories';
 import { createdAt, id } from './common';
 import { transactions } from './transactions';
 
@@ -27,4 +28,18 @@ export const transactionTags = sqliteTable(
       .references(() => tags.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.transactionId, t.tagId] }), index('transaction_tags_tag_idx').on(t.tagId)],
+);
+
+/** The default tags of a category. */
+export const categoryTags = sqliteTable(
+  'category_tags',
+  {
+    categoryId: text('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'cascade' }),
+    tagId: text('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.categoryId, t.tagId] }), index('category_tags_tag_idx').on(t.tagId)],
 );

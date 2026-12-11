@@ -134,6 +134,11 @@ _Avoid_: Blocked payee, blacklist
 **Tag**:
 A free label; a transaction carries any number of tags, independent of its category.
 
+**Default tags** (of a category):
+Up to 20 tags a category carries for the transaction form to tick when the user picks that category. A transaction's tags
+stay its own: changing a category's default tags never changes a transaction.
+_Avoid_: Category tags (in the UI), auto tags
+
 **Transaction template**:
 Saved field values (account, type, amount, category, payee, note, tags) that fill the New transaction form. A copy: it is
 not linked to any transaction, so changing or deleting it never changes a past transaction. Names are unique per user.

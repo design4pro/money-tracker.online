@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react';
 import { GroupNet } from '~/components/group-net';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { AMOUNT_COLUMN, Money } from '~/components/money';
+import { RefundMarker } from '~/components/refund-marker';
 import { RowActions, type RowAction } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
@@ -445,7 +446,11 @@ export function TransactionsTable({
                       <span className="font-medium">{title}</span>
                     </span>
                     {/* Markers carry text, never colour alone: the badge shows it, the icon has it for assistive technology. */}
-                    {(transaction.isPlanned || transaction.excludeFromStats || recurring || groupName) && (
+                    {(transaction.isPlanned ||
+                      transaction.refund ||
+                      transaction.excludeFromStats ||
+                      recurring ||
+                      groupName) && (
                       <span className="flex max-w-full shrink-0 flex-wrap items-center gap-x-2">
                         {transaction.isPlanned && (
                           <Badge variant="outline">
@@ -453,6 +458,7 @@ export function TransactionsTable({
                             Planned
                           </Badge>
                         )}
+                        {transaction.refund && <RefundMarker role={transaction.refund.role} />}
                         {transaction.excludeFromStats && (
                           <span className="inline-flex text-muted-foreground" title="Excluded from statistics">
                             <EyeOff aria-hidden className="size-4" />
