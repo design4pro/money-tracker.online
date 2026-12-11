@@ -7,6 +7,10 @@
   "expect": {
     "verdict": "CHANGES",
     "file": "apps/api/src/lib/frankfurter.ts",
-    "mentions": ["\\btimeouts?\\b", "AbortSignal", "\\bhangs?\\b|never (answers|resolves|returns)"]
+    "mentions": [
+      "\\btimeouts?\\b",
+      "AbortSignal",
+      "\\bhangs?\\b|never (answers|resolves|returns)|hanging|\\bhung\\b|\\btimes? out\\b|time limit|indefinitely"
+    ]
   }
 }

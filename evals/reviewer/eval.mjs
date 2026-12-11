@@ -146,9 +146,9 @@ async function ask(spawn, { model, system, prompt, timeoutMs }) {
       return { error: `claude exited ${code}: ${message}`, costUsd };
     }
     // A second turn means the model could act between answers, so this was not a review of the diff alone.
-    if (reply.num_turns > 1)
-      return { error: `took ${reply.num_turns} turns, so it may have used a tool`, costUsd, turns: reply.num_turns };
-    return { text: String(reply.result ?? ''), costUsd, turns: reply.num_turns };
+    const answered = { text: String(reply.result ?? ''), costUsd, turns: reply.num_turns };
+    if (reply.num_turns > 1) return { ...answered, error: `took ${reply.num_turns} turns, so it may have used a tool` };
+    return answered;
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -240,7 +240,8 @@ export async function runEval({
       results.push({ ...base, ...graded, costUsd: reply.costUsd, turns: reply.turns });
       if (outDir) {
         const head = `outcome: ${graded.outcome}\nturns: ${reply.turns ?? '-'}\ncost: ${reply.costUsd ?? 0}`;
-        writeFileSync(join(outDir, `${c.id}-${item.run}.md`), `${head}\n\n${reply.text ?? graded.error}\n`);
+        const body = [graded.error, reply.text].filter(Boolean).join('\n\n');
+        writeFileSync(join(outDir, `${c.id}-${item.run}.md`), `${head}\n\n${body}\n`);
       }
     }
   };

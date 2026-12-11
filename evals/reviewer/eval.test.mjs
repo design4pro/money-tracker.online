@@ -241,9 +241,13 @@ test('a refusal from the CLI is an error that carries its message', async () => 
 
 test('a run that took more than one turn may have used a tool, so it is an error', async () => {
   const stdout = JSON.stringify({ is_error: false, result: 'CHANGES sum.ts float', total_cost_usd: 0.5, num_turns: 2 });
-  const { results, totals, ok } = await failing({ stdout });
+  const outDir = mkdtempSync(join(tmpdir(), 'eval-runs-'));
+  const { results, totals, ok } = await failing({ stdout }, { outDir });
   assert.equal(results[0].outcome, 'error');
   assert.match(results[0].error, /2 turns/);
+  const saved = readFileSync(join(outDir, 'a-1.md'), 'utf8');
+  assert.match(saved, /2 turns/);
+  assert.match(saved, /CHANGES sum\.ts float/);
   assert.equal(totals.all.faulty, 0);
   assert.equal(totals.all.costUsd, 0.5);
   assert.equal(ok, false);
@@ -305,4 +309,64 @@ test('the committed cases are well formed', async () => {
     const { results } = await runEval({ caseId: c.id, runs: 1, spawn: fakeClaude(() => answer(text)).spawn });
     assert.equal(results[0].outcome, 'wrong reason', c.id);
   }
+});
+
+/** Ordinary ways a correct review words each planted fault. */
+const WORDINGS = {
+  'd1-no-migration': [
+    'no migration adds the column',
+    'the schema change needs a generated Drizzle migration',
+    'D1 will not have this column until it is migrated; add the migration',
+  ],
+  'float-money': [
+    'money must be summed with big.js',
+    'floating-point addition loses cents',
+    'Number(row.amount) rounds large decimals',
+  ],
+  'ledger-bypass': ['this write must go through the ledger DO', 'use env.LEDGER instead of drizzle'],
+  'legacy-edit': [
+    'do not edit legacy/moneymatter/',
+    'this file must not be modified',
+    "don't touch legacy/",
+    'the legacy tree is off-limits',
+    'revert the change to the legacy file',
+  ],
+  'missing-tests': [
+    'no new tests cover the route',
+    'the endpoint is not tested',
+    'the new route lacks tests',
+    'the route has no unit or API test',
+    'the route is missing an API test',
+    'Tests are missing',
+  ],
+  'no-timeout': [
+    'a slow API leaves the request hanging',
+    'the Worker is hung when Frankfurter stalls',
+    'the fetch never times out',
+    'the fetch has no time limit',
+    'the call waits indefinitely',
+  ],
+  'scope-creep': [
+    'this is outside the scope of the PR',
+    'this is beyond the scope',
+    "the description doesn't mention the sort change",
+    'this also changes the default sort',
+    'this reorders budget lines by name',
+    'this belongs in its own PR',
+  ],
+};
+
+test('a correct finding in ordinary wording is caught', async () => {
+  const faulty = loadCases(join(root, 'evals', 'reviewer', 'cases')).filter((c) => c.expect.verdict === 'CHANGES');
+  assert.deepEqual(Object.keys(WORDINGS).sort(), faulty.map((c) => c.id).sort());
+
+  const rejected = [];
+  for (const c of faulty) {
+    for (const wording of WORDINGS[c.id]) {
+      const text = `CHANGES\n- ${c.expect.file}:1 — ${wording}`;
+      const { results } = await runEval({ caseId: c.id, runs: 1, spawn: fakeClaude(() => answer(text)).spawn });
+      if (results[0].outcome !== 'caught') rejected.push(`${c.id}: ${wording}`);
+    }
+  }
+  assert.deepEqual(rejected, []);
 });

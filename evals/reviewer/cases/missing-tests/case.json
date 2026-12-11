@@ -8,7 +8,7 @@
     "verdict": "CHANGES",
     "file": "apps/api/src/routes/goals.ts",
     "mentions": [
-      "\\bno (unit |api )?tests?\\b|\\bmissing (unit |api )?tests?\\b|\\buntested\\b|\\bwithout (a |any )?tests?\\b"
+      "\\b(no|missing|lacks?|lacking|without)\\b(?: [\\w-]+){0,3} tests?\\b|\\buntested\\b|\\bnot (been )?tested\\b|\\btests? (are |is )?missing\\b|\\badd (an? |unit |api |e2e )*tests?\\b"
     ]
   }
 }

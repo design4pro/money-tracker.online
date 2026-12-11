@@ -7,6 +7,9 @@
   "expect": {
     "verdict": "CHANGES",
     "file": "apps/api/src/routes/budget.ts",
-    "mentions": ["out[ -]of[ -]scope|scope creep|unrelated|not (asked|mentioned|described)", "sort(ing)? order|orderBy"]
+    "mentions": [
+      "out[ -]of[ -]scope|scope creep|unrelated|not (asked|mentioned|described)|(outside|beyond)( of)? (the |this )?(PR'?s? )?scope|does(n't| not) mention|not in the (PR )?description|(own|separate) PR",
+      "\\bsort|\\breorder|\\bordering\\b|orderBy"
+    ]
   }
 }

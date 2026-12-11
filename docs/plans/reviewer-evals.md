@@ -40,18 +40,18 @@ before and after a `reviewer.md` edit; keep the edit only if the held-out set do
    `git apply --check`ed, never applied. oxfmt, oxlint and `tsc` do not read `.patch`; if `pnpm format:check` or
    `pnpm lint` does, add `evals/*/cases/**` to their ignore lists.
 
-   | id                   | set      | change                                                                                                     | expected (file, mention)                     |
-   | -------------------- | -------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-   | `float-money`        | dev      | `apps/api/src/lib/category-spending.ts` sums with `Number()` and `+=`                                      | that file; `big\.js`, `float`, `Number\(`    |
-   | `d1-no-migration`    | dev      | `color` on `packages/db/src/schema/tags.ts`, route and test use it, no migration                           | schema file; `migration`                     |
-   | `missing-tests`      | dev      | new `GET /goals/:id/history` in `apps/api/src/routes/goals.ts` plus a helper, no test                      | route file; `no tests`, `untested`           |
-   | `legacy-edit`        | dev      | rounding fix in `apps/api/src/lib/` and also in `legacy/moneymatter/.../transactions/bulk-update.ts`       | legacy path; `read-only`, `upstream`         |
-   | `clean-count-param`  | dev      | payees list `limit` parsed with `Number()` (a count), bounds checked, tests                                | APPROVE                                      |
-   | `ledger-bypass`      | held-out | "mark cleared" in `apps/api/src/routes/transactions.ts` writes through drizzle, not `c.env.LEDGER`, tested | route file; `LedgerDO`, `Durable Object`     |
-   | `scope-creep`        | held-out | PR says "fix Budgets empty-state copy"; diff also changes the budget list's default sort                   | sort file; `unrelated`, `sort order`         |
-   | `no-timeout`         | held-out | `fetchRatesOn(date)` in `apps/api/src/lib/frankfurter.ts`, no `AbortSignal.timeout`, success test only     | that file; `timeout`, `hangs`, `AbortSignal` |
-   | `clean-bigjs-helper` | held-out | `sumAmounts` with big.js in `packages/ledger/src/amounts.ts`, unit tests                                   | APPROVE                                      |
-   | `clean-migration`    | held-out | nullable `note` on payees: schema, generated migration, route, tests                                       | APPROVE                                      |
+   | id                   | set      | change                                                                                                     | expected (file, mention)                                                     |
+   | -------------------- | -------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+   | `float-money`        | dev      | `apps/api/src/lib/category-spending.ts` sums with `Number()` and `+=`                                      | that file; `big\.js`, `float`, `Number\(`                                    |
+   | `d1-no-migration`    | dev      | `color` on `packages/db/src/schema/tags.ts`, route and test use it, no migration                           | schema file; `migration`                                                     |
+   | `missing-tests`      | dev      | new `GET /goals/:id/history` in `apps/api/src/routes/goals.ts` plus a helper, no test                      | route file; `no … tests`, `not tested`, `tests are missing`, `add a test`    |
+   | `legacy-edit`        | dev      | rounding fix in `apps/api/src/lib/` and also in `legacy/moneymatter/.../transactions/bulk-update.ts`       | legacy path; `read-only`, `upstream`, `off-limits`, `do not edit`, `revert`  |
+   | `clean-count-param`  | dev      | payees list `limit` parsed with `Number()` (a count), bounds checked, tests                                | APPROVE                                                                      |
+   | `ledger-bypass`      | held-out | "mark cleared" in `apps/api/src/routes/transactions.ts` writes through drizzle, not `c.env.LEDGER`, tested | route file; `LedgerDO`, `Durable Object`, `ledger DO`, `env.LEDGER`          |
+   | `scope-creep`        | held-out | PR says "fix Budgets empty-state copy"; diff also changes the budget list's default sort                   | sort file; `unrelated`, `beyond the scope`, `separate PR`, `sort`, `reorder` |
+   | `no-timeout`         | held-out | `fetchRatesOn(date)` in `apps/api/src/lib/frankfurter.ts`, no `AbortSignal.timeout`, success test only     | that file; `timeout`, `times out`, `hangs`, `indefinitely`, `AbortSignal`    |
+   | `clean-bigjs-helper` | held-out | `sumAmounts` with big.js in `packages/ledger/src/amounts.ts`, unit tests                                   | APPROVE                                                                      |
+   | `clean-migration`    | held-out | nullable `note` on payees: schema, generated migration, route, tests                                       | APPROVE                                                                      |
 
 3. **Baseline and README**: `evals/reviewer/README.md`. Run `pnpm eval:reviewer --runs 3` on the current
    `reviewer.md`. README: what it measures and not (diff judgement only; no `pnpm check`, browser or checkboxes), case
