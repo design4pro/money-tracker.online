@@ -117,9 +117,8 @@ export const signInMethods = (
       ],
     },
     endpoints: {
-      // Better Auth's `/list-sessions` needs a recent sign-in and answers with every session's token, which is all it
-      // takes to use one. This route needs a session only, and names the fields it returns so that no token or IP
-      // address can slip in.
+      // In place of Better Auth's `/list-sessions`, which `createAuth` turns off. This route needs a session only, not a
+      // recent sign-in, and names the fields it returns so that no token or IP address can slip in.
       listSignInSessions: createAuthEndpoint(
         '/session/list',
         { method: 'GET', use: [sensitiveSessionMiddleware] },

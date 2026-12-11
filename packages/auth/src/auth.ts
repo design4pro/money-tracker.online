@@ -124,6 +124,9 @@ export function createAuth(config: AuthConfig) {
     secret: config.secret,
     baseURL: config.baseURL,
     trustedOrigins: config.trustedOrigins,
+    // Better Auth's session list answers with every session's token, which is all it takes to use one, so a script in
+    // the page could take over the user's other sessions. The app lists them through `/session/list` (`signInMethods`).
+    disabledPaths: ['/list-sessions'],
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: Boolean(email),
