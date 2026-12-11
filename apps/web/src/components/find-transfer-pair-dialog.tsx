@@ -1,10 +1,11 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
+import { SuggestionActions, useNotATransfer } from '~/components/not-a-transfer';
 import { TransferSide, transferSideName } from '~/components/transfer-side';
-import { Button } from '~/components/ui/button';
 import { Skeleton } from '~/components/ui/skeleton';
 import { apiGet, apiSend } from '~/lib/api-client';
+import { pairKey } from '~/lib/transfer-suggestions';
 import { shortenNote } from '~/lib/transfers';
 
 import type { AccountDto, TransactionDto } from '@mt/shared';
@@ -17,7 +18,7 @@ interface Props {
 
 /**
  * Lists the transactions that could be the other leg of a transfer with `transaction`, best first as the API orders
- * them, and links the one picked. It is open while `transaction` is set.
+ * them. The one picked is linked; any of them can be marked as not a transfer. It is open while `transaction` is set.
  */
 export function FindTransferPairDialog({
   transaction,
@@ -56,8 +57,9 @@ const message = (e: unknown) => (e instanceof Error ? e.message : 'Something wen
 function Candidates({ transaction, accounts, onLinked }: Props & { transaction: TransactionDto }) {
   const [candidates, setCandidates] = useState<TransactionDto[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [linkError, setLinkError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { dismissed, dismiss, notice, toaster } = useNotATransfer();
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
 
   useEffect(() => {
@@ -72,16 +74,33 @@ function Candidates({ transaction, accounts, onLinked }: Props & { transaction: 
     };
   }, [transaction.id]);
 
+  /** The pair `transaction` would make with `candidate`, expense first. */
+  const pairWith = (candidate: TransactionDto): [expenseId: string, incomeId: string] =>
+    transaction.type === 'expense' ? [transaction.id, candidate.id] : [candidate.id, transaction.id];
+
   async function link(candidate: TransactionDto) {
     if (pending) return;
     setPending(true);
-    setLinkError(null);
-    const [expense, income] = transaction.type === 'expense' ? [transaction, candidate] : [candidate, transaction];
+    setSaveError(null);
+    const [expenseId, incomeId] = pairWith(candidate);
     try {
-      await apiSend('POST', '/api/transfers/link', { expenseId: expense.id, incomeId: income.id });
+      await apiSend('POST', '/api/transfers/link', { expenseId, incomeId });
       await onLinked(transaction);
     } catch (e) {
-      setLinkError(message(e));
+      setSaveError(message(e));
+      setPending(false);
+    }
+  }
+
+  async function notATransfer(candidate: TransactionDto) {
+    if (pending) return;
+    setPending(true);
+    setSaveError(null);
+    try {
+      await dismiss(...pairWith(candidate));
+    } catch (e) {
+      setSaveError(message(e));
+    } finally {
       setPending(false);
     }
   }
@@ -96,37 +115,36 @@ function Candidates({ transaction, accounts, onLinked }: Props & { transaction: 
       </div>
     );
   }
-  if (candidates.length === 0) {
-    return (
-      <p role="status" className="text-muted-foreground">
-        No transfer suggestions: nothing on another account is close in amount and date. To link two other transactions,
-        tick both and choose “Link as transfer”.
-      </p>
-    );
-  }
+  const shown = candidates.filter((candidate) => !dismissed.has(pairKey(...pairWith(candidate))));
   return (
     <div className="grid min-w-0 gap-3">
-      <FormError message={linkError} />
-      <ul aria-label="Transfer suggestions" className="grid min-w-0 divide-y rounded-lg ring-1 ring-foreground/10">
-        {candidates.map((candidate) => {
-          const account = accountNames.get(candidate.accountId) ?? candidate.accountId;
-          return (
-            <li key={candidate.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2.5">
-              <TransferSide transaction={candidate} account={account} />
-              {/* `aria-disabled`, not `disabled`, so the button keeps focus while the pair is linked. */}
-              <Button
-                variant="outline"
-                className="aria-disabled:cursor-default aria-disabled:opacity-50"
-                aria-label={`Link ${transferSideName(candidate, account)}`}
-                aria-disabled={pending}
-                onClick={() => void link(candidate)}
-              >
-                Link
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+      {notice}
+      <FormError message={saveError} />
+      {shown.length === 0 ? (
+        <p className="text-muted-foreground">
+          No transfer suggestions: nothing else on another account is close in amount and date. To link two other
+          transactions, tick both and choose “Link as transfer”.
+        </p>
+      ) : (
+        <ul aria-label="Transfer suggestions" className="grid min-w-0 divide-y rounded-lg ring-1 ring-foreground/10">
+          {shown.map((candidate) => {
+            const account = accountNames.get(candidate.accountId) ?? candidate.accountId;
+            return (
+              <li key={candidate.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2.5">
+                <TransferSide transaction={candidate} account={account} />
+                <SuggestionActions
+                  linkLabel={`Link ${transferSideName(candidate, account)}`}
+                  dismissLabel={`Not a transfer: ${transferSideName(candidate, account)}`}
+                  pending={pending}
+                  onLink={() => void link(candidate)}
+                  onDismiss={() => void notATransfer(candidate)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {toaster}
     </div>
   );
 }

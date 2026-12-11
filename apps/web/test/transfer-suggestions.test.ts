@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { defaultScanRange, withoutLinked } from '~/lib/transfer-suggestions';
+import { defaultScanRange, pairKey, withoutDismissed, withoutLinked } from '~/lib/transfer-suggestions';
 
 import type { TransactionDto, TransferSuggestionsDto } from '@mt/shared';
 
@@ -41,5 +41,23 @@ describe('withoutLinked', () => {
     const rest = withoutLinked(page, 'e1', 'i1');
     expect(shape(rest)).toEqual(['e3: i3']);
     expect(rest.total).toBe(5);
+  });
+});
+
+describe('withoutDismissed', () => {
+  const page = { total: 5, items: [item('e1', 'i1', 'i2'), item('e2', 'i1'), item('e3', 'i3')] };
+
+  test('hides the dismissed pair only, not the same income under another expense', () => {
+    expect(shape(withoutDismissed(page, new Set([pairKey('e1', 'i1')])))).toEqual(['e1: i2', 'e2: i1', 'e3: i3']);
+  });
+
+  test('drops an expense whose last match is dismissed, and counts it off the total', () => {
+    const rest = withoutDismissed(page, new Set([pairKey('e2', 'i1'), pairKey('e3', 'i3')]));
+    expect(shape(rest)).toEqual(['e1: i1 i2']);
+    expect(rest.total).toBe(3);
+  });
+
+  test('shows everything again once nothing is dismissed', () => {
+    expect(withoutDismissed(page, new Set())).toEqual(page);
   });
 });

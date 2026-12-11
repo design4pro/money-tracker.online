@@ -29,3 +29,25 @@ export function withoutLinked(
     .filter((item) => item.matches.length > 0);
   return { total: total - (items.length - left.length), items: left };
 }
+
+/** Names one expense and income pair. */
+export function pairKey(expenseId: string, incomeId: string): string {
+  return `${expenseId} ${incomeId}`;
+}
+
+/**
+ * The suggestions without the pairs marked "Not a transfer" (`pairKey`s). An expense with no match left is hidden too,
+ * and comes off `total`, so the next page starts at `items.length`.
+ */
+export function withoutDismissed(
+  { total, items }: TransferSuggestionsDto,
+  dismissed: ReadonlySet<string>,
+): TransferSuggestionsDto {
+  const left = items
+    .map((item) => ({
+      ...item,
+      matches: item.matches.filter((match) => !dismissed.has(pairKey(item.expense.id, match.transaction.id))),
+    }))
+    .filter((item) => item.matches.length > 0);
+  return { total: total - (items.length - left.length), items: left };
+}

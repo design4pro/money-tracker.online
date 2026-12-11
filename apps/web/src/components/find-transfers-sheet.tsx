@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { FormError } from '~/components/form-error';
+import { SuggestionActions, useNotATransfer } from '~/components/not-a-transfer';
 import { TransferSide, transferSideName } from '~/components/transfer-side';
 import { Button } from '~/components/ui/button';
 import { Field, FieldLabel } from '~/components/ui/field';
@@ -10,7 +11,7 @@ import { useDialogEscape } from '~/hooks/use-dialog-escape';
 import { useIsMobile } from '~/hooks/use-mobile';
 import { useReturnFocus } from '~/hooks/use-return-focus';
 import { apiGet, apiSend } from '~/lib/api-client';
-import { defaultScanRange, withoutLinked } from '~/lib/transfer-suggestions';
+import { defaultScanRange, withoutDismissed, withoutLinked } from '~/lib/transfer-suggestions';
 import { noteLabel } from '~/lib/transfers';
 import { cn } from '~/lib/utils';
 
@@ -25,7 +26,10 @@ interface Props {
   onLinked: () => void | Promise<void>;
 }
 
-/** Lists the expense and income pairs of a range of days that look like transfers, and links the ones picked. */
+/**
+ * Lists the expense and income pairs of a range of days that look like transfers. Each can be linked, or marked as not
+ * a transfer.
+ */
 export function FindTransfersSheet({
   open,
   onClose,
@@ -51,7 +55,7 @@ export function FindTransfersSheet({
         <SheetHeader className="pr-12">
           <SheetTitle className="font-heading text-lg">Find transfers</SheetTitle>
           <SheetDescription>
-            Expenses and incomes that look like two sides of one transfer. Nothing changes until you link a pair.
+            Expenses and incomes that look like two sides of one transfer. Link a pair, or say it is not a transfer.
           </SheetDescription>
         </SheetHeader>
         <div className="grid gap-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -67,12 +71,12 @@ function Scan(props: Props) {
   const id = useId();
   // `run` counts the submits, so asking for the same range again loads it again.
   const [scan, setScan] = useState(() => ({ ...defaultScanRange(), run: 0 }));
-  // A scan asked for while a pair is being linked could still list that pair, so the submit is dropped.
-  const linkingRef = useRef(false);
+  // A scan asked for while a pair is being linked or dismissed could still list that pair, so the submit is dropped.
+  const savingRef = useRef(false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (linkingRef.current) return;
+    if (savingRef.current) return;
     const data = new FormData(event.currentTarget);
     setScan(({ run }) => ({ from: String(data.get('from')), to: String(data.get('to')), run: run + 1 }));
   }
@@ -90,7 +94,7 @@ function Scan(props: Props) {
           Show suggestions
         </Button>
       </form>
-      <Results key={scan.run} from={scan.from} to={scan.to} linkingRef={linkingRef} {...props} />
+      <Results key={scan.run} from={scan.from} to={scan.to} savingRef={savingRef} {...props} />
     </>
   );
 }
@@ -105,17 +109,18 @@ function fetchSuggestions(from: string, to: string, offset: number) {
 function Results({
   from,
   to,
-  linkingRef,
+  savingRef,
   accounts,
   onLinked,
-}: Props & { from: string; to: string; linkingRef: RefObject<boolean> }) {
+}: Props & { from: string; to: string; savingRef: RefObject<boolean> }) {
+  /** The expenses loaded so far, the dismissed pairs among them included, so that Undo can show one again. */
   const [found, setFound] = useState<TransferSuggestionsDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [linkError, setLinkError] = useState<{ expenseId: string; message: string } | null>(null);
+  const [rowError, setRowError] = useState<{ expenseId: string; message: string } | null>(null);
   // One request that changes the list runs at a time, so a page is never asked for at an offset that is moving.
   const [pending, setPending] = useState(false);
-  const [linkedCount, setLinkedCount] = useState(0);
-  const linkedStatus = useRef<HTMLParagraphElement>(null);
+  const { dismissed, dismiss, announce, notice, toaster } = useNotATransfer();
+  const shown = found && withoutDismissed(found, dismissed);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
   const accountName = (accountId: string) => accountNames.get(accountId) ?? accountId;
 
@@ -130,28 +135,24 @@ function Results({
     };
   }, [from, to]);
 
-  // The button that was pressed leaves with its pair, so focus moves to the confirmation.
-  useEffect(() => {
-    if (linkedCount > 0) linkedStatus.current?.focus();
-  }, [linkedCount]);
-
-  // Linking can take every loaded expense away while the range holds more, so the next page comes by itself. After a
+  // Linking and dismissing can take every loaded expense away while the range holds more, so the next page comes by itself. After a
   // failed request it waits for "Load more".
-  const emptied = found !== null && found.items.length === 0 && found.total > 0;
+  const emptied = shown !== null && shown.items.length === 0 && shown.total > 0;
   const loadNextPage = useEffectEvent(() => void loadMore());
   useEffect(() => {
     if (emptied && !pending && !loadError) loadNextPage();
   }, [emptied, pending, loadError]);
 
   async function loadMore() {
-    if (!found || pending) return;
+    if (!found || !shown || pending) return;
     setPending(true);
     setLoadError(null);
     try {
-      const page = await fetchSuggestions(from, to, found.items.length);
+      // The API leaves dismissed pairs out, so it counts and pages without the expenses hidden here.
+      const page = await fetchSuggestions(from, to, shown.items.length);
       const listed = new Set(found.items.map((item) => item.expense.id));
       setFound({
-        total: page.total,
+        total: page.total + (found.items.length - shown.items.length),
         items: [...found.items, ...page.items.filter((item) => !listed.has(item.expense.id))],
       });
     } catch (e) {
@@ -161,26 +162,32 @@ function Results({
     }
   }
 
-  async function link(expense: TransactionDto, income: TransactionDto) {
+  /** Runs one request about a pair, showing its failure under the expense. */
+  async function save(expenseId: string, request: () => Promise<void>) {
     if (pending) return;
     setPending(true);
-    setLinkError(null);
-    linkingRef.current = true;
+    setRowError(null);
+    savingRef.current = true;
     try {
-      await apiSend('POST', '/api/transfers/link', { expenseId: expense.id, incomeId: income.id });
-      linkingRef.current = false;
-      setFound((current) => current && withoutLinked(current, expense.id, income.id));
-      setLinkedCount((count) => count + 1);
-      await onLinked();
+      await request();
     } catch (e) {
-      setLinkError({ expenseId: expense.id, message: message(e) });
+      setRowError({ expenseId, message: message(e) });
     } finally {
-      linkingRef.current = false;
+      savingRef.current = false;
       setPending(false);
     }
   }
 
-  if (!found) {
+  const link = (expense: TransactionDto, income: TransactionDto) =>
+    save(expense.id, async () => {
+      await apiSend('POST', '/api/transfers/link', { expenseId: expense.id, incomeId: income.id });
+      savingRef.current = false;
+      setFound((current) => current && withoutLinked(current, expense.id, income.id));
+      announce('Linked as a transfer.');
+      await onLinked();
+    });
+
+  if (!shown) {
     if (loadError) return <FormError message={loadError} />;
     return (
       <div role="status" className="grid gap-2">
@@ -191,23 +198,21 @@ function Results({
     );
   }
 
-  const hasMore = found.items.length < found.total;
+  const hasMore = shown.items.length < shown.total;
   return (
     <div className="grid min-w-0 gap-3">
-      <p ref={linkedStatus} role="status" tabIndex={-1} className="text-sm text-muted-foreground empty:sr-only">
-        {linkedCount > 0 && 'Linked as a transfer.'}
-      </p>
-      {found.items.length === 0 && !hasMore ? (
+      {notice}
+      {shown.items.length === 0 && !hasMore ? (
         <p className="text-muted-foreground">
           No transfer suggestions in this range: no expense has an income on another account that is close in amount and
           date.
         </p>
       ) : (
         <ul aria-label="Suggested transfers" className="grid min-w-0 gap-3">
-          {found.items.map(({ expense, matches }) => (
+          {shown.items.map(({ expense, matches }) => (
             <li key={expense.id} className="grid min-w-0 gap-2 rounded-lg px-3 py-2.5 ring-1 ring-foreground/10">
               <TransferSide transaction={expense} account={accountName(expense.accountId)} />
-              {linkError?.expenseId === expense.id && <FormError message={linkError.message} />}
+              {rowError?.expenseId === expense.id && <FormError message={rowError.message} />}
               <ul aria-label={`Suggestions for ${noteLabel(expense)}`} className="grid min-w-0 divide-y border-t pl-3">
                 {matches.map(({ transaction, confidence }) => (
                   <li
@@ -218,16 +223,13 @@ function Results({
                       <TransferSide transaction={transaction} account={accountName(transaction.accountId)} />
                       <span className="text-caption text-muted-foreground">Confidence {confidence}%</span>
                     </div>
-                    {/* `aria-disabled`, not `disabled`, so the button keeps focus while the pair is linked. */}
-                    <Button
-                      variant="outline"
-                      className="aria-disabled:cursor-default aria-disabled:opacity-50"
-                      aria-label={`Link ${transferSideName(transaction, accountName(transaction.accountId))} with ${transferSideName(expense, accountName(expense.accountId))}`}
-                      aria-disabled={pending}
-                      onClick={() => void link(expense, transaction)}
-                    >
-                      Link
-                    </Button>
+                    <SuggestionActions
+                      linkLabel={`Link ${transferSideName(transaction, accountName(transaction.accountId))} with ${transferSideName(expense, accountName(expense.accountId))}`}
+                      dismissLabel={`Not a transfer: ${transferSideName(transaction, accountName(transaction.accountId))} with ${transferSideName(expense, accountName(expense.accountId))}`}
+                      pending={pending}
+                      onLink={() => void link(expense, transaction)}
+                      onDismiss={() => void save(expense.id, () => dismiss(expense.id, transaction.id))}
+                    />
                   </li>
                 ))}
               </ul>
@@ -246,6 +248,7 @@ function Results({
           Load more
         </Button>
       )}
+      {toaster}
     </div>
   );
 }
