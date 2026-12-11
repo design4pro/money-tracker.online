@@ -7,7 +7,7 @@ import { schema } from '@mt/db';
 import type { AppEnv } from '../env';
 import { nameKey } from '../lib/csv-import';
 import { getDb } from '../lib/db';
-import { deletePayeeStatements, findPayeeByName, ignoreNameStatement } from '../lib/payees';
+import { deletePayeeStatements, findOwnPayee, findPayeeByName, ignoreNameStatement } from '../lib/payees';
 import { validate } from '../lib/validation';
 
 const MAX_ALIASES = 20;
@@ -134,10 +134,7 @@ export const payeesRoute = new Hono<AppEnv>()
   /** Deleting a payee drops its aliases (cascade) and clears it from transactions, which stay. */
   .delete('/payees/:id', async (c) => {
     const userId = c.get('userId');
-    const [payee] = await getDb(c.env.DB)
-      .select({ id: schema.payees.id, name: schema.payees.name })
-      .from(schema.payees)
-      .where(and(eq(schema.payees.id, c.req.param('id')), eq(schema.payees.userId, userId)));
+    const payee = await findOwnPayee(getDb(c.env.DB), userId, c.req.param('id'));
     if (!payee) return c.json({ error: 'NotFoundError' }, 404);
     await c.env.DB.batch(deletePayeeStatements(c.env.DB, userId, payee));
     return c.body(null, 204);
@@ -146,10 +143,7 @@ export const payeesRoute = new Hono<AppEnv>()
   .post('/payees/:id/delete-and-ignore', async (c) => {
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
-    const [payee] = await db
-      .select({ id: schema.payees.id, name: schema.payees.name })
-      .from(schema.payees)
-      .where(and(eq(schema.payees.id, c.req.param('id')), eq(schema.payees.userId, userId)));
+    const payee = await findOwnPayee(db, userId, c.req.param('id'));
     if (!payee) return c.json({ error: 'NotFoundError' }, 404);
     const aliasRows = await db
       .select({ alias: schema.payeeAliases.alias })

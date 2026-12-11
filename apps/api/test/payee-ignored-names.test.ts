@@ -248,6 +248,18 @@ describe('ignored payee names and the account’s data', () => {
     expect(await names(bob)).toEqual(['ATM']);
   });
 
+  it('are matched by their name after a restore, whatever the file says the compared form is', async () => {
+    await add('CARD PAYMENT');
+    const backup = await backupOf(alice);
+    backup.data.payeeIgnoredNames[0].normalizedName = 'something else';
+    await deleteAlice();
+    alice = await signUp('alice@example.com');
+
+    await restore(backup);
+
+    expect((await add('card payment')).status).toBe(200);
+  });
+
   it('are none after restoring a backup from before they existed', async () => {
     await createPayee('Bakery');
     const backup = await backupOf(alice);

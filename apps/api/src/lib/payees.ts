@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
 
@@ -9,6 +9,16 @@ import type { Db } from './db';
 export interface PayeeRef {
   id: string;
   name: string;
+}
+
+/** The payee with this id, when it is the user's. */
+export async function findOwnPayee(db: Db, userId: string, id: string): Promise<PayeeRef | null> {
+  const { payees } = schema;
+  const [payee] = await db
+    .select({ id: payees.id, name: payees.name })
+    .from(payees)
+    .where(and(eq(payees.id, id), eq(payees.userId, userId)));
+  return payee ?? null;
 }
 
 /**
@@ -33,8 +43,7 @@ export function ignoreNameStatement(d1: D1Database, userId: string, name: string
 }
 
 /**
- * The user's payee that a name stands for, matched as CSV import matches it: by its own name first, then by an alias.
- * Compared here because SQLite folds the case of ASCII letters only.
+ * The user's payee that a name stands for: one of that name first, then one with it as an alias. Compared here because SQLite folds the case of ASCII letters only.
  */
 export async function findPayeeByName(db: Db, userId: string, name: string): Promise<PayeeRef | null> {
   const { payees, payeeAliases } = schema;

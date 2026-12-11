@@ -7,6 +7,7 @@ import { abortUnless, whenLedgerEmpty } from '@mt/ledger';
 import { AUTOMATION_REF_TYPES, automationActionsSchema, automationConditionsSchema } from '@mt/shared';
 import { cleanPreferences } from '@mt/shared/preferences';
 
+import { nameKey } from './csv-import';
 import { getDb } from './db';
 import { BACKUP_FORMAT, BACKUP_VERSION } from './user-data';
 
@@ -121,6 +122,20 @@ function clearUnknownMarks(tables: ParsedBackup['tables']): ParsedBackup['tables
     row.recurringId == null || rules.has(row.recurringId) ? row : { ...row, recurringId: null, occurrenceDate: null },
   );
   return tables.map((table) => (table.key === 'transactions' ? { ...table, rows: transactions } : table));
+}
+
+/** The compared form of an ignored name is derived from the name again, so the two always agree. */
+function keyIgnoredNames(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  return tables.map((table) =>
+    table.key === 'payeeIgnoredNames'
+      ? {
+          ...table,
+          rows: table.rows.map((row) =>
+            typeof row.name === 'string' ? { ...row, normalizedName: nameKey(row.name) } : row,
+          ),
+        }
+      : table,
+  );
 }
 
 /** Drops group items whose transaction or group the backup does not have, so a restore never trips a foreign key. */
@@ -241,15 +256,17 @@ export function parseBackup(backup: unknown): ParsedBackup {
   }
   return {
     settings: reviveSettings(data.settings),
-    tables: dropOrphanPairs(
-      dropOrphanTrackerLinks(
-        cleanAutomations(
-          dropOrphanGroupItems(
-            clearUnknownMarks(
-              lists.map(({ key, table, rows }) => ({
-                key,
-                rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
-              })),
+    tables: keyIgnoredNames(
+      dropOrphanPairs(
+        dropOrphanTrackerLinks(
+          cleanAutomations(
+            dropOrphanGroupItems(
+              clearUnknownMarks(
+                lists.map(({ key, table, rows }) => ({
+                  key,
+                  rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
+                })),
+              ),
             ),
           ),
         ),
