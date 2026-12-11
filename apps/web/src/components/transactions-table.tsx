@@ -1,5 +1,17 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ChevronRight, Clock, EyeOff, Folder, Pencil, Repeat, RotateCcw, Trash2, Unlink } from 'lucide-react';
+import {
+  ChevronRight,
+  Clock,
+  EyeOff,
+  Folder,
+  FolderMinus,
+  FolderPlus,
+  Pencil,
+  Repeat,
+  RotateCcw,
+  Trash2,
+  Unlink,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { GroupNet } from '~/components/group-net';
 import { useAmountsHidden } from '~/components/hide-amounts';
@@ -188,6 +200,10 @@ interface Props {
   onTrash?: (transaction: TransactionDto) => void;
   /** Adds "Unlink" to the rows that are transfer legs. */
   onUnlink?: (transaction: TransactionDto) => void;
+  /** Adds "Add to group…" to the rows that are transfer legs; other rows join a group through the bulk bar. */
+  onAddToGroup?: (transaction: TransactionDto) => void;
+  /** Adds "Remove from group" to the transfer legs that are in a group. */
+  onRemoveFromGroup?: (groupId: string, transaction: TransactionDto) => void;
   onRestore?: (transaction: TransactionDto) => void;
   /**
    * Adds "Delete permanently" to the rows that are transfer legs. `legs` holds every leg of that transfer that is
@@ -221,6 +237,8 @@ export function TransactionsTable({
   onEdit,
   onTrash,
   onUnlink,
+  onAddToGroup,
+  onRemoveFromGroup,
   onRestore,
   onDeleteTransfer,
   emptyText = 'No transactions yet.',
@@ -244,7 +262,9 @@ export function TransactionsTable({
   const inGroupRow = new Set(groupItems.flatMap((item) => item.members.map((member) => member.id)));
   const selectable = items.filter((t) => !t.transferId && !inGroupRow.has(t.id));
   useEffect(() => onItemsChange?.(items), [items, onItemsChange]);
-  const hasActions = Boolean(onEdit || onTrash || onUnlink || onRestore || onDeleteTransfer);
+  const hasActions = Boolean(
+    onEdit || onTrash || onUnlink || onAddToGroup || onRemoveFromGroup || onRestore || onDeleteTransfer,
+  );
   const at = selection ? 1 : 0;
 
   async function loadMore() {
@@ -350,6 +370,15 @@ export function TransactionsTable({
                 ? (groupNames.get(transaction.groupId) ?? 'Group')
                 : null;
             const actions: RowAction[] = [];
+            if (onAddToGroup && transaction.transferId)
+              actions.push({ label: 'Add to group…', icon: FolderPlus, onSelect: () => onAddToGroup(transaction) });
+            const { groupId } = transaction;
+            if (onRemoveFromGroup && transaction.transferId && groupId)
+              actions.push({
+                label: 'Remove from group',
+                icon: FolderMinus,
+                onSelect: () => onRemoveFromGroup(groupId, transaction),
+              });
             if (onUnlink && transaction.transferId)
               actions.push({ label: 'Unlink', icon: Unlink, onSelect: () => onUnlink(transaction) });
             if (onTrash)
