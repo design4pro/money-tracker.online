@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 
 import { gotoHydrated, openSignUp, PASSWORD, signOut, signUp, uniqueEmail } from './helpers';
 
+const ROUTE_LOAD_TIMEOUT = 20_000;
+
 test('an anonymous visitor is sent to the login page and back after signing in', async ({ page }) => {
   await page.goto('/transactions');
   await expect(page).toHaveURL(/\/login\?redirect=%2Ftransactions/);
@@ -88,7 +90,9 @@ test('signing in returns to a filtered page with its search text', async ({ page
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).toHaveURL(/\/transactions\?q=coffee$/);
+  // The router changes the URL only once the target route has loaded. This browser context has not opened
+  // /transactions yet, so under `vite dev` on a loaded machine its route chunk takes longer than the default 5 s.
+  await expect(page).toHaveURL(/\/transactions\?q=coffee$/, { timeout: ROUTE_LOAD_TIMEOUT });
 });
 
 test('the account name stops at 100 characters, in the form and on the server', async ({ page, baseURL }) => {
