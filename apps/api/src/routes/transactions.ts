@@ -9,9 +9,10 @@ import { updateTransferBody } from '@mt/shared/transfers';
 
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
+import { refundMarksByTransaction } from '../lib/refund-reads';
 import { splitsByTransaction } from '../lib/splits';
 import { trackerMemberFilter } from '../lib/tracker-members';
-import { listRowColumns, tagIdsByTransaction, withTagsAndSplits } from '../lib/transaction-rows';
+import { listRowColumns, tagIdsByTransaction, withRowDetails } from '../lib/transaction-rows';
 import { dismissTransferPair, forgetDismissedPair } from '../lib/transfer-dismissals';
 import { recommendTransferLegs } from '../lib/transfer-recommendations';
 import { scanTransferPairs } from '../lib/transfer-scan';
@@ -155,7 +156,7 @@ const summaryQuery = listQuery.omit({ limit: true, cursor: true, trashed: true }
   trashed: z.literal('false').optional(),
 });
 
-/** The row as the list returns it, tags and splits included, so a save answers with what a reload would show. */
+/** The row as the list returns it, tags, splits and refund mark included, so a save answers with what a reload would show. */
 async function readTransactionDto(db: Db, userId: string, id: string) {
   const t = schema.transactions;
   const [row] = await db
@@ -163,15 +164,22 @@ async function readTransactionDto(db: Db, userId: string, id: string) {
     .from(t)
     .where(and(eq(t.id, id), eq(t.userId, userId)));
   if (!row) throw new NotFoundError(`transaction ${id}`);
-  const [tagIds, splits, [item]] = await Promise.all([
+  const [tagIds, splits, refunds, [item]] = await Promise.all([
     tagIdsByTransaction(db, [id]),
     splitsByTransaction(db, [id]),
+    refundMarksByTransaction(db, userId, [id]),
     db
       .select({ groupId: schema.transactionGroupItems.groupId })
       .from(schema.transactionGroupItems)
       .where(eq(schema.transactionGroupItems.transactionId, id)),
   ]);
-  return { ...row, tagIds: tagIds.get(id) ?? [], splits: splits.get(id) ?? [], groupId: item?.groupId ?? null };
+  return {
+    ...row,
+    tagIds: tagIds.get(id) ?? [],
+    splits: splits.get(id) ?? [],
+    refund: refunds.get(id) ?? null,
+    groupId: item?.groupId ?? null,
+  };
 }
 
 /** Escapes `%`, `_` and the escape character so user text matches literally in a LIKE pattern. */
@@ -278,7 +286,7 @@ export const transactionsRoute = new Hono<AppEnv>()
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
     return c.json({
-      items: await withTagsAndSplits(db, page),
+      items: await withRowDetails(db, userId, page),
       nextCursor: rows.length > query.limit && last ? `${last.time.getTime()}:${last.id}` : null,
     });
   })

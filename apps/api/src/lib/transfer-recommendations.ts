@@ -10,7 +10,7 @@ import {
 } from '@mt/shared';
 
 import type { Db } from './db';
-import { isSplitRow, listRowColumns, withTagsAndSplits } from './transaction-rows';
+import { isSplitRow, listRowColumns, withRowDetails } from './transaction-rows';
 import { readDismissalCheck } from './transfer-dismissals';
 
 const t = schema.transactions;
@@ -59,8 +59,9 @@ export async function recommendTransferLegs(db: Db, userId: string, transactionI
     .slice(0, TRANSFER_RECOMMENDATIONS_LIMIT);
 
   // `hasSplits` only feeds the link check; a list row does not carry it.
-  return withTagsAndSplits(
+  return withRowDetails(
     db,
+    userId,
     best.map((row) => ({ ...row, hasSplits: undefined })),
   );
 }

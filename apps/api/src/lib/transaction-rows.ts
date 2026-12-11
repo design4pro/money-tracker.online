@@ -3,6 +3,7 @@ import { getTableColumns, inArray, sql } from 'drizzle-orm';
 import { schema } from '@mt/db';
 
 import type { Db } from './db';
+import { refundMarksByTransaction } from './refund-reads';
 import { CHUNK, splitsByTransaction } from './splits';
 
 const t = schema.transactions;
@@ -36,10 +37,16 @@ export async function tagIdsByTransaction(db: Db, ids: string[]): Promise<Map<st
   return result;
 }
 
-/** The rows with their tags and splits, as the transaction list answers them. */
-export async function withTagsAndSplits<Row extends { id: string }>(db: Db, rows: Row[]) {
+/** The user's rows with their tags, splits and refund marks, as the transaction list answers them. */
+export async function withRowDetails<Row extends { id: string }>(db: Db, userId: string, rows: Row[]) {
   const ids = rows.map((row) => row.id);
   const tagIds = await tagIdsByTransaction(db, ids);
   const splits = await splitsByTransaction(db, ids);
-  return rows.map((row) => ({ ...row, tagIds: tagIds.get(row.id) ?? [], splits: splits.get(row.id) ?? [] }));
+  const refunds = await refundMarksByTransaction(db, userId, ids);
+  return rows.map((row) => ({
+    ...row,
+    tagIds: tagIds.get(row.id) ?? [],
+    splits: splits.get(row.id) ?? [],
+    refund: refunds.get(row.id) ?? null,
+  }));
 }

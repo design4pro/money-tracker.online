@@ -37,6 +37,7 @@ describe('deleteTransferTitle', () => {
     occurrenceDate: null,
     splits: [],
     groupId: null,
+    refund: null,
     ...over,
   });
   /** formatMoney puts a no-break space between the code and the figure. */
@@ -119,6 +120,7 @@ describe('transferName', () => {
     occurrenceDate: null,
     splits: [],
     groupId: null,
+    refund: null,
     ...over,
   });
   const nb = (text: string) => text.replace(/\u00a0/g, ' ');
