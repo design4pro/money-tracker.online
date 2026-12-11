@@ -68,10 +68,13 @@ const tx = (over: Partial<TransactionDto>): TransactionDto => ({
   isPlanned: false,
   excludeFromStats: false,
   transferId: null,
+  originalAmount: null,
+  originalCurrencyCode: null,
   transferCurrencyCode: null,
   tagIds: [],
   splits: [],
   groupId: null,
+  refund: null,
   payeeId: null,
   recurringId: null,
   occurrenceDate: null,
@@ -631,6 +634,7 @@ describe('DashboardView', () => {
           overview={overview}
           categories={categories}
           recent={recent}
+          groups={[]}
           accounts={accounts}
           tags={[]}
           payees={[]}

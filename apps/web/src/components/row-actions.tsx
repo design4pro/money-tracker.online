@@ -158,7 +158,15 @@ export function ConfirmDialog({
           <Button ref={cancel} variant="outline" onClick={onCancel}>
             Cancel
           </Button>
-          <Button variant="destructive" disabled={pending} onClick={onConfirm}>
+          {/* `aria-disabled`, because a disabled button drops focus, which a failed action would leave on the page. */}
+          <Button
+            variant="destructive"
+            aria-disabled={pending}
+            className="aria-disabled:opacity-50"
+            onClick={() => {
+              if (!pending) onConfirm();
+            }}
+          >
             {confirmLabel}
           </Button>
         </DialogFooter>

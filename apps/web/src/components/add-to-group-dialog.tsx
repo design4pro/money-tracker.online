@@ -16,14 +16,14 @@ const NEW_GROUP = '';
 interface Props {
   open: boolean;
   onClose: () => void;
-  /** The ticked transactions. */
+  /** The transactions to add; the API adds the other leg of a transfer with them. */
   ids: string[];
   groups: TransactionGroupDto[];
   /** Called with a sentence that says what was done, once the API has accepted it. */
   onAdded: (message: string) => void | Promise<void>;
 }
 
-/** Puts the ticked transactions into a new group (name, note) or into one of the existing groups. */
+/** Puts transactions into a new group (name, note) or into one of the existing groups. */
 export function AddToGroupDialog({ open, onClose, ids, groups, onAdded }: Props) {
   const id = useId();
   const [target, setTarget] = useState(NEW_GROUP);

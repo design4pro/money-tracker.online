@@ -222,7 +222,11 @@ export interface CasSetPlan {
   deltas: Map<string, { delta: Big; refDelta: Big }>;
   /** Extra condition on the first CAS, such as "the transfer legs are as they were read". */
   guard?: CasGuard;
-  /** Run after the CAS statements in the same batch; each must end with `AND changes() = 1`. */
+  /**
+   * Run after the CAS statements in the same batch. A lost race must write nothing, so each is guarded by
+   * `AND changes() = 1` or by a row that only an earlier guarded follow-up writes (see `regroupLinkedLegs`, whose
+   * closing cleanup of undersized groups needs no guard).
+   */
   followUps: D1PreparedStatement[];
 }
 

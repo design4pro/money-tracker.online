@@ -1,18 +1,23 @@
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
 import { NotFoundError } from '@mt/ledger';
-import { descendantIds, summarizeList } from '@mt/shared';
+import { descendantIds, summarizeList, TRANSFER_SCAN_DEFAULT_DAYS, TRANSFER_SCAN_MAX_DAYS } from '@mt/shared';
 import { updateTransferBody } from '@mt/shared/transfers';
 
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
+import { refundMarksByTransaction } from '../lib/refund-reads';
 import { splitsByTransaction } from '../lib/splits';
 import { trackerMemberFilter } from '../lib/tracker-members';
+import { listRowColumns, tagIdsByTransaction, withRowDetails } from '../lib/transaction-rows';
+import { dismissTransferPair, forgetDismissedPair } from '../lib/transfer-dismissals';
+import { recommendTransferLegs } from '../lib/transfer-recommendations';
+import { scanTransferPairs } from '../lib/transfer-scan';
 import { readTransferDto } from '../lib/transfers';
-import { isoDateTime, moneyString, validate } from '../lib/validation';
+import { isoDateTime, moneyString, positiveAmount, validate } from '../lib/validation';
 
 /** Keeps the `IN (...)` list within D1's bound-parameter limit. */
 const MAX_BULK_IDS = 100;
@@ -30,6 +35,9 @@ const createBody = z.object({
   time: isoDateTime,
   categoryId: z.string().nullish(),
   note: z.string().max(2048).nullish(),
+  /** What was actually paid, in `originalCurrencyCode`; the two go together, and null for both clears them. */
+  originalAmount: positiveAmount.nullish(),
+  originalCurrencyCode: z.string().min(1).nullish(),
   /** Null clears the payee on edit. */
   payeeId: z.string().min(1).nullish(),
   /** The tags of the transaction as a whole; on edit `[]` clears them. */
@@ -38,14 +46,26 @@ const createBody = z.object({
   excludeFromStats: z.boolean().optional(),
 });
 
+/** The original amount and its currency are both sent, both null or both left out. */
+const originalIsPair = (b: { originalAmount?: string | null; originalCurrencyCode?: string | null }) =>
+  b.originalAmount === undefined
+    ? b.originalCurrencyCode === undefined
+    : b.originalCurrencyCode !== undefined && (b.originalAmount === null) === (b.originalCurrencyCode === null);
+const originalPairIssue = {
+  message: '`originalAmount` and `originalCurrencyCode` go together',
+  path: ['originalAmount'],
+};
+
 /** Every field is optional; a different `accountId` moves the transaction to that account. */
-const updateBody = createBody.partial();
+const updateBody = createBody.partial().refine(originalIsPair, originalPairIssue);
 
 /**
  * Runs the user's automations on the new row. Off unless asked: a row the user types is never overridden, so the app's
  * form does not send it; a client that creates transactions in bulk or on its own may.
  */
-const postBody = createBody.extend({ applyAutomations: z.boolean().optional() });
+const postBody = createBody
+  .extend({ applyAutomations: z.boolean().optional() })
+  .refine(originalIsPair, originalPairIssue);
 
 const idsBody = z.object({ ids: z.array(z.string().min(1)).min(1).max(MAX_BULK_IDS) });
 
@@ -71,10 +91,36 @@ const transferBody = z.object({
   note: z.string().max(2048).nullish(),
 });
 
-const linkTransferBody = z.object({
+const transferPairBody = z.object({
   expenseId: z.string().min(1),
   incomeId: z.string().min(1),
 });
+
+const recommendationsQuery = z.object({
+  transactionId: z.string().min(1),
+});
+
+const MS_PER_DAY = 86_400_000;
+
+/** `from` and `to` are UTC days, both included. Without `to` the range ends today; without `from` it is the default length. */
+const suggestionsQuery = z
+  .object({
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .transform(({ from, to, ...page }) => {
+    const end = Date.parse(to ?? new Date().toISOString().slice(0, 10));
+    const start = from === undefined ? end - (TRANSFER_SCAN_DEFAULT_DAYS - 1) * MS_PER_DAY : Date.parse(from);
+    return { ...page, from: new Date(start), to: new Date(end + MS_PER_DAY - 1) };
+  })
+  .refine(({ from, to }) => from <= to, { message: '`from` must not be after `to`', path: ['from'] })
+  // `to` is the last instant of its day, so whole days apart round down.
+  .refine(({ from, to }) => Math.floor((to.getTime() - from.getTime()) / MS_PER_DAY) <= TRANSFER_SCAN_MAX_DAYS, {
+    message: `the range must be at most ${TRANSFER_SCAN_MAX_DAYS} days`,
+    path: ['to'],
+  });
 
 const listQuery = z.object({
   accountId: z.string().optional(),
@@ -110,21 +156,7 @@ const summaryQuery = listQuery.omit({ limit: true, cursor: true, trashed: true }
   trashed: z.literal('false').optional(),
 });
 
-/** Tag ids per transaction for one page of rows; the ids are looked up in chunks within D1's bound-parameter limit. */
-async function tagIdsByTransaction(db: Db, ids: string[]): Promise<Map<string, string[]>> {
-  const result = new Map<string, string[]>();
-  for (let i = 0; i < ids.length; i += MAX_BULK_IDS) {
-    const rows = await db
-      .select()
-      .from(schema.transactionTags)
-      .where(inArray(schema.transactionTags.transactionId, ids.slice(i, i + MAX_BULK_IDS)));
-    for (const { transactionId, tagId } of rows)
-      result.set(transactionId, [...(result.get(transactionId) ?? []), tagId]);
-  }
-  return result;
-}
-
-/** The row as the list returns it, tags and splits included, so a save answers with what a reload would show. */
+/** The row as the list returns it, tags, splits and refund mark included, so a save answers with what a reload would show. */
 async function readTransactionDto(db: Db, userId: string, id: string) {
   const t = schema.transactions;
   const [row] = await db
@@ -132,15 +164,22 @@ async function readTransactionDto(db: Db, userId: string, id: string) {
     .from(t)
     .where(and(eq(t.id, id), eq(t.userId, userId)));
   if (!row) throw new NotFoundError(`transaction ${id}`);
-  const [tagIds, splits, [item]] = await Promise.all([
+  const [tagIds, splits, refunds, [item]] = await Promise.all([
     tagIdsByTransaction(db, [id]),
     splitsByTransaction(db, [id]),
+    refundMarksByTransaction(db, userId, [id]),
     db
       .select({ groupId: schema.transactionGroupItems.groupId })
       .from(schema.transactionGroupItems)
       .where(eq(schema.transactionGroupItems.transactionId, id)),
   ]);
-  return { ...row, tagIds: tagIds.get(id) ?? [], splits: splits.get(id) ?? [], groupId: item?.groupId ?? null };
+  return {
+    ...row,
+    tagIds: tagIds.get(id) ?? [],
+    splits: splits.get(id) ?? [],
+    refund: refunds.get(id) ?? null,
+    groupId: item?.groupId ?? null,
+  };
 }
 
 /** Escapes `%`, `_` and the escape character so user text matches literally in a LIKE pattern. */
@@ -238,16 +277,7 @@ export const transactionsRoute = new Hono<AppEnv>()
       : undefined;
 
     const rows = await db
-      .select({
-        ...getTableColumns(t),
-        // The currency of the transfer's other leg, read through the transfer index; null on ordinary rows. The outer
-        // columns are qualified by hand: drizzle leaves them bare in a one-table select, where they would bind to `other`.
-        transferCurrencyCode: sql<string | null>`(SELECT other.currency_code FROM transactions AS other
-          WHERE other.transfer_id = "transactions"."transfer_id" AND other.user_id = "transactions"."user_id"
-          AND other.id <> "transactions"."id" LIMIT 1)`,
-        groupId: sql<string | null>`(SELECT group_id FROM transaction_group_items
-          WHERE transaction_id = "transactions"."id")`,
-      })
+      .select(listRowColumns)
       .from(t)
       .where(and(where, cursorCondition))
       .orderBy(desc(t.time), desc(t.id))
@@ -255,16 +285,8 @@ export const transactionsRoute = new Hono<AppEnv>()
 
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
-    const tagIds = await tagIdsByTransaction(
-      db,
-      page.map((row) => row.id),
-    );
-    const splits = await splitsByTransaction(
-      db,
-      page.map((row) => row.id),
-    );
     return c.json({
-      items: page.map((row) => ({ ...row, tagIds: tagIds.get(row.id) ?? [], splits: splits.get(row.id) ?? [] })),
+      items: await withRowDetails(db, userId, page),
       nextCursor: rows.length > query.limit && last ? `${last.time.getTime()}:${last.id}` : null,
     });
   })
@@ -358,7 +380,7 @@ export const transactionsRoute = new Hono<AppEnv>()
     return c.json(result, 201);
   })
   /** Makes an existing expense and income on two accounts the legs of one transfer; answers the transfer. */
-  .post('/transfers/link', validate('json', linkTransferBody), async (c) => {
+  .post('/transfers/link', validate('json', transferPairBody), async (c) => {
     const userId = c.get('userId');
     const { transferId } = await c.env.LEDGER.getByName(userId).linkTransfer(c.req.valid('json'));
     return c.json(await readTransferDto(getDb(c.env.DB), userId, transferId));
@@ -373,6 +395,24 @@ export const transactionsRoute = new Hono<AppEnv>()
       readTransactionDto(db, userId, incomeId),
     ]);
     return c.json({ expense, income });
+  })
+  /** The transfer suggestions for one transaction: the likely other legs of a transfer with it, best first. Reads only. */
+  .get('/transfers/recommendations', validate('query', recommendationsQuery), async (c) => {
+    const { transactionId } = c.req.valid('query');
+    return c.json(await recommendTransferLegs(getDb(c.env.DB), c.get('userId'), transactionId));
+  })
+  /** Scans a range of days for expense and income pairs that look like transfers, paged by expense. Reads only. */
+  .get('/transfers/suggestions', validate('query', suggestionsQuery), async (c) => {
+    return c.json(await scanTransferPairs(getDb(c.env.DB), c.get('userId'), c.req.valid('query')));
+  })
+  /** Remembers that a suggested pair is not a transfer, so it is not suggested again. */
+  .post('/transfers/suggestions/dismissals', validate('json', transferPairBody), async (c) => {
+    await dismissTransferPair(getDb(c.env.DB), c.get('userId'), c.req.valid('json'));
+    return c.body(null, 204);
+  })
+  .delete('/transfers/suggestions/dismissals', validate('json', transferPairBody), async (c) => {
+    await forgetDismissedPair(getDb(c.env.DB), c.get('userId'), c.req.valid('json'));
+    return c.body(null, 204);
   })
   .get('/transfers/:transferId', async (c) => {
     return c.json(await readTransferDto(getDb(c.env.DB), c.get('userId'), c.req.param('transferId')));

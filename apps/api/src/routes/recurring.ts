@@ -14,9 +14,9 @@ import {
 
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
-import { assertOwnCategory } from '../lib/ownership';
+import { assertKnownCurrency, assertOwnCategory } from '../lib/ownership';
 import { parseRecordBody } from '../lib/record-body';
-import { assertKnownCurrency, variableAmountConflict } from '../lib/recurring';
+import { variableAmountConflict } from '../lib/recurring';
 import { acceptCandidate, dismissCandidate, loadRecurringCandidates } from '../lib/recurring-candidates';
 import { toRecurringDtos } from '../lib/recurring-dto';
 import { moneyString, validate } from '../lib/validation';

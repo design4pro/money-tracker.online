@@ -145,10 +145,10 @@ interface Rule {
 
 /**
  * The sample ledger as a restore document (the `ParsedBackup` that `restoreStatements` applies): base USD, accounts in
- * USD, PLN and EUR, 36 months of transactions with transfers, splits, planned and excluded rows, a budget, goals,
- * preferences, recurring payments (among them a variable bill, an installment and one in euros) and a monthly internet
- * bill that no recurring payment covers, so it is suggested as one. Pure apart from `newId` and `convert`: amounts are decimal strings built with
- * big.js and every date is relative to `today`.
+ * USD, PLN and EUR, 36 months of transactions with transfers, splits, planned and excluded rows, a transaction group,
+ * a budget, goals, preferences, recurring payments (among them a variable bill, an installment and one in euros) and a
+ * monthly internet bill that no recurring payment covers, so it is suggested as one. Pure apart from `newId` and
+ * `convert`: amounts are decimal strings built with big.js and every date is relative to `today`.
  */
 export async function buildSampleBackup(options: SampleDataOptions): Promise<ParsedBackup> {
   const { today, newId, convert } = options;
@@ -658,15 +658,16 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     });
   }
 
-  // A weekend trip, bought in two currencies; a hand-picked tracker holds exactly these rows.
+  // A weekend trip that ends today, bought in two currencies; a transaction group and a hand-picked tracker both hold
+  // exactly these rows. It is written last, so its newest row leads the Latest transactions.
   const trip = 'Kraków: ';
   const tripDay = (back: number) => addDays(today, -back);
-  if (cash.balance.lt(150)) await transfer(checking, cash, tripDay(10), 'to', '200.00', 'Cash for Kraków');
+  if (cash.balance.lt(150)) await transfer(checking, cash, tripDay(3), 'to', '200.00', 'Cash for Kraków');
   await post({
     account: card,
     type: 'expense',
     amount: '180.00',
-    day: tripDay(9),
+    day: tripDay(2),
     category: 'Housing',
     payee: 'Hotel Lido',
     note: `${trip}hotel`,
@@ -677,18 +678,31 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     account: card,
     type: 'expense',
     amount: '95.00',
-    day: tripDay(9),
+    day: tripDay(2),
     category: 'Transport',
     payee: 'AirSky',
     note: `${trip}flight`,
     paymentType: 'creditCard',
     tags: ['Vacation'],
   });
-  await spend(cash, tripDay(8), 'Shopping', 'Local Bazaar', 6000, { note: `${trip}souvenirs`, paymentType: 'cash' });
-  await spend(cash, tripDay(7), 'Transport', 'City Transit', 2400, {
+  await spend(cash, tripDay(1), 'Shopping', 'Local Bazaar', 6000, { note: `${trip}souvenirs`, paymentType: 'cash' });
+  await spend(cash, tripDay(0), 'Transport', 'City Transit', 2400, {
     note: `${trip}tram tickets`,
     paymentType: 'cash',
   });
+  const tripRows = (tables.get('transactions') ?? []).filter(
+    (t) => typeof t.note === 'string' && t.note.startsWith(trip),
+  );
+  const tripGroupId = newId();
+  const tripCreated = noon(today);
+  add('transactionGroups', {
+    id: tripGroupId,
+    name: 'Weekend in Kraków',
+    note: null,
+    createdAt: tripCreated,
+    updatedAt: tripCreated,
+  });
+  for (const tx of tripRows) add('transactionGroupItems', { transactionId: tx.id, groupId: tripGroupId });
 
   // Budget: one line per everyday category, assigned for the last two years and the month ahead.
   const groupIds = { Everyday: newId(), Life: newId() };
@@ -807,11 +821,7 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
   });
   add('trackerCategories', { trackerId: eatingOut, categoryId: cat('Restaurants') });
   const weekend = tracker('Weekend in Kraków', false, {});
-  for (const tx of tables.get('transactions') ?? []) {
-    if (typeof tx.note === 'string' && tx.note.startsWith(trip)) {
-      add('trackerTransactions', { trackerId: weekend, transactionId: tx.id, excluded: false });
-    }
-  }
+  for (const tx of tripRows) add('trackerTransactions', { trackerId: weekend, transactionId: tx.id, excluded: false });
 
   for (const { account, row } of accountRows) {
     row.currentBalance = account.balance.toFixed();
@@ -845,6 +855,8 @@ export async function buildSampleBackup(options: SampleDataOptions): Promise<Par
     'transactions',
     'transactionTags',
     'transactionSplits',
+    'transactionGroups',
+    'transactionGroupItems',
     'trackers',
     'trackerCategories',
     'trackerTransactions',

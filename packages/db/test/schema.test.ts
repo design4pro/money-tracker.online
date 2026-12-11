@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/d1';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import migration0021 from '../migrations/0021_eager_siren.sql?raw';
+import migration0027 from '../migrations/0027_little_bloodscream.sql?raw';
 import { normalizeMoney } from '../src/money';
 import * as schema from '../src/schema';
 
@@ -445,5 +446,43 @@ describe('transaction automations', () => {
     await insertAutomation({ name: 'b', position: 3 });
 
     expect(await db.select().from(schema.transactionAutomations)).toHaveLength(2);
+  });
+});
+
+describe('original amount', () => {
+  const insert = async (extra: Partial<typeof schema.transactions.$inferInsert>) => {
+    const account = await createAccount();
+    return db.insert(schema.transactions).values({
+      userId: 'u1',
+      accountId: account.id,
+      currencyCode: 'USD',
+      amount: '10',
+      refAmount: '10',
+      type: 'expense',
+      time: new Date('2026-03-15T12:00:00.000Z'),
+      ...extra,
+    });
+  };
+
+  it('ships a migration that only adds columns, so it keeps every existing row', () => {
+    // Rebuilding `transactions` would drop it, and D1 would then cascade the delete to its tags, splits and links.
+    const statements = migration0027.split('--> statement-breakpoint').map((statement) => statement.trim());
+
+    expect(statements).toHaveLength(2);
+    for (const statement of statements) expect(statement).toMatch(/^ALTER TABLE `transactions` ADD /);
+  });
+
+  it('refuses an amount without a currency and a currency without an amount', async () => {
+    for (const half of [{ originalAmount: '5' }, { originalCurrencyCode: 'PLN' }]) {
+      await expect(insert(half)).rejects.toMatchObject({
+        cause: { message: expect.stringContaining('CHECK constraint failed') },
+      });
+    }
+  });
+
+  it('refuses an unknown currency', async () => {
+    await expect(insert({ originalAmount: '5', originalCurrencyCode: 'XXX' })).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('FOREIGN KEY constraint failed') },
+    });
   });
 });

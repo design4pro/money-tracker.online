@@ -1,4 +1,5 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 import { money } from '../money';
 import { accounts } from './accounts';
@@ -47,6 +48,12 @@ export const transactions = sqliteTable(
       .references(() => currencies.code),
     amount: money('amount').notNull(),
     refAmount: money('ref_amount').notNull(),
+    /**
+     * What was actually paid, when that was in another currency than the account's. Both or neither; metadata only,
+     * so it never moves a balance or counts in a statistic.
+     */
+    originalAmount: money('original_amount'),
+    originalCurrencyCode: text('original_currency_code').references(() => currencies.code),
     type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
     paymentType: text('payment_type', { enum: PAYMENT_TYPES }).notNull().default('creditCard'),
     transferNature: text('transfer_nature', { enum: TRANSFER_NATURES }).notNull().default('not_transfer'),
@@ -71,5 +78,6 @@ export const transactions = sqliteTable(
     index('transactions_category_idx').on(t.categoryId),
     index('transactions_payee_idx').on(t.payeeId),
     uniqueIndex('transactions_occurrence_idx').on(t.recurringId, t.occurrenceDate),
+    check('transactions_original_pair_check', sql`(${t.originalAmount} IS NULL) = (${t.originalCurrencyCode} IS NULL)`),
   ],
 );

@@ -82,11 +82,45 @@ To make an existing real expense and an existing real income on two different ac
 leg, into the two legs of one transfer. Their amounts, currencies and dates may differ.
 _Avoid_: Merge, pair (as a verb)
 
+**Transfer suggestion**:
+A transaction the app recommends as the other leg of a transfer with a given one: the two can be linked (an expense and an
+income) and are close, with base-currency amounts within 10% and dates within 14 days of each other. A suggestion links
+nothing until the user does.
+_Avoid_: Match (alone), guess
+
+**Dismissed pair**:
+An expense and an income the user has said are not a transfer. The app never suggests the one as the other leg of the
+other again, until the user undoes it. Both stay ordinary transactions and can still be linked by hand.
+_Avoid_: Ignored pair, rejected suggestion
+
 **Unlink (a transfer)**:
 To turn a transfer that is not in the trash back into an ordinary expense and an ordinary income, each keeping its
 amount, date and note and valued from its own amount again. Any transfer can be unlinked, whether it was created or
 linked.
 _Avoid_: Split (a split is part of one transaction)
+
+**Refund link**:
+The record that one transaction gives back all or part of another: an income and an expense, both real and neither a
+transfer leg. A refund can be shared across several originals and an original can have several refunds, but the shares
+never add up to more than the refund, nor, in one currency, to more than the original. A transaction is never on both
+sides, so links form no chains. A link moves no balance, and it stays while either side is in the trash. While it
+stands, neither side can change its type or, for a linked row, its currency, take an amount below what its links hold,
+make an original look refunded by more than it cost, or become a transfer leg. Statistics net a link while both sides
+count (see **Net spending**); trackers do not.
+_Avoid_: Link (alone, that word belongs to transfers), match
+
+**Refund**:
+The side of a refund link that gives money back, whole or in shares.
+_Avoid_: Reimbursement, chargeback
+
+**Refunded**:
+Said of the original of a refund link: the transaction that money came back for, in full or in part.
+_Avoid_: Returned, reversed
+
+**Original amount**:
+The amount and currency actually paid, noted on a transaction booked in its account's currency (EUR 42.50 on a PLN
+card). Optional, and only a note: it never changes a balance, a base-currency value or a statistic.
+_Avoid_: Foreign amount, original currency (alone), refAmount (that is the base-currency value)
 
 **Split**:
 One part of a transaction assigned to its own category; the splits of a transaction add up to its amount and, while
@@ -100,8 +134,18 @@ be changed.
 Who got or gave the money, with optional aliases that name the same payee.
 _Avoid_: Merchant, counterparty
 
+**Ignored payee name**:
+A name on a user's list of names that are never to become a payee through CSV import, such as "CARD PAYMENT". Names are
+compared without regard to case or surrounding spaces. The list does not stop the user creating such a payee by hand.
+_Avoid_: Blocked payee, blacklist
+
 **Tag**:
 A free label; a transaction carries any number of tags, independent of its category.
+
+**Default tags** (of a category):
+Up to 20 tags a category carries for the transaction form to tick when the user picks that category. A transaction's tags
+stay its own: changing a category's default tags never changes a transaction.
+_Avoid_: Category tags (in the UI), auto tags
 
 **Transaction template**:
 Saved field values (account, type, amount, category, payee, note, tags) that fill the New transaction form. A copy: it is
@@ -111,11 +155,21 @@ _Avoid_: Preset, shortcut
 **Transaction group**:
 A named set of transactions that belong together (a trip, a renovation), with an optional note. A transaction is in at
 most one group, and a group holds 2 to 500 transactions. Adding or removing one leg of a transfer moves both legs.
+Linking two transactions into a transfer puts them in the same place: if one is in a group the other joins it, and if
+they are in different groups both leave them. When that group is full, the link still succeeds, membership stays as it
+is, and the transfer can still be removed from the group.
 A group changes no amount, balance or statistic and stores no money; its net is the list summary of its members that
 are not in the trash. Deleting a group never deletes its transactions. Trashed members stay in the group and come
 back on restore; a permanent delete takes the transaction out, and a group left with fewer than 2 transactions is
 deleted.
 _Avoid_: Folder, collection
+
+**Group row**:
+The one line that stands for a transaction group in the transactions list and in Latest transactions, in place of its
+members, where the newest of them would be. It shows the group's name, how many transactions the whole group holds, its
+first and last day and its net, and opens the group. It cannot be ticked. Any filter other than the date range, and the
+trash, list the members one by one instead.
+_Avoid_: Collapsed group, summary row
 
 **Automation**:
 An ordered rule for new transactions: when one matches its conditions (note, payee, account, amount, type, day of the
@@ -303,7 +357,7 @@ counts once, as a transfer.
 _Avoid_: Statistics, totals
 
 **Net spending**:
-A category's expenses less its refunds in a month, in the base currency, never below 0. A child category's net spending counts in its parent only on the watchlist and in the pivot report; Analytics and the Expenses structure keep one figure per assigned category. The pivot report's payee and tag figures also net each category apart before adding them up.
+A category's expenses less its refunds in a month, in the base currency, never below 0. A refund linked to a purchase lowers the purchase's categories (its splits pro rata) by the base value of its share, in the month of the refund, and adds no income: a 100 Food expense refunded by a linked 30 income leaves Food at 70, expenses at 70 and income at 0, and a refund in a later month lowers that month and leaves the purchase's month as it was. The part of a refund that is not linked counts as before, and so does a refund while either side is planned, in the trash or excluded from statistics. A link never takes off more than its original or its refund holds. A child category's net spending counts in its parent only on the watchlist and in the pivot report; Analytics and the Expenses structure keep one figure per assigned category. The pivot report's payee and tag figures also net each category apart before adding them up. A month's total expenses can go below zero when its refunds exceed that month's spending; per-category figures stay at or above zero.
 _Avoid_: Spending (when refunds matter), expenses
 
 **Watched categories**:

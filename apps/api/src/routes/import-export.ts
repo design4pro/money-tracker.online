@@ -8,6 +8,7 @@ import { categoryPath, CSV_IMPORT_FIELDS, guardCell, toCsv } from '@mt/shared';
 import type { AppEnv } from '../env';
 import { readTransactionCsv } from '../lib/csv-import';
 import { getDb } from '../lib/db';
+import { listPayeeSpellings } from '../lib/payees';
 import { refConverter } from '../lib/ref-amount';
 import { validate } from '../lib/validation';
 
@@ -98,27 +99,23 @@ export const importExportRoute = new Hono<AppEnv>()
     const userId = c.get('userId');
     const body = c.req.valid('json');
 
-    const [accounts, categories, payeeRows, aliasRows, tagRows, converter] = await Promise.all([
+    const [accounts, categories, payees, ignoredRows, tagRows, converter] = await Promise.all([
       db
         .select({ id: schema.accounts.id, name: schema.accounts.name, currencyCode: schema.accounts.currencyCode })
         .from(schema.accounts)
         .where(eq(schema.accounts.userId, userId)),
       db.select().from(schema.categories).where(eq(schema.categories.userId, userId)),
+      listPayeeSpellings(db, userId),
       db
-        .select({ id: schema.payees.id, name: schema.payees.name })
-        .from(schema.payees)
-        .where(eq(schema.payees.userId, userId)),
-      db
-        .select({ id: schema.payeeAliases.payeeId, name: schema.payeeAliases.alias })
-        .from(schema.payeeAliases)
-        .where(eq(schema.payeeAliases.userId, userId)),
+        .select({ name: schema.payeeIgnoredNames.name })
+        .from(schema.payeeIgnoredNames)
+        .where(eq(schema.payeeIgnoredNames.userId, userId)),
       db.select({ id: schema.tags.id, name: schema.tags.name }).from(schema.tags).where(eq(schema.tags.userId, userId)),
       refConverter(db, userId, c.get('isDemo')),
     ]);
-    const { rows, problems, headers, mapping } = readTransactionCsv(
+    const { rows, problems, ignoredPayees, headers, mapping } = readTransactionCsv(
       body.csv,
-      // A name wins over an alias of another payee: aliases are listed after the names.
-      { accounts, categories, payees: [...payeeRows, ...aliasRows], tags: tagRows },
+      { accounts, categories, payees, ignoredPayeeNames: ignoredRows.map((row) => row.name), tags: tagRows },
       body.mapping,
     );
 
@@ -144,6 +141,7 @@ export const importExportRoute = new Hono<AppEnv>()
         batchId: null,
         newPayees: newPayees.length,
         newTags: newTags.length,
+        ignoredPayees,
         headers,
         mapping,
       });

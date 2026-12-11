@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { FormError } from '~/components/form-error';
+import { OriginalAmountFields, type OriginalAmountValue } from '~/components/original-amount-fields';
+import { TagCheckboxes } from '~/components/tag-checkboxes';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Checkbox } from '~/components/ui/checkbox';
@@ -9,7 +11,10 @@ import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select'
 import { Switch } from '~/components/ui/switch';
 import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
+import { MAX_TAGS, pickCategory, selectedTagIds, tagSelection, toggleTag } from '~/lib/category-tags';
+import { amountForInput } from '~/lib/format';
 import { localToday } from '~/lib/local-date';
+import { originalPair } from '~/lib/original-amount';
 import { readTransactionForm, type TransactionFormValues } from '~/lib/transaction-templates';
 import { cn } from '~/lib/utils';
 
@@ -17,6 +22,7 @@ import {
   categoryPath,
   type AccountDto,
   type CategoryDto,
+  type CurrencyDto,
   type PayeeDto,
   type TagDto,
   type TransactionDto,
@@ -29,6 +35,8 @@ interface Props {
   tags?: TagDto[];
   /** Payees that can be set on the transaction; the field is hidden without any. */
   payees?: PayeeDto[];
+  /** Currencies an original amount can be in; the field is hidden without any. */
+  currencies?: CurrencyDto[];
   /** When set the form edits this transaction; its account cannot change. */
   transaction?: TransactionDto;
   /** Account preselected in create mode. */
@@ -56,6 +64,7 @@ export function TransactionForm({
   categories,
   tags = [],
   payees = [],
+  currencies = [],
   transaction,
   defaultAccountId,
   initial,
@@ -76,6 +85,18 @@ export function TransactionForm({
     transaction?.accountId ?? initial?.accountId ?? defaultAccountId ?? accounts[0]?.id,
   );
 
+  const storedOriginal: OriginalAmountValue = {
+    currency: transaction?.originalCurrencyCode ?? '',
+    amount: amountForInput(transaction?.originalAmount ?? '', transaction?.originalCurrencyCode ?? ''),
+  };
+  const [original, setOriginal] = useState(storedOriginal);
+  const startingTagIds = transaction?.tagIds ?? initial?.tagIds ?? [];
+  const [ticks, setTicks] = useState(() => tagSelection(startingTagIds));
+  const [originalMissing, setOriginalMissing] = useState<keyof OriginalAmountValue | null>(null);
+  const tagGroup = useRef<HTMLFieldSetElement>(null);
+  const [tagsRefused, setTagsRefused] = useState(false);
+  const excessTags = selectedTagIds(ticks).length - MAX_TAGS;
+
   // The edit form appears on demand, so focus moves into it (WCAG 2.4.3).
   useEffect(() => {
     if (editing) amountField.current?.focus();
@@ -86,7 +107,30 @@ export function TransactionForm({
     const form = event.currentTarget;
     const data = new FormData(event.currentTarget);
     const { date, categoryId, accountId, tagIds, payeeId, ...fields } = readTransactionForm(data);
+    // An edit that leaves the account and both fields alone sends neither.
+    const originalTouched =
+      currencies.length > 0 &&
+      (!transaction ||
+        accountId !== transaction.accountId ||
+        original.currency !== storedOriginal.currency ||
+        original.amount !== storedOriginal.amount);
+    // The select's value, which is empty when the chosen currency is the account's own.
+    const currency = String(data.get('originalCurrency') ?? '');
+    const pair = originalTouched ? originalPair(currency, original.amount) : undefined;
+    if (pair === null) {
+      const missing = currency ? 'amount' : 'currency';
+      setOriginalMissing(missing);
+      form
+        .querySelector<HTMLElement>(`[name="${missing === 'amount' ? 'originalAmount' : 'originalCurrency'}"]`)
+        ?.focus();
+      return;
+    }
     setError(null);
+    setTagsRefused(tagIds.length > MAX_TAGS);
+    if (tagIds.length > MAX_TAGS) {
+      tagGroup.current?.focus();
+      return;
+    }
     setPending(true);
     try {
       if (transaction) {
@@ -107,6 +151,11 @@ export function TransactionForm({
         // The pickers exist only when there is something to pick, so their fields are never sent otherwise.
         if (payees.length > 0 && payeeId !== transaction.payeeId) changed.payeeId = payeeId;
         if (tags.length > 0 && !sameIds(tagIds, transaction.tagIds)) changed.tagIds = tagIds;
+        if (
+          pair &&
+          (original.amount !== storedOriginal.amount || pair.originalCurrencyCode !== transaction.originalCurrencyCode)
+        )
+          Object.assign(changed, pair);
         // One request saves the row and its labels atomically.
         if (Object.keys(changed).length > 0) await apiSend('PATCH', `/api/transactions/${transaction.id}`, changed);
       } else {
@@ -119,10 +168,14 @@ export function TransactionForm({
           ...(tagIds.length > 0 && { tagIds }),
           ...(planned && { isPlanned: true }),
           ...(excluded && { excludeFromStats: true }),
+          ...(pair?.originalAmount && pair),
         });
         form.reset();
+        // After the reset, which makes each checkbox report its first state as a change.
+        setTicks(tagSelection(startingTagIds));
         setPlanned(false);
         setExcluded(false);
+        setOriginal({ currency: '', amount: '' });
         setSelectedAccountId(defaultAccountId ?? accounts[0]?.id);
       }
       await onDone();
@@ -210,6 +263,10 @@ export function TransactionForm({
           id={`${id}-category`}
           name="categoryId"
           defaultValue={transaction?.categoryId ?? initial?.categoryId ?? ''}
+          onChange={(event) => {
+            const picked = categories.find((c) => c.id === event.target.value);
+            setTicks((current) => pickCategory(current, picked?.defaultTagIds ?? []));
+          }}
         >
           <NativeSelectOption value="">No category</NativeSelectOption>
           {selectable.map((category) => (
@@ -237,19 +294,32 @@ export function TransactionForm({
         </Field>
       )}
       {tags.length > 0 && (
-        <fieldset className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2">
-          <legend className="mb-1 text-sm font-medium">Tags</legend>
-          {tags.map((tag) => (
-            <label key={tag.id} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                name="tagId"
-                value={tag.id}
-                defaultChecked={(transaction?.tagIds ?? initial?.tagIds)?.includes(tag.id) ?? false}
-              />
-              {tag.name}
-            </label>
-          ))}
-        </fieldset>
+        <TagCheckboxes
+          legend="Tags"
+          name="tagId"
+          tags={tags}
+          selected={selectedTagIds(ticks)}
+          onToggle={(tagId, checked) => setTicks((current) => toggleTag(current, tagId, checked))}
+          ref={tagGroup}
+          error={
+            tagsRefused && excessTags > 0
+              ? `A transaction can have up to ${MAX_TAGS} tags. Untick ${excessTags}.`
+              : null
+          }
+          className="col-span-full"
+        />
+      )}
+      {currencies.length > 0 && (
+        <OriginalAmountFields
+          currencies={currencies}
+          accountCurrency={selectedAccount?.currencyCode}
+          value={original}
+          missing={originalMissing}
+          onChange={(value) => {
+            setOriginalMissing(null);
+            setOriginal(value);
+          }}
+        />
       )}
       <div className="col-span-full flex flex-wrap items-center gap-x-6 gap-y-3">
         {/* A real transaction is never made planned again, so the switch exists only to confirm a planned one. */}

@@ -28,6 +28,8 @@ describe('deleteTransferTitle', () => {
     isPlanned: false,
     excludeFromStats: false,
     transferId: 'tr1',
+    originalAmount: null,
+    originalCurrencyCode: null,
     transferCurrencyCode: 'EUR',
     tagIds: [],
     payeeId: null,
@@ -35,6 +37,7 @@ describe('deleteTransferTitle', () => {
     occurrenceDate: null,
     splits: [],
     groupId: null,
+    refund: null,
     ...over,
   });
   /** formatMoney puts a no-break space between the code and the figure. */
@@ -108,6 +111,8 @@ describe('transferName', () => {
     isPlanned: false,
     excludeFromStats: false,
     transferId: 'a7dec0ffee0000000000000000000000',
+    originalAmount: null,
+    originalCurrencyCode: null,
     transferCurrencyCode: 'USD',
     tagIds: [],
     payeeId: null,
@@ -115,6 +120,7 @@ describe('transferName', () => {
     occurrenceDate: null,
     splits: [],
     groupId: null,
+    refund: null,
     ...over,
   });
   const nb = (text: string) => text.replace(/\u00a0/g, ' ');

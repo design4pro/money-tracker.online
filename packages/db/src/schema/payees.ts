@@ -30,3 +30,19 @@ export const payeeAliases = sqliteTable(
     index('payee_aliases_payee_idx').on(t.payeeId),
   ],
 );
+
+/**
+ * Names CSV import never turns into a payee. `normalizedName` is the form names are compared in (trimmed, lower case),
+ * so one name is on a user's list once.
+ */
+export const payeeIgnoredNames = sqliteTable(
+  'payee_ignored_names',
+  {
+    id: id(),
+    userId: text('user_id').notNull(),
+    name: text('name').notNull(),
+    normalizedName: text('normalized_name').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('payee_ignored_names_user_name_idx').on(t.userId, t.normalizedName)],
+);
