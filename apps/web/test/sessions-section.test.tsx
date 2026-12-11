@@ -65,8 +65,11 @@ describe('SessionsSection', () => {
       }),
     ]);
 
-    expect(rows()[0]).toHaveTextContent('Signed in 28 Nov 2026');
-    expect(rows()[0]).toHaveTextContent('Last active 3 Dec 2026');
+    // What the reader sees, without the invisible copies that hold each date's width before hydration.
+    rows()[0]!
+      .querySelectorAll('[aria-hidden="true"]')
+      .forEach((sizer) => sizer.remove());
+    expect(rows()[0]).toHaveTextContent('Signed in 28 Nov 2026 · Last active 3 Dec 2026');
     expect(within(rows()[0]!).queryByRole('button')).not.toBeInTheDocument();
   });
 

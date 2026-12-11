@@ -1,11 +1,11 @@
 import { useState } from 'react';
+import { LocalDate } from '~/components/local-date-time';
 import { ConfirmDialog } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { authClient } from '~/lib/auth-client';
 import { deviceName } from '~/lib/device-name';
-import { formatDate } from '~/lib/format';
 import type { SignInSectionProps } from '~/lib/sign-in-settings';
 
 import type { SignInSessionDto } from '@mt/shared';
@@ -74,8 +74,8 @@ export function SessionsSection({ sessions, onChanged }: Props) {
                 <span className="font-medium">{deviceName(session.userAgent ?? '', 'Unknown device')}</span>
                 {session.current && <Badge variant="info">This device</Badge>}
               </div>
-              <span className="text-caption text-muted-foreground tabular-nums">
-                Signed in {formatDate(session.createdAt)} · Last active {formatDate(session.updatedAt)}
+              <span className="text-caption text-muted-foreground">
+                Signed in <LocalDate value={session.createdAt} /> · Last active <LocalDate value={session.updatedAt} />
               </span>
             </li>
           ))}

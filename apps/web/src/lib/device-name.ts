@@ -23,11 +23,11 @@ const PLATFORMS: [RegExp, string][] = [
 const find = (table: [RegExp, string][], userAgent: string) => table.find(([re]) => re.test(userAgent))?.[1];
 
 /**
- * "Chrome on Mac", from what a browser calls itself. `unknown` stands in when it names neither a known browser nor a
+ * "Chrome on Mac", from what a browser calls itself. `fallback` stands in when it names neither a known browser nor a
  * known platform; by default that is "Passkey", for the name a new passkey starts with.
  */
-export function deviceName(userAgent: string, unknown = 'Passkey'): string {
+export function deviceName(userAgent: string, fallback = 'Passkey'): string {
   const browser = find(BROWSERS, userAgent);
   const platform = find(PLATFORMS, userAgent);
-  return browser && platform ? `${browser} on ${platform}` : (browser ?? platform ?? unknown);
+  return browser && platform ? `${browser} on ${platform}` : (browser ?? platform ?? fallback);
 }
