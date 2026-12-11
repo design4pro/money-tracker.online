@@ -25,18 +25,18 @@ const inListOrder = (a: SignInSessionDto, b: SignInSessionDto) =>
 export function SessionsSection({ sessions, onChanged }: Props) {
   const id = useId();
   const [askingOthers, setAskingOthers] = useState(false);
-  const [leaving, setLeaving] = useState<SignInSessionDto | null>(null);
+  const [target, setTarget] = useState<SignInSessionDto | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   const close = () => {
     setAskingOthers(false);
-    setLeaving(null);
+    setTarget(null);
     setError(null);
   };
 
-  const ask = (open: () => void) => {
+  const openConfirm = (open: () => void) => {
     setDone(null);
     setError(null);
     open();
@@ -114,10 +114,9 @@ export function SessionsSection({ sessions, onChanged }: Props) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="shrink-0 pointer-coarse:min-h-11"
                   aria-label={`Sign out ${nameOf(session)}`}
                   aria-describedby={`${id}-${session.id}`}
-                  onClick={() => ask(() => setLeaving(session))}
+                  onClick={() => openConfirm(() => setTarget(session))}
                 >
                   Sign out
                 </Button>
@@ -126,7 +125,7 @@ export function SessionsSection({ sessions, onChanged }: Props) {
           ))}
         </ul>
         <div>
-          <Button type="button" variant="outline" onClick={() => ask(() => setAskingOthers(true))}>
+          <Button type="button" variant="outline" onClick={() => openConfirm(() => setAskingOthers(true))}>
             Sign out of all other sessions
           </Button>
         </div>
@@ -137,13 +136,13 @@ export function SessionsSection({ sessions, onChanged }: Props) {
       </CardContent>
 
       <ConfirmDialog
-        open={leaving !== null}
-        title={leaving ? `Sign out ${nameOf(leaving)}?` : ''}
+        open={target !== null}
+        title={target ? `Sign out ${nameOf(target)}?` : ''}
         confirmLabel="Sign out session"
         pending={pending}
         error={error}
         onCancel={close}
-        onConfirm={() => leaving && void signOutOne(leaving)}
+        onConfirm={() => target && void signOutOne(target)}
       >
         <p>It will have to sign in again. Your other sessions stay signed in.</p>
       </ConfirmDialog>
