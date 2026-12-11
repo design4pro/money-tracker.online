@@ -66,7 +66,7 @@ test('an original amount is entered, shown in the list, edited and cleared, by k
 
   dialog = await openEdit(page);
   await expect(fields(dialog).currency).toHaveValue('EUR');
-  await expect(fields(dialog).amount).toHaveValue('8.4');
+  await expect(fields(dialog).amount).toHaveValue('8.40');
   await fields(dialog).amount.focus();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('9');
@@ -80,16 +80,40 @@ test('an original amount is entered, shown in the list, edited and cleared, by k
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Enter');
-  await expect(dialog.getByRole('alert')).toHaveText(
-    'Enter both the original currency and the original amount, or clear both.',
-  );
+  await expect(dialog.getByRole('alert')).toHaveText('Enter the original amount, or set the currency to None.');
+  await expect(fields(dialog).amount).toBeFocused();
+  await expect(fields(dialog).amount).toHaveAttribute('aria-invalid', 'true');
 
-  await fields(dialog).currency.selectOption({ label: 'None' });
-  await fields(dialog).amount.focus();
+  await pressUntilFocused(page, 'Shift+Tab', fields(dialog).currency);
+  await page.keyboard.type('None');
+  await expect(fields(dialog).currency).toHaveValue('');
+  await pressUntilFocused(page, 'Tab', fields(dialog).amount);
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(row).not.toContainText('EUR');
   expect(await dinner(client)).toEqual({ originalAmount: null, originalCurrencyCode: null });
+});
+
+test('a new transaction is added with an original amount, by keyboard', async ({ page }) => {
+  const client = await seed(page);
+
+  await page.getByRole('button', { name: 'New transaction' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New transaction' });
+  await expect(dialog.getByLabel('Amount', { exact: true })).toBeFocused();
+  await page.keyboard.type('12');
+  await dialog.getByLabel('Note', { exact: true }).focus();
+  await page.keyboard.type('Taxi');
+  await pickCurrency(page, dialog, 'EUR');
+  await pressUntilFocused(page, 'Tab', fields(dialog).amount);
+  await page.keyboard.type('11.20');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+
+  await expect(page.getByRole('row', { name: /Taxi/ })).toContainText(/−USD\s12\.00.*EUR\s11\.20/);
+  await expect(page.getByRole('button', { name: 'New transaction' })).toBeFocused();
+  const { items } = await client.get<{ items: { note: string; originalAmount: string | null }[] }>('/api/transactions');
+  expect(items.find((item) => item.note === 'Taxi')?.originalAmount).toBe('11.2');
 });
 
 test('the currency list holds every currency except the account’s', async ({ page }) => {

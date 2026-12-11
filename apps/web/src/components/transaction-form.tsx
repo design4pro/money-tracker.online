@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { FormError } from '~/components/form-error';
-import { OriginalAmountFields } from '~/components/original-amount-fields';
+import { OriginalAmountFields, type OriginalAmountValue } from '~/components/original-amount-fields';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Checkbox } from '~/components/ui/checkbox';
@@ -10,6 +10,7 @@ import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select'
 import { Switch } from '~/components/ui/switch';
 import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
+import { amountForInput } from '~/lib/format';
 import { localToday } from '~/lib/local-date';
 import { originalPair } from '~/lib/original-amount';
 import { readTransactionForm, type TransactionFormValues } from '~/lib/transaction-templates';
@@ -82,11 +83,12 @@ export function TransactionForm({
     transaction?.accountId ?? initial?.accountId ?? defaultAccountId ?? accounts[0]?.id,
   );
 
-  const storedOriginal = {
+  const storedOriginal: OriginalAmountValue = {
     currency: transaction?.originalCurrencyCode ?? '',
-    amount: transaction?.originalAmount ?? '',
+    amount: amountForInput(transaction?.originalAmount ?? '', transaction?.originalCurrencyCode ?? ''),
   };
   const [original, setOriginal] = useState(storedOriginal);
+  const [originalMissing, setOriginalMissing] = useState<keyof OriginalAmountValue | null>(null);
 
   // The edit form appears on demand, so focus moves into it (WCAG 2.4.3).
   useEffect(() => {
@@ -106,9 +108,14 @@ export function TransactionForm({
         original.currency !== storedOriginal.currency ||
         original.amount !== storedOriginal.amount);
     // The select's value, which is empty when the chosen currency is the account's own.
-    const pair = originalTouched ? originalPair(String(data.get('originalCurrency')), original.amount) : undefined;
+    const currency = String(data.get('originalCurrency') ?? '');
+    const pair = originalTouched ? originalPair(currency, original.amount) : undefined;
     if (pair === null) {
-      setError('Enter both the original currency and the original amount, or clear both.');
+      const missing = currency ? 'amount' : 'currency';
+      setOriginalMissing(missing);
+      form
+        .querySelector<HTMLElement>(`[name="${missing === 'amount' ? 'originalAmount' : 'originalCurrency'}"]`)
+        ?.focus();
       return;
     }
     setError(null);
@@ -134,8 +141,7 @@ export function TransactionForm({
         if (tags.length > 0 && !sameIds(tagIds, transaction.tagIds)) changed.tagIds = tagIds;
         if (
           pair &&
-          (pair.originalAmount !== transaction.originalAmount ||
-            pair.originalCurrencyCode !== transaction.originalCurrencyCode)
+          (original.amount !== storedOriginal.amount || pair.originalCurrencyCode !== transaction.originalCurrencyCode)
         )
           Object.assign(changed, pair);
         // One request saves the row and its labels atomically.
@@ -289,7 +295,11 @@ export function TransactionForm({
           currencies={currencies}
           accountCurrency={selectedAccount?.currencyCode}
           value={original}
-          onChange={setOriginal}
+          missing={originalMissing}
+          onChange={(value) => {
+            setOriginalMissing(null);
+            setOriginal(value);
+          }}
         />
       )}
       <div className="col-span-full flex flex-wrap items-center gap-x-6 gap-y-3">

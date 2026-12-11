@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Button } from '~/components/ui/button';
-import { Field, FieldLabel } from '~/components/ui/field';
+import { Field, FieldError, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { ApiError, apiGet } from '~/lib/api-client';
@@ -8,6 +8,11 @@ import { originalFromRate } from '~/lib/original-amount';
 import { cn } from '~/lib/utils';
 
 import type { CurrencyDto } from '@mt/shared';
+
+const MISSING = {
+  currency: 'Choose the original currency, or clear the original amount.',
+  amount: 'Enter the original amount, or set the currency to None.',
+};
 
 export interface OriginalAmountValue {
   currency: string;
@@ -22,15 +27,20 @@ export function OriginalAmountFields({
   currencies,
   accountCurrency,
   value,
+  missing,
   onChange,
 }: {
   currencies: CurrencyDto[];
   accountCurrency: string | undefined;
   value: OriginalAmountValue;
+  /** The field a save was refused for, because only the other one is filled in. */
+  missing: keyof OriginalAmountValue | null;
   onChange: (value: OriginalAmountValue) => void;
 }) {
   const id = useId();
   const [message, setMessage] = useState<{ text: string; failed?: boolean } | null>(null);
+  const invalid = (field: keyof OriginalAmountValue) =>
+    missing === field ? { 'aria-invalid': true, 'aria-describedby': `${id}-${field}-error` } : {};
   const offered = currencies
     .filter((currency) => currency.code !== accountCurrency)
     .sort((a, b) => a.code.localeCompare(b.code));
@@ -77,7 +87,7 @@ export function OriginalAmountFields({
       <p id={`${id}-hint`} className="text-sm text-muted-foreground">
         What you paid in another currency. It does not change the balance.
       </p>
-      <div className="grid items-end gap-4 sm:grid-cols-[1fr_1fr_auto]">
+      <div className="grid items-start gap-4 sm:grid-cols-[1fr_1fr_auto]">
         <Field>
           <FieldLabel htmlFor={`${id}-currency`}>Original currency</FieldLabel>
           <NativeSelect
@@ -86,6 +96,7 @@ export function OriginalAmountFields({
             // The account's own currency is not offered, so a choice that matches it shows as none.
             value={offered.some((c) => c.code === value.currency) ? value.currency : ''}
             onChange={(event) => change({ currency: event.target.value })}
+            {...invalid('currency')}
           >
             <NativeSelectOption value="">None</NativeSelectOption>
             {offered.map((currency) => (
@@ -94,6 +105,7 @@ export function OriginalAmountFields({
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          {missing === 'currency' && <FieldError id={`${id}-currency-error`}>{MISSING.currency}</FieldError>}
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-amount`}>Original amount</FieldLabel>
@@ -103,9 +115,17 @@ export function OriginalAmountFields({
             inputMode="decimal"
             value={value.amount}
             onChange={(event) => change({ amount: event.target.value })}
+            {...invalid('amount')}
           />
+          {missing === 'amount' && <FieldError id={`${id}-amount-error`}>{MISSING.amount}</FieldError>}
         </Field>
-        <Button type="button" variant="outline" onClick={(event) => void fillFromRate(event.currentTarget.form!)}>
+        {/* The margin is a label and its gap, so the button lines up with the inputs. */}
+        <Button
+          type="button"
+          variant="outline"
+          className="sm:mt-8"
+          onClick={(event) => void fillFromRate(event.currentTarget.form!)}
+        >
           Fill from rate
         </Button>
       </div>
