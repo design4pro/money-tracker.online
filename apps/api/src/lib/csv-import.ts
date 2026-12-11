@@ -20,8 +20,10 @@ export { MAX_IMPORT_ROWS };
 export interface ImportContext {
   accounts: { id: string; name: string; currencyCode: string }[];
   categories: (CategoryNode & { name: string })[];
-  /** Payees by name; an alias is listed as another entry of its payee. */
-  payees: { id: string; name: string }[];
+  /** Every name and alias that stands for a payee; of two that match the same text, the earlier one wins. */
+  payees: { id: string; spelling: string }[];
+  /** Names that are never turned into a new payee, in the form of `nameKey`. */
+  ignoredPayeeNames: string[];
   tags: { id: string; name: string }[];
 }
 
@@ -83,6 +85,8 @@ export interface CsvReading {
   rows: ImportRow[];
   problems: ImportProblem[];
   truncated: boolean;
+  /** How many different payee names of the file are left out because they are on the ignored list. */
+  ignoredPayees: number;
   /** The header row of the file. */
   headers: string[];
   /** Field to the header it is read from. */
@@ -100,6 +104,7 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
     rows: [],
     problems: [problem],
     truncated: false,
+    ignoredPayees: 0,
     headers,
     mapping,
   });
@@ -154,7 +159,10 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
     name: nameKey(c.name),
     path: nameKey(categoryPath(c.id, ctx.categories)),
   }));
-  const payeesByName = new Map(ctx.payees.map((p) => [nameKey(p.name), p.id]));
+  // Reversed, because a Map keeps the last entry of a key.
+  const payeesByName = new Map([...ctx.payees].reverse().map((p) => [nameKey(p.spelling), p.id]));
+  const ignored = new Set(ctx.ignoredPayeeNames);
+  const leftOut = new Set<string>();
   const tagsByName = new Map(ctx.tags.map((t) => [nameKey(t.name), t.id]));
   const rows: ImportRow[] = [];
   const problems: ImportProblem[] = [];
@@ -203,6 +211,11 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
 
     const payeeText = cell(fields, 'payee');
     const payeeId = payeesByName.get(nameKey(payeeText)) ?? null;
+    let newPayee = payeeText && !payeeId ? payeeText : null;
+    if (newPayee && ignored.has(nameKey(newPayee))) {
+      leftOut.add(nameKey(newPayee));
+      newPayee = null;
+    }
     const tagIds: string[] = [];
     const newTags: string[] = [];
     for (const tag of splitTags(cell(fields, 'tags'))) {
@@ -217,7 +230,7 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
       currencyCode: account.currencyCode,
       categoryId,
       payeeId,
-      newPayee: payeeText && !payeeId ? payeeText : null,
+      newPayee,
       tagIds,
       newTags,
       type,
@@ -226,5 +239,5 @@ export function readTransactionCsv(csv: string, ctx: ImportContext, requested: C
       note: cell(fields, 'note') || null,
     });
   });
-  return { rows, problems, truncated: false, headers: header, mapping };
+  return { rows, problems, truncated: false, ignoredPayees: leftOut.size, headers: header, mapping };
 }

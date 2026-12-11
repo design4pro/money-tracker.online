@@ -17,6 +17,13 @@ import type { CsvColumnMapping, CsvImportField, ImportBatchDto, ImportColumnsDto
 /** How many problems are listed; the file is refused as a whole anyway. */
 const SHOWN_PROBLEMS = 50;
 
+/** What the check of a file says the import will do with the names in it. */
+interface PreviewCounts {
+  newPayees: number;
+  newTags: number;
+  ignoredPayees: number;
+}
+
 interface Props {
   batches: ImportBatchDto[];
   onChanged: () => void | Promise<void>;
@@ -27,7 +34,7 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
   const id = useId();
   const [csv, setCsv] = useState<string | null>(null);
   const [checkedRows, setCheckedRows] = useState<number | null>(null);
-  const [created, setCreated] = useState<{ newPayees: number; newTags: number } | null>(null);
+  const [created, setCreated] = useState<PreviewCounts | null>(null);
   const [headers, setHeaders] = useState<string[]>([]);
   const [mapping, setMapping] = useState<CsvColumnMapping>({});
   const [problems, setProblems] = useState<ImportProblemDto[]>([]);
@@ -86,12 +93,15 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
     return run(async () => {
       setProblems([]);
       setMessage(null);
-      const result = await apiSend<
-        { rows: number; imported: number; newPayees: number; newTags: number } & ImportColumnsDto
-      >('POST', '/api/import/transactions', { csv, dryRun, mapping });
+      const result = await apiSend<{ rows: number; imported: number } & PreviewCounts & ImportColumnsDto>(
+        'POST',
+        '/api/import/transactions',
+        { csv, dryRun, mapping },
+      );
       if (dryRun) {
         setCheckedRows(result.rows);
-        setCreated({ newPayees: result.newPayees, newTags: result.newTags });
+        const { newPayees, newTags, ignoredPayees } = result;
+        setCreated({ newPayees, newTags, ignoredPayees });
         showColumns(result);
         return;
       }
@@ -157,10 +167,10 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
             A CSV file with a header row and the columns <code>date</code> (YYYY-MM-DD), <code>account</code> (an
             existing account name), <code>type</code> (income or expense) and <code>amount</code> (positive, with a
             dot). Optional: <code>currency</code>, <code>category</code> (a name or &quot;Parent / Child&quot;),{' '}
-            <code>payee</code> (a name or alias; new names are created), <code>tags</code> (separated by semicolons; new
-            tags are created) and <code>note</code>. Other columns are ignored. If your file names its columns
-            differently, check it and choose the column for each field. At most 500 rows per file. Importing the same
-            file twice adds its rows twice; an import can be undone below.
+            <code>payee</code> (a name or alias; new names are created unless ignored), <code>tags</code> (separated by
+            semicolons; new tags are created) and <code>note</code>. Other columns are ignored. If your file names its
+            columns differently, check it and choose the column for each field. At most 500 rows per file. Importing the
+            same file twice adds its rows twice; an import can be undone below.
           </p>
           <form onSubmit={handleSubmit} className="grid gap-4">
             <div className="grid max-w-md gap-2">
@@ -217,6 +227,9 @@ export function ImportExportPanel({ batches, onChanged }: Props) {
                 ? `, creating ${created.newPayees} new payees and ${created.newTags} new tags`
                 : ''}
               .
+              {created && created.ignoredPayees > 0
+                ? ` ${created.ignoredPayees} payee ${created.ignoredPayees === 1 ? 'name' : 'names'} ignored.`
+                : ''}
             </p>
           )}
           {message && (
