@@ -26,7 +26,7 @@ export function TagCheckboxes({
   return (
     <fieldset
       aria-describedby={hint ? hintId : undefined}
-      className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${className}`}
+      className={`flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 ${className}`}
     >
       <legend className="mb-1 text-sm font-medium">{legend}</legend>
       {hint && (
@@ -35,7 +35,7 @@ export function TagCheckboxes({
         </p>
       )}
       {tags.map((tag) => (
-        <label key={tag.id} className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+        <label key={tag.id} className="flex min-w-0 items-center gap-2 text-sm wrap-anywhere pointer-coarse:min-h-11">
           <Checkbox
             name={name}
             value={tag.id}
