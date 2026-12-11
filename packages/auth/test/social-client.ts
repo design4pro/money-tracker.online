@@ -32,3 +32,46 @@ export async function signInWithGitHub(
     provider.mockRestore();
   }
 }
+
+/** What the stubbed GitHub answers. */
+export interface GitHubAnswers {
+  id?: number;
+  email?: string;
+  token?: () => Response | Promise<Response>;
+}
+
+/**
+ * Connects GitHub to the signed-in user: starts the link, then answers the provider's callback. The address is
+ * verified at GitHub.
+ */
+export async function connectGitHub(
+  call: ReturnType<typeof client>['call'],
+  cookie: string,
+  answers: GitHubAnswers = {},
+) {
+  const {
+    id = 1,
+    email = 'ada@example.com',
+    token = () => Response.json({ access_token: 'test-token', token_type: 'bearer' }),
+  } = answers;
+  const started = await call('/link-social', {
+    cookie,
+    body: { provider: 'github', callbackURL: '/settings/sign-in', errorCallbackURL: '/settings/sign-in' },
+  });
+  const { url } = await started.json<{ url: string }>();
+  const state = new URL(url).searchParams.get('state')!;
+  const provider = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const asked = new URL(input instanceof Request ? input.url : input);
+    if (asked.pathname === '/login/oauth/access_token') return token();
+    if (asked.pathname === '/user') return Response.json({ id, login: 'ada', name: 'Ada', email });
+    if (asked.pathname === '/user/emails') return Response.json([{ email, primary: true, verified: true }]);
+    throw new Error(`unexpected request to ${asked.host}`);
+  });
+  try {
+    return await call(`/callback/github?code=test-code&state=${state}`, {
+      cookie: `${cookie}; ${cookiesOf(started)}`,
+    });
+  } finally {
+    provider.mockRestore();
+  }
+}

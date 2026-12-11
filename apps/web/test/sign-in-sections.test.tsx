@@ -19,6 +19,7 @@ function renderSections(props: Partial<Parameters<typeof SignInSections>[0]> = {
       features={{ emailVerification: false, google: true, github: true }}
       accounts={[]}
       passkeys={[]}
+      email="ada@example.com"
       demo={false}
       onChanged={onChanged}
       onSignInAgain={vi.fn()}

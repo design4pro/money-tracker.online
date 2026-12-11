@@ -21,6 +21,7 @@ function SignInPage() {
       <h1 className="mb-6 text-2xl font-semibold">Sign-in</h1>
       <SignInSections
         {...settings}
+        email={user.email}
         demo={isDemoUser(user)}
         onChanged={() => router.invalidate({ sync: true })}
         onSignInAgain={async () => {
