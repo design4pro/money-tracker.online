@@ -331,10 +331,7 @@ function Change({ percent, shaded }: { percent: number | null; shaded: boolean }
   return (
     <span
       data-slot="change"
-      className={cn(
-        'mt-0.5 block text-right text-caption font-normal tabular-nums',
-        !shaded && 'text-subtle',
-      )}
+      className={cn('mt-0.5 block text-right text-caption font-normal tabular-nums', !shaded && 'text-subtle')}
     >
       {hidden ? (
         <>
