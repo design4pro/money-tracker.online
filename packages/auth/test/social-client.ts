@@ -5,10 +5,10 @@ import { cookiesOf, type client } from './passkey-client';
 
 export const GITHUB: AuthConfig['github'] = { clientId: 'test-id', clientSecret: 'test-secret' };
 
-/** The whole GitHub sign-in with the provider's answers stubbed; the address is not verified at GitHub. */
+/** The whole GitHub sign-in with the provider's answers stubbed; the address is unverified at GitHub unless `verified`. */
 export async function signInWithGitHub(
   call: ReturnType<typeof client>['call'],
-  profile: { name: unknown; callbackURL?: string },
+  profile: { name: unknown; callbackURL?: string; verified?: boolean },
 ) {
   const started = await call('/sign-in/social', { body: { provider: 'github', callbackURL: profile.callbackURL } });
   const { url } = await started.json<{ url: string }>();
@@ -22,7 +22,7 @@ export async function signInWithGitHub(
       return Response.json({ id: 1, login: 'ada', name: profile.name, email: 'ada@example.com' });
     }
     if (asked.pathname === '/user/emails') {
-      return Response.json([{ email: 'ada@example.com', primary: true, verified: false }]);
+      return Response.json([{ email: 'ada@example.com', primary: true, verified: profile.verified ?? false }]);
     }
     throw new Error(`unexpected request to ${asked.host}`);
   });

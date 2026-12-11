@@ -7,12 +7,20 @@ import { schema, seedDefaultCategories } from '@mt/db';
 
 import { demo, demoGuard, type DemoHooks } from './demo';
 import type { EmailSender } from './email';
-import { renderPasskeyAdded, renderResetPassword, renderVerifyEmail, type RenderedEmail } from './emails/render';
+import {
+  renderPasskeyAdded,
+  renderPasswordChanged,
+  renderPasswordSet,
+  renderProviderConnected,
+  renderResetPassword,
+  renderVerifyEmail,
+  type RenderedEmail,
+} from './emails/render';
 import { resetMailLink, verificationMailLink } from './mail-links';
 import { passkeyAccountName } from './passkey-account-name';
 import { passkeyName } from './passkey-name';
 import { passkeyNotice } from './passkey-notice';
-import { signInMethods, type SocialProvider } from './sign-in-methods';
+import { signInMethods, type SignInEvent, type SocialProvider } from './sign-in-methods';
 import { truncateUserName, userName } from './user-name';
 
 export interface OAuthCredentials {
@@ -51,11 +59,13 @@ const LINK_LIFETIME_SECONDS = 60 * 60;
 /** The name a device shows for a passkey in its prompts and lists. */
 const PASSKEY_RP_NAME = 'money-tracker.online';
 
-/** The web app's page that lists the user's passkeys. */
+/** The web app's page that lists the ways to sign in to the account. */
 const SIGN_IN_SETTINGS_PATH = '/settings/sign-in';
 
 /** Mark shown in the mail header, served by the web app (`apps/web/public`). */
 const EMAIL_LOGO_PATH = '/brand/email-mark.png';
+
+const PROVIDER_NAMES = { google: 'Google', github: 'GitHub' } as const;
 
 /** What the sign-in screen may offer, derived from the same config that drives Better Auth. */
 export function authFeatures(config: Pick<AuthConfig, 'email' | 'google' | 'github'>) {
@@ -88,6 +98,21 @@ export function createAuth(config: AuthConfig) {
     logoUrl,
     expiresInMinutes: LINK_LIFETIME_SECONDS / 60,
   });
+
+  /** What every notice about the account's sign-in says besides the event. */
+  const noticeProps = () => ({ url: new URL(SIGN_IN_SETTINGS_PATH, config.baseURL).href, logoUrl });
+
+  const renderNotice = (event: SignInEvent) => {
+    const props = { at: new Date(), ...noticeProps() };
+    switch (event.type) {
+      case 'password-changed':
+        return renderPasswordChanged(props);
+      case 'password-set':
+        return renderPasswordSet(props);
+      case 'provider-connected':
+        return renderProviderConnected({ ...props, provider: PROVIDER_NAMES[event.provider] });
+    }
+  };
 
   const socialProviders = {
     ...(config.google && { google: config.google }),
@@ -152,15 +177,16 @@ export function createAuth(config: AuthConfig) {
       }),
       passkeyAccountName(),
       passkeyName(),
-      signInMethods(config.db, new Set(Object.keys(socialProviders) as SocialProvider[])),
+      signInMethods(config.db, new Set(Object.keys(socialProviders) as SocialProvider[]), (user, event) =>
+        deliver(user.email, renderNotice(event)),
+      ),
       passkeyNotice((user, added) =>
         deliver(
           user.email,
           renderPasskeyAdded({
             passkeyName: added.name,
             addedAt: added.createdAt,
-            url: new URL(SIGN_IN_SETTINGS_PATH, config.baseURL).href,
-            logoUrl,
+            ...noticeProps(),
           }),
         ),
       ),

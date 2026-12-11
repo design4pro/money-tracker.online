@@ -2,7 +2,9 @@ import { BASE_ERROR_CODES, type BetterAuthPlugin } from 'better-auth';
 import {
   APIError,
   createAuthEndpoint,
+  createAuthMiddleware,
   freshSessionMiddleware,
+  isAPIError,
   sensitiveSessionMiddleware,
   setPassword,
 } from 'better-auth/api';
@@ -15,6 +17,18 @@ import { schema } from '@mt/db';
 
 /** A social provider this app can offer. */
 export type SocialProvider = 'google' | 'github';
+
+/** A change to how an account is signed in to, which its owner is told about. */
+export type SignInEvent =
+  | { type: 'password-changed' }
+  | { type: 'password-set' }
+  | { type: 'provider-connected'; provider: SocialProvider };
+
+/** The endpoints that store a password, and what each one did when it succeeds. */
+const PASSWORD_EVENTS = new Map<string, 'password-changed' | 'password-set'>([
+  ['/change-password', 'password-changed'],
+  ['/password/set', 'password-set'],
+]);
 
 /** The `providerId` of the account row that holds a user's password. */
 const PASSWORD_PROVIDER = 'credential';
@@ -50,12 +64,58 @@ async function deleteLinkUnlessLast(db: D1Database, userId: string, id: string, 
 
 /**
  * The home of the rules about a user's password, social sign-ins and sessions. `providers` are the ones configured in
- * this deployment: a link to any other provider cannot be used to sign in.
+ * this deployment: a link to any other provider cannot be used to sign in. `notify` hears of a password changed or set
+ * and of a provider connected, so the account's owner can be told; disconnecting a provider sends nothing.
  */
-export const signInMethods = (db: D1Database, providers: ReadonlySet<SocialProvider>) =>
-  ({
+export const signInMethods = (
+  db: D1Database,
+  providers: ReadonlySet<SocialProvider>,
+  notify: (user: { email: string }, event: SignInEvent) => void,
+) => {
+  // The users stored by this instance whose first account row is still to come: that one is a sign-up, not a connection.
+  // An in-memory set is safe only because `createAuth` builds a new instance per request.
+  const signingUp = new Set<string>();
+  return {
     id: 'sign-in-methods',
     options: { providers },
+    // A link is seen where its row is stored: the provider's callback answers a redirect whether it linked or not.
+    init: () => ({
+      options: {
+        databaseHooks: {
+          user: { create: { after: async (user) => void signingUp.add(user.id) } },
+          account: {
+            create: {
+              after: async (account, ctx) => {
+                if (signingUp.delete(account.userId) || !ctx) return;
+                const provider = account.providerId as SocialProvider;
+                if (!providers.has(provider)) return;
+                // The link is stored by now, so a failure here must not fail the request.
+                try {
+                  const user = await ctx.context.internalAdapter.findUserById(account.userId);
+                  if (user) notify(user, { type: 'provider-connected', provider });
+                } catch (error) {
+                  console.error('sign-in notice failed', error instanceof Error ? error.message : 'unknown error');
+                }
+              },
+            },
+          },
+        },
+      },
+    }),
+    hooks: {
+      after: [
+        {
+          matcher: (context) => PASSWORD_EVENTS.has(context.path ?? ''),
+          handler: createAuthMiddleware(async (ctx) => {
+            const returned = ctx.context.returned;
+            if (!returned || isAPIError(returned)) return;
+            // Set by the session middleware of both endpoints.
+            const user = ctx.context.session?.user;
+            if (user) notify(user, { type: PASSWORD_EVENTS.get(ctx.path)! });
+          }),
+        },
+      ],
+    },
     endpoints: {
       // In place of Better Auth's `/list-sessions`, which `createAuth` turns off. This route needs a session only, not a
       // recent sign-in, and names the fields it returns so that no token or IP address can slip in.
@@ -179,4 +239,5 @@ export const signInMethods = (db: D1Database, providers: ReadonlySet<SocialProvi
         async (ctx) => ctx.json(await setPassword({ body: ctx.body, headers: ctx.headers!, context: ctx.context })),
       ),
     },
-  }) satisfies BetterAuthPlugin;
+  } satisfies BetterAuthPlugin;
+};
