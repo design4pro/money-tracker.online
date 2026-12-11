@@ -16,7 +16,7 @@ import {
   type TransactionFormValues,
 } from '~/lib/transaction-templates';
 
-import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionTemplateDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, CurrencyDto, PayeeDto, TagDto, TransactionTemplateDto } from '@mt/shared';
 
 /** What the form needs to offer its choices. The app shell loads it once for every page. */
 export interface NewTransactionData {
@@ -24,6 +24,7 @@ export interface NewTransactionData {
   categories: CategoryDto[];
   tags: TagDto[];
   payees: PayeeDto[];
+  currencies: CurrencyDto[];
   /** Saved field values the dialog's Templates menu offers, by name. */
   templates: TransactionTemplateDto[];
 }
@@ -46,6 +47,7 @@ export function NewTransactionProvider({
   categories,
   tags,
   payees,
+  currencies,
   templates,
   children,
 }: NewTransactionData & { children: ReactNode }) {
@@ -179,6 +181,7 @@ export function NewTransactionProvider({
               categories={categories}
               tags={tags}
               payees={payees}
+              currencies={currencies}
               defaultAccountId={viewedAccountId}
               onDone={async () => {
                 close();

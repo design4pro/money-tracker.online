@@ -55,8 +55,8 @@ test('New transaction opens from any page and the dialog closes after saving', a
   await signedIn(page, '/dashboard', { wallet: true });
 
   const dialog = await openNewTransaction(page);
-  await expect(dialog.getByLabel('Amount')).toBeFocused();
-  await dialog.getByLabel('Amount').fill('7');
+  await expect(dialog.getByLabel('Amount', { exact: true })).toBeFocused();
+  await dialog.getByLabel('Amount', { exact: true }).fill('7');
   await dialog.getByLabel('Note', { exact: true }).fill('Bus ticket');
   await submitTransaction(dialog);
 

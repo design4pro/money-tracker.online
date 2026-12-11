@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { FormError } from '~/components/form-error';
+import { OriginalAmountFields } from '~/components/original-amount-fields';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { Checkbox } from '~/components/ui/checkbox';
@@ -10,6 +11,7 @@ import { Switch } from '~/components/ui/switch';
 import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
 import { localToday } from '~/lib/local-date';
+import { originalPair } from '~/lib/original-amount';
 import { readTransactionForm, type TransactionFormValues } from '~/lib/transaction-templates';
 import { cn } from '~/lib/utils';
 
@@ -17,6 +19,7 @@ import {
   categoryPath,
   type AccountDto,
   type CategoryDto,
+  type CurrencyDto,
   type PayeeDto,
   type TagDto,
   type TransactionDto,
@@ -29,6 +32,8 @@ interface Props {
   tags?: TagDto[];
   /** Payees that can be set on the transaction; the field is hidden without any. */
   payees?: PayeeDto[];
+  /** Currencies an original amount can be in; the field is hidden without any. */
+  currencies?: CurrencyDto[];
   /** When set the form edits this transaction; its account cannot change. */
   transaction?: TransactionDto;
   /** Account preselected in create mode. */
@@ -56,6 +61,7 @@ export function TransactionForm({
   categories,
   tags = [],
   payees = [],
+  currencies = [],
   transaction,
   defaultAccountId,
   initial,
@@ -76,6 +82,12 @@ export function TransactionForm({
     transaction?.accountId ?? initial?.accountId ?? defaultAccountId ?? accounts[0]?.id,
   );
 
+  const storedOriginal = {
+    currency: transaction?.originalCurrencyCode ?? '',
+    amount: transaction?.originalAmount ?? '',
+  };
+  const [original, setOriginal] = useState(storedOriginal);
+
   // The edit form appears on demand, so focus moves into it (WCAG 2.4.3).
   useEffect(() => {
     if (editing) amountField.current?.focus();
@@ -86,6 +98,19 @@ export function TransactionForm({
     const form = event.currentTarget;
     const data = new FormData(event.currentTarget);
     const { date, categoryId, accountId, tagIds, payeeId, ...fields } = readTransactionForm(data);
+    // An edit that leaves the account and both fields alone sends neither.
+    const originalTouched =
+      currencies.length > 0 &&
+      (!transaction ||
+        accountId !== transaction.accountId ||
+        original.currency !== storedOriginal.currency ||
+        original.amount !== storedOriginal.amount);
+    // The select's value, which is empty when the chosen currency is the account's own.
+    const pair = originalTouched ? originalPair(String(data.get('originalCurrency')), original.amount) : undefined;
+    if (pair === null) {
+      setError('Enter both the original currency and the original amount, or clear both.');
+      return;
+    }
     setError(null);
     setPending(true);
     try {
@@ -107,6 +132,12 @@ export function TransactionForm({
         // The pickers exist only when there is something to pick, so their fields are never sent otherwise.
         if (payees.length > 0 && payeeId !== transaction.payeeId) changed.payeeId = payeeId;
         if (tags.length > 0 && !sameIds(tagIds, transaction.tagIds)) changed.tagIds = tagIds;
+        if (
+          pair &&
+          (pair.originalAmount !== transaction.originalAmount ||
+            pair.originalCurrencyCode !== transaction.originalCurrencyCode)
+        )
+          Object.assign(changed, pair);
         // One request saves the row and its labels atomically.
         if (Object.keys(changed).length > 0) await apiSend('PATCH', `/api/transactions/${transaction.id}`, changed);
       } else {
@@ -119,10 +150,12 @@ export function TransactionForm({
           ...(tagIds.length > 0 && { tagIds }),
           ...(planned && { isPlanned: true }),
           ...(excluded && { excludeFromStats: true }),
+          ...(pair?.originalAmount && pair),
         });
         form.reset();
         setPlanned(false);
         setExcluded(false);
+        setOriginal({ currency: '', amount: '' });
         setSelectedAccountId(defaultAccountId ?? accounts[0]?.id);
       }
       await onDone();
@@ -250,6 +283,14 @@ export function TransactionForm({
             </label>
           ))}
         </fieldset>
+      )}
+      {currencies.length > 0 && (
+        <OriginalAmountFields
+          currencies={currencies}
+          accountCurrency={selectedAccount?.currencyCode}
+          value={original}
+          onChange={setOriginal}
+        />
       )}
       <div className="col-span-full flex flex-wrap items-center gap-x-6 gap-y-3">
         {/* A real transaction is never made planned again, so the switch exists only to confirm a planned one. */}
