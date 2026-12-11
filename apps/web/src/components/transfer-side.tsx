@@ -4,8 +4,12 @@ import { noteLabel } from '~/lib/transfers';
 
 import type { TransactionDto } from '@mt/shared';
 
-/** A transaction offered as one side of a transfer, as text: its note, date and account, and its amount. */
-export function TransferSide({ transaction, account }: { transaction: TransactionDto; account: string }) {
+type Side = Pick<TransactionDto, 'note' | 'time' | 'amount' | 'currencyCode' | 'type'>;
+
+/**
+ * A transaction as one side of a pair (a transfer, a refund link), as text: its note, date and account, and its amount.
+ */
+export function TransferSide({ transaction, account }: { transaction: Side; account: string }) {
   return (
     <div className="grid min-w-0 gap-0.5">
       <span className="font-medium wrap-anywhere" title={transaction.note ?? undefined}>
@@ -28,6 +32,6 @@ export function TransferSide({ transaction, account }: { transaction: Transactio
 }
 
 /** What tells one offered transaction from another in a button's name: "Arrived, Savings, 3 May 2026". */
-export function transferSideName(transaction: TransactionDto, account: string): string {
+export function transferSideName(transaction: Side, account: string): string {
   return `${noteLabel(transaction)}, ${account}, ${formatDate(transaction.time)}`;
 }

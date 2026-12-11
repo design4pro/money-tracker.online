@@ -12,6 +12,7 @@ import { FormError } from '~/components/form-error';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { ListSummaryLine, summaryOfSelected } from '~/components/list-summary';
 import { useNewTransaction } from '~/components/new-transaction-dialog';
+import { RefundsSection } from '~/components/refunds-section';
 import { useRemoveFromGroup } from '~/components/remove-from-group';
 import { ConfirmDialog } from '~/components/row-actions';
 import { SectionNav } from '~/components/section-nav';
@@ -518,6 +519,13 @@ function TransactionsPage() {
               onCancel={() => setEditing(null)}
             />
             <SplitsEditor key={`splits-${editing.id}`} transaction={editing} categories={categories} onDone={refresh} />
+            <RefundsSection
+              key={`refunds-${editing.id}`}
+              transaction={editing}
+              accounts={accounts}
+              // The dialog stays open; only the rows behind it reload.
+              onChanged={() => router.invalidate({ sync: true })}
+            />
           </>
         )}
       </FormDialog>
