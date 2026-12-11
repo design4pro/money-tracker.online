@@ -50,7 +50,11 @@ export default defineConfig({
     {
       files: ['apps/web/src/**'],
       excludeFiles: testFiles,
-      rules: { 'mt/no-error-text-parsing': 'error', 'mt/router-invalidate-sync': 'error' },
+      rules: {
+        'mt/effect-load-cleanup': 'error',
+        'mt/no-error-text-parsing': 'error',
+        'mt/router-invalidate-sync': 'error',
+      },
     },
     {
       files: testFiles,

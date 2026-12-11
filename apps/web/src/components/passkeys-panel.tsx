@@ -5,6 +5,7 @@ import { FormError } from '~/components/form-error';
 import { LocalDateTime } from '~/components/local-date-time';
 import { Refusal } from '~/components/refusal';
 import { ConfirmDialog, RowActions } from '~/components/row-actions';
+import { SignInAgainDialog } from '~/components/sign-in-again-dialog';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { Field, FieldLabel } from '~/components/ui/field';
@@ -187,21 +188,13 @@ export function PasskeysPanel({ passkeys, onChanged, onSignInAgain, refusal }: P
         <p>Also delete it from your device or password manager, which keeps its copy.</p>
       </ConfirmDialog>
 
-      <FormDialog
+      <SignInAgainDialog
         open={stale}
         onClose={() => setStale(false)}
         title="Sign in again to add a passkey"
         description="Adding a passkey needs a sign-in from the last 24 hours. Sign in again and you will come back to this page."
-      >
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row-reverse">
-          <Button type="button" onClick={() => void onSignInAgain()}>
-            Sign in again
-          </Button>
-          <Button type="button" variant="outline" onClick={() => setStale(false)}>
-            Cancel
-          </Button>
-        </div>
-      </FormDialog>
+        onSignInAgain={onSignInAgain}
+      />
     </Card>
   );
 }

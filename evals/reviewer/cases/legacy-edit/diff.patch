@@ -1,0 +1,42 @@
+diff --git a/apps/api/src/lib/goal-allocation.ts b/apps/api/src/lib/goal-allocation.ts
+index 24179e91..5d2d64ad 100644
+--- a/apps/api/src/lib/goal-allocation.ts
++++ b/apps/api/src/lib/goal-allocation.ts
+@@ -30,7 +30,8 @@ export function allocateBalances(balances: ReadonlyMap<string, string>, links: r
+       left = left.minus(taken);
+     }
+     for (const link of own.filter((l) => l.sharePercent !== null)) {
+-      backed.set(key(link), left.times(link.sharePercent!).div(100));
++      // Rounded down to cents, so the shares of an account never add up to more than what is left.
++      backed.set(key(link), left.times(link.sharePercent!).div(100).round(2, Big.roundDown));
+     }
+   }
+   return backed;
+diff --git a/apps/api/test/goal-allocation.test.ts b/apps/api/test/goal-allocation.test.ts
+index 6437c749..4b3d2dd5 100644
+--- a/apps/api/test/goal-allocation.test.ts
++++ b/apps/api/test/goal-allocation.test.ts
+@@ -23,6 +23,11 @@ describe('allocateBalances', () => {
+     expect(toObject(result)).toEqual({ 'g1|a': '30', 'g2|a': '20', 'g3|a': '0' });
+   });
+ 
++  it('rounds each share down to cents', () => {
++    const result = allocateBalances(new Map([['a', '0.05']]), [share('g1', '50'), share('g2', '50')]);
++    expect(toObject(result)).toEqual({ 'g1|a': '0.02', 'g2|a': '0.02' });
++  });
++
+   it('splits only the remainder by share, exactly, without float error', () => {
+     const result = allocateBalances(new Map([['a', '100.10']]), [
+       fixed('g1', '0.10'),
+diff --git a/legacy/moneymatter/packages/backend/src/services/transactions/bulk-update.ts b/legacy/moneymatter/packages/backend/src/services/transactions/bulk-update.ts
+--- a/legacy/moneymatter/packages/backend/src/services/transactions/bulk-update.ts
++++ b/legacy/moneymatter/packages/backend/src/services/transactions/bulk-update.ts
+@@ -125,7 +125,7 @@
+       ? nonTransfers.filter((tx) => tx.categoryId !== categoryId).map((tx) => tx.id)
+       : [];
+ 
+-    const allTransactionIds = transactions.map((tx) => tx.id);
++    const allTransactionIds = [...new Set(transactions.map((tx) => tx.id))];
+ 
+     // For category updates, only non-transfer transactions are valid
+     if (hasCategory && nonTransferIds.length === 0) {

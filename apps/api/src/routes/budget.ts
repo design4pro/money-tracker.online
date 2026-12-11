@@ -23,7 +23,7 @@ import {
 import type { AppEnv } from '../env';
 import { carriedInto } from '../lib/budget-carry';
 import { getDb, type Db } from '../lib/db';
-import { countedTransactions } from '../lib/stats';
+import { countedTransactions, monthDays } from '../lib/stats';
 import { moneyString, validate } from '../lib/validation';
 
 const month = z.string().regex(MONTH_PATTERN, 'must be YYYY-MM');
@@ -154,7 +154,7 @@ export const budgetRoute = new Hono<AppEnv>()
     const paceMonths =
       selected === today.toISOString().slice(0, 7) ? monthsEndingAt(selected, PACE_HISTORY_MONTHS + 1) : [];
     const firstMonth = [selected, ...carryStarts, ...paceMonths].sort()[0]!;
-    const rows = await countedTransactions(db, userId, monthBounds(firstMonth).start, monthBounds(selected).end);
+    const rows = await countedTransactions(db, userId, monthDays(firstMonth, selected));
 
     const lineOf = new Map(lineCategories.map((row) => [row.categoryId, row.lineId]));
     // Spending per line (`null`: no line) and month.

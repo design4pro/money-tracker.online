@@ -11,3 +11,7 @@ Every wait on something outside our Workers (a third-party API, script, widget o
 A test that is not about the third party uses a local stand-in (`fakeTurnstile` in `apps/web/e2e/demo.spec.ts`). A test that reaches the real service gives each wait on it an explicit timeout, sized from CI trace timings with room to spare.
 
 CI repeats each changed web spec (`--repeat-each=5`), so a test that spends a product rate limit runs in the first repetition only (`real demo starts` in `demo.spec.ts`).
+
+## Loads in effects
+
+An effect that awaits a load and sets state ignores the answer after its cleanup: a stale flag or an `AbortController` (`recurring-suggestions.tsx`). Otherwise an out-of-date answer, for inputs that have since changed, overwrites the current one. Lint checks loads written inside the effect (`mt/effect-load-cleanup`); a loading function that the effect shares with event handlers is left to review, and shows only the answer to its latest call (`load` in `occurrences-dialog.tsx`).

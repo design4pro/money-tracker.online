@@ -16,6 +16,8 @@ const DEFAULT_ORDER = [
   'credit-utilization',
   'fire',
   'balance-trend',
+  'trackers',
+  'assets-liabilities',
 ];
 
 const VIEWPORTS = [
@@ -55,7 +57,7 @@ for (const viewport of VIEWPORTS) {
     }) => {
       expect(await shown(page)).toEqual(DEFAULT_ORDER);
       await open(page);
-      await expect(rowTitles(page)).toHaveCount(11);
+      await expect(rowTitles(page)).toHaveCount(13);
       for (const toggle of await sheet(page).getByRole('switch').all()) await expect(toggle).toBeChecked();
       await expect(sheet(page).getByRole('button', { name: 'Reset to default' })).toHaveCount(0);
     });
@@ -126,7 +128,7 @@ for (const viewport of VIEWPORTS) {
       await sheet(page).getByRole('button', { name: 'Move Balance trend up' }).click();
       await sheet(page).getByRole('button', { name: 'Save' }).click();
       await expect(sheet(page)).toBeHidden();
-      await expect.poll(async () => (await shown(page)).length).toBe(10);
+      await expect.poll(async () => (await shown(page)).length).toBe(12);
 
       await open(page);
       await sheet(page).getByRole('button', { name: 'Reset to default' }).click();
@@ -170,7 +172,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByText(/could not|error/i)).toHaveCount(0);
       await open(page);
       await expect(sheet(page).getByRole('switch', { name: 'Goals' })).not.toBeChecked();
-      await expect(rowTitles(page)).toHaveCount(11);
+      await expect(rowTitles(page)).toHaveCount(13);
     });
 
     test('"Choose categories" shows once on the dashboard and never inside the sheet', async ({ page }) => {

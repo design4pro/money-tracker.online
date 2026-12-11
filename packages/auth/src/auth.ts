@@ -7,11 +7,20 @@ import { schema, seedDefaultCategories } from '@mt/db';
 
 import { demo, demoGuard, type DemoHooks } from './demo';
 import type { EmailSender } from './email';
-import { renderPasskeyAdded, renderResetPassword, renderVerifyEmail, type RenderedEmail } from './emails/render';
+import {
+  renderPasskeyAdded,
+  renderPasswordChanged,
+  renderPasswordSet,
+  renderProviderConnected,
+  renderResetPassword,
+  renderVerifyEmail,
+  type RenderedEmail,
+} from './emails/render';
 import { resetMailLink, verificationMailLink } from './mail-links';
 import { passkeyAccountName } from './passkey-account-name';
 import { passkeyName } from './passkey-name';
 import { passkeyNotice } from './passkey-notice';
+import { signInMethods, type SignInEvent, type SocialProvider } from './sign-in-methods';
 import { truncateUserName, userName } from './user-name';
 
 export interface OAuthCredentials {
@@ -50,11 +59,13 @@ const LINK_LIFETIME_SECONDS = 60 * 60;
 /** The name a device shows for a passkey in its prompts and lists. */
 const PASSKEY_RP_NAME = 'money-tracker.online';
 
-/** The web app's page that lists the user's passkeys. */
+/** The web app's page that lists the ways to sign in to the account. */
 const SIGN_IN_SETTINGS_PATH = '/settings/sign-in';
 
 /** Mark shown in the mail header, served by the web app (`apps/web/public`). */
 const EMAIL_LOGO_PATH = '/brand/email-mark.png';
+
+const PROVIDER_NAMES = { google: 'Google', github: 'GitHub' } as const;
 
 /** What the sign-in screen may offer, derived from the same config that drives Better Auth. */
 export function authFeatures(config: Pick<AuthConfig, 'email' | 'google' | 'github'>) {
@@ -88,11 +99,34 @@ export function createAuth(config: AuthConfig) {
     expiresInMinutes: LINK_LIFETIME_SECONDS / 60,
   });
 
+  /** What every notice about the account's sign-in says besides the event. */
+  const noticeProps = () => ({ url: new URL(SIGN_IN_SETTINGS_PATH, config.baseURL).href, logoUrl });
+
+  const renderNotice = (event: SignInEvent) => {
+    const props = { at: new Date(), ...noticeProps() };
+    switch (event.type) {
+      case 'password-changed':
+        return renderPasswordChanged(props);
+      case 'password-set':
+        return renderPasswordSet(props);
+      case 'provider-connected':
+        return renderProviderConnected({ ...props, provider: PROVIDER_NAMES[event.provider] });
+    }
+  };
+
+  const socialProviders = {
+    ...(config.google && { google: config.google }),
+    ...(config.github && { github: config.github }),
+  };
+
   return betterAuth({
     database: drizzleAdapter(drizzle(config.db, { schema }), { provider: 'sqlite', schema }),
     secret: config.secret,
     baseURL: config.baseURL,
     trustedOrigins: config.trustedOrigins,
+    // Better Auth's session list answers with every session's token, which is all it takes to use one, so a script in
+    // the page could take over the user's other sessions. The app lists them through `/session/list` (`signInMethods`).
+    disabledPaths: ['/list-sessions'],
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: Boolean(email),
@@ -113,9 +147,18 @@ export function createAuth(config: AuthConfig) {
           deliver(user.email, renderVerifyEmail(linkProps(verificationMailLink(url)))),
       },
     }),
-    socialProviders: {
-      ...(config.google && { google: config.google }),
-      ...(config.github && { github: config.github }),
+    socialProviders,
+    // Better Auth's defaults, stated so that loosening one is deliberate. Connecting a provider takes an address that
+    // the provider reports as verified and that equals the user's (case aside): otherwise a stolen session could
+    // connect the thief's own account and keep access.
+    account: {
+      accountLinking: {
+        allowDifferentEmails: false,
+        // A trusted provider would link without having verified the address.
+        trustedProviders: [],
+        // `/unlink-account` is replaced by `signInMethods`, which keeps the last sign-in method whatever this says.
+        allowUnlinkingAll: false,
+      },
     },
     user: {
       // Written by the demo plugin only: `input: false` refuses it from sign-up and from update-user.
@@ -134,14 +177,16 @@ export function createAuth(config: AuthConfig) {
       }),
       passkeyAccountName(),
       passkeyName(),
+      signInMethods(config.db, new Set(Object.keys(socialProviders) as SocialProvider[]), (user, event) =>
+        deliver(user.email, renderNotice(event)),
+      ),
       passkeyNotice((user, added) =>
         deliver(
           user.email,
           renderPasskeyAdded({
             passkeyName: added.name,
             addedAt: added.createdAt,
-            url: new URL(SIGN_IN_SETTINGS_PATH, config.baseURL).href,
-            logoUrl,
+            ...noticeProps(),
           }),
         ),
       ),

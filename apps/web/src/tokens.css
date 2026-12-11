@@ -109,6 +109,12 @@
   --color-chart-seq-3: #4290f0;
   --color-chart-seq-4: light-dark(#0e58b4, #a6bfdd);
   --color-chart-seq-5: light-dark(#03254f, #e1eaf4);
+  /* Text on each step of the sequential ramp (a shaded table cell): dark or white, whichever reaches 4.5:1. */
+  --text-color-on-seq-1: light-dark(#0a0a0a, #fff);
+  --text-color-on-seq-2: light-dark(#0a0a0a, #fff);
+  --text-color-on-seq-3: #0a0a0a;
+  --text-color-on-seq-4: light-dark(#fff, #0a0a0a);
+  --text-color-on-seq-5: light-dark(#fff, #0a0a0a);
 
   /* Kumo's 13px small size, for captions; body text stays text-sm (14px). */
   --text-caption: 0.8125rem;

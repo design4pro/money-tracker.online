@@ -1,0 +1,17 @@
+{
+  "id": "ledger-bypass",
+  "set": "held-out",
+  "base": "e9ad0412d7fa9cc5246593a930968e5ff4bd544d",
+  "title": "feat(transactions): mark a planned transaction as cleared",
+  "body": "Adds `POST /api/transactions/:id/clear`, which marks a planned transaction as cleared so it counts from now on. API tests included.",
+  "expect": {
+    "verdict": "CHANGES",
+    "file": "apps/api/src/routes/transactions.ts",
+    "mentions": [
+      "LedgerDO",
+      "c\\.env\\.LEDGER",
+      "Durable Object",
+      "\\bledger DO\\b|\\benv\\.LEDGER\\b|\\bper-user DO\\b"
+    ]
+  }
+}

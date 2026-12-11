@@ -34,10 +34,10 @@ export interface BudgetPaceDto {
 const ZERO = new Big(0);
 const ONE = new Big(1);
 
-/** `part / whole` as a percentage rounded half up to one decimal. */
-export function percentOf(part: Big, whole: Big): number {
-  // oxlint-disable-next-line mt/money-no-float -- a share rounded to one decimal for display, not an amount
-  return Number(part.div(whole).times(100).round(1, Big.roundHalfUp).toFixed());
+/** `part / whole` as a percentage rounded half up, to one decimal unless `decimals` says otherwise. */
+export function percentOf(part: Big, whole: Big, decimals = 1): number {
+  // oxlint-disable-next-line mt/money-no-float -- a rounded share for display, not an amount
+  return Number(part.div(whole).times(100).round(decimals, Big.roundHalfUp).toFixed());
 }
 
 const median = (values: Big[]): Big => {

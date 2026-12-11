@@ -6,6 +6,7 @@ import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { authClient } from '~/lib/auth-client';
 import { isPasskeyCancel } from '~/lib/passkey';
+import { findProvider, noAnswerMessage } from '~/lib/providers';
 
 import { USER_NAME_MAX_LENGTH, type AuthFeaturesDto } from '@mt/shared';
 import { verificationURL } from '@mt/shared/app-paths';
@@ -16,6 +17,11 @@ type Mode = 'sign-in' | 'sign-up';
 const AUTOFILL_RENEW_MS = 4 * 60_000;
 
 const PASSKEY_FAILED = 'That passkey did not work. Try again, or sign in with your password.';
+
+/** What the login page says when an OAuth sign-in gave up waiting for its provider (`error=provider_timeout`). */
+export function providerTimeoutMessage(provider: string | undefined) {
+  return noAnswerMessage(findProvider(provider)?.name ?? 'The sign-in provider');
+}
 
 /**
  * What the login page says after a verification link. Better Auth appends `error` (TOKEN_EXPIRED, INVALID_TOKEN,

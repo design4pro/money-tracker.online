@@ -1,0 +1,29 @@
+diff --git a/apps/api/src/lib/category-spending.ts b/apps/api/src/lib/category-spending.ts
+index 8f7add75..d173a5c5 100644
+--- a/apps/api/src/lib/category-spending.ts
++++ b/apps/api/src/lib/category-spending.ts
+@@ -13,17 +13,16 @@ const monthOf = (time: Date) => time.toISOString().slice(0, 7);
+  * category widgets read their figures from here, so they agree.
+  */
+ export function netByCategory(rows: readonly CountedRow[]): Map<string | null, Big> {
+-  const net = new Map<string | null, Big>();
++  const sums = new Map<string | null, number>();
+   for (const row of rows) {
+     if (row.type === 'income' && row.categoryId === null) continue;
+-    const amount = new Big(row.refAmount);
+-    net.set(
+-      row.categoryId,
+-      (net.get(row.categoryId) ?? new Big(0)).plus(row.type === 'expense' ? amount : amount.times(-1)),
+-    );
++    const amount = Number(row.refAmount);
++    let sum = sums.get(row.categoryId) ?? 0;
++    sum += row.type === 'expense' ? amount : -amount;
++    sums.set(row.categoryId, sum);
+   }
+-  for (const [categoryId, amount] of net) if (amount.lt(0)) net.set(categoryId, new Big(0));
+-  return net;
++  // One Big per category at the end, instead of one per transaction.
++  return new Map([...sums].map(([categoryId, sum]) => [categoryId, new Big(Math.max(sum, 0).toFixed(2))]));
+ }
+ 
+ /** `netByCategory` for each of `months` (an entry for every month, in order); rows outside them are ignored. */

@@ -10,7 +10,8 @@
     "deploy:staging": "wrangler deploy --env staging",
     "seed:sample": "node scripts/seed-sample-data.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "measure:analytics": "vitest run --config vitest.measure.config.ts"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.7.0",

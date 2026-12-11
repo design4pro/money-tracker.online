@@ -25,6 +25,37 @@ billing and UI rewrite) are recorded in the git history of this repository.
 
 ## Ported rules
 
+The report range buckets (`packages/shared/src/report-range.ts`: ISO weeks, bucket keys and labels, first and last
+bucket clamped to the range) follow MoneyMatter's stats reports.
+
+The money flow builder (`packages/shared/src/money-flow.ts`: root categories, the rest of a side and anything under
+1 % of it folded into Other, a single leftover kept as it is, a shortfall shown as coming from savings) follows
+`packages/frontend/src/pages/analytics/subpages/cash-flow/utils/build-money-flow.ts`.
+
+The pivot report rows (`apps/api/src/lib/pivot.ts`: category rows rolled up to their root, subcategory rows as a
+parent per root with its children, split shares on category rows and whole transactions on payee and tag rows, a
+transaction counted under each of its tags, residual rows, empty rows left out, largest total first) follow
+`packages/backend/src/services/stats/get-pivot/`.
+
+The pivot table's views (`apps/web/src/lib/pivot-report.ts`: sorting with subcategories kept under their parent, a
+heatmap measured against the largest top-level row of each column, the change against the previous column) follow
+`packages/frontend/src/pages/analytics/subpages/pivot-report/composables/pivot-derivations.ts`.
+
+The Analytics range presets (`apps/web/src/lib/report-range.ts`: last 3, 6 and 12 months as whole months ending with
+the current one, this year to today, the previous year, all time from the first day with figures) follow
+`packages/frontend/src/pages/analytics/subpages/cash-flow/components/period-selector.vue`.
+
+The order of the dashboard Trackers widget's rows (`apps/web/src/lib/tracker-status.ts`) follows
+`packages/frontend/src/components/widgets/trackers-widget/tracker-rows.ts`.
+
+The split of net worth into assets and liabilities (`apps/api/src/lib/net-worth.ts`), where a loan account is always a
+liability and any other account only while it is below zero, follows
+`packages/shared/src/types/stats/net-worth.ts`.
+
+The dashboard Assets and liabilities widget (`apps/web/src/lib/assets-liabilities.ts`: each side's parts listed largest
+first, only those above zero, with their share of the side) follows
+`packages/frontend/src/components/widgets/assets-liabilities-widget/helpers.ts`.
+
 `packages/shared/src/recurring-candidates.ts` ports the rules of MoneyMatter's subscription candidate detection
 (`services/subscriptions/detect-candidates.ts` and `detect-candidates-utils.ts`): note normalisation, grouping, the
 amount and interval spread limits, the confidence score, the fixed-day and median-gap cadences and the fuzzy name

@@ -30,6 +30,12 @@ The sum of the own funds of the accounts counted in statistics, each at its bala
 be higher than its share of the net worth.
 _Avoid_: Total balance
 
+**Assets** / **Liabilities**:
+The two sides of net worth on a day. A loan account is always a liability; any other account counted in statistics is
+a liability when its own funds are below 0 that day and an asset otherwise. Assets plus liabilities, which are negative
+when money is owed, make up net worth.
+_Avoid_: Debt (for liabilities as a whole)
+
 **Ledger**:
 Everything that makes up a user's balances: their accounts and transactions, kept consistent as one whole.
 
@@ -322,6 +328,26 @@ The income, expense and net worth figures the app reports, in the base currency:
 transfers and not excluded from statistics, on accounts that are not excluded from statistics.
 _Avoid_: Stats (in user-facing text), analytics (for the figures themselves)
 
+**Report range**:
+The days an analytics report covers, in UTC, both ends included, grouped by day, week (ISO, from Monday), month,
+quarter or year.
+_Avoid_: Period
+
+**Previous range**:
+The range a report compares with: the same number of whole months immediately before when the report range is whole
+months, otherwise the same number of days immediately before.
+
+**Savings rate**:
+Net (income minus expenses from statistics) as a share of income over a report range; none when there is no income.
+
+**Money flow**:
+Where a report range's income went: from income sources through spending categories to what was saved, or from savings
+when spending was larger. Refunds reduce their category's spending.
+
+**Pivot report**:
+A table of income or expenses from statistics by category, subcategory, payee or tag (rows) and by week, month,
+quarter or year (columns).
+
 **List summary**:
 The count, income, expense, net and transfers of the transactions a list shows, or of the rows ticked in it, in the
 base currency. It describes the list, so planned and excluded transactions count when the list shows them; a transfer
@@ -329,7 +355,7 @@ counts once, as a transfer.
 _Avoid_: Statistics, totals
 
 **Net spending**:
-A category's expenses less its refunds in a month, in the base currency, never below 0. A child category's net spending counts in its parent only on the watchlist; Analytics and the Expenses structure keep one figure per assigned category.
+A category's expenses less its refunds in a month, in the base currency, never below 0. A child category's net spending counts in its parent only on the watchlist and in the pivot report; Analytics and the Expenses structure keep one figure per assigned category. The pivot report's payee and tag figures also net each category apart before adding them up.
 _Avoid_: Spending (when refunds matter), expenses
 
 **Watched categories**:
@@ -442,9 +468,16 @@ the user deletes it there.
 _Avoid_: Security key (one kind of device that can hold a passkey), WebAuthn credential (in user-facing text)
 
 **Recent sign-in**:
-A sign-in within the last 24 hours. Adding a passkey needs one; a user whose sign-in is older signs in again first.
+A sign-in within the last 24 hours. Adding a passkey, setting a password and disconnecting Google or GitHub need one;
+a user whose sign-in is older signs in again first.
 Staying signed in does not make a sign-in recent.
 _Avoid_: Fresh session (in user-facing text), re-authentication
+
+**Session**:
+One browser or device where a user is signed in. It ends when the user signs out, when it expires, or when the user
+signs it out from Settings > Sign-in. Changing the password ends every other session, and resetting it ends every
+session.
+_Avoid_: Login (as a noun), device (a device can hold several sessions)
 
 ## Demo
 

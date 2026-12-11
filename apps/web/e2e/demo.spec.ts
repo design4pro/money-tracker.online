@@ -100,6 +100,14 @@ async function fakeRuns(page: Page): Promise<number> {
   return (await fakeState(page)).evaluate((fake) => fake?.runs ?? 0);
 }
 
+/**
+ * Waits for the first run of the stand-in widget after `page.goto('/demo')`. It runs once the page has hydrated and
+ * loaded its route chunk, which on a CI runner under `vite dev` takes about 4 s, so the wait gets WIDGET_TIMEOUT.
+ */
+async function expectFirstFakeRun(page: Page): Promise<void> {
+  await expect.poll(() => fakeRuns(page), { timeout: WIDGET_TIMEOUT }).toBe(1);
+}
+
 /** Runs axe against WCAG 2.2 AA (contrast included) and expects no violations. */
 async function expectNoViolations(page: Page, label: string): Promise<void> {
   await page.evaluate(() =>
@@ -184,6 +192,11 @@ test.describe('real demo starts', () => {
     await gotoHydrated(page, '/settings/sign-in');
     await expect(page.getByRole('button', { name: 'Add passkey' })).toBeDisabled();
     await expect(page.getByText('Adding a passkey is not available in the demo.')).toBeVisible();
+    // A demo has no password, so the section offers to set one.
+    await expect(page.getByLabel('New password', { exact: true })).toBeDisabled();
+    await expect(page.getByLabel('Confirm new password')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Set password' })).toBeDisabled();
+    await expect(page.getByText('Setting a password is not available in the demo.')).toBeVisible();
 
     const cookies = await page.context().cookies();
     expect(await stillSignedIn(browser, cookies)).toBe(true);
@@ -313,7 +326,7 @@ test('/demo gives up on a security check that stays silent, and "Try again" runs
   const tokens = await refuseStarts(page, 503, 'demo_capacity');
   await fakeTurnstile(page, 'silence');
   await page.goto('/demo');
-  await expect.poll(() => fakeRuns(page)).toBe(1);
+  await expectFirstFakeRun(page);
 
   await page.clock.fastForward('00:31');
 
@@ -365,7 +378,7 @@ test('/demo waits for as long as the visitor takes to solve a challenge', async 
   const tokens = await refuseStarts(page, 503, 'demo_capacity');
   await fakeTurnstile(page, 'interaction');
   await page.goto('/demo');
-  await expect.poll(() => fakeRuns(page)).toBe(1);
+  await expectFirstFakeRun(page);
 
   await page.clock.fastForward('05:00');
   await (
@@ -384,7 +397,7 @@ test('/demo gives up on a challenge that closes and gives no answer', async ({ p
   const tokens = await refuseStarts(page, 503, 'demo_capacity');
   await fakeTurnstile(page, 'interaction');
   await page.goto('/demo');
-  await expect.poll(() => fakeRuns(page)).toBe(1);
+  await expectFirstFakeRun(page);
 
   await page.clock.fastForward('05:00');
   await (await fakeState(page)).evaluate((fake) => fake?.options['after-interactive-callback']());
