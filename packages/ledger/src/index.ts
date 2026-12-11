@@ -8,7 +8,7 @@ export {
   usersWithExpiredTrash,
   type BulkResult,
 } from './bulk';
-export { dissolveUndersizedGroups } from './groups';
+export { dissolveUndersizedGroups, MAX_GROUP_SIZE } from './groups';
 export {
   runAutomations,
   type AutomationPause,

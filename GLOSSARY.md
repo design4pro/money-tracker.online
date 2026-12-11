@@ -121,6 +121,8 @@ _Avoid_: Preset, shortcut
 **Transaction group**:
 A named set of transactions that belong together (a trip, a renovation), with an optional note. A transaction is in at
 most one group, and a group holds 2 to 500 transactions. Adding or removing one leg of a transfer moves both legs.
+Linking two transactions into a transfer puts them in the same place: if one is in a group the other joins it (unless
+the group is full), and if they are in different groups both leave them.
 A group changes no amount, balance or statistic and stores no money; its net is the list summary of its members that
 are not in the trash. Deleting a group never deletes its transactions. Trashed members stay in the group and come
 back on restore; a permanent delete takes the transaction out, and a group left with fewer than 2 transactions is

@@ -6,7 +6,7 @@ import { positiveAmount, signedAmount, utcDay, type TransactionType } from './am
 import { rebuildBalances } from './balances';
 import { casBalances, ledgerStats, readAccount, withCasPair, withCasSet } from './cas';
 import { ConcurrencyError, ConflictError, NotFoundError, ValidationError } from './errors';
-import { dissolveUndersizedGroups } from './groups';
+import { dissolveUndersizedGroups, regroupLinkedLegs } from './groups';
 
 const MAX_ATTEMPTS = 50;
 
@@ -581,10 +581,11 @@ async function readLinkRows(
 }
 
 /**
- * Makes an existing expense and an existing income the source and target legs of one new transfer. Both rows keep
- * everything they carry; only the income leg's ref amount changes, to the expense amount priced at the income's own
- * day (the transfer rule a base currency change applies), and the income account's base-currency balance moves by
- * the difference. Without a rate for that day the income keeps its ref amount. Answers the new transfer id.
+ * Makes an existing expense and an existing income the source and target legs of one new transfer, and moves their
+ * group membership with it (see `regroupLinkedLegs`). Both rows keep everything else they carry; only the income
+ * leg's ref amount changes, to the expense amount priced at the income's own day (the transfer rule a base currency
+ * change applies), and the income account's base-currency balance moves by the difference. Without a rate for that
+ * day the income keeps its ref amount. Answers the new transfer id.
  */
 export async function linkTransfer(db: D1Database, input: LinkTransferInput): Promise<{ transferId: string }> {
   const transferId = crypto.randomUUID().replaceAll('-', '');
@@ -629,7 +630,11 @@ export async function linkTransfer(db: D1Database, input: LinkTransferInput): Pr
                      OR (id = ? AND account_id = ? AND type = ? AND amount = ? AND ref_amount = ?))) = 2`,
           params: [input.userId, ...asRead(expense), ...asRead(income)],
         },
-        followUps: [markAsLeg(expense.id, null), markAsLeg(income.id, refAmount)],
+        followUps: [
+          markAsLeg(expense.id, null),
+          markAsLeg(income.id, refAmount),
+          ...regroupLinkedLegs(db, { ...input, transferId }),
+        ],
       };
     },
   });
