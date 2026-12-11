@@ -77,7 +77,7 @@ leg, into the two legs of one transfer. Their amounts, currencies and dates may 
 _Avoid_: Merge, pair (as a verb)
 
 **Transfer suggestion**:
-A transaction the app offers as the other leg of a transfer with a given one: the two can be linked (an expense and an
+A transaction the app recommends as the other leg of a transfer with a given one: the two can be linked (an expense and an
 income) and are close, with base-currency amounts within 10% and dates within 14 days of each other. A suggestion links
 nothing until the user does.
 _Avoid_: Match (alone), guess

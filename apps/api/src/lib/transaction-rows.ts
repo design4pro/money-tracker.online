@@ -3,10 +3,7 @@ import { getTableColumns, inArray, sql } from 'drizzle-orm';
 import { schema } from '@mt/db';
 
 import type { Db } from './db';
-import { splitsByTransaction } from './splits';
-
-/** Keeps the `IN (...)` list within D1's bound-parameter limit. */
-const CHUNK = 100;
+import { CHUNK, splitsByTransaction } from './splits';
 
 const t = schema.transactions;
 

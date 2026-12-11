@@ -349,7 +349,7 @@ export const transactionsRoute = new Hono<AppEnv>()
     ]);
     return c.json({ expense, income });
   })
-  /** Up to 7 transactions that could be the other leg of a transfer with `transactionId`, best first. Reads only. */
+  /** The transfer suggestions for one transaction: the likely other legs of a transfer with it, best first. Reads only. */
   .get('/transfers/recommendations', validate('query', recommendationsQuery), async (c) => {
     const { transactionId } = c.req.valid('query');
     return c.json(await recommendTransferLegs(getDb(c.env.DB), c.get('userId'), transactionId));
