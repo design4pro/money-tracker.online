@@ -84,7 +84,7 @@ export function RefundsSection({
       <FormError message={removeError} />
       {!links ? (
         !loadError && (
-          <div role="status">
+          <div aria-busy="true">
             <span className="sr-only">Loading refunds…</span>
             <Skeleton className="h-14" />
           </div>
@@ -125,7 +125,8 @@ export function RefundsSection({
           })}
         </ul>
       )}
-      <p role="status" className="sr-only">
+      {/* A live region without the status role, which in this dialog names the split's running total. */}
+      <p aria-live="polite" className="sr-only">
         {status}
       </p>
       <Button
