@@ -130,8 +130,8 @@ describe('GET /session/list', () => {
 });
 
 describe('POST /revoke-other-sessions', () => {
-  // The endpoint deletes the rows directly: a session delete hook would not run, and a copy of a session kept in
-  // secondary storage or in the cookie cache would keep working.
+  // This endpoint and `/session/list` use the session table directly: a session delete hook would not run, and a
+  // session kept in secondary storage or in the cookie cache would be missed.
   it('has no session delete hooks, secondary storage or cookie cache to bypass', async () => {
     const auth = createAuth({
       db: env.DB,
