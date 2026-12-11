@@ -1,26 +1,32 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 
 import type { HealthResponse } from '@mt/shared';
 
 import type { AppEnv } from './env';
 import { errorHandler } from './lib/errors';
+import { handleOAuthCallback } from './lib/oauth-callback';
 import { authFeaturesFor, authFor, requireSession, trustedOrigins } from './middleware/auth';
 import { accountDataRoute } from './routes/account-data';
 import { accountsRoute } from './routes/accounts';
 import { analyticsRoute } from './routes/analytics';
 import { balanceHistoryRoute } from './routes/balance-history';
 import { budgetRoute } from './routes/budget';
+import { cashFlowRoute } from './routes/cash-flow';
 import { categoriesRoute } from './routes/categories';
 import { currenciesRoute } from './routes/currencies';
 import { demoRoute } from './routes/demo';
 import { devSeedRoute } from './routes/dev-seed';
+import { earliestDateRoute } from './routes/earliest-date';
 import { fireRoute } from './routes/fire';
 import { goalsRoute } from './routes/goals';
 import { groupsRoute } from './routes/groups';
 import { importExportRoute } from './routes/import-export';
+import { moneyFlowRoute } from './routes/money-flow';
+import { netWorthHistoryRoute } from './routes/net-worth-history';
 import { occurrencesRoute } from './routes/occurrences';
 import { payeesRoute } from './routes/payees';
+import { pivotRoute } from './routes/pivot';
 import { preferencesRoute } from './routes/preferences';
 import { ratesRoute } from './routes/rates';
 import { recurringRoute } from './routes/recurring';
@@ -47,10 +53,10 @@ app.use('/api/*', (c, next) =>
   cors({ origin: trustedOrigins(c.env), credentials: true, allowHeaders: ['content-type'] })(c, next),
 );
 
-// Better Auth owns everything under /api/auth.
-app.on(['GET', 'POST'], '/api/auth/*', (c) =>
-  authFor(c.env, (promise) => c.executionCtx.waitUntil(promise)).handler(c.req.raw),
-);
+// Better Auth owns everything under /api/auth. A callback waits on Google or GitHub, so it has a deadline.
+const requestAuth = (c: Context<AppEnv>) => authFor(c.env, (promise) => c.executionCtx.waitUntil(promise));
+app.on(['GET', 'POST'], '/api/auth/callback/*', (c) => handleOAuthCallback(c.req.raw, requestAuth(c), c.env.BASE_URL));
+app.on(['GET', 'POST'], '/api/auth/*', (c) => requestAuth(c).handler(c.req.raw));
 // Public: the sign-in screen needs it before there is a session.
 app.get('/api/auth-features', (c) => c.json(authFeaturesFor(c.env)));
 // Public: one click starts a demo account, so there is no session to require.
@@ -77,8 +83,13 @@ api.route('/', goalsRoute);
 api.route('/', recurringRoute);
 api.route('/', occurrencesRoute);
 api.route('/', analyticsRoute);
+api.route('/', cashFlowRoute);
+api.route('/', pivotRoute);
+api.route('/', earliestDateRoute);
+api.route('/', moneyFlowRoute);
 api.route('/', spendingByCategoryRoute);
 api.route('/', balanceHistoryRoute);
+api.route('/', netWorthHistoryRoute);
 api.route('/', fireRoute);
 api.route('/', importExportRoute);
 api.route('/', accountDataRoute);

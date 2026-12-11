@@ -2,7 +2,15 @@ import { render } from '@react-email/render';
 import type { ReactElement } from 'react';
 
 import type { ActionEmailProps } from './action-email';
+import type { SecurityNoticeProps } from './security-notice';
 import { PasskeyAdded, passkeyAddedSubject, type PasskeyAddedProps } from './templates/passkey-added';
+import { PasswordChanged, passwordChangedSubject } from './templates/password-changed';
+import { PasswordSet, passwordSetSubject } from './templates/password-set';
+import {
+  ProviderConnected,
+  providerConnectedSubject,
+  type ProviderConnectedProps,
+} from './templates/provider-connected';
 import { ResetPassword, resetPasswordSubject } from './templates/reset-password';
 import { VerifyEmail, verifyEmailSubject } from './templates/verify-email';
 
@@ -35,3 +43,12 @@ export const renderResetPassword = (props: ActionEmailProps) =>
 
 export const renderPasskeyAdded = (props: PasskeyAddedProps) =>
   renderEmail(passkeyAddedSubject, <PasskeyAdded {...props} />);
+
+export const renderPasswordChanged = (props: SecurityNoticeProps) =>
+  renderEmail(passwordChangedSubject, <PasswordChanged {...props} />);
+
+export const renderPasswordSet = (props: SecurityNoticeProps) =>
+  renderEmail(passwordSetSubject, <PasswordSet {...props} />);
+
+export const renderProviderConnected = (props: ProviderConnectedProps) =>
+  renderEmail(providerConnectedSubject(props.provider), <ProviderConnected {...props} />);

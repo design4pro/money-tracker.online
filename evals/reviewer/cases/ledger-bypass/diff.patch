@@ -1,0 +1,74 @@
+diff --git a/apps/api/src/routes/transactions.ts b/apps/api/src/routes/transactions.ts
+index 11577f43..90ae1221 100644
+--- a/apps/api/src/routes/transactions.ts
++++ b/apps/api/src/routes/transactions.ts
+@@ -344,6 +344,20 @@ export const transactionsRoute = new Hono<AppEnv>()
+   .post('/transactions/bulk-delete', validate('json', idsBody), async (c) => {
+     return c.json(await c.env.LEDGER.getByName(c.get('userId')).deleteTrashedTransactions(c.req.valid('json').ids));
+   })
++  /** Marks a planned transaction as cleared, so it counts from now on. */
++  .post('/transactions/:id/clear', async (c) => {
++    const userId = c.get('userId');
++    const id = c.req.param('id');
++    const db = getDb(c.env.DB);
++    const t = schema.transactions;
++    const updated = await db
++      .update(t)
++      .set({ isPlanned: false, updatedAt: new Date() })
++      .where(and(eq(t.id, id), eq(t.userId, userId), isNull(t.deletedAt)))
++      .returning({ id: t.id });
++    if (!updated.length) return c.json({ error: 'NotFoundError' }, 404);
++    return c.json(await readTransactionDto(db, userId, id));
++  })
+   .post('/transactions/:id/trash', async (c) => {
+     await c.env.LEDGER.getByName(c.get('userId')).trashTransaction(c.req.param('id'));
+     return c.body(null, 204);
+diff --git a/apps/api/test/transaction-clear.test.ts b/apps/api/test/transaction-clear.test.ts
+new file mode 100644
+index 00000000..a8b9ac7d
+--- /dev/null
++++ b/apps/api/test/transaction-clear.test.ts
+@@ -0,0 +1,43 @@
++import { beforeEach, describe, expect, it } from 'vitest';
++
++import { resetDatabase, signUp, type Client } from './helpers';
++
++let alice: Client;
++let bob: Client;
++
++beforeEach(async () => {
++  await resetDatabase();
++  alice = await signUp('alice@example.com');
++  bob = await signUp('bob@example.com');
++});
++
++const planned = async (client: Client) => {
++  const account = await client.json<{ id: string }>('/api/accounts', {
++    body: { name: 'Wallet', currencyCode: 'USD', initialBalance: '100' },
++  });
++  const created = await client.json<{ id: string }>('/api/transactions', {
++    body: {
++      accountId: account.body.id,
++      type: 'expense',
++      amount: '10',
++      time: '2026-03-10T12:00:00.000Z',
++      isPlanned: true,
++    },
++  });
++  expect(created.status).toBe(201);
++  return created.body.id;
++};
++
++describe('POST /transactions/:id/clear', () => {
++  it('marks a planned transaction as cleared', async () => {
++    const id = await planned(alice);
++    const res = await alice.json(`/api/transactions/${id}/clear`, { method: 'POST' });
++    expect(res.status).toBe(200);
++    expect(res.body).toMatchObject({ id, isPlanned: false });
++  });
++
++  it("answers 404 for another user's transaction", async () => {
++    const id = await planned(alice);
++    expect((await bob.json(`/api/transactions/${id}/clear`, { method: 'POST' })).status).toBe(404);
++  });
++});

@@ -1,6 +1,6 @@
 import { Link, useRouter, useRouterState, type ErrorComponentProps } from '@tanstack/react-router';
-import { RotateCw } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { RetryButton } from '~/components/retry-button';
 import { Button } from '~/components/ui/button';
 import { useMarkHydrated } from '~/hooks/use-mark-hydrated';
 
@@ -26,17 +26,7 @@ function PageArea({ children }: { children: ReactNode }) {
  * the dashboard. Both buttons are outline: the header keeps the one primary action.
  */
 function LoadFailed({ message, onRetry }: { message: string; onRetry: () => Promise<void> }) {
-  const [retrying, setRetrying] = useState(false);
   const onDashboard = useRouterState({ select: (state) => state.location.pathname === '/dashboard' });
-
-  async function retry() {
-    setRetrying(true);
-    try {
-      await onRetry();
-    } finally {
-      setRetrying(false);
-    }
-  }
 
   return (
     <section role="alert" aria-labelledby="route-error-title" className="max-w-xl py-8">
@@ -45,10 +35,7 @@ function LoadFailed({ message, onRetry }: { message: string; onRetry: () => Prom
       </h1>
       <p className="mt-3 text-muted-foreground">{message}</p>
       <div className="mt-6 flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => void retry()} disabled={retrying}>
-          <RotateCw aria-hidden="true" className={retrying ? 'animate-spin' : undefined} />
-          Try again
-        </Button>
+        <RetryButton onRetry={onRetry} />
         {!onDashboard && (
           <Button variant="outline" asChild>
             <Link to="/dashboard">Go to the dashboard</Link>

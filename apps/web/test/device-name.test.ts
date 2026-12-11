@@ -19,4 +19,8 @@ describe('deviceName', () => {
   ])('is "%s"', (name, userAgent) => {
     expect(deviceName(userAgent)).toBe(name);
   });
+
+  it('answers with the given name for a browser it cannot tell', () => {
+    expect(deviceName('curl/8.0', 'Unknown device')).toBe('Unknown device');
+  });
 });

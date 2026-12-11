@@ -13,7 +13,7 @@ const FIGURE = /[A-Z]{3}\s\d/;
  * Gives the signed-in user a base currency, a USD account (General) with 1,000, a 40 expense and a 300 income for
  * today, a budget line for the expense's category with 30 assigned this month (overspent) and a goal of 2,000 backed
  * by the whole account (63%). A credit card with a 100,000 limit holds a 123,456.78 Housing expense (over its limit),
- * so the spending legend has an amount wider than its "••••". Two more goals: one past its target date with no
+ * so the spending table has an amount wider than its "••••". Two more goals: one past its target date with no
  * accounts, and one already reached before its target date. The card had a 10 income on the 1st of last month, so the
  * dashboard compares the month with the one before. Two monthly rules on the Wallet: one 3 days overdue, one due in 10
  * days. The data goes in through the API, since the screens that create it have their own specs.
@@ -210,15 +210,21 @@ test.describe('on a desktop', () => {
       await context.addCookies(auth);
     });
 
-    test('the chart tooltip is masked, and the fields stay usable', async ({ page }) => {
+    test('the chart tooltips are masked, and the fields stay usable', async ({ page }) => {
       await gotoHydrated(page, '/analytics');
       await page.getByRole('button', { name: 'Hide amounts' }).click();
 
       // The expense bar: next to the seeded 123,456.78 the income bar is under a pixel tall.
-      await page.locator('.recharts-bar-rectangle').last().hover();
-      const tooltip = page.locator('.recharts-tooltip-wrapper');
+      const cashFlow = page.getByRole('img', { name: 'Income and expenses by month chart' });
+      await cashFlow.locator('.recharts-bar-rectangle').last().hover();
+      const tooltip = cashFlow.locator('.recharts-tooltip-wrapper');
       await expect(tooltip).toContainText('Income');
       await expectMasked(tooltip);
+      // The total's node, the tallest of the money flow: the seeded spending exceeds the income, so no "Saved" node
+      // shares its colour.
+      const moneyFlow = page.getByRole('img', { name: 'Money flow chart' });
+      await moneyFlow.locator('.recharts-sankey-node[fill="var(--color-chart-income)"]').hover();
+      await expectMasked(moneyFlow.locator('.recharts-tooltip-wrapper'));
       await expectMasked(page.locator('#main'));
 
       // On Budget the "Assigned" field gives way to the masked amount.
@@ -235,7 +241,7 @@ test.describe('on a desktop', () => {
     test('the dashboard widgets, figures and tables stay in place when amounts are hidden', async ({ page }) => {
       const main = page.locator('#main');
       // The box of every widget, headline, figure, meter and Recurring badge slot, then the left edge and width of every
-      // table cell and every part of a legend row, rounded to whole pixels.
+      // table cell, rounded to whole pixels.
       const cells = () =>
         main.evaluate((root) => {
           const round = (rect: DOMRect) => [rect.x, rect.y, rect.width, rect.height].map(Math.round);
@@ -251,8 +257,8 @@ test.describe('on a desktop', () => {
               ].join(', '),
             ),
           ].map((element) => round(element.getBoundingClientRect()));
-          const lists = [...root.querySelectorAll('table, ul[aria-label="Spending structure"]')].map((list) =>
-            [...list.querySelectorAll('th, td, li > *')]
+          const lists = [...root.querySelectorAll('table')].map((list) =>
+            [...list.querySelectorAll('th, td')]
               // The sparklines' lists for screen readers hold amounts too, but take no room on the page.
               .filter((cell) => !cell.closest('.sr-only'))
               .map((cell) => cell.getBoundingClientRect())
@@ -295,12 +301,12 @@ test.describe('on a desktop', () => {
       await toggle('Hide amounts');
       expect(await cells(), 'wide').toEqual(wide);
 
-      // On Analytics, from an 80rem card the spending legend and table sit side by side.
+      // On Analytics, on a wide screen the spending ring and table sit side by side.
       await page.setViewportSize({ width: 1920, height: 900 });
       await gotoHydrated(page, '/analytics');
-      const legend = await main.getByRole('list', { name: 'Spending structure' }).boundingBox();
+      const ring = await main.getByRole('img', { name: 'Spending structure chart' }).boundingBox();
       const table = await main.getByRole('table', { name: 'Spending by category' }).boundingBox();
-      expect(legend!.x + legend!.width, 'legend beside the table').toBeLessThan(table!.x);
+      expect(ring!.x + ring!.width, 'ring beside the table').toBeLessThan(table!.x);
       const analytics = await cells();
       await toggle('Show amounts');
       expect(await cells(), 'analytics').toEqual(analytics);
@@ -558,9 +564,9 @@ test.describe('with 11-digit amounts', () => {
   // One surface per test, at the narrowest phone and a wide screen.
   const SURFACES: { name: string; path: string; region: (page: Page) => Locator }[] = [
     {
-      name: 'the spending legend',
+      name: 'the expenses structure',
       path: '/analytics',
-      region: (page) => page.getByRole('list', { name: 'Spending structure' }),
+      region: (page) => page.getByRole('region', { name: 'Expenses structure' }),
     },
     { name: 'analytics', path: '/analytics', region: (page) => page.locator('#main') },
     { name: 'the accounts page', path: '/accounts', region: (page) => page.locator('#main') },

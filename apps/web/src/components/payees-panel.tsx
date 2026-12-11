@@ -158,7 +158,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
         confirmLabel={confirming?.ignore ? 'Delete and ignore' : 'Delete payee'}
         pending={pending}
         error={confirming ? error : null}
-        fallbackFocus={status}
+        returnFocus={status}
         onCancel={() => {
           setConfirming(null);
           setError(null);

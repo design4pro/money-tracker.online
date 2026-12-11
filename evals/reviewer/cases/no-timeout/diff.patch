@@ -1,0 +1,61 @@
+diff --git a/apps/api/src/lib/frankfurter.ts b/apps/api/src/lib/frankfurter.ts
+index 2df66ffd..300dc055 100644
+--- a/apps/api/src/lib/frankfurter.ts
++++ b/apps/api/src/lib/frankfurter.ts
+@@ -2,6 +2,7 @@ import { PIVOT_CODE, type RateInput } from './rates';
+ 
+ /** Frankfurter republishes the European Central Bank's daily reference rates; no API key is needed. */
+ export const FRANKFURTER_URL = 'https://api.frankfurter.dev/v1/latest?base=EUR';
++const historicalUrl = (date: string) => `https://api.frankfurter.dev/v1/${date}?base=EUR`;
+ export const PROVIDER = 'frankfurter';
+ 
+ interface FrankfurterResponse {
+@@ -15,11 +16,22 @@ interface FrankfurterResponse {
+  * Rates arrive as JSON numbers; ECB publishes at most 5 significant digits, so the shortest decimal form of the
+  * double is the published value and no digit is invented.
+  */
+-export async function fetchLatestRates(
++export function fetchLatestRates(known: ReadonlySet<string>, fetcher: typeof fetch = fetch): Promise<RateInput[]> {
++  return fetchRates(FRANKFURTER_URL, known, fetcher);
++}
++
++/** Like `fetchLatestRates` for a past day (`YYYY-MM-DD`); a day without a publication gives the one before it. */
++export function fetchRatesOn(
++  date: string,
+   known: ReadonlySet<string>,
+   fetcher: typeof fetch = fetch,
+ ): Promise<RateInput[]> {
+-  const res = await fetcher(FRANKFURTER_URL);
++  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('date must be YYYY-MM-DD');
++  return fetchRates(historicalUrl(date), known, fetcher);
++}
++
++async function fetchRates(url: string, known: ReadonlySet<string>, fetcher: typeof fetch): Promise<RateInput[]> {
++  const res = await fetcher(url);
+   if (!res.ok) throw new Error(`frankfurter answered ${res.status}`);
+   const body = (await res.json()) as FrankfurterResponse;
+   if (body.base !== PIVOT_CODE || !/^\d{4}-\d{2}-\d{2}$/.test(body.date))
+diff --git a/apps/api/test/frankfurter-history.test.ts b/apps/api/test/frankfurter-history.test.ts
+new file mode 100644
+index 00000000..a378b880
+--- /dev/null
++++ b/apps/api/test/frankfurter-history.test.ts
+@@ -0,0 +1,18 @@
++import { describe, expect, it } from 'vitest';
++
++import { fetchRatesOn } from '../src/lib/frankfurter';
++
++describe('fetchRatesOn', () => {
++  it('reads the rates of the asked day and keeps the known currencies', async () => {
++    const urls: string[] = [];
++    const fetcher = (async (url: string) => {
++      urls.push(url);
++      return Response.json({ base: 'EUR', date: '2026-01-09', rates: { USD: 1.25, XYZ: 2 } });
++    }) as unknown as typeof fetch;
++
++    expect(await fetchRatesOn('2026-01-10', new Set(['USD']), fetcher)).toEqual([
++      { baseCode: 'EUR', quoteCode: 'USD', date: '2026-01-09', rate: '1.25' },
++    ]);
++    expect(urls).toEqual(['https://api.frankfurter.dev/v1/2026-01-10?base=EUR']);
++  });
++});

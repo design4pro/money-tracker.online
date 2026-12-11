@@ -1,0 +1,106 @@
+diff --git a/apps/api/src/routes/tags.ts b/apps/api/src/routes/tags.ts
+index 0605c037..dc789d2c 100644
+--- a/apps/api/src/routes/tags.ts
++++ b/apps/api/src/routes/tags.ts
+@@ -13,7 +13,12 @@ import { validate } from '../lib/validation';
+ const MAX_TAGS_PER_TRANSACTION = 20;
+ 
+ const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #rrggbb color');
+-const createBody = z.object({ name: z.string().trim().min(1).max(100), color: color.optional() });
++const icon = z.string().trim().min(1).max(8).nullable();
++const createBody = z.object({
++  name: z.string().trim().min(1).max(100),
++  color: color.optional(),
++  icon: icon.optional(),
++});
+ const patchBody = createBody.partial().refine((b) => Object.keys(b).length > 0, { message: 'nothing to update' });
+ const setTagsBody = z.object({ tagIds: z.array(z.string().min(1)).max(MAX_TAGS_PER_TRANSACTION) });
+ 
+@@ -25,7 +30,13 @@ export const tagsRoute = new Hono<AppEnv>()
+   .get('/tags', async (c) => {
+     const { tags, transactionTags } = schema;
+     const rows = await getDb(c.env.DB)
+-      .select({ id: tags.id, name: tags.name, color: tags.color, usage: count(transactionTags.transactionId) })
++      .select({
++        id: tags.id,
++        name: tags.name,
++        color: tags.color,
++        icon: tags.icon,
++        usage: count(transactionTags.transactionId),
++      })
+       .from(tags)
+       .leftJoin(transactionTags, eq(transactionTags.tagId, tags.id))
+       .where(eq(tags.userId, c.get('userId')))
+@@ -38,9 +49,9 @@ export const tagsRoute = new Hono<AppEnv>()
+     try {
+       const [row] = await getDb(c.env.DB)
+         .insert(schema.tags)
+-        .values({ userId: c.get('userId'), name: body.name, ...(body.color && { color: body.color }) })
++        .values({ userId: c.get('userId'), name: body.name, icon: body.icon, ...(body.color && { color: body.color }) })
+         .returning();
+-      return c.json({ id: row!.id, name: row!.name, color: row!.color, usage: 0 }, 201);
++      return c.json({ id: row!.id, name: row!.name, color: row!.color, icon: row!.icon, usage: 0 }, 201);
+     } catch (error) {
+       if (isUniqueViolation(error)) return c.json(nameTaken, 409);
+       throw error;
+@@ -53,7 +64,9 @@ export const tagsRoute = new Hono<AppEnv>()
+         .set(c.req.valid('json'))
+         .where(and(eq(schema.tags.id, c.req.param('id')), eq(schema.tags.userId, c.get('userId'))))
+         .returning();
+-      return row ? c.json({ id: row.id, name: row.name, color: row.color }) : c.json({ error: 'NotFoundError' }, 404);
++      return row
++        ? c.json({ id: row.id, name: row.name, color: row.color, icon: row.icon })
++        : c.json({ error: 'NotFoundError' }, 404);
+     } catch (error) {
+       if (isUniqueViolation(error)) return c.json(nameTaken, 409);
+       throw error;
+diff --git a/apps/api/test/tag-icon.test.ts b/apps/api/test/tag-icon.test.ts
+new file mode 100644
+index 00000000..fb6db6d0
+--- /dev/null
++++ b/apps/api/test/tag-icon.test.ts
+@@ -0,0 +1,31 @@
++import { beforeEach, describe, expect, it } from 'vitest';
++
++import { resetDatabase, signUp, type Client } from './helpers';
++
++let alice: Client;
++let bob: Client;
++
++beforeEach(async () => {
++  await resetDatabase();
++  alice = await signUp('alice@example.com');
++  bob = await signUp('bob@example.com');
++});
++
++describe('tag icons', () => {
++  it('stores the icon of a tag, lists it and clears it', async () => {
++    const created = await alice.json<{ id: string; icon: string | null }>('/api/tags', {
++      body: { name: 'Travel', icon: '✈️' },
++    });
++    expect(created.status).toBe(201);
++    expect(created.body.icon).toBe('✈️');
++    expect((await alice.json('/api/tags')).body).toMatchObject([{ name: 'Travel', icon: '✈️' }]);
++
++    const cleared = await alice.json(`/api/tags/${created.body.id}`, { method: 'PATCH', body: { icon: null } });
++    expect(cleared.body).toMatchObject({ icon: null });
++  });
++
++  it("does not let another user change a tag's icon", async () => {
++    const { body } = await alice.json<{ id: string }>('/api/tags', { body: { name: 'Travel' } });
++    expect((await bob.json(`/api/tags/${body.id}`, { method: 'PATCH', body: { icon: '🏠' } })).status).toBe(404);
++  });
++});
+diff --git a/packages/db/src/schema/tags.ts b/packages/db/src/schema/tags.ts
+index 16ac8972..6d2c255a 100644
+--- a/packages/db/src/schema/tags.ts
++++ b/packages/db/src/schema/tags.ts
+@@ -11,6 +11,8 @@ export const tags = sqliteTable(
+     userId: text('user_id').notNull(),
+     name: text('name').notNull(),
+     color: text('color').notNull().default('#6b7280'),
++    /** An emoji shown before the name; null for none. */
++    icon: text('icon'),
+     createdAt: createdAt(),
+   },
+   (t) => [uniqueIndex('tags_user_name_idx').on(t.userId, t.name), index('tags_user_idx').on(t.userId)],
