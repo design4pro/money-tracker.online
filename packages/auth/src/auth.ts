@@ -120,6 +120,18 @@ export function createAuth(config: AuthConfig) {
       },
     }),
     socialProviders,
+    // Better Auth's defaults, stated so that loosening one is deliberate. Connecting a provider takes an address that
+    // the provider reports as verified and that equals the user's (case aside): otherwise a stolen session could
+    // connect the thief's own account and keep access.
+    account: {
+      accountLinking: {
+        allowDifferentEmails: false,
+        // A trusted provider would link without having verified the address.
+        trustedProviders: [],
+        // The user's last account row stays.
+        allowUnlinkingAll: false,
+      },
+    },
     user: {
       // Written by the demo plugin only: `input: false` refuses it from sign-up and from update-user.
       additionalFields: { demoExpiresAt: { type: 'date', required: false, input: false } },
