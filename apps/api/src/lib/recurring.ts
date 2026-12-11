@@ -17,7 +17,7 @@ import { pauseNaming } from './automations';
 import { getDb, type Db } from './db';
 import { occurrenceAmounts } from './occurrence-amount';
 import { paymentsOf } from './occurrences';
-import { assertOwnCategory } from './ownership';
+import { assertKnownCurrency, assertOwnCategory } from './ownership';
 import { computeRefAmount } from './ref-amount';
 
 /** One run catches up at most this many missed occurrences of a rule; the next run continues. */
@@ -31,14 +31,6 @@ export function advance(rule: Rule, date: string): string | null {
 }
 
 const isDuplicate = (error: unknown) => String((error as { cause?: unknown })?.cause ?? error).includes('UNIQUE');
-
-/** A currency code sent by a client must be in the currencies table. */
-export async function assertKnownCurrency(db: Db, code: string | null | undefined): Promise<void> {
-  if (!code) return;
-  const c = schema.currencies;
-  const [row] = await db.select({ code: c.code }).from(c).where(eq(c.code, code));
-  if (!row) throw new ValidationError(`unknown currency ${code}`);
-}
 
 /** Refuses an amount with more decimal places than the currency has, so what is booked is what was entered. */
 function assertFitsCurrency(amount: string, { code, decimals }: { code: string; decimals: number }): void {

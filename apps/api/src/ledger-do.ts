@@ -55,13 +55,12 @@ import {
 import { setCreditLimit, type AccountFields } from './lib/credit-limit';
 import { getDb } from './lib/db';
 import { DEMO_KEY, DEMO_REMOVAL_RETRY_MS, logDemo, nextAlarmTime, type DemoRecord } from './lib/demo';
-import { assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
+import { assertKnownCurrency, assertOwnCategory, assertOwnPayee, assertOwnTags } from './lib/ownership';
 import {
   deleteAccountAndRules,
   deleteRule,
   matchOccurrence,
   recordOccurrence,
-  assertKnownCurrency,
   recordOccurrences,
   skipOccurrence,
   unmatchOccurrence,
