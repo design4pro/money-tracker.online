@@ -194,6 +194,45 @@ describe('statistics net linked refunds', () => {
     expect(await totals('2026-03')).toEqual({ income: '0', expense: '6', net: '-6' });
   });
 
+  it('answers 200 when a refund share rounds to a negative last part', async () => {
+    const [a, b, c, d] = [food, home, await category('Fun'), await category('Gifts')];
+    const bought = await purchase('100', { categoryId: null });
+    await split(bought.id, [
+      { categoryId: a, amount: '32.5' },
+      { categoryId: b, amount: '33.5' },
+      { categoryId: c, amount: '33.5' },
+      { categoryId: d, amount: '0.5' },
+    ]);
+    const back = await credit('1');
+    await link(bought.id, back.id);
+
+    expect(await totals('2026-03')).toEqual({ income: '0', expense: '99', net: '-99' });
+    expect(await byCategory('2026-03')).toEqual({ [a]: '32.17', [b]: '33.16', [c]: '33.16', [d]: '0.51' });
+    expect(await spending('2026-03')).toEqual({ [a]: '32.17', [b]: '33.16', [c]: '33.16', [d]: '0.51' });
+
+    const line = (
+      await alice.json<{ id: string }>('/api/budget/lines', { body: { name: 'All', categoryIds: [a, b, c, d] } })
+    ).body.id;
+    await alice.json(`/api/budget/lines/${line}/assignments/2026-03`, { method: 'PUT', body: { amount: '200' } });
+    const budget = await alice.json<BudgetDto>('/api/budget?month=2026-03');
+    expect(budget.status).toBe(200);
+    expect(budget.body.lines[0]).toMatchObject({ spent: '99', remaining: '101' });
+  });
+
+  it('nets a refund that is itself split across categories', async () => {
+    const bought = await purchase('100');
+    const back = await credit('30', { categoryId: null });
+    await split(back.id, [
+      { categoryId: food, amount: '10' },
+      { categoryId: home, amount: '20' },
+    ]);
+    await link(bought.id, back.id);
+
+    expect(await totals('2026-03')).toEqual({ income: '0', expense: '70', net: '-70' });
+    expect(await byCategory('2026-03')).toEqual({ [food]: '70' });
+    expect(await spending('2026-03')).toEqual({ [food]: '70' });
+  });
+
   describe('counts the refund as today when either side is not counted (AC4)', () => {
     type Side = 'original' | 'refund';
     const setups: [string, Side, (id: string) => Promise<void>, { income: string; expense: string }][] = [
@@ -351,7 +390,7 @@ describe('the analytics reports agree with the overview', () => {
     const incomeTable = (
       await alice.json<PivotDto>(`/api/analytics/pivot?${RANGE}&granularity=month&rows=category&measure=income`)
     ).body;
-    expect(incomeTable.rows.every((row) => row.total === '0')).toBe(true);
+    expect(incomeTable.rows).toEqual([]);
   });
 
   it('cash flow of selected accounts nets only when both sides are in the selection', async () => {

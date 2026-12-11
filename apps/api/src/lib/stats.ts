@@ -264,16 +264,28 @@ export async function countedTransactions(
 
   const inRange = new Set(inWindow.map((transaction) => transaction.id));
   const result: CountedRow[] = [];
-  /** One row for the transaction, or one per split with its share of `refAmount`; `sign` is '' or '-'. */
-  const emit = (transaction: CountedTransaction, refAmount: string, sign = '', time = transaction.time) => {
+  /** One row for the transaction, or one per split with its share of `refAmount`; `negate` turns the rows into netting rows. */
+  const signed = (amount: string, negate: boolean) => {
+    if (!negate) return amount;
+    const flipped = new Big(amount).times(-1).toFixed();
+    return flipped === '-0' ? '0' : flipped;
+  };
+  const emit = (transaction: CountedTransaction, refAmount: string, negate = false, time = transaction.time) => {
     const { type, payeeId, tagIds } = transaction;
     if (transaction.parts.length === 0) {
-      result.push({ time, type, payeeId, tagIds, categoryId: transaction.categoryId, refAmount: sign + refAmount });
+      result.push({
+        time,
+        type,
+        payeeId,
+        tagIds,
+        categoryId: transaction.categoryId,
+        refAmount: signed(refAmount, negate),
+      });
       return;
     }
     const shares = allocateRefAmount(refAmount, transaction.amount, transaction.parts);
     transaction.parts.forEach((part, i) =>
-      result.push({ time, type, payeeId, tagIds, categoryId: part.categoryId, refAmount: sign + shares[i]! }),
+      result.push({ time, type, payeeId, tagIds, categoryId: part.categoryId, refAmount: signed(shares[i]!, negate) }),
     );
   };
 
@@ -282,7 +294,7 @@ export async function countedTransactions(
   for (const { original, refund, applied } of appliedLinks(links, counted)) {
     if (!inRange.has(refund.id) || applied.eq(0)) continue;
     taken.set(refund.id, (taken.get(refund.id) ?? new Big(0)).plus(applied));
-    emit(original, applied.toFixed(), '-', refund.time);
+    emit(original, applied.toFixed(), true, refund.time);
   }
   for (const transaction of inWindow) {
     const reduction = taken.get(transaction.id);
