@@ -27,7 +27,9 @@ interface Props {
 export function PayeesPanel({ payees, onChanged }: Props) {
   const id = useId();
   const nameField = useRef<HTMLInputElement>(null);
-  const [editing, setEditing] = useState<PayeeDto | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  // Looked up on each render, so a payee deleted from elsewhere on the page leaves the form.
+  const editing = payees.find((payee) => payee.id === editingId) ?? null;
   const [confirming, setConfirming] = useState<{ payee: PayeeDto; ignore: boolean } | null>(null);
   const [outcome, setOutcome] = useState('');
   const status = useRef<HTMLParagraphElement>(null);
@@ -36,8 +38,8 @@ export function PayeesPanel({ payees, onChanged }: Props) {
 
   // The form is reused for editing, so focus moves into it when a payee is picked (WCAG 2.4.3).
   useEffect(() => {
-    if (editing) nameField.current?.focus();
-  }, [editing]);
+    if (editingId) nameField.current?.focus();
+  }, [editingId]);
 
   async function run(call: () => Promise<unknown>, after?: () => void) {
     setError(null);
@@ -68,7 +70,6 @@ export function PayeesPanel({ payees, onChanged }: Props) {
           : apiSend('DELETE', `/api/payees/${payee.id}`),
       () => {
         setConfirming(null);
-        if (editing?.id === payee.id) setEditing(null);
         setOutcome(`Deleted ${payee.name}.`);
       },
     );
@@ -85,6 +86,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
     const data = new FormData(form);
     const name = String(data.get('name')).trim();
     const aliases = parseAliases(String(data.get('aliases')));
+    setOutcome('');
     void run(
       async () => {
         if (!editing) return apiSend('POST', '/api/payees', { name, aliases });
@@ -92,7 +94,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
         await apiSend('PUT', `/api/payees/${editing.id}/aliases`, { aliases });
       },
       () => {
-        setEditing(null);
+        setEditingId(null);
         form.reset();
       },
     );
@@ -136,7 +138,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
                 {editing ? 'Save payee' : 'Add payee'}
               </Button>
               {editing && (
-                <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                <Button type="button" variant="outline" onClick={() => setEditingId(null)}>
                   Cancel
                 </Button>
               )}
@@ -219,7 +221,7 @@ export function PayeesPanel({ payees, onChanged }: Props) {
                 <TableCell className="py-1">
                   <RowActions
                     name={`payee ${payee.name}`}
-                    primary={{ label: 'Edit', icon: Pencil, onSelect: () => setEditing(payee) }}
+                    primary={{ label: 'Edit', icon: Pencil, onSelect: () => setEditingId(payee.id) }}
                     items={[
                       {
                         label: 'Delete',

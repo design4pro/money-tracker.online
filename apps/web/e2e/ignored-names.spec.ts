@@ -130,3 +130,30 @@ test('"Delete and ignore" lists the names, then deletes the payee and ignores th
   await expect(page.getByText('No payees yet.')).toBeVisible();
   await expect(status(page, 'Deleted Bakery.')).toBeFocused();
 });
+
+test('a failed "Delete and ignore" says so in the dialog, which keeps focus on its button', async ({ page }) => {
+  await seed(page);
+  await page.route('**/delete-and-ignore', (route) => route.abort());
+  const dialog = page.getByRole('dialog', { name: 'Delete and ignore Corner Shop?' });
+
+  await pickByKeyboard(page, 'Corner Shop', 'Delete and ignore');
+  const confirm = dialog.getByRole('button', { name: 'Delete and ignore' });
+  await pressUntilFocused(page, 'Tab', confirm);
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(confirm).toBeFocused();
+});
+
+test('a payee being edited leaves the form when ignoring its name deletes it', async ({ page }) => {
+  await seed(page);
+  await page.getByRole('button', { name: 'Edit payee Corner Shop' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit payee Corner Shop' })).toBeVisible();
+
+  await typeName(page, 'Corner Shop');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Delete payee Corner Shop?' });
+  await dialog.getByRole('button', { name: 'Delete payee' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Add payee' })).toBeVisible();
+  await expect(field(page)).toBeFocused();
+});
