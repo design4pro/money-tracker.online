@@ -245,6 +245,8 @@ test('a column heading sorts by it, largest first, then smallest first, and a re
 
   await page.reload();
   await expect(rowNames(page)).toHaveText(['Uncategorized', 'Pets', 'Total']);
+  // The headings are server-rendered buttons; a click before hydration does nothing.
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   expect(hydration).toEqual([]);
 
   await heading(page, `January ${year}`).getByRole('button').click();

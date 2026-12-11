@@ -333,7 +333,7 @@ function Change({ percent, shaded }: { percent: number | null; shaded: boolean }
       data-slot="change"
       className={cn(
         'mt-0.5 block text-right text-caption font-normal tabular-nums',
-        !shaded && 'text-muted-foreground',
+        !shaded && 'text-subtle',
       )}
     >
       {hidden ? (
