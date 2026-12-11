@@ -131,20 +131,45 @@ export async function resetLedger(...names: string[]) {
   }
 }
 
-/** A D1 binding that counts every call that reaches the database: `all`, `first`, `run`, `raw`, `exec` and `batch`. */
-export function countingD1(real: D1Database) {
-  const counter = { calls: 0 };
+/**
+ * A D1 binding that counts every call that reaches the database: `all`, `first`, `run`, `raw`, `exec` and `batch`.
+ * `queries` counts statements, so a batch adds one for each of its own.
+ *
+ * With `meterRows`, `rowsRead` sums `meta.rows_read` of every statement. `raw` and `first` return no metadata, so a
+ * metered one runs a second time through `all` to learn it: use it for reads only, and not while timing.
+ */
+export function countingD1(real: D1Database, { meterRows = false } = {}) {
+  const counter = { calls: 0, queries: 0, rowsRead: 0 };
   const originals = new WeakMap<object, D1PreparedStatement>();
-  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
+  const count = (queries: number) => {
+    counter.calls++;
+    counter.queries += queries;
+  };
+  const meter = (...results: unknown[]) => {
+    if (!meterRows) return;
+    for (const result of results) counter.rowsRead += (result as D1Result).meta.rows_read;
+  };
+  const wrap = (statement: D1PreparedStatement, sql: string): D1PreparedStatement => {
     const proxy: D1PreparedStatement = new Proxy(statement, {
       get(target, prop) {
-        if (prop === 'all' || prop === 'first' || prop === 'run' || prop === 'raw') {
-          return (...args: unknown[]) => {
-            counter.calls++;
-            return (target as any)[prop](...args);
+        if (prop === 'all' || prop === 'run') {
+          return async () => {
+            count(1);
+            const result = await target[prop]();
+            meter(result);
+            return result;
           };
         }
-        if (prop === 'bind') return (...args: unknown[]) => wrap(target.bind(...args));
+        if (prop === 'first' || prop === 'raw') {
+          return async (...args: unknown[]) => {
+            if (meterRows && !/^\s*(select|with)\b/i.test(sql)) throw new Error(`cannot meter ${prop}() of: ${sql}`);
+            count(1);
+            const result = await (target as any)[prop](...args);
+            if (meterRows) meter(await target.all());
+            return result;
+          };
+        }
+        if (prop === 'bind') return (...args: unknown[]) => wrap(target.bind(...args), sql);
         const value = (target as any)[prop];
         return typeof value === 'function' ? value.bind(target) : value;
       },
@@ -154,16 +179,19 @@ export function countingD1(real: D1Database) {
   };
   const d1 = new Proxy(real, {
     get(target, prop) {
-      if (prop === 'prepare') return (sql: string) => wrap(target.prepare(sql));
+      if (prop === 'prepare') return (sql: string) => wrap(target.prepare(sql), sql);
       if (prop === 'batch') {
-        return (statements: D1PreparedStatement[]) => {
-          counter.calls++;
-          return target.batch(statements.map((s) => originals.get(s) ?? s));
+        return async (statements: D1PreparedStatement[]) => {
+          count(statements.length);
+          const results = await target.batch(statements.map((s) => originals.get(s) ?? s));
+          meter(...results);
+          return results;
         };
       }
       if (prop === 'exec') {
         return (sql: string) => {
-          counter.calls++;
+          if (meterRows) throw new Error(`cannot meter exec() of: ${sql}`);
+          count(1);
           return target.exec(sql);
         };
       }

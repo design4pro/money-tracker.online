@@ -8,14 +8,29 @@ type Params = Record<string, RegExp>;
 
 const ID = /^([0-9a-f]{32}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_OR_INSTANT = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z)?$/;
 const AMOUNT = /^\d{1,15}(\.\d{1,8})?$/;
 const BOOLEAN = /^(true|false)$/;
 
+/** The report range of an Analytics tab. */
+const REPORT: Params = { month: MONTH, from: DAY, to: DAY, granularity: /^(week|month|quarter|year)$/ };
+
 const PAGES: Record<string, Params> = {
   '/': {},
   '/accounts': { add: /^true$/ },
-  '/analytics': { month: MONTH },
+  '/analytics': REPORT,
+  '/analytics/net-worth': REPORT,
+  '/analytics/reports': {
+    ...REPORT,
+    rows: /^(category|subcategory|payee|tag)$/,
+    measure: /^(expense|income)$/,
+    // The total, or a period's key: a year, a quarter, a month or a week's Monday.
+    sort: /^(total|\d{4}(-(Q[1-4]|\d{2}(-\d{2})?))?)$/,
+    order: /^asc$/,
+    heatmap: /^true$/,
+    change: /^true$/,
+  },
   '/budget': { month: MONTH },
   '/categories': {},
   '/dashboard': { month: MONTH, months: /^12$/, account: ID },

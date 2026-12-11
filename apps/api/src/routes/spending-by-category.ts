@@ -4,19 +4,20 @@ import { Hono } from 'hono';
 
 import { schema } from '@mt/db';
 import {
-  monthBounds,
   monthsEndingAt,
+  previousRange,
   type CategoryMonthlyDto,
   type CategorySpendingDto,
   type SpendingByCategoryDto,
+  type SpendingByCategoryRangeDto,
 } from '@mt/shared';
 import { categoryMonthlyQuery, spendingByCategoryQuery } from '@mt/shared/category-spending';
 import { readPreferences } from '@mt/shared/preferences';
 
 import type { AppEnv } from '../env';
-import { monthlyNet, rollUp, topRoots } from '../lib/category-spending';
+import { monthlyNet, netByCategory, rollUp, topRoots } from '../lib/category-spending';
 import { getDb } from '../lib/db';
-import { countedTransactions } from '../lib/stats';
+import { countedTransactions, monthDays, type CountedRow } from '../lib/stats';
 import { validate } from '../lib/validation';
 
 /** How many root categories the watchlist shows when the user has not chosen any. */
@@ -36,16 +37,19 @@ export const spendingByCategoryRoute = new Hono<AppEnv>()
   .get('/analytics/spending-by-category', validate('query', spendingByCategoryQuery), async (c) => {
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
-    const { month } = c.req.valid('query');
-    const [previousMonth] = monthsEndingAt(month, 2) as [string, string];
+    const query = c.req.valid('query');
+    const range = 'month' in query ? monthDays(query.month, query.month) : query;
+    // The range before a whole month is the whole month before it.
+    const before = previousRange(range);
 
+    // The previous range ends the day before `from`, so one read covers both.
     const [currencyCode, rows] = await Promise.all([
       baseCurrency(db, userId),
-      countedTransactions(db, userId, monthBounds(previousMonth).start, monthBounds(month).end),
+      countedTransactions(db, userId, { from: before.from, to: range.to }),
     ]);
-    const net = monthlyNet(rows, [previousMonth, month]);
-    const current = net.get(month)!;
-    const previous = net.get(previousMonth)!;
+    const isCurrent = (row: CountedRow) => row.time.toISOString().slice(0, 10) >= range.from;
+    const current = netByCategory(rows.filter(isCurrent));
+    const previous = netByCategory(rows.filter((row) => !isCurrent(row)));
 
     const zero = new Big(0);
     const categories: (CategorySpendingDto & { value: Big; previousValue: Big })[] = [
@@ -59,15 +63,22 @@ export const spendingByCategoryRoute = new Hono<AppEnv>()
       .filter((row) => row.value.gt(0) || row.previousValue.gt(0))
       .sort((a, b) => b.value.cmp(a.value) || b.previousValue.cmp(a.previousValue));
 
-    const body: SpendingByCategoryDto = {
-      month,
-      previousMonth,
+    const figures = {
       currencyCode,
       total: categories.reduce((sum, row) => sum.plus(row.value), zero).toFixed(),
       previousTotal: categories.reduce((sum, row) => sum.plus(row.previousValue), zero).toFixed(),
       categories: categories.map(({ categoryId, amount, previousAmount }) => ({ categoryId, amount, previousAmount })),
     };
-    return c.json(body);
+    if ('month' in query) {
+      const previousMonth = before.from.slice(0, 7);
+      return c.json({ month: query.month, previousMonth, ...figures } satisfies SpendingByCategoryDto);
+    }
+    return c.json({
+      ...range,
+      previousFrom: before.from,
+      previousTo: before.to,
+      ...figures,
+    } satisfies SpendingByCategoryRangeDto);
   })
   .get('/analytics/spending-by-category/monthly', validate('query', categoryMonthlyQuery), async (c) => {
     const db = getDb(c.env.DB);
@@ -77,7 +88,7 @@ export const spendingByCategoryRoute = new Hono<AppEnv>()
 
     const [{ code: currencyCode, preferences }, rows, categories] = await Promise.all([
       userSettings(db, userId),
-      countedTransactions(db, userId, monthBounds(window[0]!).start, monthBounds(month).end),
+      countedTransactions(db, userId, monthDays(window[0]!, month)),
       db
         .select({
           id: schema.categories.id,

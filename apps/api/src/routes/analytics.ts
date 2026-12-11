@@ -4,13 +4,13 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
-import { MONTH_PATTERN, monthBounds, monthsEndingAt, type MonthFlowDto, type OverviewDto } from '@mt/shared';
+import { MONTH_PATTERN, monthsEndingAt, type MonthFlowDto, type OverviewDto } from '@mt/shared';
 
 import type { AppEnv } from '../env';
 import { netByCategory } from '../lib/category-spending';
 import { getDb } from '../lib/db';
 import { dailyNetWorth, netWorthAt } from '../lib/net-worth';
-import { countedTransactions } from '../lib/stats';
+import { countedTransactions, monthDays } from '../lib/stats';
 import { validate } from '../lib/validation';
 
 const MAX_TREND_MONTHS = 24;
@@ -31,8 +31,6 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
   const userId = c.get('userId');
   const { month, months } = c.req.valid('query');
   const trendMonths = monthsEndingAt(month, months);
-  const start = monthBounds(trendMonths[0]!).start;
-  const end = monthBounds(month).end;
 
   const [settings, accounts, rows, history] = await Promise.all([
     db
@@ -51,7 +49,7 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
       })
       .from(schema.accounts)
       .where(and(eq(schema.accounts.userId, userId), eq(schema.accounts.excludeFromStats, false))),
-    countedTransactions(db, userId, start, end),
+    countedTransactions(db, userId, monthDays(trendMonths[0]!, month)),
     db
       .select({ accountId: schema.balances.accountId, date: schema.balances.date, amount: schema.balances.amount })
       .from(schema.balances)
@@ -61,7 +59,7 @@ export const analyticsRoute = new Hono<AppEnv>().get('/analytics/overview', vali
   // The last day of each trend month, to read the balance history at; a month still running ends today.
   const today = new Date().toISOString().slice(0, 10);
   const monthEnds = trendMonths.map((m) => {
-    const lastDay = new Date(monthBounds(m).end.getTime() - 1).toISOString().slice(0, 10);
+    const lastDay = monthDays(m, m).to;
     return lastDay < today ? lastDay : today;
   });
   const subtractCreditLimits = settings[0]?.subtractCreditLimits ?? false;

@@ -14,6 +14,7 @@
     "format:check": "oxfmt --check .",
     "lint": "oxlint --disable-nested-config",
     "test:ci": "node --test scripts/ci/*.test.mjs evals/*/*.test.mjs",
+    "measure:analytics": "pnpm -F @mt/api measure:analytics",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:ci",
     "setup:worktree": "node scripts/setup-worktree.mjs",
     "dev:port": "node .claude/skills/dev-port/dev-port.mjs"

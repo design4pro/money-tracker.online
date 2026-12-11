@@ -37,7 +37,7 @@ describe('DashboardCustomize', () => {
     expect(within(sheet).getByText('Choose which widgets show and in what order.')).toBeInTheDocument();
     const list = within(sheet).getByRole('list', { name: 'Widgets' });
     const switches = within(list).getAllByRole('switch');
-    expect(switches).toHaveLength(11);
+    expect(switches).toHaveLength(13);
     for (const toggle of switches) expect(toggle).toBeChecked();
     expect(
       within(list)
@@ -55,6 +55,8 @@ describe('DashboardCustomize', () => {
       'Credit utilization',
       'FIRE progress',
       'Balance trend',
+      'Trackers',
+      'Assets and liabilities',
     ]);
     expect(within(list).getByRole('switch', { name: 'Net worth' })).toBeInTheDocument();
   });
@@ -63,8 +65,8 @@ describe('DashboardCustomize', () => {
     const { sheet } = await open();
     expect(within(sheet).getByRole('button', { name: 'Move Net worth up' })).toBeDisabled();
     expect(within(sheet).getByRole('button', { name: 'Move Net worth down' })).toBeEnabled();
-    expect(within(sheet).getByRole('button', { name: 'Move Balance trend down' })).toBeDisabled();
-    expect(within(sheet).getByRole('button', { name: 'Move Balance trend up' })).toBeEnabled();
+    expect(within(sheet).getByRole('button', { name: 'Move Assets and liabilities down' })).toBeDisabled();
+    expect(within(sheet).getByRole('button', { name: 'Move Assets and liabilities up' })).toBeEnabled();
   });
 
   it('moves a row up twice keeping focus on the pressed button, then on the other one at the top', async () => {
@@ -84,10 +86,10 @@ describe('DashboardCustomize', () => {
   });
 
   it('moves a row down to the bottom and focuses its up button there', async () => {
-    const { user, sheet } = await open(move(resolveLayout(null), 'balance-trend', -1));
-    await user.click(within(sheet).getByRole('button', { name: 'Move Balance trend down' }));
-    expect(within(sheet).getByRole('button', { name: 'Move Balance trend down' })).toBeDisabled();
-    expect(within(sheet).getByRole('button', { name: 'Move Balance trend up' })).toHaveFocus();
+    const { user, sheet } = await open(move(resolveLayout(null), 'assets-liabilities', -1));
+    await user.click(within(sheet).getByRole('button', { name: 'Move Assets and liabilities down' }));
+    expect(within(sheet).getByRole('button', { name: 'Move Assets and liabilities down' })).toBeDisabled();
+    expect(within(sheet).getByRole('button', { name: 'Move Assets and liabilities up' })).toHaveFocus();
   });
 
   it('says where the row went in a polite live region', async () => {
@@ -95,7 +97,7 @@ describe('DashboardCustomize', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Move Cash flow up' }));
     const status = within(sheet).getByRole('status');
     expect(status).toHaveAttribute('aria-live', 'polite');
-    expect(status).toHaveTextContent('Cash flow moved to position 2 of 11.');
+    expect(status).toHaveTextContent('Cash flow moved to position 2 of 13.');
   });
 
   it('toggles a switch with Space and does not show the word Hidden in its name', async () => {

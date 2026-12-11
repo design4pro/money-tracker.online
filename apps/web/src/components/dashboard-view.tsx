@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { AssetsLiabilitiesWidget } from '~/components/dashboard/assets-liabilities-widget';
 import { BalanceTrendWidget } from '~/components/dashboard/balance-trend-widget';
 import { BudgetWidget } from '~/components/dashboard/budget-widget';
 import { CashFlowWidget } from '~/components/dashboard/cash-flow-widget';
@@ -12,6 +13,7 @@ import { GoalsWidget } from '~/components/dashboard/goals-widget';
 import { LatestTransactionsWidget } from '~/components/dashboard/latest-transactions-widget';
 import { NetWorthWidget } from '~/components/dashboard/net-worth-widget';
 import { RecurringWidget } from '~/components/dashboard/recurring-widget';
+import { TrackersWidget } from '~/components/dashboard/trackers-widget';
 import type { ResolvedLayout } from '~/lib/dashboard-layout';
 
 import type {
@@ -21,18 +23,20 @@ import type {
   CategoryDto,
   CategoryMonthlyDto,
   GoalDto,
+  NetWorthHistoryDto,
   OverviewDto,
   PayeeDto,
   RecurringPaymentDto,
   SpendingByCategoryDto,
   TagDto,
+  TrackerDto,
   TransactionDto,
 } from '@mt/shared';
 import type { FireDto } from '@mt/shared/fire';
 
 /**
  * The dashboard: the chosen month's figures as a grid of widgets. Without an account there are no figures yet, so it
- * shows one message instead of eleven empty widgets.
+ * shows one message instead of a grid of empty widgets.
  */
 export function DashboardView({
   overview,
@@ -53,6 +57,8 @@ export function DashboardView({
   balanceHistory = null,
   fire = null,
   account,
+  trackers = null,
+  netWorthToday = null,
 }: {
   overview: OverviewDto;
   categories: CategoryDto[];
@@ -82,6 +88,10 @@ export function DashboardView({
   fire?: FireDto | null;
   /** The one account Balance trend shows; absent for all accounts. */
   account?: string;
+  /** Every tracker, for the Trackers widget; null when they could not be loaded. */
+  trackers?: TrackerDto[] | null;
+  /** Net worth history of today alone, for Assets and liabilities; null when it could not be loaded. */
+  netWorthToday?: NetWorthHistoryDto | null;
 }) {
   if (accounts.length === 0) {
     return (
@@ -135,6 +145,8 @@ export function DashboardView({
             account={account}
           />
         ),
+        trackers: <TrackersWidget trackers={trackers} loadedOn={loadedOn} />,
+        'assets-liabilities': <AssetsLiabilitiesWidget history={netWorthToday} />,
       }}
     </DashboardGrid>
   );

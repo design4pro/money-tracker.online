@@ -31,6 +31,9 @@ import { Route as AppTrackersRouteImport } from './routes/_app/trackers'
 import { Route as AppTransactionGroupsRouteImport } from './routes/_app/transaction-groups'
 import { Route as AppTransactionsRouteImport } from './routes/_app/transactions'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
+import { Route as AppAnalyticsIndexRouteImport } from './routes/_app/analytics/index'
+import { Route as AppAnalyticsNetWorthRouteImport } from './routes/_app/analytics/net-worth'
+import { Route as AppAnalyticsReportsRouteImport } from './routes/_app/analytics/reports'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsCategoriesRouteImport } from './routes/_app/settings/categories'
 import { Route as AppSettingsDataRouteImport } from './routes/_app/settings/data'
@@ -149,6 +152,21 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
   path: '/api/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppAnalyticsIndexRoute = AppAnalyticsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAnalyticsRoute,
+} as any)
+const AppAnalyticsNetWorthRoute = AppAnalyticsNetWorthRouteImport.update({
+  id: '/net-worth',
+  path: '/net-worth',
+  getParentRoute: () => AppAnalyticsRoute,
+} as any)
+const AppAnalyticsReportsRoute = AppAnalyticsReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AppAnalyticsRoute,
+} as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -199,7 +217,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/$': typeof AppSplatRoute
   '/accounts': typeof AppAccountsRoute
-  '/analytics': typeof AppAnalyticsRoute
+  '/analytics': typeof AppAnalyticsRouteWithChildren
   '/budget': typeof AppBudgetRoute
   '/categories': typeof AppCategoriesRoute
   '/dashboard': typeof AppDashboardRoute
@@ -213,6 +231,8 @@ export interface FileRoutesByFullPath {
   '/transaction-groups': typeof AppTransactionGroupsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
+  '/analytics/net-worth': typeof AppAnalyticsNetWorthRoute
+  '/analytics/reports': typeof AppAnalyticsReportsRoute
   '/settings/categories': typeof AppSettingsCategoriesRoute
   '/settings/data': typeof AppSettingsDataRoute
   '/settings/payees': typeof AppSettingsPayeesRoute
@@ -220,6 +240,7 @@ export interface FileRoutesByFullPath {
   '/settings/tags': typeof AppSettingsTagsRoute
   '/settings/templates': typeof AppSettingsTemplatesRoute
   '/transactions/automations': typeof AppTransactionsAutomationsRoute
+  '/analytics/': typeof AppAnalyticsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -230,7 +251,6 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/$': typeof AppSplatRoute
   '/accounts': typeof AppAccountsRoute
-  '/analytics': typeof AppAnalyticsRoute
   '/budget': typeof AppBudgetRoute
   '/categories': typeof AppCategoriesRoute
   '/dashboard': typeof AppDashboardRoute
@@ -243,6 +263,8 @@ export interface FileRoutesByTo {
   '/transaction-groups': typeof AppTransactionGroupsRoute
   '/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
+  '/analytics/net-worth': typeof AppAnalyticsNetWorthRoute
+  '/analytics/reports': typeof AppAnalyticsReportsRoute
   '/settings/categories': typeof AppSettingsCategoriesRoute
   '/settings/data': typeof AppSettingsDataRoute
   '/settings/payees': typeof AppSettingsPayeesRoute
@@ -250,6 +272,7 @@ export interface FileRoutesByTo {
   '/settings/tags': typeof AppSettingsTagsRoute
   '/settings/templates': typeof AppSettingsTemplatesRoute
   '/transactions/automations': typeof AppTransactionsAutomationsRoute
+  '/analytics': typeof AppAnalyticsIndexRoute
   '/settings': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesById {
@@ -262,7 +285,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_app/$': typeof AppSplatRoute
   '/_app/accounts': typeof AppAccountsRoute
-  '/_app/analytics': typeof AppAnalyticsRoute
+  '/_app/analytics': typeof AppAnalyticsRouteWithChildren
   '/_app/budget': typeof AppBudgetRoute
   '/_app/categories': typeof AppCategoriesRoute
   '/_app/dashboard': typeof AppDashboardRoute
@@ -276,6 +299,8 @@ export interface FileRoutesById {
   '/_app/transaction-groups': typeof AppTransactionGroupsRoute
   '/_app/transactions': typeof AppTransactionsRoute
   '/api/$': typeof ApiSplatRoute
+  '/_app/analytics/net-worth': typeof AppAnalyticsNetWorthRoute
+  '/_app/analytics/reports': typeof AppAnalyticsReportsRoute
   '/_app/settings/categories': typeof AppSettingsCategoriesRoute
   '/_app/settings/data': typeof AppSettingsDataRoute
   '/_app/settings/payees': typeof AppSettingsPayeesRoute
@@ -283,6 +308,7 @@ export interface FileRoutesById {
   '/_app/settings/tags': typeof AppSettingsTagsRoute
   '/_app/settings/templates': typeof AppSettingsTemplatesRoute
   '/_app/transactions_/automations': typeof AppTransactionsAutomationsRoute
+  '/_app/analytics/': typeof AppAnalyticsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
 }
 export interface FileRouteTypes {
@@ -309,6 +335,8 @@ export interface FileRouteTypes {
     | '/transaction-groups'
     | '/transactions'
     | '/api/$'
+    | '/analytics/net-worth'
+    | '/analytics/reports'
     | '/settings/categories'
     | '/settings/data'
     | '/settings/payees'
@@ -316,6 +344,7 @@ export interface FileRouteTypes {
     | '/settings/tags'
     | '/settings/templates'
     | '/transactions/automations'
+    | '/analytics/'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -326,7 +355,6 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/$'
     | '/accounts'
-    | '/analytics'
     | '/budget'
     | '/categories'
     | '/dashboard'
@@ -339,6 +367,8 @@ export interface FileRouteTypes {
     | '/transaction-groups'
     | '/transactions'
     | '/api/$'
+    | '/analytics/net-worth'
+    | '/analytics/reports'
     | '/settings/categories'
     | '/settings/data'
     | '/settings/payees'
@@ -346,6 +376,7 @@ export interface FileRouteTypes {
     | '/settings/tags'
     | '/settings/templates'
     | '/transactions/automations'
+    | '/analytics'
     | '/settings'
   id:
     | '__root__'
@@ -371,6 +402,8 @@ export interface FileRouteTypes {
     | '/_app/transaction-groups'
     | '/_app/transactions'
     | '/api/$'
+    | '/_app/analytics/net-worth'
+    | '/_app/analytics/reports'
     | '/_app/settings/categories'
     | '/_app/settings/data'
     | '/_app/settings/payees'
@@ -378,6 +411,7 @@ export interface FileRouteTypes {
     | '/_app/settings/tags'
     | '/_app/settings/templates'
     | '/_app/transactions_/automations'
+    | '/_app/analytics/'
     | '/_app/settings/'
   fileRoutesById: FileRoutesById
 }
@@ -547,6 +581,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/analytics/': {
+      id: '/_app/analytics/'
+      path: '/'
+      fullPath: '/analytics/'
+      preLoaderRoute: typeof AppAnalyticsIndexRouteImport
+      parentRoute: typeof AppAnalyticsRoute
+    }
+    '/_app/analytics/net-worth': {
+      id: '/_app/analytics/net-worth'
+      path: '/net-worth'
+      fullPath: '/analytics/net-worth'
+      preLoaderRoute: typeof AppAnalyticsNetWorthRouteImport
+      parentRoute: typeof AppAnalyticsRoute
+    }
+    '/_app/analytics/reports': {
+      id: '/_app/analytics/reports'
+      path: '/reports'
+      fullPath: '/analytics/reports'
+      preLoaderRoute: typeof AppAnalyticsReportsRouteImport
+      parentRoute: typeof AppAnalyticsRoute
+    }
     '/_app/settings/': {
       id: '/_app/settings/'
       path: '/'
@@ -606,6 +661,22 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppAnalyticsRouteChildren {
+  AppAnalyticsNetWorthRoute: typeof AppAnalyticsNetWorthRoute
+  AppAnalyticsReportsRoute: typeof AppAnalyticsReportsRoute
+  AppAnalyticsIndexRoute: typeof AppAnalyticsIndexRoute
+}
+
+const AppAnalyticsRouteChildren: AppAnalyticsRouteChildren = {
+  AppAnalyticsNetWorthRoute: AppAnalyticsNetWorthRoute,
+  AppAnalyticsReportsRoute: AppAnalyticsReportsRoute,
+  AppAnalyticsIndexRoute: AppAnalyticsIndexRoute,
+}
+
+const AppAnalyticsRouteWithChildren = AppAnalyticsRoute._addFileChildren(
+  AppAnalyticsRouteChildren,
+)
+
 interface AppSettingsRouteChildren {
   AppSettingsCategoriesRoute: typeof AppSettingsCategoriesRoute
   AppSettingsDataRoute: typeof AppSettingsDataRoute
@@ -633,7 +704,7 @@ const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppAccountsRoute: typeof AppAccountsRoute
-  AppAnalyticsRoute: typeof AppAnalyticsRoute
+  AppAnalyticsRoute: typeof AppAnalyticsRouteWithChildren
   AppBudgetRoute: typeof AppBudgetRoute
   AppCategoriesRoute: typeof AppCategoriesRoute
   AppDashboardRoute: typeof AppDashboardRoute
@@ -652,7 +723,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppAccountsRoute: AppAccountsRoute,
-  AppAnalyticsRoute: AppAnalyticsRoute,
+  AppAnalyticsRoute: AppAnalyticsRouteWithChildren,
   AppBudgetRoute: AppBudgetRoute,
   AppCategoriesRoute: AppCategoriesRoute,
   AppDashboardRoute: AppDashboardRoute,
