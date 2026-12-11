@@ -65,6 +65,15 @@ export interface TransactionDto {
   groupId: string | null;
 }
 
+/** One transaction (`refundId`) gives back all or part of another (`originalId`). */
+export interface RefundLinkDto {
+  id: string;
+  originalId: string;
+  refundId: string;
+  /** The share, in the refund's currency; null is the whole refund. */
+  amount: string | null;
+}
+
 /** A named set of transactions; its figures cover the members that are not in the trash. */
 export interface TransactionGroupDto {
   id: string;

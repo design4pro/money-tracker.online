@@ -29,6 +29,7 @@ const TABLES = [
   { key: 'transactionTags', table: schema.transactionTags },
   { key: 'transactionSplits', table: schema.transactionSplits },
   { key: 'transferSuggestionDismissals', table: schema.transferSuggestionDismissals },
+  { key: 'refundLinks', table: schema.refundLinks },
   { key: 'transactionGroups', table: schema.transactionGroups },
   { key: 'transactionGroupItems', table: schema.transactionGroupItems },
   { key: 'trackers', table: schema.trackers },
@@ -132,14 +133,21 @@ function dropOrphanGroupItems(tables: ParsedBackup['tables']): ParsedBackup['tab
   return tables.map((table) => (table.key === 'transactionGroupItems' ? { ...table, rows: items } : table));
 }
 
-/** Drops dismissed transfer pairs when the backup does not have both of their transactions. */
-function dropOrphanDismissals(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
-  const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
-  const transactions = new Set(rowsOf('transactions').map((row) => row.id));
-  const dismissals = rowsOf('transferSuggestionDismissals').filter(
-    (row) => transactions.has(row.expenseId) && transactions.has(row.incomeId),
-  );
-  return tables.map((table) => (table.key === 'transferSuggestionDismissals' ? { ...table, rows: dismissals } : table));
+/** The tables whose rows join two transactions, with the columns that name them. */
+const TRANSACTION_PAIRS: Partial<Record<(typeof TABLES)[number]['key'], readonly [string, string]>> = {
+  transferSuggestionDismissals: ['expenseId', 'incomeId'],
+  refundLinks: ['originalId', 'refundId'],
+};
+
+/** Drops dismissed transfer pairs and refund links when the backup does not have both of their transactions. */
+function dropOrphanPairs(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  const transactions = new Set(tables.find((table) => table.key === 'transactions')!.rows.map((row) => row.id));
+  return tables.map((table) => {
+    const columns = TRANSACTION_PAIRS[table.key];
+    return columns
+      ? { ...table, rows: table.rows.filter((row) => columns.every((column) => transactions.has(row[column]))) }
+      : table;
+  });
 }
 
 /** Drops tracker categories and links whose tracker, category or transaction the backup does not have. */
@@ -229,7 +237,7 @@ export function parseBackup(backup: unknown): ParsedBackup {
   }
   return {
     settings: reviveSettings(data.settings),
-    tables: dropOrphanDismissals(
+    tables: dropOrphanPairs(
       dropOrphanTrackerLinks(
         cleanAutomations(
           dropOrphanGroupItems(
