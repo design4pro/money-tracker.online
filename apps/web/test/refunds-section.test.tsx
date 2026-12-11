@@ -122,6 +122,18 @@ describe('Refunds section', () => {
   });
 });
 
+describe('A link that is already gone', () => {
+  it('leaves the list when removing it answers 404, and focus moves to the add button', async () => {
+    apiGet.mockResolvedValueOnce([link('l1')]).mockResolvedValue([]);
+    apiSend.mockRejectedValue(Object.assign(new Error('refund link l1 not found'), { status: 404 }));
+    const { section } = open(row('Shoes'));
+    await userEvent.click(await within(section).findByRole('button', { name: /^Remove refund link/ }));
+    expect(await within(section).findByText('No refunds linked.')).toBeVisible();
+    expect(within(section).getByRole('alert')).toHaveTextContent('refund link l1 not found');
+    expect(within(section).getByRole('button', { name: 'Add a refund…' })).toHaveFocus();
+  });
+});
+
 describe('Refund picker', () => {
   const returned = row('Returned', { type: 'income', accountId: 'savings', amount: '40' });
   const found = row('Gift', { type: 'income', accountId: 'savings', amount: '7' });
@@ -187,6 +199,13 @@ describe('Refund picker', () => {
       refundId: 'Back',
       amount: '12.50',
     });
+  });
+
+  it('says it is saving while the link is on its way', async () => {
+    apiSend.mockReturnValue(new Promise(() => {}));
+    const { picker } = await openPicker();
+    await userEvent.click(await within(picker).findByRole('option', { name: /Returned/ }));
+    expect(within(picker).getByRole('status')).toHaveTextContent('Linking…');
   });
 
   it('stays open and shows the API’s message when the link is refused', async () => {

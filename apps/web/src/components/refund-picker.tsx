@@ -148,7 +148,7 @@ function Choices({
           {current && current.rows.length > 0 && (
             <CommandGroup heading={q ? 'Matching notes' : 'Suggested'}>
               {current.rows.map((row) => (
-                <CommandItem key={row.id} value={row.id} onSelect={() => void pick(row)} aria-disabled={pending}>
+                <CommandItem key={row.id} value={row.id} onSelect={() => void pick(row)}>
                   <TransferSide transaction={row} account={accountNames.get(row.accountId) ?? row.accountId} />
                 </CommandItem>
               ))}
@@ -156,11 +156,13 @@ function Choices({
           )}
         </CommandList>
         <p role="status" className="px-3 py-2 text-sm text-muted-foreground empty:hidden">
-          {!current
-            ? !loadError && 'Loading…'
-            : current.rows.length === 0
-              ? empty
-              : current.more && 'Only the newest matches are listed. Type more of the note to narrow them.'}
+          {pending
+            ? 'Linking…'
+            : !current
+              ? !loadError && 'Loading…'
+              : current.rows.length === 0
+                ? empty
+                : current.more && 'Only the newest matches are listed. Type more of the note to narrow them.'}
         </p>
       </Command>
       <FormError message={loadError} />

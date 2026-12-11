@@ -49,6 +49,15 @@ export function RefundsSection({
 
   useEffect(() => void load(), [load]);
 
+  /** Reads the links and the rows behind again, after a change. */
+  const reload = () => Promise.all([load(), onChanged()]).catch((e: unknown) => setLoadError(message(e)));
+
+  /** Takes a link that no longer exists off the list. The pressed button goes with it, so focus moves first. */
+  function drop(linkId: string) {
+    addButton.current?.focus();
+    setLinks((current) => current?.filter((link) => link.id !== linkId) ?? null);
+  }
+
   async function remove(linkId: string) {
     if (removing) return;
     setRemoving(true);
@@ -56,13 +65,16 @@ export function RefundsSection({
     setStatus('');
     try {
       await apiSend('DELETE', `/api/refund-links/${linkId}`);
-      // The pressed button goes away with its link, so focus moves first.
-      addButton.current?.focus();
-      setLinks((current) => current?.filter((link) => link.id !== linkId) ?? null);
+      drop(linkId);
       setStatus('Refund link removed.');
-      await Promise.all([load(), onChanged()]);
+      await reload();
     } catch (e) {
       setRemoveError(message(e));
+      // Not found: it was removed elsewhere.
+      if ((e as { status?: number }).status === 404) {
+        drop(linkId);
+        await reload();
+      }
     } finally {
       setRemoving(false);
     }
@@ -72,7 +84,7 @@ export function RefundsSection({
     setPicking(false);
     setRemoveError(null);
     setStatus('Refund linked.');
-    void Promise.all([load(), onChanged()]);
+    void reload();
   }
 
   return (
