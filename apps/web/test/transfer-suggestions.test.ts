@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { defaultScanRange, pairKey, withoutDismissed, withoutLinked } from '~/lib/transfer-suggestions';
+import {
+  defaultScanRange,
+  pairKey,
+  withMoreMatches,
+  withoutDismissed,
+  withoutLinked,
+} from '~/lib/transfer-suggestions';
 
 import type { TransactionDto, TransferSuggestionsDto } from '@mt/shared';
 
@@ -41,6 +47,20 @@ describe('withoutLinked', () => {
     const rest = withoutLinked(page, 'e1', 'i1');
     expect(shape(rest)).toEqual(['e3: i3']);
     expect(rest.total).toBe(5);
+  });
+});
+
+describe('withMoreMatches', () => {
+  const page = { total: 3, items: [item('e1', 'i1', 'i2'), item('e2', 'i1')] };
+
+  test('adds the new matches to their expense, after the ones it has', () => {
+    const more = withMoreMatches(page, item('e1', 'i2', 'i3'));
+    expect(shape(more)).toEqual(['e1: i1 i2 i3', 'e2: i1']);
+    expect(more.total).toBe(3);
+  });
+
+  test('changes nothing for an expense that is not loaded', () => {
+    expect(withMoreMatches(page, item('e9', 'i9'))).toEqual(page);
   });
 });
 

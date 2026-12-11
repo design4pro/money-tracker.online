@@ -30,6 +30,24 @@ export function withoutLinked(
   return { total: total - (items.length - left.length), items: left };
 }
 
+/**
+ * The suggestions with the matches of `item` that its expense does not have yet added to it. The API lists only a few
+ * matches per expense, so it can have others to give once some are dismissed.
+ */
+export function withMoreMatches(
+  { total, items }: TransferSuggestionsDto,
+  { expense, matches }: TransferSuggestionsDto['items'][number],
+): TransferSuggestionsDto {
+  return {
+    total,
+    items: items.map((item) => {
+      if (item.expense.id !== expense.id) return item;
+      const known = new Set(item.matches.map((match) => match.transaction.id));
+      return { ...item, matches: [...item.matches, ...matches.filter((match) => !known.has(match.transaction.id))] };
+    }),
+  };
+}
+
 /** Names one expense and income pair. */
 export function pairKey(expenseId: string, incomeId: string): string {
   return `${expenseId} ${incomeId}`;

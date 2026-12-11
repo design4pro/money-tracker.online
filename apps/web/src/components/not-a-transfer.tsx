@@ -57,6 +57,7 @@ export function useNotATransfer(inTurn = (request: () => Promise<void>) => reque
     try {
       await apiSend('DELETE', DISMISSALS, { expenseId, incomeId });
     } catch {
+      announce('Could not undo.');
       offerUndo(toast.error, 'Could not undo.', expenseId, incomeId);
       return;
     }

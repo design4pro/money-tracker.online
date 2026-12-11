@@ -11,7 +11,13 @@ import { useDialogEscape } from '~/hooks/use-dialog-escape';
 import { useIsMobile } from '~/hooks/use-mobile';
 import { useReturnFocus } from '~/hooks/use-return-focus';
 import { apiGet, apiSend } from '~/lib/api-client';
-import { defaultScanRange, withoutDismissed, withoutLinked } from '~/lib/transfer-suggestions';
+import {
+  defaultScanRange,
+  pairKey,
+  withMoreMatches,
+  withoutDismissed,
+  withoutLinked,
+} from '~/lib/transfer-suggestions';
 import { noteLabel } from '~/lib/transfers';
 import { cn } from '~/lib/utils';
 
@@ -101,8 +107,8 @@ function Scan(props: Props) {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
 
-function fetchSuggestions(from: string, to: string, offset: number) {
-  const query = new URLSearchParams({ from, to, limit: String(PAGE_SIZE), offset: String(offset) });
+function fetchSuggestions(from: string, to: string, offset: number, limit = PAGE_SIZE) {
+  const query = new URLSearchParams({ from, to, limit: String(limit), offset: String(offset) });
   return apiGet<TransferSuggestionsDto>(`/api/transfers/suggestions?${query}`);
 }
 
@@ -193,6 +199,25 @@ function Results({
     });
   }
 
+  /**
+   * Dismisses a pair. When that hides its expense, the API is asked what is in the expense's place now: if it is still
+   * the expense, it has matches that were not listed before, and they are shown. Otherwise the next page would start
+   * one expense early and the total would count it twice.
+   */
+  async function dismissPair(expenseId: string, incomeId: string) {
+    await dismiss(expenseId, incomeId);
+    if (!found || !shown) return;
+    const left = withoutDismissed(found, new Set(dismissed).add(pairKey(expenseId, incomeId)));
+    if (left.items.some((item) => item.expense.id === expenseId)) return;
+    const place = shown.items.findIndex((item) => item.expense.id === expenseId);
+    try {
+      const [there] = (await fetchSuggestions(from, to, place, 1)).items;
+      if (there) setFound((current) => current && withMoreMatches(current, there));
+    } catch (e) {
+      setLoadError(message(e));
+    }
+  }
+
   const link = (expense: TransactionDto, income: TransactionDto) =>
     save(expense.id, async () => {
       await apiSend('POST', '/api/transfers/link', { expenseId: expense.id, incomeId: income.id });
@@ -243,7 +268,7 @@ function Results({
                       dismissLabel={`Not a transfer: ${transferSideName(transaction, accountName(transaction.accountId))} with ${transferSideName(expense, accountName(expense.accountId))}`}
                       pending={pending}
                       onLink={() => void link(expense, transaction)}
-                      onDismiss={() => void save(expense.id, () => dismiss(expense.id, transaction.id))}
+                      onDismiss={() => void save(expense.id, () => dismissPair(expense.id, transaction.id))}
                     />
                   </li>
                 ))}

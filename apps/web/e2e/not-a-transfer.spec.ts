@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { TRANSFER_MATCHES_PER_EXPENSE } from '@mt/shared';
+
+import { localToday } from '../src/lib/local-date';
 import { api, createAccount, createTransaction, setBaseCurrency, signUpByApi, type Api } from './api';
 import { gotoHydrated, openDialog, pressUntilFocused, rowAction } from './helpers';
 
@@ -43,13 +46,13 @@ async function dismiss(page: Page, view: Locator, note: string): Promise<void> {
   await expect(status(view, 'Marked as not a transfer.')).toBeFocused();
 }
 
-/** Tabs to the newest toast's Undo, presses it, and checks that focus lands on the confirmation. */
-async function undo(page: Page, view: Locator): Promise<void> {
+/** Tabs to the newest toast's Undo, presses it, and checks that focus lands on the status line that says `outcome`. */
+async function undo(page: Page, view: Locator, outcome = 'Match restored.'): Promise<void> {
   // The toaster's own shortcut, then Tab to the toast and its button.
   await page.keyboard.press('Alt+KeyT');
   await pressUntilFocused(page, 'Tab', view.getByRole('button', { name: 'Undo' }).first());
   await page.keyboard.press('Enter');
-  await expect(status(view, 'Match restored.')).toBeFocused();
+  await expect(status(view, outcome)).toBeFocused();
 }
 
 test('a match in the sheet is dismissed for good, and Undo brings it back, by keyboard', async ({ page }) => {
@@ -121,7 +124,10 @@ test('Undo works with a pointer, and a refused dismissal or Undo says why', asyn
   await expect(matches(sheet)).toHaveCount(1);
   await page.route('**/api/transfers/suggestions/dismissals', (route) => route.abort());
   await sheet.getByRole('button', { name: 'Undo' }).click();
-  await expect(sheet.getByText('Could not undo.')).toBeVisible();
+  await expect(status(sheet, 'Could not undo.')).toBeFocused();
+  await expect(matches(sheet)).toHaveCount(1);
+  // Refused again from the keyboard, focus comes back to the status line.
+  await undo(page, sheet, 'Could not undo.');
   await expect(matches(sheet)).toHaveCount(1);
   await page.unroute('**/api/transfers/suggestions/dismissals');
 
@@ -130,6 +136,47 @@ test('Undo works with a pointer, and a refused dismissal or Undo says why', asyn
   await expect(matches(sheet)).toHaveCount(2);
   await expect(sheet).toBeVisible();
   expect(await offered(client)).toEqual(['Arrived', 'Almost']);
+});
+
+test('an expense with more matches than are listed stays, with the next one, and the count stays right', async ({
+  page,
+}) => {
+  await signUpByApi(page);
+  const client = api(page);
+  await setBaseCurrency(client, 'USD');
+  const wallet = await createAccount(client, 'Wallet', '100000');
+  const savings = await createAccount(client, 'Savings', '0');
+  const yesterday = new Date(Date.parse(localToday()) - 86_400_000).toISOString().slice(0, 10);
+  // A page of other expenses, each amount too far from the others to match anything but its own income.
+  for (let i = 0; i < 20; i++) {
+    const amount = Math.round(100 * 1.25 ** i).toString();
+    await createTransaction(client, { accountId: wallet, amount, day: yesterday });
+    await createTransaction(client, { accountId: savings, amount, type: 'income', day: yesterday });
+  }
+  // The newest expense, with one more income that fits it than the API lists at a time.
+  await createTransaction(client, { accountId: wallet, amount: '7', note: 'Sent', day: localToday() });
+  for (let i = 0; i <= TRANSFER_MATCHES_PER_EXPENSE; i++) {
+    await createTransaction(client, { accountId: savings, amount: '7', type: 'income', day: localToday() });
+  }
+  await gotoHydrated(page, '/transactions');
+  const sheet = await openSheet(page);
+  const expenses = sheet.getByRole('list', { name: 'Suggested transfers' }).locator(':scope > li');
+  await expect(expenses).toHaveCount(20);
+  await expect(matches(sheet)).toHaveCount(TRANSFER_MATCHES_PER_EXPENSE);
+
+  // Every listed match is dismissed in turn; the last one makes way for the match that was left out.
+  for (let left = TRANSFER_MATCHES_PER_EXPENSE - 1; left >= 0; left--) {
+    await matches(sheet)
+      .first()
+      .getByRole('button', { name: /^Not a transfer/ })
+      .click();
+    await expect(matches(sheet)).toHaveCount(left || 1);
+  }
+
+  const loadMore = sheet.getByRole('button', { name: 'Load more' });
+  await loadMore.click();
+  await expect(expenses).toHaveCount(21);
+  await expect(loadMore).toHaveCount(0);
 });
 
 test('Undo while the next page is loading leaves the count right', async ({ page }) => {
