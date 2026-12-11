@@ -43,24 +43,30 @@ export function ignoreNameStatement(d1: D1Database, userId: string, name: string
 }
 
 /**
- * The user's payee that a name stands for: one of that name first, then one with it as an alias. Compared here because SQLite folds the case of ASCII letters only.
+ * Every spelling that stands for one of the user's payees, in the order that settles a clash: names before aliases, and
+ * among either the older payee first.
  */
-export async function findPayeeByName(db: Db, userId: string, name: string): Promise<PayeeRef | null> {
+export async function listPayeeSpellings(db: Db, userId: string): Promise<(PayeeRef & { spelling: string })[]> {
   const { payees, payeeAliases } = schema;
   const [named, aliased] = await Promise.all([
     db
-      .select({ id: payees.id, name: payees.name })
+      .select({ id: payees.id, name: payees.name, spelling: payees.name })
       .from(payees)
       .where(eq(payees.userId, userId))
       .orderBy(asc(payees.createdAt), asc(payees.id)),
     db
-      .select({ id: payees.id, name: payees.name, alias: payeeAliases.alias })
+      .select({ id: payees.id, name: payees.name, spelling: payeeAliases.alias })
       .from(payeeAliases)
       .innerJoin(payees, eq(payeeAliases.payeeId, payees.id))
-      .where(eq(payeeAliases.userId, userId))
+      .where(and(eq(payeeAliases.userId, userId), eq(payees.userId, userId)))
       .orderBy(asc(payees.createdAt), asc(payees.id)),
   ]);
+  return [...named, ...aliased];
+}
+
+/** The user's payee that a name stands for. Compared here because SQLite folds the case of ASCII letters only. */
+export async function findPayeeByName(db: Db, userId: string, name: string): Promise<PayeeRef | null> {
   const key = nameKey(name);
-  const found = named.find((p) => nameKey(p.name) === key) ?? aliased.find((p) => nameKey(p.alias) === key);
+  const found = (await listPayeeSpellings(db, userId)).find((p) => nameKey(p.spelling) === key);
   return found ? { id: found.id, name: found.name } : null;
 }

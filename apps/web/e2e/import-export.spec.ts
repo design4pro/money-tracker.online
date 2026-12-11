@@ -132,6 +132,32 @@ test.describe('on a 375px phone', () => {
   });
 });
 
+test('the preview says how many payee names are ignored, and their rows import with no payee', async ({ page }) => {
+  await seed(page);
+  await api(page).send('POST', '/api/payees/ignored-names', { name: 'Card Payment' });
+  await openDataPage(page);
+
+  await page.getByLabel('CSV file').setInputFiles({
+    name: 'bank.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      [
+        'date,account,type,amount,payee',
+        '2026-01-10,Wallet,expense,5,CARD PAYMENT',
+        '2026-01-11,Wallet,expense,6,Corner Cafe',
+        '',
+      ].join('\n'),
+    ),
+  });
+  await page.getByRole('button', { name: 'Check file' }).click();
+  await expect(page.getByRole('status')).toContainText('creating 1 new payees and 0 new tags. 1 payee name ignored.');
+  await page.getByRole('button', { name: 'Import 2 transactions' }).click();
+  await expect(page.getByText('Imported 2 transactions.')).toBeVisible();
+
+  const payees = await api(page).get<{ name: string }[]>('/api/payees');
+  expect(payees.map((p) => p.name)).toEqual(['Corner Cafe']);
+});
+
 test('columns with other names are mapped, and new payees and tags are created', async ({ page }) => {
   await seed(page, { balance: '0' });
   await openDataPage(page);
