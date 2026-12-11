@@ -380,6 +380,8 @@ export interface CategoryDto {
   type: 'custom' | 'internal';
   archived: boolean;
   parentId: string | null;
+  /** Tags the transaction form ticks when the user picks this category. */
+  defaultTagIds?: string[];
 }
 
 /** Optional sign-in methods the API has configured. */

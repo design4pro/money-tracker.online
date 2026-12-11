@@ -1,5 +1,5 @@
 import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CategoryForm } from '~/components/category-form';
 import { DeleteCategoryPanel } from '~/components/delete-category-panel';
 import { FormError } from '~/components/form-error';
@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~
 import { apiSend } from '~/lib/api-client';
 
 import { orderTree } from '@mt/shared';
-import type { CategoryDto } from '@mt/shared';
+import type { CategoryDto, TagDto } from '@mt/shared';
 
 /** Indentation per nesting level, in rem. */
 const INDENT_REM = 1.25;
@@ -19,9 +19,11 @@ const INDENT_REM = 1.25;
  */
 export function CategoriesPanel({
   categories,
+  tags,
   onChanged,
 }: {
   categories: CategoryDto[];
+  tags?: TagDto[];
   onChanged: () => void | Promise<void>;
 }) {
   const [editing, setEditing] = useState<CategoryDto | null>(null);
@@ -29,6 +31,15 @@ export function CategoriesPanel({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const names = new Map(categories.map((c) => [c.id, c.name]));
+  const table = useRef<HTMLTableElement>(null);
+  const returnTo = useRef<string | null>(null);
+
+  // Closing the edit form removes the focused control, so focus goes back to the row's "Edit" (WCAG 2.4.3).
+  useEffect(() => {
+    if (editing || !returnTo.current) return;
+    table.current?.querySelector<HTMLElement>(`[data-category="${returnTo.current}"] button`)?.focus();
+    returnTo.current = null;
+  }, [editing]);
 
   const done = async () => {
     setEditing(null);
@@ -63,18 +74,25 @@ export function CategoriesPanel({
         <CategoryForm
           key={editing.id}
           categories={categories}
+          tags={tags}
           category={editing}
-          onDone={done}
-          onCancel={() => setEditing(null)}
+          onDone={() => {
+            returnTo.current = editing.id;
+            return done();
+          }}
+          onCancel={() => {
+            returnTo.current = editing.id;
+            setEditing(null);
+          }}
         />
       ) : (
-        <CategoryForm categories={categories} onDone={done} />
+        <CategoryForm categories={categories} tags={tags} onDone={done} />
       )}
       <FormError message={error} />
       {categories.length === 0 ? (
         <p className="text-muted-foreground">No categories yet.</p>
       ) : (
-        <Table aria-label="Categories" className="table-fixed">
+        <Table ref={table} aria-label="Categories" className="table-fixed">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead scope="col">Name</TableHead>
@@ -91,7 +109,7 @@ export function CategoriesPanel({
           </TableHeader>
           <TableBody>
             {orderTree(categories).map(({ item: category, depth }) => (
-              <TableRow key={category.id}>
+              <TableRow key={category.id} data-category={category.id}>
                 <TableCell
                   className="truncate"
                   title={category.name}
