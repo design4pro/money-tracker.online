@@ -123,10 +123,10 @@ deleted.
 _Avoid_: Folder, collection
 
 **Group row**:
-The one line that stands for a transaction group in the transactions list, in place of its members, where the newest of
-them would be. It shows the group's name, how many transactions the whole group holds, its first and last day and its
-net, and opens the group. It cannot be ticked. Any filter other than the date range, and the trash, list the members
-one by one instead.
+The one line that stands for a transaction group in the transactions list and in Latest transactions, in place of its
+members, where the newest of them would be. It shows the group's name, how many transactions the whole group holds, its
+first and last day and its net, and opens the group. It cannot be ticked. Any filter other than the date range, and the
+trash, list the members one by one instead.
 _Avoid_: Collapsed group, summary row
 
 **Automation**:

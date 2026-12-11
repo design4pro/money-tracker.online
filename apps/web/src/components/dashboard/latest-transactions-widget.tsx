@@ -1,4 +1,5 @@
-import { ArrowLeftRight, Tag } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ArrowLeftRight, Folder, Tag } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { AccountAvatar } from '~/components/account-avatar';
 import { categoryName } from '~/components/analytics-cards';
@@ -9,16 +10,18 @@ import { Avatar, AvatarFallback } from '~/components/ui/avatar';
 import { Badge } from '~/components/ui/badge';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '~/components/ui/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import type { TransferItem } from '~/lib/display-items';
 import { formatDate } from '~/lib/format';
-import { latestItems, type LatestItem } from '~/lib/latest-transactions';
+import { latestItems } from '~/lib/latest-transactions';
+import { groupCountText, groupDatesText } from '~/lib/transaction-groups';
 import { cn } from '~/lib/utils';
 
-import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionDto } from '@mt/shared';
+import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionDto, TransactionGroupDto } from '@mt/shared';
 
 /**
  * How many lines the widget lists from three dashboard columns, where it sits in the first row beside Net worth and
- * Cash flow; below that it shows `LATEST_NARROW_COUNT`. A transfer is one line, so the loader passes it twice as many
- * transactions.
+ * Cash flow; below that it shows `LATEST_NARROW_COUNT`. A transfer and a group are one line each, however many
+ * transactions they hold.
  */
 export const LATEST_COUNT = 6;
 export const LATEST_NARROW_COUNT = 5;
@@ -198,16 +201,22 @@ function AmountCell({ children }: { children: ReactNode }) {
 
 /**
  * Latest transactions: the newest lines of the ledger, each with an avatar, its name, tags, amount and date. The two
- * legs of a transfer make one line, with the amount sent.
+ * legs of a transfer make one line, with the amount sent. The members of a transaction group make one line, with the
+ * count, dates and net of the whole group, which opens the group's transactions.
  */
 export function LatestTransactionsWidget({
   recent,
+  groups,
+  currency,
   accounts,
   categories,
   tags,
   payees,
 }: {
   recent: TransactionDto[];
+  groups: TransactionGroupDto[];
+  /** The base currency, which a group's net is in. */
+  currency: string;
   accounts: AccountDto[];
   categories: CategoryDto[];
   tags: TagDto[];
@@ -218,7 +227,8 @@ export function LatestTransactionsWidget({
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const category = categoryName(categories);
   const accountName = (id: string) => accountNames.get(id) ?? 'Unknown account';
-  const items = latestItems(recent, LATEST_COUNT);
+  const items = latestItems(recent, groups, LATEST_COUNT);
+  const navigate = useNavigate();
   const rowClass = (index: number) => cn(NARROW_ROW, index >= LATEST_NARROW_COUNT && WIDE_ONLY_ROW);
 
   const transactionLine = (t: TransactionDto, index: number) => {
@@ -251,7 +261,49 @@ export function LatestTransactionsWidget({
     );
   };
 
-  const transferLine = (item: Extract<LatestItem, { kind: 'transfer' }>, index: number) => {
+  const groupLine = (group: TransactionGroupDto, index: number) => {
+    const search = { groupId: group.id };
+    return (
+      <TableRow
+        key={group.id}
+        className={cn(rowClass(index), 'cursor-pointer')}
+        onClick={(event) => {
+          // The link navigates on its own, and keeps its open-in-a-new-tab clicks.
+          if (!(event.target as Element).closest('a')) void navigate({ to: '/transactions', search });
+        }}
+      >
+        <TableCell className={NARROW_TEXT}>
+          <span className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3">
+            <Avatar aria-hidden="true" className="row-span-2 size-8">
+              <AvatarFallback>
+                <Folder aria-hidden="true" className="size-4" />
+              </AvatarFallback>
+            </Avatar>
+            {/* The link's `after:` is a 44px tap area on touch that does not make the row taller. */}
+            <Link
+              to="/transactions"
+              search={search}
+              className="relative flex w-fit max-w-full min-w-0 font-medium hover:underline after:absolute after:top-1/2 after:left-1/2 after:h-6 after:w-full after:min-w-6 after:-translate-x-1/2 after:-translate-y-1/2 pointer-coarse:after:h-11 pointer-coarse:after:min-w-11"
+            >
+              <span className="sr-only">Group: </span>
+              <span className="truncate" title={group.name}>
+                {group.name}
+              </span>
+            </Link>
+            {/* A narrow line has no room for both, so the dates move to a second line, whole. */}
+            <span data-caption="" className="whitespace-normal text-caption text-muted-foreground">
+              {groupCountText(group.summary.count)} · <span className="inline-block">{groupDatesText(group)}</span>
+            </span>
+          </span>
+        </TableCell>
+        <AmountCell>
+          <Money amount={group.summary.net} currency={currency} change fit="100cqi" wrap />
+        </AmountCell>
+      </TableRow>
+    );
+  };
+
+  const transferLine = (item: TransferItem, index: number) => {
     const leg = (item.from ?? item.to)!;
     const caption =
       item.from && item.to ? (
@@ -329,9 +381,11 @@ export function LatestTransactionsWidget({
               </TableRow>
             </TableHeader>
             <TableBody className="@max-[24rem]:block">
-              {items.map((item, index) =>
-                item.kind === 'transfer' ? transferLine(item, index) : transactionLine(item.transaction, index),
-              )}
+              {items.map((item, index) => {
+                if (item.kind === 'group') return groupLine(item.group, index);
+                if (item.kind === 'transfer') return transferLine(item, index);
+                return transactionLine(item.transaction, index);
+              })}
             </TableBody>
           </Table>
         </div>
