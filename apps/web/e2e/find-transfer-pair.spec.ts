@@ -64,7 +64,8 @@ test('a row with no candidate says so, and Escape gives focus back to the row', 
 
   await rowAction(page, 'transaction Lonely', 'Find transfer pair…');
   const dialog = dialogOf(page);
-  await expect(dialog.getByText(/No transfer suggestions/)).toBeVisible();
+  // A status, so a dialog that opens with nothing to list says so.
+  await expect(dialog.getByRole('status').filter({ hasText: 'No transfer suggestions' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'More actions for transaction Lonely' })).toBeFocused();

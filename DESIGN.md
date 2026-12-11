@@ -551,6 +551,8 @@ The dashboard's "Customize" (`components/dashboard/dashboard-customize.tsx`) is 
 
 `Toaster` (`components/ui/sonner.tsx`, mounted once in `routes/__root.tsx`) shows a short message about something that happened outside the current form, such as a save from a dialog that failed while the dialog stays open. It uses the `popover` surface, the `line` border, the app's font (`--font-sans`), and an error toast's icon in `danger`. From 768px toasts come in at the bottom right; on phones they come in at the top, because form dialogs there are sheets rising from the bottom and a toast at the bottom would cover their buttons.
 
+A toast with an action about something inside an open dialog or sheet ("Not a transfer" with Undo, `components/not-a-transfer.tsx`) needs its own `Toaster` with an `id` inside that dialog: the app's one is outside the modal, where neither focus nor the pointer can reach it. It stays 10 seconds, goes when the dialog closes, and from 768px the dialog keeps room for it below its content. Focus never goes with the button that was pressed: it moves to a status line in the view that says what happened.
+
 ### Filters
 
 A page that can filter its list has an outline "Filters" button with a count badge. It opens the filter form in a `FormDialog`. Active filters show as chips after the toolbar buttons ("Account: Savings", "From 2 Dec 2026"); each chip removes its filter, and "Clear all" appears when there are two or more. The empty state says "No transactions match these filters." instead of "No transactions yet."
