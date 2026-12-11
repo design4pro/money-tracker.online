@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { FormError } from '~/components/form-error';
 import { TransferSide, transferSideName } from '~/components/transfer-side';
 import { Button } from '~/components/ui/button';
@@ -68,11 +68,11 @@ function Scan(props: Props) {
   // `run` counts the submits, so asking for the same range again loads it again.
   const [scan, setScan] = useState(() => ({ ...defaultScanRange(), run: 0 }));
   // A scan asked for while a pair is being linked could still list that pair, so the submit is dropped.
-  const linking = useRef(false);
+  const linkingRef = useRef(false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (linking.current) return;
+    if (linkingRef.current) return;
     const data = new FormData(event.currentTarget);
     setScan(({ run }) => ({ from: String(data.get('from')), to: String(data.get('to')), run: run + 1 }));
   }
@@ -90,7 +90,7 @@ function Scan(props: Props) {
           Show suggestions
         </Button>
       </form>
-      <Results key={scan.run} from={scan.from} to={scan.to} linking={linking} {...props} />
+      <Results key={scan.run} from={scan.from} to={scan.to} linkingRef={linkingRef} {...props} />
     </>
   );
 }
@@ -105,10 +105,10 @@ function fetchSuggestions(from: string, to: string, offset: number) {
 function Results({
   from,
   to,
-  linking,
+  linkingRef,
   accounts,
   onLinked,
-}: Props & { from: string; to: string; linking: RefObject<boolean> }) {
+}: Props & { from: string; to: string; linkingRef: RefObject<boolean> }) {
   const [found, setFound] = useState<TransferSuggestionsDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<{ expenseId: string; message: string } | null>(null);
@@ -138,8 +138,9 @@ function Results({
   // Linking can take every loaded expense away while the range holds more, so the next page comes by itself. After a
   // failed request it waits for "Load more".
   const emptied = found !== null && found.items.length === 0 && found.total > 0;
+  const loadNextPage = useEffectEvent(() => void loadMore());
   useEffect(() => {
-    if (emptied && !pending && !loadError) void loadMore();
+    if (emptied && !pending && !loadError) loadNextPage();
   }, [emptied, pending, loadError]);
 
   async function loadMore() {
@@ -164,17 +165,17 @@ function Results({
     if (pending) return;
     setPending(true);
     setLinkError(null);
-    linking.current = true;
+    linkingRef.current = true;
     try {
       await apiSend('POST', '/api/transfers/link', { expenseId: expense.id, incomeId: income.id });
-      linking.current = false;
+      linkingRef.current = false;
       setFound((current) => current && withoutLinked(current, expense.id, income.id));
       setLinkedCount((count) => count + 1);
       await onLinked();
     } catch (e) {
       setLinkError({ expenseId: expense.id, message: message(e) });
     } finally {
-      linking.current = false;
+      linkingRef.current = false;
       setPending(false);
     }
   }
