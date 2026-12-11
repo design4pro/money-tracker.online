@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import {
+  ArrowLeftRight,
   Clock,
   EyeOff,
   Folder,
@@ -114,6 +115,8 @@ interface Props {
    */
   onEdit?: (transaction: TransactionDto, legs: TransactionDto[]) => void;
   onTrash?: (transaction: TransactionDto) => void;
+  /** Adds "Find transfer pair…" to the rows that are not transfer legs. */
+  onFindPair?: (transaction: TransactionDto) => void;
   /** Adds "Unlink" to the rows that are transfer legs. */
   onUnlink?: (transaction: TransactionDto) => void;
   /** Adds "Add to group…" to the rows that are transfer legs; other rows join a group through the bulk bar. */
@@ -150,6 +153,7 @@ export function TransactionsTable({
   filters = {},
   onEdit,
   onTrash,
+  onFindPair,
   onUnlink,
   onAddToGroup,
   onRemoveFromGroup,
@@ -173,7 +177,7 @@ export function TransactionsTable({
   const selectable = items.filter((t) => !t.transferId);
   useEffect(() => onItemsChange?.(items), [items, onItemsChange]);
   const hasActions = Boolean(
-    onEdit || onTrash || onUnlink || onAddToGroup || onRemoveFromGroup || onRestore || onDeleteTransfer,
+    onEdit || onTrash || onFindPair || onUnlink || onAddToGroup || onRemoveFromGroup || onRestore || onDeleteTransfer,
   );
   const at = selection ? 1 : 0;
 
@@ -268,6 +272,12 @@ export function TransactionsTable({
                 ? (groupNames.get(transaction.groupId) ?? 'Group')
                 : null;
             const actions: RowAction[] = [];
+            if (onFindPair && !transaction.transferId)
+              actions.push({
+                label: 'Find transfer pair…',
+                icon: ArrowLeftRight,
+                onSelect: () => onFindPair(transaction),
+              });
             if (onAddToGroup && transaction.transferId)
               actions.push({ label: 'Add to group…', icon: FolderPlus, onSelect: () => onAddToGroup(transaction) });
             const { groupId } = transaction;
