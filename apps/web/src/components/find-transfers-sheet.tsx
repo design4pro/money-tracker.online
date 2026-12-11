@@ -117,9 +117,15 @@ function Results({
   const [found, setFound] = useState<TransferSuggestionsDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ expenseId: string; message: string } | null>(null);
-  // One request that changes the list runs at a time, so a page is never asked for at an offset that is moving.
+  // One request that changes the list runs at a time, so a page is never asked for at an offset that is moving, nor
+  // counted while a dismissal is being undone.
   const [pending, setPending] = useState(false);
-  const { dismissed, dismiss, announce, notice, toaster } = useNotATransfer();
+  const running = useRef<Promise<void> | null>(null);
+  const { dismissed, dismiss, announce, notice, toaster } = useNotATransfer(async (undo) => {
+    // The toast closes when Undo is pressed, so a busy list makes it wait rather than dropping it like a button.
+    while (running.current) await running.current;
+    await alone(undo);
+  });
   const shown = found && withoutDismissed(found, dismissed);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
   const accountName = (accountId: string) => accountNames.get(accountId) ?? accountId;
@@ -143,39 +149,48 @@ function Results({
     if (emptied && !pending && !loadError) loadNextPage();
   }, [emptied, pending, loadError]);
 
-  async function loadMore() {
-    if (!found || !shown || pending) return;
+  /** Runs a request that changes the list, holding the others off until it is done. It must not reject. */
+  function alone(request: () => Promise<void>): Promise<void> {
     setPending(true);
-    setLoadError(null);
-    try {
-      // The API leaves dismissed pairs out, so it counts and pages without the expenses hidden here.
-      const page = await fetchSuggestions(from, to, shown.items.length);
-      const listed = new Set(found.items.map((item) => item.expense.id));
-      setFound({
-        total: page.total + (found.items.length - shown.items.length),
-        items: [...found.items, ...page.items.filter((item) => !listed.has(item.expense.id))],
-      });
-    } catch (e) {
-      setLoadError(message(e));
-    } finally {
+    running.current = request().finally(() => {
+      running.current = null;
       setPending(false);
-    }
+    });
+    return running.current;
+  }
+
+  async function loadMore() {
+    if (!found || !shown || running.current) return;
+    await alone(async () => {
+      setLoadError(null);
+      try {
+        // The API leaves dismissed pairs out, so it counts and pages without the expenses hidden here.
+        const page = await fetchSuggestions(from, to, shown.items.length);
+        const listed = new Set(found.items.map((item) => item.expense.id));
+        setFound({
+          total: page.total + (found.items.length - shown.items.length),
+          items: [...found.items, ...page.items.filter((item) => !listed.has(item.expense.id))],
+        });
+      } catch (e) {
+        setLoadError(message(e));
+      }
+    });
   }
 
   /** Runs one request about a pair, showing its failure under the expense. */
   async function save(expenseId: string, request: () => Promise<void>) {
-    if (pending) return;
-    setPending(true);
-    setRowError(null);
-    savingRef.current = true;
-    try {
-      await request();
-    } catch (e) {
-      setRowError({ expenseId, message: message(e) });
-    } finally {
-      savingRef.current = false;
-      setPending(false);
-    }
+    if (running.current) return;
+    await alone(async () => {
+      setRowError(null);
+      savingRef.current = true;
+      try {
+        await request();
+      } catch (e) {
+        setRowError({ expenseId, message: message(e) });
+      } finally {
+        savingRef.current = false;
+      }
+    });
   }
 
   const link = (expense: TransactionDto, income: TransactionDto) =>

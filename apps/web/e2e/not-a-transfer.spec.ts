@@ -131,3 +131,48 @@ test('Undo works with a pointer, and a refused dismissal or Undo says why', asyn
   await expect(sheet).toBeVisible();
   expect(await offered(client)).toEqual(['Arrived', 'Almost']);
 });
+
+test('Undo while the next page is loading leaves the count right', async ({ page }) => {
+  await signUpByApi(page);
+  const client = api(page);
+  await setBaseCurrency(client, 'USD');
+  const wallet = await createAccount(client, 'Wallet', '100000');
+  const savings = await createAccount(client, 'Savings', '0');
+  // One expense more than a page holds, each amount too far from the others to match anything but its own income.
+  for (let i = 0; i < 21; i++) {
+    const amount = Math.round(100 * 1.25 ** i).toString();
+    await createTransaction(client, { accountId: wallet, amount });
+    await createTransaction(client, { accountId: savings, amount, type: 'income' });
+  }
+  await gotoHydrated(page, '/transactions');
+  const sheet = await openSheet(page);
+  const expenses = sheet.getByRole('list', { name: 'Suggested transfers' }).locator(':scope > li');
+  const loadMore = sheet.getByRole('button', { name: 'Load more' });
+  await expect(expenses).toHaveCount(20);
+
+  await sheet
+    .getByRole('button', { name: /^Not a transfer/ })
+    .first()
+    .click();
+  await expect(expenses).toHaveCount(19);
+
+  // The next page is held back until after Undo is pressed.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/transfers/suggestions?*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const asked = page.waitForRequest('**/api/transfers/suggestions?*');
+  await loadMore.click();
+  await asked;
+  const undone = page.waitForResponse((response) => response.request().method() === 'DELETE');
+  await sheet.getByRole('button', { name: 'Undo' }).click();
+  // Time for an Undo that does not wait for the page to reach the server first.
+  await Promise.race([undone, page.waitForTimeout(1000)]);
+  release();
+  await undone;
+
+  await expect(expenses).toHaveCount(21);
+  await expect(loadMore).toHaveCount(0);
+});

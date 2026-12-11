@@ -121,7 +121,7 @@ function Candidates({ transaction, accounts, onLinked }: Props & { transaction: 
       {notice}
       <FormError message={saveError} />
       {shown.length === 0 ? (
-        <p className="text-muted-foreground">
+        <p role="status" className="text-muted-foreground">
           No transfer suggestions: nothing else on another account is close in amount and date. To link two other
           transactions, tick both and choose “Link as transfer”.
         </p>

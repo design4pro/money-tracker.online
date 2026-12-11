@@ -17,8 +17,10 @@ const DISMISSALS = '/api/transfers/suggestions/dismissals';
  * The view renders `notice`, a status line that takes focus whenever the button that was pressed leaves the screen, and
  * `toaster` at its end. The toaster is the view's own: the app's one is outside the modal, where neither focus nor the
  * pointer can reach.
+ *
+ * Undo runs through `inTurn`, so a view can hold it until a request of its own is done.
  */
-export function useNotATransfer() {
+export function useNotATransfer(inTurn = (request: () => Promise<void>) => request()) {
   const toasterId = useId();
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set<string>());
   const [message, setMessage] = useState({ text: '', count: 0 });
@@ -46,7 +48,7 @@ export function useNotATransfer() {
       show(title, {
         toasterId,
         duration: UNDO_MS,
-        action: { label: 'Undo', onClick: () => void undo(expenseId, incomeId) },
+        action: { label: 'Undo', onClick: () => void inTurn(() => undo(expenseId, incomeId)) },
       }),
     );
   }
