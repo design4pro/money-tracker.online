@@ -16,7 +16,7 @@ import { dismissTransferPair, forgetDismissedPair } from '../lib/transfer-dismis
 import { recommendTransferLegs } from '../lib/transfer-recommendations';
 import { scanTransferPairs } from '../lib/transfer-scan';
 import { readTransferDto } from '../lib/transfers';
-import { isoDateTime, moneyString, validate } from '../lib/validation';
+import { isoDateTime, moneyString, positiveAmount, validate } from '../lib/validation';
 
 /** Keeps the `IN (...)` list within D1's bound-parameter limit. */
 const MAX_BULK_IDS = 100;
@@ -34,6 +34,9 @@ const createBody = z.object({
   time: isoDateTime,
   categoryId: z.string().nullish(),
   note: z.string().max(2048).nullish(),
+  /** What was actually paid, in `originalCurrencyCode`; the two go together, and null for both clears them. */
+  originalAmount: positiveAmount.nullish(),
+  originalCurrencyCode: z.string().min(1).nullish(),
   /** Null clears the payee on edit. */
   payeeId: z.string().min(1).nullish(),
   /** The tags of the transaction as a whole; on edit `[]` clears them. */
@@ -42,14 +45,26 @@ const createBody = z.object({
   excludeFromStats: z.boolean().optional(),
 });
 
+/** The original amount and its currency are both sent, both null or both left out. */
+const originalIsPair = (b: { originalAmount?: string | null; originalCurrencyCode?: string | null }) =>
+  b.originalAmount === undefined
+    ? b.originalCurrencyCode === undefined
+    : b.originalCurrencyCode !== undefined && (b.originalAmount === null) === (b.originalCurrencyCode === null);
+const originalPairIssue = {
+  message: '`originalAmount` and `originalCurrencyCode` go together',
+  path: ['originalAmount'],
+};
+
 /** Every field is optional; a different `accountId` moves the transaction to that account. */
-const updateBody = createBody.partial();
+const updateBody = createBody.partial().refine(originalIsPair, originalPairIssue);
 
 /**
  * Runs the user's automations on the new row. Off unless asked: a row the user types is never overridden, so the app's
  * form does not send it; a client that creates transactions in bulk or on its own may.
  */
-const postBody = createBody.extend({ applyAutomations: z.boolean().optional() });
+const postBody = createBody
+  .extend({ applyAutomations: z.boolean().optional() })
+  .refine(originalIsPair, originalPairIssue);
 
 const idsBody = z.object({ ids: z.array(z.string().min(1)).min(1).max(MAX_BULK_IDS) });
 
