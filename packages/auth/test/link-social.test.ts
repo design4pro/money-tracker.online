@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createAuth } from '../src';
-import { client, resetAuthTables } from './passkey-client';
+import { APP, client, resetAuthTables } from './passkey-client';
 import { connectGitHub, GITHUB } from './social-client';
 
 beforeEach(resetAuthTables);
@@ -82,12 +82,7 @@ describe('connecting GitHub to a signed-in user', () => {
 
 describe('account linking settings', () => {
   it('trusts no provider and allows no different address', () => {
-    const { options } = createAuth({
-      db: env.DB,
-      secret: 'test-secret-test-secret-test-secret',
-      baseURL: 'http://localhost:8787',
-      github: GITHUB,
-    });
+    const { options } = createAuth({ db: env.DB, secret: 'x'.repeat(40), baseURL: APP, github: GITHUB });
 
     expect(options.account.accountLinking).toEqual({
       allowDifferentEmails: false,

@@ -126,7 +126,7 @@ export function createAuth(config: AuthConfig) {
     account: {
       accountLinking: {
         allowDifferentEmails: false,
-        // A trusted provider links without having verified the address.
+        // A trusted provider would link without having verified the address.
         trustedProviders: [],
         // The user's last account row stays.
         allowUnlinkingAll: false,
