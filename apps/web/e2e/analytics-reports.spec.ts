@@ -1,4 +1,5 @@
 import { expect, test, type Cookie, type Locator, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 import { at, categoryIds, createAccount, setBaseCurrency, sharedUser } from './api';
 import { gotoHydrated, watchHydration } from './helpers';
@@ -222,6 +223,137 @@ test('hidden amounts hide every figure', async ({ page }) => {
   await expect(amounts(page, 'Pets').getByText('••••')).toHaveCount(4);
   await expect(amounts(page, 'Total').getByText('••••')).toHaveCount(4);
   await expect(page.locator('#main')).not.toContainText(/[A-Z]{3}\s\d/);
+});
+
+const rowNames = (page: Page) => table(page).getByRole('rowheader');
+const heading = (page: Page, name: string) => table(page).getByRole('columnheader', { name, exact: true });
+const changes = (page: Page, name: string) => row(page, name).locator('[data-slot="change"]');
+const shadedCells = (page: Page) => table(page).locator('[data-heat]');
+
+test('a column heading sorts by it, largest first, then smallest first, and a reload keeps it', async ({ page }) => {
+  const hydration = watchHydration(page);
+  await gotoHydrated(page, `/analytics/reports?${QUARTER}`);
+  await expect(rowNames(page)).toHaveText(['Pets', 'Uncategorized', 'Total']);
+
+  await heading(page, 'Total').getByRole('button').click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('sort') === 'total');
+  await expect(heading(page, 'Total')).toHaveAttribute('aria-sort', 'descending');
+  await heading(page, 'Total').getByRole('button').click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('order') === 'asc');
+  await expect(heading(page, 'Total')).toHaveAttribute('aria-sort', 'ascending');
+  await expect(rowNames(page)).toHaveText(['Uncategorized', 'Pets', 'Total']);
+
+  await page.reload();
+  await expect(rowNames(page)).toHaveText(['Uncategorized', 'Pets', 'Total']);
+  // The headings are server-rendered buttons; a click before hydration does nothing.
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  expect(hydration).toEqual([]);
+
+  await heading(page, `January ${year}`).getByRole('button').click();
+  await expect(heading(page, `January ${year}`)).toHaveAttribute('aria-sort', 'descending');
+  await expect(heading(page, 'Total')).not.toHaveAttribute('aria-sort');
+  await expect(rowNames(page)).toHaveText(['Pets', 'Uncategorized', 'Total']);
+});
+
+test('sorting keeps subcategories under their parent, and keeps it open', async ({ page }) => {
+  await gotoHydrated(page, `/analytics/reports?${QUARTER}&rows=subcategory`);
+  await table(page).getByRole('button', { name: 'Pets' }).click();
+
+  await heading(page, `January ${year}`).getByRole('button').click();
+  await expect(rowNames(page)).toHaveText(['Pets', '(direct)', 'Vet', 'Uncategorized', 'Total']);
+
+  await heading(page, `January ${year}`).getByRole('button').click();
+  await expect(rowNames(page)).toHaveText(['Uncategorized', 'Pets', 'Vet', '(direct)', 'Total']);
+});
+
+test('the heatmap shades cells by size within their column and keeps every figure printed', async ({ page }) => {
+  await gotoHydrated(page, `/analytics/reports?${QUARTER}`);
+  await expect(shadedCells(page)).toHaveCount(0);
+
+  const heatmap = page.getByRole('button', { name: 'Heatmap' });
+  await heatmap.click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('heatmap') === 'true');
+  await expect(heatmap).toHaveAttribute('aria-pressed', 'true');
+
+  // January and February of Pets are the largest of their columns, March is nothing; 20 of 50 is the second step.
+  const cells = (name: string) => row(page, name).getByRole('cell');
+  await expect(cells('Pets').nth(0)).toHaveClass(/bg-chart-seq-5/);
+  await expect(cells('Pets').nth(2)).not.toHaveAttribute('data-heat');
+  await expect(cells('Uncategorized').nth(1)).toHaveClass(/bg-chart-seq-2/);
+  await expect(amounts(page, 'Pets')).toHaveText(usd('30.00', '50.00', '0.00', '80.00'));
+  await expect(amounts(page, 'Uncategorized')).toHaveText(usd('0.00', '20.00', '0.00', '20.00'));
+
+  await heatmap.click();
+  await expect(page).toHaveURL((url) => !url.searchParams.has('heatmap'));
+  await expect(shadedCells(page)).toHaveCount(0);
+});
+
+test('the change against the previous column shows on demand', async ({ page }) => {
+  await gotoHydrated(page, `/analytics/reports?${QUARTER}`);
+  await expect(table(page).locator('[data-slot="change"]')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Change vs previous' }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('change') === 'true');
+  await expect(changes(page, 'Pets')).toHaveText(['no previous data', /^\+67%/, /^−100%/]);
+  await expect(changes(page, 'Uncategorized')).toHaveText(['no previous data', 'no previous data', /^−100%/]);
+  await expect(changes(page, 'Total')).toHaveText(['no previous data', /^\+133%/, /^−100%/]);
+});
+
+/** Downloads the CSV and returns its lines. */
+async function downloadCsv(page: Page) {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download CSV' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/\.csv$/);
+  return (await readFile(await download.path(), 'utf8')).split('\r\n');
+}
+
+test('the CSV holds the rows, columns and totals the table shows, in its order', async ({ page }) => {
+  await gotoHydrated(page, `/analytics/reports?${QUARTER}&rows=subcategory&sort=total&order=asc`);
+  const columns = `January ${year},February ${year},March ${year},Total`;
+  await expect(rowNames(page)).toHaveText(['Uncategorized', 'Pets', 'Total']);
+  expect(await downloadCsv(page)).toEqual([
+    `Subcategory,${columns}`,
+    'Uncategorized,0,20,0,20',
+    'Pets,30,50,0,80',
+    'Total,30,70,0,100',
+    '',
+  ]);
+
+  await table(page).getByRole('button', { name: 'Pets' }).click();
+  await expect(rowNames(page)).toHaveText(['Uncategorized', 'Pets', '(direct)', 'Vet', 'Total']);
+  expect(await downloadCsv(page)).toEqual([
+    `Subcategory,${columns}`,
+    'Uncategorized,0,20,0,20',
+    'Pets,30,50,0,80',
+    '(direct),30,0,0,30',
+    'Vet,0,50,0,50',
+    'Total,30,70,0,100',
+    '',
+  ]);
+
+  await page.getByRole('button', { name: 'Change vs previous' }).click();
+  await expect(changes(page, 'Total')).toHaveCount(3);
+  expect((await downloadCsv(page))[0]).toBe(
+    `Subcategory,January ${year},January ${year} change %,February ${year},February ${year} change %,March ${year},March ${year} change %,Total`,
+  );
+});
+
+test('hidden amounts hide the change figures and the shading', async ({ page }) => {
+  await gotoHydrated(page, `/analytics/reports?${QUARTER}&heatmap=true&change=true`);
+  await expect(changes(page, 'Pets').nth(1)).toContainText('+67%');
+  await expect(shadedCells(page).first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Hide amounts' }).click();
+
+  for (const name of ['Pets', 'Uncategorized', 'Total']) {
+    await expect(changes(page, name).getByText('••••')).toHaveCount(3);
+  }
+  await expect(table(page)).not.toContainText('%');
+  await expect(table(page)).not.toContainText('no previous data');
+  await expect(shadedCells(page)).toHaveCount(0);
+  await expect(page.getByText('Shading is off while amounts are hidden.')).toBeVisible();
 });
 
 test('more than 120 columns shows what the report says about it', async ({ page }) => {

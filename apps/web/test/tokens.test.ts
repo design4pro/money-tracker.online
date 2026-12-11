@@ -66,6 +66,15 @@ describe('design token contrast (WCAG 2.2)', () => {
     expect(contrast(color('destructive-foreground', mode), text('danger', mode))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(modes)('the text on each heatmap step reaches 4.5:1 (%s)', (mode) => {
+    for (const step of [1, 2, 3, 4, 5]) {
+      expect(
+        contrast(text(`on-seq-${step}`, mode), surface(`chart-seq-${step}`, mode)),
+        `step ${step}`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it.each(modes)('control borders and the focus ring reach 3:1 (%s)', (mode) => {
     for (const on of ['canvas', 'base', 'elevated', 'recessed', 'tint', 'control']) {
       expect(

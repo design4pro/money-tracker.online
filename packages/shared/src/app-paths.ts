@@ -21,7 +21,16 @@ const PAGES: Record<string, Params> = {
   '/accounts': { add: /^true$/ },
   '/analytics': REPORT,
   '/analytics/net-worth': REPORT,
-  '/analytics/reports': { ...REPORT, rows: /^(category|subcategory|payee|tag)$/, measure: /^(expense|income)$/ },
+  '/analytics/reports': {
+    ...REPORT,
+    rows: /^(category|subcategory|payee|tag)$/,
+    measure: /^(expense|income)$/,
+    // The total, or a period's key: a year, a quarter, a month or a week's Monday.
+    sort: /^(total|\d{4}(-(Q[1-4]|\d{2}(-\d{2})?))?)$/,
+    order: /^asc$/,
+    heatmap: /^true$/,
+    change: /^true$/,
+  },
   '/budget': { month: MONTH },
   '/categories': {},
   '/dashboard': { month: MONTH, months: /^12$/, account: ID },

@@ -1,7 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
-import { MEASURE_LABELS, parsePivotSearch, pivotView, ROWS_LABELS, type PivotView } from '~/lib/pivot-report';
+import { MEASURE_LABELS, parsePivotSearch, pivotView, ROWS_LABELS, type PivotShape } from '~/lib/pivot-report';
 
 import { PIVOT_MEASURES, PIVOT_ROW_DIMENSIONS } from '@mt/shared';
 import type { PivotMeasure, PivotRowDimension } from '@mt/shared';
@@ -11,7 +11,7 @@ export function PivotControls() {
   const navigate = useNavigate();
   const view = pivotView(parsePivotSearch(useSearch({ strict: false })));
 
-  function show(change: Partial<PivotView>) {
+  function show(change: Partial<PivotShape>) {
     void navigate({ to: '.', search: (previous) => ({ ...previous, ...change }), resetScroll: false });
   }
 
