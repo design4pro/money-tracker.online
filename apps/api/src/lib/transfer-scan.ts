@@ -14,6 +14,7 @@ import {
 import type { Db } from './db';
 import { CHUNK } from './splits';
 import { isSplitRow, listRowColumns, withTagsAndSplits } from './transaction-rows';
+import { readDismissedPairs } from './transfer-dismissals';
 
 const t = schema.transactions;
 
@@ -67,7 +68,7 @@ async function readListRows(db: Db, userId: string, ids: string[]) {
 
 /**
  * The likely transfer pairs among the user's expenses dated in `[from, to]`: a page of expenses that have a match,
- * newest first, each with its matches. Every pair can be linked. Reads only.
+ * newest first, each with its matches. Every pair can be linked, and none is one the user has dismissed. Reads only.
  */
 export async function scanTransferPairs(
   db: Db,
@@ -76,6 +77,8 @@ export async function scanTransferPairs(
 ) {
   const expenses = await readFreeLegs(db, userId, 'expense', from, to);
   const incomes = await readFreeLegs(db, userId, 'income', transferDateWindow(from).from, transferDateWindow(to).to);
+
+  const isDismissed = await readDismissedPairs(db, userId);
 
   // Both lists are newest first, so each expense's window of incomes starts no earlier in the list than the last one's.
   let first = 0;
@@ -87,7 +90,12 @@ export async function scanTransferPairs(
     const order = transferCandidateOrder(expense);
     const matches = incomes
       .slice(first, end)
-      .filter((income) => isTransferAmountMatch(expense.refAmount, income.refAmount) && !linkRefusal(expense, income))
+      .filter(
+        (income) =>
+          !isDismissed(expense.id, income.id) &&
+          isTransferAmountMatch(expense.refAmount, income.refAmount) &&
+          !linkRefusal(expense, income),
+      )
       .map((income) => ({ income, confidence: transferConfidence(expense, income) }))
       .filter((match) => match.confidence >= TRANSFER_MIN_CONFIDENCE)
       // Equal scores fall back to the order of the recommendations.

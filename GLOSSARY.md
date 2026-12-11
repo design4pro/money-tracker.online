@@ -82,6 +82,11 @@ income) and are close, with base-currency amounts within 10% and dates within 14
 nothing until the user does.
 _Avoid_: Match (alone), guess
 
+**Dismissed pair**:
+An expense and an income the user has said are not a transfer. The app never suggests the one as the other leg of the
+other again, until the user undoes it. Both stay ordinary transactions and can still be linked by hand.
+_Avoid_: Ignored pair, rejected suggestion
+
 **Unlink (a transfer)**:
 To turn a transfer that is not in the trash back into an ordinary expense and an ordinary income, each keeping its
 amount, date and note and valued from its own amount again. Any transfer can be unlinked, whether it was created or

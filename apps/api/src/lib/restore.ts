@@ -28,6 +28,7 @@ const TABLES = [
   { key: 'transactions', table: schema.transactions },
   { key: 'transactionTags', table: schema.transactionTags },
   { key: 'transactionSplits', table: schema.transactionSplits },
+  { key: 'transferSuggestionDismissals', table: schema.transferSuggestionDismissals },
   { key: 'transactionGroups', table: schema.transactionGroups },
   { key: 'transactionGroupItems', table: schema.transactionGroupItems },
   { key: 'trackers', table: schema.trackers },
@@ -131,6 +132,16 @@ function dropOrphanGroupItems(tables: ParsedBackup['tables']): ParsedBackup['tab
   return tables.map((table) => (table.key === 'transactionGroupItems' ? { ...table, rows: items } : table));
 }
 
+/** Drops dismissed transfer pairs when the backup does not have both of their transactions. */
+function dropOrphanDismissals(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
+  const transactions = new Set(rowsOf('transactions').map((row) => row.id));
+  const dismissals = rowsOf('transferSuggestionDismissals').filter(
+    (row) => transactions.has(row.expenseId) && transactions.has(row.incomeId),
+  );
+  return tables.map((table) => (table.key === 'transferSuggestionDismissals' ? { ...table, rows: dismissals } : table));
+}
+
 /** Drops tracker categories and links whose tracker, category or transaction the backup does not have. */
 function dropOrphanTrackerLinks(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
   const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
@@ -218,14 +229,16 @@ export function parseBackup(backup: unknown): ParsedBackup {
   }
   return {
     settings: reviveSettings(data.settings),
-    tables: dropOrphanTrackerLinks(
-      cleanAutomations(
-        dropOrphanGroupItems(
-          clearUnknownMarks(
-            lists.map(({ key, table, rows }) => ({
-              key,
-              rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
-            })),
+    tables: dropOrphanDismissals(
+      dropOrphanTrackerLinks(
+        cleanAutomations(
+          dropOrphanGroupItems(
+            clearUnknownMarks(
+              lists.map(({ key, table, rows }) => ({
+                key,
+                rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
+              })),
+            ),
           ),
         ),
       ),
