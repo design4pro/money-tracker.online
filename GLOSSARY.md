@@ -277,7 +277,7 @@ counts once, as a transfer.
 _Avoid_: Statistics, totals
 
 **Net spending**:
-A category's expenses less its refunds in a month, in the base currency, never below 0. A child category's net spending counts in its parent only on the watchlist and in the pivot report; Analytics and the Expenses structure keep one figure per assigned category.
+A category's expenses less its refunds in a month, in the base currency, never below 0. A child category's net spending counts in its parent only on the watchlist and in the pivot report; Analytics and the Expenses structure keep one figure per assigned category. The pivot report's payee and tag figures also net each category apart before adding them up.
 _Avoid_: Spending (when refunds matter), expenses
 
 **Watched categories**:
