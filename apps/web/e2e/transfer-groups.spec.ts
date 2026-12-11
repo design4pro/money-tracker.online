@@ -1,7 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { api, at, createAccount, createTransaction, setBaseCurrency, signUpByApi, type Api } from './api';
-import { gotoHydrated, rowAction } from './helpers';
+import { gotoHydrated, pressUntilFocused, rowAction } from './helpers';
 
 /** Signs up in USD with a transfer of 30 from Wallet to Savings noted "Rainy day", and two expenses. */
 async function seed(page: Page): Promise<{ client: Api; expenses: string[] }> {
@@ -53,22 +53,6 @@ async function pickByKeyboard(page: Page, item: string): Promise<void> {
   await expect(page.getByRole('menuitem').first()).toBeFocused();
   await pressUntilFocused(page, 'ArrowDown', page.getByRole('menuitem', { name: item, exact: true }));
   await page.keyboard.press('Enter');
-}
-
-/**
- * Presses `key` until `target` has focus, and fails if it never gets there. After each press it waits for focus to
- * leave the element that had it, because a Radix menu moves focus in a timer after the keydown, so focus read right
- * after `keyboard.press` can still be on the previous item.
- */
-async function pressUntilFocused(page: Page, key: string, target: Locator): Promise<void> {
-  for (let i = 0; i < 8; i += 1) {
-    if (await target.evaluate((el) => el === document.activeElement)) break;
-    const before = await page.evaluateHandle(() => document.activeElement);
-    await page.keyboard.press(key);
-    await page.waitForFunction((el) => document.activeElement !== el, before);
-    await before.dispose();
-  }
-  await expect(target).toBeFocused();
 }
 
 test('a transfer row joins an existing group with both legs, by keyboard', async ({ page }) => {
