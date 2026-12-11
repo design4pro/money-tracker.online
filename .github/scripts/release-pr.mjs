@@ -10,7 +10,7 @@ export function releaseBody(repo, commits, runUrl, sitePrs = []) {
     '',
     `Staging deploy: ${runUrl}`,
     '',
-    'Only a maintainer merges this PR (merge commit). Production deploys through environment `production`.',
+    'Merge with a merge commit, only when the required checks and the staging deploy of this head are green. Production deploys through environment `production`.',
     '',
   ];
   if (sitePrs.length) {

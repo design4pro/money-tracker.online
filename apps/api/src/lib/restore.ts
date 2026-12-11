@@ -46,6 +46,7 @@ const TABLES = [
   { key: 'goals', table: schema.goals },
   { key: 'goalAccounts', table: schema.goalAccounts },
   { key: 'recurringPayments', table: schema.recurringPayments },
+  { key: 'recurringCandidateResolutions', table: schema.recurringCandidateResolutions },
   { key: 'importBatches', table: schema.importBatches },
   { key: 'importBatchTransactions', table: schema.importBatchTransactions },
 ] as const;
@@ -235,7 +236,8 @@ export function parseBackup(backup: unknown): ParsedBackup {
 /**
  * The statements that put a backup into an account that has nothing yet: a guard that the user still has no
  * accounts and no transactions, then they clear what a new account is seeded with (default categories, settings,
- * currencies) and insert every table. Run as one atomic batch, so a bad backup leaves the account exactly as it was.
+ * currencies) and the answers to suggested recurring payments, which an account without a ledger can hold, and insert
+ * every table. Run as one atomic batch, so a bad backup leaves the account exactly as it was.
  */
 export function restoreStatements(d1: D1Database, userId: string, backup: ParsedBackup): D1PreparedStatement[] {
   const db = getDb(d1);
@@ -251,6 +253,9 @@ export function restoreStatements(d1: D1Database, userId: string, backup: Parsed
     prepare(db.delete(schema.categories).where(eq(schema.categories.userId, userId))),
     prepare(db.delete(schema.userCurrencies).where(eq(schema.userCurrencies.userId, userId))),
     prepare(db.delete(schema.userSettings).where(eq(schema.userSettings.userId, userId))),
+    prepare(
+      db.delete(schema.recurringCandidateResolutions).where(eq(schema.recurringCandidateResolutions.userId, userId)),
+    ),
   ];
   // Settings come first: they name the base currency the rest was valued in.
   if (backup.settings) {

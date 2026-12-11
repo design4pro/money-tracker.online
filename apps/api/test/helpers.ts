@@ -33,6 +33,7 @@ export async function resetDatabase() {
       'user_currencies',
       'import_batch_transactions',
       'import_batches',
+      'recurring_candidate_resolutions',
       'recurring_payments',
       'goal_accounts',
       'goals',

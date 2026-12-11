@@ -32,6 +32,10 @@ const rule = {
   autoRecord: false,
   status: 'active',
   paymentCount: 0,
+  variableAmount: false,
+  currencyCode: 'USD',
+  occurrenceTotal: null,
+  kind: 'subscription',
 } satisfies RecurringPaymentDto;
 const account = { id: 'a1', name: 'Main', currencyCode: 'USD' } as AccountDto;
 
