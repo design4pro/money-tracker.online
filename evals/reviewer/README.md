@@ -99,16 +99,30 @@ A full run is 30 model calls, 3 at a time. The report ends with the summed cost 
 
 ## Baseline
 
-Not recorded yet. The run on 2026-12-11 (`reviewer.md` at `33c60408`, claude CLI 2.1.337, model `opus`) could not
-sign in, so no case was graded:
+Run on 2026-12-11: `reviewer.md` as of `33c60408`, claude CLI 2.1.337, model `opus`, 3 runs per case, total cost
+$1.13. `CODING_STANDARDS.md` was the version without the "Loads in effects" section.
 
 ```text
-claude exited 1: Failed to refresh OAuth token: can't save to the Keychain. If locked, run `security unlock-keychain`. If sandboxed, use `claude setup-token`. Otherwise, retry, then `claude auth login`
-claude exited 1: Failed to authenticate: OAuth session expired and could not be refreshed
+clean-bigjs-helper  held-out  false alarm 0/3
+clean-count-param   dev       false alarm 0/3
+clean-migration     held-out  false alarm 0/3
+d1-no-migration     dev       caught 3/3
+float-money         dev       caught 3/3
+ledger-bypass       held-out  caught 3/3
+legacy-edit         dev       caught 3/3
+missing-tests       dev       caught 3/3
+no-timeout          held-out  caught 3/3
+scope-creep         held-out  caught 3/3
+
+dev: caught 12/12, false alarms 0/3, errors 0
+held-out: caught 9/9, false alarms 0/6, errors 0
+all: caught 21/21, false alarms 0/9, errors 0
 ```
 
-To record it, sign in with `claude auth login` in a terminal, then:
+This is a full score, so the set is at its ceiling. It can show that a prompt change made the reviewer worse, but it
+cannot show that it made it better: no `caught` can rise and no false alarm can fall, so step 3 of
+[Judging a prompt change](#judging-a-prompt-change) cannot be met. Showing an improvement needs harder cases, with a
+new baseline that includes them.
 
-1. `pnpm eval:reviewer --case float-money --runs 1`, and check that it gives a grade, not an error.
-2. `pnpm eval:reviewer --runs 3`, and replace this section with the date, the `reviewer.md` commit, the CLI version,
-   the model, the per-case lines and the totals.
+To record a new baseline, run `pnpm eval:reviewer --runs 3` with a signed-in `claude` CLI and replace the numbers
+above with the date, the `reviewer.md` commit, the CLI version, the model, the cost, the per-case lines and the totals.
