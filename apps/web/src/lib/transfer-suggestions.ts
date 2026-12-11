@@ -1,3 +1,5 @@
+import { addDays } from '~/lib/upcoming';
+
 import type { TransferSuggestionsDto } from '@mt/shared';
 
 /** How many days "Find transfers" scans until the user picks a range; the API's own default. */
@@ -5,8 +7,8 @@ const DEFAULT_SCAN_DAYS = 90;
 
 /** The range "Find transfers" opens with, as `YYYY-MM-DD`: the scan reads whole UTC days, so it ends today in UTC. */
 export function defaultScanRange(now = new Date()): { from: string; to: string } {
-  const day = (time: number) => new Date(time).toISOString().slice(0, 10);
-  return { from: day(now.getTime() - (DEFAULT_SCAN_DAYS - 1) * 86_400_000), to: day(now.getTime()) };
+  const to = now.toISOString().slice(0, 10);
+  return { from: addDays(to, 1 - DEFAULT_SCAN_DAYS), to };
 }
 
 /**

@@ -11,7 +11,7 @@ import { useIsMobile } from '~/hooks/use-mobile';
 import { useReturnFocus } from '~/hooks/use-return-focus';
 import { apiGet, apiSend } from '~/lib/api-client';
 import { defaultScanRange, withoutLinked } from '~/lib/transfer-suggestions';
-import { shortenNote } from '~/lib/transfers';
+import { noteLabel } from '~/lib/transfers';
 import { cn } from '~/lib/utils';
 
 import type { AccountDto, TransactionDto, TransferSuggestionsDto } from '@mt/shared';
@@ -67,9 +67,12 @@ function Scan(props: Props) {
   const id = useId();
   // `run` counts the submits, so asking for the same range again loads it again.
   const [scan, setScan] = useState(() => ({ ...defaultScanRange(), run: 0 }));
+  // A scan asked for while a pair is being linked could still list that pair, so the submit is dropped.
+  const linking = useRef(false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (linking.current) return;
     const data = new FormData(event.currentTarget);
     setScan(({ run }) => ({ from: String(data.get('from')), to: String(data.get('to')), run: run + 1 }));
   }
@@ -87,7 +90,7 @@ function Scan(props: Props) {
           Show suggestions
         </Button>
       </form>
-      <Results key={scan.run} from={scan.from} to={scan.to} {...props} />
+      <Results key={scan.run} from={scan.from} to={scan.to} linking={linking} {...props} />
     </>
   );
 }
@@ -99,7 +102,13 @@ function fetchSuggestions(from: string, to: string, offset: number) {
   return apiGet<TransferSuggestionsDto>(`/api/transfers/suggestions?${query}`);
 }
 
-function Results({ from, to, accounts, onLinked }: Props & { from: string; to: string }) {
+function Results({
+  from,
+  to,
+  linking,
+  accounts,
+  onLinked,
+}: Props & { from: string; to: string; linking: RefObject<boolean> }) {
   const [found, setFound] = useState<TransferSuggestionsDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<{ expenseId: string; message: string } | null>(null);
@@ -126,6 +135,13 @@ function Results({ from, to, accounts, onLinked }: Props & { from: string; to: s
     if (linkedCount > 0) linkedStatus.current?.focus();
   }, [linkedCount]);
 
+  // Linking can take every loaded expense away while the range holds more, so the next page comes by itself. After a
+  // failed request it waits for "Load more".
+  const emptied = found !== null && found.items.length === 0 && found.total > 0;
+  useEffect(() => {
+    if (emptied && !pending && !loadError) void loadMore();
+  }, [emptied, pending, loadError]);
+
   async function loadMore() {
     if (!found || pending) return;
     setPending(true);
@@ -148,14 +164,17 @@ function Results({ from, to, accounts, onLinked }: Props & { from: string; to: s
     if (pending) return;
     setPending(true);
     setLinkError(null);
+    linking.current = true;
     try {
       await apiSend('POST', '/api/transfers/link', { expenseId: expense.id, incomeId: income.id });
+      linking.current = false;
       setFound((current) => current && withoutLinked(current, expense.id, income.id));
       setLinkedCount((count) => count + 1);
       await onLinked();
     } catch (e) {
       setLinkError({ expenseId: expense.id, message: message(e) });
     } finally {
+      linking.current = false;
       setPending(false);
     }
   }
@@ -188,10 +207,7 @@ function Results({ from, to, accounts, onLinked }: Props & { from: string; to: s
             <li key={expense.id} className="grid min-w-0 gap-2 rounded-lg px-3 py-2.5 ring-1 ring-foreground/10">
               <TransferSide transaction={expense} account={accountName(expense.accountId)} />
               {linkError?.expenseId === expense.id && <FormError message={linkError.message} />}
-              <ul
-                aria-label={`Matches for ${expense.note ? shortenNote(expense.note) : 'No note'}`}
-                className="grid min-w-0 divide-y border-t pl-3"
-              >
+              <ul aria-label={`Suggestions for ${noteLabel(expense)}`} className="grid min-w-0 divide-y border-t pl-3">
                 {matches.map(({ transaction, confidence }) => (
                   <li
                     key={transaction.id}

@@ -153,3 +153,22 @@ test('a failed request shows an error, a refused link shows why, and hidden amou
   await expect(sheet.getByRole('alert')).toContainText(/trash/i);
   await expect(suggestions(page)).toHaveCount(1);
 });
+
+test('a link that empties the loaded page brings up the expenses not yet loaded', async ({ page }) => {
+  const user = await seed(page);
+  await createPair(user, { amount: '500', out: 'Older sent', into: 'Older arrived', day: daysAgo(30) });
+  // A full page of newer expenses whose only match is the one income.
+  for (let n = 1; n <= 20; n++) {
+    await createTransaction(user.client, { accountId: user.wallet, amount: '30', note: `Sent ${n}` });
+  }
+  await createTransaction(user.client, { accountId: user.savings, amount: '30', type: 'income', note: 'Arrived' });
+  await gotoHydrated(page, '/transactions');
+  const sheet = await open(page);
+  await expect(suggestions(page)).toHaveCount(20);
+
+  await sheet
+    .getByRole('button', { name: /^Link Arrived/ })
+    .first()
+    .click();
+  await expect(suggestions(page)).toHaveText([/Older sent.*Older arrived/]);
+});

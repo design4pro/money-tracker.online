@@ -1,6 +1,6 @@
 import { Money } from '~/components/money';
 import { formatDate } from '~/lib/format';
-import { shortenNote } from '~/lib/transfers';
+import { noteLabel } from '~/lib/transfers';
 
 import type { TransactionDto } from '@mt/shared';
 
@@ -9,7 +9,7 @@ export function TransferSide({ transaction, account }: { transaction: Transactio
   return (
     <div className="grid min-w-0 gap-0.5">
       <span className="font-medium wrap-anywhere" title={transaction.note ?? undefined}>
-        {transaction.note ? shortenNote(transaction.note) : 'No note'}
+        {noteLabel(transaction)}
       </span>
       <span className="text-caption text-muted-foreground wrap-anywhere">
         <time dateTime={transaction.time} className="whitespace-nowrap">
@@ -29,6 +29,5 @@ export function TransferSide({ transaction, account }: { transaction: Transactio
 
 /** What tells one offered transaction from another in a button's name: "Arrived, Savings, 3 May 2026". */
 export function transferSideName(transaction: TransactionDto, account: string): string {
-  const note = transaction.note ? shortenNote(transaction.note) : 'No note';
-  return `${note}, ${account}, ${formatDate(transaction.time)}`;
+  return `${noteLabel(transaction)}, ${account}, ${formatDate(transaction.time)}`;
 }
