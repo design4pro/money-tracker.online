@@ -101,7 +101,7 @@ describe('displayItems', () => {
 });
 
 describe('showsGroupRows', () => {
-  it('collapses groups with no filter or only a date range', () => {
+  it('shows group rows with no filter or only a date range', () => {
     expect(showsGroupRows({})).toBe(true);
     expect(showsGroupRows({ from: '2026-03-01' })).toBe(true);
     expect(showsGroupRows({ from: '2026-03-01', to: '2026-03-31', categoryId: undefined })).toBe(true);

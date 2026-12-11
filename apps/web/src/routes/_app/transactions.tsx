@@ -299,7 +299,7 @@ function TransactionsPage() {
             payees={payees}
             recurringPayments={recurringPayments}
             groups={groups}
-            collapseGroups={showsGroupRows(filters)}
+            showGroupRows={showsGroupRows(filters)}
             baseCurrencyCode={baseCurrencyCode}
             initialPage={page}
             onItemsChange={setLoadedItems}

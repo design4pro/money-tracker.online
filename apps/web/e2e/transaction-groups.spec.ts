@@ -326,10 +326,10 @@ test.describe('Touch targets', () => {
     await openTransactions(page);
     await groupRows(page, ['Alpha', 'Beta'], 'Trip');
 
-    const collapsed = await tapArea(page.getByRole('link', { name: 'Group: Trip' }));
-    expect(collapsed.height).toBeGreaterThanOrEqual(44);
-    expect(collapsed.missed, 'rows of the group row target that a tap misses').toEqual([]);
-    expect(collapsed.rowHeight).toBeLessThan(30);
+    const onGroupRow = await tapArea(page.getByRole('link', { name: 'Group: Trip' }));
+    expect(onGroupRow.height).toBeGreaterThanOrEqual(44);
+    expect(onGroupRow.missed, 'rows of the group row target that a tap misses').toEqual([]);
+    expect(onGroupRow.rowHeight).toBeLessThan(30);
 
     await openTransactions(page, MEMBERS);
     const badge = page.getByRole('row', { name: /Alpha/ }).getByRole('link', { name: /Trip/ });

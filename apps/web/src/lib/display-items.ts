@@ -24,7 +24,7 @@ export type DisplayItem = { kind: 'transaction'; transaction: TransactionDto } |
 /**
  * The lines of a transaction list, in its order (newest first). The members of a group make one item, placed where the
  * first (newest) of them is, transfer legs included. The two legs of any other transfer make one item, placed where
- * its first leg is. A member whose group is not in `groups` stands on its own, so an empty `groups` collapses nothing.
+ * its first leg is. A member whose group is not in `groups` stands on its own, so an empty `groups` makes no group item.
  */
 export function displayItems(transactions: TransactionDto[], groups: TransactionGroupDto[]): DisplayItem[] {
   const items: DisplayItem[] = [];

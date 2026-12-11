@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ChevronRight, Clock, EyeOff, Folder, Pencil, Repeat, RotateCcw, Trash2, Unlink } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { GroupNet } from '~/components/group-net';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { AMOUNT_COLUMN, Money } from '~/components/money';
 import { RowActions, type RowAction } from '~/components/row-actions';
@@ -147,18 +148,7 @@ function GroupRow({
           LIST_PLACE.amount[at],
         )}
       >
-        {baseCurrencyCode ? (
-          <Money
-            amount={group.summary.net}
-            currency={baseCurrencyCode}
-            change
-            fit="var(--amount-box)"
-            wrap
-            className="font-medium @3xl:whitespace-nowrap"
-          />
-        ) : (
-          '–'
-        )}
+        <GroupNet group={group} currency={baseCurrencyCode} />
       </TableCell>
       {hasActions && (
         // As wide as the "…" button of the other rows, so the amounts of the list layout stay in one column.
@@ -184,7 +174,7 @@ interface Props {
   /** Names the group of each row that is in one. */
   groups?: TransactionGroupDto[];
   /** Shows the members of each of `groups` as one group row. */
-  collapseGroups?: boolean;
+  showGroupRows?: boolean;
   /** The currency of a group row's net. */
   baseCurrencyCode?: string | null;
   initialPage: TransactionPageDto;
@@ -224,7 +214,7 @@ export function TransactionsTable({
   payees = [],
   recurringPayments = [],
   groups = [],
-  collapseGroups = false,
+  showGroupRows = false,
   baseCurrencyCode = null,
   initialPage,
   filters = {},
@@ -248,11 +238,11 @@ export function TransactionsTable({
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const groupNames = new Map(groups.map((group) => [group.id, group.name]));
   const recurringNames = new Map(recurringPayments.map((payment) => [payment.id, payment.name]));
-  const groupItems = displayItems(items, collapseGroups ? groups : []).filter((item) => item.kind === 'group');
+  const groupItems = displayItems(items, showGroupRows ? groups : []).filter((item) => item.kind === 'group');
   // A group row stands where its newest member would; the other members have no row.
   const groupRowAt = new Map(groupItems.map((item) => [item.members[0]!.id, item.group]));
-  const collapsed = new Set(groupItems.flatMap((item) => item.members.map((member) => member.id)));
-  const selectable = items.filter((t) => !t.transferId && !collapsed.has(t.id));
+  const inGroupRow = new Set(groupItems.flatMap((item) => item.members.map((member) => member.id)));
+  const selectable = items.filter((t) => !t.transferId && !inGroupRow.has(t.id));
   useEffect(() => onItemsChange?.(items), [items, onItemsChange]);
   const hasActions = Boolean(onEdit || onTrash || onUnlink || onRestore || onDeleteTransfer);
   const at = selection ? 1 : 0;
@@ -324,7 +314,7 @@ export function TransactionsTable({
                   hasActions={hasActions}
                 />
               );
-            if (collapsed.has(transaction.id)) return null;
+            if (inGroupRow.has(transaction.id)) return null;
             const account = accountNames.get(transaction.accountId) ?? transaction.accountId;
             const payee = transaction.payeeId ? payeeNames.get(transaction.payeeId) : undefined;
             const category =

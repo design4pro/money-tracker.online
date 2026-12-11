@@ -3,7 +3,8 @@ import { ArrowRight, Pencil, Trash2 } from 'lucide-react';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
-import { AMOUNT_COLUMN, Money } from '~/components/money';
+import { GroupNet } from '~/components/group-net';
+import { AMOUNT_COLUMN } from '~/components/money';
 import { PageDataError } from '~/components/route-status';
 import { ConfirmDialog, RowActions } from '~/components/row-actions';
 import { SectionNav } from '~/components/section-nav';
@@ -189,18 +190,7 @@ export function TransactionGroupsView({ groups, baseCurrencyCode, onChanged }: V
                           'text-right [--amount-box:10rem] @max-3xl:col-start-2 @max-3xl:row-span-2 @max-3xl:row-start-1 @max-3xl:self-stretch @max-3xl:[--amount-box:7.5rem]',
                         )}
                       >
-                        {baseCurrencyCode ? (
-                          <Money
-                            amount={group.summary.net}
-                            currency={baseCurrencyCode}
-                            change
-                            fit="var(--amount-box)"
-                            wrap
-                            className="font-medium @3xl:whitespace-nowrap"
-                          />
-                        ) : (
-                          '–'
-                        )}
+                        <GroupNet group={group} currency={baseCurrencyCode} />
                       </TableCell>
                       {/* The list layout's second line: the table has these as its own columns. */}
                       <TableCell
