@@ -93,6 +93,21 @@ amount, date and note and valued from its own amount again. Any transfer can be 
 linked.
 _Avoid_: Split (a split is part of one transaction)
 
+**Refund link**:
+The record that one transaction gives back all or part of another: an income and an expense, both real and neither a
+transfer leg. A refund can be shared across several originals and an original can have several refunds, but the shares
+never add up to more than the refund, nor, in one currency, to more than the original. A transaction is never on both
+sides, so links form no chains. A link moves no balance, and it stays while either side is in the trash.
+_Avoid_: Link (alone, that word belongs to transfers), match
+
+**Refund**:
+The side of a refund link that gives money back, whole or in shares.
+_Avoid_: Reimbursement, chargeback
+
+**Refunded**:
+Said of the original of a refund link: the transaction that money came back for, in full or in part.
+_Avoid_: Returned, reversed
+
 **Original amount**:
 The amount and currency actually paid, noted on a transaction booked in its account's currency (EUR 42.50 on a PLN
 card). Optional, and only a note: it never changes a balance, a base-currency value or a statistic.
