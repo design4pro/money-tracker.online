@@ -421,9 +421,10 @@ function TransactionsPage() {
         onClose={() => setPairing(null)}
         returnFocus={heading}
         // The list reloads before the dialog closes, so focus does not return to a row that is about to be replaced.
-        onLinked={async () => {
+        onLinked={async (linked) => {
           await refresh();
-          setPairing(null);
+          // Closed and opened again on another row while the link was in flight, the dialog stays open.
+          setPairing((current) => (current?.id === linked.id ? null : current));
           setMessage('Linked as a transfer.');
         }}
       />

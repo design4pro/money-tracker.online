@@ -1,7 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { api, createAccount, createTransaction, setBaseCurrency, signUpByApi, type Api } from './api';
-import { gotoHydrated, rowAction } from './helpers';
+import { gotoHydrated, pressUntilFocused, rowAction } from './helpers';
 
 /**
  * Signs up in USD with an expense "Sent" of 30 on Wallet, two incomes on Savings that could be its other leg
@@ -21,15 +21,6 @@ async function seed(page: Page): Promise<Api> {
   return client;
 }
 
-/** Presses `key` until `target` has focus, and fails if it never gets there. */
-async function pressUntilFocused(page: Page, key: string, target: Locator): Promise<void> {
-  for (let i = 0; i < 8; i += 1) {
-    if (await target.evaluate((el) => el === document.activeElement)) break;
-    await page.keyboard.press(key);
-  }
-  await expect(target).toBeFocused();
-}
-
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Find transfer pair' });
 
 test('a row’s pair is found and linked as a transfer, by keyboard', async ({ page }) => {
@@ -42,7 +33,7 @@ test('a row’s pair is found and linked as a transfer, by keyboard', async ({ p
   await page.keyboard.press('Enter');
 
   const dialog = dialogOf(page);
-  const candidates = dialog.getByRole('list', { name: 'Possible pairs' }).getByRole('listitem');
+  const candidates = dialog.getByRole('list', { name: 'Transfer suggestions' }).getByRole('listitem');
   // The closest amount comes first, as the API orders them.
   await expect(candidates).toHaveText([/Arrived.*Savings.*\+USD\s30\.00/, /Almost.*Savings.*\+USD\s29\.00/]);
 
@@ -73,7 +64,7 @@ test('a row with no candidate says so, and Escape gives focus back to the row', 
 
   await rowAction(page, 'transaction Lonely', 'Find transfer pair…');
   const dialog = dialogOf(page);
-  await expect(dialog.getByText('No matching transaction found.')).toBeVisible();
+  await expect(dialog.getByText(/No transfer suggestions/)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'More actions for transaction Lonely' })).toBeFocused();

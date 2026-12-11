@@ -12,8 +12,8 @@ import type { AccountDto, TransactionDto } from '@mt/shared';
 
 interface Props {
   accounts: AccountDto[];
-  /** Called once the pair is linked; the dialog stays as it is until the owner closes it. */
-  onLinked: () => void | Promise<void>;
+  /** Called once `transaction` is linked; the dialog stays as it is until the owner closes it. */
+  onLinked: (transaction: TransactionDto) => void | Promise<void>;
 }
 
 /**
@@ -80,7 +80,7 @@ function Candidates({ transaction, accounts, onLinked }: Props & { transaction: 
     const [expense, income] = transaction.type === 'expense' ? [transaction, candidate] : [candidate, transaction];
     try {
       await apiSend('POST', '/api/transfers/link', { expenseId: expense.id, incomeId: income.id });
-      await onLinked();
+      await onLinked(transaction);
     } catch (e) {
       setLinkError(message(e));
       setPending(false);
@@ -91,7 +91,7 @@ function Candidates({ transaction, accounts, onLinked }: Props & { transaction: 
   if (!candidates) {
     return (
       <div role="status" className="grid gap-2">
-        <span className="sr-only">Looking for matching transactions…</span>
+        <span className="sr-only">Looking for transfer suggestions…</span>
         <Skeleton className="h-14" />
         <Skeleton className="h-14" />
       </div>
@@ -100,14 +100,15 @@ function Candidates({ transaction, accounts, onLinked }: Props & { transaction: 
   if (candidates.length === 0) {
     return (
       <p role="status" className="text-muted-foreground">
-        No matching transaction found. A pair is on another account, close in amount and date.
+        No transfer suggestions: nothing on another account is close in amount and date. To link two other transactions,
+        tick both and choose “Link as transfer”.
       </p>
     );
   }
   return (
     <div className="grid min-w-0 gap-3">
       <FormError message={linkError} />
-      <ul aria-label="Possible pairs" className="grid min-w-0 divide-y rounded-lg border">
+      <ul aria-label="Transfer suggestions" className="grid min-w-0 divide-y rounded-lg ring-1 ring-foreground/10">
         {candidates.map((candidate) => {
           const note = candidate.note ? shortenNote(candidate.note) : 'No note';
           const account = accountNames.get(candidate.accountId) ?? candidate.accountId;
@@ -134,6 +135,7 @@ function Candidates({ transaction, accounts, onLinked }: Props & { transaction: 
               {/* `aria-disabled`, not `disabled`, so the button keeps focus while the pair is linked. */}
               <Button
                 variant="outline"
+                className="aria-disabled:cursor-default aria-disabled:opacity-50"
                 aria-label={`Link ${note}, ${account}, ${date}`}
                 aria-disabled={pending}
                 onClick={() => void link(candidate)}

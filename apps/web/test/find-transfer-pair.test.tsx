@@ -96,7 +96,7 @@ describe('Find transfer pair dialog', () => {
       income('First by name', { note: null }),
     ]);
     openDialog(row('Rent'));
-    const items = within(await screen.findByRole('list', { name: 'Possible pairs' })).getAllByRole('listitem');
+    const items = within(await screen.findByRole('list', { name: 'Transfer suggestions' })).getAllByRole('listitem');
     expect(apiGet).toHaveBeenCalledWith('/api/transfers/recommendations?transactionId=Rent');
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent(/Second by name.*4 Mar 2026.*Savings/);
@@ -129,14 +129,14 @@ describe('Find transfer pair dialog', () => {
   it('says so when there is no candidate', async () => {
     apiGet.mockResolvedValue([]);
     openDialog(row('source'));
-    expect(await screen.findByText(/No matching transaction found/)).toBeVisible();
-    expect(screen.queryByRole('list', { name: 'Possible pairs' })).not.toBeInTheDocument();
+    expect(await screen.findByText(/No transfer suggestions/)).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Transfer suggestions' })).not.toBeInTheDocument();
   });
 
   it('shows an error when the request fails, and not the empty state', async () => {
     apiGet.mockRejectedValue(new Error('Request failed (500)'));
     openDialog(row('source'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Request failed (500)');
-    expect(screen.queryByText(/No matching transaction found/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No transfer suggestions/)).not.toBeInTheDocument();
   });
 });
