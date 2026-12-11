@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { FormError } from '~/components/form-error';
 import { Refusal } from '~/components/refusal';
 import { ConfirmDialog } from '~/components/row-actions';
@@ -35,6 +35,7 @@ const disconnectFailedMessage = (name: string) => `Couldn't disconnect ${name}. 
 /** Which of the configured providers the user can sign in with. Absent when none is configured. */
 export function ProvidersSection({ features, accounts, email, demo, onChanged, onSignInAgain }: Props) {
   const id = useId();
+  const heading = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The link the open dialog is about; it stays set while the dialog closes, so its text does not change.
@@ -114,9 +115,16 @@ export function ProvidersSection({ features, accounts, email, demo, onChanged, o
         setDialogError(failed);
         return;
       }
+      try {
+        await onChanged();
+      } catch {
+        // The link is already gone; only the section is out of date until the next visit.
+      }
+      // Closed in the same render that ends `pending`: the closing dialog gives focus back to the row's button, which
+      // cannot take it while disabled.
+      setPending(false);
       setDialog(null);
       setDone(`${provider.name} was disconnected.`);
-      await onChanged();
     } catch {
       setDialogError(failed);
     } finally {
@@ -127,7 +135,7 @@ export function ProvidersSection({ features, accounts, email, demo, onChanged, o
   return (
     <Card className="max-w-3xl">
       <CardHeader>
-        <CardTitle role="heading" aria-level={2} className="text-lg">
+        <CardTitle ref={heading} role="heading" aria-level={2} tabIndex={-1} className="text-lg">
           {TITLE}
         </CardTitle>
         <CardDescription className="max-w-prose">Sign in without typing your password.</CardDescription>
@@ -197,6 +205,7 @@ export function ProvidersSection({ features, accounts, email, demo, onChanged, o
             confirmLabel="Disconnect"
             pending={pending}
             error={dialogError}
+            returnFocus={heading}
             onCancel={() => setDialog(null)}
             onConfirm={() => void disconnect(target)}
           >

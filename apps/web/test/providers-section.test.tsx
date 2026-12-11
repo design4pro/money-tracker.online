@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { linkSocial, unlinkAccount } = vi.hoisted(() => ({ linkSocial: vi.fn(), unlinkAccount: vi.fn() }));
@@ -128,6 +129,27 @@ const confirm = () => userEvent.click(within(screen.getByRole('dialog')).getByRo
 
 const LAST_METHOD = 'Set a password or connect another provider before disconnecting GitHub.';
 
+/** The section as the page holds it: reloading takes a moment, then shows `reloaded`. */
+function renderReloading(reloaded: (typeof PASSWORD)[]) {
+  function Page() {
+    const [accounts, setAccounts] = useState([PASSWORD, GITHUB]);
+    return (
+      <ProvidersSection
+        features={BOTH}
+        accounts={accounts}
+        email="ada@example.com"
+        demo={false}
+        onChanged={async () => {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          setAccounts(reloaded);
+        }}
+        onSignInAgain={vi.fn()}
+      />
+    );
+  }
+  render(<Page />);
+}
+
 describe('Disconnect', () => {
   it.each([
     ['there is no other sign-in method', { accounts: [GITHUB] }],
@@ -180,6 +202,27 @@ describe('Disconnect', () => {
     expect(onChanged).toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('GitHub was disconnected.');
+  });
+
+  it("leaves focus on the row's Connect button", async () => {
+    renderReloading([PASSWORD]);
+    await disconnect('GitHub');
+    await confirm();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Connect GitHub' })).toHaveFocus());
+  });
+
+  it('moves focus to the heading when Cancel leaves the opener disabled', async () => {
+    unlinkAccount.mockResolvedValue({ error: { status: 400, code: 'LAST_SIGN_IN_METHOD' } });
+    renderReloading([GITHUB]);
+    await disconnect('GitHub');
+    await confirm();
+    const dialog = within(screen.getByRole('dialog'));
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Disconnect' })).toBeEnabled());
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Google and GitHub' })).toHaveFocus());
   });
 
   it('asks for a new sign-in when the last one is not recent', async () => {
