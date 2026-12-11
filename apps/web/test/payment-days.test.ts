@@ -21,6 +21,10 @@ const rule = (over: Partial<RecurringPaymentDto> = {}): RecurringPaymentDto => (
   autoRecord: false,
   status: 'active',
   paymentCount: 0,
+  variableAmount: false,
+  currencyCode: 'USD',
+  occurrenceTotal: null,
+  kind: 'subscription',
   ...over,
 });
 

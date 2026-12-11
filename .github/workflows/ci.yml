@@ -114,9 +114,11 @@ jobs:
 
   # Repeats the web spec files a pull request changes, without retries, so a flaky one fails before it merges. A spec
   # that only imports a changed file is left to e2e-web. With no changed spec the job passes without running tests.
+  # A pull request into main skips it: a release changes too many specs to repeat within the time limit, each was
+  # repeated on its own pull request into develop, and e2e-web still runs the full suite.
   e2e-web-burn-in:
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.app == 'true'
+    if: github.event_name == 'pull_request' && github.base_ref != 'main' && needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -187,7 +189,8 @@ jobs:
 
   # The required check `e2e`. It always runs, so the check reports a result even when the e2e jobs skip: it passes when
   # the app changed and every e2e job succeeded, or when nothing in the app changed and they all skipped. The burn-in
-  # job runs on pull requests only, so on a push it must have skipped.
+  # job runs only on pull requests into a branch other than main, so on a push or a pull request into main it must have
+  # skipped.
   e2e:
     needs: [changes, e2e-web, e2e-web-burn-in, e2e-site]
     if: always()
@@ -198,11 +201,12 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           APP: ${{ needs.changes.outputs.app }}
           EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
           WEB: ${{ needs.e2e-web.result }}
           BURN_IN: ${{ needs.e2e-web-burn-in.result }}
           SITE: ${{ needs.e2e-site.result }}
         run: |
-          echo "changes=$CHANGES event=$EVENT app=$APP e2e-web=$WEB e2e-web-burn-in=$BURN_IN e2e-site=$SITE"
+          echo "changes=$CHANGES event=$EVENT base=$BASE app=$APP e2e-web=$WEB e2e-web-burn-in=$BURN_IN e2e-site=$SITE"
           if [ "$CHANGES" != success ]; then
             echo "::error::The changes job ended with '$CHANGES', so it is unknown whether e2e had to run."
             exit 1
@@ -220,9 +224,9 @@ jobs:
             exit 1
           fi
           want_burn_in=skipped
-          if [ "$EVENT" = pull_request ]; then want_burn_in=$want; fi
+          if [ "$EVENT" = pull_request ] && [ "$BASE" != main ]; then want_burn_in=$want; fi
           if [ "$BURN_IN" != "$want_burn_in" ]; then
-            echo "::error::With event=$EVENT and app=$APP e2e-web-burn-in must end with '$want_burn_in', not '$BURN_IN'."
+            echo "::error::With event=$EVENT, base=$BASE and app=$APP e2e-web-burn-in must end with '$want_burn_in', not '$BURN_IN'."
             exit 1
           fi
           echo "e2e passed (app=$APP)."

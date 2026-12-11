@@ -155,6 +155,34 @@
       "when": 1796848937631,
       "tag": "0021_eager_siren",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796904003234,
+      "tag": "0022_sturdy_ken_ellis",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796911243765,
+      "tag": "0023_wonderful_darkhawk",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796913982683,
+      "tag": "0024_overconfident_triathlon",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796917188519,
+      "tag": "0025_numerous_warhawk",
+      "breakpoints": true
     }
   ]
 }

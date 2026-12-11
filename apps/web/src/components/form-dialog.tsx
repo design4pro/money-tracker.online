@@ -24,6 +24,7 @@ export function FormDialog({
   anchor = 'center',
   returnFocus,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   children,
 }: {
   open: boolean;
@@ -38,11 +39,17 @@ export function FormDialog({
   returnFocus?: RefObject<HTMLElement | null>;
   /** Moves focus somewhere other than the first field when the dialog opens. */
   onOpenAutoFocus?: (event: Event) => void;
+  /** Runs first on closing; calling `preventDefault` there means it moved focus itself. */
+  onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
 }) {
   const mobile = useIsMobile();
   const onOpenChange = (next: boolean) => !next && onClose();
-  const onCloseAutoFocus = useReturnFocus(open, returnFocus);
+  const giveFocusBack = useReturnFocus(open, returnFocus);
+  const handleCloseAutoFocus = (event: Event) => {
+    onCloseAutoFocus?.(event);
+    if (!event.defaultPrevented) giveFocusBack(event);
+  };
   const escape = useDialogEscape(onClose);
 
   if (mobile) {
@@ -52,7 +59,7 @@ export function FormDialog({
           side="bottom"
           className="max-h-[92dvh] gap-0 overflow-y-auto rounded-t-xl px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
           onOpenAutoFocus={onOpenAutoFocus}
-          onCloseAutoFocus={onCloseAutoFocus}
+          onCloseAutoFocus={handleCloseAutoFocus}
           {...escape}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
@@ -72,7 +79,7 @@ export function FormDialog({
           anchor === 'top' && 'top-[min(10dvh,6rem)] max-h-[calc(100dvh-min(10dvh,6rem)-1rem)] translate-y-0',
         )}
         onOpenAutoFocus={onOpenAutoFocus}
-        onCloseAutoFocus={onCloseAutoFocus}
+        onCloseAutoFocus={handleCloseAutoFocus}
         {...escape}
         {...(description ? {} : { 'aria-describedby': undefined })}
       >

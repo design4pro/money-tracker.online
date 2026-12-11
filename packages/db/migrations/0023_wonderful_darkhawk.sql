@@ -1,0 +1,1 @@
+ALTER TABLE `recurring_payments` ADD `variable_amount` integer DEFAULT false NOT NULL;
