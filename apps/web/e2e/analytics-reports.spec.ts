@@ -136,6 +136,24 @@ test('tag rows say that a transaction with several tags counts once in the total
   await expect(note).toBeVisible();
 });
 
+test('payee rows say that a refund under another payee is subtracted only from the totals', async ({ page }) => {
+  const note = page.getByText(
+    'A refund under a different payee, or with no payee, is subtracted only from the totals.',
+  );
+  await gotoHydrated(page, `/analytics/reports?${QUARTER}`);
+  await expect(table(page)).toBeVisible();
+  await expect(note).toHaveCount(0);
+
+  await chooseRows(page, 'Payees');
+  await expect(amounts(page, 'Acme')).toHaveText(usd('30.00', '0.00', '0.00', '30.00'));
+  await expect(note).toBeVisible();
+
+  // Income totals are plain sums of the rows.
+  await page.getByRole('radio', { name: 'Income', exact: true }).click();
+  await expect(amounts(page, 'No payee')).toHaveText(usd('0.00', '0.00', '500.00', '500.00'));
+  await expect(note).toHaveCount(0);
+});
+
 test('a cell opens the transactions behind its figure', async ({ page }) => {
   await gotoHydrated(page, `/analytics/reports?${QUARTER}`);
 
