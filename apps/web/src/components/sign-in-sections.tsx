@@ -13,7 +13,16 @@ type Props = SignInSettings &
   };
 
 /** The sections of the Sign-in page, in order. Each one stands on its own data. */
-export function SignInSections({ features, accounts, passkeys, email, demo, onChanged, onSignInAgain }: Props) {
+export function SignInSections({
+  features,
+  accounts,
+  passkeys,
+  sessions,
+  email,
+  demo,
+  onChanged,
+  onSignInAgain,
+}: Props) {
   const shared = { demo, onChanged, onSignInAgain };
   return (
     <div className="grid gap-6">
@@ -29,7 +38,11 @@ export function SignInSections({ features, accounts, passkeys, email, demo, onCh
       ) : (
         <SectionError title="Passkeys" what="Your passkeys" onRetry={onChanged} />
       )}
-      <SessionsSection onChanged={onChanged} />
+      {sessions ? (
+        <SessionsSection sessions={sessions} onChanged={onChanged} />
+      ) : (
+        <SectionError title="Where you're signed in" what="Your sessions" onRetry={onChanged} />
+      )}
     </div>
   );
 }

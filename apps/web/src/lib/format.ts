@@ -179,3 +179,15 @@ export function formatDateTime(value: string, timeZone?: string): string {
     timeZone,
   }).format(date);
 }
+
+/**
+ * The day a moment falls on, as "2 Dec 2026", in the given time zone or the runtime's own. `formatDate` is for a day
+ * the user chose; server-rendered markup shows this one through `<LocalDate>`.
+ */
+export function formatLocalDate(value: string, timeZone?: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(
+    date,
+  );
+}

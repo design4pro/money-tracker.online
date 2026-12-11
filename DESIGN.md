@@ -609,6 +609,7 @@ A page that can filter its list has an outline "Filters" button with a count bad
 - **Date:** "2 Dec 2026" (`formatDate`). Wrap it in `<time dateTime="2026-12-02">`.
 - **Day and month:** "19 Dec" (`formatDayMonth`), only where the year is plain from the context: chart ticks over a 31-day window.
 - **Date and time:** "2 Dec 2026, 14:05" (`formatDateTime`), in the reader's time zone. The server runs in UTC and cannot know that zone, so server-rendered markup shows a moment through `LocalDateTime` (`components/local-date-time.tsx`): the local text appears after hydration, over invisible copies of the moment in UTC, 12 hours earlier and 14 hours later, which hold its width beforehand, so nothing moves (Earlier imports on Import and export).
+- **Day of a moment:** "2 Dec 2026" in the reader's time zone, through `LocalDate`, which holds its place like `LocalDateTime` (the sessions list on Sign-in).
 - **Today:** a date field that defaults to today takes the reader's local date from `useLocalToday`, which is empty on the server and while React hydrates and set straight after. Recurring marks a payment overdue by the same local date.
 - **Percent:** "99.8%", at most one decimal (`formatPercent`). A share that is not zero but rounds to zero shows as "<0.1%".
 - **Count:** grouped, "1,204" (`formatCount`).

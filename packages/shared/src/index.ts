@@ -328,6 +328,19 @@ export interface SignInAccountDto {
   accountId: string;
 }
 
+/** One signed-in browser or device, as `/api/auth/session/list` returns it: never with its token or IP address. */
+export interface SignInSessionDto {
+  id: string;
+  /** What the browser called itself when it signed in; empty or `null` when it sent nothing. */
+  userAgent: string | null;
+  createdAt: string;
+  /** The last activity, refreshed at most once a day. */
+  updatedAt: string;
+  expiresAt: string;
+  /** The session that asked. */
+  current: boolean;
+}
+
 /** Optional sign-in methods the API has configured. */
 export interface AuthFeaturesDto {
   /** Email is configured: sign-up needs a verified address and passwords can be reset by mail. */

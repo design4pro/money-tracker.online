@@ -1,8 +1,8 @@
 import { render } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LocalDateTime } from '~/components/local-date-time';
-import { formatDateTime } from '~/lib/format';
+import { LocalDate, LocalDateTime } from '~/components/local-date-time';
+import { formatDateTime, formatLocalDate } from '~/lib/format';
 
 const MOMENT = '2026-12-03T20:32:00.000Z';
 
@@ -35,5 +35,27 @@ describe('LocalDateTime', () => {
     const shown = container.querySelectorAll('time > span:not([aria-hidden])');
     expect(shown).toHaveLength(1);
     expect(shown[0]).toHaveTextContent(formatDateTime(MOMENT));
+  });
+});
+
+describe('formatLocalDate', () => {
+  it('gives the day a moment falls on in the given time zone', () => {
+    expect(formatLocalDate(MOMENT, 'UTC')).toBe('3 Dec 2026');
+    expect(formatLocalDate(MOMENT, 'Pacific/Kiritimati')).toBe('4 Dec 2026');
+  });
+});
+
+describe('LocalDate', () => {
+  it('holds its place on the server with the days the moment can fall on', () => {
+    const html = renderToString(<LocalDate value={MOMENT} />);
+    expect(html).toContain(`dateTime="${MOMENT}"`);
+    expect(html.match(/aria-hidden="true" class="invisible/g)).toHaveLength(3);
+    expect(html).toContain('4 Dec 2026');
+    expect(html).not.toContain(', 20:32');
+  });
+
+  it("shows the day in the reader's time zone once rendered in the browser", () => {
+    const { container } = render(<LocalDate value={MOMENT} />);
+    expect(container.querySelector('time > span:not([aria-hidden])')?.textContent).toBe(formatLocalDate(MOMENT));
   });
 });

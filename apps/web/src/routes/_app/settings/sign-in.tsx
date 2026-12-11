@@ -3,11 +3,16 @@ import { SignInSections } from '~/components/sign-in-sections';
 import { authClient } from '~/lib/auth-client';
 import { isDemoUser } from '~/lib/demo';
 import { loadSignInSettings } from '~/lib/sign-in-settings';
-import { getAuthFeaturesFn, listPasskeysFn, listSignInAccountsFn } from '~/server/api';
+import { getAuthFeaturesFn, listPasskeysFn, listSignInAccountsFn, listSignInSessionsFn } from '~/server/api';
 
 export const Route = createFileRoute('/_app/settings/sign-in')({
   loader: () =>
-    loadSignInSettings({ features: getAuthFeaturesFn, accounts: listSignInAccountsFn, passkeys: listPasskeysFn }),
+    loadSignInSettings({
+      features: getAuthFeaturesFn,
+      accounts: listSignInAccountsFn,
+      passkeys: listPasskeysFn,
+      sessions: listSignInSessionsFn,
+    }),
   head: () => ({ meta: [{ title: 'Sign-in - Settings - money-tracker.online' }] }),
   component: SignInPage,
 });
