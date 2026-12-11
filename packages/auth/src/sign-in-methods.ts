@@ -2,7 +2,9 @@ import type { BetterAuthPlugin } from 'better-auth';
 import {
   APIError,
   createAuthEndpoint,
+  createAuthMiddleware,
   freshSessionMiddleware,
+  isAPIError,
   sensitiveSessionMiddleware,
   setPassword,
 } from 'better-auth/api';
@@ -10,14 +12,71 @@ import {
 /** A social provider this app can offer. */
 export type SocialProvider = 'google' | 'github';
 
+/** A change to how an account is signed in to, which its owner is told about. */
+export type SignInEvent =
+  | { type: 'password-changed' }
+  | { type: 'password-set' }
+  | { type: 'provider-connected'; provider: SocialProvider };
+
 /**
  * The home of the rules about a user's password, social sign-ins and sessions. `providers` are the ones configured in
- * this deployment: a link to any other provider cannot be used to sign in.
+ * this deployment: a link to any other provider cannot be used to sign in. `notify` hears of every change that
+ * succeeded, so the account's owner can be told.
  */
-export const signInMethods = (providers: ReadonlySet<SocialProvider>) =>
-  ({
+export const signInMethods = (
+  providers: ReadonlySet<SocialProvider>,
+  notify: (user: { email: string }, event: SignInEvent) => void,
+) => {
+  // The users stored by this instance whose first account row is still to come: that one is a sign-up, not a connection.
+  const signingUp = new Set<string>();
+  return {
     id: 'sign-in-methods',
     options: { providers },
+    // A link is seen where its row is stored: the provider's callback answers a redirect whether it linked or not.
+    init: () => ({
+      options: {
+        databaseHooks: {
+          user: { create: { after: async (user) => void signingUp.add(user.id) } },
+          account: {
+            create: {
+              after: async (account, ctx) => {
+                if (signingUp.delete(account.userId) || !ctx) return;
+                const provider = account.providerId as SocialProvider;
+                if (!providers.has(provider)) return;
+                // The link is stored by now, so a failure here must not fail the request.
+                try {
+                  const user = await ctx.context.internalAdapter.findUserById(account.userId);
+                  if (user) notify(user, { type: 'provider-connected', provider });
+                } catch (error) {
+                  console.error('sign-in notice failed', error instanceof Error ? error.message : 'unknown error');
+                }
+              },
+            },
+          },
+        },
+      },
+    }),
+    hooks: {
+      after: [
+        {
+          matcher: (context) => context.path === '/change-password',
+          handler: createAuthMiddleware(async (ctx) => {
+            const returned = ctx.context.returned;
+            if (!returned || isAPIError(returned)) return;
+            notify((returned as { user: { email: string } }).user, { type: 'password-changed' });
+          }),
+        },
+        {
+          matcher: (context) => context.path === '/password/set',
+          handler: createAuthMiddleware(async (ctx) => {
+            const returned = ctx.context.returned;
+            if (!returned || isAPIError(returned)) return;
+            const user = ctx.context.session?.user;
+            if (user) notify(user, { type: 'password-set' });
+          }),
+        },
+      ],
+    },
     endpoints: {
       // Better Auth's `/list-sessions` needs a recent sign-in and answers with every session's token, which is all it
       // takes to use one. This route needs a session only, and names the fields it returns so that no token or IP
@@ -109,4 +168,5 @@ export const signInMethods = (providers: ReadonlySet<SocialProvider>) =>
         async (ctx) => ctx.json(await setPassword({ body: ctx.body, headers: ctx.headers!, context: ctx.context })),
       ),
     },
-  }) satisfies BetterAuthPlugin;
+  } satisfies BetterAuthPlugin;
+};
