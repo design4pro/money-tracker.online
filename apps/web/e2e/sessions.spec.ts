@@ -64,3 +64,43 @@ test('signing out of all other sessions signs out the other browser and keeps th
     await context.close();
   }
 });
+
+test('signing out one session signs out that browser only, and this device has no sign-out control', async ({
+  browser,
+}) => {
+  const mac = await browser.newContext({ userAgent: MAC });
+  const phone = await browser.newContext({ userAgent: IPHONE });
+  try {
+    const email = await signUpByApi(mac);
+    await api(phone).send('POST', '/api/auth/sign-in/email', { email, password: PASSWORD });
+    const other = await phone.newPage();
+    await gotoHydrated(other, '/settings/sign-in');
+    await expect(other.getByRole('heading', { level: 1, name: 'Sign-in' })).toBeVisible();
+
+    const page = await mac.newPage();
+    await gotoHydrated(page, '/settings/sign-in');
+    const rows = page.getByRole('list', { name: 'Sessions' }).getByRole('listitem');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.filter({ hasText: 'This device' }).getByRole('button')).toHaveCount(0);
+
+    await rows
+      .filter({ hasText: 'Safari on iPhone' })
+      .getByRole('button', { name: 'Sign out Safari on iPhone' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Sign out Safari on iPhone?' });
+    await dialog.getByRole('button', { name: 'Sign out session' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Safari on iPhone was signed out.' })).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('This device');
+
+    await other.goto('/settings/sign-in');
+    await expect(other).toHaveURL(/\/login/);
+
+    await gotoHydrated(page, '/settings/sign-in');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign-in' })).toBeVisible();
+  } finally {
+    await mac.close();
+    await phone.close();
+  }
+});
