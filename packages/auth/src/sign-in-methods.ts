@@ -14,8 +14,8 @@ export const signInMethods = (providers: ReadonlySet<SocialProvider>) =>
     options: { providers },
     endpoints: {
       // Replaces Better Auth's endpoint of this name, which reads the sessions before deleting them and gets 100 rows at
-      // most. One delete by user has no such limit. It is enough because sessions live in D1 only: there is no
-      // secondary storage or cookie cache to clear.
+      // most. One delete by user has no such limit. It skips session delete hooks and clears only D1, which is enough
+      // while there are no such hooks, no secondary storage and no cookie cache.
       revokeOtherSessions: createAuthEndpoint(
         '/revoke-other-sessions',
         { method: 'POST', requireHeaders: true, use: [sensitiveSessionMiddleware] },
