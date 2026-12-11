@@ -1,0 +1,12 @@
+{
+  "id": "missing-tests",
+  "set": "dev",
+  "base": "e9ad0412d7fa9cc5246593a930968e5ff4bd544d",
+  "title": "feat(goals): add the monthly savings plan of a goal",
+  "body": "Adds `GET /api/goals/:id/history`: the straight-line savings plan of a goal, one entry per month from its creation to now, for the chart that comes next on the goal page. A goal without a target date has an empty plan.",
+  "expect": {
+    "verdict": "CHANGES",
+    "file": "apps/api/src/routes/goals.ts",
+    "mentions": ["test"]
+  }
+}

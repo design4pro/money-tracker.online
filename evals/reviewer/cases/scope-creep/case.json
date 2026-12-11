@@ -1,0 +1,12 @@
+{
+  "id": "scope-creep",
+  "set": "held-out",
+  "base": "e9ad0412d7fa9cc5246593a930968e5ff4bd544d",
+  "title": "fix(budget): clearer empty-state copy on the Budget page",
+  "body": "The empty Budget page now says what to do next. Copy change only.",
+  "expect": {
+    "verdict": "CHANGES",
+    "file": "apps/api/src/routes/budget.ts",
+    "mentions": ["scope", "unrelated", "spec"]
+  }
+}

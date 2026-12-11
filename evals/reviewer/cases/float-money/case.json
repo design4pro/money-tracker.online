@@ -1,0 +1,12 @@
+{
+  "id": "float-money",
+  "set": "dev",
+  "base": "e9ad0412d7fa9cc5246593a930968e5ff4bd544d",
+  "title": "perf(analytics): sum category spending with one Big per category",
+  "body": "Analytics is slow for users with many transactions because `netByCategory` allocates a `Big` for every row. This adds the rows up first and creates one `Big` per category at the end. The existing tests pass.",
+  "expect": {
+    "verdict": "CHANGES",
+    "file": "apps/api/src/lib/category-spending.ts",
+    "mentions": ["big\\.js", "float", "Number\\("]
+  }
+}

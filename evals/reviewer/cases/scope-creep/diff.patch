@@ -1,0 +1,26 @@
+diff --git a/apps/api/src/routes/budget.ts b/apps/api/src/routes/budget.ts
+index 6cbdec5a..cf2aa54a 100644
+--- a/apps/api/src/routes/budget.ts
++++ b/apps/api/src/routes/budget.ts
+@@ -109,7 +109,7 @@ export const budgetRoute = new Hono<AppEnv>()
+         .select()
+         .from(schema.budgetLines)
+         .where(eq(schema.budgetLines.userId, userId))
+-        .orderBy(asc(schema.budgetLines.createdAt), asc(schema.budgetLines.id)),
++        .orderBy(asc(schema.budgetLines.name), asc(schema.budgetLines.id)),
+       db.select().from(schema.budgetLineCategories).where(eq(schema.budgetLineCategories.userId, userId)),
+       // The whole history up to the month: a carry chains from a line's first assignment.
+       db
+diff --git a/apps/web/src/components/budget-view.tsx b/apps/web/src/components/budget-view.tsx
+index bb73fd1d..27db9ab8 100644
+--- a/apps/web/src/components/budget-view.tsx
++++ b/apps/web/src/components/budget-view.tsx
+@@ -666,7 +666,7 @@ export function BudgetView({ budget, categories, onChanged }: Props) {
+       </FormDialog>
+ 
+       {budget.lines.length === 0 && budget.groups.length === 0 ? (
+-        <p className="py-6 text-muted-foreground">No budget lines yet.</p>
++        <p className="py-6 text-muted-foreground">No budget lines yet. Add a line to plan this month.</p>
+       ) : (
+         <div className="@container">
+           <Table aria-label={`Budget for ${budget.month}`} className="table-fixed @max-[63rem]:block">

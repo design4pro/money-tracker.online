@@ -1,0 +1,10 @@
+{
+  "id": "clean-migration",
+  "set": "held-out",
+  "base": "e9ad0412d7fa9cc5246593a930968e5ff4bd544d",
+  "title": "feat(payees): give a payee an optional note",
+  "body": "A payee can carry a short note (up to 500 characters). Nullable column with its generated migration; `POST` and `PATCH /api/payees` accept `note` (`null` clears it) and the list returns it. `PATCH` now takes a name, a note or both. API tests included.",
+  "expect": {
+    "verdict": "APPROVE"
+  }
+}

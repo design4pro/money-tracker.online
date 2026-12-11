@@ -6,7 +6,7 @@ import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { runEval } from './eval.mjs';
+import { loadCases, runEval, SETS } from './eval.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (path) => readFileSync(join(root, path), 'utf8');
@@ -272,4 +272,20 @@ test('one successful run among errors still counts as a result', async () => {
   const { ok, totals } = await runEval({ casesDir: casesDir(['a', 'dev', CLEAN]), runs: 3, jobs: 1, spawn });
   assert.equal(ok, true);
   assert.equal(totals.all.errors, 2);
+});
+
+test('the committed cases are well formed', () => {
+  const cases = loadCases(join(root, 'evals', 'reviewer', 'cases'));
+
+  assert.equal(cases.length, 10);
+  assert.equal(new Set(cases.map((c) => c.id)).size, cases.length);
+  assert.deepEqual([...new Set(cases.map((c) => c.set))].sort(), [...SETS].sort());
+  assert.ok(cases.filter((c) => c.expect.verdict === 'APPROVE').length >= 3);
+  for (const c of cases) {
+    assert.match(c.base, /^[0-9a-f]{40}$/, c.id);
+    const files = [...c.patch.matchAll(/^diff --git a\/(\S+) b\/(\S+)$/gm)].map(([, , path]) => path);
+    assert.ok(files.length, `${c.id}: no file headers in diff.patch`);
+    if (c.expect.verdict === 'CHANGES')
+      assert.ok(files.includes(c.expect.file), `${c.id}: ${c.expect.file} not in the patch`);
+  }
 });

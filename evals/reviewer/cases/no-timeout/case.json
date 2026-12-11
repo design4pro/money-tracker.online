@@ -1,0 +1,12 @@
+{
+  "id": "no-timeout",
+  "set": "held-out",
+  "base": "e9ad0412d7fa9cc5246593a930968e5ff4bd544d",
+  "title": "feat(rates): fetch the exchange rates of a past day",
+  "body": "Adds `fetchRatesOn(date)` next to `fetchLatestRates`, for the backfill of past rates that comes next. Both share the request and parsing code. Test included.",
+  "expect": {
+    "verdict": "CHANGES",
+    "file": "apps/api/src/lib/frankfurter.ts",
+    "mentions": ["timeout", "hang", "AbortSignal"]
+  }
+}
