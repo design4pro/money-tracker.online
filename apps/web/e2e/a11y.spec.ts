@@ -198,7 +198,8 @@ const pages: {
     path: '/analytics',
     heading: 'Analytics',
     label: 'analytics',
-    extra: (page) => expectChartsOutOfTabOrder(page, 2),
+    // Cash flow, expenses structure and money flow.
+    extra: (page) => expectChartsOutOfTabOrder(page, 3),
   },
   {
     path: '/analytics/net-worth',

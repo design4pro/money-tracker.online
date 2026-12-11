@@ -77,7 +77,8 @@ test('Analytics shows cash flow and spending with their tables', async ({ page }
   await gotoHydrated(page, '/analytics');
   await expect(page.getByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Cash flow', exact: true })).toBeVisible();
-  await expect(page.locator('[role="img"][data-slot="chart"]')).toHaveCount(2);
+  await expect(page.locator('[role="img"][data-slot="chart"]')).toHaveCount(3);
   await expect(page.getByRole('table', { name: 'Income and expenses by month' }).getByRole('row')).toHaveCount(13);
   await expect(page.getByRole('table', { name: 'Spending by category' })).toContainText('Food & drinks');
+  await expect(page.getByRole('table', { name: 'Money flow figures' })).toContainText('Food & drinks');
 });
