@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { localToday } from '../src/lib/local-date';
 import { api, createAccount, createTransaction, setBaseCurrency, signUpByApi, type Api } from './api';
 import { gotoHydrated, openDialog, pressUntilFocused } from './helpers';
 
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+/** Counted back from the local day, where the sheet's default range ends. */
+const daysAgo = (days: number) => new Date(Date.parse(localToday()) - days * 86_400_000).toISOString().slice(0, 10);
 
 /** Signs up in USD with the accounts Wallet and Savings. */
 async function seed(page: Page): Promise<{ client: Api; wallet: string; savings: string }> {
@@ -18,7 +20,7 @@ async function seed(page: Page): Promise<{ client: Api; wallet: string; savings:
 /** An expense on Wallet and an income on Savings of the same amount and day. */
 async function createPair(
   { client, wallet, savings }: Awaited<ReturnType<typeof seed>>,
-  { amount, out, into, day }: { amount: string; out: string; into: string; day?: string },
+  { amount, out, into, day = daysAgo(0) }: { amount: string; out: string; into: string; day?: string },
 ) {
   await createTransaction(client, { accountId: wallet, amount, note: out, day });
   await createTransaction(client, { accountId: savings, amount, type: 'income', note: into, day });
@@ -89,10 +91,11 @@ test('suggestions of a chosen range are listed and linked, by keyboard', async (
 test('more expenses load by paging, and a linked income leaves every other suggestion', async ({ page }) => {
   const { client, wallet, savings } = await seed(page);
   for (let n = 1; n <= 21; n++) {
-    await createTransaction(client, { accountId: wallet, amount: '30', note: `Sent ${n}` });
+    await createTransaction(client, { accountId: wallet, amount: '30', note: `Sent ${n}`, day: daysAgo(0) });
   }
-  await createTransaction(client, { accountId: savings, amount: '29', type: 'income', note: 'Almost' });
-  await createTransaction(client, { accountId: savings, amount: '30', type: 'income', note: 'Arrived' });
+  const income = { accountId: savings, type: 'income', day: daysAgo(0) } as const;
+  await createTransaction(client, { ...income, amount: '29', note: 'Almost' });
+  await createTransaction(client, { ...income, amount: '30', note: 'Arrived' });
   await gotoHydrated(page, '/transactions');
   const sheet = await open(page);
 
@@ -159,9 +162,15 @@ test('a link that empties the loaded page brings up the expenses not yet loaded'
   await createPair(user, { amount: '500', out: 'Older sent', into: 'Older arrived', day: daysAgo(30) });
   // A full page of newer expenses whose only match is the one income.
   for (let n = 1; n <= 20; n++) {
-    await createTransaction(user.client, { accountId: user.wallet, amount: '30', note: `Sent ${n}` });
+    await createTransaction(user.client, { accountId: user.wallet, amount: '30', note: `Sent ${n}`, day: daysAgo(0) });
   }
-  await createTransaction(user.client, { accountId: user.savings, amount: '30', type: 'income', note: 'Arrived' });
+  await createTransaction(user.client, {
+    accountId: user.savings,
+    amount: '30',
+    type: 'income',
+    note: 'Arrived',
+    day: daysAgo(0),
+  });
   await gotoHydrated(page, '/transactions');
   const sheet = await open(page);
   await expect(suggestions(page)).toHaveCount(20);

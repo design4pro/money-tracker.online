@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { defaultScanRange, withoutLinked } from '~/lib/transfer-suggestions';
 
 import type { TransactionDto, TransferSuggestionsDto } from '@mt/shared';
@@ -13,8 +13,20 @@ const shape = ({ items }: TransferSuggestionsDto) =>
   items.map(({ expense, matches }) => `${expense.id}: ${matches.map((m) => m.transaction.id).join(' ')}`);
 
 describe('defaultScanRange', () => {
-  test('covers 90 UTC days ending today, both ends included', () => {
-    expect(defaultScanRange(new Date('2026-04-10T23:30:00Z'))).toEqual({ from: '2026-01-11', to: '2026-04-10' });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  test('covers 90 days ending on the given day, both ends included', () => {
+    expect(defaultScanRange('2026-04-10')).toEqual({ from: '2026-01-11', to: '2026-04-10' });
+  });
+
+  // A transaction entered now is saved on the user's own day, which east of UTC can be ahead of the UTC one.
+  test("ends on the user's day while UTC is still on the day before", () => {
+    vi.stubEnv('TZ', 'Pacific/Kiritimati');
+    vi.useFakeTimers({ now: new Date('2026-04-09T22:30:00Z') });
+    expect(defaultScanRange()).toEqual({ from: '2026-01-11', to: '2026-04-10' });
   });
 });
 

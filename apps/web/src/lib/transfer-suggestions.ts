@@ -1,3 +1,4 @@
+import { localToday } from '~/lib/local-date';
 import { addDays } from '~/lib/upcoming';
 
 import type { TransferSuggestionsDto } from '@mt/shared';
@@ -5,10 +6,12 @@ import type { TransferSuggestionsDto } from '@mt/shared';
 /** How many days "Find transfers" scans until the user picks a range; the API's own default. */
 const DEFAULT_SCAN_DAYS = 90;
 
-/** The range "Find transfers" opens with, as `YYYY-MM-DD`: the scan reads whole UTC days, so it ends today in UTC. */
-export function defaultScanRange(now = new Date()): { from: string; to: string } {
-  const to = now.toISOString().slice(0, 10);
-  return { from: addDays(to, 1 - DEFAULT_SCAN_DAYS), to };
+/**
+ * The range "Find transfers" opens with, as `YYYY-MM-DD`. It ends on the user's own day, the one the transaction form
+ * saves.
+ */
+export function defaultScanRange(today = localToday()): { from: string; to: string } {
+  return { from: addDays(today, 1 - DEFAULT_SCAN_DAYS), to: today };
 }
 
 /**
