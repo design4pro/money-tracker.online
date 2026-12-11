@@ -6,6 +6,7 @@ import { MonthNav } from '~/components/month-nav';
 import { PageDataError } from '~/components/route-status';
 import { monthRange } from '~/lib/balance-trend';
 import { resolveLayout } from '~/lib/dashboard-layout';
+import { latestTransactions } from '~/lib/latest-transactions';
 import {
   getBalanceHistoryFn,
   getBudgetFn,
@@ -20,6 +21,7 @@ import {
   listPayeesFn,
   listRecurringFn,
   listTagsFn,
+  listTransactionGroupsFn,
   getSettingsFn,
   listTransactionsFn,
 } from '~/server/api';
@@ -58,6 +60,7 @@ export const Route = createFileRoute('/_app/dashboard')({
       comparison,
       watchlist,
       preferences,
+      groups,
     ] = await Promise.all([
       getOverviewFn({ data: { month: deps.month, months: deps.months ?? 6 } }),
       listCategoriesFn(),
@@ -79,9 +82,18 @@ export const Route = createFileRoute('/_app/dashboard')({
       getCategoryMonthlyFn({ data: { month: deps.month, months: 6 } }),
       // The dashboard layout; a failed call shows the default one.
       getPreferencesFn(),
+      // Without them Latest transactions lists every member of a group on its own.
+      listTransactionGroupsFn().then(
+        (found) => found ?? [],
+        () => [],
+      ),
     ]);
-    // A transfer's two legs make one line, so twice as many transactions always fill the list.
-    const recent = page.items.slice(0, LATEST_COUNT * 2);
+    const recent = await latestTransactions(
+      page,
+      (cursor) => listTransactionsFn({ data: { cursor } }),
+      groups,
+      LATEST_COUNT,
+    );
     // The server's UTC date at load. Before hydration it places Recurring's 30 days and, through `overdueBefore`,
     // decides the overdue badges for dates before the day before it. It must stay the UTC date at load time: the
     // guarantee that those badges hold in every time zone depends on it.
@@ -90,6 +102,7 @@ export const Route = createFileRoute('/_app/dashboard')({
       overview,
       categories,
       recent,
+      groups,
       accounts,
       tags,
       payees,
@@ -114,6 +127,7 @@ function DashboardPage() {
     overview,
     categories,
     recent,
+    groups,
     accounts,
     tags,
     payees,
@@ -170,6 +184,7 @@ function DashboardPage() {
         overview={overview}
         categories={categories}
         recent={recent}
+        groups={groups}
         accounts={accounts}
         tags={tags}
         payees={payees}
