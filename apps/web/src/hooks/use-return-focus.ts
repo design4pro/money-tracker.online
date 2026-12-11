@@ -18,7 +18,8 @@ function focusOrigin(): HTMLElement | null {
  * Gives a dialog's focus back when it closes. When `open` turns true, it notes what had focus, which is still the
  * opener, since the dialog has not rendered yet. Forms inside the dialog move focus on their own, so Radix's own
  * record of the opener is not reliable. On close it focuses that element, or `fallback` if the opener is gone
- * (a deleted row) or there was none (the dialog was open from the start). Pass the result as `onCloseAutoFocus`.
+ * (a deleted row) or disabled, or there was none (the dialog was open from the start). Pass the result as
+ * `onCloseAutoFocus`.
  */
 export function useReturnFocus(open: boolean, fallback?: RefObject<HTMLElement | null>) {
   const [wasOpen, setWasOpen] = useState(open);
@@ -28,7 +29,7 @@ export function useReturnFocus(open: boolean, fallback?: RefObject<HTMLElement |
     if (open) setOrigin(focusOrigin());
   }
   return (event: Event) => {
-    const target = [origin, fallback?.current].find((element) => element?.isConnected);
+    const target = [origin, fallback?.current].find((element) => element?.isConnected && !element.matches(':disabled'));
     if (!target) return;
     event.preventDefault();
     target.focus();

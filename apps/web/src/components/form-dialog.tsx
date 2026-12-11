@@ -12,8 +12,8 @@ import { cn } from '~/lib/utils';
  * go: it grows downwards, so the fields above a new one stay put.
  * Closing it (Escape, the close button, a click outside) calls `onClose`. On opening, focus goes to the first field,
  * unless the form inside has already moved it (the edit form focuses the amount) or `onOpenAutoFocus` moves it. On closing, focus goes back to
- * what opened it: the button, or for a row menu item, the row's "…" button. If that is gone by then, focus goes to
- * `returnFocus`.
+ * what opened it: the button, or for a row menu item, the row's "…" button. If that is gone or disabled by then, focus
+ * goes to `returnFocus`.
  */
 export function FormDialog({
   open,
@@ -34,7 +34,7 @@ export function FormDialog({
   wide?: boolean;
   /** Where the dialog sits from 768px: centred, or a fixed distance below the top edge (`top`). */
   anchor?: 'center' | 'top';
-  /** Where focus goes on close when the opener is gone, or when nothing had focus as the dialog opened. */
+  /** Where focus goes on close when the opener is gone or disabled, or when nothing had focus as the dialog opened. */
   returnFocus?: RefObject<HTMLElement | null>;
   /** Moves focus somewhere other than the first field when the dialog opens. */
   onOpenAutoFocus?: (event: Event) => void;

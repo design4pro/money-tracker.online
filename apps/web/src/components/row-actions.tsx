@@ -112,7 +112,7 @@ function MenuItem({ item, onPick }: { item: RowAction; onPick: () => void }) {
  * Asks before an action that cannot be undone. The confirm button names the action, e.g. "Delete payee".
  * A failed action keeps the dialog open and shows `error` inside it, because the page behind the dialog is hidden.
  * Focus starts on "Cancel", so a stray Enter never confirms. On close, focus goes back to what opened it, as in
- * `FormDialog`. If that is gone by then, focus goes to `returnFocus`.
+ * `FormDialog`. If that is gone or disabled by then, focus goes to `returnFocus`.
  */
 export function ConfirmDialog({
   open,
@@ -131,7 +131,7 @@ export function ConfirmDialog({
   confirmLabel: string;
   pending?: boolean;
   error?: string | null;
-  /** Where focus goes on close when the opener is gone, such as a row the action removed. */
+  /** Where focus goes on close when the opener is gone (a row the action removed) or disabled. */
   returnFocus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onCancel: () => void;

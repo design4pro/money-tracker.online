@@ -6,6 +6,7 @@ export const DEMO_REFUSAL = {
   setPassword: 'Setting a password is not available in the demo.',
   changePassword: 'Changing the password is not available in the demo.',
   connectProvider: 'Connecting Google or GitHub is not available in the demo.',
+  disconnectProvider: 'Disconnecting Google or GitHub is not available in the demo.',
   restore: 'Restoring a backup is not available in the demo.',
   deleteAccount: 'Deleting the account is not available in the demo. The demo and its data are removed when it ends.',
 } as const;

@@ -1,4 +1,4 @@
-import type { BetterAuthPlugin } from 'better-auth';
+import { BASE_ERROR_CODES, type BetterAuthPlugin } from 'better-auth';
 import {
   APIError,
   createAuthEndpoint,
@@ -8,6 +8,12 @@ import {
   sensitiveSessionMiddleware,
   setPassword,
 } from 'better-auth/api';
+import { and, eq, exists, inArray, isNotNull, ne, or } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/d1';
+import { alias } from 'drizzle-orm/sqlite-core';
+import { z } from 'zod';
+
+import { schema } from '@mt/db';
 
 /** A social provider this app can offer. */
 export type SocialProvider = 'google' | 'github';
@@ -24,16 +30,50 @@ const PASSWORD_EVENTS = new Map<string, 'password-changed' | 'password-set'>([
   ['/password/set', 'password-set'],
 ]);
 
+/** The `providerId` of the account row that holds a user's password. */
+const PASSWORD_PROVIDER = 'credential';
+
+/**
+ * Deletes a provider link, but only while the user keeps another way to sign in: a password, or a link to a configured
+ * provider. A passkey is not one. The check is part of the delete, one statement, so two requests at the same moment
+ * cannot each count on the link the other is removing. Answers whether the link was deleted.
+ */
+async function deleteLinkUnlessLast(db: D1Database, userId: string, id: string, providers: SocialProvider[]) {
+  const orm = drizzle(db);
+  const { account } = schema;
+  const other = alias(account, 'other');
+  const anotherWayIn = orm
+    .select({ id: other.id })
+    .from(other)
+    .where(
+      and(
+        eq(other.userId, userId),
+        ne(other.id, id),
+        or(
+          and(eq(other.providerId, PASSWORD_PROVIDER), isNotNull(other.password)),
+          inArray(other.providerId, providers),
+        ),
+      ),
+    );
+  const deleted = await orm
+    .delete(account)
+    .where(and(eq(account.id, id), eq(account.userId, userId), exists(anotherWayIn)))
+    .returning({ id: account.id });
+  return deleted.length > 0;
+}
+
 /**
  * The home of the rules about a user's password, social sign-ins and sessions. `providers` are the ones configured in
- * this deployment: a link to any other provider cannot be used to sign in. `notify` hears of every change that
- * succeeded, so the account's owner can be told.
+ * this deployment: a link to any other provider cannot be used to sign in. `notify` hears of a password changed or set
+ * and of a provider connected, so the account's owner can be told; disconnecting a provider sends nothing.
  */
 export const signInMethods = (
+  db: D1Database,
   providers: ReadonlySet<SocialProvider>,
   notify: (user: { email: string }, event: SignInEvent) => void,
 ) => {
   // The users stored by this instance whose first account row is still to come: that one is a sign-up, not a connection.
+  // An in-memory set is safe only because `createAuth` builds a new instance per request.
   const signingUp = new Set<string>();
   return {
     id: 'sign-in-methods',
@@ -155,6 +195,39 @@ export const signInMethods = (
               { field: 'token', operator: 'ne', value: session.token },
             ],
           });
+          return ctx.json({ status: true });
+        },
+      ),
+      // Replaces Better Auth's endpoint of this name, which only keeps the last account row, whether or not it can sign
+      // the user in, and checks that before a separate delete. It skips account delete hooks, and there are none.
+      unlinkAccount: createAuthEndpoint(
+        '/unlink-account',
+        {
+          method: 'POST',
+          body: z.object({ accountId: z.string() }),
+          use: [sensitiveSessionMiddleware, freshSessionMiddleware],
+        },
+        async (ctx) => {
+          const userId = ctx.context.session.user.id;
+          // `accountId` is the id of the account row, not the user's id at the provider.
+          const find = async () =>
+            (await ctx.context.internalAdapter.findAccounts(userId)).find(({ id }) => id === ctx.body.accountId);
+          const link = await find();
+          if (!link) throw APIError.from('BAD_REQUEST', BASE_ERROR_CODES.ACCOUNT_NOT_FOUND);
+          if (link.providerId === PASSWORD_PROVIDER) {
+            throw new APIError('BAD_REQUEST', {
+              code: 'PASSWORD_NOT_REMOVABLE',
+              message: 'A password cannot be removed',
+            });
+          }
+          if (!(await deleteLinkUnlessLast(db, userId, link.id, [...providers]))) {
+            // Nothing was deleted: either another request removed this link first, or it is the last way in.
+            if (!(await find())) throw APIError.from('BAD_REQUEST', BASE_ERROR_CODES.ACCOUNT_NOT_FOUND);
+            throw new APIError('BAD_REQUEST', {
+              code: 'LAST_SIGN_IN_METHOD',
+              message: 'This is the last way to sign in',
+            });
+          }
           return ctx.json({ status: true });
         },
       ),
