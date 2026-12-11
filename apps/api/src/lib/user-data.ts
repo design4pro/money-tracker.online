@@ -45,14 +45,18 @@ export async function exportUserData(db: Db, userId: string) {
     db.select().from(s.trackers).where(eq(s.trackers.userId, userId)),
     db.select().from(s.transactionAutomations).where(eq(s.transactionAutomations.userId, userId)),
   ]);
-  const [recurring, batches, settings, currencies, lineGroups, monthNotes] = await Promise.all([
-    db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
-    db.select().from(s.importBatches).where(eq(s.importBatches.userId, userId)),
-    db.select().from(s.userSettings).where(eq(s.userSettings.userId, userId)),
-    db.select().from(s.userCurrencies).where(eq(s.userCurrencies.userId, userId)),
-    db.select().from(s.budgetLineGroups).where(eq(s.budgetLineGroups.userId, userId)),
-    db.select().from(s.budgetMonthNotes).where(eq(s.budgetMonthNotes.userId, userId)),
-  ]);
+  const [recurring, resolutions, batches, settings, currencies, lineGroups, monthNotes, dismissals] = await Promise.all(
+    [
+      db.select().from(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
+      db.select().from(s.recurringCandidateResolutions).where(eq(s.recurringCandidateResolutions.userId, userId)),
+      db.select().from(s.importBatches).where(eq(s.importBatches.userId, userId)),
+      db.select().from(s.userSettings).where(eq(s.userSettings.userId, userId)),
+      db.select().from(s.userCurrencies).where(eq(s.userCurrencies.userId, userId)),
+      db.select().from(s.budgetLineGroups).where(eq(s.budgetLineGroups.userId, userId)),
+      db.select().from(s.budgetMonthNotes).where(eq(s.budgetMonthNotes.userId, userId)),
+      db.select().from(s.transferSuggestionDismissals).where(eq(s.transferSuggestionDismissals.userId, userId)),
+    ],
+  );
 
   const through = async <T>(ids: string[], read: (chunk: string[]) => Promise<T[]>): Promise<T[]> => {
     const rows: T[] = [];
@@ -129,6 +133,7 @@ export async function exportUserData(db: Db, userId: string) {
       transactions,
       transactionTags,
       transactionSplits: splits,
+      transferSuggestionDismissals: dismissals,
       transactionGroups: groups,
       transactionGroupItems: groupItems,
       transactionTemplates: templates,
@@ -146,6 +151,7 @@ export async function exportUserData(db: Db, userId: string) {
       goals,
       goalAccounts,
       recurringPayments: recurring,
+      recurringCandidateResolutions: resolutions,
       importBatches: batches,
       importBatchTransactions: batchTransactions,
     },
@@ -181,6 +187,7 @@ export async function deleteUserData(db: Db, userId: string, email: string): Pro
     db.delete(s.transactionAutomations).where(eq(s.transactionAutomations.userId, userId)),
     db.delete(s.importBatches).where(eq(s.importBatches.userId, userId)),
     db.delete(s.recurringPayments).where(eq(s.recurringPayments.userId, userId)),
+    db.delete(s.recurringCandidateResolutions).where(eq(s.recurringCandidateResolutions.userId, userId)),
     db.delete(s.goals).where(eq(s.goals.userId, userId)),
     // Line notes and assignments go with their lines (cascade).
     db.delete(s.budgetLines).where(eq(s.budgetLines.userId, userId)),

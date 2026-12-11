@@ -82,6 +82,11 @@ income) and are close, with base-currency amounts within 10% and dates within 14
 nothing until the user does.
 _Avoid_: Match (alone), guess
 
+**Dismissed pair**:
+An expense and an income the user has said are not a transfer. The app never suggests the one as the other leg of the
+other again, until the user undoes it. Both stay ordinary transactions and can still be linked by hand.
+_Avoid_: Ignored pair, rejected suggestion
+
 **Unlink (a transfer)**:
 To turn a transfer that is not in the trash back into an ordinary expense and an ordinary income, each keeping its
 amount, date and note and valued from its own amount again. Any transfer can be unlinked, whether it was created or
@@ -186,7 +191,24 @@ automatic recording; its occurrences can still be recorded, matched, unmatched a
 It has ended once it has no next occurrence within its end date. Moving the end date of an ended one later, or clearing
 it, restarts it: its next occurrence is the first one from today (UTC) after the old end date that is not paid. Nothing
 is recorded for the days in between.
-_Avoid_: Subscription (as the general term), recurring rule (in user-facing text)
+_Avoid_: Subscription (as the general term; it is only one kind), recurring rule (in user-facing text)
+
+**Kind (of a recurring payment)**:
+What a recurring payment is for: a subscription, a bill or an installment. Every recurring payment, income or expense,
+has exactly one; it is a subscription unless the user says otherwise, and the user can change it later.
+_Avoid_: Type (that word means income or expense), category
+
+**Installment**:
+A recurring payment of the installment kind: a plan with a set number of payments, such as 12 for a laptop. It must
+have an end date, and its number of payments is the number of occurrences from its start date to that end date, so a
+skipped occurrence uses one of them up.
+_Avoid_: Instalment, loan, installment (for one occurrence of the plan)
+
+**Estimated amount**:
+The amount of a recurring payment whose real amount differs from one occurrence to the next, such as an electricity
+bill: what the user expects to pay or receive, until they record an occurrence at the real amount. Only a bill or an
+installment can have one, and it is never recorded automatically.
+_Avoid_: Variable price, approximate amount, forecast (for the amount itself)
 
 **Occurrence**:
 One day on which a recurring payment is due, as its schedule says. The next occurrence is the earliest one the user has
@@ -203,8 +225,11 @@ moved before that occurrence. A payment's type cannot change while it pays.
 _Avoid_: Period transaction
 
 **Record (an occurrence)**:
-To create the transaction an occurrence asks for, on the occurrence's day and at the recurring payment's amount: the
-next occurrence, by hand or automatically once it is due, or an earlier one that is not paid, by hand.
+To create the transaction an occurrence asks for, on the occurrence's day and at the recurring payment's amount, or at
+an amount the user enters in the account's currency: the next occurrence, by hand or automatically once it is due, or
+an earlier one that is not paid, by hand. The amount of a recurring payment in another currency than its account's is
+converted into the account's currency at the rate of the occurrence's day; without a rate, only an entered amount can be
+recorded. An entered amount changes that transaction only, not the recurring payment.
 
 **Match (a transaction to an occurrence)**:
 To make an existing real transaction of the recurring payment's type the payment of the next occurrence or of an
@@ -219,6 +244,12 @@ _Avoid_: Unlink (that word belongs to transfers), revert
 
 **Skip (an occurrence)**:
 To pass over the next occurrence without a payment for it; it is then not paid.
+
+**Candidate**:
+A group of past transactions with a similar note, amount and rhythm on one account that no recurring payment covers,
+offered to the user as a **Suggested recurring payment**. The user adds it as a recurring payment or dismisses it;
+either way it is not offered again. Adding it matches none of the past transactions.
+_Avoid_: Candidate and detected subscription (in user-facing text), suggestion (for the recurring payment made from one)
 
 ## Currencies
 

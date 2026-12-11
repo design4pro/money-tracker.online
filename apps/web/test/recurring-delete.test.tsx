@@ -34,8 +34,12 @@ const rent = (paymentCount: number): RecurringPaymentDto => ({
   endDate: null,
   nextDate: '2026-02-01',
   autoRecord: false,
+  variableAmount: false,
+  currencyCode: 'USD',
   status: 'active',
   paymentCount,
+  occurrenceTotal: null,
+  kind: 'subscription',
 });
 
 async function openDelete(paymentCount: number) {

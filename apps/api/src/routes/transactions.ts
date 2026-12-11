@@ -12,6 +12,7 @@ import { getDb, type Db } from '../lib/db';
 import { splitsByTransaction } from '../lib/splits';
 import { trackerMemberFilter } from '../lib/tracker-members';
 import { listRowColumns, tagIdsByTransaction, withTagsAndSplits } from '../lib/transaction-rows';
+import { dismissTransferPair, forgetDismissedPair } from '../lib/transfer-dismissals';
 import { recommendTransferLegs } from '../lib/transfer-recommendations';
 import { scanTransferPairs } from '../lib/transfer-scan';
 import { readTransferDto } from '../lib/transfers';
@@ -74,7 +75,7 @@ const transferBody = z.object({
   note: z.string().max(2048).nullish(),
 });
 
-const linkTransferBody = z.object({
+const transferPairBody = z.object({
   expenseId: z.string().min(1),
   incomeId: z.string().min(1),
 });
@@ -356,7 +357,7 @@ export const transactionsRoute = new Hono<AppEnv>()
     return c.json(result, 201);
   })
   /** Makes an existing expense and income on two accounts the legs of one transfer; answers the transfer. */
-  .post('/transfers/link', validate('json', linkTransferBody), async (c) => {
+  .post('/transfers/link', validate('json', transferPairBody), async (c) => {
     const userId = c.get('userId');
     const { transferId } = await c.env.LEDGER.getByName(userId).linkTransfer(c.req.valid('json'));
     return c.json(await readTransferDto(getDb(c.env.DB), userId, transferId));
@@ -380,6 +381,15 @@ export const transactionsRoute = new Hono<AppEnv>()
   /** Scans a range of days for expense and income pairs that look like transfers, paged by expense. Reads only. */
   .get('/transfers/suggestions', validate('query', suggestionsQuery), async (c) => {
     return c.json(await scanTransferPairs(getDb(c.env.DB), c.get('userId'), c.req.valid('query')));
+  })
+  /** Remembers that a suggested pair is not a transfer, so it is not suggested again. */
+  .post('/transfers/suggestions/dismissals', validate('json', transferPairBody), async (c) => {
+    await dismissTransferPair(getDb(c.env.DB), c.get('userId'), c.req.valid('json'));
+    return c.body(null, 204);
+  })
+  .delete('/transfers/suggestions/dismissals', validate('json', transferPairBody), async (c) => {
+    await forgetDismissedPair(getDb(c.env.DB), c.get('userId'), c.req.valid('json'));
+    return c.body(null, 204);
   })
   .get('/transfers/:transferId', async (c) => {
     return c.json(await readTransferDto(getDb(c.env.DB), c.get('userId'), c.req.param('transferId')));

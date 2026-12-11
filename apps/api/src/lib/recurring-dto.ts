@@ -1,7 +1,7 @@
 import { and, count, eq, inArray, isNull } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
-import type { RecurringPaymentDto } from '@mt/shared';
+import { occurrenceCount, type RecurringPaymentDto } from '@mt/shared';
 
 import type { Db } from './db';
 import { refConverter } from './ref-amount';
@@ -29,13 +29,21 @@ async function paymentCounts(db: Db, userId: string): Promise<Map<string | null,
   return new Map(rows.map((row) => [row.recurringId, row.total]));
 }
 
-const toDto = (row: Row, refAmount: string | null, paymentCount: number): RecurringPaymentDto => ({
+const toDto = (
+  row: Row,
+  currencyCode: string,
+  refAmount: string | null,
+  paymentCount: number,
+): RecurringPaymentDto => ({
   id: row.id,
   name: row.name,
   accountId: row.accountId,
   categoryId: row.categoryId,
   type: row.type,
+  kind: row.kind,
+  variableAmount: row.variableAmount,
   amount: row.amount,
+  currencyCode,
   refAmount,
   note: row.note,
   unit: row.unit,
@@ -46,11 +54,13 @@ const toDto = (row: Row, refAmount: string | null, paymentCount: number): Recurr
   autoRecord: row.autoRecord,
   status: row.status,
   paymentCount,
+  occurrenceTotal: occurrenceCount(row, row.endDate),
 });
 
 /**
- * The rules as DTOs, each with its amount in the base currency at the newest rate stored on or before now and the
- * number of its payments. One converter serves the whole list, so each currency's rate is looked up once.
+ * The rules as DTOs, each with its currency (its own, else the account's), its amount converted from that currency
+ * into the base currency at the newest rate stored on or before now, and the number of its payments. One converter
+ * serves the whole list, so each currency's rate is looked up once.
  */
 export async function toRecurringDtos(
   db: Db,
@@ -69,10 +79,10 @@ export async function toRecurringDtos(
   const time = new Date();
   return Promise.all(
     rows.map(async (row) => {
-      const currencyCode = currencyOf.get(row.accountId);
-      const refAmount =
-        currencyCode === undefined ? null : await converter.convert({ currencyCode, amount: row.amount, time });
-      return toDto(row, refAmount, counts.get(row.id) ?? 0);
+      // A rule goes with its account (cascade), so the account is there to fall back to.
+      const currencyCode = row.currencyCode ?? currencyOf.get(row.accountId)!;
+      const refAmount = await converter.convert({ currencyCode, amount: row.amount, time });
+      return toDto(row, currencyCode, refAmount, counts.get(row.id) ?? 0);
     }),
   );
 }

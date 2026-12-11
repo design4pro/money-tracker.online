@@ -11,6 +11,7 @@ import {
 
 import type { Db } from './db';
 import { isSplitRow, listRowColumns, withTagsAndSplits } from './transaction-rows';
+import { readDismissalCheck } from './transfer-dismissals';
 
 const t = schema.transactions;
 
@@ -28,7 +29,7 @@ const linkSide = (row: typeof t.$inferSelect & { hasSplits: number }): LinkSide 
 
 /**
  * The user's transactions that could be the other leg of a transfer with this one, best first, as list rows. Each one
- * can be linked with it. Empty for an unknown transaction, another user's, or one that cannot be a leg itself.
+ * can be linked with it, and none the user has dismissed as its pair. Empty for an unknown transaction, another user's, or one that cannot be a leg itself.
  */
 export async function recommendTransferLegs(db: Db, userId: string, transactionId: string) {
   const [source] = await db
@@ -43,12 +44,15 @@ export async function recommendTransferLegs(db: Db, userId: string, transactionI
     .from(t)
     .where(and(eq(t.userId, userId), gte(t.time, window.from), lte(t.time, window.to), ne(t.type, source.type)))
     .orderBy(desc(t.time), desc(t.id));
+  const isDismissed = await readDismissalCheck(db, userId);
 
   const best = nearby
     .filter((row) => {
       const [expense, income] = source.type === 'expense' ? [source, row] : [row, source];
       return (
-        !linkRefusal(linkSide(expense), linkSide(income)) && isTransferAmountMatch(source.refAmount, row.refAmount)
+        !isDismissed(expense.id, income.id) &&
+        !linkRefusal(linkSide(expense), linkSide(income)) &&
+        isTransferAmountMatch(source.refAmount, row.refAmount)
       );
     })
     .sort(transferCandidateOrder(source))

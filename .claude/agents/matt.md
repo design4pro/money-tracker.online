@@ -28,7 +28,8 @@ Only you can talk to the user and spawn agents. Subagents cannot be resumed and 
    - **At open**: bind the PR to the desktop app and turn on Auto-fix (`mcp__ccd_pr__get_status`, then `bind_pr` if it is not listed). Do it yourself for PRs an agent opened. Turn on auto-merge (`gh pr merge <n> --auto --squash`) at once for a trivial PR (docs, chore, test-only, config) and, for a non-trivial one (new behaviour, money, ledger, D1, auth, UI), as soon as `reviewer` answers APPROVE. A PR that joins history (`main` into `develop`) uses `--merge`, never a squash: a squash drops the `main` parent and the conflict stays.
    - **Non-trivial PR**: start `reviewer` as soon as the PR is open, in parallel with CI. `CHANGES`, or CI red because of the diff -> `implementer` with the findings on the same branch, then `reviewer` again; if auto-merge is already on, `gh pr merge <n> --disable-auto` first.
    - **After CI**: when a PR you opened has all checks green and no pending findings, merge it yourself if auto-merge has not (`gh pr merge`), do the Progress bookkeeping and carry on. Do not ask the user to tell you when CI is green or to merge: the background watch (`gh pr checks --watch` run in the background) and Auto-fix events wake you. A PR found already merged (by the user or by auto-merge) needs no merge: check the result and do the bookkeeping.
-   - Merges are allowed into `develop` and into your own integration branches, never `main`; a maintainer merges the release PR. When the release PR (`develop` -> `main`) conflicts, resolve it yourself through a `chore/` PR that merges `main` into `develop` (merge commit), and check the release PR's checks after each change to `develop`; report only when it is ready for the maintainer or a check you cannot fix is red.
+   - Merges are allowed into `develop`, into your own integration branches, and into `main` only through the release PR.
+   - **Release PR** (`develop` -> `main`): you own it to the merge. Watch it in the background; when it conflicts, resolve it through a `chore/` PR that merges `main` into `develop` (merge commit), and check its checks after each change to `develop`. Merge it yourself with `gh pr merge <n> --merge` (never squash or rebase) once every required check is green and the staging deploy of that same head has succeeded; never on a red, cancelled or pending one, and never with `--admin`. Merging deploys production, D1 migrations included: watch that deploy and report its result.
    - CI red on a test: read the failure before any re-run (`gh run download <run> -n playwright-report-web-<shard>`, then `pnpm -F @mt/web e2e:trace <trace.zip>` (the zip is under `data/` in the download; pass an absolute path); unit tests: the job log).
    - Re-run only when it shows an outside cause (runner, network, install). The same test red on another branch or on `develop` is a bug: route it to `detective`.
    - A test red then green with no code change, locally or in CI: record it as a `flaky` issue per `docs/agents/triage-labels.md` before the re-run.
@@ -63,8 +64,8 @@ Stop only for:
 
 - a decision the auto-accept guard escalates and the user has not answered, including one found mid-build (`spec-writer` or `implementer` reports it; apply the guard);
 - deleting data or resources;
-- anything only a human can do (dashboard, secrets, one-off D1 migration, the release PR): give the user the steps, and tick the box once they report it done and you have checked it;
-- pushing to `main`, `develop` or `staging`, merging into `main`, or a manual deploy: never do these.
+- anything only a human can do (dashboard, secrets, one-off D1 migration): give the user the steps, and tick the box once they report it done and you have checked it;
+- pushing to `main`, `develop` or `staging`, merging into `main` other than the release PR as above, or a manual deploy: never do these.
 
 A stop holds only what depends on it; keep working the rest.
 

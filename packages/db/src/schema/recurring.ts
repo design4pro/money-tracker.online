@@ -1,14 +1,17 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-import { RECURRENCE_UNITS } from '@mt/shared';
+import { DEFAULT_RECURRING_KIND, RECURRENCE_UNITS, RECURRING_KINDS } from '@mt/shared';
 
 import { money } from '../money';
 import { accounts } from './accounts';
 import { categories } from './categories';
-import { createdAt, id } from './common';
+import { createdAt, id, timestamp } from './common';
+import { currencies } from './currencies';
 import { TRANSACTION_TYPES } from './transactions';
 
 export const RECURRING_STATUSES = ['active', 'paused'] as const;
+export const CANDIDATE_RESOLUTIONS = ['dismissed', 'accepted'] as const;
 
 /**
  * A payment that repeats: every `interval` `unit`s from `startDate`. `nextDate` is the next occurrence that has not
@@ -25,8 +28,12 @@ export const recurringPayments = sqliteTable(
       .references(() => accounts.id, { onDelete: 'cascade' }),
     categoryId: text('category_id').references(() => categories.id, { onDelete: 'set null' }),
     type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
-    /** Unsigned, in the account's currency. */
+    kind: text('kind', { enum: RECURRING_KINDS }).notNull().default(DEFAULT_RECURRING_KIND),
+    /** Unsigned, in `currencyCode`. An estimate when `variableAmount` is true. */
     amount: money('amount').notNull(),
+    /** Null means the account's currency. */
+    currencyCode: text('currency_code').references(() => currencies.code),
+    variableAmount: integer('variable_amount', { mode: 'boolean' }).notNull().default(false),
     note: text('note'),
     unit: text('unit', { enum: RECURRENCE_UNITS }).notNull(),
     interval: integer('interval').notNull().default(1),
@@ -39,4 +46,21 @@ export const recurringPayments = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index('recurring_user_idx').on(t.userId), index('recurring_due_idx').on(t.status, t.autoRecord, t.nextDate)],
+);
+
+/**
+ * The user's answer to a suggested recurring payment, by the candidate's signature. Candidates are computed on read and
+ * never stored (ADR-0012), so a resolution refers to no transaction or rule and outlives both.
+ */
+export const recurringCandidateResolutions = sqliteTable(
+  'recurring_candidate_resolutions',
+  {
+    userId: text('user_id').notNull(),
+    signature: text('signature').notNull(),
+    resolution: text('resolution', { enum: CANDIDATE_RESOLUTIONS }).notNull(),
+    resolvedAt: timestamp('resolved_at')
+      .notNull()
+      .default(sql`(unixepoch('subsec') * 1000)`),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.signature] })],
 );

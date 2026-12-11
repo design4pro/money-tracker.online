@@ -28,6 +28,7 @@ const TABLES = [
   { key: 'transactions', table: schema.transactions },
   { key: 'transactionTags', table: schema.transactionTags },
   { key: 'transactionSplits', table: schema.transactionSplits },
+  { key: 'transferSuggestionDismissals', table: schema.transferSuggestionDismissals },
   { key: 'transactionGroups', table: schema.transactionGroups },
   { key: 'transactionGroupItems', table: schema.transactionGroupItems },
   { key: 'trackers', table: schema.trackers },
@@ -46,6 +47,7 @@ const TABLES = [
   { key: 'goals', table: schema.goals },
   { key: 'goalAccounts', table: schema.goalAccounts },
   { key: 'recurringPayments', table: schema.recurringPayments },
+  { key: 'recurringCandidateResolutions', table: schema.recurringCandidateResolutions },
   { key: 'importBatches', table: schema.importBatches },
   { key: 'importBatchTransactions', table: schema.importBatchTransactions },
 ] as const;
@@ -128,6 +130,16 @@ function dropOrphanGroupItems(tables: ParsedBackup['tables']): ParsedBackup['tab
     (row) => transactions.has(row.transactionId) && groups.has(row.groupId),
   );
   return tables.map((table) => (table.key === 'transactionGroupItems' ? { ...table, rows: items } : table));
+}
+
+/** Drops dismissed transfer pairs when the backup does not have both of their transactions. */
+function dropOrphanDismissals(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
+  const transactions = new Set(rowsOf('transactions').map((row) => row.id));
+  const dismissals = rowsOf('transferSuggestionDismissals').filter(
+    (row) => transactions.has(row.expenseId) && transactions.has(row.incomeId),
+  );
+  return tables.map((table) => (table.key === 'transferSuggestionDismissals' ? { ...table, rows: dismissals } : table));
 }
 
 /** Drops tracker categories and links whose tracker, category or transaction the backup does not have. */
@@ -217,14 +229,16 @@ export function parseBackup(backup: unknown): ParsedBackup {
   }
   return {
     settings: reviveSettings(data.settings),
-    tables: dropOrphanTrackerLinks(
-      cleanAutomations(
-        dropOrphanGroupItems(
-          clearUnknownMarks(
-            lists.map(({ key, table, rows }) => ({
-              key,
-              rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
-            })),
+    tables: dropOrphanDismissals(
+      dropOrphanTrackerLinks(
+        cleanAutomations(
+          dropOrphanGroupItems(
+            clearUnknownMarks(
+              lists.map(({ key, table, rows }) => ({
+                key,
+                rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
+              })),
+            ),
           ),
         ),
       ),
@@ -235,7 +249,8 @@ export function parseBackup(backup: unknown): ParsedBackup {
 /**
  * The statements that put a backup into an account that has nothing yet: a guard that the user still has no
  * accounts and no transactions, then they clear what a new account is seeded with (default categories, settings,
- * currencies) and insert every table. Run as one atomic batch, so a bad backup leaves the account exactly as it was.
+ * currencies) and the answers to suggested recurring payments, which an account without a ledger can hold, and insert
+ * every table. Run as one atomic batch, so a bad backup leaves the account exactly as it was.
  */
 export function restoreStatements(d1: D1Database, userId: string, backup: ParsedBackup): D1PreparedStatement[] {
   const db = getDb(d1);
@@ -251,6 +266,9 @@ export function restoreStatements(d1: D1Database, userId: string, backup: Parsed
     prepare(db.delete(schema.categories).where(eq(schema.categories.userId, userId))),
     prepare(db.delete(schema.userCurrencies).where(eq(schema.userCurrencies.userId, userId))),
     prepare(db.delete(schema.userSettings).where(eq(schema.userSettings.userId, userId))),
+    prepare(
+      db.delete(schema.recurringCandidateResolutions).where(eq(schema.recurringCandidateResolutions.userId, userId)),
+    ),
   ];
   // Settings come first: they name the base currency the rest was valued in.
   if (backup.settings) {

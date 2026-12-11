@@ -1,6 +1,7 @@
 import type { BudgetPaceDto } from './budget-pace';
 import type { BudgetCarryMode } from './budgets';
 import type { ListSummary } from './list-summary';
+import type { RecurringKind } from './recurrence';
 /** Contract shared by the API, web and mobile apps. */
 export interface HealthResponse {
   status: 'ok';
@@ -204,8 +205,13 @@ export interface RecurringPaymentDto {
   accountId: string;
   categoryId: string | null;
   type: 'income' | 'expense';
-  /** Unsigned decimal in the account's currency. */
+  kind: RecurringKind;
+  /** Unsigned decimal in `currencyCode`. An estimate when `variableAmount` is true. */
   amount: string;
+  /** The rule's own currency, which can differ from the account's. */
+  currencyCode: string;
+  /** The real amount differs from one occurrence to the next. Never true for a subscription or with `autoRecord`. */
+  variableAmount: boolean;
   /**
    * `amount` in the user's base currency at the newest exchange rate stored on or before the day of the request,
    * rounded to the base currency's decimals. Equal to `amount` without a base currency, null when no rate is stored.
@@ -222,6 +228,8 @@ export interface RecurringPaymentDto {
   status: 'active' | 'paused';
   /** Transactions not in the trash that were recorded from this rule or matched to it. */
   paymentCount: number;
+  /** Occurrences from the start date to the end date (inclusive); null without an end date. */
+  occurrenceTotal: number | null;
 }
 
 export interface MonthFlowDto {
@@ -398,3 +406,4 @@ export interface TransactionTemplateDto {
   updatedAt: string;
 }
 export * from './trackers';
+export * from './recurring-candidates';
