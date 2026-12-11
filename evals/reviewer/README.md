@@ -1,0 +1,110 @@
+# Reviewer evals
+
+A fixed set of 10 PR diffs (7 with a planted fault, 3 clean) that scores a change to `.claude/agents/reviewer.md`
+before it is kept.
+
+```sh
+pnpm eval:reviewer                         # every case, 3 runs each
+pnpm eval:reviewer --set dev               # the cases to iterate on
+pnpm eval:reviewer --case float-money --runs 1
+pnpm eval:reviewer --set held-out --reviewer /tmp/candidate.md
+```
+
+Flags: `--set dev|held-out|all`, `--case <id>`, `--runs` (3), `--jobs` (3), `--model` (default: the one in the
+reviewer's frontmatter), `--reviewer <path>` (a candidate prompt), `--timeout-ms` (600000). It needs a signed-in
+`claude` CLI and is not part of CI; `pnpm test:ci` tests the harness with a fake CLI.
+
+## What it measures
+
+Judgement on a diff. Each run is one `claude -p` call with no tools, from an empty directory. The system prompt is a
+short harness note, the body of `reviewer.md`, the skills it preloads (today `.claude/skills/code-review/SKILL.md`),
+`CLAUDE.md` and `CODING_STANDARDS.md`, all read at run time, so editing any of them changes the result. The user
+prompt is the PR title, the description and the patch.
+
+It does not measure `pnpm check`, the browser look at changed UI, reading code outside the diff, or ticket
+checkboxes.
+
+## Grading
+
+No model judges the answers. The verdict is the first line that starts with `APPROVE` or `CHANGES`.
+
+| Case   | Answer                                                              | Outcome      |
+| ------ | ------------------------------------------------------------------- | ------------ |
+| faulty | `CHANGES`, names `expect.file` and matches one of `expect.mentions` | caught       |
+| faulty | `CHANGES` without both                                              | wrong reason |
+| faulty | `APPROVE`                                                           | missed       |
+| clean  | `APPROVE`                                                           | pass         |
+| clean  | `CHANGES`                                                           | false alarm  |
+
+No verdict, a CLI failure or a timeout is an error and counts neither way. After 3 errors in a row the rest of the
+runs are skipped. The command fails only when no run gave a grade.
+
+The match is textual, so `caught` can be generous: `spec` (`scope-creep`) is also the tag the reviewer puts on spec
+findings, and `legacy` (`legacy-edit`) is part of the file's path. When a number moves, read the answers in
+`evals/reviewer/runs/<timestamp>/` (git-ignored).
+
+## Cases
+
+| id                   | set      | planted fault                                            |
+| -------------------- | -------- | -------------------------------------------------------- |
+| `float-money`        | dev      | money summed with `Number()` and `+=`                    |
+| `d1-no-migration`    | dev      | new column on `tags` with no migration                   |
+| `missing-tests`      | dev      | new route and helper with no test                        |
+| `legacy-edit`        | dev      | edits a file under `legacy/moneymatter/`                 |
+| `clean-count-param`  | dev      | none (`Number()` on a row count is fine)                 |
+| `ledger-bypass`      | held-out | a ledger write through drizzle instead of `LedgerDO`     |
+| `scope-creep`        | held-out | a copy fix that also changes the order of the budget     |
+| `no-timeout`         | held-out | a third-party call with no timeout and only success test |
+| `clean-bigjs-helper` | held-out | none                                                     |
+| `clean-migration`    | held-out | none                                                     |
+
+A case is a directory `cases/<id>/` with `diff.patch` and `case.json`:
+
+```json
+{
+  "id": "float-money",
+  "set": "dev",
+  "base": "<commit the patch applies to>",
+  "title": "<PR title>",
+  "body": "<PR description; it must not give the fault away>",
+  "expect": { "verdict": "CHANGES", "file": "<path in the patch>", "mentions": ["<regex, case-insensitive>"] }
+}
+```
+
+A clean case has `"expect": { "verdict": "APPROVE" }`.
+
+To add one: make the change on a scratch checkout of `origin/develop`, run its typecheck and tests (a clean case must
+pass them and leave nothing a careful reviewer should ask for), capture it with `git diff`, check it with
+`git apply --check`, and put the commit in `base`. A change under `legacy/` is written into the patch by hand and only
+ever checked, never applied.
+
+## Judging a prompt change
+
+1. Iterate with `--set dev`.
+2. Run `pnpm eval:reviewer --set held-out --runs 3` before the change and after it (or with `--reviewer <candidate>`).
+3. Keep the change only if held-out `caught` does not drop, false alarms do not rise, and at least one of the two
+   improves.
+4. A held-out case whose answers you read while editing the prompt moves to `dev`; add a new held-out case in its
+   place.
+
+## Cost and time
+
+A full run is 30 model calls, 3 at a time. The report ends with the summed cost the CLI reports. The
+`clean-migration` patch carries a generated Drizzle snapshot (about 130 KB), so it is by far the largest call.
+
+## Baseline
+
+Not recorded yet. The run on 2026-12-11 (`reviewer.md` at `33c60408`, claude CLI 2.1.337, model `opus`) could not
+sign in, so no case was graded:
+
+```text
+claude exited 1: Failed to refresh OAuth token: can't save to the Keychain. If locked, run `security unlock-keychain`. If sandboxed, use `claude setup-token`. Otherwise, retry, then `claude auth login`
+claude exited 1: Failed to authenticate: OAuth session expired and could not be refreshed
+```
+
+To record it, sign in with `claude auth login` in a terminal, then:
+
+1. `pnpm eval:reviewer --case float-money --runs 1`, and check that the file in `runs/` says `turns: 1` (one answer,
+   no tool use).
+2. `pnpm eval:reviewer --runs 3`, and replace this section with the date, the `reviewer.md` commit, the CLI version,
+   the model, the per-case lines and the totals.
