@@ -144,7 +144,8 @@ function SplitBar({ point, currency }: { point: NetWorthPointDto; currency: stri
 
 /**
  * A side's account types: name, share and amount on one line from a 22rem list, and below that the amount on a line of
- * its own. The shares are left empty while amounts are hidden, in boxes that keep their size.
+ * its own. The shares are left empty while amounts are hidden. Each cell is a line of a fixed height, aligned at the
+ * top, so hiding amounts moves nothing.
  */
 function SideList({
   side,
@@ -176,7 +177,7 @@ function SideList({
           {rows.map((row) => (
             <li
               key={row.key}
-              className="grid grid-cols-[minmax(0,1fr)_4rem] items-baseline gap-x-2 @min-[22rem]:grid-cols-[minmax(0,1fr)_4rem_10rem]"
+              className="grid grid-cols-[minmax(0,1fr)_4rem] gap-x-2 @min-[22rem]:grid-cols-[minmax(0,1fr)_4rem_10rem]"
             >
               <span className="truncate" title={row.label}>
                 {row.label}
@@ -191,7 +192,7 @@ function SideList({
                   formatPercent(row.share)
                 )}
               </span>
-              <span className="@container col-span-2 block min-w-0 text-right @min-[22rem]:col-span-1">
+              <span className="@container col-span-2 block h-5 min-w-0 text-right @min-[22rem]:col-span-1">
                 <Money amount={row.amount} currency={currency} fit="100cqi" />
               </span>
             </li>
