@@ -23,6 +23,7 @@ import type {
   SpendingByCategoryDto,
   TagDto,
   TransactionDto,
+  TransactionGroupDto,
 } from '@mt/shared';
 
 import { renderPage } from './render-page';
@@ -707,11 +708,13 @@ describe('LatestTransactionsWidget', () => {
     ...over,
   });
 
-  async function renderWidget(recent: TransactionDto[]) {
+  async function renderWidget(recent: TransactionDto[], groups: TransactionGroupDto[] = []) {
     await renderPage(
       <div data-testid="page">
         <LatestTransactionsWidget
           recent={recent}
+          groups={groups}
+          currency="USD"
           accounts={accounts}
           categories={categories}
           tags={tags}
@@ -784,6 +787,32 @@ describe('LatestTransactionsWidget', () => {
       expect.stringMatching(/^C?Coffee\s*Wallet/),
       expect.stringMatching(/^T?Transaction\s*Wallet/),
     ]);
+  });
+
+  it('shows a group as one line with its count, dates and net, linking to its transactions', async () => {
+    const trip: TransactionGroupDto = {
+      id: 'trip',
+      name: 'Trip',
+      note: null,
+      createdAt: '2026-03-01T00:00:00.000Z',
+      dateFrom: '2026-03-01T12:00:00.000Z',
+      dateTo: '2026-03-04T12:00:00.000Z',
+      // More than the two members listed here: the figures are the whole group's.
+      summary: { count: 5, income: '0', expense: '120.50', transfers: '0', net: '-120.50' },
+    };
+    const region = await renderWidget(
+      [tx({ id: 'hotel', groupId: 'trip' }), tx({ id: 'museum', groupId: 'trip' }), tx({ id: 'c', note: 'Coffee' })],
+      [trip],
+    );
+    const rows = within(region).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('5 transactions');
+    expect(rows[0]).toHaveTextContent('1 Mar 2026 – 4 Mar 2026');
+    expect(rows[0]).toHaveTextContent('\u2212USD 120.50');
+    expect(within(rows[0]!).getByRole('link', { name: /^Group:\s*Trip$/ })).toHaveAttribute(
+      'href',
+      '/transactions?groupId=trip',
+    );
   });
 
   it('shows a transfer as one row, from one account to the other, with the amount sent', async () => {
