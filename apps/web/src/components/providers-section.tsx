@@ -75,7 +75,10 @@ export function ProvidersSection({ features, accounts, email, demo, onChanged, o
     }
   }
 
-  /** The server's rule: a password, or a link to a configured provider, has to remain. A passkey does not count. */
+  /**
+   * Whether disconnecting would leave neither a password nor a link to a configured provider; a passkey does not count.
+   * The server decides: this only disables the button ahead of its refusal.
+   */
   const isLastMethod = (accountId: string) =>
     !accounts.some(
       ({ id: other, providerId }) =>

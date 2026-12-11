@@ -128,7 +128,7 @@ export function createAuth(config: AuthConfig) {
         allowDifferentEmails: false,
         // A trusted provider would link without having verified the address.
         trustedProviders: [],
-        // The user's last account row stays.
+        // `/unlink-account` is replaced by `signInMethods`, which keeps the last sign-in method whatever this says.
         allowUnlinkingAll: false,
       },
     },
