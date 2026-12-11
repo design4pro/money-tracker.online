@@ -129,9 +129,9 @@ export function OriginalAmountFields({
           Fill from rate
         </Button>
       </div>
-      {/* Always present, so a screen reader hears the message when it appears. */}
+      {/* A live region that is always present, so a screen reader hears the message when it appears. */}
       <p
-        role="status"
+        aria-live="polite"
         className={cn('text-sm text-muted-foreground empty:sr-only', message?.failed && 'text-destructive')}
       >
         {message?.text}

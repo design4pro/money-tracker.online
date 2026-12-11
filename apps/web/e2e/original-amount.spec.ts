@@ -168,7 +168,7 @@ test('with no rate for the day the form says so and leaves the amount empty', as
   await pressUntilFocused(page, 'Tab', fields(dialog).fill);
   await page.keyboard.press('Enter');
 
-  await expect(dialog.getByRole('status').filter({ hasText: 'No rate for that day' })).toBeVisible();
+  await expect(dialog.getByText('No rate for that day')).toBeVisible();
   await expect(fields(dialog).amount).toHaveValue('');
   await expect(fields(dialog).fill).toBeFocused();
 });
@@ -182,9 +182,7 @@ test('a failed rate request shows a message', async ({ page }) => {
   await pressUntilFocused(page, 'Tab', fields(dialog).fill);
   await page.keyboard.press('Enter');
 
-  await expect(
-    dialog.getByRole('status').filter({ hasText: 'Could not get the rate. Try again or type the amount.' }),
-  ).toBeVisible();
+  await expect(dialog.getByText('Could not get the rate. Try again or type the amount.')).toBeVisible();
   await expect(fields(dialog).amount).toHaveValue('');
   await expect(fields(dialog).fill).toBeFocused();
 });
