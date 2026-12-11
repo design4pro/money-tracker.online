@@ -627,6 +627,7 @@ describe('DashboardView', () => {
           overview={overview}
           categories={categories}
           recent={recent}
+          groups={[]}
           accounts={accounts}
           tags={[]}
           payees={[]}

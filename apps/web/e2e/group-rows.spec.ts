@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { api, at, categoryIds, createAccount, createTransaction, setBaseCurrency, signUpByApi } from './api';
-import { gotoHydrated } from './helpers';
+import { gotoHydrated, pressUntilFocused } from './helpers';
 
 /**
  * Signs up in USD with the group "Trip": a Hotel expense of 100, a Museum expense of 20.50 and a transfer of 50, spread
@@ -113,4 +113,48 @@ test('a filter other than the dates, and the trash, show every member', async ({
   await gotoHydrated(page, '/transactions?trashed=true');
   await expect(rows(page)).toHaveText([/Hotel/]);
   await expect(groupRow(page)).toHaveCount(0);
+});
+
+const latest = (page: Page) => page.getByRole('region', { name: 'Latest transactions', exact: true });
+const latestRows = (page: Page) => latest(page).locator('tbody').getByRole('row');
+
+test('Latest transactions shows the group as one line, which Enter follows to the group', async ({ page }) => {
+  const { groupId } = await seed(page);
+  await gotoHydrated(page, '/dashboard');
+
+  // Coffee, the group where its newest member is, then Lunch: the three members and both transfer legs are one line.
+  await expect(latestRows(page)).toHaveText([/Coffee/, /Trip/, /Lunch/]);
+  const line = latestRows(page).nth(1);
+  await expect(line).toContainText('3 transactions');
+  await expect(line).toContainText(/1 Mar 2026 – 4 Mar 2026/);
+  await expect(line).toContainText(/−USD\s120\.50/);
+
+  const link = latest(page).getByRole('link', { name: 'Group: Trip' });
+  await latest(page).getByRole('link', { name: 'Open transactions' }).focus();
+  await pressUntilFocused(page, 'Tab', link);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(`/transactions?groupId=${groupId}`);
+  await expect(rows(page)).toHaveText([/Hotel/, /Museum/, /Transfer/, /Transfer/]);
+});
+
+test("hidden amounts mask the group line's net, and a click anywhere on it opens the group on a narrow screen", async ({
+  page,
+}) => {
+  const { groupId } = await seed(page);
+  await gotoHydrated(page, '/dashboard');
+  // The toggle is in the header on a wide screen; the choice holds when the screen narrows.
+  await page.getByRole('button', { name: 'Hide amounts' }).click();
+  const line = latestRows(page).filter({ hasText: '3 transactions' });
+  await expect(line).toContainText('••••');
+  await expect(line).not.toContainText('120.50');
+  await page.getByRole('button', { name: 'Show amounts' }).click();
+  await page.setViewportSize({ width: 320, height: 800 });
+
+  await expect(line).toContainText(/−USD\s120\.50/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+    0,
+  );
+
+  await line.getByText('3 transactions').click();
+  await expect(page).toHaveURL(`/transactions?groupId=${groupId}`);
 });
