@@ -98,18 +98,25 @@ export function netWorthSplitAt(
     assets: new Big(0),
     liabilities: new Big(0),
     byCategory: new Map<AccountCategory, Big>(),
+    bySide: { assets: new Map<AccountCategory, Big>(), liabilities: new Map<AccountCategory, Big>() },
   }));
+  const add = (totals: Map<AccountCategory, Big>, category: AccountCategory, funds: string) =>
+    totals.set(category, (totals.get(category) ?? new Big(0)).plus(funds));
   eachWorthOn(accounts, balances, days, subtractCreditLimits, (i, { category }, funds) => {
     const split = splits[i]!;
     const side = category === 'loan' || new Big(funds).lt(0) ? 'liabilities' : 'assets';
     split[side] = split[side].plus(funds);
-    split.byCategory.set(category, (split.byCategory.get(category) ?? new Big(0)).plus(funds));
+    add(split.byCategory, category, funds);
+    add(split.bySide[side], category, funds);
   });
-  return splits.map(({ assets, liabilities, byCategory }) => ({
+  const amounts = (totals: Map<AccountCategory, Big>) =>
+    Object.fromEntries([...totals].map(([category, amount]) => [category, amount.toFixed()]));
+  return splits.map(({ assets, liabilities, byCategory, bySide }) => ({
     netWorth: assets.plus(liabilities).toFixed(),
     assets: assets.toFixed(),
     liabilities: liabilities.toFixed(),
-    byCategory: Object.fromEntries([...byCategory].map(([category, amount]) => [category, amount.toFixed()])),
+    byCategory: amounts(byCategory),
+    byCategoryBySide: { assets: amounts(bySide.assets), liabilities: amounts(bySide.liabilities) },
   }));
 }
 

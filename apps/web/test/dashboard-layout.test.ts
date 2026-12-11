@@ -23,6 +23,7 @@ const defaultIds = [
   'fire',
   'balance-trend',
   'trackers',
+  'assets-liabilities',
 ];
 const ids = (layout: { id: string }[]) => layout.map(({ id }) => id);
 const hiddenIds = (layout: { id: string; visible: boolean }[]) => layout.filter((w) => !w.visible).map(({ id }) => id);
@@ -43,6 +44,7 @@ describe('DASHBOARD_WIDGETS', () => {
       'FIRE progress',
       'Balance trend',
       'Trackers',
+      'Assets and liabilities',
     ]);
   });
 });
@@ -138,7 +140,7 @@ describe('move', () => {
   it('does nothing at the edges or for an unknown id', () => {
     const layout = resolveLayout(null);
     expect(move(layout, 'net-worth', -1)).toEqual(layout);
-    expect(move(layout, 'trackers', 1)).toEqual(layout);
+    expect(move(layout, 'assets-liabilities', 1)).toEqual(layout);
     expect(move(layout, 'ghost' as never, 1)).toEqual(layout);
   });
 });
