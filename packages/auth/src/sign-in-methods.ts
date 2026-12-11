@@ -13,6 +13,29 @@ export const signInMethods = (providers: ReadonlySet<SocialProvider>) =>
     id: 'sign-in-methods',
     options: { providers },
     endpoints: {
+      // Better Auth's `/list-sessions` needs a recent sign-in and answers with every session's token, which is all it
+      // takes to use one. This route needs a session only, and names the fields it returns so that no token or IP
+      // address can slip in.
+      listSignInSessions: createAuthEndpoint(
+        '/session/list',
+        { method: 'GET', use: [sensitiveSessionMiddleware] },
+        async (ctx) => {
+          const { session: current, user } = ctx.context.session;
+          const active = await ctx.context.internalAdapter.listSessions(user.id, { onlyActiveSessions: true });
+          // One read returns a limited number of rows, and the caller's session must be among them.
+          const sessions = active.some(({ id }) => id === current.id) ? active : [current, ...active];
+          return ctx.json(
+            sessions.map(({ id, userAgent, createdAt, updatedAt, expiresAt }) => ({
+              id,
+              userAgent: userAgent ?? null,
+              createdAt,
+              updatedAt,
+              expiresAt,
+              current: id === current.id,
+            })),
+          );
+        },
+      ),
       // Better Auth's `setPassword` is server-only, so this is its HTTP route. The length checks and the
       // `PASSWORD_ALREADY_SET` refusal are its own. A first password has no current one to check, so it needs a recent
       // sign-in: a stolen older session cannot add one and keep access.

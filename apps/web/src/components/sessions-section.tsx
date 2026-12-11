@@ -1,14 +1,28 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '~/components/row-actions';
+import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { authClient } from '~/lib/auth-client';
+import { deviceName } from '~/lib/device-name';
+import { formatDate } from '~/lib/format';
 import type { SignInSectionProps } from '~/lib/sign-in-settings';
+
+import type { SignInSessionDto } from '@mt/shared';
 
 const FAILED = 'The other sessions could not be signed out. Try again.';
 
-/** The "Where you're signed in" section of the Sign-in page: signs out every session but this one. */
-export function SessionsSection({ onChanged }: Pick<SignInSectionProps, 'onChanged'>) {
+type Props = Pick<SignInSectionProps, 'onChanged'> & { sessions: SignInSessionDto[] };
+
+/** This device first, then the most recently active. */
+const inListOrder = (a: SignInSessionDto, b: SignInSessionDto) =>
+  Number(b.current) - Number(a.current) || b.updatedAt.localeCompare(a.updatedAt);
+
+/**
+ * The "Where you're signed in" section of the Sign-in page: lists the user's sessions and signs out every one but this
+ * one.
+ */
+export function SessionsSection({ sessions, onChanged }: Props) {
   const [asking, setAsking] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +52,7 @@ export function SessionsSection({ onChanged }: Pick<SignInSectionProps, 'onChang
     try {
       await onChanged();
     } catch {
-      // The sessions are already signed out and nothing in this section depends on the reload.
+      // The sessions are already signed out; only the list is out of date until the next visit.
     }
   }
 
@@ -53,6 +67,19 @@ export function SessionsSection({ onChanged }: Pick<SignInSectionProps, 'onChang
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
+        <ul aria-label="Sessions" className="divide-y">
+          {sessions.toSorted(inListOrder).map((session) => (
+            <li key={session.id} className="grid gap-1 py-3 first:pt-0 last:pb-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{deviceName(session.userAgent ?? '', 'Unknown device')}</span>
+                {session.current && <Badge variant="info">This device</Badge>}
+              </div>
+              <span className="text-caption text-muted-foreground tabular-nums">
+                Signed in {formatDate(session.createdAt)} · Last active {formatDate(session.updatedAt)}
+              </span>
+            </li>
+          ))}
+        </ul>
         <div>
           <Button
             type="button"
