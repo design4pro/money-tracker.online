@@ -90,6 +90,21 @@ test('a transfer row joins an existing group with both legs, by keyboard', async
   expect(trip?.summary.count).toBe(3);
 });
 
+test('a transfer row starts a new group that holds both legs', async ({ page }) => {
+  const { client } = await seed(page);
+  await openTransactions(page);
+
+  await rowAction(page, 'transfer Rainy day', 'Add to group…');
+  const dialog = page.getByRole('dialog', { name: 'Add to group' });
+  await dialog.getByLabel('Name', { exact: true }).fill('Savings moves');
+  await dialog.getByRole('button', { name: 'Add to group' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(transferRows(page).getByRole('link', { name: /Savings moves/ })).toHaveCount(2);
+  const [group] = await groupsOf(client);
+  expect(await membersOf(client, group!.id)).toHaveLength(2);
+});
+
 test('a grouped transfer leaves its group with both legs, by keyboard', async ({ page }) => {
   const { client, expenses } = await seed(page);
   const { id } = await client.send('POST', '/api/transaction-groups', {

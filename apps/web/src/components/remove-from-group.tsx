@@ -12,7 +12,8 @@ interface Removal {
 
 /**
  * Takes transactions out of a group. A group that would be left with fewer than 2 is deleted, after a confirm. A
- * refusal goes to `onError`; a success calls `onRemoved` with a sentence that says what was done.
+ * refusal goes to `onError`, or stays in the confirm when it is open; a success calls `onRemoved` with a sentence
+ * that says what was done.
  */
 export function useRemoveFromGroup({
   groups,
@@ -27,8 +28,10 @@ export function useRemoveFromGroup({
   const [pending, setPending] = useState(false);
   // The removal that waits for the user to agree that the group goes.
   const [dissolving, setDissolving] = useState<Removal | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   async function send(removal: Removal, force: boolean) {
+    setConfirmError(null);
     setPending(true);
     try {
       const result = await apiSend<{ dissolved?: true }>('POST', `/api/transaction-groups/${removal.groupId}/remove`, {
@@ -43,10 +46,8 @@ export function useRemoveFromGroup({
       });
     } catch (e) {
       if (!force && e instanceof ApiError && e.code === 'group_would_dissolve') setDissolving(removal);
-      else {
-        setDissolving(null);
-        onError(groupRefusalMessage(e));
-      }
+      else if (force) setConfirmError(groupRefusalMessage(e));
+      else onError(groupRefusalMessage(e));
     } finally {
       setPending(false);
     }
@@ -58,7 +59,11 @@ export function useRemoveFromGroup({
       title={`Delete group "${groups.find((g) => g.id === dissolving?.groupId)?.name ?? ''}"?`}
       confirmLabel="Delete group"
       pending={pending}
-      onCancel={() => setDissolving(null)}
+      error={confirmError}
+      onCancel={() => {
+        setDissolving(null);
+        setConfirmError(null);
+      }}
       onConfirm={() => dissolving && void send(dissolving, true)}
     >
       <p>This leaves fewer than 2 transactions, so the group will be deleted. Its transactions stay.</p>

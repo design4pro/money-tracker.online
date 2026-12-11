@@ -68,6 +68,7 @@ export function BulkActions({
     },
     onError: setError,
   });
+  const busy = pending || removal.pending;
 
   async function run(path: string, body: Record<string, unknown>) {
     setError(null);
@@ -146,7 +147,7 @@ export function BulkActions({
           confirmingDelete ? (
             <>
               <span className="text-sm">Delete {ids.length} permanently? This cannot be undone.</span>
-              <Button variant="destructive" size="sm" disabled={pending} onClick={() => run('bulk-delete', {})}>
+              <Button variant="destructive" size="sm" disabled={busy} onClick={() => run('bulk-delete', {})}>
                 Confirm delete
               </Button>
               <Button variant="outline" size="sm" onClick={() => setConfirmingDelete(false)}>
@@ -155,7 +156,7 @@ export function BulkActions({
             </>
           ) : (
             <>
-              <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-restore', {})}>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => run('bulk-restore', {})}>
                 Restore selected
               </Button>
               <Button variant="outline" size="sm" onClick={() => setConfirmingDelete(true)}>
@@ -189,7 +190,7 @@ export function BulkActions({
             <Button
               variant="outline"
               size="sm"
-              disabled={pending}
+              disabled={busy}
               onClick={() => run('bulk-update', { categoryId: categoryId || null })}
             >
               Set category
@@ -211,19 +212,19 @@ export function BulkActions({
               <Button
                 variant="outline"
                 size="sm"
-                disabled={pending || note.trim() === ''}
+                disabled={busy || note.trim() === ''}
                 onClick={() => run('bulk-update', { note: note.trim() })}
               >
                 Set note
               </Button>
-              <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-update', { note: null })}>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => run('bulk-update', { note: null })}>
                 Clear note
               </Button>
             </div>
             <Button
               variant="outline"
               size="sm"
-              disabled={pending}
+              disabled={busy}
               onClick={() => run('bulk-update', { excludeFromStats: true })}
             >
               Exclude from statistics
@@ -231,19 +232,19 @@ export function BulkActions({
             <Button
               variant="outline"
               size="sm"
-              disabled={pending}
+              disabled={busy}
               onClick={() => run('bulk-update', { excludeFromStats: false })}
             >
               Include in statistics
             </Button>
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => setAddingToGroup(true)}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => setAddingToGroup(true)}>
               Add to group
             </Button>
             {groupId && (
               <Button
                 variant="outline"
                 size="sm"
-                disabled={pending || removal.pending}
+                disabled={busy}
                 onClick={() => {
                   setError(null);
                   setMessage(null);
@@ -253,15 +254,15 @@ export function BulkActions({
                 Remove from group
               </Button>
             )}
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => setAddingToTracker(true)}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => setAddingToTracker(true)}>
               Add to tracker
             </Button>
             {trackerId && (
-              <Button variant="outline" size="sm" disabled={pending} onClick={() => void removeFromTracker()}>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => void removeFromTracker()}>
                 Remove from tracker
               </Button>
             )}
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-trash', {})}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => run('bulk-trash', {})}>
               Trash selected
             </Button>
             {/* Last, so ticking a second row moves none of the other actions. */}
@@ -270,7 +271,7 @@ export function BulkActions({
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={pending || refusal !== null}
+                  disabled={busy || refusal !== null}
                   aria-describedby={refusal ? `${id}-link-refusal` : undefined}
                   onClick={() => link(pair)}
                 >

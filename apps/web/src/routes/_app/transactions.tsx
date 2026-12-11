@@ -330,6 +330,7 @@ function TransactionsPage() {
               trashed
                 ? undefined
                 : (t) => {
+                    setError(null);
                     setMessage(null);
                     setGrouping(t);
                   }
