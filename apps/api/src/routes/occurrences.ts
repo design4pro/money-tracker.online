@@ -8,6 +8,7 @@ import { isValidDay, occurrencesBefore, type OccurrenceActionDto, type Occurrenc
 import type { AppEnv } from '../env';
 import { getDb } from '../lib/db';
 import { toOccurrenceDtos } from '../lib/occurrences';
+import { parseRecordBody } from '../lib/record-body';
 import { toRecurringDtos } from '../lib/recurring-dto';
 import { validate } from '../lib/validation';
 
@@ -20,7 +21,7 @@ async function actionAnswer(c: Context<AppEnv>, rule: Rule, day: string): Promis
   const db = getDb(c.env.DB);
   const userId = c.get('userId');
   const [[occurrence], [recurringPayment]] = await Promise.all([
-    toOccurrenceDtos(db, userId, rule, [day]),
+    toOccurrenceDtos(db, userId, c.get('isDemo'), rule, [day]),
     toRecurringDtos(db, userId, c.get('isDemo'), [rule]),
   ]);
   return { occurrence: occurrence!, recurringPayment: recurringPayment! };
@@ -44,14 +45,16 @@ export const occurrencesRoute = new Hono<AppEnv>()
     if (!rule) return c.json({ error: 'NotFoundError' }, 404);
 
     const days = occurrencesBefore(rule, { ...c.req.valid('query'), today: new Date().toISOString().slice(0, 10) });
-    const items = await toOccurrenceDtos(db, userId, rule, days);
+    const items = await toOccurrenceDtos(db, userId, c.get('isDemo'), rule, days);
     const oldest = days.at(-1);
     const nextBefore = oldest && oldest > rule.startDate ? oldest : null;
     return c.json({ items, nextBefore } satisfies OccurrencePageDto);
   })
   .post('/recurring/:id/occurrences/:day/record', async (c) => {
     const { id, day } = c.req.param();
-    const rule = await c.env.LEDGER.getByName(c.get('userId')).recordOccurrence(id, day);
+    const body = await parseRecordBody(c.req);
+    if (!body.success) return c.json({ error: 'validation_error', issues: body.error.issues }, 422);
+    const rule = await c.env.LEDGER.getByName(c.get('userId')).recordOccurrence(id, day, body.data.amount);
     return c.json(await actionAnswer(c, rule, day));
   })
   .post('/recurring/:id/occurrences/:day/match', validate('json', matchBody), async (c) => {

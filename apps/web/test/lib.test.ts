@@ -436,6 +436,10 @@ describe('upcomingOccurrences', () => {
     autoRecord: false,
     status: 'active',
     paymentCount: 0,
+    variableAmount: false,
+    currencyCode: 'USD',
+    occurrenceTotal: null,
+    kind: 'subscription',
     ...over,
   });
 
@@ -504,6 +508,10 @@ describe('isOverdue', () => {
     autoRecord: false,
     status: 'active',
     paymentCount: 0,
+    variableAmount: false,
+    currencyCode: 'USD',
+    occurrenceTotal: null,
+    kind: 'subscription',
     ...over,
   });
 

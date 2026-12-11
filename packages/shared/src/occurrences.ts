@@ -11,6 +11,11 @@ export interface OccurrenceDto {
   status: 'paid' | 'not_paid' | 'next';
   /** The paying transaction; null unless `status` is `paid`. */
   payment: { transactionId: string; accountId: string; currencyCode: string; amount: string; time: string } | null;
+  /**
+   * What recording it without an amount would write, in the account's currency; null when it is paid, and when the rule
+   * is in another currency with no exchange rate for the day.
+   */
+  expected: { amount: string; currencyCode: string } | null;
 }
 
 /** The answer to recording or unmatching one occurrence; the rule's next occurrence may have moved. */

@@ -23,6 +23,13 @@ marketing site and documentation, including branding and media) were not
 imported. Further changes (Cloudflare port, removal of bank integrations,
 billing and UI rewrite) are recorded in the git history of this repository.
 
+## Ported rules
+
+`packages/shared/src/recurring-candidates.ts` ports the rules of MoneyMatter's subscription candidate detection
+(`services/subscriptions/detect-candidates.ts` and `detect-candidates-utils.ts`): note normalisation, grouping, the
+amount and interval spread limits, the confidence score, the fixed-day and median-gap cadences and the fuzzy name
+match. Its tests restate upstream's unit cases.
+
 ## Trademarks and branding
 
 The names "MoneyMatter" and its logos are not licensed for use by this project

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { api, createAccount, signUpByApi, type Api } from './api';
+import { api, createAccount, seedSampleData, setBaseCurrency, signUpByApi, type Api } from './api';
 import { gotoHydrated, navigateTo, rowAction } from './helpers';
 
 async function openRecurring(page: Page): Promise<void> {
@@ -42,6 +42,7 @@ test('a recurring payment is added through the form and listed as overdue among 
   await expect(page.getByText('No recurring payments yet.')).toBeVisible();
   await page.getByLabel('Payment name').fill('Rent');
   await page.getByLabel('Payment amount').fill('120');
+  await page.getByLabel('Kind').selectOption('Bill');
   await page.getByLabel('First payment date').fill('2026-01-31');
   await page.getByRole('button', { name: 'Add payment' }).click();
   const row = rentRow(page);
@@ -52,6 +53,10 @@ test('a recurring payment is added through the form and listed as overdue among 
   await expect(
     page.getByRole('table', { name: 'Upcoming recurring payments' }).getByRole('row', { name: /Rent/ }).first(),
   ).toContainText('31 Jan 2026');
+  // The chosen kind was stored.
+  await rowAction(page, 'recurring payment Rent', 'Edit');
+  await expect(page.getByRole('heading', { name: 'Edit recurring payment Rent' })).toBeVisible();
+  await expect(page.getByLabel('Kind')).toHaveValue('bill');
 });
 
 test('a recurring payment is recorded as a transaction and moves to the next date, and Skip next skips one', async ({
@@ -456,4 +461,156 @@ test('the picker fits a phone with long names and loads 50 transactions at a tim
       dateLines: 1,
     });
   }
+});
+
+test('an installment is added by its number of payments, which cannot drop below those paid', async ({ page }) => {
+  const { client } = await seed(page, false);
+  await openRecurring(page);
+  await page.getByLabel('Payment name').fill('Rent');
+  await page.getByLabel('Payment amount').fill('120');
+  await page.getByLabel('Kind').selectOption('Installment');
+  await page.getByLabel('First payment date').fill('2026-01-31');
+  await page.getByLabel('Number of payments').fill('12');
+  await page.getByRole('button', { name: 'Add payment' }).click();
+  await expect(rentRow(page)).toContainText('31 Jan 2026');
+  await expect(rentRow(page)).toContainText('Installment');
+  await expect(rentRow(page)).toContainText('0 of 12 paid');
+  const [rule] = await client.get<[{ id: string }]>('/api/recurring');
+  expect(rule).toMatchObject({ kind: 'installment', endDate: '2026-12-31', occurrenceTotal: 12 });
+
+  await client.send('POST', `/api/recurring/${rule.id}/record`);
+  await client.send('POST', `/api/recurring/${rule.id}/record`);
+  await openRecurring(page);
+  await rowAction(page, 'recurring payment Rent', 'Edit');
+  const payments = page.getByLabel('Number of payments');
+  await expect(payments).toHaveValue('12');
+  await expect(payments).toHaveAttribute('min', '2');
+});
+
+test('the kind filter narrows both lists and fits a 320px screen', async ({ page }) => {
+  await seed(page, true);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await openRecurring(page);
+  const filter = page.getByRole('radiogroup', { name: 'Show recurring payments' });
+  const upcoming = page.getByRole('table', { name: 'Upcoming recurring payments' });
+
+  // Rent is a subscription, the default kind.
+  await filter.getByRole('radio', { name: 'Bills' }).click();
+  await expect(page.getByText('No bills.')).toBeVisible();
+  await expect(upcoming).toHaveCount(0);
+  await expect(page.getByText(/Nothing is due/)).toHaveCount(0);
+  await filter.getByRole('radio', { name: 'Subscriptions' }).click();
+  await expect(rentRow(page)).toBeVisible();
+  await expect(upcoming.getByRole('row', { name: /Rent/ }).first()).toContainText('Subscription');
+
+  const last = await filter.getByRole('radio', { name: 'Installments' }).boundingBox();
+  expect(last!.x + last!.width).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('a variable bill is recorded at the amount typed over its estimate', async ({ page }) => {
+  await seed(page, false);
+  await openRecurring(page);
+  await page.getByLabel('Payment name').fill('Power');
+  await page.getByLabel('Kind').selectOption('Bill');
+  await page.getByRole('checkbox', { name: 'Amount varies' }).check();
+  await expect(page.getByRole('checkbox', { name: 'Record automatically when due' })).toBeDisabled();
+  await page.getByLabel('Estimated amount').fill('40');
+  await page.getByLabel('First payment date').fill('2026-01-31');
+  await page.getByRole('button', { name: 'Add payment' }).click();
+  const row = page.getByRole('table', { name: 'Recurring payments' }).getByRole('row', { name: /^Power/ });
+  await expect(row).toContainText('31 Jan 2026');
+  await expect(
+    page.getByRole('table', { name: 'Upcoming recurring payments' }).getByRole('row', { name: /Power/ }).first(),
+  ).toContainText('Estimated');
+
+  await page.getByRole('button', { name: 'Record recurring payment Power' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Record Power' });
+  const amount = dialog.getByRole('textbox', { name: 'Amount (USD)' });
+  await expect(amount).toHaveValue('40.00');
+  await amount.fill('55.20');
+  await dialog.getByRole('button', { name: 'Record payment' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText('28 Feb 2026');
+
+  await navigateTo(page, 'Transactions');
+  await expect(page.getByRole('row', { name: /Power/ })).toContainText('55.20');
+});
+
+test('a USD plan paid from a PLN account is recorded at the previewed amount', async ({ page, browser }) => {
+  // Seeding a ledger, here a throwaway user's, is what stores the fixture exchange rates.
+  const throwaway = await browser.newContext();
+  await signUpByApi(throwaway);
+  await seedSampleData(throwaway);
+  await throwaway.close();
+  await signUpByApi(page);
+  const client = api(page);
+  await setBaseCurrency(client, 'PLN');
+  await createAccount(client, 'Card', '1000', { currencyCode: 'PLN' });
+  await openRecurring(page);
+  await page.getByLabel('Payment name').fill('Streaming');
+  await page.getByLabel('Payment amount').fill('12');
+  await expect(page.getByLabel('Currency')).toHaveValue('PLN');
+  await page.getByLabel('Currency').selectOption('USD');
+  await page.getByLabel('First payment date').fill('2026-01-31');
+  await page.getByRole('button', { name: 'Add payment' }).click();
+  const row = page.getByRole('table', { name: 'Recurring payments' }).getByRole('row', { name: /^Streaming/ });
+  await expect(row).toContainText(/USD\s12\.00/);
+
+  await page.getByRole('button', { name: 'Record recurring payment Streaming' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Record Streaming' });
+  const amount = dialog.getByRole('textbox', { name: 'Amount (PLN)' });
+  await expect(amount).toHaveAccessibleDescription('Converted at the rate of 31 Jan 2026.');
+  await expect(amount).toHaveValue(/^\d{2}\.\d{2}$/);
+  const previewed = await amount.inputValue();
+  await dialog.getByRole('button', { name: 'Record payment' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText('28 Feb 2026');
+
+  await navigateTo(page, 'Transactions');
+  await expect(page.getByRole('row', { name: /Streaming/ })).toContainText(previewed);
+});
+
+test('a suggestion found in the history is dismissed, and another is added from the prefilled form', async ({
+  page,
+}) => {
+  const { client } = await seed(page, false);
+  const [account] = await client.get<[{ id: string }]>('/api/accounts');
+  // Two monthly series, on the 10th of each of the last four months.
+  const now = new Date();
+  for (let monthsAgo = 4; monthsAgo >= 1; monthsAgo--) {
+    const time = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 10, 12)).toISOString();
+    for (const [note, amount] of [
+      ['Netflix', '15.99'],
+      ['City gym', '40'],
+    ]) {
+      await client.send('POST', '/api/transactions', { accountId: account.id, type: 'expense', amount, note, time });
+    }
+  }
+  await page.setViewportSize({ width: 320, height: 800 });
+  await openRecurring(page);
+  const suggestions = page.getByRole('region', { name: 'Suggested recurring payments' });
+  await expect(suggestions.getByRole('row', { name: /City gym/ })).toContainText('Every month · Seen 4 times');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // By keyboard.
+  await suggestions.getByRole('button', { name: 'Dismiss suggestion City gym' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(suggestions.getByRole('row', { name: /City gym/ })).toHaveCount(0);
+
+  await suggestions.getByRole('button', { name: 'Add suggestion Netflix' }).click();
+  await expect(page.getByLabel('Payment name')).toHaveValue('Netflix');
+  await expect(page.getByLabel('Payment name')).toBeFocused();
+  await expect(page.getByLabel('Payment amount')).toHaveValue(/^15\.99/);
+  await expect(page.getByLabel('Kind')).toHaveValue('subscription');
+  await page.getByRole('button', { name: 'Add payment' }).click();
+
+  const rules = page.getByRole('table', { name: 'Recurring payments', exact: true });
+  await expect(rules.getByRole('row', { name: /^Netflix/ })).toBeVisible();
+  await expect(suggestions).toHaveCount(0);
+  // Neither comes back.
+  await openRecurring(page);
+  await expect(rules).toBeVisible();
+  await expect(suggestions).toHaveCount(0);
 });

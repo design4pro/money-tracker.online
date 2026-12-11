@@ -1,0 +1,1 @@
+ALTER TABLE `recurring_payments` ADD `currency_code` text REFERENCES currencies(code);

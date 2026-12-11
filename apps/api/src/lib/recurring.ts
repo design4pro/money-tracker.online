@@ -1,3 +1,4 @@
+import Big from 'big.js';
 import { and, count, eq, gt, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
@@ -9,14 +10,15 @@ import {
   NotFoundError,
   ValidationError,
 } from '@mt/ledger';
-import { isOccurrence, newestOccurrenceDay, nextOccurrenceAfter } from '@mt/shared';
+import { isOccurrence, newestOccurrenceDay, nextOccurrenceAfter, INSTALLMENT_NEEDS_END_DATE } from '@mt/shared';
 
 import type { Bindings } from '../env';
 import { pauseNaming } from './automations';
 import { getDb, type Db } from './db';
-import { toOccurrenceDtos } from './occurrences';
+import { occurrenceAmounts } from './occurrence-amount';
+import { paymentsOf } from './occurrences';
 import { assertOwnCategory } from './ownership';
-import { accountCurrency, computeRefAmount } from './ref-amount';
+import { computeRefAmount } from './ref-amount';
 
 /** One run catches up at most this many missed occurrences of a rule; the next run continues. */
 export const MAX_CATCH_UP = 60;
@@ -30,21 +32,63 @@ export function advance(rule: Rule, date: string): string | null {
 
 const isDuplicate = (error: unknown) => String((error as { cause?: unknown })?.cause ?? error).includes('UNIQUE');
 
+/** A currency code sent by a client must be in the currencies table. */
+export async function assertKnownCurrency(db: Db, code: string | null | undefined): Promise<void> {
+  if (!code) return;
+  const c = schema.currencies;
+  const [row] = await db.select({ code: c.code }).from(c).where(eq(c.code, code));
+  if (!row) throw new ValidationError(`unknown currency ${code}`);
+}
+
+/** Refuses an amount with more decimal places than the currency has, so what is booked is what was entered. */
+function assertFitsCurrency(amount: string, { code, decimals }: { code: string; decimals: number }): void {
+  if (!new Big(amount).round(decimals).eq(amount)) {
+    throw new ValidationError(`amount has more decimal places than ${code} allows (${decimals})`);
+  }
+}
+
+/** An occurrence of a rule in another currency cannot be priced in its account's: no rate is stored for its day. */
+class NoOccurrenceRateError extends ValidationError {
+  constructor(
+    readonly currencyCode: string,
+    day: string,
+  ) {
+    super(`No exchange rate for ${currencyCode} on ${day}; enter the amount to record`);
+  }
+}
+
+/** Whether a transaction, in the trash or not, already carries the mark of the occurrence on `day`. */
+async function isRecorded(db: Db, rule: Rule, day: string): Promise<boolean> {
+  const t = schema.transactions;
+  const [row] = await db
+    .select({ id: t.id })
+    .from(t)
+    .where(and(eq(t.recurringId, rule.id), eq(t.occurrenceDate, day), eq(t.userId, rule.userId)));
+  return row !== undefined;
+}
+
 /**
  * The transaction an occurrence asks for: on `day` at 12:00 UTC, with the rule's account, category, amount and note
- * (its name without one), priced at that day's rate and marked as the occurrence's payment.
+ * (its name without one), priced at that day's rate and marked as the occurrence's payment. The amount of a rule in
+ * another currency is converted into the account's at that day's rate. An entered `amount`, in the account's currency,
+ * takes the place of the rule's.
  */
 async function createOccurrenceTransaction(
   env: Bindings,
   rule: Rule,
   day: string,
-  opts?: Parameters<typeof computeRefAmount>[2],
+  { amount: entered, ...pricing }: { amount?: string } & Parameters<typeof computeRefAmount>[2] = {},
 ): Promise<void> {
   const db = getDb(env.DB);
-  const { userId, accountId, amount } = rule;
+  const { userId, accountId } = rule;
   const time = new Date(`${day}T12:00:00.000Z`);
-  const currencyCode = await accountCurrency(db, userId, accountId);
-  const refAmount = await computeRefAmount(db, { userId, currencyCode, amount, time }, opts);
+  const { account, expectedOn } = await occurrenceAmounts(db, userId, rule);
+  if (entered) assertFitsCurrency(entered, account);
+  const amount = entered ?? (await expectedOn(day));
+  // Only a conversion can come up empty, so the rule has a currency of its own.
+  if (amount === null) throw new NoOccurrenceRateError(rule.currencyCode!, day);
+  const currencyCode = account.code;
+  const refAmount = await computeRefAmount(db, { userId, currencyCode, amount, time }, pricing);
   await createTransaction(env.DB, {
     userId,
     accountId,
@@ -74,19 +118,30 @@ async function findOccurrence(db: Db, userId: string, ruleId: string, day: strin
   if (day > newestOccurrenceDay(rule, new Date().toISOString().slice(0, 10))) {
     throw new ConflictError('this occurrence is after the next one');
   }
-  const [occurrence] = await toOccurrenceDtos(db, userId, rule, [day]);
-  return { rule, payment: occurrence!.payment };
+  const payments = await paymentsOf(db, userId, rule, [day]);
+  return { rule, payment: payments.get(day) ?? null };
 }
 
 /**
  * Records the occurrence of a rule on `day`: the next one, which moves the rule on, or an earlier one that is not paid,
- * which does not. Answers the rule. Must run inside the user's ledger writer.
+ * which does not. It is recorded at `amount` if one is given. One that is already paid is refused; if it is still the
+ * next one (a run that died after the insert), the rule moves on first. Answers the rule. Must run inside the user's
+ * ledger writer.
  */
-export async function recordOccurrence(env: Bindings, userId: string, ruleId: string, day: string): Promise<Rule> {
+export async function recordOccurrence(
+  env: Bindings,
+  userId: string,
+  ruleId: string,
+  day: string,
+  amount?: string,
+): Promise<Rule> {
   const db = getDb(env.DB);
   const { rule, payment } = await findOccurrence(db, userId, ruleId, day);
-  if (payment) throw new ConflictError('this occurrence already has a payment; unmatch it first');
-  await createOccurrenceTransaction(env, rule, day, { acceptsRefAmount: false });
+  if (payment) {
+    await moveCursorPast(db, rule, day);
+    throw new ConflictError('this occurrence already has a payment; unmatch it first');
+  }
+  await createOccurrenceTransaction(env, rule, day, { amount, acceptsRefAmount: false });
   return moveCursorPast(db, rule, day);
 }
 
@@ -183,13 +238,17 @@ export async function unmatchOccurrence(env: Bindings, userId: string, ruleId: s
  * Records the rule's next occurrences as transactions, oldest first, and moves `nextDate` past each one.
  * Stops at `limit` occurrences, at `through` (a day, inclusive) or when the rule ends. Must run inside the user's
  * ledger writer. An occurrence that is already recorded (a run that died after the insert) is not recorded twice:
- * the unique index on the transaction rejects it and the rule just moves on. Returns how many were recorded.
+ * the unique index on the transaction rejects it and the rule just moves on. A given `amount` replaces the rule's on
+ * what is recorded; it was entered for that one occurrence, so if that is already recorded the run ends there. With
+ * `auto` it stops unless the rule, as it stands now, is one to record automatically, and at an occurrence that has no
+ * exchange rate yet, which a later run records; without `auto` that occurrence is refused. Returns how many were
+ * recorded.
  */
 export async function recordOccurrences(
   env: Bindings,
   userId: string,
   ruleId: string,
-  opts: { limit: number; through?: string },
+  opts: { limit: number; through?: string; amount?: string; auto?: boolean },
 ): Promise<number> {
   const db = getDb(env.DB);
   let recorded = 0;
@@ -200,17 +259,26 @@ export async function recordOccurrences(
       .where(and(eq(schema.recurringPayments.id, ruleId), eq(schema.recurringPayments.userId, userId)));
     const date = rule?.nextDate;
     if (!rule || !date || (opts.through && date > opts.through)) break;
+    if (opts.auto && (!rule.autoRecord || rule.variableAmount || rule.status !== 'active')) break;
 
+    let alreadyRecorded = false;
     try {
-      await createOccurrenceTransaction(env, rule, date);
+      await createOccurrenceTransaction(env, rule, date, { amount: opts.amount, acceptsRefAmount: false });
       recorded += 1;
     } catch (error) {
-      if (!isDuplicate(error)) throw error;
+      if (error instanceof NoOccurrenceRateError && !(await isRecorded(db, rule, date))) {
+        if (!opts.auto) throw error;
+        console.warn(`recurring ${rule.id}: no rate for ${error.currencyCode} on ${date}`);
+        break;
+      }
+      if (!(error instanceof NoOccurrenceRateError) && !isDuplicate(error)) throw error;
+      alreadyRecorded = true;
     }
     await db
       .update(schema.recurringPayments)
       .set({ nextDate: advance(rule, date) })
       .where(eq(schema.recurringPayments.id, rule.id));
+    if (alreadyRecorded && opts.amount) break;
   }
   return recorded;
 }
@@ -252,7 +320,19 @@ function clearMarks(db: Db, userId: string, which: SQL) {
 
 /** The fields of a rule that can be edited; only the given ones change. */
 export type RulePatch = Partial<
-  Pick<Rule, 'name' | 'categoryId' | 'amount' | 'note' | 'endDate' | 'autoRecord' | 'status'>
+  Pick<
+    Rule,
+    | 'name'
+    | 'kind'
+    | 'categoryId'
+    | 'amount'
+    | 'currencyCode'
+    | 'variableAmount'
+    | 'note'
+    | 'endDate'
+    | 'autoRecord'
+    | 'status'
+  >
 >;
 
 /**
@@ -277,6 +357,46 @@ async function restartDate(db: Db, rule: Rule, endDate: string | null): Promise<
 }
 
 /**
+ * Refuses a patch that would leave an installment without an end date. A patch that touches neither the kind nor the
+ * end date passes.
+ */
+function assertInstallmentEnds(rule: Rule, patch: RulePatch): void {
+  if (patch.kind === undefined && patch.endDate === undefined) return;
+  const { kind, endDate } = { ...rule, ...patch };
+  if (kind === 'installment' && !endDate) throw new ValidationError(INSTALLMENT_NEEDS_END_DATE);
+}
+
+/** Why a rule cannot have a variable amount, and the field to name in the refusal; null when nothing is wrong. */
+export function variableAmountConflict(
+  rule: Pick<Rule, 'variableAmount' | 'kind' | 'autoRecord'>,
+): { field: keyof RulePatch; message: string } | null {
+  if (!rule.variableAmount) return null;
+  if (rule.kind === 'subscription') {
+    return {
+      field: 'variableAmount',
+      message: 'a subscription has a fixed price: turn off variableAmount or change kind',
+    };
+  }
+  if (rule.autoRecord) {
+    return {
+      field: 'autoRecord',
+      message: 'a variable amount cannot be recorded automatically: turn off autoRecord or variableAmount',
+    };
+  }
+  return null;
+}
+
+/**
+ * Refuses a patch that would leave a variable amount on a rule that cannot have one. A patch that touches none of the
+ * three fields passes.
+ */
+function assertVariableAmountAllowed(rule: Rule, patch: RulePatch): void {
+  if (patch.variableAmount === undefined && patch.kind === undefined && patch.autoRecord === undefined) return;
+  const conflict = variableAmountConflict({ ...rule, ...patch });
+  if (conflict) throw new ValidationError(conflict.message);
+}
+
+/**
  * Edits a rule and returns it. Moving the end date before a paid occurrence is refused; an accepted end date ends the
  * rule when the next occurrence falls after it. Moving an ended rule's end date later, or clearing it, gives it a next
  * occurrence again (see `restartDate`) and records nothing. Must run inside the user's ledger writer.
@@ -291,9 +411,12 @@ export async function updateRule(env: Bindings, userId: string, ruleId: string, 
     .where(and(eq(r.id, ruleId), eq(r.userId, userId)));
   if (!rule) throw new NotFoundError(`recurring payment ${ruleId}`);
   await assertOwnCategory(db, userId, patch.categoryId);
+  await assertKnownCurrency(db, patch.currencyCode);
   if (patch.endDate && patch.endDate < rule.startDate) {
     throw new ValidationError('endDate must not be before startDate');
   }
+  assertInstallmentEnds(rule, patch);
+  assertVariableAmountAllowed(rule, patch);
   // The rule's transactions whose occurrence falls after the end date, if the patch moves it to another day.
   const afterEndDate =
     patch.endDate && patch.endDate !== rule.endDate
@@ -391,15 +514,21 @@ export async function deleteAccountAndRules(env: Bindings, userId: string, accou
 export async function recordDueRecurring(env: Bindings, today: string): Promise<number> {
   const t = schema.recurringPayments;
   const due = await getDb(env.DB)
-    .select({ id: t.id, userId: t.userId })
+    .select({ id: t.id, userId: t.userId, variableAmount: t.variableAmount })
     .from(t)
     .where(and(eq(t.status, 'active'), eq(t.autoRecord, true), isNotNull(t.nextDate), lte(t.nextDate, today)));
   let recorded = 0;
   for (const rule of due) {
+    // The API refuses this pair; a row written around it must not have its estimate booked as the real amount.
+    if (rule.variableAmount) {
+      console.warn(`recurring payment ${rule.id} skipped: a variable amount cannot be auto-recorded`);
+      continue;
+    }
     try {
       recorded += await env.LEDGER.getByName(rule.userId).recordRecurring(rule.id, {
         limit: MAX_CATCH_UP,
         through: today,
+        auto: true,
       });
     } catch (error) {
       // One broken rule (for example a deleted-account edge) must not stop the others; it is retried tomorrow.
