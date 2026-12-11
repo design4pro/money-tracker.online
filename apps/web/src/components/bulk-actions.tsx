@@ -2,13 +2,12 @@ import { useId, useState } from 'react';
 import { AddToGroupDialog } from '~/components/add-to-group-dialog';
 import { AddToTrackerDialog } from '~/components/add-to-tracker-dialog';
 import { FormError } from '~/components/form-error';
-import { ConfirmDialog } from '~/components/row-actions';
+import { useRemoveFromGroup } from '~/components/remove-from-group';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
-import { ApiError, apiSend } from '~/lib/api-client';
+import { apiSend } from '~/lib/api-client';
 import { trackerRefusalMessage } from '~/lib/trackers';
-import { groupRefusalMessage } from '~/lib/transaction-groups';
 import { linkRefusal } from '~/lib/transfers';
 
 import { categoryPath, orderTree } from '@mt/shared';
@@ -60,8 +59,16 @@ export function BulkActions({
   const [categoryId, setCategoryId] = useState('');
   const [note, setNote] = useState('');
   const [addingToGroup, setAddingToGroup] = useState(false);
-  const [confirmingDissolve, setConfirmingDissolve] = useState(false);
   const [addingToTracker, setAddingToTracker] = useState(false);
+  const removal = useRemoveFromGroup({
+    groups,
+    onRemoved: async ({ message, dissolved }) => {
+      await (dissolved ? (onDissolved ?? onDone) : onDone)();
+      setMessage(message);
+    },
+    onError: setError,
+  });
+  const busy = pending || removal.pending;
 
   async function run(path: string, body: Record<string, unknown>) {
     setError(null);
@@ -81,30 +88,6 @@ export function BulkActions({
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
-    } finally {
-      setPending(false);
-    }
-  }
-
-  /** Takes the ticked rows out of the filtered group; a group left with fewer than 2 rows is deleted after a confirm. */
-  async function removeFromGroup(force = false) {
-    setError(null);
-    setMessage(null);
-    setPending(true);
-    try {
-      const result = await apiSend<{ dissolved?: true }>('POST', `/api/transaction-groups/${groupId}/remove`, {
-        transactionIds: ids,
-        ...(force ? { force: true } : {}),
-      });
-      setConfirmingDissolve(false);
-      await (result.dissolved ? (onDissolved ?? onDone) : onDone)();
-      setMessage(result.dissolved ? 'Group deleted. Its transactions stay.' : 'Removed from the group.');
-    } catch (e) {
-      if (!force && e instanceof ApiError && e.code === 'group_would_dissolve') setConfirmingDissolve(true);
-      else {
-        setConfirmingDissolve(false);
-        setError(groupRefusalMessage(e));
-      }
     } finally {
       setPending(false);
     }
@@ -164,7 +147,7 @@ export function BulkActions({
           confirmingDelete ? (
             <>
               <span className="text-sm">Delete {ids.length} permanently? This cannot be undone.</span>
-              <Button variant="destructive" size="sm" disabled={pending} onClick={() => run('bulk-delete', {})}>
+              <Button variant="destructive" size="sm" disabled={busy} onClick={() => run('bulk-delete', {})}>
                 Confirm delete
               </Button>
               <Button variant="outline" size="sm" onClick={() => setConfirmingDelete(false)}>
@@ -173,7 +156,7 @@ export function BulkActions({
             </>
           ) : (
             <>
-              <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-restore', {})}>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => run('bulk-restore', {})}>
                 Restore selected
               </Button>
               <Button variant="outline" size="sm" onClick={() => setConfirmingDelete(true)}>
@@ -207,7 +190,7 @@ export function BulkActions({
             <Button
               variant="outline"
               size="sm"
-              disabled={pending}
+              disabled={busy}
               onClick={() => run('bulk-update', { categoryId: categoryId || null })}
             >
               Set category
@@ -229,19 +212,19 @@ export function BulkActions({
               <Button
                 variant="outline"
                 size="sm"
-                disabled={pending || note.trim() === ''}
+                disabled={busy || note.trim() === ''}
                 onClick={() => run('bulk-update', { note: note.trim() })}
               >
                 Set note
               </Button>
-              <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-update', { note: null })}>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => run('bulk-update', { note: null })}>
                 Clear note
               </Button>
             </div>
             <Button
               variant="outline"
               size="sm"
-              disabled={pending}
+              disabled={busy}
               onClick={() => run('bulk-update', { excludeFromStats: true })}
             >
               Exclude from statistics
@@ -249,28 +232,37 @@ export function BulkActions({
             <Button
               variant="outline"
               size="sm"
-              disabled={pending}
+              disabled={busy}
               onClick={() => run('bulk-update', { excludeFromStats: false })}
             >
               Include in statistics
             </Button>
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => setAddingToGroup(true)}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => setAddingToGroup(true)}>
               Add to group
             </Button>
             {groupId && (
-              <Button variant="outline" size="sm" disabled={pending} onClick={() => void removeFromGroup()}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  setMessage(null);
+                  removal.remove(groupId, ids);
+                }}
+              >
                 Remove from group
               </Button>
             )}
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => setAddingToTracker(true)}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => setAddingToTracker(true)}>
               Add to tracker
             </Button>
             {trackerId && (
-              <Button variant="outline" size="sm" disabled={pending} onClick={() => void removeFromTracker()}>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => void removeFromTracker()}>
                 Remove from tracker
               </Button>
             )}
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => run('bulk-trash', {})}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => run('bulk-trash', {})}>
               Trash selected
             </Button>
             {/* Last, so ticking a second row moves none of the other actions. */}
@@ -279,7 +271,7 @@ export function BulkActions({
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={pending || refusal !== null}
+                  disabled={busy || refusal !== null}
                   aria-describedby={refusal ? `${id}-link-refusal` : undefined}
                   onClick={() => link(pair)}
                 >
@@ -321,16 +313,7 @@ export function BulkActions({
           setMessage(text);
         }}
       />
-      <ConfirmDialog
-        open={confirmingDissolve}
-        title={`Delete group "${groups.find((g) => g.id === groupId)?.name ?? ''}"?`}
-        confirmLabel="Delete group"
-        pending={pending}
-        onCancel={() => setConfirmingDissolve(false)}
-        onConfirm={() => void removeFromGroup(true)}
-      >
-        <p>This leaves fewer than 2 transactions, so the group will be deleted. Its transactions stay.</p>
-      </ConfirmDialog>
+      {removal.dialog}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeftRight, Plus, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ActiveFilters, describeFilters } from '~/components/active-filters';
+import { AddToGroupDialog } from '~/components/add-to-group-dialog';
 import { BulkActions } from '~/components/bulk-actions';
 import { useEditTransfer } from '~/components/edit-transfer-dialog';
 import { FormDialog } from '~/components/form-dialog';
@@ -9,6 +10,7 @@ import { FormError } from '~/components/form-error';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { ListSummaryLine, summaryOfSelected } from '~/components/list-summary';
 import { useNewTransaction } from '~/components/new-transaction-dialog';
+import { useRemoveFromGroup } from '~/components/remove-from-group';
 import { ConfirmDialog } from '~/components/row-actions';
 import { SectionNav } from '~/components/section-nav';
 import { SplitsEditor } from '~/components/splits-editor';
@@ -141,6 +143,9 @@ function TransactionsPage() {
   const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // The transfer leg whose "Add to group…" is open; the API adds the other leg with it.
+  const [grouping, setGrouping] = useState<TransactionDto | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   // Every row the table has loaded, so the totals of the ticked rows can be computed here.
   const [loadedItems, setLoadedItems] = useState(page.items);
   const addTransaction = useNewTransaction();
@@ -176,6 +181,18 @@ function TransactionsPage() {
     // is announced over the old rows, and the late reload clears the rows ticked since (the `loadedAt` effect).
     await router.invalidate({ sync: true });
   };
+
+  // The API takes the other leg out with the one picked.
+  const removeFromGroup = useRemoveFromGroup({
+    groups,
+    onRemoved: async ({ message, dissolved }) => {
+      // A deleted group's filter would list nothing, so the list leaves it.
+      if (dissolved && filters.groupId) await navigate({ search: { ...filters, groupId: undefined } });
+      else await refresh();
+      setMessage(message);
+    },
+    onError: setError,
+  });
 
   /** A transfer leg opens the whole transfer, so both legs are edited together (`useEditTransfer`). */
   function edit(transaction: TransactionDto, legs: TransactionDto[]) {
@@ -268,6 +285,11 @@ function TransactionsPage() {
           </div>
 
           <FormError message={error} />
+          {message && (
+            <p role="status" className="mb-4 text-sm text-muted-foreground">
+              {message}
+            </p>
+          )}
           <BulkActions
             key={String(trashed)}
             ids={[...selected]}
@@ -304,6 +326,24 @@ function TransactionsPage() {
             onEdit={trashed ? undefined : edit}
             onTrash={trashed ? undefined : (t) => move(t, 'trash')}
             onUnlink={trashed ? undefined : (t) => t.transferId && unlinkTransfer.open(t.transferId)}
+            onAddToGroup={
+              trashed
+                ? undefined
+                : (t) => {
+                    setError(null);
+                    setMessage(null);
+                    setGrouping(t);
+                  }
+            }
+            onRemoveFromGroup={
+              trashed
+                ? undefined
+                : (groupId, t) => {
+                    setError(null);
+                    setMessage(null);
+                    removeFromGroup.remove(groupId, [t.id]);
+                  }
+            }
             onRestore={trashed ? (t) => move(t, 'restore') : undefined}
             onDeleteTransfer={
               trashed
@@ -360,6 +400,17 @@ function TransactionsPage() {
       <FormDialog open={transferring} onClose={() => setTransferring(false)} title="Transfer between accounts">
         <TransferForm bare accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
       </FormDialog>
+      <AddToGroupDialog
+        open={grouping !== null}
+        onClose={() => setGrouping(null)}
+        ids={grouping ? [grouping.id] : []}
+        groups={groups}
+        onAdded={async (text) => {
+          await refresh();
+          setMessage(text);
+        }}
+      />
+      {removeFromGroup.dialog}
       {editTransfer.dialog}
       {unlinkTransfer.dialog}
       <ConfirmDialog
