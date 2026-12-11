@@ -90,21 +90,44 @@ describe('AssetsLiabilitiesWidget', () => {
     expect(rows('Liabilities by account type')).toHaveLength(4);
   });
 
-  it('lists only what is held and what is owed: no empty type, and no loan paid past zero', async () => {
+  it('keeps a loan paid past zero as a row without a share, so the rows add up to the side', async () => {
+    await page(
+      <AssetsLiabilitiesWidget
+        history={history({
+          netWorth: '89.75',
+          assets: '100',
+          liabilities: '-10.25',
+          byCategoryBySide: {
+            assets: { cash: '100', 'credit-card': '0' },
+            liabilities: { loan: '20', 'current-account': '-30.05', 'credit-card': '-0.2' },
+          },
+        })}
+      />,
+    );
+
+    // An account type at 0 has no row.
+    expect(rows('Assets by account type')).toEqual(['Cash100%USD 100.00']);
+    // The shares are of what is owed.
+    expect(rows('Liabilities by account type')).toEqual([
+      'Current accounts99.3%−USD 30.05',
+      'Credit cards0.7%−USD 0.20',
+      'Loans—no shareUSD 20.00',
+    ]);
+  });
+
+  it('lists a loan paid past zero when nothing else is on its side', async () => {
     await page(
       <AssetsLiabilitiesWidget
         history={history({
           netWorth: '120',
           assets: '100',
           liabilities: '20',
-          byCategoryBySide: { assets: { cash: '100', 'credit-card': '0' }, liabilities: { loan: '20' } },
+          byCategoryBySide: { assets: { cash: '100' }, liabilities: { loan: '20' } },
         })}
       />,
     );
 
-    expect(rows('Assets by account type')).toEqual(['Cash100%USD 100.00']);
-    expect(within(widget()).queryByRole('list', { name: 'Liabilities by account type' })).toBeNull();
-    expect(text(widget())).toContain('Nothing owed.');
+    expect(rows('Liabilities by account type')).toEqual(['Loans—no shareUSD 20.00']);
     expect(within(widget()).getByRole('img', { name: 'Assets 100%, liabilities 0%' })).toBeInTheDocument();
   });
 
@@ -122,6 +145,7 @@ describe('AssetsLiabilitiesWidget', () => {
 
     expect(within(widget()).getByRole('img', { name: 'Nothing held or owed' })).toBeInTheDocument();
     expect(text(widget())).toContain('Nothing held.');
+    expect(text(widget())).toContain('Nothing owed.');
   });
 
   it('hides every figure, the shares and the bar included, while amounts are hidden', async () => {

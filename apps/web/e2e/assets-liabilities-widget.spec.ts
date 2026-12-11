@@ -46,7 +46,7 @@ async function signUp(page: Page) {
   return client;
 }
 
-test("shows today's assets and debt by account type, agrees with Net worth and hides with amounts", async ({
+test("shows today's assets and liabilities by account type, agrees with Net worth and hides with amounts", async ({
   page,
 }) => {
   const client = await signUp(page);

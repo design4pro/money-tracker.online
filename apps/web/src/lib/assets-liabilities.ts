@@ -11,8 +11,8 @@ export interface SideRow {
   label: string;
   /** Signed as the API gives it: below 0 for money owed. */
   amount: string;
-  /** Percent of what the side's rows add up to, with one decimal. */
-  share: number;
+  /** Percent of all that is held (assets) or owed (liabilities), with one decimal; null for a loan paid past 0. */
+  share: number | null;
 }
 
 /** How much of a signed amount counts on a side: what is held as an asset, what is owed as a liability, else 0. */
@@ -22,27 +22,30 @@ function sizeOn(side: NetWorthSide, amount: string): Big {
 }
 
 /**
- * One side's account types, largest first, each with its share. Only types that hold money (assets) or owe it
- * (liabilities) are listed, so a type at 0, and a loan paid past 0, have no row; the shares are of the rows' sum.
+ * One side's account types, largest first, so the rows add up to the side's total; a type at 0 has no row. A loan paid
+ * past 0 is a liability that nothing is owed on: its row comes last, with no share.
  */
 export function sideRows(side: NetWorthSide, byCategory: Partial<Record<AccountCategory, string>>): SideRow[] {
   const sized = (Object.entries(byCategory) as [AccountCategory, string][])
+    .filter(([, amount]) => !new Big(amount).eq(0))
     .map(([key, amount]) => ({ key, amount, size: sizeOn(side, amount) }))
-    .filter(({ size }) => size.gt(0))
     .sort((a, b) => b.size.cmp(a.size) || a.key.localeCompare(b.key));
-  const total = sized.reduce((sum, { size }) => sum.plus(size), new Big(0));
-  const row = (key: SideRow['key'], label: string, amount: string): SideRow => ({
+  const sum = (values: (Big | string)[]) => values.reduce<Big>((total, value) => total.plus(value), new Big(0));
+  const total = sum(sized.map(({ size }) => size));
+  const row = (key: SideRow['key'], label: string, amount: string, size: Big): SideRow => ({
     key,
     label,
     amount,
-    share: percentOf(sizeOn(side, amount), total),
+    share: size.gt(0) ? percentOf(size, total) : null,
   });
   const own = sized.length > MAX_ROWS ? MAX_ROWS - 1 : MAX_ROWS;
-  const rows = sized.slice(0, own).map(({ key, amount }) => row(key, ACCOUNT_CATEGORY_GROUP_LABELS[key], amount));
+  const rows = sized
+    .slice(0, own)
+    .map(({ key, amount, size }) => row(key, ACCOUNT_CATEGORY_GROUP_LABELS[key], amount, size));
   const rest = sized.slice(own);
   if (rest.length === 0) return rows;
-  const other = rest.reduce((sum, { amount }) => sum.plus(amount), new Big(0));
-  return [...rows, row('other', 'Other', other.toFixed())];
+  const amount = sum(rest.map((entry) => entry.amount)).toFixed();
+  return [...rows, row('other', 'Other', amount, sum(rest.map((entry) => entry.size)))];
 }
 
 /**

@@ -182,7 +182,14 @@ function SideList({
                 {row.label}
               </span>
               <span className="h-5 text-right text-muted-foreground tabular-nums">
-                {hidden ? null : formatPercent(row.share)}
+                {hidden ? null : row.share === null ? (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">no share</span>
+                  </>
+                ) : (
+                  formatPercent(row.share)
+                )}
               </span>
               <span className="@container col-span-2 block min-w-0 text-right @min-[22rem]:col-span-1">
                 <Money amount={row.amount} currency={currency} fit="100cqi" />
