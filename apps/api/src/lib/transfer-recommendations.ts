@@ -10,20 +10,20 @@ import {
 } from '@mt/shared';
 
 import type { Db } from './db';
+import { isRefundLinkedRow } from './refund-reads';
 import { isSplitRow, listRowColumns, withRowDetails } from './transaction-rows';
 import { readDismissalCheck } from './transfer-dismissals';
 
 const t = schema.transactions;
 
-const columns = { ...listRowColumns, hasSplits: isSplitRow };
-
-const linkSide = (row: typeof t.$inferSelect & { hasSplits: number }): LinkSide => ({
+const linkSide = (row: typeof t.$inferSelect & { hasSplits: number; refundLinked: number }): LinkSide => ({
   id: row.id,
   type: row.type,
   accountId: row.accountId,
   isPlanned: row.isPlanned,
   trashed: row.deletedAt !== null,
   hasSplits: row.hasSplits !== 0,
+  refundLinked: row.refundLinked !== 0,
   transferId: row.transferId,
 });
 
@@ -32,6 +32,7 @@ const linkSide = (row: typeof t.$inferSelect & { hasSplits: number }): LinkSide 
  * can be linked with it, and none the user has dismissed as its pair. Empty for an unknown transaction, another user's, or one that cannot be a leg itself.
  */
 export async function recommendTransferLegs(db: Db, userId: string, transactionId: string) {
+  const columns = { ...listRowColumns, hasSplits: isSplitRow, refundLinked: isRefundLinkedRow(userId) };
   const [source] = await db
     .select(columns)
     .from(t)
@@ -58,10 +59,10 @@ export async function recommendTransferLegs(db: Db, userId: string, transactionI
     .sort(transferCandidateOrder(source))
     .slice(0, TRANSFER_RECOMMENDATIONS_LIMIT);
 
-  // `hasSplits` only feeds the link check; a list row does not carry it.
+  // `hasSplits` and `refundLinked` only feed the link check; a list row does not carry them.
   return withRowDetails(
     db,
     userId,
-    best.map((row) => ({ ...row, hasSplits: undefined })),
+    best.map((row) => ({ ...row, hasSplits: undefined, refundLinked: undefined })),
   );
 }

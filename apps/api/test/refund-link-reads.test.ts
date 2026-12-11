@@ -203,17 +203,6 @@ describe('refund on a transaction', () => {
     expect(await listed()).toEqual({ [bought.id]: null, [back.id]: null });
     expect((await linksOf(bought.id)).body).toEqual([]);
   });
-
-  it('is on the rows of the transfer recommendations too', async () => {
-    const savings = await createAccount('Savings');
-    const sent = await purchase('30');
-    const received = await credit('30', { accountId: savings });
-    await link(await purchase('100').then((row) => row.id), received.id);
-
-    const res = await alice.json<TransactionDto[]>(`/api/transfers/recommendations?transactionId=${sent.id}`);
-
-    expect(res.body.map((row) => row.refund)).toEqual([{ role: 'refund' }]);
-  });
 });
 
 describe('refund on a long page', () => {

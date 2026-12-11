@@ -81,6 +81,121 @@ export function refundRefusal(
   return null;
 }
 
+/** What an edit can change that a refund link depends on. */
+export type EditedRefundRow = Pick<RefundRow, 'id' | 'type' | 'amount' | 'currencyCode'>;
+
+/** What the cap checks read of a row on either side of a link. */
+export type CappedRefundRow = Pick<RefundRow, 'id' | 'amount' | 'currencyCode'>;
+
+/**
+ * What the refunds of `originalId` add up to in the original's own currency, and how far that is above its amount
+ * (0 when it is not). `at` gives each row as it would be stored.
+ */
+function capOf(originalId: string, links: readonly RefundShare[], at: (id: string) => CappedRefundRow) {
+  const original = at(originalId);
+  const held = links
+    .filter((link) => link.originalId === originalId && at(link.refundId).currencyCode === original.currencyCode)
+    .reduce((total, link) => total.plus(link.amount ?? at(link.refundId).amount), new Big(0));
+  const excess = held.minus(original.amount);
+  return { held, excess: excess.gt(0) ? excess : new Big(0) };
+}
+
+/**
+ * Why a transaction cannot be edited from `before` to `after` while it has refund links, or `null` when it can.
+ * `links` are the stored links that touch it or an original it is linked to; `rows` holds the stored rows of both
+ * sides of each, `before` included.
+ *
+ * A new type or currency is refused. A new amount is refused when it lowers the amount below what the transaction's
+ * own links hold (as a refund, the sum of its shares), or when it makes an original that the links touch look
+ * refunded by more than it cost: as the original, by lowering its amount; as a refund, by raising one that counts as
+ * a whole, or whose original is in the same currency. Stored links can already hold more than an original's amount
+ * (a restored backup is not re-checked), so an edit is held only to not making that worse.
+ */
+export function refundEditRefusal(
+  before: EditedRefundRow,
+  after: EditedRefundRow,
+  links: readonly RefundShare[],
+  rows: ReadonlyMap<string, CappedRefundRow>,
+): ValidationError | null {
+  if (links.length === 0) return null;
+  if (after.type !== before.type) return new ValidationError('remove its refund links first');
+  if (after.currencyCode !== before.currencyCode) {
+    return new ValidationError('its currency cannot change while it has refund links; remove them first');
+  }
+  if (new Big(after.amount).eq(before.amount)) return null;
+
+  const given = links
+    .filter((link) => link.refundId === after.id)
+    .reduce((total, link) => total.plus(link.amount ?? after.amount), new Big(0));
+  if (new Big(after.amount).lt(before.amount) && given.gt(after.amount)) {
+    return new ValidationError(`its refund links hold ${given.toFixed()}; the amount cannot go below that`);
+  }
+
+  const asStored = (id: string) => rows.get(id)!;
+  const asEdited = (id: string) => (id === after.id ? after : asStored(id));
+  const touched = new Set(
+    links.filter((link) => link.originalId === after.id || link.refundId === after.id).map((link) => link.originalId),
+  );
+  for (const originalId of touched) {
+    const now = capOf(originalId, links, asEdited);
+    if (now.excess.gt(capOf(originalId, links, asStored).excess)) {
+      return new ValidationError(
+        originalId === after.id
+          ? `its refund links hold ${now.held.toFixed()}; the amount cannot go below that`
+          : `its refund links would make transaction ${originalId} look refunded by ${now.held.toFixed()}, more than its amount ${asStored(originalId).amount}`,
+      );
+    }
+  }
+  return null;
+}
+
+/**
+ * Throws what `refundEditRefusal` answers for the user's stored links. Links whose counterpart is in the trash count
+ * too. The caller runs this inside the user's ledger queue, so no link is added between the check and the edit.
+ */
+export async function assertRefundEdit(
+  db: D1Database,
+  userId: string,
+  before: EditedRefundRow,
+  after: EditedRefundRow,
+): Promise<void> {
+  const unchanged =
+    after.type === before.type && after.currencyCode === before.currencyCode && new Big(after.amount).eq(before.amount);
+  if (unchanged) return;
+  const { results } = await db
+    .prepare(
+      `SELECT l.original_id AS originalId, l.refund_id AS refundId, l.amount,
+              o.amount AS originalAmount, o.currency_code AS originalCurrencyCode,
+              r.amount AS refundAmount, r.currency_code AS refundCurrencyCode
+       FROM refund_links l
+       JOIN transactions o ON o.id = l.original_id AND o.user_id = l.user_id
+       JOIN transactions r ON r.id = l.refund_id AND r.user_id = l.user_id
+       WHERE l.user_id = ?1
+         AND (l.original_id = ?2 OR l.refund_id = ?2
+              OR l.original_id IN (SELECT original_id FROM refund_links WHERE user_id = ?1 AND refund_id = ?2))`,
+    )
+    .bind(userId, before.id)
+    .all<
+      RefundShare & {
+        originalAmount: string;
+        originalCurrencyCode: string;
+        refundAmount: string;
+        refundCurrencyCode: string;
+      }
+    >();
+  const rows = new Map<string, CappedRefundRow>();
+  for (const link of results) {
+    rows.set(link.originalId, {
+      id: link.originalId,
+      amount: link.originalAmount,
+      currencyCode: link.originalCurrencyCode,
+    });
+    rows.set(link.refundId, { id: link.refundId, amount: link.refundAmount, currencyCode: link.refundCurrencyCode });
+  }
+  const refusal = refundEditRefusal(before, after, results, rows);
+  if (refusal) throw refusal;
+}
+
 interface StoredRow {
   id: string;
   type: TransactionType;

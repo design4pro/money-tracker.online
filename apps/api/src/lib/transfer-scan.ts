@@ -12,6 +12,7 @@ import {
 } from '@mt/shared';
 
 import type { Db } from './db';
+import { isRefundLinkedRow } from './refund-reads';
 import { CHUNK } from './splits';
 import { isSplitRow, listRowColumns, withRowDetails } from './transaction-rows';
 import { readDismissalCheck } from './transfer-dismissals';
@@ -43,12 +44,21 @@ async function readFreeLegs(db: Db, userId: string, type: 'expense' | 'income', 
         eq(t.isPlanned, false),
         isNull(t.transferId),
         not(isSplitRow),
+        not(isRefundLinkedRow(userId)),
       ),
     )
     .orderBy(desc(t.time), desc(t.id));
   // The query has ruled out everything about a row alone; `linkRefusal` still decides about the pair.
   return rows.map(
-    (row) => ({ ...row, isPlanned: false, trashed: false, hasSplits: false, transferId: null }) satisfies LinkSide,
+    (row) =>
+      ({
+        ...row,
+        isPlanned: false,
+        trashed: false,
+        hasSplits: false,
+        refundLinked: false,
+        transferId: null,
+      }) satisfies LinkSide,
   );
 }
 

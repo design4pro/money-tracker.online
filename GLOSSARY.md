@@ -97,7 +97,8 @@ _Avoid_: Split (a split is part of one transaction)
 The record that one transaction gives back all or part of another: an income and an expense, both real and neither a
 transfer leg. A refund can be shared across several originals and an original can have several refunds, but the shares
 never add up to more than the refund, nor, in one currency, to more than the original. A transaction is never on both
-sides, so links form no chains. A link moves no balance, and it stays while either side is in the trash.
+sides, so links form no chains. A link moves no balance, and it stays while either side is in the trash. While it
+stands, neither side can change its type, take an amount below what its links hold, or become a transfer leg.
 _Avoid_: Link (alone, that word belongs to transfers), match
 
 **Refund**:

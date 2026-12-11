@@ -5,6 +5,7 @@ import { rebuildBalances } from './balances';
 import { casBalances, readAccount, whenCasHolds, type CasGuard, withCas, withCasPair } from './cas';
 import { NotFoundError, PlannedFlipError, ValidationError } from './errors';
 import { tagStatements, whenTransactionExists } from './labels';
+import { assertRefundEdit } from './refunds';
 
 export interface CreateTransactionInput {
   userId: string;
@@ -258,6 +259,12 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
     });
     refAmount = positiveAmount(priced, 'refAmount');
   }
+  await assertRefundEdit(
+    db,
+    input.userId,
+    { id: input.id, type: old.type, amount: old.amount, currencyCode: old.currency_code },
+    { id: input.id, type, amount, currencyCode: target?.currencyCode ?? old.currency_code },
+  );
   const originalAmount =
     input.originalAmount === undefined
       ? old.original_amount
