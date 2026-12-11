@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
-import { ArrowLeftRight, Plus, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeftRight, Plus, ScanSearch, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActiveFilters, describeFilters } from '~/components/active-filters';
 import { AddToGroupDialog } from '~/components/add-to-group-dialog';
 import { BulkActions } from '~/components/bulk-actions';
 import { useEditTransfer } from '~/components/edit-transfer-dialog';
 import { FindTransferPairDialog } from '~/components/find-transfer-pair-dialog';
+import { FindTransfersSheet } from '~/components/find-transfers-sheet';
 import { FormDialog } from '~/components/form-dialog';
 import { FormError } from '~/components/form-error';
 import { useAmountsHidden } from '~/components/hide-amounts';
@@ -143,6 +144,7 @@ function TransactionsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [transferring, setTransferring] = useState(false);
   const [filtering, setFiltering] = useState(false);
+  const [findingTransfers, setFindingTransfers] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   // The transfer leg whose "Add to group…" is open; the API adds the other leg with it.
@@ -284,6 +286,19 @@ function TransactionsPage() {
                 Transfer
               </Button>
             )}
+            {!trashed && accounts.length > 1 && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setError(null);
+                  setMessage(null);
+                  setFindingTransfers(true);
+                }}
+              >
+                <ScanSearch aria-hidden="true" />
+                Find transfers
+              </Button>
+            )}
             <ActiveFilters
               chips={chips}
               onRemove={(key) => applyFilters({ ...filters, [key]: undefined })}
@@ -418,6 +433,13 @@ function TransactionsPage() {
       <FormDialog open={transferring} onClose={() => setTransferring(false)} title="Transfer between accounts">
         <TransferForm bare accounts={accounts} onDone={refresh} onCancel={() => setTransferring(false)} />
       </FormDialog>
+      <FindTransfersSheet
+        open={findingTransfers}
+        accounts={accounts}
+        onClose={() => setFindingTransfers(false)}
+        returnFocus={heading}
+        onLinked={refresh}
+      />
       <FindTransferPairDialog
         transaction={pairing}
         accounts={accounts}
