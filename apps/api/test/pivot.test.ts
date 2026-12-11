@@ -182,6 +182,38 @@ describe('GET /analytics/pivot', () => {
     }
   });
 
+  it('nets within each category, so a salary cancels no spending and a refund reduces its category', async () => {
+    const wallet = await createAccount();
+    const food = await category('Food');
+    const salary = await category('Salary');
+    const trip = await tag('Trip');
+    const shop = await payee('Shop');
+    await spend(wallet, '300', JAN, { categoryId: food, tagIds: [trip], payeeId: shop });
+    await earn(wallet, '1000', JAN, { categoryId: salary });
+    await spend(wallet, '50', JAN, { categoryId: food });
+    await earn(wallet, '20', JAN, { categoryId: food });
+    const of = (rows: string) => pivot(`${QUARTER}&rows=${rows}&measure=expense`);
+
+    const byTag = await of('tag');
+    expect(table(byTag)).toEqual([
+      ['Trip', 'flat', '300', '0', '0', '300'],
+      ['No tag', 'flat', '30', '0', '0', '30'],
+    ]);
+    expect(byTag.columnTotals).toEqual((await of('category')).columnTotals);
+    expect(byTag.columnTotals).toEqual(cells('330', '0', '0'));
+    expect(byTag.grandTotal).toBe('330');
+
+    const byPayee = await of('payee');
+    expect(table(byPayee)).toEqual([
+      ['Shop', 'flat', '300', '0', '0', '300'],
+      ['No payee', 'flat', '30', '0', '0', '30'],
+    ]);
+    expect(byPayee.columnTotals).toEqual(cells('330', '0', '0'));
+
+    const structure = await alice.json<SpendingByCategoryDto>('/api/analytics/spending-by-category?month=2026-01');
+    expect(structure.body.total).toBe('330');
+  });
+
   it('puts split shares on their categories and the whole transaction on its payee and tags', async () => {
     const wallet = await createAccount();
     const food = await category('Food');

@@ -40,15 +40,32 @@ const KEYS: Record<PivotRowDimension, KeysOf> = {
   tag: (row) => (row.tagIds.length > 0 ? row.tagIds : [null]),
 };
 
-/** One column's figure per key: net spending for expenses, all income for income. */
+const addTo = (amounts: Map<string | null, Big>, key: string | null, amount: Big.BigSource) =>
+  amounts.set(key, (amounts.get(key) ?? new Big(0)).plus(amount));
+
+/**
+ * One column's figure per key: all income for income. For expenses, net spending is taken within each category and then
+ * added up, so a refund reduces only its own category and categorised income such as a salary cancels no spending.
+ */
 function measureBy(rows: readonly CountedRow[], measure: PivotMeasure, keysOf: KeysOf): Map<string | null, Big> {
-  if (measure === 'expense') return netBy(rows, keysOf);
-  const income = new Map<string | null, Big>();
-  for (const row of rows) {
-    if (row.type !== 'income') continue;
-    for (const key of keysOf(row)) income.set(key, (income.get(key) ?? new Big(0)).plus(row.refAmount));
+  const amounts = new Map<string | null, Big>();
+  if (measure === 'income') {
+    for (const row of rows) {
+      if (row.type !== 'income') continue;
+      for (const key of keysOf(row)) addTo(amounts, key, row.refAmount);
+    }
+    return amounts;
   }
-  return income;
+  const byCategory = new Map<string | null, CountedRow[]>();
+  for (const row of rows) {
+    const categoryRows = byCategory.get(row.categoryId);
+    if (categoryRows) categoryRows.push(row);
+    else byCategory.set(row.categoryId, [row]);
+  }
+  for (const categoryRows of byCategory.values()) {
+    for (const [key, amount] of netBy(categoryRows, keysOf)) addTo(amounts, key, amount);
+  }
+  return amounts;
 }
 
 const sum = (amounts: readonly Big[]) => amounts.reduce((total, amount) => total.plus(amount), new Big(0));
@@ -77,7 +94,8 @@ const largestFirst = (a: Row, b: Row) => sum(b.cells).cmp(sum(a.cells)) || a.lab
 /**
  * The rows and totals of a pivot table over the counted rows of a range. Rows with nothing in any column are left out.
  * Category rows are root categories and subcategory rows a parent per root with a child for each category below it;
- * net spending is clamped per assigned category before it is added up, so a column equals the Expenses structure.
+ * net spending is clamped per assigned category before it is added up, so a category or tag column total equals the
+ * Expenses structure.
  */
 export function pivotTable(
   counted: readonly CountedRow[],
