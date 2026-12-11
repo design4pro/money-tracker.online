@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { checkInvariant } from '@mt/ledger';
+import type { TransactionGroupDto } from '@mt/shared';
 
 import worker from '../src/index';
 import { getDb } from '../src/lib/db';
@@ -122,6 +123,26 @@ describe('LedgerDO.seedSampleData', () => {
     const fire = await get<{ saved: string; eta: unknown }>('/api/analytics/fire');
     expect(new Big(fire.saved).gt(0)).toBe(true);
     expect(fire.eta).not.toBeNull();
+  });
+
+  it('lists the weekend trip as a transaction group of the seeded user, with its count, dates and net', async () => {
+    await storeSampleRates(getDb(env.DB), TODAY);
+    const alice = await signUp('alice@example.com');
+    await env.LEDGER.getByName(alice.userId).seedSampleData({ today: TODAY, seed: 1 });
+
+    const groups = (await alice.json<TransactionGroupDto[]>('/api/transaction-groups')).body;
+    expect(groups.map((g) => g.name)).toEqual(['Weekend in Kraków']);
+    const group = groups[0]!;
+    expect(group.summary.count).toBe(4);
+    const twoDaysAgo = new Date(Date.parse(TODAY) - 2 * 86_400_000).toISOString().slice(0, 10);
+    expect([group.dateFrom?.slice(0, 10), group.dateTo?.slice(0, 10)]).toEqual([twoDaysAgo, TODAY]);
+
+    // All four are expenses, so the net is minus their base values.
+    const { items } = (await alice.json<{ items: { refAmount: string }[] }>(`/api/transactions?groupId=${group.id}`))
+      .body;
+    expect(items).toHaveLength(4);
+    const spent = items.reduce((sum, t) => sum.plus(t.refAmount), new Big(0));
+    expect(group.summary.net).toBe(spent.times(-1).toFixed());
   });
 
   it('prices a normal user with the seeded rates, so a backdated write in another currency works', async () => {
