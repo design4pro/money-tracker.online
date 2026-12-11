@@ -12,6 +12,7 @@ describe('the Sign-in sections', () => {
         features={{ emailVerification: false, google: false, github: false }}
         accounts={[]}
         passkeys={[]}
+        sessions={[]}
         email="ada@example.com"
         demo={false}
         onChanged={vi.fn()}

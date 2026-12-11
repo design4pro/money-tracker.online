@@ -13,6 +13,29 @@ export const signInMethods = (providers: ReadonlySet<SocialProvider>) =>
     id: 'sign-in-methods',
     options: { providers },
     endpoints: {
+      // Better Auth's `/list-sessions` needs a recent sign-in and answers with every session's token, which is all it
+      // takes to use one. This route needs a session only, and names the fields it returns so that no token or IP
+      // address can slip in.
+      listSignInSessions: createAuthEndpoint(
+        '/session/list',
+        { method: 'GET', use: [sensitiveSessionMiddleware] },
+        async (ctx) => {
+          const { session: current, user } = ctx.context.session;
+          const active = await ctx.context.internalAdapter.listSessions(user.id, { onlyActiveSessions: true });
+          // One read returns a limited number of rows, and the caller's session must be among them.
+          const sessions = active.some(({ id }) => id === current.id) ? active : [current, ...active];
+          return ctx.json(
+            sessions.map(({ id, userAgent, createdAt, updatedAt, expiresAt }) => ({
+              id,
+              userAgent: userAgent ?? null,
+              createdAt,
+              updatedAt,
+              expiresAt,
+              current: id === current.id,
+            })),
+          );
+        },
+      ),
       // Replaces Better Auth's endpoint of this name, which reads the sessions before deleting them and gets 100 rows at
       // most. One delete by user has no such limit. It skips session delete hooks and clears only D1, which is enough
       // while there are no such hooks, no secondary storage and no cookie cache.

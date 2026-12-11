@@ -11,6 +11,7 @@ import type {
   SessionUserDto,
   SettingsDto,
   SignInAccountDto,
+  SignInSessionDto,
   BudgetDto,
   GoalDto,
   ImportBatchDto,
@@ -57,6 +58,14 @@ export const listPasskeysFn = createServerFn({ method: 'GET' }).handler(async ()
 export const listSignInAccountsFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<SignInAccountDto[] | null> => {
     const { data } = await apiGet<SignInAccountDto[]>('/api/auth/list-accounts');
+    return data;
+  },
+);
+
+/** The browsers and devices the user is signed in on; `null` when they could not be read. */
+export const listSignInSessionsFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<SignInSessionDto[] | null> => {
+    const { data } = await apiGet<SignInSessionDto[]>('/api/auth/session/list');
     return data;
   },
 );

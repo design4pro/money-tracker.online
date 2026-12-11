@@ -19,6 +19,7 @@ function renderSections(props: Partial<Parameters<typeof SignInSections>[0]> = {
       features={{ emailVerification: false, google: true, github: true }}
       accounts={[]}
       passkeys={[]}
+      sessions={[]}
       email="ada@example.com"
       demo={false}
       onChanged={onChanged}
@@ -47,6 +48,17 @@ describe('SignInSections', () => {
     expect(headings()).toEqual(ORDER);
     expect(screen.getByRole('alert')).toHaveTextContent('Your passkeys could not be loaded. Try again in a moment.');
     expect(screen.queryByText('No passkeys yet.')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("shows the sessions' own error and keeps the other sections", async () => {
+    const { onChanged } = renderSections({ sessions: null });
+
+    // The stand-in is gone: the heading is the error card's own.
+    expect(headings()).toEqual(ORDER);
+    expect(screen.getByRole('alert')).toHaveTextContent('Your sessions could not be loaded. Try again in a moment.');
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onChanged).toHaveBeenCalled();
