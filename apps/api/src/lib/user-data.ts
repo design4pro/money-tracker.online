@@ -76,6 +76,7 @@ export async function exportUserData(db: Db, userId: string) {
   };
   const [
     balances,
+    categoryTags,
     transactionTags,
     templateTags,
     groupItems,
@@ -89,6 +90,10 @@ export async function exportUserData(db: Db, userId: string) {
     through(
       accounts.map((a) => a.id),
       (ids) => db.select().from(s.balances).where(inArray(s.balances.accountId, ids)),
+    ),
+    through(
+      categories.map((c) => c.id),
+      (ids) => db.select().from(s.categoryTags).where(inArray(s.categoryTags.categoryId, ids)),
     ),
     through(
       tags.map((t) => t.id),
@@ -142,6 +147,7 @@ export async function exportUserData(db: Db, userId: string) {
       payeeAliases: aliases,
       payeeIgnoredNames: ignoredNames,
       tags,
+      categoryTags,
       transactions,
       transactionTags,
       transactionSplits: splits,
