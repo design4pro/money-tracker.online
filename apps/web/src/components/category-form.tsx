@@ -7,6 +7,7 @@ import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { apiSend } from '~/lib/api-client';
+import { MAX_TAGS } from '~/lib/category-tags';
 
 import { categoryPath, parentOptions } from '@mt/shared';
 import type { CategoryDto, TagDto } from '@mt/shared';
@@ -121,7 +122,8 @@ export function CategoryForm({ categories, tags = [], category, onDone, onCancel
           {tags.length > 0 && (
             <TagCheckboxes
               legend="Default tags"
-              hint="Ticked on a transaction when you pick this category. Up to 20."
+              hint={`Ticked on a transaction when you pick this category. Up to ${MAX_TAGS}.`}
+              max={MAX_TAGS}
               tags={tags}
               selected={tagIds}
               onToggle={(tagId, checked) =>

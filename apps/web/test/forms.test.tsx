@@ -398,6 +398,31 @@ describe('TransactionForm tags', () => {
       expect(box('Work')).not.toBeChecked();
     });
 
+    it('refuses more than 20 tags in plain words, without a request, and moves focus to them', async () => {
+      apiSend.mockResolvedValue({ id: 'new1' });
+      const many = Array.from({ length: 22 }, (_, i) => ({ ...tags[0]!, id: `m${i}`, name: `Tag ${i}` }));
+      const defaults = [category({ defaultTagIds: many.slice(17).map((tag) => tag.id) })];
+      render(<TransactionForm accounts={[account]} categories={defaults} tags={many} onDone={vi.fn()} />);
+      for (const tag of many.slice(0, 17)) await userEvent.click(box(tag.name));
+      await pick('c1');
+      await userEvent.type(screen.getByLabelText('Amount'), '5');
+      const add = () => userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+      await add();
+
+      expect(apiSend).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent('A transaction can have up to 20 tags. Untick 2.');
+      const group = screen.getByRole('group', { name: 'Tags' });
+      expect(group).toHaveFocus();
+      expect(group).toHaveAccessibleDescription('A transaction can have up to 20 tags. Untick 2.');
+
+      await userEvent.click(box('Tag 0'));
+      expect(screen.getByRole('alert')).toHaveTextContent('Untick 1.');
+      await userEvent.click(box('Tag 1'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await add();
+      expect(apiSend).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps the tags already on an edited transaction', async () => {
       apiSend.mockResolvedValue({});
       render(
@@ -865,6 +890,25 @@ describe('CategoriesPanel', () => {
       await edit();
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       expect(screen.getByRole('button', { name: 'Edit category Food' })).toHaveFocus();
+    });
+
+    it('stops at 20 ticked tags and says why', async () => {
+      const many = Array.from({ length: 21 }, (_, i) => ({ ...tags[0]!, id: `m${i}`, name: `Tag ${i}` }));
+      const full = [category({ defaultTagIds: many.slice(0, 19).map((tag) => tag.id) })];
+      render(<CategoriesPanel categories={full} tags={many} onChanged={vi.fn()} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Edit category Food' }));
+      const edited = screen.getAllByRole('group', { name: 'Default tags' })[0]!;
+      const tick = (name: string) => within(edited).getByRole('checkbox', { name });
+      expect(tick('Tag 20')).toBeEnabled();
+
+      await userEvent.click(tick('Tag 19'));
+      expect(tick('Tag 20')).toBeDisabled();
+      expect(tick('Tag 19')).toBeEnabled();
+      expect(edited).toHaveAccessibleDescription(/20 tags are ticked, the most allowed\. Untick one to pick another\./);
+
+      await userEvent.click(tick('Tag 0'));
+      expect(tick('Tag 20')).toBeEnabled();
+      expect(edited).not.toHaveAccessibleDescription(/the most allowed/);
     });
 
     it('has no picker without tags', () => {

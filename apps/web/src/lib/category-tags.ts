@@ -1,3 +1,6 @@
+/** The API refuses more tags than this on a transaction or as a category's default tags. */
+export const MAX_TAGS = 20;
+
 /**
  * The tags ticked in the transaction form, split by who ticked them, so that changing the category takes back only
  * what the previous category ticked.

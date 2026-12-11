@@ -11,7 +11,7 @@ import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select'
 import { Switch } from '~/components/ui/switch';
 import { useLocalToday } from '~/hooks/use-local-today';
 import { apiSend } from '~/lib/api-client';
-import { pickCategory, selectedTagIds, tagSelection, toggleTag } from '~/lib/category-tags';
+import { MAX_TAGS, pickCategory, selectedTagIds, tagSelection, toggleTag } from '~/lib/category-tags';
 import { amountForInput } from '~/lib/format';
 import { localToday } from '~/lib/local-date';
 import { originalPair } from '~/lib/original-amount';
@@ -93,6 +93,9 @@ export function TransactionForm({
   const startingTagIds = transaction?.tagIds ?? initial?.tagIds ?? [];
   const [ticks, setTicks] = useState(() => tagSelection(startingTagIds));
   const [originalMissing, setOriginalMissing] = useState<keyof OriginalAmountValue | null>(null);
+  const tagGroup = useRef<HTMLFieldSetElement>(null);
+  const [tagsRefused, setTagsRefused] = useState(false);
+  const excessTags = selectedTagIds(ticks).length - MAX_TAGS;
 
   // The edit form appears on demand, so focus moves into it (WCAG 2.4.3).
   useEffect(() => {
@@ -123,6 +126,11 @@ export function TransactionForm({
       return;
     }
     setError(null);
+    setTagsRefused(tagIds.length > MAX_TAGS);
+    if (tagIds.length > MAX_TAGS) {
+      tagGroup.current?.focus();
+      return;
+    }
     setPending(true);
     try {
       if (transaction) {
@@ -292,6 +300,12 @@ export function TransactionForm({
           tags={tags}
           selected={selectedTagIds(ticks)}
           onToggle={(tagId, checked) => setTicks((current) => toggleTag(current, tagId, checked))}
+          ref={tagGroup}
+          error={
+            tagsRefused && excessTags > 0
+              ? `A transaction can have up to ${MAX_TAGS} tags. Untick ${excessTags}.`
+              : null
+          }
           className="col-span-full"
         />
       )}
