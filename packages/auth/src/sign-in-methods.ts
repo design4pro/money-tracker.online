@@ -13,6 +13,24 @@ export const signInMethods = (providers: ReadonlySet<SocialProvider>) =>
     id: 'sign-in-methods',
     options: { providers },
     endpoints: {
+      // Replaces Better Auth's endpoint of this name, which reads the sessions before deleting them and gets 100 rows at
+      // most. One delete by user has no such limit. It is enough because sessions live in D1 only: there is no
+      // secondary storage or cookie cache to clear.
+      revokeOtherSessions: createAuthEndpoint(
+        '/revoke-other-sessions',
+        { method: 'POST', requireHeaders: true, use: [sensitiveSessionMiddleware] },
+        async (ctx) => {
+          const { user, session } = ctx.context.session;
+          await ctx.context.adapter.deleteMany({
+            model: 'session',
+            where: [
+              { field: 'userId', value: user.id },
+              { field: 'token', operator: 'ne', value: session.token },
+            ],
+          });
+          return ctx.json({ status: true });
+        },
+      ),
       // Better Auth's `setPassword` is server-only, so this is its HTTP route. The length checks and the
       // `PASSWORD_ALREADY_SET` refusal are its own. A first password has no current one to check, so it needs a recent
       // sign-in: a stolen older session cannot add one and keep access.

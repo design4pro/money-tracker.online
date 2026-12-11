@@ -34,6 +34,25 @@ describe('POST /revoke-other-sessions', () => {
     expect(await sessionIdsOf(caller!.user.id)).toEqual([caller!.session.id]);
     expect(await sessionOf(auth, cookie)).not.toBeNull();
     for (const other of others) expect(await sessionOf(auth, other)).toBeNull();
+    expect((await auth.call('/revoke-other-sessions', { cookie: others[0], body: {} })).status).toBe(401);
+    expect(await sessionOf(auth, stranger)).not.toBeNull();
+  });
+
+  // Better Auth reads 100 rows at most unless told otherwise.
+  it('ends every other session of a user who has more than 100', async () => {
+    const auth = client();
+    const cookie = await auth.signUp();
+    const stranger = await auth.signUp('grace@example.com');
+    const caller = await sessionOf(auth, cookie);
+    const { internalAdapter } = await createAuth({ db: env.DB, secret: 'x'.repeat(40), baseURL: APP }).$context;
+    for (let i = 0; i < 120; i++) await internalAdapter.createSession(caller!.user.id);
+    expect(await sessionIdsOf(caller!.user.id)).toHaveLength(121);
+
+    const revoke = await auth.call('/revoke-other-sessions', { cookie, body: {} });
+    expect(revoke.status).toBe(200);
+
+    expect(await sessionIdsOf(caller!.user.id)).toEqual([caller!.session.id]);
+    expect(await sessionOf(auth, cookie)).not.toBeNull();
     expect(await sessionOf(auth, stranger)).not.toBeNull();
   });
 
