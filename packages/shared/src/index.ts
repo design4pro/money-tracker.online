@@ -287,6 +287,17 @@ export interface ImportBatchDto {
   active: number;
 }
 
+/** A page of the transfer scan: expenses that have a likely other leg, newest first. */
+export interface TransferSuggestionsDto {
+  /** How many expenses of the whole scanned range have a match. */
+  total: number;
+  items: {
+    expense: TransactionDto;
+    /** The likely other legs, best first; `confidence` is a whole number up to 100. */
+    matches: { transaction: TransactionDto; confidence: number }[];
+  }[];
+}
+
 export interface TransactionPageDto {
   items: TransactionDto[];
   nextCursor: string | null;
