@@ -20,8 +20,10 @@ export {
 export { rebuildBalances } from './balances';
 export {
   linkRefund,
+  refundEditRefusal,
   refundRefusal,
   unlinkRefund,
+  type EditedRefundRow,
   type LinkRefundInput,
   type RefundRow,
   type RefundShare,

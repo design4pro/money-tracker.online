@@ -1,5 +1,5 @@
 import Big from 'big.js';
-import { and, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 
 import { normalizeMoney, schema } from '@mt/db';
@@ -14,6 +14,11 @@ const l = schema.refundLinks;
 
 /** Each chunk of ids is bound twice, leaving one of D1's bound parameters for the user id. */
 const IDS_PER_QUERY = Math.floor((CHUNK - 1) / 2);
+
+/** Selects, for the user's `transactions` rows, whether a row is on either side of a refund link. */
+export const isRefundLinkedRow = (userId: string) =>
+  sql<number>`"transactions"."id" IN (SELECT original_id FROM refund_links WHERE user_id = ${userId}
+    UNION ALL SELECT refund_id FROM refund_links WHERE user_id = ${userId})`;
 
 /**
  * The refund mark of each of these transactions that has a link; one query per chunk of ids. The stored links are not

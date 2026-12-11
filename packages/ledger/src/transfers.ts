@@ -511,6 +511,7 @@ interface LinkCandidate {
   deleted_at: number | null;
   transfer_id: string | null;
   has_splits: number;
+  refund_linked: number;
 }
 
 /** What decides whether two transactions can be linked as a transfer. */
@@ -521,6 +522,8 @@ export interface LinkSide {
   isPlanned: boolean;
   trashed: boolean;
   hasSplits: boolean;
+  /** Either side of a refund link; a transaction is never both that and a transfer leg. */
+  refundLinked: boolean;
   transferId: string | null;
 }
 
@@ -539,6 +542,8 @@ export function linkRefusal(expense: LinkSide, income: LinkSide): ValidationErro
     if (side.trashed) return new ValidationError(`transaction ${side.id} is in the trash`);
     if (side.hasSplits)
       return new ValidationError(`transaction ${side.id} is split; split transactions cannot be linked`);
+    if (side.refundLinked)
+      return new ValidationError(`transaction ${side.id} has refund links; remove its refund links first`);
   }
   for (const side of [expense, income]) {
     if (side.transferId !== null) return new ConflictError(`transaction ${side.id} is already part of a transfer`);
@@ -553,8 +558,12 @@ const linkSide = (row: LinkCandidate): LinkSide => ({
   isPlanned: row.is_planned !== 0,
   trashed: row.deleted_at !== null,
   hasSplits: row.has_splits !== 0,
+  refundLinked: row.refund_linked !== 0,
   transferId: row.transfer_id,
 });
+
+const HAS_REFUND_LINK = `EXISTS (SELECT 1 FROM refund_links r
+  WHERE r.user_id = transactions.user_id AND (r.original_id = transactions.id OR r.refund_id = transactions.id))`;
 
 /** The expense and the income to link, read fresh and checked: 404, then 422, then 409. */
 async function readLinkRows(
@@ -564,7 +573,8 @@ async function readLinkRows(
   const { results } = await db
     .prepare(
       `SELECT id, account_id, currency_code, type, amount, ref_amount, time, is_planned, deleted_at, transfer_id,
-              EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = transactions.id) AS has_splits
+              EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = transactions.id) AS has_splits,
+              ${HAS_REFUND_LINK} AS refund_linked
        FROM transactions
        WHERE id IN (?, ?) AND user_id = ?`,
     )
@@ -621,11 +631,13 @@ export async function linkTransfer(db: D1Database, input: LinkTransferInput): Pr
         deltas: new Map([
           [income.account_id, { delta: new Big(0), refDelta: new Big(refAmount).minus(income.ref_amount) }],
         ]),
-        // Both rows are still exactly as read, live, real, unsplit and not a leg, so the delta is taken from what is stored.
+        // Both rows are still exactly as read, live, real, unsplit, without refund links and not a leg, so the delta is
+        // taken from what is stored.
         guard: {
           sql: `(SELECT COUNT(*) FROM transactions
                  WHERE user_id = ? AND deleted_at IS NULL AND is_planned = 0 AND transfer_id IS NULL
                    AND NOT EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = transactions.id)
+                   AND NOT ${HAS_REFUND_LINK}
                    AND ((id = ? AND account_id = ? AND type = ? AND amount = ? AND ref_amount = ?)
                      OR (id = ? AND account_id = ? AND type = ? AND amount = ? AND ref_amount = ?))) = 2`,
           params: [input.userId, ...asRead(expense), ...asRead(income)],

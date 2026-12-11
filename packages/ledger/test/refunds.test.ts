@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { refundRefusal, type RefundRow, type RefundShare } from '../src';
+import { refundEditRefusal, refundRefusal, type RefundRow, type RefundShare } from '../src';
 
 const row = (id: string, fields: Partial<RefundRow> = {}): RefundRow => ({
   id,
@@ -129,5 +129,34 @@ describe('refundRefusal', () => {
   it('adds shares as decimals, not as floats', () => {
     const rows = [purchase(), refund('refund', { amount: '0.3' }), purchase('other')];
     expect(refusal(share('purchase', 'refund', '0.2'), rows, [share('other', 'refund', '0.1')])).toBeNull();
+  });
+});
+
+describe('refundEditRefusal', () => {
+  /** The refusal message of editing the purchase from 100 to `fields`, with these links to these refunds. */
+  const edit = (fields: Partial<RefundRow>, links: RefundShare[], refunds: RefundRow[]) =>
+    refundEditRefusal(purchase(), purchase('purchase', fields), links, new Map(refunds.map((r) => [r.id, r])))
+      ?.message ?? null;
+
+  it('allows any edit of a transaction without links', () => {
+    expect(edit({ type: 'income', amount: '1' }, [], [])).toBeNull();
+  });
+
+  it('refuses a new type', () => {
+    expect(edit({ type: 'income' }, [share('purchase', 'refund')], [refund()])).toMatch(/remove its refund links/);
+  });
+
+  it('adds decimal shares exactly', () => {
+    const links = [share('purchase', 'a', '0.1'), share('purchase', 'b', '0.2')];
+    const refunds = [refund('a'), refund('b')];
+
+    expect(edit({ amount: '0.3' }, links, refunds)).toBeNull();
+    expect(edit({ amount: '0.29999999' }, links, refunds)).toMatch(/hold 0\.3;/);
+  });
+
+  it('does not count a refund in another currency against the original', () => {
+    expect(
+      edit({ amount: '1' }, [share('purchase', 'refund')], [refund('refund', { currencyCode: 'PLN' })]),
+    ).toBeNull();
   });
 });

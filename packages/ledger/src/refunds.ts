@@ -81,6 +81,69 @@ export function refundRefusal(
   return null;
 }
 
+/** What an edit can change that a refund link depends on. */
+export type EditedRefundRow = Pick<RefundRow, 'id' | 'type' | 'amount' | 'currencyCode'>;
+
+const lowersOrRetypes = (before: EditedRefundRow, after: EditedRefundRow) =>
+  after.type !== before.type || new Big(after.amount).lt(before.amount);
+
+/**
+ * Why a transaction cannot be edited from `before` to `after` while it has `links`, or `null` when it can. `refunds`
+ * holds the refund of every link that has this transaction as its original.
+ *
+ * A new type is refused, and so is lowering the amount below what the links hold: as a refund, the sum of its shares;
+ * as an original, the sum of the shares in its own currency. Stored links can already hold more than the amount (a
+ * restored backup is not re-checked), so an edit that does not lower it is not held to them.
+ */
+export function refundEditRefusal(
+  before: EditedRefundRow,
+  after: EditedRefundRow,
+  links: readonly RefundShare[],
+  refunds: ReadonlyMap<string, Pick<RefundRow, 'amount' | 'currencyCode'>>,
+): ValidationError | null {
+  if (links.length === 0 || !lowersOrRetypes(before, after)) return null;
+  if (after.type !== before.type) return new ValidationError('remove its refund links first');
+
+  const given = links.filter((link) => link.refundId === after.id).map((link) => link.amount ?? after.amount);
+  const gotBack = links
+    .filter((link) => link.originalId === after.id && refunds.get(link.refundId)!.currencyCode === after.currencyCode)
+    .map((link) => link.amount ?? refunds.get(link.refundId)!.amount);
+  for (const shares of [given, gotBack]) {
+    const held = shares.reduce((total, share) => total.plus(share), new Big(0));
+    if (held.gt(after.amount)) {
+      return new ValidationError(`its refund links hold ${held.toFixed()}; the amount cannot go below that`);
+    }
+  }
+  return null;
+}
+
+/**
+ * Throws what `refundEditRefusal` answers for the user's stored links. Links whose counterpart is in the trash count
+ * too. The caller runs this inside the user's ledger queue, so no link is added between the check and the edit.
+ */
+export async function assertRefundEdit(
+  db: D1Database,
+  userId: string,
+  before: EditedRefundRow,
+  after: EditedRefundRow,
+): Promise<void> {
+  if (!lowersOrRetypes(before, after)) return;
+  const { results } = await db
+    .prepare(
+      `SELECT l.original_id AS originalId, l.refund_id AS refundId, l.amount, r.amount AS refundAmount,
+              r.currency_code AS refundCurrencyCode
+       FROM refund_links l JOIN transactions r ON r.id = l.refund_id AND r.user_id = l.user_id
+       WHERE l.user_id = ? AND (l.original_id = ? OR l.refund_id = ?)`,
+    )
+    .bind(userId, before.id, before.id)
+    .all<RefundShare & { refundAmount: string; refundCurrencyCode: string }>();
+  const refunds = new Map(
+    results.map((link) => [link.refundId, { amount: link.refundAmount, currencyCode: link.refundCurrencyCode }]),
+  );
+  const refusal = refundEditRefusal(before, after, results, refunds);
+  if (refusal) throw refusal;
+}
+
 interface StoredRow {
   id: string;
   type: TransactionType;
