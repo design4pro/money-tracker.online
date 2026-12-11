@@ -5,7 +5,7 @@ import { accountIdsParam, reportRangeQuery, type ReportGranularity } from './rep
 
 export const cashFlowQuery = reportRangeQuery.safeExtend({ accountIds: accountIdsParam });
 
-/** Income and expense are gross; amounts are decimal strings in the base currency. */
+/** Income and expense are not netted per category, but linked refunds are netted; amounts are decimal strings in the base currency. */
 export interface CashFlowAmounts {
   income: string;
   expense: string;

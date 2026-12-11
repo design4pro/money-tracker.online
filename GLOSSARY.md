@@ -104,7 +104,9 @@ The record that one transaction gives back all or part of another: an income and
 transfer leg. A refund can be shared across several originals and an original can have several refunds, but the shares
 never add up to more than the refund, nor, in one currency, to more than the original. A transaction is never on both
 sides, so links form no chains. A link moves no balance, and it stays while either side is in the trash. While it
-stands, neither side can change its type, take an amount below what its links hold, or become a transfer leg.
+stands, neither side can change its type or, for a linked row, its currency, take an amount below what its links hold,
+make an original look refunded by more than it cost, or become a transfer leg. Statistics net a link while both sides
+count (see **Net spending**); trackers do not.
 _Avoid_: Link (alone, that word belongs to transfers), match
 
 **Refund**:
@@ -355,7 +357,7 @@ counts once, as a transfer.
 _Avoid_: Statistics, totals
 
 **Net spending**:
-A category's expenses less its refunds in a month, in the base currency, never below 0. A child category's net spending counts in its parent only on the watchlist and in the pivot report; Analytics and the Expenses structure keep one figure per assigned category. The pivot report's payee and tag figures also net each category apart before adding them up.
+A category's expenses less its refunds in a month, in the base currency, never below 0. A refund linked to a purchase lowers the purchase's categories (its splits pro rata) by the base value of its share, in the month of the refund, and adds no income: a 100 Food expense refunded by a linked 30 income leaves Food at 70, expenses at 70 and income at 0, and a refund in a later month lowers that month and leaves the purchase's month as it was. The part of a refund that is not linked counts as before, and so does a refund while either side is planned, in the trash or excluded from statistics. A link never takes off more than its original or its refund holds. A child category's net spending counts in its parent only on the watchlist and in the pivot report; Analytics and the Expenses structure keep one figure per assigned category. The pivot report's payee and tag figures also net each category apart before adding them up.
 _Avoid_: Spending (when refunds matter), expenses
 
 **Watched categories**:
