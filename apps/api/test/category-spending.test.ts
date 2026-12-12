@@ -8,7 +8,15 @@ const row = (
   categoryId: string | null,
   refAmount: string,
   day = '2026-03-10',
-): CountedRow => ({ time: new Date(`${day}T12:00:00.000Z`), categoryId, type, refAmount, payeeId: null, tagIds: [] });
+): CountedRow => ({
+  transactionId: 't',
+  time: new Date(`${day}T12:00:00.000Z`),
+  categoryId,
+  type,
+  refAmount,
+  payeeId: null,
+  tagIds: [],
+});
 const spend = (categoryId: string | null, refAmount: string, day?: string) =>
   row('expense', categoryId, refAmount, day);
 const refund = (categoryId: string | null, refAmount: string, day?: string) =>

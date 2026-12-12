@@ -3,6 +3,9 @@ import Big from 'big.js';
 
 import {
   ancestorIds,
+  directRowId,
+  netBy,
+  PIVOT_RESIDUALS,
   type CategoryNode,
   type PivotMeasure,
   type PivotRowDimension,
@@ -10,7 +13,6 @@ import {
   type ReportBucket,
 } from '@mt/shared';
 
-import { netBy } from './category-spending';
 import type { CountedRow } from './stats';
 
 /** A category, payee or tag that can head a row; only categories have a parent, only payees no colour. */
@@ -21,14 +23,6 @@ export interface PivotName {
   parentId?: string | null;
   type?: CategoryNode['type'];
 }
-
-/** The row of what has no category, payee or tag. */
-const RESIDUAL = {
-  category: { id: 'uncategorized', label: 'Uncategorized' },
-  subcategory: { id: 'uncategorized', label: 'Uncategorized' },
-  payee: { id: 'no-payee', label: 'No payee' },
-  tag: { id: 'no-tag', label: 'No tag' },
-} satisfies Record<PivotRowDimension, { id: string; label: string }>;
 
 type KeysOf = (row: CountedRow) => readonly (string | null)[];
 
@@ -123,7 +117,7 @@ export function pivotTable(
   const rootOf = (id: string) => ancestorIds(id, categories).at(-1) ?? id;
   const rowOf = (key: string | null, cells: Cells): Row => {
     const name = key === null ? undefined : known.get(key);
-    const { id, label } = name ? { id: name.id, label: name.name } : RESIDUAL[dimension];
+    const { id, label } = name ? { id: name.id, label: name.name } : PIVOT_RESIDUALS[dimension];
     return { id, label, color: name?.color ?? null, cells };
   };
 
@@ -156,7 +150,7 @@ export function pivotTable(
     const children = group.children.filter((child) => !isEmpty(child));
     const own = direct.get(group.id);
     if (children.length > 0 && own) {
-      const row = { id: `${group.id}:direct`, label: '(direct)', color: group.color, cells: own };
+      const row = { id: directRowId(group.id), label: '(direct)', color: group.color, cells: own };
       if (!isEmpty(row)) children.push(row);
     }
     rows.push(toDto(group, null, children.length > 0 ? 'parent' : 'flat'));

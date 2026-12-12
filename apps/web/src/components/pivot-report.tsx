@@ -16,7 +16,6 @@ import {
   MEASURE_LABELS,
   nextSort,
   NO_PREVIOUS_DATA,
-  pivotCellFilters,
   pivotCsv,
   ROWS_LABELS,
   shownRows,
@@ -29,7 +28,8 @@ import {
 import { formatRange, labelPeriods, type ResolvedReportRange } from '~/lib/report-range';
 import { cn } from '~/lib/utils';
 
-import type { CategoryDto, PivotDto, PivotRowDto, ReportRange } from '@mt/shared';
+import { pivotCellFilters } from '@mt/shared';
+import type { PivotDto, PivotRowDto } from '@mt/shared';
 
 /** The first column stays put while the others scroll under it, so it takes its row's opaque background. */
 const STICKY = 'sticky left-0 z-10 w-40 bg-inherit whitespace-normal wrap-break-word sm:w-52';
@@ -55,24 +55,14 @@ const AMOUNT = 'ml-auto block w-40 text-right';
 
 /**
  * The pivot of a report range: a row per category, subcategory, payee or tag and a column per period, with totals. Each
- * cell of a row opens the transactions behind it, where the transaction list can show exactly those. A column's
+ * figure opens the transactions behind it, in a list whose total is that figure. A column's
  * heading sorts the rows by it; the figures can be shaded by size and show their change from the column before, and the
  * table downloads as CSV.
  */
-export function PivotReport({
-  pivot,
-  range,
-  view,
-  categories,
-}: {
-  pivot: PivotDto;
-  range: ResolvedReportRange;
-  view: PivotView;
-  categories: CategoryDto[];
-}) {
+export function PivotReport({ pivot, range, view }: { pivot: PivotDto; range: ResolvedReportRange; view: PivotView }) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const currency = pivot.currencyCode ?? '';
-  const columns = labelPeriods({ ...range, periods: pivot.columns });
+  const columns: ReportColumn[] = labelPeriods({ ...range, periods: pivot.columns });
   const title = `${MEASURE_LABELS[view.measure]} by ${ROWS_LABELS[view.rows].one.toLowerCase()}`;
   const keys = columns.map((column) => column.key);
   const rows = shownRows(sortRows(pivot.rows, view.sort), expanded);
@@ -141,33 +131,34 @@ export function PivotReport({
     setExpanded(next);
   }
 
-  /** One of a row's figures, a link to its transactions where there is one. */
-  function figure(row: PivotRowDto, amount: string, dates: ReportRange, period: string, shaded: boolean) {
-    const filters = pivotCellFilters(row, view, dates, categories);
+  /**
+   * A figure, linking to its transactions: those of a row, or of the totals row (`row` null), over the dates of a
+   * column or, for a figure across the columns, the whole range.
+   */
+  function figure(row: PivotRowDto | null, amount: string, column: ReportColumn | null, shaded = false) {
+    const filters = column
+      ? pivotCellFilters(row, view, { from: column.periodStart, to: column.periodEnd })
+      : pivotCellFilters(row, view, range, range.granularity);
     // On shading a figure takes the cell's text colour, one below zero too: its sign still says so.
     const money = (
       <Money amount={amount} currency={currency} fit={AMOUNT_BOX} className={shaded ? 'text-inherit' : undefined} />
     );
     return (
       <span className={AMOUNT}>
-        {filters ? (
-          <Link
-            to="/transactions"
-            search={filters}
-            className={cn(
-              'relative underline-offset-4 hover:underline',
-              // The focus ring is drawn against the card, which it stands out from at every step.
-              shaded && 'focus-visible:bg-card focus-visible:text-foreground',
-            )}
-          >
-            {money}
-            <span className="sr-only">
-              , {row.label}, {period}: show transactions
-            </span>
-          </Link>
-        ) : (
-          money
-        )}
+        <Link
+          to="/transactions"
+          search={filters}
+          className={cn(
+            'relative underline-offset-4 hover:underline',
+            // The focus ring is drawn against the card, which it stands out from at every step.
+            shaded && 'focus-visible:bg-card focus-visible:text-foreground',
+          )}
+        >
+          {money}
+          <span className="sr-only">
+            , {row?.label ?? 'All'}, {column?.label ?? 'total'}: show transactions
+          </span>
+        </Link>
       </span>
     );
   }
@@ -181,12 +172,6 @@ export function PivotReport({
       </TableCell>
     );
   }
-
-  const total = (amount: string) => (
-    <span className={AMOUNT}>
-      <Money amount={amount} currency={currency} fit={AMOUNT_BOX} />
-    </span>
-  );
 
   return (
     <Card variant="layer" aria-labelledby="pivot-title" className="min-w-0">
@@ -265,23 +250,12 @@ export function PivotReport({
                       {columns.map((column, index) =>
                         cell(row, column.key, (shaded) => (
                           <>
-                            {figure(
-                              row,
-                              row.values[column.key]!,
-                              { from: column.periodStart, to: column.periodEnd },
-                              column.label,
-                              shaded,
-                            )}
+                            {figure(row, row.values[column.key]!, column, shaded)}
                             {changeUnder(row.values, index, shaded)}
                           </>
                         )),
                       )}
-                      {cell(
-                        row,
-                        TOTAL_COLUMN,
-                        (shaded) => figure(row, row.total, range, 'total', shaded),
-                        'font-semibold',
-                      )}
+                      {cell(row, TOTAL_COLUMN, (shaded) => figure(row, row.total, null, shaded), 'font-semibold')}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -292,11 +266,11 @@ export function PivotReport({
                     </TableHead>
                     {columns.map((column, index) => (
                       <TableCell key={column.key}>
-                        {total(pivot.columnTotals[column.key]!)}
+                        {figure(null, pivot.columnTotals[column.key]!, column)}
                         {changeUnder(pivot.columnTotals, index, false)}
                       </TableCell>
                     ))}
-                    <TableCell className="font-semibold">{total(pivot.grandTotal)}</TableCell>
+                    <TableCell className="font-semibold">{figure(null, pivot.grandTotal, null)}</TableCell>
                   </TableRow>
                 </TableFooter>
               </Table>
@@ -309,10 +283,6 @@ export function PivotReport({
                   : 'The shading compares the figures within each column.'}
               </p>
             )}
-            <p className="text-sm text-muted-foreground">
-              A figure can differ from its transaction list. The list may include transactions left out of statistics,
-              and it doesn’t show refunds already subtracted from the figure.
-            </p>
             {view.rows === 'tag' && (
               <p className="text-sm text-muted-foreground">
                 A transaction with several tags counts under each of them, but only once in the totals.
@@ -329,6 +299,9 @@ export function PivotReport({
     </Card>
   );
 }
+
+/** A column of the table: its period, under the label the page shows. */
+type ReportColumn = PivotDto['columns'][number];
 
 /** A change from the previous column. It tells how the figures compare, so it is hidden along with them. */
 function Change({ percent, shaded }: { percent: number | null; shaded: boolean }) {

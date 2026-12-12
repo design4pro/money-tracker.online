@@ -131,4 +131,30 @@ describe('summaryOfSelected', () => {
     expect(summaryOfSelected([split], new Set(['s']), { categoryId: 'food' }, categories).expense).toBe('30');
     expect(summaryOfSelected([split], new Set(['s']), {}, categories).expense).toBe('50');
   });
+
+  it('totals ticked rows under a report figure as the list does: netted, per period', () => {
+    const part = (day: string, type: 'income' | 'expense', refAmount: string) => ({
+      day,
+      type,
+      categoryId: 'food',
+      refAmount,
+    });
+    const items = [
+      { id: 'buy', reportParts: [part('2026-03-05', 'expense', '100')] },
+      { id: 'refund', reportParts: [part('2026-04-10', 'income', '30')] },
+      { id: 'more', reportParts: [part('2026-04-11', 'expense', '50')] },
+    ] as TransactionDto[];
+    const all = new Set(['buy', 'refund', 'more']);
+    expect(summaryOfSelected(items, all, { measure: 'expense', netPeriod: 'month' }, [])).toEqual({
+      count: 3,
+      income: '0',
+      expense: '120',
+      net: '-120',
+      transfers: '0',
+    });
+    // A month's refunds never take it below zero.
+    const two = new Set(['buy', 'refund']);
+    expect(summaryOfSelected(items, two, { measure: 'expense', netPeriod: 'month' }, []).expense).toBe('100');
+    expect(summaryOfSelected(items, two, { measure: 'expense' }, []).expense).toBe('70');
+  });
 });

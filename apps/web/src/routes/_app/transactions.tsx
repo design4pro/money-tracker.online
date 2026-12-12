@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeftRight, Plus, ScanSearch, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActiveFilters, describeFilters } from '~/components/active-filters';
+import { ActiveFilters, describeFilters, withoutFilter } from '~/components/active-filters';
 import { AddToGroupDialog } from '~/components/add-to-group-dialog';
 import { BulkActions } from '~/components/bulk-actions';
 import { useEditTransfer } from '~/components/edit-transfer-dialog';
@@ -43,6 +43,7 @@ import {
   listTransactionsFn,
 } from '~/server/api';
 
+import { PIVOT_MEASURES, REPORT_GRANULARITIES } from '@mt/shared';
 import type { TransactionDto, TransactionFilters } from '@mt/shared';
 
 /** A hand-typed `?minAmount=10` reaches the router already parsed as a number, so numbers are accepted too. */
@@ -61,6 +62,10 @@ function parseFilters(search: Record<string, unknown>): TransactionFilters {
     to: text(search.to),
     type: type === 'income' || type === 'expense' ? type : undefined,
     categoryId: text(search.categoryId),
+    categoryOnly: flag(search.categoryOnly),
+    counted: flag(search.counted),
+    measure: PIVOT_MEASURES.find((measure) => measure === search.measure),
+    netPeriod: REPORT_GRANULARITIES.find((period) => period === search.netPeriod),
     minAmount: text(search.minAmount),
     maxAmount: text(search.maxAmount),
     q: text(search.q),
@@ -263,7 +268,17 @@ function TransactionsPage() {
           {trashed ? 'Trash' : 'Transactions'}
         </h1>
         <Button variant="ghost" size="sm" className="-mr-3" asChild>
-          <Link to="/transactions" search={{ ...filters, trashed: trashed ? undefined : true }}>
+          {/* The trash holds nothing that counts in statistics, so those filters are left behind. */}
+          <Link
+            to="/transactions"
+            search={{
+              ...filters,
+              counted: undefined,
+              measure: undefined,
+              netPeriod: undefined,
+              trashed: trashed ? undefined : true,
+            }}
+          >
             {trashed ? 'Back to transactions' : 'Show trash'}
           </Link>
         </Button>
@@ -317,7 +332,7 @@ function TransactionsPage() {
             )}
             <ActiveFilters
               chips={chips}
-              onRemove={(key) => applyFilters({ ...filters, [key]: undefined })}
+              onRemove={(key) => applyFilters(withoutFilter(filters, key))}
               onClear={() => applyFilters({ trashed })}
             />
           </div>
