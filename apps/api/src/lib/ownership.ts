@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 
 import { schema } from '@mt/db';
-import { NotFoundError } from '@mt/ledger';
+import { NotFoundError, ValidationError } from '@mt/ledger';
 
 import type { Db } from './db';
 
@@ -40,6 +40,14 @@ export async function assertOwnTags(db: Db, userId: string, tagIds: readonly str
     .from(t)
     .where(and(eq(t.userId, userId), sql`${t.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`));
   if (owned.length !== ids.length) throw new NotFoundError('tag');
+}
+
+/** A currency code sent by a client must be in the currencies table. */
+export async function assertKnownCurrency(db: Db, code: string | null | undefined): Promise<void> {
+  if (!code) return;
+  const c = schema.currencies;
+  const [row] = await db.select({ code: c.code }).from(c).where(eq(c.code, code));
+  if (!row) throw new ValidationError(`unknown currency ${code}`);
 }
 
 /** An account id sent by a client must belong to the same user. Returns its status, so a caller can refuse an archived one. */

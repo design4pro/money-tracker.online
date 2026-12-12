@@ -7,6 +7,7 @@ import { abortUnless, whenLedgerEmpty } from '@mt/ledger';
 import { AUTOMATION_REF_TYPES, automationActionsSchema, automationConditionsSchema } from '@mt/shared';
 import { cleanPreferences } from '@mt/shared/preferences';
 
+import { nameKey } from './csv-import';
 import { getDb } from './db';
 import { BACKUP_FORMAT, BACKUP_VERSION } from './user-data';
 
@@ -22,12 +23,16 @@ const TABLES = [
   { key: 'categories', table: schema.categories },
   { key: 'payees', table: schema.payees },
   { key: 'payeeAliases', table: schema.payeeAliases },
+  { key: 'payeeIgnoredNames', table: schema.payeeIgnoredNames },
   { key: 'tags', table: schema.tags },
+  { key: 'categoryTags', table: schema.categoryTags },
   { key: 'accounts', table: schema.accounts },
   { key: 'balances', table: schema.balances },
   { key: 'transactions', table: schema.transactions },
   { key: 'transactionTags', table: schema.transactionTags },
   { key: 'transactionSplits', table: schema.transactionSplits },
+  { key: 'transferSuggestionDismissals', table: schema.transferSuggestionDismissals },
+  { key: 'refundLinks', table: schema.refundLinks },
   { key: 'transactionGroups', table: schema.transactionGroups },
   { key: 'transactionGroupItems', table: schema.transactionGroupItems },
   { key: 'trackers', table: schema.trackers },
@@ -120,6 +125,20 @@ function clearUnknownMarks(tables: ParsedBackup['tables']): ParsedBackup['tables
   return tables.map((table) => (table.key === 'transactions' ? { ...table, rows: transactions } : table));
 }
 
+/** The compared form of an ignored name is derived from the name again, so the two always agree. */
+function keyIgnoredNames(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  return tables.map((table) =>
+    table.key === 'payeeIgnoredNames'
+      ? {
+          ...table,
+          rows: table.rows.map((row) =>
+            typeof row.name === 'string' ? { ...row, normalizedName: nameKey(row.name) } : row,
+          ),
+        }
+      : table,
+  );
+}
+
 /** Drops group items whose transaction or group the backup does not have, so a restore never trips a foreign key. */
 function dropOrphanGroupItems(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
   const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
@@ -131,14 +150,39 @@ function dropOrphanGroupItems(tables: ParsedBackup['tables']): ParsedBackup['tab
   return tables.map((table) => (table.key === 'transactionGroupItems' ? { ...table, rows: items } : table));
 }
 
-/** Drops tracker categories and links whose tracker, category or transaction the backup does not have. */
-function dropOrphanTrackerLinks(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+type DismissalRow = typeof schema.transferSuggestionDismissals.$inferSelect;
+type RefundLinkRow = typeof schema.refundLinks.$inferSelect;
+
+/** The tables whose rows join two transactions, with the columns that name them. */
+const TRANSACTION_PAIRS: Partial<Record<(typeof TABLES)[number]['key'], readonly string[]>> = {
+  transferSuggestionDismissals: ['expenseId', 'incomeId'] satisfies (keyof DismissalRow)[],
+  refundLinks: ['originalId', 'refundId'] satisfies (keyof RefundLinkRow)[],
+};
+
+/** Drops dismissed transfer pairs and refund links when the backup does not have both of their transactions. */
+function dropOrphanPairs(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
+  const transactions = new Set(tables.find((table) => table.key === 'transactions')!.rows.map((row) => row.id));
+  return tables.map((table) => {
+    const columns = TRANSACTION_PAIRS[table.key];
+    return columns
+      ? { ...table, rows: table.rows.filter((row) => columns.every((column) => transactions.has(row[column]))) }
+      : table;
+  });
+}
+
+/**
+ * Drops category tags, tracker categories and tracker links whose category, tag, tracker or transaction the backup does
+ * not have.
+ */
+function dropOrphanLinks(tables: ParsedBackup['tables']): ParsedBackup['tables'] {
   const rowsOf = (key: (typeof TABLES)[number]['key']) => tables.find((table) => table.key === key)!.rows;
   const idsOf = (key: (typeof TABLES)[number]['key']) => new Set(rowsOf(key).map((row) => row.id));
   const trackers = idsOf('trackers');
   const categories = idsOf('categories');
   const transactions = idsOf('transactions');
+  const tags = idsOf('tags');
   const kept = {
+    categoryTags: rowsOf('categoryTags').filter((row) => categories.has(row.categoryId) && tags.has(row.tagId)),
     trackerCategories: rowsOf('trackerCategories').filter(
       (row) => trackers.has(row.trackerId) && categories.has(row.categoryId),
     ),
@@ -147,7 +191,7 @@ function dropOrphanTrackerLinks(tables: ParsedBackup['tables']): ParsedBackup['t
     ),
   };
   return tables.map((table) =>
-    table.key === 'trackerCategories' || table.key === 'trackerTransactions'
+    table.key === 'categoryTags' || table.key === 'trackerCategories' || table.key === 'trackerTransactions'
       ? { ...table, rows: kept[table.key] }
       : table,
   );
@@ -218,14 +262,18 @@ export function parseBackup(backup: unknown): ParsedBackup {
   }
   return {
     settings: reviveSettings(data.settings),
-    tables: dropOrphanTrackerLinks(
-      cleanAutomations(
-        dropOrphanGroupItems(
-          clearUnknownMarks(
-            lists.map(({ key, table, rows }) => ({
-              key,
-              rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
-            })),
+    tables: keyIgnoredNames(
+      dropOrphanPairs(
+        dropOrphanLinks(
+          cleanAutomations(
+            dropOrphanGroupItems(
+              clearUnknownMarks(
+                lists.map(({ key, table, rows }) => ({
+                  key,
+                  rows: (key === 'categories' ? parentsFirst(rows) : rows).map((row) => reviveRow(table, row)),
+                })),
+              ),
+            ),
           ),
         ),
       ),
@@ -236,8 +284,9 @@ export function parseBackup(backup: unknown): ParsedBackup {
 /**
  * The statements that put a backup into an account that has nothing yet: a guard that the user still has no
  * accounts and no transactions, then they clear what a new account is seeded with (default categories, settings,
- * currencies) and the answers to suggested recurring payments, which an account without a ledger can hold, and insert
- * every table. Run as one atomic batch, so a bad backup leaves the account exactly as it was.
+ * currencies) and what an account without a ledger can hold besides (the answers to suggested recurring payments and
+ * the ignored payee names), and insert every table. Run as one atomic batch, so a bad backup leaves the account exactly
+ * as it was.
  */
 export function restoreStatements(d1: D1Database, userId: string, backup: ParsedBackup): D1PreparedStatement[] {
   const db = getDb(d1);
@@ -256,6 +305,7 @@ export function restoreStatements(d1: D1Database, userId: string, backup: Parsed
     prepare(
       db.delete(schema.recurringCandidateResolutions).where(eq(schema.recurringCandidateResolutions.userId, userId)),
     ),
+    prepare(db.delete(schema.payeeIgnoredNames).where(eq(schema.payeeIgnoredNames.userId, userId))),
   ];
   // Settings come first: they name the base currency the rest was valued in.
   if (backup.settings) {

@@ -46,7 +46,7 @@ export interface MoneyFlowLinkDto {
 }
 
 export interface MoneyFlowFigures {
-  /** The sum of the sources and of the expense nodes. Refunds are netted off both, unlike in cash flow's gross totals. */
+  /** The sum of the sources and of the expense nodes. Refunds are netted off both: linked ones as in cash flow, unlinked categorised ones per category. */
   income: string;
   expense: string;
   saved: string;

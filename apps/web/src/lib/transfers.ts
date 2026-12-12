@@ -42,6 +42,11 @@ export function shortenNote(note: string, limit = NOTE_LIMIT): string {
   return `${trimmed || cut}…`;
 }
 
+/** A transaction's note, shortened, or "No note", where a transaction is listed by its note. */
+export function noteLabel({ note }: Pick<TransactionDto, 'note'>): string {
+  return note ? shortenNote(note) : 'No note';
+}
+
 /**
  * Describes a transfer that has no note by what is on screen, e.g. "USD 2,340.10 from Main current account to Credit
  * card". `legs` are the transfer's legs that are listed: the sending leg is the expense, the receiving leg the income.

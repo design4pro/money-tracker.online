@@ -163,7 +163,7 @@ test('a cell opens the transactions behind its figure', async ({ page }) => {
     (url) =>
       url.pathname === '/transactions' &&
       url.searchParams.get('categoryId') === pets &&
-      url.searchParams.get('type') === 'expense' &&
+      url.searchParams.get('measure') === 'expense' &&
       url.searchParams.get('from') === `${year}-02-01` &&
       url.searchParams.get('to') === lastOfFebruary,
   );
@@ -171,6 +171,10 @@ test('a cell opens the transactions behind its figure', async ({ page }) => {
   await expect(main).toContainText('Vet visit');
   await expect(main).not.toContainText('Cat food');
   await expect(main).not.toContainText('Cash');
+  const summary = main.getByRole('group', { name: 'List summary' });
+  await expect(summary.locator('[data-slot="money"]').nth(1)).toHaveText(/USD\s50\.00$/);
+  const chips = main.getByRole('list', { name: 'Active filters' });
+  await expect(chips).toContainText('Report expenses, less refunds');
 
   // The row's total covers the whole range.
   await page.goBack();
@@ -183,6 +187,58 @@ test('a cell opens the transactions behind its figure', async ({ page }) => {
   await row(page, 'Trip').getByRole('link').first().click();
   await expect(page).toHaveURL((url) => url.searchParams.get('tagId') === trip);
   await expect(main).toContainText('Cat food');
+});
+
+test('the rows of what has none, "(direct)" and the totals link to their transactions too', async ({ page }) => {
+  const main = page.locator('#main');
+  const chips = main.getByRole('list', { name: 'Active filters' });
+  await gotoHydrated(page, `/analytics/reports?${QUARTER}`);
+  await row(page, 'Uncategorized').getByRole('link').nth(1).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('categoryId') === 'none');
+  await expect(chips).toContainText('No category');
+  await expect(main).toContainText('Cash');
+  await expect(main).not.toContainText('Vet visit');
+
+  // The filter form shows what the link set.
+  await page.getByRole('button', { name: 'Filters' }).click();
+  const form = page.getByRole('search', { name: 'Filter transactions' });
+  await expect(form.getByLabel('Filter by category')).toHaveValue('none');
+  await expect(form.getByLabel('Report figure')).toHaveValue('expense');
+  await form.getByLabel('Report figure').selectOption('');
+  await form.getByLabel('Statistics').selectOption('Only counted in statistics');
+  await form.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('counted') === 'true' && !url.searchParams.has('measure'));
+  await expect(chips).toContainText('Counted in statistics');
+
+  await gotoHydrated(page, `/analytics/reports?${QUARTER}&rows=subcategory`);
+  await row(page, 'Pets').getByRole('button').click();
+  await row(page, '(direct)').getByRole('link').first().click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('categoryOnly') === 'true');
+  await expect(chips).toContainText('Without subcategories');
+  await expect(main).toContainText('Cat food');
+  await expect(main).not.toContainText('Vet visit');
+  // Removing the category takes "without subcategories" with it.
+  await chips.getByRole('button', { name: 'Remove filter: Category: Pets' }).click();
+  await expect(page).toHaveURL((url) => !url.searchParams.has('categoryOnly'));
+
+  for (const [rows, name, key] of [
+    ['payee', 'No payee', 'payeeId'],
+    ['tag', 'No tag', 'tagId'],
+  ] as const) {
+    await gotoHydrated(page, `/analytics/reports?${QUARTER}&rows=${rows}`);
+    await row(page, name).getByRole('link').last().click();
+    await expect(page).toHaveURL((url) => url.searchParams.get(key) === 'none');
+    await expect(chips).toContainText(name);
+    await expect(main).toContainText('Vet visit');
+    await expect(main).not.toContainText('Cat food');
+  }
+
+  await gotoHydrated(page, `/analytics/reports?${QUARTER}`);
+  await row(page, 'Total').getByRole('link').last().click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('netPeriod') === 'month');
+  await expect(main).toContainText('Cat food');
+  await expect(main).toContainText('Cash');
+  await expect(main).not.toContainText('Pay');
 });
 
 test('on a phone the table scrolls sideways in its own area, under a column that stays put', async ({ page }) => {
@@ -223,16 +279,6 @@ for (const width of [375, 700]) {
     }
   });
 }
-
-test('a note says why a figure can differ from its transaction list', async ({ page }) => {
-  await gotoHydrated(page, `/analytics/reports?${QUARTER}`);
-
-  await expect(
-    page.getByText(
-      'A figure can differ from its transaction list. The list may include transactions left out of statistics, and it doesn’t show refunds already subtracted from the figure.',
-    ),
-  ).toBeVisible();
-});
 
 test('hidden amounts hide every figure', async ({ page }) => {
   await gotoHydrated(page, `/analytics/reports?${QUARTER}`);

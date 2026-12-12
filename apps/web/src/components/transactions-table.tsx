@@ -1,14 +1,31 @@
-import { Link } from '@tanstack/react-router';
-import { Clock, EyeOff, Folder, Pencil, Repeat, RotateCcw, Trash2, Unlink } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import {
+  ArrowLeftRight,
+  ChevronRight,
+  Clock,
+  EyeOff,
+  Folder,
+  FolderMinus,
+  FolderPlus,
+  Pencil,
+  Repeat,
+  RotateCcw,
+  Trash2,
+  Unlink,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { GroupNet } from '~/components/group-net';
 import { useAmountsHidden } from '~/components/hide-amounts';
 import { AMOUNT_COLUMN, Money } from '~/components/money';
+import { RefundMarker } from '~/components/refund-marker';
 import { RowActions, type RowAction } from '~/components/row-actions';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
+import { displayItems } from '~/lib/display-items';
 import { formatDate } from '~/lib/format';
+import { groupCountText, groupDatesText } from '~/lib/transaction-groups';
 import { shortenNote, transferName } from '~/lib/transfers';
 import { cn } from '~/lib/utils';
 import { listTransactionsFn } from '~/server/api';
@@ -83,6 +100,82 @@ function RecurringMarker({ name, day, className }: { name: string; day: string; 
   );
 }
 
+/**
+ * One row for the members of a group: its name, the count and net of the whole group, and the days it covers. It opens
+ * the group's own list, by its name's link or by a click anywhere on the row. It has no checkbox: bulk actions work on
+ * single transactions.
+ */
+function GroupRow({
+  group,
+  baseCurrencyCode,
+  selectable,
+  hasActions,
+}: {
+  group: TransactionGroupDto;
+  /** The currency of the net; without one it cannot be shown. */
+  baseCurrencyCode: string | null;
+  selectable: boolean;
+  hasActions: boolean;
+}) {
+  const navigate = useNavigate();
+  const at = selectable ? 1 : 0;
+  const search = { groupId: group.id };
+  const dates = groupDatesText(group);
+  return (
+    <TableRow
+      className={cn(LIST_ROW, selectable && LIST_ROW_SELECTABLE, 'cursor-pointer')}
+      onClick={(event) => {
+        // The link navigates on its own, and keeps its open-in-a-new-tab clicks.
+        if (!(event.target as Element).closest('a')) void navigate({ to: '/transactions', search });
+      }}
+    >
+      {selectable && <TableCell className={cn(LIST_CELL, LIST_PLACE.check)} />}
+      <TableCell
+        className={cn(
+          LIST_CELL,
+          'whitespace-normal text-muted-foreground tabular-nums @max-3xl:text-caption',
+          LIST_PLACE.date[at],
+        )}
+      >
+        {dates}
+      </TableCell>
+      {/* The row has no single account or category, so the name takes their columns too. */}
+      <TableCell colSpan={3} className={cn(LIST_CELL, 'min-w-0', LIST_PLACE.description[at])} title={group.name}>
+        {/* The link's `after:` is a 44px tap area on touch that does not make the row taller. */}
+        <Link
+          to="/transactions"
+          search={search}
+          className="relative flex w-fit max-w-full items-center gap-2 font-medium hover:underline after:absolute after:top-1/2 after:left-1/2 after:h-6 after:w-full after:min-w-6 after:-translate-x-1/2 after:-translate-y-1/2 pointer-coarse:after:h-11 pointer-coarse:after:min-w-11"
+        >
+          <Folder aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <span className="sr-only">Group: </span>
+          <span className="truncate @max-3xl:line-clamp-2 @max-3xl:whitespace-normal @max-3xl:wrap-anywhere">
+            {group.name}
+          </span>
+        </Link>
+        <span className="block truncate text-caption text-muted-foreground">{groupCountText(group.summary.count)}</span>
+      </TableCell>
+      <TableCell
+        className={cn(
+          LIST_CELL,
+          'text-right [--amount-box:10rem] @max-3xl:[--amount-box:7.5rem]',
+          LIST_PLACE.amount[at],
+        )}
+      >
+        <GroupNet group={group} currency={baseCurrencyCode} />
+      </TableCell>
+      {hasActions && (
+        // As wide as the "…" button of the other rows, so the amounts of the list layout stay in one column.
+        <TableCell className={cn(LIST_CELL, 'py-1', LIST_PLACE.actions[at])}>
+          <span className="ml-auto flex size-9 items-center justify-center text-muted-foreground">
+            <ChevronRight aria-hidden className="size-4" />
+          </span>
+        </TableCell>
+      )}
+    </TableRow>
+  );
+}
+
 interface Props {
   accounts: AccountDto[];
   categories: CategoryDto[];
@@ -94,6 +187,10 @@ interface Props {
   recurringPayments?: RecurringPaymentDto[];
   /** Names the group of each row that is in one. */
   groups?: TransactionGroupDto[];
+  /** Shows the members of each of `groups` as one group row. */
+  showGroupRows?: boolean;
+  /** The currency of a group row's net. */
+  baseCurrencyCode?: string | null;
   initialPage: TransactionPageDto;
   /** The filters `initialPage` was loaded with; further pages are loaded with the same ones. */
   filters?: TransactionFilters;
@@ -103,8 +200,14 @@ interface Props {
    */
   onEdit?: (transaction: TransactionDto, legs: TransactionDto[]) => void;
   onTrash?: (transaction: TransactionDto) => void;
+  /** Adds "Find transfer pair…" to the rows that are not transfer legs. */
+  onFindPair?: (transaction: TransactionDto) => void;
   /** Adds "Unlink" to the rows that are transfer legs. */
   onUnlink?: (transaction: TransactionDto) => void;
+  /** Adds "Add to group…" to the rows that are transfer legs; other rows join a group through the bulk bar. */
+  onAddToGroup?: (transaction: TransactionDto) => void;
+  /** Adds "Remove from group" to the transfer legs that are in a group. */
+  onRemoveFromGroup?: (groupId: string, transaction: TransactionDto) => void;
   onRestore?: (transaction: TransactionDto) => void;
   /**
    * Adds "Delete permanently" to the rows that are transfer legs. `legs` holds every leg of that transfer that is
@@ -131,11 +234,16 @@ export function TransactionsTable({
   payees = [],
   recurringPayments = [],
   groups = [],
+  showGroupRows = false,
+  baseCurrencyCode = null,
   initialPage,
   filters = {},
   onEdit,
   onTrash,
+  onFindPair,
   onUnlink,
+  onAddToGroup,
+  onRemoveFromGroup,
   onRestore,
   onDeleteTransfer,
   emptyText = 'No transactions yet.',
@@ -153,9 +261,15 @@ export function TransactionsTable({
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const groupNames = new Map(groups.map((group) => [group.id, group.name]));
   const recurringNames = new Map(recurringPayments.map((payment) => [payment.id, payment.name]));
-  const selectable = items.filter((t) => !t.transferId);
+  const groupItems = displayItems(items, showGroupRows ? groups : []).filter((item) => item.kind === 'group');
+  // A group row stands where its newest member would; the other members have no row.
+  const groupRowAt = new Map(groupItems.map((item) => [item.members[0]!.id, item.group]));
+  const inGroupRow = new Set(groupItems.flatMap((item) => item.members.map((member) => member.id)));
+  const selectable = items.filter((t) => !t.transferId && !inGroupRow.has(t.id));
   useEffect(() => onItemsChange?.(items), [items, onItemsChange]);
-  const hasActions = Boolean(onEdit || onTrash || onUnlink || onRestore || onDeleteTransfer);
+  const hasActions = Boolean(
+    onEdit || onTrash || onFindPair || onUnlink || onAddToGroup || onRemoveFromGroup || onRestore || onDeleteTransfer,
+  );
   const at = selection ? 1 : 0;
 
   async function loadMore() {
@@ -214,6 +328,18 @@ export function TransactionsTable({
         </TableHeader>
         <TableBody className="@max-3xl:block">
           {items.map((transaction) => {
+            const group = groupRowAt.get(transaction.id);
+            if (group)
+              return (
+                <GroupRow
+                  key={group.id}
+                  group={group}
+                  baseCurrencyCode={baseCurrencyCode}
+                  selectable={Boolean(selection)}
+                  hasActions={hasActions}
+                />
+              );
+            if (inGroupRow.has(transaction.id)) return null;
             const account = accountNames.get(transaction.accountId) ?? transaction.accountId;
             const payee = transaction.payeeId ? payeeNames.get(transaction.payeeId) : undefined;
             const category =
@@ -249,6 +375,21 @@ export function TransactionsTable({
                 ? (groupNames.get(transaction.groupId) ?? 'Group')
                 : null;
             const actions: RowAction[] = [];
+            if (onFindPair && !transaction.transferId)
+              actions.push({
+                label: 'Find transfer pair…',
+                icon: ArrowLeftRight,
+                onSelect: () => onFindPair(transaction),
+              });
+            if (onAddToGroup && transaction.transferId)
+              actions.push({ label: 'Add to group…', icon: FolderPlus, onSelect: () => onAddToGroup(transaction) });
+            const { groupId } = transaction;
+            if (onRemoveFromGroup && transaction.transferId && groupId)
+              actions.push({
+                label: 'Remove from group',
+                icon: FolderMinus,
+                onSelect: () => onRemoveFromGroup(groupId, transaction),
+              });
             if (onUnlink && transaction.transferId)
               actions.push({ label: 'Unlink', icon: Unlink, onSelect: () => onUnlink(transaction) });
             if (onTrash)
@@ -305,7 +446,11 @@ export function TransactionsTable({
                       <span className="font-medium">{title}</span>
                     </span>
                     {/* Markers carry text, never colour alone: the badge shows it, the icon has it for assistive technology. */}
-                    {(transaction.isPlanned || transaction.excludeFromStats || recurring || groupName) && (
+                    {(transaction.isPlanned ||
+                      transaction.refund ||
+                      transaction.excludeFromStats ||
+                      recurring ||
+                      groupName) && (
                       <span className="flex max-w-full shrink-0 flex-wrap items-center gap-x-2">
                         {transaction.isPlanned && (
                           <Badge variant="outline">
@@ -313,6 +458,7 @@ export function TransactionsTable({
                             Planned
                           </Badge>
                         )}
+                        {transaction.refund && <RefundMarker role={transaction.refund.role} />}
                         {transaction.excludeFromStats && (
                           <span className="inline-flex text-muted-foreground" title="Excluded from statistics">
                             <EyeOff aria-hidden className="size-4" />
@@ -369,6 +515,16 @@ export function TransactionsTable({
                     wrap
                     className="font-medium @3xl:whitespace-nowrap"
                   />
+                  {transaction.originalAmount && transaction.originalCurrencyCode && (
+                    <span className="block text-caption text-muted-foreground">
+                      <span className="sr-only">Original amount: </span>
+                      <Money
+                        amount={transaction.originalAmount}
+                        currency={transaction.originalCurrencyCode}
+                        fit="var(--amount-box)"
+                      />
+                    </span>
+                  )}
                 </TableCell>
                 {hasActions && (
                   <TableCell className={cn(LIST_CELL, 'py-1', LIST_PLACE.actions[at])}>

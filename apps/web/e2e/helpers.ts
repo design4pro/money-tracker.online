@@ -280,6 +280,22 @@ export async function rowAction(page: Page, name: string, item: string): Promise
   }).toPass();
 }
 
+/**
+ * Presses `key` until `target` has focus, and fails if it never gets there. After each press it waits for focus to
+ * leave the element that had it, because a Radix menu moves focus in a timer after the keydown, so focus read right
+ * after `keyboard.press` can still be on the previous item.
+ */
+export async function pressUntilFocused(page: Page, key: string, target: Locator): Promise<void> {
+  for (let i = 0; i < 8; i += 1) {
+    if (await target.evaluate((el) => el === document.activeElement)) break;
+    const before = await page.evaluateHandle(() => document.activeElement);
+    await page.keyboard.press(key);
+    await page.waitForFunction((el) => document.activeElement !== el, before);
+    await before.dispose();
+  }
+  await expect(target).toBeFocused();
+}
+
 /** Submits the open "New transaction" dialog and waits for it to close. */
 export async function submitTransaction(dialog: Locator): Promise<void> {
   await dialog.getByRole('button', { name: 'Add transaction' }).click();

@@ -37,6 +37,18 @@ test('a user seeded with the sample data sees every dashboard widget filled', as
   await expect(page.getByRole('region', { name: 'Goals', exact: true })).toContainText('Emergency fund');
 });
 
+test('the sample data has the weekend trip on the transaction groups page', async ({ page }) => {
+  await signUpByApi(page);
+  await seedSampleData(page);
+  await gotoHydrated(page, '/transaction-groups');
+
+  const row = page.getByRole('row', { name: /Weekend in Kraków/ });
+  // Count, then the first and last day, then the net (all expenses, so below zero).
+  await expect(row).toContainText('4 transactions');
+  await expect(row).toContainText(/\d{4}.* – .*\d{4}/);
+  await expect(row).toContainText(/−USD\s\d/);
+});
+
 test('seeding a user who already has a ledger is refused and changes nothing', async ({ page }) => {
   await signUpByApi(page);
   await seedSampleData(page);

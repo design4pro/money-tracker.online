@@ -5,6 +5,7 @@ import { rebuildBalances } from './balances';
 import { casBalances, readAccount, whenCasHolds, type CasGuard, withCas, withCasPair } from './cas';
 import { NotFoundError, PlannedFlipError, ValidationError } from './errors';
 import { tagStatements, whenTransactionExists } from './labels';
+import { assertRefundEdit } from './refunds';
 
 export interface CreateTransactionInput {
   userId: string;
@@ -20,6 +21,9 @@ export interface CreateTransactionInput {
   payeeId?: string | null;
   tagIds?: readonly string[];
   note?: string | null;
+  /** The amount and currency actually paid; both or neither. The caller has checked that the currency exists. */
+  originalAmount?: string | null;
+  originalCurrencyCode?: string | null;
   isPlanned?: boolean;
   /** Leaves the row out of statistics; it still moves the balance. */
   excludeFromStats?: boolean;
@@ -43,6 +47,9 @@ export interface UpdateTransactionInput {
   /** Replaces the tags as a whole; `[]` clears them. */
   tagIds?: readonly string[];
   note?: string | null;
+  /** The amount and currency actually paid change together; `null` for both clears them. */
+  originalAmount?: string | null;
+  originalCurrencyCode?: string | null;
   isPlanned?: boolean;
   /** Leaves the row out of statistics or brings it back; it never changes a balance. */
   excludeFromStats?: boolean;
@@ -68,6 +75,8 @@ interface TransactionRow {
   time: number;
   note: string | null;
   recurring_id: string | null;
+  original_amount: string | null;
+  original_currency_code: string | null;
 }
 
 /**
@@ -81,6 +90,7 @@ interface TransactionRow {
 export async function createTransaction(db: D1Database, input: CreateTransactionInput): Promise<string> {
   const amount = positiveAmount(input.amount, 'amount');
   const refAmount = positiveAmount(input.refAmount, 'refAmount');
+  const originalAmount = input.originalAmount == null ? null : positiveAmount(input.originalAmount, 'originalAmount');
   const id = crypto.randomUUID().replaceAll('-', '');
   const planned = input.isPlanned ? 1 : 0;
 
@@ -97,8 +107,8 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
           .prepare(
             `INSERT INTO transactions
                (id, user_id, account_id, category_id, payee_id, currency_code, amount, ref_amount, type, time, note,
-                is_planned, exclude_from_stats, recurring_id, occurrence_date)
-             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
+                is_planned, exclude_from_stats, recurring_id, occurrence_date, original_amount, original_currency_code)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
           )
           .bind(
             id,
@@ -116,6 +126,8 @@ export async function createTransaction(db: D1Database, input: CreateTransaction
             input.excludeFromStats ? 1 : 0,
             input.recurringId ?? null,
             input.occurrenceDate ?? null,
+            originalAmount,
+            input.originalCurrencyCode ?? null,
           ),
         ...(input.tagIds?.length
           ? tagStatements(db, {
@@ -155,7 +167,7 @@ async function readTransaction(db: D1Database, id: string, userId: string): Prom
   const row = await db
     .prepare(
       `SELECT account_id, type, amount, ref_amount, is_planned, exclude_from_stats, deleted_at, transfer_id, category_id, payee_id, currency_code, time,
-              note, recurring_id
+              note, recurring_id, original_amount, original_currency_code
        FROM transactions WHERE id = ? AND user_id = ?`,
     )
     .bind(id, userId)
@@ -247,6 +259,20 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
     });
     refAmount = positiveAmount(priced, 'refAmount');
   }
+  await assertRefundEdit(
+    db,
+    input.userId,
+    { id: input.id, type: old.type, amount: old.amount, currencyCode: old.currency_code },
+    { id: input.id, type, amount, currencyCode: target?.currencyCode ?? old.currency_code },
+  );
+  const originalAmount =
+    input.originalAmount === undefined
+      ? old.original_amount
+      : input.originalAmount === null
+        ? null
+        : positiveAmount(input.originalAmount, 'originalAmount');
+  const originalCurrencyCode =
+    input.originalCurrencyCode === undefined ? old.original_currency_code : input.originalCurrencyCode;
   if (input.isPlanned && old.is_planned === 0) throw new PlannedFlipError('a real transaction cannot become planned');
   const planned = input.isPlanned === undefined ? old.is_planned : input.isPlanned ? 1 : 0;
   const excluded = input.excludeFromStats === undefined ? old.exclude_from_stats : input.excludeFromStats ? 1 : 0;
@@ -267,6 +293,7 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
         `UPDATE transactions
          SET account_id = ?, currency_code = COALESCE(?, currency_code), type = ?, amount = ?, ref_amount = ?,
              time = ?, category_id = ?, payee_id = ?, note = ?, is_planned = ?, exclude_from_stats = ?,
+             original_amount = ?, original_currency_code = ?,
              updated_at = unixepoch('subsec') * 1000
          WHERE id = ? AND user_id = ? AND is_planned = ? AND (deleted_at IS NOT NULL) = ? AND changes() = 1`,
       )
@@ -282,6 +309,8 @@ export async function updateTransaction(db: D1Database, input: UpdateTransaction
         input.note === undefined ? old.note : input.note,
         planned,
         excluded,
+        originalAmount,
+        originalCurrencyCode,
         input.id,
         input.userId,
         old.is_planned,

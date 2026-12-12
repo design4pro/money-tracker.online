@@ -4,7 +4,7 @@ import { Field, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 
-import { categoryPath, orderTree } from '@mt/shared';
+import { categoryPath, NO_ID, orderTree } from '@mt/shared';
 import type { AccountDto, CategoryDto, PayeeDto, TagDto, TransactionFilters } from '@mt/shared';
 
 interface Props {
@@ -26,6 +26,10 @@ function readFilters(data: FormData, trashed: boolean | undefined): TransactionF
     to: text('to'),
     type: text('type') as TransactionFilters['type'],
     categoryId: text('categoryId'),
+    // "Without subcategories" says nothing without a category to take alone.
+    categoryOnly: (text('categoryOnly') === 'true' && ![undefined, NO_ID].includes(text('categoryId'))) || undefined,
+    counted: text('counted') === 'true' || undefined,
+    measure: text('measure') as TransactionFilters['measure'],
     minAmount: text('minAmount'),
     maxAmount: text('maxAmount'),
     q: text('q'),
@@ -44,8 +48,11 @@ export function TransactionFilterBar({ accounts, categories, tags = [], payees =
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // The group and the tracker are not fields of this form; applying other filters keeps the list scoped to them.
+    // Nor is the netting period, which stays with the report figure.
+    const next = readFilters(new FormData(event.currentTarget), filters.trashed);
     onApply({
-      ...readFilters(new FormData(event.currentTarget), filters.trashed),
+      ...next,
+      netPeriod: next.measure && filters.netPeriod,
       groupId: filters.groupId,
       trackerId: filters.trackerId,
     });
@@ -85,6 +92,7 @@ export function TransactionFilterBar({ accounts, categories, tags = [], payees =
         <FieldLabel htmlFor={field('categoryId')}>Filter by category</FieldLabel>
         <NativeSelect id={field('categoryId')} name="categoryId" defaultValue={filters.categoryId ?? ''}>
           <NativeSelectOption value="">All categories</NativeSelectOption>
+          <NativeSelectOption value={NO_ID}>No category</NativeSelectOption>
           {categoryOptions.map(({ item }) => (
             <NativeSelectOption key={item.id} value={item.id}>
               {categoryPath(item.id, categories)}
@@ -92,11 +100,19 @@ export function TransactionFilterBar({ accounts, categories, tags = [], payees =
           ))}
         </NativeSelect>
       </Field>
-      {tags.length > 0 && (
+      <Field>
+        <FieldLabel htmlFor={field('categoryOnly')}>Subcategories</FieldLabel>
+        <NativeSelect id={field('categoryOnly')} name="categoryOnly" defaultValue={filters.categoryOnly ? 'true' : ''}>
+          <NativeSelectOption value="">Include subcategories</NativeSelectOption>
+          <NativeSelectOption value="true">Without subcategories</NativeSelectOption>
+        </NativeSelect>
+      </Field>
+      {(tags.length > 0 || filters.tagId) && (
         <Field>
           <FieldLabel htmlFor={field('tagId')}>Filter by tag</FieldLabel>
           <NativeSelect id={field('tagId')} name="tagId" defaultValue={filters.tagId ?? ''}>
             <NativeSelectOption value="">All tags</NativeSelectOption>
+            <NativeSelectOption value={NO_ID}>No tag</NativeSelectOption>
             {tags.map((tag) => (
               <NativeSelectOption key={tag.id} value={tag.id}>
                 {tag.name}
@@ -105,11 +121,12 @@ export function TransactionFilterBar({ accounts, categories, tags = [], payees =
           </NativeSelect>
         </Field>
       )}
-      {payees.length > 0 && (
+      {(payees.length > 0 || filters.payeeId) && (
         <Field>
           <FieldLabel htmlFor={field('payeeId')}>Filter by payee</FieldLabel>
           <NativeSelect id={field('payeeId')} name="payeeId" defaultValue={filters.payeeId ?? ''}>
             <NativeSelectOption value="">All payees</NativeSelectOption>
+            <NativeSelectOption value={NO_ID}>No payee</NativeSelectOption>
             {payees.map((payee) => (
               <NativeSelectOption key={payee.id} value={payee.id}>
                 {payee.name}
@@ -144,6 +161,21 @@ export function TransactionFilterBar({ accounts, categories, tags = [], payees =
           <NativeSelectOption value="">Planned and real</NativeSelectOption>
           <NativeSelectOption value="true">Only planned</NativeSelectOption>
           <NativeSelectOption value="false">Only real</NativeSelectOption>
+        </NativeSelect>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={field('counted')}>Statistics</FieldLabel>
+        <NativeSelect id={field('counted')} name="counted" defaultValue={filters.counted ? 'true' : ''}>
+          <NativeSelectOption value="">All transactions</NativeSelectOption>
+          <NativeSelectOption value="true">Only counted in statistics</NativeSelectOption>
+        </NativeSelect>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={field('measure')}>Report figure</FieldLabel>
+        <NativeSelect id={field('measure')} name="measure" defaultValue={filters.measure ?? ''}>
+          <NativeSelectOption value="">None</NativeSelectOption>
+          <NativeSelectOption value="expense">Expenses, less refunds</NativeSelectOption>
+          <NativeSelectOption value="income">Income</NativeSelectOption>
         </NativeSelect>
       </Field>
       <div className="flex flex-wrap justify-end gap-2 pt-2 sm:col-span-full">

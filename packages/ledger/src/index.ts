@@ -8,7 +8,7 @@ export {
   usersWithExpiredTrash,
   type BulkResult,
 } from './bulk';
-export { dissolveUndersizedGroups } from './groups';
+export { dissolveUndersizedGroups, MAX_GROUP_SIZE } from './groups';
 export {
   runAutomations,
   type AutomationPause,
@@ -18,6 +18,16 @@ export {
   type ExistingRefs,
 } from './automations';
 export { rebuildBalances } from './balances';
+export {
+  linkRefund,
+  refundEditRefusal,
+  refundRefusal,
+  unlinkRefund,
+  type EditedRefundRow,
+  type LinkRefundInput,
+  type RefundRow,
+  type RefundShare,
+} from './refunds';
 export { setTransactionLabels, tagStatements, whenTransactionExists } from './labels';
 export {
   abortUnless,
@@ -43,12 +53,14 @@ export {
 export {
   createTransfer,
   deleteTrashedTransfer,
+  linkRefusal,
   linkTransfer,
   resolveTransferAmounts,
   setTransferTrashed,
   unlinkTransfer,
   updateTransfer,
   type CreateTransferInput,
+  type LinkSide,
   type LinkTransferInput,
   type TransferLegAmount,
   type UnlinkTransferInput,

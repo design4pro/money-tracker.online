@@ -333,6 +333,8 @@ describe('"Left to assign" in the splits editor', () => {
       isPlanned: false,
       excludeFromStats: false,
       transferId: null,
+      originalAmount: null,
+      originalCurrencyCode: null,
       transferCurrencyCode: null,
       tagIds: [],
       payeeId: null,
@@ -340,6 +342,7 @@ describe('"Left to assign" in the splits editor', () => {
       occurrenceDate: null,
       splits: [{ id: 's1', categoryId: null, amount: '60', note: null }],
       groupId: null,
+      refund: null,
     };
     render(
       <Hidden>

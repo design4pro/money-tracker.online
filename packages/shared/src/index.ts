@@ -2,6 +2,7 @@ import type { BudgetPaceDto } from './budget-pace';
 import type { BudgetCarryMode } from './budgets';
 import type { ListSummary } from './list-summary';
 import type { RecurringKind } from './recurrence';
+import type { ReportPart } from './report-list';
 /** Contract shared by the API, web and mobile apps. */
 export interface HealthResponse {
   status: 'ok';
@@ -33,6 +34,14 @@ export interface SplitDto {
   note: string | null;
 }
 
+/** A currency money can be in, as `GET /currencies` lists it. */
+export interface CurrencyDto {
+  code: string;
+  name: string;
+  /** Number of fractional digits money in this currency is rounded to. */
+  decimals: number;
+}
+
 export interface TransactionDto {
   id: string;
   accountId: string;
@@ -40,6 +49,9 @@ export interface TransactionDto {
   currencyCode: string;
   amount: string;
   refAmount: string;
+  /** What was actually paid, in `originalCurrencyCode`; both null when not recorded. Changes no balance or statistic. */
+  originalAmount: string | null;
+  originalCurrencyCode: string | null;
   type: 'income' | 'expense';
   time: string;
   note: string | null;
@@ -60,6 +72,34 @@ export interface TransactionDto {
   splits: SplitDto[];
   /** The transaction group the row belongs to, if any. */
   groupId: string | null;
+  /** What the row's refund links make it; null without links. */
+  refund: RefundMarkDto | null;
+  /** Only in a list under a report figure (`measure`): what the row adds to it. */
+  reportParts?: ReportPart[];
+}
+
+/** A refund gives money back to another transaction; a refunded transaction got some back. */
+export interface RefundMarkDto {
+  role: 'refund' | 'refunded';
+  /** On a refunded transaction: the sum of the shares in its own currency; a whole link counts as the refund's amount. */
+  refundedAmount?: string;
+}
+
+/** One transaction (`refundId`) gives back all or part of another (`originalId`). */
+export interface RefundLinkDto {
+  id: string;
+  originalId: string;
+  refundId: string;
+  /** The share, in the refund's currency; null is the whole refund. */
+  amount: string | null;
+}
+
+/** A refund link as seen from one of its transactions. */
+export interface TransactionRefundLinkDto extends RefundLinkDto {
+  /** What the link gives back, in the refund's currency: `amount`, or the refund's amount for a whole link. */
+  share: string;
+  /** The transaction on the other side of the link. */
+  counterpart: Pick<TransactionDto, 'id' | 'time' | 'accountId' | 'amount' | 'currencyCode' | 'note'>;
 }
 
 /** A named set of transactions; its figures cover the members that are not in the trash. */
@@ -119,6 +159,13 @@ export interface PayeeDto {
   aliases: string[];
   /** Number of transactions that name the payee. */
   usage: number;
+}
+
+/** A name on the user's list of names CSV import never turns into a payee. */
+export interface IgnoredPayeeNameDto {
+  id: string;
+  name: string;
+  createdAt: string;
 }
 
 export interface BudgetLineDto {
@@ -295,6 +342,17 @@ export interface ImportBatchDto {
   active: number;
 }
 
+/** A page of the transfer scan: expenses that have a likely other leg, newest first. */
+export interface TransferSuggestionsDto {
+  /** How many expenses of the whole scanned range have a match. */
+  total: number;
+  items: {
+    expense: TransactionDto;
+    /** The likely other legs, best first; `confidence` is a whole number up to 100. */
+    matches: { transaction: TransactionDto; confidence: number }[];
+  }[];
+}
+
 export interface TransactionPageDto {
   items: TransactionDto[];
   nextCursor: string | null;
@@ -325,6 +383,30 @@ export interface CategoryDto {
   type: 'custom' | 'internal';
   archived: boolean;
   parentId: string | null;
+  /** Tags the transaction form ticks when the user picks this category. */
+  defaultTagIds?: string[];
+}
+
+/** A way a user signs in, as Better Auth's `/list-accounts` returns it. */
+export interface SignInAccountDto {
+  id: string;
+  /** `credential` for the password, else the social provider, such as `google`. */
+  providerId: string;
+  /** The user's id at the provider. */
+  accountId: string;
+}
+
+/** One signed-in browser or device, as `/api/auth/session/list` returns it: never with its token or IP address. */
+export interface SignInSessionDto {
+  id: string;
+  /** What the browser called itself when it signed in; empty or `null` when it sent nothing. */
+  userAgent: string | null;
+  createdAt: string;
+  /** The last activity, refreshed at most once a day. */
+  updatedAt: string;
+  expiresAt: string;
+  /** The session that asked. */
+  current: boolean;
 }
 
 /** A way a user signs in, as Better Auth's `/list-accounts` returns it. */
@@ -388,6 +470,8 @@ export * from './budgets';
 export * from './recurrence';
 export * from './csv';
 export * from './list-summary';
+export * from './report-list';
+export * from './transfer-suggestions';
 export * from './automations';
 // Types only: the zod schema lives behind `@mt/shared/transfers`, so the web bundle does not pull in zod.
 export type { TransferDto, UpdateTransferBody } from './transfers';

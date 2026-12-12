@@ -7,6 +7,7 @@ import type {
   AccountDto,
   AuthFeaturesDto,
   CategoryDto,
+  CurrencyDto,
   CategoryMonthlyDto,
   SessionUserDto,
   SettingsDto,
@@ -25,6 +26,7 @@ import type {
   EarliestDateDto,
   OverviewDto,
   PasskeyDto,
+  IgnoredPayeeNameDto,
   PayeeDto,
   RecurringPaymentDto,
   ReportRange,
@@ -89,12 +91,10 @@ export const listAccountsFn = createServerFn({ method: 'GET' }).handler(async ()
   return data ?? [];
 });
 
-export const listCurrenciesFn = createServerFn({ method: 'GET' }).handler(
-  async (): Promise<{ code: string; name: string }[]> => {
-    const { data } = await apiGet<{ code: string; name: string }[]>('/api/currencies');
-    return data ?? [];
-  },
-);
+export const listCurrenciesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<CurrencyDto[]> => {
+  const { data } = await apiGet<CurrencyDto[]>('/api/currencies');
+  return data ?? [];
+});
 
 export const listCategoriesFn = createServerFn({ method: 'GET' }).handler(async (): Promise<CategoryDto[]> => {
   const { data } = await apiGet<CategoryDto[]>('/api/categories');
@@ -124,6 +124,13 @@ export const listPayeesFn = createServerFn({ method: 'GET' }).handler(async (): 
   const { data } = await apiGet<PayeeDto[]>('/api/payees');
   return data ?? [];
 });
+
+export const listIgnoredPayeeNamesFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<IgnoredPayeeNameDto[]> => {
+    const { data } = await apiGet<IgnoredPayeeNameDto[]>('/api/payees/ignored-names');
+    return data ?? [];
+  },
+);
 
 export const listTransactionTemplatesFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<TransactionTemplateDto[]> => {

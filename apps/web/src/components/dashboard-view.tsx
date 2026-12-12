@@ -31,6 +31,7 @@ import type {
   TagDto,
   TrackerDto,
   TransactionDto,
+  TransactionGroupDto,
 } from '@mt/shared';
 import type { FireDto } from '@mt/shared/fire';
 
@@ -42,6 +43,7 @@ export function DashboardView({
   overview,
   categories,
   recent,
+  groups,
   accounts,
   tags,
   payees,
@@ -63,6 +65,8 @@ export function DashboardView({
   overview: OverviewDto;
   categories: CategoryDto[];
   recent: TransactionDto[];
+  /** The transaction groups, which Latest transactions shows as one line each. */
+  groups: TransactionGroupDto[];
   accounts: AccountDto[];
   tags: TagDto[];
   payees: PayeeDto[];
@@ -111,6 +115,8 @@ export function DashboardView({
         'latest-transactions': (
           <LatestTransactionsWidget
             recent={recent}
+            groups={groups}
+            currency={currency}
             accounts={accounts}
             categories={categories}
             tags={tags}

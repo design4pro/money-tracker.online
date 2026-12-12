@@ -1,34 +1,51 @@
-import type { TransactionDto } from '@mt/shared';
+import { displayItems, type DisplayItem } from '~/lib/display-items';
+
+import type { TransactionDto, TransactionGroupDto, TransactionPageDto } from '@mt/shared';
 
 /**
- * One line of the latest transactions: a transaction, or a transfer with its sending (`from`) and receiving (`to`)
- * leg. A transfer whose other leg is not in the list has only the leg that is.
+ * The first `count` lines of a transaction list, in its order: a transaction, a transfer or a group. The cut is taken
+ * after grouping, so a group of any size is one of the lines.
  */
-export type LatestItem =
-  | { kind: 'transaction'; transaction: TransactionDto }
-  | { kind: 'transfer'; id: string; time: string; from: TransactionDto | null; to: TransactionDto | null };
+export function latestItems(
+  transactions: TransactionDto[],
+  groups: TransactionGroupDto[],
+  count: number,
+): DisplayItem[] {
+  return displayItems(transactions, groups).slice(0, count);
+}
 
 /**
- * The first `count` lines of a transaction list, in its order. The two legs of a transfer make one line, placed where
- * its first leg is.
+ * The most pages read past the first. Ten pages of 50 get past one group of the largest size, 500 transactions; with
+ * several large groups the widget may still have fewer lines.
  */
-export function latestItems(transactions: TransactionDto[], count: number): LatestItem[] {
-  const items: LatestItem[] = [];
-  const transfers = new Map<string, Extract<LatestItem, { kind: 'transfer' }>>();
-  for (const transaction of transactions) {
-    const { transferId } = transaction;
-    if (!transferId) {
-      items.push({ kind: 'transaction', transaction });
-      continue;
-    }
-    let transfer = transfers.get(transferId);
-    if (!transfer) {
-      transfer = { kind: 'transfer', id: transferId, time: transaction.time, from: null, to: null };
-      transfers.set(transferId, transfer);
-      items.push(transfer);
-    }
-    if (transaction.type === 'expense') transfer.from = transaction;
-    else transfer.to = transaction;
+const MAX_MORE_PAGES = 10;
+
+/** The rows `displayItems` needs to make this line again: of a group, one member is enough. */
+function rowsOf(item: DisplayItem): (TransactionDto | null)[] {
+  if (item.kind === 'transaction') return [item.transaction];
+  if (item.kind === 'transfer') return [item.from, item.to];
+  return item.members.slice(0, 1);
+}
+
+/**
+ * The transactions that make `count` lines, in list order. It reads the first page, and the pages after it while the
+ * lines are still short, which happens when a large group holds most of a page. A page that cannot be read ends the
+ * reading.
+ */
+export async function latestTransactions(
+  first: TransactionPageDto,
+  nextPage: (cursor: string) => Promise<TransactionPageDto>,
+  groups: TransactionGroupDto[],
+  count: number,
+): Promise<TransactionDto[]> {
+  const rows = [...first.items];
+  let cursor = first.nextCursor;
+  for (let read = 0; cursor && read < MAX_MORE_PAGES && latestItems(rows, groups, count).length < count; read += 1) {
+    const page = await nextPage(cursor).catch(() => null);
+    if (!page) break;
+    rows.push(...page.items);
+    cursor = page.nextCursor;
   }
-  return items.slice(0, count);
+  const shown = new Set(latestItems(rows, groups, count).flatMap(rowsOf));
+  return rows.filter((row) => shown.has(row));
 }

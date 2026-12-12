@@ -290,6 +290,27 @@ describe('buildSampleBackup', () => {
     expect(trip.every((t) => !t.isPlanned && !t.transferId)).toBe(true);
   });
 
+  it('has one transaction group, the weekend trip, that ends with the newest real transaction', async () => {
+    const backup = await build();
+    const groups = rows(backup, 'transactionGroups');
+    expect(groups.map((g) => g.name)).toEqual(['Weekend in Kraków']);
+    const items = rows(backup, 'transactionGroupItems');
+    expect(items.every((item) => item.groupId === groups[0]!.id)).toBe(true);
+    expect(items.length).toBeGreaterThanOrEqual(4);
+    expect(items.length).toBeLessThanOrEqual(6);
+    expect(new Set(items.map((item) => item.transactionId)).size).toBe(items.length);
+
+    const transactions = rows(backup, 'transactions');
+    const members = items.map((item) => transactions.find((t) => t.id === item.transactionId)!);
+    expect(members.every((t) => t && !t.isPlanned && !t.deletedAt && !t.transferId)).toBe(true);
+    const days = members.map((t) => (t.time as Date).toISOString().slice(0, 10)).sort();
+    expect([days[0], days.at(-1)]).toEqual(['2026-12-04', TODAY]);
+
+    // The Latest transactions widget shows the newest rows, so the group is on it.
+    const newest = Math.max(...transactions.filter((t) => !t.isPlanned).map((t) => (t.time as Date).getTime()));
+    expect(Math.max(...members.map((t) => (t.time as Date).getTime()))).toBe(newest);
+  });
+
   it('refuses to build when a currency has no rate', async () => {
     await expect(build({ convert: async ({ currencyCode }) => (currencyCode === 'PLN' ? null : '1') })).rejects.toThrow(
       MissingRateError,
