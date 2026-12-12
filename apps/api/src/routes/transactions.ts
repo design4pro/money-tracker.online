@@ -9,16 +9,18 @@ import {
   NO_ID,
   PIVOT_MEASURES,
   REPORT_GRANULARITIES,
+  reportSummary,
   summarizeList,
   TRANSFER_SCAN_DEFAULT_DAYS,
   TRANSFER_SCAN_MAX_DAYS,
+  type ReportPart,
 } from '@mt/shared';
 import { updateTransferBody } from '@mt/shared/transfers';
 
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
 import { refundMarksByTransaction } from '../lib/refund-reads';
-import { listedRows, reportTotals } from '../lib/report-list';
+import { listedRows } from '../lib/report-list';
 import { splitsByTransaction } from '../lib/splits';
 import { isCounted } from '../lib/stats';
 import { trackerMemberFilter } from '../lib/tracker-members';
@@ -216,8 +218,7 @@ function decodeCursor(cursor: string | undefined): { time: number; id: string } 
 /**
  * The conditions every list view shares, paging aside: the page and its summary are the same rows. Resolves the
  * category filter to the category and its subcategories, which the summary needs for split shares. Under `measure`,
- * `report` holds the counted rows of the listed transactions that match, which carry the category, payee and tags the
- * reports file each amount under.
+ * `report` holds what each listed transaction adds to the figure, under the category the reports file it under.
  */
 async function listFilter(
   db: Db,
@@ -240,12 +241,16 @@ async function listFilter(
   /** A split transaction matches through the categories of its splits. */
   const inCategories = () => {
     if (!categoryIds) return undefined;
-    const split = db.select({ id: s.transactionId }).from(s);
+    // A new builder for each subquery: `where` changes the builder it is called on.
+    const split = () => db.select({ id: s.transactionId }).from(s);
     if (query.categoryId === NO_ID) {
-      return or(and(isNull(t.categoryId), notInArray(t.id, split)), inArray(t.id, split.where(isNull(s.categoryId))));
+      return or(
+        and(isNull(t.categoryId), notInArray(t.id, split())),
+        inArray(t.id, split().where(isNull(s.categoryId))),
+      );
     }
     const ids = categoryIds as string[];
-    return or(inArray(t.categoryId, ids), inArray(t.id, split.where(inArray(s.categoryId, ids))));
+    return or(inArray(t.categoryId, ids), inArray(t.id, split().where(inArray(s.categoryId, ids))));
   };
 
   const shared = and(
@@ -274,8 +279,8 @@ async function listFilter(
   );
 
   if (query.measure) {
-    const { where, rows } = await listedRows(db, userId, { ...query, measure: query.measure }, categoryIds, shared);
-    return { where, categoryIds, report: { measure: query.measure, rows } };
+    const { where, parts } = await listedRows(db, userId, { ...query, measure: query.measure }, categoryIds, shared);
+    return { where, categoryIds, report: { measure: query.measure, parts } };
   }
 
   const tags = schema.transactionTags;
@@ -301,7 +306,7 @@ export const transactionsRoute = new Hono<AppEnv>()
     const db = getDb(c.env.DB);
     const userId = c.get('userId');
 
-    const { where } = await listFilter(db, userId, query);
+    const { where, report } = await listFilter(db, userId, query);
     const cursorCondition = cursor
       ? or(lt(t.time, new Date(cursor.time)), and(eq(t.time, new Date(cursor.time)), lt(t.id, cursor.id)))
       : undefined;
@@ -315,14 +320,23 @@ export const transactionsRoute = new Hono<AppEnv>()
 
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
+    const items = await withRowDetails(db, userId, page);
+    const parts = new Map<string, ReportPart[]>();
+    for (const { transactionId, ...part } of report?.parts ?? []) {
+      const own = parts.get(transactionId);
+      if (own) own.push(part);
+      else parts.set(transactionId, [part]);
+    }
+
     return c.json({
-      items: await withRowDetails(db, userId, page),
+      items: report ? items.map((item) => ({ ...item, reportParts: parts.get(item.id) })) : items,
       nextCursor: rows.length > query.limit && last ? `${last.time.getTime()}:${last.id}` : null,
     });
   })
   /**
    * The count and sums of every row the list would show for these filters, over all pages: a transfer counts once and
    * apart from income and expense, and under a category filter a split counts only its share in those categories.
+   * Under `measure` it is the report's figure instead: what the report counts, netted (`reportSummary`).
    */
   .get('/transactions/summary', validate('query', summaryQuery), async (c) => {
     const userId = c.get('userId');
@@ -330,7 +344,7 @@ export const transactionsRoute = new Hono<AppEnv>()
     const t = schema.transactions;
     const query = c.req.valid('query');
     const { where, categoryIds, report } = await listFilter(db, userId, query);
-    if (report) return c.json(reportTotals(report.rows, report.measure, query.netPeriod));
+    if (report) return c.json(reportSummary(report.parts, report.measure, query.netPeriod));
     const rows = await db
       .select({ id: t.id, type: t.type, amount: t.amount, refAmount: t.refAmount, transferId: t.transferId })
       .from(t)

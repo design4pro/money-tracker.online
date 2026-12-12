@@ -52,8 +52,18 @@ export interface PivotDto {
   grandTotal: string;
 }
 
-/** The rows of what has no category, payee or tag. */
-const RESIDUAL_IDS = new Set(['uncategorized', 'no-payee', 'no-tag']);
+/** The row of what has no category, payee or tag. */
+export const PIVOT_RESIDUALS = {
+  category: { id: 'uncategorized', label: 'Uncategorized' },
+  subcategory: { id: 'uncategorized', label: 'Uncategorized' },
+  payee: { id: 'no-payee', label: 'No payee' },
+  tag: { id: 'no-tag', label: 'No tag' },
+} satisfies Record<PivotRowDimension, { id: string; label: string }>;
+
+const DIRECT_SUFFIX = ':direct';
+
+/** The id of the row of what is filed on a parent category itself. */
+export const directRowId = (categoryId: string) => `${categoryId}${DIRECT_SUFFIX}`;
 
 /**
  * The transaction list filters behind a figure of the pivot: the measure, the dates of the figure and, except in the
@@ -69,9 +79,9 @@ export function pivotCellFilters(
   const filters: TransactionFilters = { measure, from, to, ...(netPeriod && { netPeriod }) };
   if (!row) return filters;
   const key = rows === 'payee' ? 'payeeId' : rows === 'tag' ? 'tagId' : 'categoryId';
-  if (RESIDUAL_IDS.has(row.id)) return { ...filters, [key]: NO_ID };
-  // A subcategory's row, and "(direct)" (`<id>:direct`), hold what is filed on that category itself.
-  const direct = row.id.endsWith(':direct');
-  const id = direct ? row.id.slice(0, -':direct'.length) : row.id;
+  if (row.id === PIVOT_RESIDUALS[rows].id) return { ...filters, [key]: NO_ID };
+  // A subcategory's row, and "(direct)", hold what is filed on that category itself.
+  const direct = row.id.endsWith(DIRECT_SUFFIX);
+  const id = direct ? row.id.slice(0, -DIRECT_SUFFIX.length) : row.id;
   return { ...filters, [key]: id, ...((direct || row.kind === 'child') && { categoryOnly: true }) };
 }

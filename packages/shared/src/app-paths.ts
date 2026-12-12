@@ -4,6 +4,9 @@
  * A new page or search parameter that should survive an emailed link is added here.
  */
 
+import { PIVOT_MEASURES } from './pivot';
+import { REPORT_GRANULARITIES } from './report-range';
+
 type Params = Record<string, RegExp>;
 
 const ID = /^([0-9a-f]{32}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
@@ -14,6 +17,7 @@ const DAY_OR_INSTANT = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z)?$
 const ID_OR_NONE = new RegExp(`${ID.source}|^none$`);
 const AMOUNT = /^\d{1,15}(\.\d{1,8})?$/;
 const BOOLEAN = /^(true|false)$/;
+const oneOf = (values: readonly string[]) => new RegExp(`^(${values.join('|')})$`);
 
 /** The report range of an Analytics tab. */
 const REPORT: Params = { month: MONTH, from: DAY, to: DAY, granularity: /^(week|month|quarter|year)$/ };
@@ -26,7 +30,7 @@ const PAGES: Record<string, Params> = {
   '/analytics/reports': {
     ...REPORT,
     rows: /^(category|subcategory|payee|tag)$/,
-    measure: /^(expense|income)$/,
+    measure: oneOf(PIVOT_MEASURES),
     // The total, or a period's key: a year, a quarter, a month or a week's Monday.
     sort: /^(total|\d{4}(-(Q[1-4]|\d{2}(-\d{2})?))?)$/,
     order: /^asc$/,
@@ -58,8 +62,8 @@ const PAGES: Record<string, Params> = {
     payeeId: ID_OR_NONE,
     categoryOnly: BOOLEAN,
     counted: BOOLEAN,
-    measure: /^(expense|income)$/,
-    netPeriod: /^(day|week|month|quarter|year)$/,
+    measure: oneOf(PIVOT_MEASURES),
+    netPeriod: oneOf(REPORT_GRANULARITIES),
     groupId: ID,
     trackerId: ID,
     trashed: BOOLEAN,

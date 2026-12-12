@@ -6,6 +6,7 @@ import {
   PIVOT_MEASURES,
   PIVOT_ROW_DIMENSIONS,
   pivotCellFilters,
+  reportSummary,
   transactionQuery,
   transactionSummaryQuery,
   type ListSummary,
@@ -184,6 +185,38 @@ describe('list filters', () => {
     const day = { from: '2026-02-02', to: '2026-02-02', accountId: ids.wallet, categoryId: 'none' };
     expect((await summary(day)).expense).toBe('6');
     expect((await summary({ ...day, measure: 'expense' })).expense).toBe('6');
+  });
+
+  it('leaves a fully categorised split out of "no category"', async () => {
+    const id = await move('expense', '10', '2026-02-03');
+    const res = await alice.json(`/api/transactions/${id}/splits`, {
+      method: 'PUT',
+      body: {
+        splits: [
+          { categoryId: ids.pets, amount: '4' },
+          { categoryId: ids.vet, amount: '6' },
+        ],
+      },
+    });
+    expect(res.status).toBe(200);
+    const day = { from: '2026-02-03', to: '2026-02-03', accountId: ids.wallet, categoryId: 'none' };
+    expect(await list(day)).toEqual([]);
+    expect(await list({ ...day, counted: true })).toEqual([]);
+    expect(await list({ ...day, measure: 'expense' })).toEqual([]);
+  });
+
+  it('reads all dates under a report figure without any', async () => {
+    const id = await move('expense', '3', '1969-07-20');
+    const items = await list({ measure: 'expense', accountId: ids.wallet });
+    expect(items.map((item) => item.id)).toContain(id);
+  });
+
+  it('sends what each listed row adds to the report figure, so any of them can be totalled', async () => {
+    const filters: TransactionFilters = { measure: 'expense', netPeriod: 'month', ...RANGE };
+    const items = await list({ ...filters, accountId: ids.wallet });
+    const rows = items.flatMap((item) => item.reportParts!.map((part) => ({ ...part, transactionId: item.id })));
+    expect(reportSummary(rows, 'expense', 'month')).toEqual(await summary({ ...filters, accountId: ids.wallet }));
+    expect((await list({ accountId: ids.wallet, ...RANGE }))[0]).not.toHaveProperty('reportParts');
   });
 
   it('does not take another user’s ids', async () => {

@@ -353,7 +353,10 @@ quarter or year (columns).
 **List summary**:
 The count, income, expense, net and transfers of the transactions a list shows, or of the rows ticked in it, in the
 base currency. It describes the list, so planned and excluded transactions count when the list shows them; a transfer
-counts once, as a transfer.
+counts once, as a transfer. A list opened under a report figure (the `measure` filter) is the one exception: it
+shows only what statistics count, and its summary is that figure: income gross, or Net spending within each category
+and column of the report, with the other figures zero. A linked refund counts there under the category of what it
+refunds.
 _Avoid_: Statistics, totals
 
 **Net spending**:

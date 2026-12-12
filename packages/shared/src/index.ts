@@ -2,6 +2,7 @@ import type { BudgetPaceDto } from './budget-pace';
 import type { BudgetCarryMode } from './budgets';
 import type { ListSummary } from './list-summary';
 import type { RecurringKind } from './recurrence';
+import type { ReportPart } from './report-list';
 /** Contract shared by the API, web and mobile apps. */
 export interface HealthResponse {
   status: 'ok';
@@ -73,6 +74,8 @@ export interface TransactionDto {
   groupId: string | null;
   /** What the row's refund links make it; null without links. */
   refund: RefundMarkDto | null;
+  /** Only in a list under a report figure (`measure`): what the row adds to it. */
+  reportParts?: ReportPart[];
 }
 
 /** A refund gives money back to another transaction; a refunded transaction got some back. */
@@ -467,6 +470,7 @@ export * from './budgets';
 export * from './recurrence';
 export * from './csv';
 export * from './list-summary';
+export * from './report-list';
 export * from './transfer-suggestions';
 export * from './automations';
 // Types only: the zod schema lives behind `@mt/shared/transfers`, so the web bundle does not pull in zod.
