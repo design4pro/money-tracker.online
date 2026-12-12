@@ -54,9 +54,10 @@ export interface ListSummary {
 /**
  * Sums the rows of a list. A transfer counts once, in `transfers`, however many of its legs are listed, and never in
  * income, expense or net. With `categoryIds` (the category filter and its subcategories) a split transaction counts
- * only the shares of its splits in those categories.
+ * only the shares of its splits in those categories;
+ * a null among them takes the shares without a category.
  */
-export function summarizeList(rows: SummaryRow[], options: { categoryIds?: string[] } = {}): ListSummary {
+export function summarizeList(rows: SummaryRow[], options: { categoryIds?: (string | null)[] } = {}): ListSummary {
   const { categoryIds } = options;
   const seenTransfers = new Set<string>();
   let count = 0;
@@ -77,7 +78,7 @@ export function summarizeList(rows: SummaryRow[], options: { categoryIds?: strin
     if (categoryIds && row.splits.length > 0) {
       const shares = allocateRefAmount(row.refAmount, row.amount, row.splits);
       value = row.splits.reduce(
-        (sum, part, i) => (part.categoryId && categoryIds.includes(part.categoryId) ? sum.plus(shares[i]!) : sum),
+        (sum, part, i) => (categoryIds.includes(part.categoryId) ? sum.plus(shares[i]!) : sum),
         new Big(0),
       );
     }

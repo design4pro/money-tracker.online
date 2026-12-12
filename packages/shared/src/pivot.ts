@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-import { accountIdsParam, reportRangeQuery, type ReportBucket } from './report-range';
+import {
+  accountIdsParam,
+  reportRangeQuery,
+  type ReportBucket,
+  type ReportGranularity,
+  type ReportRange,
+} from './report-range';
+import { NO_ID, type TransactionFilters } from './transaction-filters';
 
 export const PIVOT_ROW_DIMENSIONS = ['category', 'subcategory', 'payee', 'tag'] as const;
 export type PivotRowDimension = (typeof PIVOT_ROW_DIMENSIONS)[number];
@@ -43,4 +50,28 @@ export interface PivotDto {
    */
   columnTotals: Record<string, string>;
   grandTotal: string;
+}
+
+/** The rows of what has no category, payee or tag. */
+const RESIDUAL_IDS = new Set(['uncategorized', 'no-payee', 'no-tag']);
+
+/**
+ * The transaction list filters behind a figure of the pivot: the measure, the dates of the figure and, except in the
+ * totals row (`row` null), what the row counts. A figure that spans several columns takes `netPeriod`, the columns'
+ * granularity, so that refunds are netted within each column as the report does.
+ */
+export function pivotCellFilters(
+  row: Pick<PivotRowDto, 'id' | 'kind'> | null,
+  { rows, measure }: { rows: PivotRowDimension; measure: PivotMeasure },
+  { from, to }: ReportRange,
+  netPeriod?: ReportGranularity,
+): TransactionFilters {
+  const filters: TransactionFilters = { measure, from, to, ...(netPeriod && { netPeriod }) };
+  if (!row) return filters;
+  const key = rows === 'payee' ? 'payeeId' : rows === 'tag' ? 'tagId' : 'categoryId';
+  if (RESIDUAL_IDS.has(row.id)) return { ...filters, [key]: NO_ID };
+  // A subcategory's row, and "(direct)" (`<id>:direct`), hold what is filed on that category itself.
+  const direct = row.id.endsWith(':direct');
+  const id = direct ? row.id.slice(0, -':direct'.length) : row.id;
+  return { ...filters, [key]: id, ...((direct || row.kind === 'child') && { categoryOnly: true }) };
 }

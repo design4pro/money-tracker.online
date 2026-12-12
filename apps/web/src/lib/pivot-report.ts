@@ -1,15 +1,8 @@
 import Big from 'big.js';
 import type { ReportSearch } from '~/lib/report-range';
 
-import { descendantIds, guardCell, PIVOT_MEASURES, PIVOT_ROW_DIMENSIONS, toCsv, wholePercentChange } from '@mt/shared';
-import type {
-  CategoryNode,
-  PivotMeasure,
-  PivotRowDimension,
-  PivotRowDto,
-  ReportRange,
-  TransactionFilters,
-} from '@mt/shared';
+import { guardCell, PIVOT_MEASURES, PIVOT_ROW_DIMENSIONS, toCsv, wholePercentChange } from '@mt/shared';
+import type { PivotMeasure, PivotRowDimension, PivotRowDto } from '@mt/shared';
 
 /**
  * The Reports URL: the report range of the Analytics page, plus what the rows are, what the cells sum, and how the
@@ -183,25 +176,4 @@ export function pivotCsv({
     ...rows.map((row) => line(guardCell(row.label), row.values, row.total)),
     line('Total', columnTotals, grandTotal),
   ]);
-}
-
-/** The rows of what has no category, payee or tag. */
-const RESIDUAL_IDS = new Set(['uncategorized', 'no-payee', 'no-tag']);
-
-/**
- * The transaction list filters for a cell: its row, the measure as the type, its dates, and no planned transactions,
- * which no report counts. Null when the list cannot show the row's transactions alone: it has no filter for "none",
- * and its category filter always takes the subcategories, so neither a parent's "(direct)" row nor a subcategory whose
- * own subcategories have other rows can be asked for.
- */
-export function pivotCellFilters(
-  row: Pick<PivotRowDto, 'id' | 'kind'>,
-  { rows, measure }: PivotShape,
-  { from, to }: ReportRange,
-  categories: readonly CategoryNode[],
-): TransactionFilters | null {
-  if (RESIDUAL_IDS.has(row.id) || row.id.endsWith(':direct')) return null;
-  if (row.kind === 'child' && descendantIds(row.id, categories).length > 0) return null;
-  const key = rows === 'payee' ? 'payeeId' : rows === 'tag' ? 'tagId' : 'categoryId';
-  return { [key]: row.id, type: measure, from, to, isPlanned: false };
 }

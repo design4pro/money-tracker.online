@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { Button } from '~/components/ui/button';
 import { formatDate } from '~/lib/format';
 
-import { categoryPath } from '@mt/shared';
+import { categoryPath, NO_ID } from '@mt/shared';
 import type {
   AccountDto,
   CategoryDto,
@@ -14,6 +14,16 @@ import type {
 } from '@mt/shared';
 
 type FilterKey = Exclude<keyof TransactionFilters, 'trashed' | 'cursor'>;
+
+/** The filters without `key` and without what only narrows it. */
+export function withoutFilter(filters: TransactionFilters, key: FilterKey): TransactionFilters {
+  return {
+    ...filters,
+    [key]: undefined,
+    ...(key === 'categoryId' && { categoryOnly: undefined }),
+    ...(key === 'measure' && { netPeriod: undefined }),
+  };
+}
 
 /** A readable name for each active filter, in the order the filter form lists them. */
 export function describeFilters(
@@ -34,10 +44,19 @@ export function describeFilters(
   if (filters.q) chips.push({ key: 'q', text: `Note contains “${filters.q}”` });
   if (filters.type) chips.push({ key: 'type', text: filters.type === 'income' ? 'Income only' : 'Expenses only' });
   if (filters.categoryId) {
-    chips.push({ key: 'categoryId', text: `Category: ${categoryPath(filters.categoryId, names.categories)}` });
+    const text =
+      filters.categoryId === NO_ID ? 'No category' : `Category: ${categoryPath(filters.categoryId, names.categories)}`;
+    chips.push({ key: 'categoryId', text });
   }
-  if (filters.tagId) chips.push({ key: 'tagId', text: `Tag: ${find(names.tags, filters.tagId)}` });
-  if (filters.payeeId) chips.push({ key: 'payeeId', text: `Payee: ${find(names.payees, filters.payeeId)}` });
+  if (filters.categoryOnly) chips.push({ key: 'categoryOnly', text: 'Without subcategories' });
+  if (filters.tagId) {
+    const text = filters.tagId === NO_ID ? 'No tag' : `Tag: ${find(names.tags, filters.tagId)}`;
+    chips.push({ key: 'tagId', text });
+  }
+  if (filters.payeeId) {
+    const text = filters.payeeId === NO_ID ? 'No payee' : `Payee: ${find(names.payees, filters.payeeId)}`;
+    chips.push({ key: 'payeeId', text });
+  }
   if (filters.groupId) chips.push({ key: 'groupId', text: `Group: ${find(names.groups ?? [], filters.groupId)}` });
   if (filters.trackerId) {
     chips.push({ key: 'trackerId', text: `Tracker: ${find(names.trackers ?? [], filters.trackerId)}` });
@@ -46,6 +65,12 @@ export function describeFilters(
   if (filters.to) chips.push({ key: 'to', text: `To ${formatDate(filters.to)}` });
   if (filters.minAmount) chips.push({ key: 'minAmount', text: `At least ${filters.minAmount}` });
   if (filters.maxAmount) chips.push({ key: 'maxAmount', text: `At most ${filters.maxAmount}` });
+  if (filters.counted) chips.push({ key: 'counted', text: 'Counted in statistics' });
+  if (filters.measure) {
+    const text = filters.measure === 'income' ? 'Report income' : 'Report expenses, less refunds';
+    chips.push({ key: 'measure', text });
+  }
+  if (filters.netPeriod) chips.push({ key: 'netPeriod', text: `Refunds netted by ${filters.netPeriod}` });
   if (filters.isPlanned !== undefined) {
     chips.push({ key: 'isPlanned', text: filters.isPlanned ? 'Planned only' : 'Real only' });
   }

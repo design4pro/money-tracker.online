@@ -1,3 +1,9 @@
+import type { PivotMeasure } from './pivot';
+import type { ReportGranularity } from './report-range';
+
+/** As a `categoryId`, `payeeId` or `tagId`: the transactions that have none. */
+export const NO_ID = 'none';
+
 /** Filters of the transaction list. Dates are `YYYY-MM-DD` (UTC days) and amounts are decimal strings. */
 export interface TransactionFilters {
   accountId?: string;
@@ -5,8 +11,20 @@ export interface TransactionFilters {
   from?: string;
   to?: string;
   type?: 'income' | 'expense';
-  /** Matches the category and its subcategories. */
+  /** Matches the category and its subcategories, or with `NO_ID` what has no category. */
   categoryId?: string;
+  /** The category itself, without its subcategories. */
+  categoryOnly?: boolean;
+  /** Only what counts in statistics. */
+  counted?: boolean;
+  /**
+   * What a report counts under this measure, netted as the report nets it: under `expense` the categorised income and
+   * linked refunds are listed too and taken off the total. Implies `counted`; categories, payees and tags are then
+   * those the report files each amount under.
+   */
+  measure?: PivotMeasure;
+  /** Under `measure`, refunds are netted within each such period and the periods added up; else over all dates. */
+  netPeriod?: ReportGranularity;
   minAmount?: string;
   maxAmount?: string;
   q?: string;
@@ -39,6 +57,10 @@ export function transactionQuery(filters: TransactionFilters, extra: { cursor?: 
   set('to', filters.to && dayBound(filters.to, 'end'));
   set('type', filters.type);
   set('categoryId', filters.categoryId);
+  if (filters.categoryOnly) query.set('categoryOnly', 'true');
+  if (filters.counted) query.set('counted', 'true');
+  set('measure', filters.measure);
+  set('netPeriod', filters.netPeriod);
   set('minAmount', filters.minAmount);
   set('maxAmount', filters.maxAmount);
   set('q', filters.q);

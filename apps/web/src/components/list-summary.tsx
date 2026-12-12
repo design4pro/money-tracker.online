@@ -1,22 +1,25 @@
 import Big from 'big.js';
 import { AMOUNT_BOX, Money } from '~/components/money';
 
-import { descendantIds, summarizeList } from '@mt/shared';
+import { descendantIds, NO_ID, summarizeList } from '@mt/shared';
 import type { CategoryDto, ListSummary, TransactionDto, TransactionFilters } from '@mt/shared';
 
 /**
  * The summary of the ticked rows among the loaded ones, by the same rules as the list's own summary: a transfer
- * counts once, and under a category filter a split counts only its share in that category and its subcategories.
+ * counts once, and under a category filter a split counts only its share in the categories filtered for.
  */
 export function summaryOfSelected(
   items: TransactionDto[],
   selected: ReadonlySet<string>,
-  filters: Pick<TransactionFilters, 'categoryId'>,
+  filters: Pick<TransactionFilters, 'categoryId' | 'categoryOnly'>,
   categories: CategoryDto[],
 ): ListSummary {
-  const categoryIds = filters.categoryId
-    ? [filters.categoryId, ...descendantIds(filters.categoryId, categories)]
-    : undefined;
+  const { categoryId, categoryOnly } = filters;
+  const categoryIds = !categoryId
+    ? undefined
+    : categoryId === NO_ID
+      ? [null]
+      : [categoryId, ...(categoryOnly ? [] : descendantIds(categoryId, categories))];
   return summarizeList(
     items.filter((item) => selected.has(item.id)),
     { categoryIds },

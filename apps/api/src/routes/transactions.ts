@@ -1,16 +1,26 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@mt/db';
 import { NotFoundError } from '@mt/ledger';
-import { descendantIds, summarizeList, TRANSFER_SCAN_DEFAULT_DAYS, TRANSFER_SCAN_MAX_DAYS } from '@mt/shared';
+import {
+  descendantIds,
+  NO_ID,
+  PIVOT_MEASURES,
+  REPORT_GRANULARITIES,
+  summarizeList,
+  TRANSFER_SCAN_DEFAULT_DAYS,
+  TRANSFER_SCAN_MAX_DAYS,
+} from '@mt/shared';
 import { updateTransferBody } from '@mt/shared/transfers';
 
 import type { AppEnv } from '../env';
 import { getDb, type Db } from '../lib/db';
 import { refundMarksByTransaction } from '../lib/refund-reads';
+import { listedRows, reportTotals } from '../lib/report-list';
 import { splitsByTransaction } from '../lib/splits';
+import { isCounted } from '../lib/stats';
 import { trackerMemberFilter } from '../lib/tracker-members';
 import { listRowColumns, tagIdsByTransaction, withRowDetails } from '../lib/transaction-rows';
 import { dismissTransferPair, forgetDismissedPair } from '../lib/transfer-dismissals';
@@ -130,15 +140,23 @@ const listQuery = z.object({
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
   type: z.enum(schema.TRANSACTION_TYPES).optional(),
-  /** Matches the category and all of its subcategories. */
+  /** Matches the category and all of its subcategories, or with `none` what has no category. */
   categoryId: z.string().optional(),
+  /** The category without its subcategories. */
+  categoryOnly: z.enum(['true', 'false']).optional(),
+  /** Only what counts in statistics. */
+  counted: z.enum(['true', 'false']).optional(),
+  /** What a report counts under this measure (`TransactionFilters.measure`). */
+  measure: z.enum(PIVOT_MEASURES).optional(),
+  netPeriod: z.enum(REPORT_GRANULARITIES).optional(),
   /** Inclusive bounds on the unsigned amount in the account's currency. */
   minAmount: moneyString.optional(),
   maxAmount: moneyString.optional(),
   /** Substring of the note, case-insensitive for ASCII letters (SQLite LIKE). */
   q: z.string().trim().min(1).max(200).optional(),
-  /** Only transactions carrying this tag. */
+  /** Only transactions carrying this tag, or with `none` no tag. */
   tagId: z.string().optional(),
+  /** `none` is no payee. */
   payeeId: z.string().optional(),
   /** Only the members of this transaction group. */
   groupId: z.string().optional(),
@@ -197,7 +215,9 @@ function decodeCursor(cursor: string | undefined): { time: number; id: string } 
 
 /**
  * The conditions every list view shares, paging aside: the page and its summary are the same rows. Resolves the
- * category filter to the category and its subcategories, which the summary needs for split shares.
+ * category filter to the category and its subcategories, which the summary needs for split shares. Under `measure`,
+ * `report` holds the counted rows of the listed transactions that match, which carry the category, payee and tags the
+ * reports file each amount under.
  */
 async function listFilter(
   db: Db,
@@ -205,8 +225,11 @@ async function listFilter(
   query: Omit<z.infer<typeof listQuery>, 'limit' | 'cursor' | 'trashed'> & { trashed?: 'true' | 'false' },
 ) {
   const t = schema.transactions;
-  let categoryIds: string[] | undefined;
-  if (query.categoryId) {
+  const s = schema.transactionSplits;
+  let categoryIds: (string | null)[] | undefined;
+  if (query.categoryId === NO_ID) categoryIds = [null];
+  else if (query.categoryId && query.categoryOnly === 'true') categoryIds = [query.categoryId];
+  else if (query.categoryId) {
     const nodes = await db
       .select({ id: schema.categories.id, parentId: schema.categories.parentId, type: schema.categories.type })
       .from(schema.categories)
@@ -214,40 +237,29 @@ async function listFilter(
     categoryIds = [query.categoryId, ...descendantIds(query.categoryId, nodes)];
   }
 
-  const where = and(
+  /** A split transaction matches through the categories of its splits. */
+  const inCategories = () => {
+    if (!categoryIds) return undefined;
+    const split = db.select({ id: s.transactionId }).from(s);
+    if (query.categoryId === NO_ID) {
+      return or(and(isNull(t.categoryId), notInArray(t.id, split)), inArray(t.id, split.where(isNull(s.categoryId))));
+    }
+    const ids = categoryIds as string[];
+    return or(inArray(t.categoryId, ids), inArray(t.id, split.where(inArray(s.categoryId, ids))));
+  };
+
+  const shared = and(
     eq(t.userId, userId),
     query.accountId ? eq(t.accountId, query.accountId) : undefined,
     query.from ? gte(t.time, new Date(query.from)) : undefined,
     query.to ? lte(t.time, new Date(query.to)) : undefined,
     query.type ? eq(t.type, query.type) : undefined,
-    // A split transaction matches through the categories of its splits.
-    categoryIds
-      ? or(
-          inArray(t.categoryId, categoryIds),
-          inArray(
-            t.id,
-            db
-              .select({ id: schema.transactionSplits.transactionId })
-              .from(schema.transactionSplits)
-              .where(inArray(schema.transactionSplits.categoryId, categoryIds)),
-          ),
-        )
-      : undefined,
     // Amounts are TEXT decimals; the numeric cast is only used to compare against a bound, never to compute.
     query.minAmount ? sql`CAST(${t.amount} AS REAL) >= CAST(${query.minAmount} AS REAL)` : undefined,
     query.maxAmount ? sql`CAST(${t.amount} AS REAL) <= CAST(${query.maxAmount} AS REAL)` : undefined,
     query.q ? sql`${t.note} LIKE ${`%${escapeLike(query.q)}%`} ESCAPE '\\'` : undefined,
-    query.payeeId ? eq(t.payeeId, query.payeeId) : undefined,
     query.isPlanned ? eq(t.isPlanned, query.isPlanned === 'true') : undefined,
-    query.tagId
-      ? inArray(
-          t.id,
-          db
-            .select({ id: schema.transactionTags.transactionId })
-            .from(schema.transactionTags)
-            .where(eq(schema.transactionTags.tagId, query.tagId)),
-        )
-      : undefined,
+    query.counted === 'true' ? isCounted(db, userId) : undefined,
     query.groupId
       ? inArray(
           t.id,
@@ -260,7 +272,25 @@ async function listFilter(
     query.trackerId ? await trackerMemberFilter(db, userId, query.trackerId) : undefined,
     query.trashed === 'true' ? isNotNull(t.deletedAt) : isNull(t.deletedAt),
   );
-  return { where, categoryIds };
+
+  if (query.measure) {
+    const { where, rows } = await listedRows(db, userId, { ...query, measure: query.measure }, categoryIds, shared);
+    return { where, categoryIds, report: { measure: query.measure, rows } };
+  }
+
+  const tags = schema.transactionTags;
+  const tagged = db.select({ id: tags.transactionId }).from(tags);
+  const where = and(
+    shared,
+    inCategories(),
+    query.payeeId ? (query.payeeId === NO_ID ? isNull(t.payeeId) : eq(t.payeeId, query.payeeId)) : undefined,
+    query.tagId
+      ? query.tagId === NO_ID
+        ? notInArray(t.id, tagged)
+        : inArray(t.id, tagged.where(eq(tags.tagId, query.tagId)))
+      : undefined,
+  );
+  return { where, categoryIds, report: undefined };
 }
 
 export const transactionsRoute = new Hono<AppEnv>()
@@ -298,7 +328,9 @@ export const transactionsRoute = new Hono<AppEnv>()
     const userId = c.get('userId');
     const db = getDb(c.env.DB);
     const t = schema.transactions;
-    const { where, categoryIds } = await listFilter(db, userId, c.req.valid('query'));
+    const query = c.req.valid('query');
+    const { where, categoryIds, report } = await listFilter(db, userId, query);
+    if (report) return c.json(reportTotals(report.rows, report.measure, query.netPeriod));
     const rows = await db
       .select({ id: t.id, type: t.type, amount: t.amount, refAmount: t.refAmount, transferId: t.transferId })
       .from(t)

@@ -8,6 +8,8 @@ import { allocateRefAmount, monthBounds, type ReportRange, type SplitPart } from
 import type { Db } from './db';
 
 export interface CountedRow {
+  /** The transaction dated at `time`: for a row that nets a linked refund, the refund. */
+  transactionId: string;
   time: Date;
   categoryId: string | null;
   type: 'income' | 'expense';
@@ -22,7 +24,7 @@ export interface CountedRow {
  * The user's transactions that count in statistics and budgets: real, non-transfer money movement. Planned and trashed
  * rows, rows marked "exclude from stats" and rows of accounts marked "exclude from stats" are left out.
  */
-function isCounted(db: Db, userId: string) {
+export function isCounted(db: Db, userId: string) {
   const t = schema.transactions;
   return and(
     eq(t.userId, userId),
@@ -270,10 +272,12 @@ export async function countedTransactions(
     const flipped = new Big(amount).times(-1).toFixed();
     return flipped === '-0' ? '0' : flipped;
   };
-  const emit = (transaction: CountedTransaction, refAmount: string, negate = false, time = transaction.time) => {
+  const emit = (transaction: CountedTransaction, refAmount: string, negate = false, dated = transaction) => {
     const { type, payeeId, tagIds } = transaction;
+    const { id: transactionId, time } = dated;
     if (transaction.parts.length === 0) {
       result.push({
+        transactionId,
         time,
         type,
         payeeId,
@@ -285,7 +289,15 @@ export async function countedTransactions(
     }
     const shares = allocateRefAmount(refAmount, transaction.amount, transaction.parts);
     transaction.parts.forEach((part, i) =>
-      result.push({ time, type, payeeId, tagIds, categoryId: part.categoryId, refAmount: signed(shares[i]!, negate) }),
+      result.push({
+        transactionId,
+        time,
+        type,
+        payeeId,
+        tagIds,
+        categoryId: part.categoryId,
+        refAmount: signed(shares[i]!, negate),
+      }),
     );
   };
 
@@ -294,7 +306,7 @@ export async function countedTransactions(
   for (const { original, refund, applied } of appliedLinks(links, counted)) {
     if (!inRange.has(refund.id) || applied.eq(0)) continue;
     taken.set(refund.id, (taken.get(refund.id) ?? new Big(0)).plus(applied));
-    emit(original, applied.toFixed(), true, refund.time);
+    emit(original, applied.toFixed(), true, refund);
   }
   for (const transaction of inWindow) {
     const reduction = taken.get(transaction.id);
